@@ -1,19 +1,25 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The App (Elm style): input batches, SDK results and events, ticks and completed frames go in; commands come out; it
 //! never calls the SDK. The state's actions ([`App::actions`]) are the one source of what keys do and of what the footer and
-//! the help list. UNAUDITED.
+//! the help list. Secrets typed into its fields leave it only as `SecretBytes` in a command; its `Debug` and `Clone` carry no
+//! typed value (`input::secret`). UNAUDITED.
 
 use crate::config::Keymap;
+use crate::idle::Idle;
+use crate::input::secret::{join, Check, Sec, PHRASE, WORD};
 use crate::input::{Action, Key, Keys, Mode};
 use crate::ui::{self, layout, text::Inert, Drawn, Look};
-use crate::vm::{seeds::Seeds, Screen};
+use crate::vm::backup::GATE_WORD;
+use crate::vm::seeds::{Dialog, Form, HiddenSet, Kind, Mark, Note, Seeds, IMPORT_WORDS};
+use crate::vm::{Held, Screen};
 use crossterm::event::Event as Term;
 use ratatui::layout::{Constraint, Layout};
 use ratatui::text::Line;
 use ratatui::widgets::{Block, Paragraph};
 use ratatui::Frame;
 use scaas_sdk::vault::SeedInfo;
-use std::time::Instant;
+use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
 
 /// How the session ends.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,22 +30,175 @@ pub enum Exit {
     Internal,
 }
 
-/// What the App asks of the event loop and the [`crate::runner::Runner`]; named after the CLI's subcommands.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// What the App asks of the event loop and the [`crate::runner::Runner`]; named after the CLI's subcommands. `Debug` prints
+/// the name only (no form value, no secret).
+#[derive(Clone, PartialEq, Eq)]
 pub enum Cmd {
     Exit(Exit),
-    /// `vault seeds`
+    /// the event loop: the cells overwritten with spaces in two full frames, the cursor homed, the next frame drawn in full
+    /// (CLI-TUI-16: leaving a secret screen, a lock)
+    Overwrite,
+    /// the event loop: the scrollback purged (CSI 3 J), only after a reveal where the alternate screen was not confirmed, on
+    /// the user's consent (CLI-TUI-16)
+    Purge,
     VaultSeeds,
-    /// `vault lock-all`
     VaultLockAll,
+    VaultLock {
+        seed: String,
+    },
+    VaultUnlock {
+        seed: String,
+        passphrase: Sec,
+    },
+    VaultOpenHidden {
+        seed: String,
+        passphrase: Sec,
+        bip39: Sec,
+    },
+    VaultGenerate {
+        label: String,
+        passphrase: Sec,
+    },
+    VaultImportWords {
+        label: String,
+        words: Sec,
+        passphrase: Sec,
+    },
+    /// the import form's word field `field`: on the list or not
+    VaultWordInList {
+        field: usize,
+        word: Sec,
+    },
+    VaultConfirmBackup {
+        seed: String,
+    },
+    VaultRemove {
+        seed: String,
+        unbacked: bool,
+    },
+    BackupReveal {
+        seed: String,
+    },
+    BackupChallenge {
+        seed: String,
+    },
+    BackupVerify {
+        seed: String,
+        answers: Sec,
+    },
 }
 
-/// A result coming back to the App: an SDK error crosses as its `code()`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+impl Cmd {
+    pub fn name(&self) -> &'static str {
+        match self {
+            Cmd::Exit(_) => "exit",
+            Cmd::Overwrite => "overwrite",
+            Cmd::Purge => "purge",
+            Cmd::VaultSeeds => "vault seeds",
+            Cmd::VaultLockAll => "vault lock-all",
+            Cmd::VaultLock { .. } => "vault lock",
+            Cmd::VaultUnlock { .. } => "vault unlock",
+            Cmd::VaultOpenHidden { .. } => "vault open-hidden",
+            Cmd::VaultGenerate { .. } => "vault generate",
+            Cmd::VaultImportWords { .. } => "vault import-words",
+            Cmd::VaultWordInList { .. } => "vault word-in-list",
+            Cmd::VaultConfirmBackup { .. } => "vault confirm-backup",
+            Cmd::VaultRemove { .. } => "vault remove",
+            Cmd::BackupReveal { .. } => "backup reveal",
+            Cmd::BackupChallenge { .. } => "backup challenge",
+            Cmd::BackupVerify { .. } => "backup verify",
+        }
+    }
+
+    /// Handled by the event loop, not the Runner: no `Msg` comes back.
+    pub fn local(&self) -> bool {
+        matches!(self, Cmd::Exit(_) | Cmd::Overwrite | Cmd::Purge)
+    }
+}
+
+impl std::fmt::Debug for Cmd {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+type R<T> = Result<T, &'static str>;
+
+/// A result coming back to the App: an SDK error crosses as its `code()`. `Debug` prints the variant and a code only.
+#[derive(Clone, PartialEq, Eq)]
 pub enum Msg {
     Failed(&'static str),
-    Seeds(Result<Vec<SeedInfo>, &'static str>),
+    Seeds(R<Vec<SeedInfo>>),
+    Generated(R<SeedInfo>),
+    Imported(R<SeedInfo>),
+    Unlocked(String, R<()>),
+    /// a hidden set's session id
+    Hidden(String, R<String>),
+    Locked,
+    Removed(R<()>),
+    Confirmed(R<()>),
+    WordInList(usize, bool),
+    Revealed(String, R<Sec>),
+    Challenge(String, R<Vec<u32>>),
+    Verified(String, R<bool>),
 }
+
+impl Msg {
+    /// The SDK's code when the call failed.
+    pub fn code(&self) -> Option<&'static str> {
+        fn e<T>(r: &R<T>) -> Option<&'static str> {
+            r.as_ref().err().copied()
+        }
+        match self {
+            Msg::Failed(c) => Some(c),
+            Msg::Seeds(r) => e(r),
+            Msg::Generated(r) | Msg::Imported(r) => e(r),
+            Msg::Unlocked(_, r) | Msg::Removed(r) | Msg::Confirmed(r) => e(r),
+            Msg::Hidden(_, r) => e(r),
+            Msg::Revealed(_, r) => e(r),
+            Msg::Challenge(_, r) => e(r),
+            Msg::Verified(_, r) => e(r),
+            Msg::Locked | Msg::WordInList(..) => None,
+        }
+    }
+
+    fn name(&self) -> &'static str {
+        match self {
+            Msg::Failed(_) => "Failed",
+            Msg::Seeds(_) => "Seeds",
+            Msg::Generated(_) => "Generated",
+            Msg::Imported(_) => "Imported",
+            Msg::Unlocked(..) => "Unlocked",
+            Msg::Hidden(..) => "Hidden",
+            Msg::Locked => "Locked",
+            Msg::Removed(_) => "Removed",
+            Msg::Confirmed(_) => "Confirmed",
+            Msg::WordInList(..) => "WordInList",
+            Msg::Revealed(..) => "Revealed",
+            Msg::Challenge(..) => "Challenge",
+            Msg::Verified(..) => "Verified",
+        }
+    }
+}
+
+impl std::fmt::Debug for Msg {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.code() {
+            Some(c) => write!(f, "{}(Err({c}))", self.name()),
+            None => f.write_str(self.name()),
+        }
+    }
+}
+
+/// The TUI's own notes on a form.
+pub const DIFFER: &str = "the two passphrases differ: type them again";
+pub const TYPE_REVEAL: &str = "type the word reveal to see the words";
+pub const WRONG_WORD: &str = "a word is wrong: three words are asked again";
+pub const FULL: &str = "the field is full";
+pub const PASTE_WORDS: &str = "a paste into word 1 fills the fields: 12 to 24 words";
+pub const EMPTY: &str = "every field is needed";
+pub const LABEL_AGAIN: &str = "backup pending, its words never checked: type the label again";
+pub const LABEL_WRONG: &str = "the label differs: type the seed's label to remove it";
 
 #[derive(Debug, Clone, Default)]
 pub struct App {
@@ -50,6 +209,15 @@ pub struct App {
     pub screen: Screen,
     pub help: bool,
     pub seeds: Seeds,
+    /// the dialog over the seed list
+    pub dialog: Option<Dialog>,
+    pub idle: Idle,
+    /// the session looks remote or multiplexed (`vm::backup::remote`)
+    pub remote: bool,
+    /// the terminal confirmed the alternate screen (DECRQM 1049)
+    pub alt_confirmed: bool,
+    /// per seed, what goes at its lock
+    pub held: BTreeMap<String, Held>,
     /// the last completed frame and when it completed
     pub last: Option<(Drawn, Instant)>,
 }
@@ -73,10 +241,18 @@ impl App {
         self.last.as_ref().is_some_and(|(d, _)| d.too_small)
     }
 
+    /// Where keys go now: a form's field takes them (never while the too-small message is up).
+    pub fn mode(&self) -> Mode {
+        match &self.dialog {
+            Some(Dialog::Form(_)) if !self.too_small() => Mode::Field,
+            _ => Mode::Keys,
+        }
+    }
+
     /// The current screen's actions, without an overlay.
     fn screen_actions(&self) -> Vec<Action> {
         let mut v = match self.screen {
-            Screen::Seeds => self.seeds.actions().to_vec(),
+            Screen::Seeds => self.seeds.actions(),
             _ => vec![],
         };
         v.extend([
@@ -92,31 +268,103 @@ impl App {
     /// The actions the current state takes (`too_small`: the last frame showed only the message).
     pub fn actions(&self, too_small: bool) -> Vec<Action> {
         if too_small {
-            vec![Action::Quit]
-        } else if self.help {
-            vec![Action::Back, Action::Help, Action::Quit]
-        } else {
-            self.screen_actions()
+            return vec![Action::Quit];
+        }
+        if self.help {
+            return vec![Action::Back, Action::Help, Action::Quit];
+        }
+        match &self.dialog {
+            Some(Dialog::Form(f)) => {
+                let mut v = vec![Action::Back];
+                if f.fields.len() > 1 {
+                    v.extend([Action::NextField, Action::PrevField]);
+                }
+                v.extend([Action::Open, Action::Delete]);
+                v
+            }
+            Some(Dialog::Reveal { .. }) => vec![Action::Open, Action::LockAll, Action::Quit],
+            Some(Dialog::Purge { .. }) => vec![Action::Open, Action::Back],
+            None => self.screen_actions(),
         }
     }
 
-    /// A batch of terminal events read together, at `_at`.
+    /// A batch of terminal events read together, at `_at`. A key moves the idle deadline (at the next [`App::tick`]).
     pub fn input(&mut self, batch: &[Term], _at: Instant) -> Vec<Cmd> {
         let mut out = vec![];
         for e in batch {
-            let Term::Key(k) = e else { continue };
-            if let Key::Act(a) = self.keys.key(Mode::Keys, k) {
-                if self.actions(self.too_small()).contains(&a) {
-                    out.extend(self.act(a));
+            match e {
+                Term::Key(k) => {
+                    self.idle.touched = true;
+                    match self.keys.key(self.mode(), k) {
+                        Key::Act(a) if self.actions(self.too_small()).contains(&a) => {
+                            out.extend(self.act(a))
+                        }
+                        Key::Input(c) => self.typed(c),
+                        _ => {}
+                    }
                 }
+                Term::Paste(s) if self.mode() == Mode::Field => {
+                    self.idle.touched = true;
+                    out.extend(self.pasted(s));
+                }
+                _ => {}
             }
         }
         out
     }
 
+    fn form(&mut self) -> Option<&mut Form> {
+        match &mut self.dialog {
+            Some(Dialog::Form(f)) if !f.busy => Some(f),
+            _ => None,
+        }
+    }
+
+    fn typed(&mut self, c: char) {
+        if let Some(f) = self.form() {
+            let full = f.field().is_some_and(|x| !x.push(c));
+            f.note = full.then_some(FULL);
+        }
+    }
+
+    /// A paste into a field: copied whole or refused (the `String` is zeroed by `input::secret::wipe` after the batch). In the
+    /// import form's first word field, 12 to 24 words fill the word fields in order.
+    fn pasted(&mut self, s: &str) -> Vec<Cmd> {
+        let Some(f) = self.form() else { return vec![] };
+        let first = *IMPORT_WORDS.start();
+        let n = s.split_whitespace().count();
+        if f.kind == Kind::Import && f.focus == first && n > 1 {
+            if !(12..=24).contains(&n) {
+                f.note = Some(PASTE_WORDS);
+                return vec![];
+            }
+            let mut out = vec![];
+            for (i, w) in IMPORT_WORDS.zip(s.split_whitespace()) {
+                if let Some(x) = f.fields.get_mut(i) {
+                    x.clear();
+                    if !x.paste(w) {
+                        f.note = Some(FULL);
+                    }
+                }
+                out.extend(ask_word(f, i));
+            }
+            f.focus = (first + n).min(*IMPORT_WORDS.end());
+            return out;
+        }
+        let full = f.field().is_some_and(|x| !x.paste(s));
+        f.note = full.then_some(FULL);
+        vec![]
+    }
+
     fn act(&mut self, a: Action) -> Vec<Cmd> {
+        if self.dialog.is_some() && !self.help {
+            return self.act_dialog(a);
+        }
         // ponytail: a page is the lines the last frame showed, counted as rows; rows of several lines page a little further
         let page = self.last.as_ref().map_or(1, |(d, _)| d.lines.len().max(1)) as isize;
+        let sel = self.seeds.selected.clone();
+        self.seeds.note = None;
+        let open = |d: fn(&str) -> Form| sel.as_deref().map(|s| Dialog::Form(d(s)));
         match a {
             Action::Up => self.seeds.step(-1),
             Action::Down => self.seeds.step(1),
@@ -128,37 +376,336 @@ impl App {
             Action::PrevScreen => self.screen = self.screen.step(-1),
             Action::Help => self.help = !self.help,
             Action::Back => self.help = false,
-            Action::LockAll => return vec![Cmd::VaultLockAll],
+            Action::LockAll => return self.lock_all(),
             Action::Quit => return vec![Cmd::Exit(Exit::Quit)],
-            Action::Open
-            | Action::Confirm
-            | Action::NextField
-            | Action::PrevField
-            | Action::Delete => {}
+            Action::Generate => self.dialog = Some(Dialog::Form(Form::generate())),
+            Action::Import => self.dialog = Some(Dialog::Form(Form::import())),
+            Action::Open => self.dialog = open(Form::unlock),
+            Action::Hidden => self.dialog = open(Form::hidden),
+            Action::Remove => self.dialog = open(Form::remove),
+            Action::Lock => {
+                if let Some(seed) = sel {
+                    return vec![Cmd::Overwrite, Cmd::VaultLock { seed }];
+                }
+            }
+            Action::Confirm | Action::NextField | Action::PrevField | Action::Delete => {}
         }
         vec![]
     }
 
+    fn act_dialog(&mut self, a: Action) -> Vec<Cmd> {
+        match (&self.dialog, a) {
+            (Some(Dialog::Reveal { seed, .. }), Action::Open) => {
+                let seed = seed.clone();
+                self.leave_reveal(seed)
+            }
+            (Some(Dialog::Reveal { .. }), Action::LockAll) => self.lock_all(),
+            (Some(Dialog::Reveal { .. }), Action::Quit) => vec![Cmd::Exit(Exit::Quit)],
+            (Some(Dialog::Purge { seed }), Action::Open) => {
+                let seed = seed.clone();
+                let mut out = vec![Cmd::Purge];
+                out.extend(self.challenge(seed));
+                out
+            }
+            (Some(Dialog::Purge { seed }), Action::Back) => {
+                let seed = seed.clone();
+                self.challenge(seed)
+            }
+            (Some(Dialog::Form(_)), a) => self.act_form(a),
+            _ => vec![],
+        }
+    }
+
+    fn act_form(&mut self, a: Action) -> Vec<Cmd> {
+        if a == Action::Back {
+            return match self.form() {
+                Some(_) => self.close(),
+                None => vec![],
+            };
+        }
+        let Some(f) = self.form() else {
+            return vec![];
+        };
+        let n = f.fields.len().max(1);
+        match a {
+            Action::Delete => {
+                if let Some(x) = f.field() {
+                    x.pop();
+                }
+                vec![]
+            }
+            Action::NextField => {
+                let out = ask_word(f, f.focus);
+                f.focus = (f.focus + 1) % n;
+                out
+            }
+            Action::PrevField => {
+                let out = ask_word(f, f.focus);
+                f.focus = (f.focus + n - 1) % n;
+                out
+            }
+            Action::Open if f.focus + 1 < n => {
+                let out = ask_word(f, f.focus);
+                f.focus += 1;
+                out
+            }
+            Action::Open => self.submit(),
+            _ => vec![],
+        }
+    }
+
+    /// The form's last Enter.
+    fn submit(&mut self) -> Vec<Cmd> {
+        let pending = self.pending_seed();
+        let label = self
+            .dialog
+            .as_ref()
+            .and_then(Dialog::seed)
+            .and_then(|s| self.seeds.labels.get(s))
+            .cloned();
+        let Some(f) = self.form() else {
+            return vec![];
+        };
+        f.note = None;
+        let seed = f.seed.clone().unwrap_or_default();
+        let cmd = match f.kind {
+            Kind::Generate | Kind::Import => match new_seed(f) {
+                Ok(c) => c,
+                Err(note) => {
+                    f.note = note;
+                    return vec![];
+                }
+            },
+            Kind::Unlock => match f.fields.first_mut().map(|x| x.take()) {
+                Some(Ok(passphrase)) => Cmd::VaultUnlock { seed, passphrase },
+                _ => return vec![],
+            },
+            Kind::Hidden => match hidden(f, seed) {
+                Ok(c) => c,
+                Err(note) => {
+                    f.note = note;
+                    return vec![];
+                }
+            },
+            Kind::Remove => {
+                let ok = f.fields.first().zip(label).is_some_and(|(x, l)| x.is(&l));
+                f.fields.iter_mut().for_each(|x| x.clear());
+                if !ok {
+                    f.note = Some(LABEL_WRONG);
+                    return vec![];
+                }
+                if pending && !f.second {
+                    f.second = true;
+                    f.note = Some(LABEL_AGAIN);
+                    return vec![];
+                }
+                Cmd::VaultRemove {
+                    seed,
+                    unbacked: pending,
+                }
+            }
+            Kind::Gate => {
+                let ok = f.fields.first().is_some_and(|x| x.is(GATE_WORD));
+                f.fields.iter_mut().for_each(|x| x.clear());
+                if !ok {
+                    f.note = Some(TYPE_REVEAL);
+                    return vec![];
+                }
+                Cmd::BackupReveal { seed }
+            }
+            Kind::Check => {
+                if f.fields.iter().any(|x| x.is_empty()) {
+                    f.note = Some(EMPTY);
+                    return vec![];
+                }
+                match join(f.fields.iter(), 3 * WORD) {
+                    Ok(answers) => Cmd::BackupVerify { seed, answers },
+                    Err(c) => {
+                        f.note = Some(c);
+                        return vec![];
+                    }
+                }
+            }
+        };
+        f.busy = true;
+        vec![cmd]
+    }
+
+    /// Whether the dialog's seed has its backup pending.
+    fn pending_seed(&self) -> bool {
+        let Some(id) = self.dialog.as_ref().and_then(Dialog::seed) else {
+            return false;
+        };
+        self.seeds
+            .rows
+            .iter()
+            .any(|r| r.id == id && r.marks.contains(&Mark::BackupPending))
+    }
+
+    /// The dialog closed; the cells overwritten when it held a secret.
+    fn close(&mut self) -> Vec<Cmd> {
+        match self.dialog.take() {
+            Some(d) if d.secret() => vec![Cmd::Overwrite],
+            _ => vec![],
+        }
+    }
+
+    /// Leaving the reveal: overwritten, then the purge offer where the alternate screen was not confirmed, else the check.
+    fn leave_reveal(&mut self, seed: String) -> Vec<Cmd> {
+        let mut out = self.close();
+        if self.alt_confirmed {
+            out.extend(self.challenge(seed));
+        } else {
+            self.dialog = Some(Dialog::Purge { seed });
+        }
+        out
+    }
+
+    fn challenge(&mut self, seed: String) -> Vec<Cmd> {
+        self.dialog = Some(Dialog::Form(Form::check(&seed)));
+        vec![Cmd::BackupChallenge { seed }]
+    }
+
+    /// Every seed locked: the dialogs closed, the cells overwritten, the seed list shown.
+    fn lock_all(&mut self) -> Vec<Cmd> {
+        self.suspend();
+        vec![Cmd::Overwrite, Cmd::VaultLockAll]
+    }
+
     /// A result of a command.
     pub fn msg(&mut self, m: Msg) -> Vec<Cmd> {
+        if m.code() == Some("Internal") {
+            return vec![Cmd::Exit(Exit::Internal)];
+        }
+        let on = self
+            .dialog
+            .as_ref()
+            .and_then(Dialog::seed)
+            .map(str::to_owned);
+        let waiting =
+            |k: Kind| matches!(&self.dialog, Some(Dialog::Form(f)) if f.kind == k && f.busy);
+        let on_seed = |k: Kind, s: &String| waiting(k) && on.as_ref() == Some(s);
         match m {
-            Msg::Failed("Internal") | Msg::Seeds(Err("Internal")) => {
-                vec![Cmd::Exit(Exit::Internal)]
-            }
-            Msg::Failed(_) => vec![],
             Msg::Seeds(r) => {
                 self.seeds.read(r);
                 vec![]
             }
+            Msg::Generated(r) if waiting(Kind::Generate) => match r {
+                Ok(info) => {
+                    let mut out = self.close();
+                    self.dialog = Some(Dialog::Form(Form::gate(&info.id)));
+                    out.push(Cmd::VaultSeeds);
+                    out
+                }
+                Err(code) => self.refused(code),
+            },
+            Msg::Imported(r) if waiting(Kind::Import) => self.done(r.map(|_| ())),
+            Msg::Unlocked(s, r) if on_seed(Kind::Unlock, &s) => self.done(r),
+            Msg::Removed(r) if waiting(Kind::Remove) => self.done(r),
+            Msg::Hidden(s, r) if on_seed(Kind::Hidden, &s) => match r {
+                Ok(id) => {
+                    self.seeds.hidden.push(HiddenSet { seed: s, id });
+                    self.close()
+                }
+                Err(code) => self.refused(code),
+            },
+            Msg::Revealed(s, r) if on_seed(Kind::Gate, &s) => match r {
+                Ok(words) => {
+                    self.dialog = Some(Dialog::Reveal { seed: s, words });
+                    vec![]
+                }
+                Err(code) => self.refused(code),
+            },
+            Msg::Challenge(s, r) if on_seed(Kind::Check, &s) => match r {
+                Ok(p) => {
+                    if let Some(Dialog::Form(f)) = &mut self.dialog {
+                        f.ask(&p);
+                    }
+                    vec![]
+                }
+                Err(code) => self.refused(code),
+            },
+            Msg::Verified(s, r) if on_seed(Kind::Check, &s) => match r {
+                Ok(true) => {
+                    let mut out = self.close();
+                    out.push(Cmd::VaultConfirmBackup { seed: s });
+                    out
+                }
+                Ok(false) => {
+                    if let Some(Dialog::Form(f)) = &mut self.dialog {
+                        f.fields.iter_mut().for_each(|x| x.clear());
+                        f.note = Some(WRONG_WORD);
+                    }
+                    vec![Cmd::BackupChallenge { seed: s }]
+                }
+                Err(code) => self.refused(code),
+            },
+            Msg::Confirmed(r) => {
+                if let Err(code) = r {
+                    self.seeds.note = Some(Note::Code(code));
+                }
+                vec![Cmd::VaultSeeds]
+            }
+            Msg::WordInList(i, yes) => {
+                if let Some(Dialog::Form(f)) = &mut self.dialog {
+                    if let Some(x) = f.fields.get_mut(i).filter(|x| x.check == Check::Asked) {
+                        x.check = if yes { Check::InList } else { Check::NotInList };
+                    }
+                }
+                vec![]
+            }
+            // `Failed`, `Locked`, and a result for a dialog no longer open (locked, left): nothing to show
+            _ => vec![],
         }
     }
 
-    /// An SDK event: the models it touches are read again; it never moves focus (CLI-TUI-08 (7)).
+    /// A form's call succeeded: closed, the list read again.
+    fn done(&mut self, r: R<()>) -> Vec<Cmd> {
+        match r {
+            Ok(()) => {
+                let mut out = self.close();
+                out.push(Cmd::VaultSeeds);
+                out
+            }
+            Err(code) => self.refused(code),
+        }
+    }
+
+    /// A form's call failed: its code on the form, which takes keys again.
+    fn refused(&mut self, code: &'static str) -> Vec<Cmd> {
+        if let Some(Dialog::Form(f)) = &mut self.dialog {
+            f.busy = false;
+            f.note = Some(code);
+        }
+        vec![]
+    }
+
+    /// What the view models hold of `seed` dropped (CLI-TUI-16, Fable U17): its per-seed models, its hidden sets, a dialog
+    /// on it (overwritten when it held a secret).
+    fn forget(&mut self, seed: &str) -> Vec<Cmd> {
+        self.held.remove(seed);
+        self.seeds.hidden.retain(|h| h.seed != seed);
+        if self.dialog.as_ref().and_then(Dialog::seed) == Some(seed) {
+            return self.close();
+        }
+        vec![]
+    }
+
+    /// An SDK event: the models it touches are read again; it never moves focus (CLI-TUI-08 (7)) and never moves the idle
+    /// deadline.
     pub fn event(&mut self, e: &scaas_sdk::Event) -> Vec<Cmd> {
         use scaas_sdk::Event as E;
         match e {
+            E::SeedLocked { seed } => {
+                let mut out = self.forget(seed);
+                out.push(Cmd::VaultSeeds);
+                out
+            }
+            E::HiddenOpsAbandoned { count } => {
+                self.seeds.note = Some(Note::Abandoned(*count));
+                vec![]
+            }
             E::SeedUnlocked { .. }
-            | E::SeedLocked { .. }
             | E::KeystoreChanged { .. }
             | E::KeystoreMismatch { .. }
             | E::KeystoreRollback
@@ -167,14 +714,32 @@ impl App {
         }
     }
 
-    /// The one-second tick (plan T3: the idle deadline).
-    pub fn tick(&mut self, _now: Instant) -> Vec<Cmd> {
+    /// The tick, `now` on the idle clock (`idle::now`): past the deadline, every seed locked and the seed list shown.
+    pub fn tick(&mut self, now: Duration) -> Vec<Cmd> {
+        if self.idle.due(now) {
+            return self.lock_all();
+        }
         vec![]
+    }
+
+    /// Before the process stops (`SIGTSTP`) and at a lock: the dialogs closed, the seed list.
+    pub fn suspend(&mut self) {
+        self.dialog = None;
+        self.help = false;
+        self.screen = Screen::Seeds;
+    }
+
+    /// After `SIGCONT`: the seed list, and the idle deadline checked at `now` (the clock may have run past it while stopped).
+    pub fn cont(&mut self, now: Duration) -> Vec<Cmd> {
+        self.suspend();
+        let mut out = vec![Cmd::VaultSeeds];
+        out.extend(self.tick(now));
+        out
     }
 
     /// The frame `d` completed at `at`: what it drew is what was seen.
     pub fn frame_done(&mut self, d: Drawn, at: Instant) {
-        if !d.too_small && d.screen == Screen::Seeds {
+        if !d.too_small && d.screen == Screen::Seeds && self.dialog.is_none() {
             self.seeds.top = d.lines.start;
         }
         self.last = Some((d, at));
@@ -197,7 +762,13 @@ impl App {
             return d;
         }
         let map = self.keys.map;
-        let foot = layout::footer(Mode::Keys, &self.actions(false), map, self.look, area.width);
+        let foot = layout::footer(
+            self.mode(),
+            &self.actions(false),
+            map,
+            self.look,
+            area.width,
+        );
         let [banner, tabs, main, footer] = Layout::vertical([
             Constraint::Length(self.banner.len() as u16),
             Constraint::Length(1),
@@ -217,8 +788,12 @@ impl App {
             .title(format!(" {} ", self.screen.title()));
         let inner = block.inner(main);
         f.render_widget(block, main);
-        d.lines = match self.screen {
-            Screen::Seeds => ui::seeds::list(f, inner, &self.seeds, self.look),
+        d.lines = match (self.screen, &self.dialog) {
+            (Screen::Seeds, Some(dialog)) => {
+                let warn = self.remote || !self.alt_confirmed;
+                ui::backup::dialog(f, inner, dialog, &self.seeds, warn, self.look)
+            }
+            (Screen::Seeds, None) => ui::seeds::list(f, inner, &self.seeds, self.look),
             _ => {
                 f.render_widget(Paragraph::new("Not built yet."), inner);
                 0..1
@@ -230,4 +805,96 @@ impl App {
         }
         d
     }
+}
+
+/// An import word field left: its word asked of the SDK's list once (none for an empty field or another form).
+fn ask_word(f: &mut Form, i: usize) -> Vec<Cmd> {
+    if f.kind != Kind::Import || !IMPORT_WORDS.contains(&i) {
+        return vec![];
+    }
+    let Some(x) = f
+        .fields
+        .get_mut(i)
+        .filter(|x| !x.is_empty() && x.check == Check::None)
+    else {
+        return vec![];
+    };
+    match x.copy() {
+        Ok(word) => {
+            x.check = Check::Asked;
+            vec![Cmd::VaultWordInList { field: i, word }]
+        }
+        Err(_) => vec![],
+    }
+}
+
+/// Two fields typed again: both cleared, the focus on the first; the note.
+fn retype(f: &mut Form, first: usize) -> Option<&'static str> {
+    for x in f.fields.iter_mut().skip(first).take(2) {
+        x.clear();
+    }
+    f.focus = first;
+    Some(DIFFER)
+}
+
+/// Generate or import: the label, the words (import), the vault passphrase typed twice (the last two fields).
+fn new_seed(f: &mut Form) -> Result<Cmd, Option<&'static str>> {
+    let last = f.fields.len().saturating_sub(1);
+    let pass = last.saturating_sub(1);
+    let same = f
+        .fields
+        .get(pass)
+        .zip(f.fields.get(last))
+        .is_some_and(|(a, b)| a.same(b));
+    if !same {
+        return Err(retype(f, pass));
+    }
+    let label = f
+        .fields
+        .first()
+        .map(|x| x.text_value().to_owned())
+        .unwrap_or_default();
+    let words = match f.kind {
+        Kind::Import => Some(
+            join(
+                f.fields.get(IMPORT_WORDS).unwrap_or_default().iter(),
+                PHRASE,
+            )
+            .map_err(Some)?,
+        ),
+        _ => None,
+    };
+    if let Some(x) = f.fields.get_mut(last) {
+        x.clear();
+    }
+    let passphrase = f.fields.get_mut(pass).ok_or(None)?.take().map_err(Some)?;
+    Ok(match words {
+        Some(words) => Cmd::VaultImportWords {
+            label,
+            words,
+            passphrase,
+        },
+        None => Cmd::VaultGenerate { label, passphrase },
+    })
+}
+
+/// A hidden set: the vault passphrase, the BIP-39 passphrase typed twice (never empty: that is the main set).
+fn hidden(f: &mut Form, seed: String) -> Result<Cmd, Option<&'static str>> {
+    let (Some(p), Some(b), Some(b2)) = (f.fields.first(), f.fields.get(1), f.fields.get(2)) else {
+        return Err(None);
+    };
+    if p.is_empty() || b.is_empty() {
+        return Err(Some(EMPTY));
+    }
+    if !b.same(b2) {
+        return Err(retype(f, 1));
+    }
+    let bip39 = f.fields.get_mut(1).ok_or(None)?.take().map_err(Some)?;
+    let passphrase = f.fields.first_mut().ok_or(None)?.take().map_err(Some)?;
+    f.fields.iter_mut().for_each(|x| x.clear());
+    Ok(Cmd::VaultOpenHidden {
+        seed,
+        passphrase,
+        bip39,
+    })
 }

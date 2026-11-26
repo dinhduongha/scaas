@@ -4,7 +4,7 @@
 
 use super::layout::wrap;
 use super::Look;
-use crate::vm::seeds::{Flow, Mark, Seeds};
+use crate::vm::seeds::{Flow, Mark, Note, Seeds};
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -99,9 +99,32 @@ pub fn list(f: &mut Frame, area: Rect, vm: &Seeds, look: Look) -> Range<usize> {
             spans.push(Span::styled(piece, label));
             doc.push(Line::from(std::mem::take(&mut spans)));
         }
+        // a hidden set of this seed (spec §5.3, Fable I3): session only, not followed after lock
+        for _ in vm.hidden.iter().filter(|h| h.seed == r.id) {
+            doc.push(Line::from(vec![
+                Span::raw(" ".repeat(2 + col)),
+                Span::raw("hidden set, this session only: not followed after lock"),
+            ]));
+        }
         if chosen {
             sel_lines = first..doc.len();
         }
+    }
+    match vm.note {
+        Some(Note::Abandoned(n)) => {
+            doc.push(Line::from(""));
+            doc.push(Line::from(format!(
+                "A hidden set was locked: its operations are not followed after lock ({n})."
+            )));
+        }
+        Some(Note::Code(code)) => {
+            doc.push(Line::from(""));
+            doc.push(Line::from(vec![
+                Span::raw("The SDK refused: "),
+                Span::raw(code),
+            ]));
+        }
+        None => {}
     }
     let h = usize::from(area.height);
     let mut top = vm.top.min(doc.len().saturating_sub(h));

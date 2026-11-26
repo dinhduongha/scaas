@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The seed list (spec §5.3): `vault seeds` as rows keyed by the seed's id, each with its marks as words (CLI-TUI-07); the
-//! selection follows the id, never the index (CLI-TUI-08 (7)). Plan T3 adds unlock, generate, import and backup. UNAUDITED.
+//! selection follows the id, never the index (CLI-TUI-08 (7)). The dialogs over it (plan T3): generate, import, unlock, a hidden
+//! set, remove, and the backup's gate, reveal, purge and check ([`Dialog`]), each a form of [`Field`]s. UNAUDITED.
 
+use crate::input::secret::{Field, Sec, WORD};
 use crate::input::Action;
 use crate::ui::text::{inert_label, Inert};
 use scaas_sdk::vault::SeedInfo;
+use std::collections::BTreeMap;
 
 /// A state a row shows, always as its word; colour is only an extra (spec §12).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -78,9 +81,29 @@ pub enum Flow {
     Failed(&'static str),
 }
 
+/// A hidden set open in this session (spec §5.3): its seed and its session id; never written.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HiddenSet {
+    pub seed: String,
+    pub id: String,
+}
+
+/// A line under the list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Note {
+    /// `HiddenOpsAbandoned { count }` (Fable I3)
+    Abandoned(u32),
+    /// an SDK error code
+    Code(&'static str),
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Seeds {
     pub rows: Vec<SeedRow>,
+    /// each seed's label as the keystore holds it, by id (the typed confirmation of a removal is compared with it)
+    pub labels: BTreeMap<String, String>,
+    pub hidden: Vec<HiddenSet>,
+    pub note: Option<Note>,
     /// the selected row's id
     pub selected: Option<String>,
     pub flow: Flow,
@@ -94,6 +117,10 @@ impl Seeds {
         match r {
             Ok(list) => {
                 self.rows = list.iter().map(SeedRow::of).collect();
+                self.labels = list
+                    .iter()
+                    .map(|s| (s.id.clone(), s.label.clone()))
+                    .collect();
                 self.flow = Flow::Ready;
                 let kept = self
                     .selected
@@ -122,19 +149,203 @@ impl Seeds {
         self.selected = self.rows.get(j).map(|r| r.id.clone());
     }
 
-    /// The actions this list takes: moving needs two rows.
-    pub fn actions(&self) -> &'static [Action] {
+    pub fn row(&self) -> Option<&SeedRow> {
+        self.rows.get(self.index()?)
+    }
+
+    /// The actions this list takes: moving needs two rows; open (unlock) a locked row, lock an unlocked one; a new seed and
+    /// an import always; a hidden set and remove on a selected row.
+    pub fn actions(&self) -> Vec<Action> {
+        let mut v = vec![];
         if self.rows.len() >= 2 {
-            &[
+            v.extend([
                 Action::Up,
                 Action::Down,
                 Action::PageUp,
                 Action::PageDown,
                 Action::First,
                 Action::Last,
-            ]
-        } else {
-            &[]
+            ]);
+        }
+        let row = self.row();
+        match row.map(|r| r.marks.contains(&Mark::Unlocked)) {
+            Some(false) => v.push(Action::Open),
+            Some(true) => v.push(Action::Lock),
+            None => {}
+        }
+        v.extend([Action::Generate, Action::Import]);
+        if row.is_some() {
+            v.extend([Action::Hidden, Action::Remove]);
+        }
+        v
+    }
+}
+
+/// What a form is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// label, the vault passphrase twice
+    Generate,
+    /// label, one field per word (24), the vault passphrase twice
+    Import,
+    /// the vault passphrase
+    Unlock,
+    /// the vault passphrase, the BIP-39 passphrase twice (the SDK can store no check value, so every open asks twice)
+    Hidden,
+    /// the seed's label typed; for a seed whose backup is pending, typed a second time
+    Remove,
+    /// the typed word `reveal` (CLI-TUI-15)
+    Gate,
+    /// three words of the new seed, at the SDK's positions
+    Check,
+}
+
+impl Kind {
+    pub fn title(self) -> &'static str {
+        match self {
+            Kind::Generate => "A new seed",
+            Kind::Import => "Import a seed from its words",
+            Kind::Unlock => "Unlock",
+            Kind::Hidden => "Open a hidden set",
+            Kind::Remove => "Remove",
+            Kind::Gate => "The new seed's words",
+            Kind::Check => "Check the backup",
+        }
+    }
+}
+
+/// The import form's word fields: indices 1 to 24.
+pub const IMPORT_WORDS: std::ops::RangeInclusive<usize> = 1..=24;
+
+#[derive(Debug, Clone)]
+pub struct Form {
+    pub kind: Kind,
+    /// the seed it acts on (none for generate and import)
+    pub seed: Option<String>,
+    pub fields: Vec<Field>,
+    pub focus: usize,
+    /// the TUI's own words or an SDK code
+    pub note: Option<&'static str>,
+    /// sent to the SDK, waiting for the answer: keys do nothing
+    pub busy: bool,
+    /// a removal's second confirmation (backup pending)
+    pub second: bool,
+}
+
+impl Form {
+    fn new(kind: Kind, seed: Option<String>, fields: Vec<Field>) -> Form {
+        Form {
+            kind,
+            seed,
+            fields,
+            focus: 0,
+            note: None,
+            busy: false,
+            second: false,
+        }
+    }
+
+    pub fn generate() -> Form {
+        let f = vec![
+            Field::text("label", 256),
+            Field::secret("vault passphrase"),
+            Field::secret("again"),
+        ];
+        Form::new(Kind::Generate, None, f)
+    }
+
+    pub fn import() -> Form {
+        let mut f = vec![Field::text("label", 256)];
+        f.extend(IMPORT_WORDS.map(|n| Field::new("word", Some(n as u32), true, WORD)));
+        f.extend([Field::secret("vault passphrase"), Field::secret("again")]);
+        Form::new(Kind::Import, None, f)
+    }
+
+    pub fn unlock(seed: &str) -> Form {
+        let f = vec![Field::secret("vault passphrase")];
+        Form::new(Kind::Unlock, Some(seed.into()), f)
+    }
+
+    pub fn hidden(seed: &str) -> Form {
+        let f = vec![
+            Field::secret("vault passphrase"),
+            Field::secret("BIP-39 passphrase"),
+            Field::secret("again"),
+        ];
+        Form::new(Kind::Hidden, Some(seed.into()), f)
+    }
+
+    pub fn remove(seed: &str) -> Form {
+        Form::new(
+            Kind::Remove,
+            Some(seed.into()),
+            vec![Field::text("label", 256)],
+        )
+    }
+
+    pub fn gate(seed: &str) -> Form {
+        Form::new(
+            Kind::Gate,
+            Some(seed.into()),
+            vec![Field::text("type reveal", 16)],
+        )
+    }
+
+    /// The check, waiting for its positions (`busy` until they come).
+    pub fn check(seed: &str) -> Form {
+        let mut f = Form::new(Kind::Check, Some(seed.into()), vec![]);
+        f.busy = true;
+        f
+    }
+
+    /// The SDK's positions: three empty word fields.
+    pub fn ask(&mut self, positions: &[u32]) {
+        self.fields = positions
+            .iter()
+            .map(|p| Field::new("word", Some(*p), true, WORD))
+            .collect();
+        self.focus = 0;
+        self.busy = false;
+    }
+
+    pub fn has_secret(&self) -> bool {
+        self.fields.iter().any(|f| f.secret)
+    }
+
+    pub fn field(&mut self) -> Option<&mut Field> {
+        self.fields.get_mut(self.focus)
+    }
+}
+
+/// A dialog over the seed list.
+#[derive(Debug, Clone)]
+pub enum Dialog {
+    Form(Form),
+    /// the new seed's words, once (CLI-TUI-15)
+    Reveal {
+        seed: String,
+        words: Sec,
+    },
+    /// after the reveal, where the alternate screen was not confirmed: the scrollback purge offered (CLI-TUI-16)
+    Purge {
+        seed: String,
+    },
+}
+
+impl Dialog {
+    pub fn seed(&self) -> Option<&str> {
+        match self {
+            Dialog::Form(f) => f.seed.as_deref(),
+            Dialog::Reveal { seed, .. } | Dialog::Purge { seed } => Some(seed),
+        }
+    }
+
+    /// Leaving it overwrites the cells (CLI-TUI-16): the reveal, or a form with a secret field.
+    pub fn secret(&self) -> bool {
+        match self {
+            Dialog::Form(f) => f.has_secret() || f.kind == Kind::Check,
+            Dialog::Reveal { .. } => true,
+            Dialog::Purge { .. } => false,
         }
     }
 }

@@ -36,6 +36,6 @@ scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
 │                                                                                                                      │
 │                                                                                                                      │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-[keys]  ↑ up  ↓ down  PgUp page up  PgDn page down  Home first  End last  Tab/→ next screen  S-Tab/← previous screen
-? help  L lock all  q quit
+[keys]  ↑ up  ↓ down  PgUp page up  PgDn page down  Home first  End last  Enter open  n new seed  i import  H hidden set
+d remove  Tab/→ next screen  S-Tab/← previous screen  ? help  L lock all  q quit
 -- styles

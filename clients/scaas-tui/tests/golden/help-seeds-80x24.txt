@@ -1,13 +1,16 @@
 scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
-┌ Seeds ───────────────────────────────────────────────────────────────────────┐
-│> unlocked                                daily                               │
-│  locked    b┌ help ────────────────────────────────────────────┐             │
-│  locked     │↑             up                                  │             │
-│  locked     │↓             down                                │wrap at eight│
-│             │PgUp          page up                             │ytes         │
-│  unlocked  b│PgDn          page down                           │             │
-│  locked     │Home          first                               │             │
-│             │End           last                                │             │
+┌ Seeds ──────┌ help ────────────────────────────────────────────┐─────────────┐
+│> unlocked   │↑             up                                  │             │
+│  locked    b│↓             down                                │             │
+│  locked     │PgUp          page up                             │             │
+│  locked     │PgDn          page down                           │wrap at eight│
+│             │Home          first                               │ytes         │
+│  unlocked  b│End           last                                │             │
+│  locked     │x             lock                                │             │
+│             │n             new seed                            │             │
+│             │i             import                              │             │
+│             │H             hidden set                          │             │
+│             │d             remove                              │             │
 │             │Tab/→         next screen                         │             │
 │             │S-Tab/←       previous screen                     │             │
 │             │?             help                                │             │
@@ -17,19 +20,19 @@ scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
 │             │Ctrl-Y confirms, on the confirm screen only.      │             │
 │             │In a field every printable key is input;          │             │
 │             │Esc, Tab and Enter leave it.                      │             │
-│             └──────────────────────────────────────────────────┘             │
-│                                                                              │
-│                                                                              │
-└──────────────────────────────────────────────────────────────────────────────┘
+└─────────────└──────────────────────────────────────────────────┘─────────────┘
 [keys]  Esc back  ? help  q quit
 -- styles
  0   0..10  Reset Reset BOLD
  0  10..17  Cyan Reset BOLD
+ 1  14..66  Cyan Reset NONE
  2   3..11  Green Reset NONE
- 2  43..48  Reset Reset BOLD
+ 2  14..15  Cyan Reset NONE
+ 2  65..66  Cyan Reset NONE
  3   3..9   Blue Reset NONE
  3  13..14  Yellow Reset NONE
- 3  14..66  Cyan Reset NONE
+ 3  14..15  Cyan Reset NONE
+ 3  65..66  Cyan Reset NONE
  4   3..9   Blue Reset NONE
  4  14..15  Cyan Reset NONE
  4  65..66  Cyan Reset NONE
@@ -65,7 +68,13 @@ scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
 17  65..66  Cyan Reset NONE
 18  14..15  Cyan Reset NONE
 18  65..66  Cyan Reset NONE
-19  14..66  Cyan Reset NONE
+19  14..15  Cyan Reset NONE
+19  65..66  Cyan Reset NONE
+20  14..15  Cyan Reset NONE
+20  65..66  Cyan Reset NONE
+21  14..15  Cyan Reset NONE
+21  65..66  Cyan Reset NONE
+22  14..66  Cyan Reset NONE
 23   8..11  Cyan Reset NONE
 23  18..19  Cyan Reset NONE
 23  26..27  Cyan Reset NONE

@@ -37,12 +37,14 @@ scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
 │                                                                                                                      │
 │                                                                                                                      │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-[keys]  Tab/→ next screen  S-Tab/← previous screen  ? help  L lock all  q quit
+[keys]  n new seed  i import  Tab/→ next screen  S-Tab/← previous screen  ? help  L lock all  q quit
 -- styles
  0   0..10  Reset Reset BOLD
  0  10..17  Cyan Reset BOLD
-39   8..13  Cyan Reset NONE
-39  27..34  Cyan Reset NONE
-39  52..53  Cyan Reset NONE
-39  60..61  Cyan Reset NONE
-39  72..73  Cyan Reset NONE
+39   8..9   Cyan Reset NONE
+39  20..21  Cyan Reset NONE
+39  30..35  Cyan Reset NONE
+39  49..56  Cyan Reset NONE
+39  74..75  Cyan Reset NONE
+39  82..83  Cyan Reset NONE
+39  94..95  Cyan Reset NONE

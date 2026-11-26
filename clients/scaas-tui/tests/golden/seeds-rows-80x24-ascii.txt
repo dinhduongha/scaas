@@ -18,10 +18,10 @@ scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
 |                                                                              |
 |                                                                              |
 |                                                                              |
-|                                                                              |
 +------------------------------------------------------------------------------+
 [keys]  Up up  Down down  PgUp page up  PgDn page down  Home first  End last
-Tab/Right next screen  S-Tab/Left previous screen  ? help  L lock all  q quit
+Enter open  n new seed  i import  H hidden set  d remove  Tab/Right next screen
+S-Tab/Left previous screen  ? help  L lock all  q quit
 -- styles
  0   0..10  Reset Reset BOLD
  0  10..17  Cyan Reset BOLD
@@ -36,14 +36,19 @@ Tab/Right next screen  S-Tab/Left previous screen  ? help  L lock all  q quit
  7  13..27  Yellow Reset NONE
  9   3..9   Blue Reset NONE
  9  29..41  Yellow Reset NONE
-22   8..10  Cyan Reset NONE
-22  15..19  Cyan Reset NONE
-22  26..30  Cyan Reset NONE
-22  40..44  Cyan Reset NONE
-22  56..60  Cyan Reset NONE
-22  68..71  Cyan Reset NONE
-23   0..9   Cyan Reset NONE
-23  23..33  Cyan Reset NONE
-23  51..52  Cyan Reset NONE
-23  59..60  Cyan Reset NONE
-23  71..72  Cyan Reset NONE
+21   8..10  Cyan Reset NONE
+21  15..19  Cyan Reset NONE
+21  26..30  Cyan Reset NONE
+21  40..44  Cyan Reset NONE
+21  56..60  Cyan Reset NONE
+21  68..71  Cyan Reset NONE
+22   0..5   Cyan Reset NONE
+22  12..13  Cyan Reset NONE
+22  24..25  Cyan Reset NONE
+22  34..35  Cyan Reset NONE
+22  48..49  Cyan Reset NONE
+22  58..67  Cyan Reset NONE
+23   0..10  Cyan Reset NONE
+23  28..29  Cyan Reset NONE
+23  36..37  Cyan Reset NONE
+23  48..49  Cyan Reset NONE

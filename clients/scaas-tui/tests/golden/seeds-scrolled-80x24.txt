@@ -1,6 +1,5 @@
 scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
 ┌ Seeds ───────────────────────────────────────────────────────────────────────┐
-│  locked  seed 11                                                             │
 │  locked  seed 12                                                             │
 │  locked  seed 13                                                             │
 │  locked  seed 14                                                             │
@@ -21,7 +20,8 @@ scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
 │> locked  seed 29                                                             │
 └──────────────────────────────────────────────────────────────────────────────┘
 [keys]  ↑ up  ↓ down  PgUp page up  PgDn page down  Home first  End last
-Tab/→ next screen  S-Tab/← previous screen  ? help  L lock all  q quit
+Enter open  n new seed  i import  H hidden set  d remove  Tab/→ next screen
+S-Tab/← previous screen  ? help  L lock all  q quit
 -- styles
  0   0..10  Reset Reset BOLD
  0  10..17  Cyan Reset BOLD
@@ -43,16 +43,20 @@ Tab/→ next screen  S-Tab/← previous screen  ? help  L lock all  q quit
 17   3..9   Blue Reset NONE
 18   3..9   Blue Reset NONE
 19   3..9   Blue Reset NONE
-20   3..9   Blue Reset NONE
-20  11..18  Reset Reset BOLD
-22   8..9   Cyan Reset NONE
-22  14..15  Cyan Reset NONE
-22  22..26  Cyan Reset NONE
-22  36..40  Cyan Reset NONE
-22  52..56  Cyan Reset NONE
-22  64..67  Cyan Reset NONE
-23   0..5   Cyan Reset NONE
-23  19..26  Cyan Reset NONE
-23  44..45  Cyan Reset NONE
-23  52..53  Cyan Reset NONE
-23  64..65  Cyan Reset NONE
+19  11..18  Reset Reset BOLD
+21   8..9   Cyan Reset NONE
+21  14..15  Cyan Reset NONE
+21  22..26  Cyan Reset NONE
+21  36..40  Cyan Reset NONE
+21  52..56  Cyan Reset NONE
+21  64..67  Cyan Reset NONE
+22   0..5   Cyan Reset NONE
+22  12..13  Cyan Reset NONE
+22  24..25  Cyan Reset NONE
+22  34..35  Cyan Reset NONE
+22  48..49  Cyan Reset NONE
+22  58..63  Cyan Reset NONE
+23   0..7   Cyan Reset NONE
+23  25..26  Cyan Reset NONE
+23  33..34  Cyan Reset NONE
+23  45..46  Cyan Reset NONE

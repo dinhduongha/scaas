@@ -36,8 +36,8 @@ scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
 |                                                                                                                      |
 |                                                                                                                      |
 +----------------------------------------------------------------------------------------------------------------------+
-[keys]  Up up  Down down  PgUp page up  PgDn page down  Home first  End last  Tab/Right next screen
-S-Tab/Left previous screen  ? help  L lock all  q quit
+[keys]  Up up  Down down  PgUp page up  PgDn page down  Home first  End last  Enter open  n new seed  i import
+H hidden set  d remove  Tab/Right next screen  S-Tab/Left previous screen  ? help  L lock all  q quit
 -- styles
  0   0..10  Reset Reset BOLD
  0  10..17  Cyan Reset BOLD
@@ -58,8 +58,13 @@ S-Tab/Left previous screen  ? help  L lock all  q quit
 38  40..44  Cyan Reset NONE
 38  56..60  Cyan Reset NONE
 38  68..71  Cyan Reset NONE
-38  78..87  Cyan Reset NONE
-39   0..10  Cyan Reset NONE
-39  28..29  Cyan Reset NONE
-39  36..37  Cyan Reset NONE
-39  48..49  Cyan Reset NONE
+38  78..83  Cyan Reset NONE
+38  90..91  Cyan Reset NONE
+38 102..103 Cyan Reset NONE
+39   0..1   Cyan Reset NONE
+39  14..15  Cyan Reset NONE
+39  24..33  Cyan Reset NONE
+39  47..57  Cyan Reset NONE
+39  75..76  Cyan Reset NONE
+39  83..84  Cyan Reset NONE
+39  95..96  Cyan Reset NONE

@@ -1,0 +1,29 @@
+scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
+┌ Seeds ───────────────────────────────────────────────────────────────────────┐
+│The terminal did not confirm its alternate screen: the words may              │
+│remain in its scrollback.                                                     │
+│                                                                              │
+│Enter: purge the scrollback now (it also removes your earlier                 │
+│scrollback). Esc: keep it.                                                    │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+[keys]  Enter open  Esc back
+-- styles
+ 0   0..10  Reset Reset BOLD
+ 0  10..17  Cyan Reset BOLD
+23   8..13  Cyan Reset NONE
+23  20..23  Cyan Reset NONE

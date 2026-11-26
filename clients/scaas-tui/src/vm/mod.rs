@@ -1,7 +1,19 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! View models (spec §5.1): one module per screen, plain structs of rows that carry their ids, an enum of flow states, no
 //! toolkit type and no SDK call. Names are provisional until scaas-app's view-model contract (B10) lands. UNAUDITED.
+pub mod backup;
 pub mod seeds;
+
+use crate::ui::text::Inert;
+
+/// What the view models hold for one seed beyond its row (CLI-TUI-16, Fable U17): dropped whole at its `SeedLocked`. Plan T4,
+/// T5 and T8 add their per-seed models here (forms, prepared values, quotes, balances), so the lock forgets them by
+/// construction.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Held {
+    /// decrypted amounts by account (plan T8 fills it)
+    pub decrypted: Vec<(String, Inert)>,
+}
 
 /// The screens (spec §5.2), in tab order. Accounts, activity, endpoints and settings come with plan T4 to T6; until then
 /// they show an empty state.

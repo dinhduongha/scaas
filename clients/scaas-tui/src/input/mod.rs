@@ -6,6 +6,8 @@
 //! only, never a jump to the end (CLI-TUI-08 (2)), and is the only place `Ctrl-Y` is bound. Never bound: `Ctrl-B`, `Ctrl-A`,
 //! `Ctrl-S`, `Ctrl-Q`, `Ctrl-\`; no action needs `Alt` or a function key (tests/keymap.rs). UNAUDITED.
 
+pub mod secret;
+
 use crate::config::Keymap;
 use crossterm::event::{KeyCode as K, KeyEvent, KeyEventKind, KeyModifiers as M};
 
@@ -31,6 +33,12 @@ pub enum Action {
     NextField,
     PrevField,
     Delete,
+    /// the seed list (plan T3): a new seed, an import, lock the selected seed, open a hidden set of it, remove it
+    Generate,
+    Import,
+    Lock,
+    Hidden,
+    Remove,
 }
 
 impl Action {
@@ -54,6 +62,11 @@ impl Action {
             Action::NextField => "next field",
             Action::PrevField => "previous field",
             Action::Delete => "delete",
+            Action::Generate => "new seed",
+            Action::Import => "import",
+            Action::Lock => "lock",
+            Action::Hidden => "hidden set",
+            Action::Remove => "remove",
         }
     }
 }
@@ -115,6 +128,11 @@ pub const BASIC: &[Binding] = &[
     b(&[Chord(K::Enter, NONE)], "Enter", Action::Open),
     b(&[Chord(K::Esc, NONE)], "Esc", Action::Back),
     b(&[Chord(K::Char('?'), NONE)], "?", Action::Help),
+    b(&[Chord(K::Char('n'), NONE)], "n", Action::Generate),
+    b(&[Chord(K::Char('i'), NONE)], "i", Action::Import),
+    b(&[Chord(K::Char('x'), NONE)], "x", Action::Lock),
+    b(&[Chord(K::Char('H'), NONE)], "H", Action::Hidden),
+    b(&[Chord(K::Char('d'), NONE)], "d", Action::Remove),
     b(&[Chord(K::Char('L'), NONE)], "L", Action::LockAll),
     b(&[Chord(K::Char('q'), NONE)], "q", Action::Quit),
 ];

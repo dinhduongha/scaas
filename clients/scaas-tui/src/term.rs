@@ -55,6 +55,59 @@ pub fn enter() -> Result<(), Refused> {
     Ok(())
 }
 
+/// The scrollback purge (CSI 3 J): only after a reveal where the alternate screen was not confirmed, on consent (CLI-TUI-16).
+pub const PURGE: &[u8] = b"\x1b[3J";
+
+/// Whether the terminal confirms the alternate screen (spec §5.3): a DECRQM query of mode 1049 (`CSI ? 1049 $ p`) then DA1
+/// (`CSI c`), read off the terminal before the input thread starts; confirmed only by `CSI ? 1049 ; 1 $ y` or `; 2 $ y`
+/// before DA1's answer. No DA1 answer within a second also means "not confirmed" (the T1 verify record: tmux answers DA1,
+/// not the DECRQM). Bytes after DA1's answer in the same read are dropped (typed during the start).
+pub fn alt_screen_confirmed() -> bool {
+    use rustix::event::{poll, PollFd, PollFlags, Timespec};
+    let mut out = std::io::stdout();
+    if out
+        .write_all(b"\x1b[?1049$p\x1b[c")
+        .and_then(|_| out.flush())
+        .is_err()
+    {
+        return false;
+    }
+    let stdin = std::io::stdin();
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(1);
+    let mut got = Vec::new();
+    let mut buf = [0u8; 64];
+    while got.len() < 256 && !da1_answered(&got) {
+        let left = end.saturating_duration_since(std::time::Instant::now());
+        let t = Timespec {
+            tv_sec: left.as_secs() as _,
+            tv_nsec: left.subsec_nanos() as _,
+        };
+        let mut fds = [PollFd::new(&stdin, PollFlags::IN)];
+        match poll(&mut fds, Some(&t)) {
+            Ok(n) if n > 0 => {}
+            _ => break,
+        }
+        match rustix::io::read(&stdin, &mut buf) {
+            Ok(n) if n > 0 => got.extend_from_slice(buf.get(..n).unwrap_or_default()),
+            _ => break,
+        }
+    }
+    let has = |p: &[u8]| got.windows(p.len()).any(|w| w == p);
+    has(b"\x1b[?1049;1$y") || has(b"\x1b[?1049;2$y")
+}
+
+/// Whether `b` holds a DA1 answer: `CSI ?` digits and `;`, then `c`.
+fn da1_answered(b: &[u8]) -> bool {
+    b.windows(3).enumerate().any(|(i, w)| {
+        w == b"\x1b[?"
+            && b.get(i + 3..)
+                .unwrap_or_default()
+                .iter()
+                .find(|c| !(c.is_ascii_digit() || **c == b';'))
+                == Some(&b'c')
+    })
+}
+
 /// The bytes that clear a `w` × `h` screen: spaces over every cell in two full frames, the cursor homed.
 pub fn clear_bytes(w: u16, h: u16) -> Vec<u8> {
     let cells = usize::from(w) * usize::from(h);

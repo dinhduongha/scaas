@@ -18,8 +18,8 @@ scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
 |                                                                              |
 |                                                                              |
 |                                                                              |
-|                                                                              |
 +------------------------------------------------------------------------------+
 [keys]  Up up  Down down  PgUp page up  PgDn page down  Home first  End last
-Tab/Right next screen  S-Tab/Left previous screen  ? help  L lock all  q quit
+Enter open  n new seed  i import  H hidden set  d remove  Tab/Right next screen
+S-Tab/Left previous screen  ? help  L lock all  q quit
 -- styles

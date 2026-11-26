@@ -1,1 +1,2 @@
-[keys]  Tab/→ next screen  S-Tab/← previous screen  ? help  L lock all  q quit
+[keys]  n new seed  i import  Tab/→ next screen  S-Tab/← previous screen  ? help
+L lock all  q quit

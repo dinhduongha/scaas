@@ -126,3 +126,429 @@ fn start_refuses_feature_bits_process() {
     p.write(b"q");
     assert!(p.wait_exit().success());
 }
+
+// ---- plan T3: the seed screens on the real binary (spec §5.3, §8, §14; CLI-TUI-15, CLI-TUI-16) ----
+
+use pty::{heavy, replay};
+
+/// high-entropy canaries (no dictionary word)
+const PASS: &str = "Kq7Zt9Vx3Rm2Pw8L";
+const BIP: &str = "Hd5Wq2Xn9Ty4Bk7M";
+const IMPORT_PASS: &str = "Vb3Jm8Qs1Xe6Ny4D";
+const WRONG_WORD: &str = "Xj4Qp8Lz";
+const TWELVE: &str =
+    "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+
+fn start_seeds(env: &[(&str, &str)], d: tempfile::TempDir, alt: bool) -> Pty {
+    let p = Pty::spawn_with(&[], env, d, alt);
+    p.wait_for("q quit");
+    p
+}
+
+/// The screen's rows, one per line (vt100's `contents` joins a row filled to its last column with the next).
+fn rows_of(s: &vt100::Screen) -> String {
+    s.rows(0, s.size().1.get()).collect::<Vec<_>>().join("\n")
+}
+
+fn contents(p: &Pty) -> String {
+    rows_of(&screen(&p.bytes()))
+}
+
+/// A new seed through its form, up to the gate (the seed unlocked, its backup pending).
+fn to_gate(p: &mut Pty, label: &str) {
+    p.write(b"n");
+    p.wait_for("A new seed");
+    p.write(label.as_bytes());
+    p.write(b"\t");
+    p.write(PASS.as_bytes());
+    p.write(b"\t");
+    p.write(PASS.as_bytes());
+    p.write(b"\r");
+    p.wait_for("Type reveal and press Enter");
+}
+
+/// The words on a screen: `n word` pairs, 1 to 24.
+fn words_on(text: &str) -> Vec<String> {
+    let mut found = std::collections::BTreeMap::new();
+    for line in text.lines() {
+        let t: Vec<&str> = line
+            .split(|c: char| c.is_whitespace() || c == '|')
+            .filter(|s| !s.is_empty())
+            .collect();
+        for w in t.windows(2) {
+            if let Ok(n @ 1..=24) = w[0].parse::<usize>() {
+                if w[1].chars().all(|c| c.is_ascii_lowercase()) {
+                    found.insert(n, w[1].to_string());
+                }
+            }
+        }
+    }
+    found.into_values().collect()
+}
+
+/// The gate passed: the words as the reveal frame shows them.
+fn reveal(p: &mut Pty) -> Vec<String> {
+    p.write(b"reveal");
+    p.write(b"\r");
+    p.wait_for("shown once");
+    let ok = p.wait_until(pty::DEADLINE, |b| {
+        words_on(&rows_of(&screen(b))).len() == 24
+    });
+    assert!(ok, "{}", contents(p));
+    words_on(&contents(p))
+}
+
+/// The reveal left (the purge offer answered when `purge` says), the three asked words typed: back on the list.
+fn leave_and_check(p: &mut Pty, words: &[String], purge: Option<bool>) {
+    p.write(b"\r");
+    if let Some(consent) = purge {
+        p.wait_for("did not confirm its alternate screen");
+        p.write(if consent { b"\r" } else { b"\x1b" });
+    }
+    p.wait_for("(secret)");
+    let text = contents(p);
+    let asked: Vec<usize> = text
+        .lines()
+        .filter_map(|l| {
+            let t: Vec<&str> = l.split_whitespace().collect();
+            let i = t.iter().position(|x| *x == "word")?;
+            t.get(i + 1)?.parse().ok()
+        })
+        .collect();
+    assert_eq!(asked.len(), 3, "{text}");
+    for n in asked {
+        p.write(words[n - 1].as_bytes());
+        p.write(b"\r");
+    }
+    p.wait_for("q quit");
+}
+
+/// Three consecutive words of the phrase, in order, on one line of `text`.
+fn visible(text: &str, words: &[String]) -> bool {
+    text.lines().any(|l| {
+        let t: Vec<&str> = l.split_whitespace().collect();
+        words.windows(3).any(|w3| {
+            let mut at = 0;
+            w3.iter()
+                .all(|w| match t.iter().skip(at).position(|x| x == w) {
+                    Some(i) => {
+                        at += i + 1;
+                        true
+                    }
+                    None => false,
+                })
+        })
+    })
+}
+
+/// The bytes `from..to` replayed after every escape sequence's start (the screen as it was at each step of every frame):
+/// the first offset where three consecutive words show, and that screen.
+fn shown_between(
+    b: &[u8],
+    sizes: &[(usize, u16, u16)],
+    from: usize,
+    to: usize,
+    words: &[String],
+) -> Option<(usize, String)> {
+    let nz = |n: u16| std::num::NonZeroU16::new(n).unwrap();
+    let mut p = vt100::Parser::new(nz(24), nz(80), 0);
+    let mut sizes = sizes.iter().peekable();
+    let mut at = 0;
+    let mut feed = |p: &mut vt100::Parser, end: usize, at: &mut usize| {
+        while let Some(&&(off, r, c)) = sizes.peek() {
+            if off > end {
+                break;
+            }
+            p.process(&b[*at..off.max(*at)]);
+            *at = off.max(*at);
+            p.set_size(nz(r), nz(c));
+            sizes.next();
+        }
+        p.process(&b[*at..end]);
+        *at = end;
+    };
+    feed(&mut p, from, &mut at);
+    let cuts: Vec<usize> = (from + 1..to)
+        .filter(|i| b[*i] == 0x1b)
+        .chain([to])
+        .collect();
+    for c in cuts {
+        feed(&mut p, c, &mut at);
+        let t = rows_of(p.screen());
+        if visible(&t, words) {
+            return Some((c, t));
+        }
+    }
+    None
+}
+
+#[test]
+fn reveal_shown_only_in_reveal() {
+    let _h = heavy();
+    let mut p = start_seeds(&[], dirs(), true);
+    to_gate(&mut p, "replay");
+    let before = p.bytes().len();
+    let words = reveal(&mut p);
+    assert_eq!(words.len(), 24);
+    let mut sizes = vec![];
+    // a resize during the reveal: drawn again at the new size, still the reveal
+    for (rows, cols) in [(30, 100), (24, 80)] {
+        sizes.push((p.bytes().len(), rows, cols));
+        p.resize(rows, cols);
+        let s = sizes.clone();
+        let w = words.clone();
+        let ok = p.wait_until(pty::DEADLINE, |b| {
+            let t = rows_of(&replay(b, &s));
+            t.contains(&format!("24 {}", w[23])) && visible(&t, &w)
+        });
+        assert!(
+            ok,
+            "{rows}x{cols}: {}",
+            rows_of(&replay(&p.bytes(), &sizes))
+        );
+    }
+    // the reveal frame drawn whole before the leave's offset is taken
+    while !p.quiet_for(Duration::from_millis(300)) {}
+    let leave = p.bytes().len();
+    // positive control of the check: the reveal frame shows them
+    assert!(visible(&rows_of(&replay(&p.bytes(), &sizes)), &words));
+    leave_and_check(&mut p, &words, None);
+    p.write(b"q");
+    assert!(p.wait_exit().success());
+    let b = p.bytes();
+    assert_eq!(
+        shown_between(&b, &sizes, 0, before, &words),
+        None,
+        "before the reveal"
+    );
+    // left: the first bytes after the Enter are the overwrite; from its end on, never again
+    let clear = scaas_tui::term::clear_bytes(80, 24);
+    let gone = b[leave..]
+        .windows(clear.len())
+        .position(|w| w == clear.as_slice())
+        .map(|i| leave + i + clear.len())
+        .expect("no overwrite after the reveal");
+    assert_eq!(
+        shown_between(&b, &sizes, gone, b.len(), &words),
+        None,
+        "after the reveal"
+    );
+}
+
+#[test]
+fn purge_only_when_unconfirmed() {
+    let _h = heavy();
+    // the alternate screen confirmed: no offer and no CSI 3 J at any point, exit included
+    let mut p = start_seeds(&[], dirs(), true);
+    to_gate(&mut p, "confirmed");
+    let w = reveal(&mut p);
+    leave_and_check(&mut p, &w, None);
+    p.write(b"q");
+    assert!(p.wait_exit().success());
+    let b = p.bytes();
+    assert!(
+        !contains(&b, scaas_tui::term::PURGE),
+        "a purge with the alternate screen confirmed"
+    );
+    assert!(!String::from_utf8_lossy(&b).contains("did not confirm"));
+    // not confirmed: offered after the reveal; refused: none; consented: one, after the consent
+    let mut p = start_seeds(&[], dirs(), false);
+    to_gate(&mut p, "first");
+    let w = reveal(&mut p);
+    leave_and_check(&mut p, &w, Some(false));
+    assert!(
+        !contains(&p.bytes(), scaas_tui::term::PURGE),
+        "a purge without consent"
+    );
+    to_gate(&mut p, "second");
+    reveal(&mut p);
+    p.write(b"\r");
+    p.wait_for("did not confirm its alternate screen");
+    let at = p.bytes().len();
+    p.write(b"\r");
+    p.wait_for("(secret)");
+    let b = p.bytes();
+    assert!(
+        contains(&b[at..], scaas_tui::term::PURGE),
+        "no purge after consent"
+    );
+    assert_eq!(
+        b.windows(4)
+            .filter(|x| *x == scaas_tui::term::PURGE)
+            .count(),
+        1
+    );
+    p.write(b"\x1b");
+    p.wait_for("q quit");
+    p.write(b"q");
+    assert!(p.wait_exit().success());
+    assert_eq!(
+        p.bytes()
+            .windows(4)
+            .filter(|x| *x == scaas_tui::term::PURGE)
+            .count(),
+        1,
+        "a purge at exit"
+    );
+}
+
+/// A seed unlocked, on the list: the start of the hang-up and suspend tests.
+fn unlocked(report: &std::path::Path) -> Pty {
+    let d = dirs();
+    let r = report.to_str().unwrap().to_owned();
+    let mut p = start_seeds(&[("SCAAS_TUI_TEST_REPORT", r.as_str())], d, true);
+    to_gate(&mut p, "held");
+    p.write(b"\x1b");
+    p.wait_for("> unlocked");
+    p
+}
+
+#[test]
+fn hangup_locks() {
+    let _h = heavy();
+    let r = tempfile::tempdir().unwrap();
+    let report = r.path().join("report");
+    let mut p = unlocked(&report);
+    p.signal(libc::SIGHUP);
+    assert!(p.wait_exit().success());
+    assert_eq!(
+        std::fs::read_to_string(&report).unwrap(),
+        "unlocked=0\n",
+        "the hang-up did not lock all first"
+    );
+    restored(&mut p, "SIGHUP after an unlock");
+}
+
+#[test]
+fn suspend_locks() {
+    let _h = heavy();
+    let r = tempfile::tempdir().unwrap();
+    let report = r.path().join("report");
+    let mut p = unlocked(&report);
+    let at = p.bytes().len();
+    p.signal(libc::SIGTSTP);
+    assert!(p.stopped(), "not stopped");
+    assert_eq!(
+        std::fs::read_to_string(&report).unwrap(),
+        "unlocked=0\n",
+        "stopped before lock_all"
+    );
+    let b = p.bytes();
+    assert!(
+        contains(&b[at..], &scaas_tui::term::clear_bytes(80, 24)),
+        "not cleared"
+    );
+    let s = screen(&b);
+    assert!(!s.alternate_screen() && s.contents().trim().is_empty());
+    p.signal(libc::SIGCONT);
+    p.wait_for("> locked");
+    assert!(screen(&p.bytes()).alternate_screen());
+    p.write(b"q");
+    assert!(p.wait_exit().success());
+}
+
+fn files(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return vec![];
+    };
+    rd.flat_map(|e| {
+        let p = e.unwrap().path();
+        if p.is_dir() {
+            files(&p)
+        } else {
+            vec![p]
+        }
+    })
+    .collect()
+}
+
+#[test]
+fn secret_scan() {
+    let _h = heavy();
+    let d = dirs();
+    let (config, data) = (d.path().join("config"), d.path().join("data"));
+    let mut p = start_seeds(&[], d, true);
+    let clear = scaas_tui::term::clear_bytes(80, 24);
+    let mut cleared = vec![];
+    // generate, the reveal, the check
+    to_gate(&mut p, "scan");
+    let words = reveal(&mut p);
+    let at = p.bytes().len();
+    leave_and_check(&mut p, &words, None);
+    cleared.push(("after the reveal", contains(&p.bytes()[at..], &clear)));
+    // lock, unlock with the canary
+    let at = p.bytes().len();
+    p.write(b"L");
+    p.wait_for("> locked");
+    cleared.push(("at lock", contains(&p.bytes()[at..], &clear)));
+    p.write(b"\r");
+    p.wait_for("The seed's vault passphrase");
+    p.write(PASS.as_bytes());
+    p.write(b"\r");
+    p.wait_for("> unlocked");
+    // a hidden set
+    p.write(b"H");
+    p.wait_for("Open a hidden set");
+    for s in [PASS, BIP, BIP] {
+        p.write(s.as_bytes());
+        p.write(b"\t");
+    }
+    // the Tabs went round to the first field again: Enter walks to the last and submits
+    p.write(b"\r\r\r");
+    p.wait_for("hidden set, this session only");
+    // an import: a wrong word typed and deleted first, then the twelve, then the passphrase twice
+    p.write(b"i");
+    p.wait_for("Import a seed");
+    p.write(b"imported\t");
+    p.write(WRONG_WORD.as_bytes());
+    p.write(&[0x7f; 8]);
+    for w in TWELVE.split(' ') {
+        p.write(w.as_bytes());
+        p.write(b"\t");
+    }
+    p.write(&[b'\t'; 12]);
+    p.write(IMPORT_PASS.as_bytes());
+    p.write(b"\t");
+    p.write(IMPORT_PASS.as_bytes());
+    p.write(b"\r");
+    p.wait_for("short_seed");
+    // suspend and continue
+    let at = p.bytes().len();
+    p.signal(libc::SIGTSTP);
+    assert!(p.stopped());
+    cleared.push(("at suspend", contains(&p.bytes()[at..], &clear)));
+    p.signal(libc::SIGCONT);
+    p.wait_for("q quit");
+    // exit
+    let at = p.bytes().len();
+    p.write(b"q");
+    assert!(p.wait_exit().success());
+    let b = p.bytes();
+    cleared.push(("at exit", contains(&b[at..], &clear)));
+    for (when, ok) in cleared {
+        assert!(ok, "no overwrite and two full frames {when}");
+    }
+    // the typed secrets: never in the stream (the drawn words are, the scan's positive control)
+    assert!(contains(&b, words[0].as_bytes()));
+    for c in [PASS, BIP, IMPORT_PASS, WRONG_WORD] {
+        assert!(!contains(&b, c.as_bytes()), "{c} reached the terminal");
+    }
+    if !words.iter().any(|w| w == "abandon" || w == "about") {
+        assert!(
+            !contains(&b, b"abandon") && !contains(&b, b"about"),
+            "an imported word drawn"
+        );
+    }
+    assert_eq!(foreign_sequences(&b), Vec::<String>::new());
+    // nothing written under the configuration directory; no canary in the data directory
+    assert_eq!(files(&config), Vec::<std::path::PathBuf>::new());
+    let stored = files(&data);
+    assert!(!stored.is_empty(), "the keystore was written (control)");
+    for f in stored {
+        let bytes = std::fs::read(&f).unwrap();
+        for c in [PASS, BIP, IMPORT_PASS, WRONG_WORD] {
+            assert!(!contains(&bytes, c.as_bytes()), "{c} in {f:?}");
+        }
+    }
+    restored(&mut p, "secret_scan exit");
+}

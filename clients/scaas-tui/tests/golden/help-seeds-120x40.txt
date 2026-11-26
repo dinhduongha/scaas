@@ -7,8 +7,6 @@ scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
 │  unlocked  backup pending                Ünïcödé pay\u{202E}fdp                                                      │
 │  locked                    imported_key  an old key                                                                  │
 │                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
 │                                 ┌ help ────────────────────────────────────────────┐                                 │
 │                                 │↑             up                                  │                                 │
 │                                 │↓             down                                │                                 │
@@ -16,6 +14,11 @@ scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
 │                                 │PgDn          page down                           │                                 │
 │                                 │Home          first                               │                                 │
 │                                 │End           last                                │                                 │
+│                                 │x             lock                                │                                 │
+│                                 │n             new seed                            │                                 │
+│                                 │i             import                              │                                 │
+│                                 │H             hidden set                          │                                 │
+│                                 │d             remove                              │                                 │
 │                                 │Tab/→         next screen                         │                                 │
 │                                 │S-Tab/←       previous screen                     │                                 │
 │                                 │?             help                                │                                 │
@@ -26,9 +29,6 @@ scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
 │                                 │In a field every printable key is input;          │                                 │
 │                                 │Esc, Tab and Enter leave it.                      │                                 │
 │                                 └──────────────────────────────────────────────────┘                                 │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
 │                                                                                                                      │
 │                                                                                                                      │
 │                                                                                                                      │
@@ -52,7 +52,11 @@ scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
  6  13..27  Yellow Reset NONE
  7   3..9   Blue Reset NONE
  7  29..41  Yellow Reset NONE
-11  34..86  Cyan Reset NONE
+ 9  34..86  Cyan Reset NONE
+10  34..35  Cyan Reset NONE
+10  85..86  Cyan Reset NONE
+11  34..35  Cyan Reset NONE
+11  85..86  Cyan Reset NONE
 12  34..35  Cyan Reset NONE
 12  85..86  Cyan Reset NONE
 13  34..35  Cyan Reset NONE
@@ -83,7 +87,13 @@ scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
 25  85..86  Cyan Reset NONE
 26  34..35  Cyan Reset NONE
 26  85..86  Cyan Reset NONE
-27  34..86  Cyan Reset NONE
+27  34..35  Cyan Reset NONE
+27  85..86  Cyan Reset NONE
+28  34..35  Cyan Reset NONE
+28  85..86  Cyan Reset NONE
+29  34..35  Cyan Reset NONE
+29  85..86  Cyan Reset NONE
+30  34..86  Cyan Reset NONE
 39   8..11  Cyan Reset NONE
 39  18..19  Cyan Reset NONE
 39  26..27  Cyan Reset NONE

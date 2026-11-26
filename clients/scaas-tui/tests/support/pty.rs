@@ -2,7 +2,9 @@
 //! The PTY harness (spec §14, Fable U16): the real binary on a pseudo-terminal, so crossterm's parser, raw mode and echo are
 //! real. `openpty`, the child a session leader with the slave as its controlling terminal and stdio, a reader thread keeping
 //! every byte of the master, writes, resizes, waits with deadlines (a condition variable on the collected bytes, never a sleep
-//! loop), the screen replayed through `vt100`, the sequence kinds scanned through `vte`. Unsafe here only (tests).
+//! loop), the screen replayed through `vt100`, the sequence kinds scanned through `vte`. Like tmux (the T1 verify record), the
+//! harness answers the TUI's DA1 query and not its DECRQM of mode 1049, unless spawned with `alt` (then it confirms the
+//! alternate screen). Unsafe here only (tests).
 #![allow(
     dead_code,
     unsafe_code,
@@ -16,7 +18,7 @@ use std::io::{Read, Write};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::process::{Child, Command, ExitStatus, Stdio};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 pub const BIN: &str = env!("CARGO_BIN_EXE_scaas-tui");
@@ -43,9 +45,34 @@ pub fn dirs() -> tempfile::TempDir {
     tempfile::tempdir().unwrap()
 }
 
+/// One binary at a time for the tests whose binary seals and opens vaults (scrypt, 128 MiB each): the memory stays bounded.
+pub fn heavy() -> MutexGuard<'static, ()> {
+    static ONE: Mutex<()> = Mutex::new(());
+    ONE.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+const DECRQM: &[u8] = b"\x1b[?1049$p";
+const DA1: &[u8] = b"\x1b[c";
+
+fn count(b: &[u8], pat: &[u8]) -> usize {
+    b.windows(pat.len()).filter(|w| *w == pat).count()
+}
+
 impl Pty {
-    /// The binary on an 80 × 24 pseudo-terminal, with `args` and `env` (beside `TERM` and the XDG directories in `dirs`).
+    /// The binary on an 80 × 24 pseudo-terminal, with `args` and `env` (beside `TERM` and the XDG directories in `dirs`); the
+    /// alternate screen not confirmed.
     pub fn spawn(args: &[&str], env: &[(&str, &str)], dirs: tempfile::TempDir) -> Pty {
+        Pty::spawn_with(args, env, dirs, false)
+    }
+
+    /// As [`Pty::spawn`]; `alt`: the DECRQM query of mode 1049 answered "set" (the alternate screen confirmed).
+    pub fn spawn_with(
+        args: &[&str],
+        env: &[(&str, &str)],
+        dirs: tempfile::TempDir,
+        alt: bool,
+    ) -> Pty {
         let (mut m, mut s) = (0, 0);
         let ws = libc::winsize {
             ws_row: 24,
@@ -91,11 +118,26 @@ impl Pty {
 
         let out: Out = Arc::new((Mutex::new(Vec::new()), Condvar::new()));
         let (o, mut r) = (out.clone(), master.try_clone().unwrap());
+        let mut answer = master.try_clone().unwrap();
         std::thread::spawn(move || {
             let mut buf = [0u8; 4096];
+            let (mut decrqm, mut da1) = (0, 0);
             // EIO once every slave descriptor is closed: the end
             while let Ok(n @ 1..) = r.read(&mut buf) {
-                o.0.lock().unwrap().extend_from_slice(&buf[..n]);
+                let mut g = o.0.lock().unwrap();
+                g.extend_from_slice(&buf[..n]);
+                // the answers, in the order a terminal gives them: DECRQM's (when `alt`), then DA1's
+                for _ in decrqm..count(&g, DECRQM) {
+                    if alt {
+                        let _ = answer.write_all(b"\x1b[?1049;1$y");
+                    }
+                }
+                decrqm = count(&g, DECRQM);
+                for _ in da1..count(&g, DA1) {
+                    let _ = answer.write_all(b"\x1b[?1;2c");
+                }
+                da1 = count(&g, DA1);
+                drop(g);
                 o.1.notify_all();
             }
         });
@@ -169,20 +211,35 @@ impl Pty {
         !self.wait_until(d, |b| b.len() > n)
     }
 
-    /// Waits for the child's exit (killed and a panic after [`DEADLINE`]).
+    /// Waits for the child's exit (killed and a panic after [`DEADLINE`]), then for its last bytes.
     pub fn wait_exit(&mut self) -> ExitStatus {
         let mut child = self.child.take().unwrap();
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
             let _ = tx.send(child.wait());
         });
-        match rx.recv_timeout(DEADLINE) {
+        let s = match rx.recv_timeout(DEADLINE) {
             Ok(s) => s.unwrap(),
             Err(_) => {
                 unsafe { libc::kill(self.pid, libc::SIGKILL) };
                 panic!("the child did not exit within {DEADLINE:?}");
             }
-        }
+        };
+        // the reader thread may not have read the child's last bytes yet: until none come for 200 ms
+        while !self.quiet_for(Duration::from_millis(200)) {}
+        s
+    }
+
+    /// Waits until the child stopped (`SIGSTOP`, `SIGTSTP`'s default): whether it did within [`DEADLINE`].
+    pub fn stopped(&self) -> bool {
+        let pid = self.pid;
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut st = 0;
+            let r = unsafe { libc::waitpid(pid, &mut st, libc::WUNTRACED) };
+            let _ = tx.send(r == pid && libc::WIFSTOPPED(st));
+        });
+        rx.recv_timeout(DEADLINE).unwrap_or(false)
     }
 
     /// The slave's mode now.
@@ -218,12 +275,21 @@ pub fn same_mode(a: &libc::termios, b: &libc::termios) -> bool {
 
 /// The bytes replayed on an 80 × 24 terminal.
 pub fn screen(bytes: &[u8]) -> vt100::Screen {
-    let mut p = vt100::Parser::new(
-        std::num::NonZeroU16::new(24).unwrap(),
-        std::num::NonZeroU16::new(80).unwrap(),
-        0,
-    );
-    p.process(bytes);
+    replay(bytes, &[])
+}
+
+/// The bytes replayed from 80 × 24, the size changed to (rows, cols) at each byte offset of `sizes` (in order).
+pub fn replay(bytes: &[u8], sizes: &[(usize, u16, u16)]) -> vt100::Screen {
+    let nz = |n: u16| std::num::NonZeroU16::new(n).unwrap();
+    let mut p = vt100::Parser::new(nz(24), nz(80), 0);
+    let mut at = 0;
+    for &(off, rows, cols) in sizes {
+        let off = off.min(bytes.len());
+        p.process(&bytes[at..off]);
+        p.set_size(nz(rows), nz(cols));
+        at = off;
+    }
+    p.process(&bytes[at..]);
     p.screen().clone()
 }
 
@@ -240,7 +306,7 @@ pub fn contains(bytes: &[u8], pat: &[u8]) -> bool {
 }
 
 /// The sequences outside the allow-list (spec §14): any OSC, DCS, APC, PM or SOS; a CSI other than cursor moves, erases,
-/// SGR and the private modes 25, 1049 and 2004.
+/// SGR, the private modes 25, 1049 and 2004, and the start's DECRQM of mode 1049 and DA1 (spec §5.3).
 pub fn foreign_sequences(bytes: &[u8]) -> Vec<String> {
     struct Scan(Vec<String>);
     impl vte::Perform for Scan {
@@ -255,6 +321,9 @@ pub fn foreign_sequences(bytes: &[u8]) -> Vec<String> {
             let ok = match (inter, c) {
                 ([], 'A' | 'B' | 'C' | 'D' | 'G' | 'H' | 'd' | 'f' | 'J' | 'K' | 'm') => true,
                 ([b'?'], 'h' | 'l') => ps.iter().all(|p| matches!(p, 25 | 1049 | 2004)),
+                // the start's two queries (spec §5.3): DECRQM of mode 1049, DA1
+                ([b'?', b'$'], 'p') => ps == [1049],
+                ([], 'c') => ps.iter().all(|p| *p == 0),
                 _ => false,
             };
             if !ok {

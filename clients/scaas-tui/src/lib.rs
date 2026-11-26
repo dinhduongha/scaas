@@ -12,6 +12,7 @@
 
 pub mod app;
 pub mod config;
+pub mod idle;
 pub mod input;
 pub mod profiles;
 pub mod runner;
@@ -80,6 +81,14 @@ mod hooks {
     #[allow(clippy::panic)]
     pub fn panic_now() -> ! {
         panic!("scaas-tui-canary-panic-5f1d")
+    }
+
+    /// `unlocked=<n>` written to the file `SCAAS_TUI_TEST_REPORT` names: the seeds still unlocked after a lock (hang-up,
+    /// suspend), as the PTY tests read it.
+    pub async fn report(r: &crate::runner::Runner) {
+        if let Some(f) = std::env::var_os("SCAAS_TUI_TEST_REPORT") {
+            let _ = std::fs::write(f, format!("unlocked={}\n", r.unlocked().await));
+        }
     }
 }
 
@@ -191,7 +200,9 @@ fn start() -> Result<ExitCode, Refused> {
         colour: tui.colour && std::env::var_os("NO_COLOR").is_none(),
         ascii: tui.ascii || !ui::utf8_locale(|k| std::env::var(k).ok()),
     };
-    let app = App::new(banner, look, tui.keymap);
+    let mut app = App::new(banner, look, tui.keymap);
+    app.idle = idle::Idle::new(tui.idle_secs);
+    app.remote = vm::backup::remote(|k| std::env::var_os(k).is_some());
     let handle = rt.handle().clone();
     rt.block_on(session(
         SdkConfig {
@@ -263,6 +274,8 @@ fn io_refused<E>(_: E) -> Refused {
 /// Locks every seed, restores the terminal, and the exit code.
 async fn leave(runner: &Runner, exit: Exit) -> ExitCode {
     runner.lock_all().await;
+    #[cfg(feature = "test-hooks")]
+    hooks::report(runner).await;
     let _ = std::io::stdout().flush();
     term::restore();
     match exit {
@@ -300,6 +313,7 @@ async fn session(cfg: SdkConfig, mut app: App) -> Result<ExitCode, Refused> {
     });
 
     term::enter()?;
+    app.alt_confirmed = term::alt_screen_confirmed();
     let mut terminal = fresh_terminal()?;
     let (in_tx, mut in_rx) = unbounded_channel::<Batch>();
     std::thread::spawn(move || read_input(in_tx));
@@ -307,10 +321,22 @@ async fn session(cfg: SdkConfig, mut app: App) -> Result<ExitCode, Refused> {
     let mut tick = tokio::time::interval(Duration::from_secs(1));
     let mut cmds = app.start();
     loop {
-        if let Some(e) = dispatch(cmds, &runner) {
-            // ratatui's terminal shows the cursor when dropped: before the restore, never after it
-            drop(terminal);
-            return Ok(leave(&runner, e).await);
+        for c in std::mem::take(&mut cmds) {
+            match c {
+                Cmd::Exit(e) => {
+                    // ratatui's terminal shows the cursor when dropped: before the restore, never after it
+                    drop(terminal);
+                    return Ok(leave(&runner, e).await);
+                }
+                Cmd::Overwrite => terminal = fresh_terminal()?,
+                Cmd::Purge => {
+                    let mut out = std::io::stdout();
+                    out.write_all(term::PURGE)
+                        .and_then(|_| out.flush())
+                        .map_err(io_refused)?;
+                }
+                c => runner.run(c),
+            }
         }
         let mut drawn = None;
         terminal
@@ -320,45 +346,44 @@ async fn session(cfg: SdkConfig, mut app: App) -> Result<ExitCode, Refused> {
             app.frame_done(d, Instant::now());
         }
         cmds = tokio::select! {
-            Some((batch, at)) = in_rx.recv() => {
+            Some((mut batch, at)) = in_rx.recv() => {
                 #[cfg(feature = "test-hooks")]
                 fault(&batch, &runner);
-                app.input(&batch, at)
+                // a new size: the cells overwritten at it and the next frame drawn in full (never only an erase-display)
+                let resized = batch.iter().any(|e| matches!(e, crossterm::event::Event::Resize(..)));
+                let mut c = if resized { vec![Cmd::Overwrite] } else { vec![] };
+                c.extend(app.input(&batch, at));
+                input::secret::wipe(&mut batch);
+                // a key moves the idle deadline now
+                c.extend(app.tick(idle::now()));
+                c
             }
             Some(m) = msg_rx.recv() => app.msg(m),
             Some(e) = ev_rx.recv() => app.event(&e),
-            now = tick.tick() => app.tick(now.into_std()),
+            _ = tick.tick() => app.tick(idle::now()),
             // ponytail: the 30 s wait for signed rows to reach `sent` comes with the operations (plan T5)
             _ = hup.recv() => vec![Cmd::Exit(Exit::Quit)],
             _ = term_sig.recv() => vec![Cmd::Exit(Exit::Quit)],
             _ = tstp.recv() => {
+                app.suspend();
                 runner.lock_all().await;
+                #[cfg(feature = "test-hooks")]
+                hooks::report(&runner).await;
                 let _ = std::io::stdout().flush();
                 term::restore();
                 term::stop_self();
-                // continued: back in (the SIGCONT arm redraws as well; plan T3 checks the idle deadline here)
+                // continued: back in, the seed list, the idle deadline checked (the SIGCONT arm does the same again)
                 term::enter()?;
                 terminal = fresh_terminal()?;
-                vec![]
+                app.cont(idle::now())
             }
             _ = cont.recv() => {
                 term::enter()?;
                 terminal = fresh_terminal()?;
-                vec![]
+                app.cont(idle::now())
             }
         };
     }
-}
-
-/// The commands to the Runner, in order; an exit stops there and is returned.
-fn dispatch(cmds: Vec<Cmd>, runner: &Runner) -> Option<Exit> {
-    for c in cmds {
-        match c {
-            Cmd::Exit(e) => return Some(e),
-            c => runner.run(c),
-        }
-    }
-    None
 }
 
 /// The test hooks' faults, set off by the key `!`.

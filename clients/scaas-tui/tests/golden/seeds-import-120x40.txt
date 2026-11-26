@@ -1,0 +1,50 @@
+scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
+┌ Seeds ───────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│Import a seed from its words                                                                                          │
+│One field per word, 12 to 24 words; a paste into word 1 fills them.                                                   │
+│                                                                                                                      │
+│  label              restored                                                                                         │
+│  word  1  (secret)  in the list                             word 13  (secret)  checking                              │
+│> word  2  (secret)  not in the list                         word 14  (secret)                                        │
+│  word  3  (secret)                                          word 15  (secret)                                        │
+│  word  4  (secret)                                          word 16  (secret)                                        │
+│  word  5  (secret)                                          word 17  (secret)                                        │
+│  word  6  (secret)                                          word 18  (secret)                                        │
+│  word  7  (secret)                                          word 19  (secret)                                        │
+│  word  8  (secret)                                          word 20  (secret)                                        │
+│  word  9  (secret)                                          word 21  (secret)                                        │
+│  word 10  (secret)                                          word 22  (secret)                                        │
+│  word 11  (secret)                                          word 23  (secret)                                        │
+│  word 12  (secret)                                          word 24  (secret)                                        │
+│  vault passphrase   (secret)                                                                                         │
+│  again              (secret)                                                                                         │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+[field]  Esc back  Tab next field  S-Tab previous field  Enter open  Bksp delete
+-- styles
+ 0   0..10  Reset Reset BOLD
+ 0  10..17  Cyan Reset BOLD
+ 2   1..29  Reset Reset BOLD
+ 7   3..12  Cyan Reset BOLD
+39   9..12  Cyan Reset NONE
+39  19..22  Cyan Reset NONE
+39  35..40  Cyan Reset NONE
+39  57..62  Cyan Reset NONE
+39  69..73  Cyan Reset NONE

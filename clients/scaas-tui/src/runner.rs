@@ -1,43 +1,158 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The Runner: executes the App's commands against the SDK, each call spawned on the runtime, its result sent back as a
-//! [`Msg`]; the event loop never awaits an SDK call (spec §3). UNAUDITED.
+//! [`Msg`] (one per command); the event loop never awaits an SDK call (spec §3). It holds the SDK objects the App names by id:
+//! a new seed's `SeedBackup`, until its check passed. UNAUDITED.
 
 use crate::app::{Cmd, Msg};
+use crate::input::secret::Sec;
+use scaas_sdk::vault::{
+    ConfirmRemove, ConfirmRemoveUnbacked, Generate, ImportWords, Remove, SeedBackup, Unlock,
+};
 use scaas_sdk::Sdk;
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, PoisonError};
 use tokio::sync::mpsc::UnboundedSender;
+
+type Backups = Arc<Mutex<HashMap<String, Arc<SeedBackup>>>>;
 
 pub struct Runner {
     sdk: Arc<Sdk>,
     tx: UnboundedSender<Msg>,
+    backups: Backups,
+}
+
+fn backup(b: &Backups, seed: &str) -> Result<Arc<SeedBackup>, &'static str> {
+    b.lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get(seed)
+        .cloned()
+        .ok_or("Argument")
 }
 
 impl Runner {
     pub fn new(sdk: Arc<Sdk>, tx: UnboundedSender<Msg>) -> Runner {
-        Runner { sdk, tx }
+        Runner {
+            sdk,
+            tx,
+            backups: Arc::default(),
+        }
     }
 
-    /// A command other than an exit (the event loop takes those), spawned; its result comes back as a `Msg`.
+    /// A command other than the event loop's own ([`Cmd::local`]), spawned; its result comes back as one `Msg`.
     pub fn run(&self, c: Cmd) {
-        let (sdk, tx) = (self.sdk.clone(), self.tx.clone());
-        match c {
-            Cmd::Exit(_) => {}
-            Cmd::VaultSeeds => {
-                tokio::spawn(async move {
-                    let r = sdk.vault().seeds().await.map_err(|e| e.code());
-                    let _ = tx.send(Msg::Seeds(r));
-                });
-            }
-            Cmd::VaultLockAll => {
-                // the SDK's `SeedLocked` events bring the list up to date
-                tokio::spawn(async move { sdk.vault().lock_all().await });
-            }
+        if c.local() {
+            return;
         }
+        let (tx, backups) = (self.tx.clone(), self.backups.clone());
+        let v = self.sdk.vault();
+        tokio::spawn(async move {
+            let m = match c {
+                Cmd::Exit(_) | Cmd::Overwrite | Cmd::Purge => return,
+                Cmd::VaultSeeds => Msg::Seeds(v.seeds().await.map_err(|e| e.code())),
+                // the SDK's `SeedLocked` events bring the list up to date
+                Cmd::VaultLockAll => {
+                    v.lock_all().await;
+                    Msg::Locked
+                }
+                Cmd::VaultLock { seed } => {
+                    v.lock(seed).await;
+                    Msg::Locked
+                }
+                Cmd::VaultUnlock { seed, passphrase } => {
+                    let r = v
+                        .unlock(seed.clone(), Unlock::Passphrase(passphrase.0))
+                        .await;
+                    Msg::Unlocked(seed, r.map_err(|e| e.code()))
+                }
+                Cmd::VaultOpenHidden {
+                    seed,
+                    passphrase,
+                    bip39,
+                } => {
+                    let r = v
+                        .open_hidden(seed.clone(), Unlock::Passphrase(passphrase.0), bip39.0)
+                        .await;
+                    Msg::Hidden(seed, r.map(|s| s.id).map_err(|e| e.code()))
+                }
+                Cmd::VaultGenerate { label, passphrase } => {
+                    let req = Generate {
+                        label,
+                        vault_passphrase: passphrase.0,
+                    };
+                    Msg::Generated(match v.generate(req).await {
+                        Ok(n) => {
+                            backups
+                                .lock()
+                                .unwrap_or_else(PoisonError::into_inner)
+                                .insert(n.info.id.clone(), n.backup);
+                            Ok(n.info)
+                        }
+                        Err(e) => Err(e.code()),
+                    })
+                }
+                Cmd::VaultImportWords {
+                    label,
+                    words,
+                    passphrase,
+                } => {
+                    let req = ImportWords {
+                        label,
+                        words: words.0,
+                        vault_passphrase: passphrase.0,
+                    };
+                    Msg::Imported(v.import_words(req).await.map_err(|e| e.code()))
+                }
+                Cmd::VaultWordInList { field, word } => {
+                    Msg::WordInList(field, v.word_in_list(word.0))
+                }
+                Cmd::VaultConfirmBackup { seed } => {
+                    let r = v.confirm_backup(seed.clone()).await.map_err(|e| e.code());
+                    if r.is_ok() {
+                        backups
+                            .lock()
+                            .unwrap_or_else(PoisonError::into_inner)
+                            .remove(&seed);
+                    }
+                    Msg::Confirmed(r)
+                }
+                Cmd::VaultRemove { seed, unbacked } => {
+                    let req = Remove {
+                        seed,
+                        confirm: ConfirmRemove {},
+                        unbacked: unbacked.then_some(ConfirmRemoveUnbacked {}),
+                    };
+                    Msg::Removed(v.remove(req).await.map_err(|e| e.code()))
+                }
+                Cmd::BackupReveal { seed } => {
+                    let r = backup(&backups, &seed)
+                        .and_then(|b| b.reveal().map_err(|e| e.code()))
+                        .map(Sec);
+                    Msg::Revealed(seed, r)
+                }
+                Cmd::BackupChallenge { seed } => {
+                    let r =
+                        backup(&backups, &seed).and_then(|b| b.challenge().map_err(|e| e.code()));
+                    Msg::Challenge(seed, r)
+                }
+                Cmd::BackupVerify { seed, answers } => {
+                    let r = backup(&backups, &seed)
+                        .and_then(|b| b.verify(answers.0).map_err(|e| e.code()));
+                    Msg::Verified(seed, r)
+                }
+            };
+            let _ = tx.send(m);
+        });
     }
 
     /// Every seed locked (before any exit, at `SIGTSTP`).
     pub async fn lock_all(&self) {
         self.sdk.vault().lock_all().await;
+    }
+
+    /// How many seeds are unlocked now (the test hooks' report).
+    pub async fn unlocked(&self) -> usize {
+        let seeds = self.sdk.vault().seeds().await.unwrap_or_default();
+        seeds.iter().filter(|s| s.unlocked).count()
     }
 
     /// A result sent back to the App (a test hook's fake `Internal` comes this way).

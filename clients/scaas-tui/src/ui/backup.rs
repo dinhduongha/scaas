@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The dialogs over the seed list (spec §5.3, §8): the forms (a secret field is one fixed placeholder, whatever it holds), the
+//! backup's gate with its warning (CLI-TUI-15), the words once, the purge offer (CLI-TUI-16). UNAUDITED.
+
+use super::Look;
+use crate::input::secret::{Check, Field, PLACEHOLDER};
+use crate::vm::backup::WARNING;
+use crate::vm::seeds::{Dialog, Form, Kind, Seeds, IMPORT_WORDS};
+use ratatui::layout::Rect;
+use ratatui::style::{Color, Modifier, Style};
+use ratatui::text::{Line, Span};
+use ratatui::widgets::Paragraph;
+use ratatui::Frame;
+use std::ops::Range;
+
+/// The dialog into `area`; the range of its lines drawn.
+pub fn dialog(
+    f: &mut Frame,
+    area: Rect,
+    d: &Dialog,
+    seeds: &Seeds,
+    warn: bool,
+    look: Look,
+) -> Range<usize> {
+    let lines = match d {
+        Dialog::Form(form) => form_lines(form, seeds, warn, look, area.width),
+        Dialog::Purge { .. } => vec![
+            Line::from("The terminal did not confirm its alternate screen: the words may"),
+            Line::from("remain in its scrollback."),
+            Line::from(""),
+            Line::from("Enter: purge the scrollback now (it also removes your earlier"),
+            Line::from("scrollback). Esc: keep it."),
+        ],
+        Dialog::Reveal { words, .. } => {
+            // the words read inside the draw only: the spans borrow the secret's bytes
+            return words.0.with(|b| {
+                let text = std::str::from_utf8(b).unwrap_or_default();
+                let lines = reveal(text, look);
+                let n = lines.len();
+                f.render_widget(Paragraph::new(lines), area);
+                0..n
+            });
+        }
+    };
+    let n = lines.len().min(usize::from(area.height));
+    f.render_widget(Paragraph::new(lines), area);
+    0..n
+}
+
+/// The reveal frame: the words numbered, four to a line in order.
+fn reveal(text: &str, look: Look) -> Vec<Line<'_>> {
+    let bold = look.style(Style::new().add_modifier(Modifier::BOLD));
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let mut lines = vec![
+        Line::styled(
+            "The new seed's words, shown once. Write them down where only you",
+            bold,
+        ),
+        Line::styled("can read them.", bold),
+        Line::from(""),
+    ];
+    for (row, four) in words.chunks(4).enumerate() {
+        let mut spans = vec![];
+        for (k, w) in four.iter().enumerate() {
+            spans.push(Span::raw(format!("  {:>2} ", row * 4 + k + 1)));
+            spans.push(Span::raw(*w));
+            spans.push(Span::raw(" ".repeat(10usize.saturating_sub(w.len()))));
+        }
+        lines.push(Line::from(spans));
+    }
+    lines.extend([
+        Line::from(""),
+        Line::from("Press Enter when they are written down: the screen is cleared and"),
+        Line::from("three of them are asked."),
+    ]);
+    lines
+}
+
+fn status(c: Check) -> &'static str {
+    match c {
+        Check::None => "",
+        Check::Asked => "  checking",
+        Check::InList => "  in the list",
+        Check::NotInList => "  not in the list",
+    }
+}
+
+/// One field's line: the focus mark, the name, the value (a secret: the placeholder only), the word-list verdict.
+fn field_line(x: &Field, focused: bool, look: Look) -> Line<'static> {
+    let mut name = x.name.to_string();
+    if let Some(n) = x.number {
+        name.push_str(&format!(" {n:>2}"));
+    }
+    let value = if x.secret {
+        PLACEHOLDER.to_string()
+    } else {
+        crate::ui::text::inert_label(x.text_value())
+            .text(look.ascii)
+            .to_string()
+    };
+    // a word's name is short: its column narrower, so two columns of words fit 80 columns with their verdicts
+    let pad = if x.number.is_some() { 9 } else { 19 };
+    let style = look.style(if focused {
+        Style::new().fg(Color::Cyan).add_modifier(Modifier::BOLD)
+    } else {
+        Style::new()
+    });
+    Line::from(vec![
+        Span::raw(if focused { "> " } else { "  " }),
+        Span::styled(format!("{name:<pad$}"), style),
+        Span::raw(value),
+        Span::raw(status(x.check)),
+    ])
+}
+
+fn intro(kind: Kind) -> &'static [&'static str] {
+    match kind {
+        Kind::Generate => &["A label, then the vault passphrase twice. The words follow, once."],
+        Kind::Import => &["One field per word, 12 to 24 words; a paste into word 1 fills them."],
+        Kind::Unlock => &["The seed's vault passphrase."],
+        Kind::Hidden => &[
+            "The vault passphrase, then the BIP-39 passphrase twice. Nothing of",
+            "the set is written; its operations are not followed after lock.",
+        ],
+        Kind::Remove => &["Type the seed's label to remove it from this data directory."],
+        Kind::Gate => &["Type reveal and press Enter to see the new seed's words, once."],
+        Kind::Check => &["The words at these positions, from what you wrote down."],
+    }
+}
+
+fn form_lines(
+    form: &Form,
+    seeds: &Seeds,
+    warn: bool,
+    look: Look,
+    width: u16,
+) -> Vec<Line<'static>> {
+    let bold = look.style(Style::new().add_modifier(Modifier::BOLD));
+    let mut title = vec![Span::styled(form.kind.title(), bold)];
+    if let Some(r) = seeds
+        .rows
+        .iter()
+        .find(|r| Some(&r.id) == form.seed.as_ref())
+    {
+        title.push(Span::raw(": "));
+        title.push(Span::raw(r.label.text(look.ascii).to_string()));
+    }
+    let mut lines = vec![Line::from(title)];
+    lines.extend(intro(form.kind).iter().map(|s| Line::from(*s)));
+    if form.kind == Kind::Gate && warn {
+        let w = look.style(Style::new().fg(Color::Yellow));
+        lines.extend(WARNING.iter().map(|s| Line::styled(*s, w)));
+    }
+    lines.push(Line::from(""));
+    let at = |i: usize| {
+        form.fields
+            .get(i)
+            .map(|x| field_line(x, form.focus == i, look))
+    };
+    if form.kind == Kind::Import {
+        // the label, the words in two columns (1-12 left, 13-24 right), the passphrases
+        lines.extend(at(0));
+        let half = usize::from(width) / 2;
+        let first = *IMPORT_WORDS.start();
+        for row in 0..12 {
+            let mut spans: Vec<Span> = vec![];
+            if let Some(l) = at(first + row) {
+                let w = l.width();
+                spans.extend(l.spans);
+                spans.push(Span::raw(" ".repeat(half.saturating_sub(w))));
+            }
+            if let Some(r) = at(first + 12 + row) {
+                spans.extend(r.spans);
+            }
+            lines.push(Line::from(spans));
+        }
+        lines.extend((IMPORT_WORDS.end() + 1..form.fields.len()).filter_map(at));
+    } else {
+        lines.extend((0..form.fields.len()).filter_map(at));
+    }
+    lines.push(Line::from(""));
+    if form.busy {
+        lines.push(Line::from("working: waiting for the SDK"));
+    }
+    if let Some(n) = form.note {
+        lines.push(Line::styled(n, look.style(Style::new().fg(Color::Yellow))));
+    }
+    lines
+}
