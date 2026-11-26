@@ -3,7 +3,8 @@ tui-deny | 0562570e1 | 0 | -
 mutants-check | 4f57de7d5 | 0 | -
 docs | 4f57de7d5 | 0 | -
 tui-features | 4f57de7d5 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
-tui-test | 4f57de7d5 | 0 | 332 passed, 0 failed, 0 ignored (38 binaries)
 tui-min | 4f57de7d5 | 0 | 137 passed, 0 failed, 0 ignored (19 binaries)
 tui-clippy | 4f57de7d5 | 0 | -
 tui-pty | 4f57de7d5 | 0 | 12 passed, 0 failed, 0 ignored (1 binaries)
+tui-e2e | c7b3db2e0 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries); not run: step 4 (confidential shield and transfer): the fixture deploys no Zether or PQZ token and registers no UA
+tui-test | c7b3db2e0 | 0 | 332 passed, 0 failed, 0 ignored (38 binaries)
