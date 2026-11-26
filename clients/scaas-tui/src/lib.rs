@@ -63,6 +63,10 @@ pub fn check_features(mask: u64) -> Result<(), Refused> {
     Ok(())
 }
 
+/// The mark the PTY harness waits on (feature `test-hooks` only).
+#[cfg(feature = "test-hooks")]
+pub use hooks::INPUT_MARK;
+
 /// The PTY tests' injected faults (feature `test-hooks`, never in a release): extra feature bits OR'ed into the SDK's (they
 /// can only add a refused bit, never hide one), and the fault the key `!` sets off.
 #[cfg(feature = "test-hooks")]
@@ -171,6 +175,17 @@ mod hooks {
         }
         f.focus = f.fields.len().saturating_sub(1);
         Some(f)
+    }
+
+    /// Written after the frame that follows each input batch (an SGR reset no frame writes in this form; it changes nothing on
+    /// screen): the PTY harness sends its next piece only once the batch holding the last one was taken and drawn, so a word
+    /// and the Enter after it never meet in one batch however late the input thread runs (plan T7).
+    pub const INPUT_MARK: &[u8] = b"\x1b[0;0;0m";
+
+    pub fn mark() {
+        use std::io::Write;
+        let mut o = std::io::stdout();
+        let _ = o.write_all(INPUT_MARK).and_then(|_| o.flush());
     }
 
     /// The quit's wait in milliseconds (`SCAAS_TUI_TEST_QUIT_MS`), shorter than 30 s for the PTY tests; unset: 30 s.
@@ -448,6 +463,8 @@ async fn session(cfg: SdkConfig, mut app: App) -> Result<ExitCode, Refused> {
     }
     let mut cmds = app.start();
     cmds.extend(app.resume());
+    #[cfg(feature = "test-hooks")]
+    let mut taken = false;
     loop {
         for c in std::mem::take(&mut cmds) {
             match c {
@@ -482,8 +499,16 @@ async fn session(cfg: SdkConfig, mut app: App) -> Result<ExitCode, Refused> {
         if let Some(d) = drawn {
             app.frame_done(d, Instant::now());
         }
+        #[cfg(feature = "test-hooks")]
+        if std::mem::take(&mut taken) {
+            hooks::mark();
+        }
         cmds = tokio::select! {
             Some((mut batch, at)) = in_rx.recv() => {
+                #[cfg(feature = "test-hooks")]
+                {
+                    taken = true;
+                }
                 #[cfg(feature = "test-hooks")]
                 fault(&batch, &runner);
                 #[cfg(feature = "test-hooks")]

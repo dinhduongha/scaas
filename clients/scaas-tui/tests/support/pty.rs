@@ -13,6 +13,7 @@
     clippy::panic
 )]
 
+use std::cell::Cell;
 use std::fs::File;
 use std::io::{Read, Write};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
@@ -38,6 +39,9 @@ pub struct Pty {
     pub original: libc::termios,
     /// the configuration and data directories (`XDG_CONFIG_HOME`, `XDG_DATA_HOME`), removed on drop
     pub dirs: tempfile::TempDir,
+    /// the input marks counted before the last write or resize: the next one waits for a mark past it
+    pending: Cell<Option<usize>>,
+    size: Cell<(u16, u16)>,
 }
 
 /// A fresh temporary directory for one run's configuration and data.
@@ -149,20 +153,40 @@ impl Pty {
             out,
             original,
             dirs,
+            pending: Cell::new(None),
+            size: Cell::new((24, 80)),
         }
     }
 
-    /// Writes `bytes`. An Enter goes in a batch of its own: the bytes before it are given 60 ms to be read first (the TUI
-    /// takes more than 8 keys in one batch as a paste, where no Enter acts: CLI-TUI-08 (4), plan T5).
+    /// Writes `bytes` as one piece, the TUI's input batch of its own: first waits until the TUI took the last piece (or
+    /// resize) in a batch and drew the frame after it (its [`scaas_tui::INPUT_MARK`], a `test-hooks` build), so pieces never
+    /// meet in one batch however late its input thread runs (it takes more than 8 keys in one batch as a paste, where no Enter
+    /// acts: CLI-TUI-08 (4)). One piece of more than 8 keys is a burst, as a test means it. No wait once the child is reaped,
+    /// nor in a build without the hooks (whose PTY tests write `q` alone).
     pub fn write(&mut self, bytes: &[u8]) {
-        if bytes.contains(&b'\r') {
-            std::thread::sleep(Duration::from_millis(60));
-        }
+        self.taken();
         self.master.write_all(bytes).unwrap();
     }
 
-    /// A new size: the kernel sends `SIGWINCH` to the foreground process group.
+    #[cfg(feature = "test-hooks")]
+    fn taken(&self) {
+        let marks = |b: &[u8]| count(b, scaas_tui::INPUT_MARK);
+        if let Some(n) = self.pending.take().filter(|_| self.child.is_some()) {
+            let ok = self.wait_until(DEADLINE, |b| marks(b) > n);
+            assert!(ok, "the TUI drew no frame after the last piece of input");
+        }
+        self.pending.set(Some(marks(&self.bytes())));
+    }
+
+    #[cfg(not(feature = "test-hooks"))]
+    fn taken(&self) {}
+
+    /// A new size: the kernel sends `SIGWINCH` to the foreground process group (a piece of input, as [`Pty::write`]; the same
+    /// size sends nothing).
     pub fn resize(&self, rows: u16, cols: u16) {
+        if self.size.replace((rows, cols)) != (rows, cols) {
+            self.taken();
+        }
         let ws = libc::winsize {
             ws_row: rows,
             ws_col: cols,
