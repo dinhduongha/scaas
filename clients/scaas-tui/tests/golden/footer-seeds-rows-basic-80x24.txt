@@ -1,0 +1,2 @@
+[keys]  ↑ up  ↓ down  PgUp page up  PgDn page down  Home first  End last
+Tab/→ next screen  S-Tab/← previous screen  ? help  L lock all  q quit

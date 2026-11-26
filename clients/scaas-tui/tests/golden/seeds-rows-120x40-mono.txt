@@ -1,0 +1,41 @@
+scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
+┌ Seeds ───────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│  unlocked                                daily                                                                       │
+│> locked    backup pending                savings 2026                                                                │
+│  locked                    short_seed    imported twelve                                                             │
+│  locked                                  a label long enough to wrap at eighty columns: sixty-four bytes             │
+│  unlocked  backup pending                Ünïcödé pay\u{202E}fdp                                                      │
+│  locked                    imported_key  an old key                                                                  │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+[keys]  ↑ up  ↓ down  PgUp page up  PgDn page down  Home first  End last  Tab/→ next screen  S-Tab/← previous screen
+? help  L lock all  q quit
+-- styles

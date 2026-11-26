@@ -1,0 +1,65 @@
+scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
++ Seeds ---------------------------------------------------------------------------------------------------------------+
+|  unlocked                                daily                                                                       |
+|> locked    backup pending                savings 2026                                                                |
+|  locked                    short_seed    imported twelve                                                             |
+|  locked                                  a label long enough to wrap at eighty columns: sixty-four bytes             |
+|  unlocked  backup pending                \u{00DC}n\u{00EF}c\u{00F6}d\u{00E9} pay\u{202E}fdp                          |
+|  locked                    imported_key  an old key                                                                  |
+|                                                                                                                      |
+|                                                                                                                      |
+|                                                                                                                      |
+|                                                                                                                      |
+|                                                                                                                      |
+|                                                                                                                      |
+|                                                                                                                      |
+|                                                                                                                      |
+|                                                                                                                      |
+|                                                                                                                      |
+|                                                                                                                      |
+|                                                                                                                      |
+|                                                                                                                      |
+|                                                                                                                      |
+|                                                                                                                      |
+|                                                                                                                      |
+|                                                                                                                      |
+|                                                                                                                      |
+|                                                                                                                      |
+|                                                                                                                      |
+|                                                                                                                      |
+|                                                                                                                      |
+|                                                                                                                      |
+|                                                                                                                      |
+|                                                                                                                      |
+|                                                                                                                      |
+|                                                                                                                      |
+|                                                                                                                      |
+|                                                                                                                      |
++----------------------------------------------------------------------------------------------------------------------+
+[keys]  Up up  Down down  PgUp page up  PgDn page down  Home first  End last  Tab/Right next screen
+S-Tab/Left previous screen  ? help  L lock all  q quit
+-- styles
+ 0   0..10  Reset Reset BOLD
+ 0  10..17  Cyan Reset BOLD
+ 2   3..11  Green Reset NONE
+ 3   3..9   Blue Reset NONE
+ 3  13..27  Yellow Reset NONE
+ 3  43..55  Reset Reset BOLD
+ 4   3..9   Blue Reset NONE
+ 4  29..39  Yellow Reset NONE
+ 5   3..9   Blue Reset NONE
+ 6   3..11  Green Reset NONE
+ 6  13..27  Yellow Reset NONE
+ 7   3..9   Blue Reset NONE
+ 7  29..41  Yellow Reset NONE
+38   8..10  Cyan Reset NONE
+38  15..19  Cyan Reset NONE
+38  26..30  Cyan Reset NONE
+38  40..44  Cyan Reset NONE
+38  56..60  Cyan Reset NONE
+38  68..71  Cyan Reset NONE
+38  78..87  Cyan Reset NONE
+39   0..10  Cyan Reset NONE
+39  28..29  Cyan Reset NONE
+39  36..37  Cyan Reset NONE
+39  48..49  Cyan Reset NONE

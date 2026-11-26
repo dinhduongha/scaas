@@ -12,10 +12,12 @@
 
 pub mod app;
 pub mod config;
+pub mod input;
 pub mod profiles;
 pub mod runner;
 pub mod term;
 pub mod ui;
+pub mod vm;
 
 use app::{App, Cmd, Exit, Msg};
 use runner::Runner;
@@ -185,10 +187,11 @@ fn start() -> Result<ExitCode, Refused> {
         .enable_all()
         .build()
         .map_err(|_| Refused::new("RuntimeFailed", "tokio"))?;
-    let app = App {
-        banner,
-        ascii: tui.ascii,
+    let look = ui::Look {
+        colour: tui.colour && std::env::var_os("NO_COLOR").is_none(),
+        ascii: tui.ascii || !ui::utf8_locale(|k| std::env::var(k).ok()),
     };
+    let app = App::new(banner, look, tui.keymap);
     let handle = rt.handle().clone();
     rt.block_on(session(
         SdkConfig {
@@ -301,16 +304,30 @@ async fn session(cfg: SdkConfig, mut app: App) -> Result<ExitCode, Refused> {
     let (in_tx, mut in_rx) = unbounded_channel::<Batch>();
     std::thread::spawn(move || read_input(in_tx));
 
+    let mut tick = tokio::time::interval(Duration::from_secs(1));
+    let mut cmds = app.start();
     loop {
-        terminal.draw(|f| app.render(f)).map_err(io_refused)?;
-        let cmds = tokio::select! {
+        if let Some(e) = dispatch(cmds, &runner) {
+            // ratatui's terminal shows the cursor when dropped: before the restore, never after it
+            drop(terminal);
+            return Ok(leave(&runner, e).await);
+        }
+        let mut drawn = None;
+        terminal
+            .draw(|f| drawn = Some(app.render(f)))
+            .map_err(io_refused)?;
+        if let Some(d) = drawn {
+            app.frame_done(d, Instant::now());
+        }
+        cmds = tokio::select! {
             Some((batch, at)) = in_rx.recv() => {
                 #[cfg(feature = "test-hooks")]
                 fault(&batch, &runner);
                 app.input(&batch, at)
             }
             Some(m) = msg_rx.recv() => app.msg(m),
-            Some(e) = ev_rx.recv() => { app.event(&e); vec![] }
+            Some(e) = ev_rx.recv() => app.event(&e),
+            now = tick.tick() => app.tick(now.into_std()),
             // ponytail: the 30 s wait for signed rows to reach `sent` comes with the operations (plan T5)
             _ = hup.recv() => vec![Cmd::Exit(Exit::Quit)],
             _ = term_sig.recv() => vec![Cmd::Exit(Exit::Quit)],
@@ -330,13 +347,18 @@ async fn session(cfg: SdkConfig, mut app: App) -> Result<ExitCode, Refused> {
                 vec![]
             }
         };
-        // plan T2: the other commands go to the Runner; an exit ends the loop
-        if let Some(Cmd::Exit(e)) = cmds.into_iter().find(|c| matches!(c, Cmd::Exit(_))) {
-            // ratatui's terminal shows the cursor when dropped: before the restore, never after it
-            drop(terminal);
-            return Ok(leave(&runner, e).await);
+    }
+}
+
+/// The commands to the Runner, in order; an exit stops there and is returned.
+fn dispatch(cmds: Vec<Cmd>, runner: &Runner) -> Option<Exit> {
+    for c in cmds {
+        match c {
+            Cmd::Exit(e) => return Some(e),
+            c => runner.run(c),
         }
     }
+    None
 }
 
 /// The test hooks' faults, set off by the key `!`.

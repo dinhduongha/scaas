@@ -1,0 +1,89 @@
+scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
+┌ Seeds ───────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│> unlocked                                daily                                                                       │
+│  locked    backup pending                savings 2026                                                                │
+│  locked                    short_seed    imported twelve                                                             │
+│  locked                                  a label long enough to wrap at eighty columns: sixty-four bytes             │
+│  unlocked  backup pending                Ünïcödé pay\u{202E}fdp                                                      │
+│  locked                    imported_key  an old key                                                                  │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                 ┌ help ────────────────────────────────────────────┐                                 │
+│                                 │↑             up                                  │                                 │
+│                                 │↓             down                                │                                 │
+│                                 │PgUp          page up                             │                                 │
+│                                 │PgDn          page down                           │                                 │
+│                                 │Home          first                               │                                 │
+│                                 │End           last                                │                                 │
+│                                 │Tab/→         next screen                         │                                 │
+│                                 │S-Tab/←       previous screen                     │                                 │
+│                                 │?             help                                │                                 │
+│                                 │L             lock all                            │                                 │
+│                                 │q             quit                                │                                 │
+│                                 │                                                  │                                 │
+│                                 │Ctrl-Y confirms, on the confirm screen only.      │                                 │
+│                                 │In a field every printable key is input;          │                                 │
+│                                 │Esc, Tab and Enter leave it.                      │                                 │
+│                                 └──────────────────────────────────────────────────┘                                 │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+[keys]  Esc back  ? help  q quit
+-- styles
+ 0   0..10  Reset Reset BOLD
+ 0  10..17  Cyan Reset BOLD
+ 2   3..11  Green Reset NONE
+ 2  43..48  Reset Reset BOLD
+ 3   3..9   Blue Reset NONE
+ 3  13..27  Yellow Reset NONE
+ 4   3..9   Blue Reset NONE
+ 4  29..39  Yellow Reset NONE
+ 5   3..9   Blue Reset NONE
+ 6   3..11  Green Reset NONE
+ 6  13..27  Yellow Reset NONE
+ 7   3..9   Blue Reset NONE
+ 7  29..41  Yellow Reset NONE
+11  34..86  Cyan Reset NONE
+12  34..35  Cyan Reset NONE
+12  85..86  Cyan Reset NONE
+13  34..35  Cyan Reset NONE
+13  85..86  Cyan Reset NONE
+14  34..35  Cyan Reset NONE
+14  85..86  Cyan Reset NONE
+15  34..35  Cyan Reset NONE
+15  85..86  Cyan Reset NONE
+16  34..35  Cyan Reset NONE
+16  85..86  Cyan Reset NONE
+17  34..35  Cyan Reset NONE
+17  85..86  Cyan Reset NONE
+18  34..35  Cyan Reset NONE
+18  85..86  Cyan Reset NONE
+19  34..35  Cyan Reset NONE
+19  85..86  Cyan Reset NONE
+20  34..35  Cyan Reset NONE
+20  85..86  Cyan Reset NONE
+21  34..35  Cyan Reset NONE
+21  85..86  Cyan Reset NONE
+22  34..35  Cyan Reset NONE
+22  85..86  Cyan Reset NONE
+23  34..35  Cyan Reset NONE
+23  85..86  Cyan Reset NONE
+24  34..35  Cyan Reset NONE
+24  85..86  Cyan Reset NONE
+25  34..35  Cyan Reset NONE
+25  85..86  Cyan Reset NONE
+26  34..35  Cyan Reset NONE
+26  85..86  Cyan Reset NONE
+27  34..86  Cyan Reset NONE
+39   8..11  Cyan Reset NONE
+39  18..19  Cyan Reset NONE
+39  26..27  Cyan Reset NONE

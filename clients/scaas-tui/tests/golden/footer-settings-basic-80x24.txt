@@ -1,0 +1,1 @@
+[keys]  Tab/→ next screen  S-Tab/← previous screen  ? help  L lock all  q quit

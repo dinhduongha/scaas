@@ -1,0 +1,3 @@
+[keys]  ↑/k up  ↓/j down  PgUp/^U page up  PgDn/^D page down  Home/gg first
+End/G last  Tab/→/l next screen  S-Tab/←/h previous screen  ? help  L lock all
+q quit

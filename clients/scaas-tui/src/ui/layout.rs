@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The shell (spec §12, CLI-TUI-07, CLI-TUI-18): the tab line, the footer built from the screen's own actions and the
+//! key tables (one source), the help overlay, the too-small message, and wrapping. UNAUDITED.
+
+use super::Look;
+use crate::config::Keymap;
+use crate::input::{ascii_label, table, Action, Mode};
+use crate::vm::Screen;
+use ratatui::layout::Rect;
+use ratatui::style::{Color, Modifier, Style};
+use ratatui::text::{Line, Span};
+use ratatui::widgets::{Block, Clear, Paragraph};
+use ratatui::Frame;
+use unicode_width::UnicodeWidthChar;
+
+/// The smallest layout (spec §12).
+pub const MIN_W: u16 = 80;
+pub const MIN_H: u16 = 24;
+pub const TOO_SMALL: &str =
+    "The terminal is too small: make it at least 80 x 24, or press q to quit.";
+
+pub fn too_small(area: Rect) -> bool {
+    area.width < MIN_W || area.height < MIN_H
+}
+
+/// Only the message (CLI-TUI-07).
+pub fn draw_too_small(f: &mut Frame) {
+    let p = Paragraph::new(TOO_SMALL).wrap(ratatui::widgets::Wrap { trim: true });
+    f.render_widget(p, f.area());
+}
+
+/// `s` cut into pieces of at most `width` columns, on character boundaries; never empty.
+pub fn wrap(s: &str, width: usize) -> Vec<&str> {
+    let width = width.max(1);
+    let mut out = Vec::new();
+    let (mut start, mut cols) = (0, 0);
+    for (i, c) in s.char_indices() {
+        let w = c.width().unwrap_or(0);
+        if cols + w > width && i > start {
+            out.push(s.get(start..i).unwrap_or_default());
+            (start, cols) = (i, 0);
+        }
+        cols += w;
+    }
+    out.push(s.get(start..).unwrap_or_default());
+    out
+}
+
+/// The tab line: the current screen in brackets (a mark, not only a colour).
+pub fn tabs(current: Screen, look: Look) -> Line<'static> {
+    let mut spans = vec![Span::styled(
+        "scaas-tui ",
+        look.style(Style::new().add_modifier(Modifier::BOLD)),
+    )];
+    for s in Screen::ALL {
+        spans.push(if s == current {
+            Span::styled(
+                format!("[{}]", s.title()),
+                look.style(Style::new().fg(Color::Cyan).add_modifier(Modifier::BOLD)),
+            )
+        } else {
+            Span::raw(format!(" {} ", s.title()))
+        });
+    }
+    Line::from(spans)
+}
+
+/// The keys of `action` under the map, as the footer and the help write them (`↓/j`).
+pub fn keys_of(action: Action, map: Keymap, mode: Mode, look: Look) -> String {
+    let labels: Vec<&str> = table(map, mode)
+        .filter(|b| b.action == action)
+        .map(|b| {
+            if look.ascii {
+                ascii_label(b.label)
+            } else {
+                b.label
+            }
+        })
+        .collect();
+    labels.join("/")
+}
+
+/// The footer: the mode, then one entry per action the screen takes, `keys word`, two spaces apart, wrapped by entry.
+pub fn footer(
+    mode: Mode,
+    actions: &[Action],
+    map: Keymap,
+    look: Look,
+    width: u16,
+) -> Vec<Line<'static>> {
+    let key = look.style(Style::new().fg(Color::Cyan));
+    let mut entries = vec![(String::new(), mode.label())];
+    for a in actions {
+        entries.push((keys_of(*a, map, mode, look), a.label()));
+    }
+    let mut lines = vec![];
+    let mut cur: Vec<Span<'static>> = vec![];
+    let mut cols = 0usize;
+    for (k, word) in entries {
+        let w = k.chars().count() + usize::from(!k.is_empty()) + word.chars().count();
+        if cols > 0 && cols + 2 + w > usize::from(width) {
+            lines.push(Line::from(std::mem::take(&mut cur)));
+            cols = 0;
+        }
+        if cols > 0 {
+            cur.push(Span::raw("  "));
+            cols += 2;
+        }
+        if !k.is_empty() {
+            cur.push(Span::styled(k, key));
+            cur.push(Span::raw(" "));
+        }
+        cur.push(Span::raw(word));
+        cols += w;
+    }
+    lines.push(Line::from(cur));
+    lines
+}
+
+/// The help overlay over `area`: the keys of the screen beneath with their words, and the rules that hold everywhere.
+pub fn help(f: &mut Frame, area: Rect, actions: &[Action], map: Keymap, look: Look) {
+    let mut lines: Vec<Line<'static>> = actions
+        .iter()
+        .map(|a| {
+            Line::from(format!(
+                "{:<14}{}",
+                keys_of(*a, map, Mode::Keys, look),
+                a.label()
+            ))
+        })
+        .collect();
+    lines.push(Line::from(""));
+    lines.push(Line::from("Ctrl-Y confirms, on the confirm screen only."));
+    lines.push(Line::from("In a field every printable key is input;"));
+    lines.push(Line::from("Esc, Tab and Enter leave it."));
+    let w = 52.min(area.width);
+    let h = (lines.len() as u16 + 2).min(area.height);
+    let r = Rect::new(
+        area.x + (area.width - w) / 2,
+        area.y + (area.height - h) / 2,
+        w,
+        h,
+    );
+    let block = Block::bordered()
+        .border_set(look.border())
+        .border_style(look.style(Style::new().fg(Color::Cyan)))
+        .title(" help ");
+    f.render_widget(Clear, r);
+    f.render_widget(Paragraph::new(lines).block(block), r);
+}

@@ -1,0 +1,242 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! Keys (spec §12; CLI-TUI-07, CLI-TUI-16, CLI-TUI-18): a key goes to an [`Action`] through the tables below, the one source
+//! of both what a screen does and what its footer lists. `basic` (the default) is modeless; `vim` adds `h j k l`, `gg` / `G`,
+//! `Ctrl-D` / `Ctrl-U`. Inside a text or secret field ([`Mode::Field`]) every printable key is input and the same few keys
+//! leave or edit it under either map; the confirm screen ([`Mode::Confirm`]) has one table for both maps, by line or page
+//! only, never a jump to the end (CLI-TUI-08 (2)), and is the only place `Ctrl-Y` is bound. Never bound: `Ctrl-B`, `Ctrl-A`,
+//! `Ctrl-S`, `Ctrl-Q`, `Ctrl-\`; no action needs `Alt` or a function key (tests/keymap.rs). UNAUDITED.
+
+use crate::config::Keymap;
+use crossterm::event::{KeyCode as K, KeyEvent, KeyEventKind, KeyModifiers as M};
+
+/// What a key asks for; a screen takes only the actions it lists.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Action {
+    Up,
+    Down,
+    PageUp,
+    PageDown,
+    First,
+    Last,
+    NextScreen,
+    PrevScreen,
+    Open,
+    Back,
+    Help,
+    LockAll,
+    Quit,
+    /// the confirm screen only (CLI-TUI-08 (5))
+    Confirm,
+    /// a field: to the next or previous one, the character before the cursor
+    NextField,
+    PrevField,
+    Delete,
+}
+
+impl Action {
+    /// The footer's and the help's word for it.
+    pub fn label(self) -> &'static str {
+        match self {
+            Action::Up => "up",
+            Action::Down => "down",
+            Action::PageUp => "page up",
+            Action::PageDown => "page down",
+            Action::First => "first",
+            Action::Last => "last",
+            Action::NextScreen => "next screen",
+            Action::PrevScreen => "previous screen",
+            Action::Open => "open",
+            Action::Back => "back",
+            Action::Help => "help",
+            Action::LockAll => "lock all",
+            Action::Quit => "quit",
+            Action::Confirm => "confirm",
+            Action::NextField => "next field",
+            Action::PrevField => "previous field",
+            Action::Delete => "delete",
+        }
+    }
+}
+
+/// Where keys go: commands, a field's input, the confirm screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mode {
+    Keys,
+    Field,
+    Confirm,
+}
+
+impl Mode {
+    /// The footer's first entry.
+    pub fn label(self) -> &'static str {
+        match self {
+            Mode::Keys => "[keys]",
+            Mode::Field => "[field]",
+            Mode::Confirm => "[confirm]",
+        }
+    }
+}
+
+/// A key with its modifiers, as [`chord`] normalises it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Chord(pub K, pub M);
+
+/// A key sequence (one key, or `gg`), its label, its action.
+#[derive(Debug)]
+pub struct Binding {
+    pub keys: &'static [Chord],
+    pub label: &'static str,
+    pub action: Action,
+}
+
+const fn b(keys: &'static [Chord], label: &'static str, action: Action) -> Binding {
+    Binding {
+        keys,
+        label,
+        action,
+    }
+}
+
+const NONE: M = M::NONE;
+const CTRL: M = M::CONTROL;
+
+/// `basic`, and the part of `vim` it shares (CLI-TUI-18).
+pub const BASIC: &[Binding] = &[
+    b(&[Chord(K::Up, NONE)], "↑", Action::Up),
+    b(&[Chord(K::Down, NONE)], "↓", Action::Down),
+    b(&[Chord(K::PageUp, NONE)], "PgUp", Action::PageUp),
+    b(&[Chord(K::PageDown, NONE)], "PgDn", Action::PageDown),
+    b(&[Chord(K::Home, NONE)], "Home", Action::First),
+    b(&[Chord(K::End, NONE)], "End", Action::Last),
+    b(&[Chord(K::Tab, NONE)], "Tab", Action::NextScreen),
+    b(&[Chord(K::Right, NONE)], "→", Action::NextScreen),
+    b(&[Chord(K::BackTab, NONE)], "S-Tab", Action::PrevScreen),
+    b(&[Chord(K::Left, NONE)], "←", Action::PrevScreen),
+    b(&[Chord(K::Enter, NONE)], "Enter", Action::Open),
+    b(&[Chord(K::Esc, NONE)], "Esc", Action::Back),
+    b(&[Chord(K::Char('?'), NONE)], "?", Action::Help),
+    b(&[Chord(K::Char('L'), NONE)], "L", Action::LockAll),
+    b(&[Chord(K::Char('q'), NONE)], "q", Action::Quit),
+];
+
+/// What `vim` adds.
+pub const VIM: &[Binding] = &[
+    b(&[Chord(K::Char('k'), NONE)], "k", Action::Up),
+    b(&[Chord(K::Char('j'), NONE)], "j", Action::Down),
+    b(&[Chord(K::Char('u'), CTRL)], "^U", Action::PageUp),
+    b(&[Chord(K::Char('d'), CTRL)], "^D", Action::PageDown),
+    b(
+        &[Chord(K::Char('g'), NONE), Chord(K::Char('g'), NONE)],
+        "gg",
+        Action::First,
+    ),
+    b(&[Chord(K::Char('G'), NONE)], "G", Action::Last),
+    b(&[Chord(K::Char('l'), NONE)], "l", Action::NextScreen),
+    b(&[Chord(K::Char('h'), NONE)], "h", Action::PrevScreen),
+];
+
+/// A text or secret field under either map (CLI-TUI-16): every printable key is input; these leave it or edit it.
+pub const FIELD: &[Binding] = &[
+    b(&[Chord(K::Esc, NONE)], "Esc", Action::Back),
+    b(&[Chord(K::Tab, NONE)], "Tab", Action::NextField),
+    b(&[Chord(K::BackTab, NONE)], "S-Tab", Action::PrevField),
+    b(&[Chord(K::Enter, NONE)], "Enter", Action::Open),
+    b(&[Chord(K::Backspace, NONE)], "Bksp", Action::Delete),
+];
+
+/// The confirm screen under either map (CLI-TUI-08): by line or page, no jump to the end; `Ctrl-Y` confirms.
+pub const CONFIRM: &[Binding] = &[
+    b(&[Chord(K::Up, NONE)], "↑", Action::Up),
+    b(&[Chord(K::Char('k'), NONE)], "k", Action::Up),
+    b(&[Chord(K::Down, NONE)], "↓", Action::Down),
+    b(&[Chord(K::Char('j'), NONE)], "j", Action::Down),
+    b(&[Chord(K::PageUp, NONE)], "PgUp", Action::PageUp),
+    b(&[Chord(K::PageDown, NONE)], "PgDn", Action::PageDown),
+    b(&[Chord(K::Char(' '), NONE)], "Space", Action::PageDown),
+    b(&[Chord(K::Char('y'), CTRL)], "^Y", Action::Confirm),
+    b(&[Chord(K::Esc, NONE)], "Esc", Action::Back),
+    b(&[Chord(K::Char('?'), NONE)], "?", Action::Help),
+];
+
+/// The bindings in force for a map and a mode.
+pub fn table(map: Keymap, mode: Mode) -> impl Iterator<Item = &'static Binding> {
+    let (a, extra): (&'static [Binding], &'static [Binding]) = match (mode, map) {
+        (Mode::Keys, Keymap::Basic) => (BASIC, &[]),
+        (Mode::Keys, Keymap::Vim) => (BASIC, VIM),
+        (Mode::Field, _) => (FIELD, &[]),
+        (Mode::Confirm, _) => (CONFIRM, &[]),
+    };
+    a.iter().chain(extra)
+}
+
+/// A label in its ASCII form (spec §12: `ascii = true` or a non-UTF-8 locale).
+pub fn ascii_label(l: &'static str) -> &'static str {
+    match l {
+        "↑" => "Up",
+        "↓" => "Down",
+        "←" => "Left",
+        "→" => "Right",
+        o => o,
+    }
+}
+
+/// The event as a chord: `Shift` dropped from a character (the character carries it) and from `BackTab`.
+pub fn chord(e: &KeyEvent) -> Chord {
+    match e.code {
+        K::Char(_) | K::BackTab => Chord(e.code, e.modifiers.difference(M::SHIFT)),
+        c => Chord(c, e.modifiers),
+    }
+}
+
+/// What one key gave.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Key {
+    Act(Action),
+    /// a printable character typed into a field
+    Input(char),
+    /// the first key of a sequence (`g` of `gg`)
+    Wait,
+    Nothing,
+}
+
+/// The key resolver: the map, and the first key of a sequence when one is pending.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Keys {
+    pub map: Keymap,
+    pending: Option<Chord>,
+}
+
+impl Keys {
+    pub fn new(map: Keymap) -> Keys {
+        Keys { map, pending: None }
+    }
+
+    pub fn key(&mut self, mode: Mode, e: &KeyEvent) -> Key {
+        if e.kind == KeyEventKind::Release {
+            return Key::Nothing;
+        }
+        let c = chord(e);
+        if mode == Mode::Field {
+            self.pending = None;
+            if let Chord(K::Char(ch), m) = c {
+                if m == NONE {
+                    return Key::Input(ch);
+                }
+            }
+        }
+        let find = |seq: &[Chord]| table(self.map, mode).find(|b| b.keys == seq);
+        if let Some(p) = self.pending.take() {
+            if let Some(b) = find(&[p, c]) {
+                return Key::Act(b.action);
+            }
+        }
+        if let Some(b) = find(&[c]) {
+            return Key::Act(b.action);
+        }
+        if table(self.map, mode).any(|b| b.keys.len() > 1 && b.keys.first() == Some(&c)) {
+            self.pending = Some(c);
+            return Key::Wait;
+        }
+        Key::Nothing
+    }
+}
