@@ -9,6 +9,7 @@ use crate::idle::Idle;
 use crate::input::secret::{join, Check, Sec, PHRASE, WORD};
 use crate::input::{Action, Key, Keys, Mode};
 use crate::ui::{self, layout, text::Inert, Drawn, Look};
+use crate::vm::accounts::{Accounts, View};
 use crate::vm::backup::GATE_WORD;
 use crate::vm::seeds::{Dialog, Form, HiddenSet, Kind, Mark, Note, Seeds, IMPORT_WORDS};
 use crate::vm::{Held, Screen};
@@ -17,7 +18,9 @@ use ratatui::layout::{Constraint, Layout};
 use ratatui::text::Line;
 use ratatui::widgets::{Block, Paragraph};
 use ratatui::Frame;
+use scaas_sdk::account::AccountInfo;
 use scaas_sdk::vault::SeedInfo;
+use scaas_sdk::wallet::{Balances, TokenInfo};
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
@@ -86,6 +89,21 @@ pub enum Cmd {
         seed: String,
         answers: Sec,
     },
+    AccountAccounts {
+        seed: String,
+    },
+    AccountMarks {
+        seed: String,
+        chain: String,
+    },
+    WalletTokens {
+        chain: String,
+        with_index: bool,
+    },
+    WalletBalances {
+        id: String,
+        chain: String,
+    },
 }
 
 impl Cmd {
@@ -107,6 +125,10 @@ impl Cmd {
             Cmd::BackupReveal { .. } => "backup reveal",
             Cmd::BackupChallenge { .. } => "backup challenge",
             Cmd::BackupVerify { .. } => "backup verify",
+            Cmd::AccountAccounts { .. } => "account accounts",
+            Cmd::AccountMarks { .. } => "account marks",
+            Cmd::WalletTokens { .. } => "wallet tokens",
+            Cmd::WalletBalances { .. } => "wallet balances",
         }
     }
 
@@ -141,6 +163,21 @@ pub enum Msg {
     Revealed(String, R<Sec>),
     Challenge(String, R<Vec<u32>>),
     Verified(String, R<bool>),
+    /// `account accounts` (`chain` none) or `account marks` (`chain` the profile) of `seed`
+    Accounts {
+        seed: String,
+        chain: Option<String>,
+        r: R<Vec<AccountInfo>>,
+    },
+    Tokens {
+        chain: String,
+        r: R<Vec<TokenInfo>>,
+    },
+    Balances {
+        id: String,
+        chain: String,
+        r: R<Balances>,
+    },
 }
 
 impl Msg {
@@ -158,6 +195,9 @@ impl Msg {
             Msg::Revealed(_, r) => e(r),
             Msg::Challenge(_, r) => e(r),
             Msg::Verified(_, r) => e(r),
+            Msg::Accounts { r, .. } => e(r),
+            Msg::Tokens { r, .. } => e(r),
+            Msg::Balances { r, .. } => e(r),
             Msg::Locked | Msg::WordInList(..) => None,
         }
     }
@@ -177,6 +217,9 @@ impl Msg {
             Msg::Revealed(..) => "Revealed",
             Msg::Challenge(..) => "Challenge",
             Msg::Verified(..) => "Verified",
+            Msg::Accounts { .. } => "Accounts",
+            Msg::Tokens { .. } => "Tokens",
+            Msg::Balances { .. } => "Balances",
         }
     }
 }
@@ -209,6 +252,7 @@ pub struct App {
     pub screen: Screen,
     pub help: bool,
     pub seeds: Seeds,
+    pub accounts: Accounts,
     /// the dialog over the seed list
     pub dialog: Option<Dialog>,
     pub idle: Idle,
@@ -245,14 +289,24 @@ impl App {
     pub fn mode(&self) -> Mode {
         match &self.dialog {
             Some(Dialog::Form(_)) if !self.too_small() => Mode::Field,
+            None if self.searching() && !self.too_small() => Mode::Field,
             _ => Mode::Keys,
         }
     }
 
+    /// The accounts screen's search takes keys (help aside).
+    fn searching(&self) -> bool {
+        self.screen == Screen::Accounts && self.accounts.search.active && !self.help
+    }
+
     /// The current screen's actions, without an overlay.
     fn screen_actions(&self) -> Vec<Action> {
+        if self.searching() {
+            return self.accounts.actions(&self.seeds);
+        }
         let mut v = match self.screen {
             Screen::Seeds => self.seeds.actions(),
+            Screen::Accounts => self.accounts.actions(&self.seeds),
             _ => vec![],
         };
         v.extend([
@@ -321,6 +375,9 @@ impl App {
     }
 
     fn typed(&mut self, c: char) {
+        if self.searching() {
+            return self.accounts.typed(&self.seeds, c);
+        }
         if let Some(f) = self.form() {
             let full = f.field().is_some_and(|x| !x.push(c));
             f.note = full.then_some(FULL);
@@ -360,6 +417,11 @@ impl App {
         if self.dialog.is_some() && !self.help {
             return self.act_dialog(a);
         }
+        if self.screen == Screen::Accounts && !self.help {
+            if let Some(out) = self.act_accounts(a) {
+                return out;
+            }
+        }
         // ponytail: a page is the lines the last frame showed, counted as rows; rows of several lines page a little further
         let page = self.last.as_ref().map_or(1, |(d, _)| d.lines.len().max(1)) as isize;
         let sel = self.seeds.selected.clone();
@@ -372,8 +434,8 @@ impl App {
             Action::PageDown => self.seeds.step(page),
             Action::First => self.seeds.step(isize::MIN / 2),
             Action::Last => self.seeds.step(isize::MAX / 2),
-            Action::NextScreen => self.screen = self.screen.step(1),
-            Action::PrevScreen => self.screen = self.screen.step(-1),
+            Action::NextScreen => return self.enter_screen(self.screen.step(1)),
+            Action::PrevScreen => return self.enter_screen(self.screen.step(-1)),
             Action::Help => self.help = !self.help,
             Action::Back => self.help = false,
             Action::LockAll => return self.lock_all(),
@@ -388,9 +450,82 @@ impl App {
                     return vec![Cmd::Overwrite, Cmd::VaultLock { seed }];
                 }
             }
-            Action::Confirm | Action::NextField | Action::PrevField | Action::Delete => {}
+            Action::Confirm
+            | Action::NextField
+            | Action::PrevField
+            | Action::Delete
+            | Action::Receive
+            | Action::Chain
+            | Action::Search => {}
         }
         vec![]
+    }
+
+    /// A screen gains focus: the accounts screen reads the seed list (its result reads every seed's rows).
+    fn enter_screen(&mut self, s: Screen) -> Vec<Cmd> {
+        self.screen = s;
+        match s {
+            Screen::Accounts => vec![Cmd::VaultSeeds],
+            _ => vec![],
+        }
+    }
+
+    /// The accounts screen's own actions (`None`: a shell action).
+    fn act_accounts(&mut self, a: Action) -> Option<Vec<Cmd>> {
+        let page = self.last.as_ref().map_or(1, |(d, _)| d.lines.len().max(1)) as isize;
+        let (acc, seeds) = (&mut self.accounts, &self.seeds);
+        let by = match a {
+            Action::Up => -1,
+            Action::Down => 1,
+            Action::PageUp => -page,
+            Action::PageDown => page,
+            Action::First => isize::MIN / 2,
+            Action::Last => isize::MAX / 2,
+            _ => 0,
+        };
+        if by != 0 {
+            match &mut acc.view {
+                View::Balances(b) => b.top = b.top.saturating_add_signed(by),
+                _ => acc.step(seeds, by),
+            }
+            return Some(vec![]);
+        }
+        Some(match a {
+            Action::Search => {
+                acc.search.active = true;
+                vec![]
+            }
+            Action::Back if acc.search.active || acc.view == View::List => {
+                acc.search = Default::default();
+                vec![]
+            }
+            Action::Back => {
+                acc.view = View::List;
+                vec![]
+            }
+            Action::Open if acc.search.active => {
+                acc.search.active = false;
+                vec![]
+            }
+            Action::Open => acc.open_balances(seeds),
+            Action::Delete => {
+                acc.search.query.pop();
+                acc.keep(seeds);
+                vec![]
+            }
+            Action::Receive => {
+                let id = match &acc.view {
+                    View::Balances(b) => Some(b.account.clone()),
+                    _ => acc.selected.clone(),
+                };
+                if let Some(id) = id {
+                    acc.view = View::Receive { id };
+                }
+                vec![]
+            }
+            Action::Chain => acc.next_chain(seeds),
+            _ => return None,
+        })
     }
 
     fn act_dialog(&mut self, a: Action) -> Vec<Cmd> {
@@ -587,7 +722,33 @@ impl App {
         let on_seed = |k: Kind, s: &String| waiting(k) && on.as_ref() == Some(s);
         match m {
             Msg::Seeds(r) => {
+                let ok = r.is_ok();
                 self.seeds.read(r);
+                if ok && self.screen == Screen::Accounts {
+                    self.accounts.keep(&self.seeds);
+                    return self.accounts.reads(&self.seeds);
+                }
+                vec![]
+            }
+            Msg::Accounts { seed, chain, r } => {
+                self.accounts.read(seed, chain, r);
+                self.accounts.keep(&self.seeds);
+                vec![]
+            }
+            Msg::Tokens { chain, r } => {
+                if let View::Balances(b) = &mut self.accounts.view {
+                    if b.chain == chain {
+                        b.set_tokens(r);
+                    }
+                }
+                vec![]
+            }
+            Msg::Balances { id, chain, r } => {
+                if let View::Balances(b) = &mut self.accounts.view {
+                    if b.id_text == id && b.chain == chain {
+                        b.set_balances(r);
+                    }
+                }
                 vec![]
             }
             Msg::Generated(r) if waiting(Kind::Generate) => match r {
@@ -684,6 +845,7 @@ impl App {
     /// on it (overwritten when it held a secret).
     fn forget(&mut self, seed: &str) -> Vec<Cmd> {
         self.held.remove(seed);
+        self.accounts.forget(seed);
         self.seeds.hidden.retain(|h| h.seed != seed);
         if self.dialog.as_ref().and_then(Dialog::seed) == Some(seed) {
             return self.close();
@@ -705,11 +867,23 @@ impl App {
                 self.seeds.note = Some(Note::Abandoned(*count));
                 vec![]
             }
+            // missed events: everything shown read again (spec §11), never an error
+            E::Lagged { .. } => {
+                let mut out = vec![Cmd::VaultSeeds];
+                out.extend(self.accounts.balance_reads());
+                out
+            }
+            E::BalanceChanged { account, chain, .. } => match &self.accounts.view {
+                View::Balances(b) if b.about(account, chain) => vec![Cmd::WalletBalances {
+                    id: b.id_text.clone(),
+                    chain: b.chain.clone(),
+                }],
+                _ => vec![],
+            },
             E::SeedUnlocked { .. }
             | E::KeystoreChanged { .. }
             | E::KeystoreMismatch { .. }
-            | E::KeystoreRollback
-            | E::Lagged { .. } => vec![Cmd::VaultSeeds],
+            | E::KeystoreRollback => vec![Cmd::VaultSeeds],
             _ => vec![],
         }
     }
@@ -727,6 +901,8 @@ impl App {
         self.dialog = None;
         self.help = false;
         self.screen = Screen::Seeds;
+        self.accounts.view = View::List;
+        self.accounts.search.active = false;
     }
 
     /// After `SIGCONT`: the seed list, and the idle deadline checked at `now` (the clock may have run past it while stopped).
@@ -741,6 +917,13 @@ impl App {
     pub fn frame_done(&mut self, d: Drawn, at: Instant) {
         if !d.too_small && d.screen == Screen::Seeds && self.dialog.is_none() {
             self.seeds.top = d.lines.start;
+        }
+        if !d.too_small && d.screen == Screen::Accounts {
+            match &mut self.accounts.view {
+                View::Balances(b) => b.top = d.lines.start,
+                View::List => self.accounts.top = d.lines.start,
+                View::Receive { .. } => {}
+            }
         }
         self.last = Some((d, at));
     }
@@ -794,6 +977,9 @@ impl App {
                 ui::backup::dialog(f, inner, dialog, &self.seeds, warn, self.look)
             }
             (Screen::Seeds, None) => ui::seeds::list(f, inner, &self.seeds, self.look),
+            (Screen::Accounts, _) => {
+                ui::accounts::draw(f, inner, &self.accounts, &self.seeds, self.look)
+            }
             _ => {
                 f.render_widget(Paragraph::new("Not built yet."), inner);
                 0..1

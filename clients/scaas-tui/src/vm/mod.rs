@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! View models (spec §5.1): one module per screen, plain structs of rows that carry their ids, an enum of flow states, no
 //! toolkit type and no SDK call. Names are provisional until scaas-app's view-model contract (B10) lands. UNAUDITED.
+pub mod accounts;
 pub mod backup;
+pub mod balances;
+pub mod receive;
 pub mod seeds;
 
 use crate::ui::text::Inert;
@@ -15,8 +18,8 @@ pub struct Held {
     pub decrypted: Vec<(String, Inert)>,
 }
 
-/// The screens (spec §5.2), in tab order. Accounts, activity, endpoints and settings come with plan T4 to T6; until then
-/// they show an empty state.
+/// The screens (spec §5.2), in tab order. Activity, endpoints and settings come with plan T5 and T6; until then they show an
+/// empty state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Screen {
     #[default]

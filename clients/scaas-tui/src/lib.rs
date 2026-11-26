@@ -203,6 +203,20 @@ fn start() -> Result<ExitCode, Refused> {
     let mut app = App::new(banner, look, tui.keymap);
     app.idle = idle::Idle::new(tui.idle_secs);
     app.remote = vm::backup::remote(|k| std::env::var_os(k).is_some());
+    // the chains the accounts screen offers: the EVM profiles in use, the default profile first chosen
+    app.accounts.chains = profiles
+        .iter()
+        .filter(|p| p.family == scaas_sdk::Family::Evm)
+        .map(|p| vm::accounts::Chain {
+            key: p.key.clone(),
+            index: p.factory.is_some(),
+        })
+        .collect();
+    app.accounts.chain = tui
+        .default_profile
+        .clone()
+        .filter(|k| app.accounts.chains.iter().any(|c| &c.key == k))
+        .or_else(|| app.accounts.chains.first().map(|c| c.key.clone()));
     let handle = rt.handle().clone();
     rt.block_on(session(
         SdkConfig {

@@ -2,8 +2,11 @@
 //! Render functions: pure functions of the view models onto ratatui widgets, taking [`text::Inert`] and the TUI's own
 //! `&'static str` only (CLI-TUI-05). Each frame reports what it drew ([`Drawn`]), which the App keeps once the frame has
 //! completed (`App::frame_done`, CLI-TUI-08 (1)). UNAUDITED.
+pub mod accounts;
 pub mod backup;
+pub mod balances;
 pub mod layout;
+pub mod receive;
 pub mod seeds;
 pub mod text;
 

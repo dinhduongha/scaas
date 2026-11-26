@@ -1,0 +1,58 @@
+scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
+┌ Accounts ────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│                        main                                                                                          │
+│  id 0x0123456789abcdeffedcba98765432100011223344556677deadbeefcafe1234                                               │
+│chain: local-evm                                                                                                      │
+│                                                                                                                      │
+│at block 42                                                                                                           │
+│native: none (a UA holds no native coin)                                                                              │
+│                                                                                                                      │
+│            pqUSD  pq dollar                                                                                          │
+│            57896044618658097711785492504343953926634992332820282019728.792003956564819969  (57896044618658097711785  │
+│            492504343953926634992332820282019728792003956564819969 smallest units)                                    │
+│            0x1111111111111111111111111111111111111111                                                                │
+│                                                                                                                      │
+│  unlisted  EV1  \u{202E}gnp a\u{061C}b\u{200B}c                                                                      │
+│            balance not read                                                                                          │
+│            0x2222222222222222222222222222222222222221                                                                │
+│                                                                                                                      │
+│  unlisted  EV2  \u{05E9}\u{05DC}\u{05D5}\u{05DD}                                                                     │
+│            balance not read                                                                                          │
+│            0x2222222222222222222222222222222222222222                                                                │
+│                                                                                                                      │
+│  unlisted  EV3  \u{001B}]52;c;aGk=\u{0007}                                                                           │
+│            balance not read                                                                                          │
+│            0x2222222222222222222222222222222222222223                                                                │
+│                                                                                                                      │
+│  unlisted  EV4  https:⁄⁄evil.example                                                                                 │
+│            balance not read                                                                                          │
+│            0x2222222222222222222222222222222222222224                                                                │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+[keys]  ↑ up  ↓ down  PgUp page up  PgDn page down  r receive  Esc back  Tab/→ next screen  S-Tab/← previous screen
+? help  L lock all  q quit
+-- styles
+ 0   0..10  Reset Reset BOLD
+ 0  17..27  Cyan Reset BOLD
+14   3..13  Yellow Reset NONE
+18   3..13  Yellow Reset NONE
+22   3..13  Yellow Reset NONE
+26   3..13  Yellow Reset NONE
+38   8..9   Cyan Reset NONE
+38  14..15  Cyan Reset NONE
+38  22..26  Cyan Reset NONE
+38  36..40  Cyan Reset NONE
+38  52..53  Cyan Reset NONE
+38  63..66  Cyan Reset NONE
+38  73..78  Cyan Reset NONE
+38  92..99  Cyan Reset NONE
+39   0..1   Cyan Reset NONE
+39   8..9   Cyan Reset NONE
+39  20..21  Cyan Reset NONE

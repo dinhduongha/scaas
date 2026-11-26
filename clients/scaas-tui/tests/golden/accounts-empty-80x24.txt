@@ -1,19 +1,19 @@
 scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
 ┌ Accounts ────────────────────────────────────────────────────────────────────┐
-│Not built yet.                                                                │
+│chain: none (no chain profile in this build: balances need one)               │
 │                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
+│seed daily                                                                    │
+│  reading the accounts                                                        │
+│seed savings 2026                                                             │
+│  reading the accounts                                                        │
+│seed imported twelve                                                          │
+│  reading the accounts                                                        │
+│seed a label long enough to wrap at eighty columns: sixty-four bytes          │
+│  reading the accounts                                                        │
+│seed Ünïcödé pay\u{202E}fdp                                                   │
+│  reading the accounts                                                        │
+│seed an old key                                                               │
+│  reading the accounts                                                        │
 │                                                                              │
 │                                                                              │
 │                                                                              │

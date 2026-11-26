@@ -148,3 +148,39 @@ pub fn help(f: &mut Frame, area: Rect, actions: &[Action], map: Keymap, look: Lo
     f.render_widget(Clear, r);
     f.render_widget(Paragraph::new(lines).block(block), r);
 }
+
+/// The document lines `top..end` a view of `h` lines shows of a document of `len` lines, starting near `top` and moved so the
+/// lines `keep` (the selection) are on it.
+pub fn scroll(
+    len: usize,
+    h: usize,
+    top: usize,
+    keep: std::ops::Range<usize>,
+) -> std::ops::Range<usize> {
+    let mut top = top.min(len.saturating_sub(h));
+    if keep.start < top {
+        top = keep.start;
+    } else if keep.end > top + h {
+        top = keep.end - h;
+    }
+    top..(top + h).min(len)
+}
+
+/// `text` wrapped at `room` columns, each piece after `lead` (first line) or `indent` spaces (the rest), as owned lines.
+pub fn wrapped(
+    lead: Vec<Span<'static>>,
+    indent: usize,
+    text: &str,
+    room: usize,
+) -> Vec<Line<'static>> {
+    let mut out = vec![];
+    let mut first = Some(lead);
+    for piece in wrap(text, room) {
+        let mut spans = first
+            .take()
+            .unwrap_or_else(|| vec![Span::raw(" ".repeat(indent))]);
+        spans.push(Span::raw(piece.to_string()));
+        out.push(Line::from(spans));
+    }
+    out
+}

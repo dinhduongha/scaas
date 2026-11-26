@@ -1,0 +1,25 @@
+scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
++ Accounts --------------------------------------------------------------------+
+|chain: local-evm                                                              |
+|                                                                              |
+|seed daily                                                                    |
+|>                       main                                                  |
+|                        ua 0x0101, account 0, index 0                         |
+|                        0x0123456789abcdeffedcba98765432100011223344556677de  |
+|                        adbeefcafe1234                                        |
+|                        payer                                                 |
+|                        native evm, index 0                                   |
+|                        0x00112233445566778899aabbccddeeff00112233            |
+|seed savings                                                                  |
+|  unverified            cold                                                  |
+|                        ua 0x0101, account 0, index 0                         |
+|                        0x0123456789abcdeffedcba98765432100011223344556677de  |
+|                        adbeefcafe1234                                        |
+|                                                                              |
+|                                                                              |
+|                                                                              |
++------------------------------------------------------------------------------+
+[keys]  Up up  Down down  PgUp page up  PgDn page down  Home first  End last
+Enter open  r receive  / search  Tab/Right next screen
+S-Tab/Left previous screen  ? help  L lock all  q quit
+-- styles

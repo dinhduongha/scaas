@@ -1,0 +1,61 @@
+scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
+┌ Accounts ────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│chain: local-evm                                                                                                      │
+│                                                                                                                      │
+│seed daily                                                                                                            │
+│>                       main                                                                                          │
+│                        ua 0x0101, account 0, index 0                                                                 │
+│                        0x0123456789abcdeffedcba98765432100011223344556677deadbeefcafe1234                            │
+│             delegated  payer                                                                                         │
+│                        native evm, index 0                                                                           │
+│                        0x00112233445566778899aabbccddeeff00112233                                                    │
+│                        EIP-7702 delegation: code runs for this address;                                              │
+│                        the SDK builds no transaction to clear it                                                     │
+│seed savings                                                                                                          │
+│  unverified            cold                                                                                          │
+│                        ua 0x0101, account 0, index 0                                                                 │
+│                        0x0123456789abcdeffedcba98765432100011223344556677deadbeefcafe1234                            │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+[keys]  ↑ up  ↓ down  PgUp page up  PgDn page down  Home first  End last  Enter open  r receive  c chain  / search
+Tab/→ next screen  S-Tab/← previous screen  ? help  L lock all  q quit
+-- styles
+ 0   0..10  Reset Reset BOLD
+ 0  17..27  Cyan Reset BOLD
+ 5  25..29  Reset Reset BOLD
+ 8  14..23  Red Reset NONE
+14   3..13  Yellow Reset NONE
+38   8..9   Cyan Reset NONE
+38  14..15  Cyan Reset NONE
+38  22..26  Cyan Reset NONE
+38  36..40  Cyan Reset NONE
+38  52..56  Cyan Reset NONE
+38  64..67  Cyan Reset NONE
+38  74..79  Cyan Reset NONE
+38  86..87  Cyan Reset NONE
+38  97..98  Cyan Reset NONE
+38 106..107 Cyan Reset NONE
+39   0..5   Cyan Reset NONE
+39  19..26  Cyan Reset NONE
+39  44..45  Cyan Reset NONE
+39  52..53  Cyan Reset NONE
+39  64..65  Cyan Reset NONE

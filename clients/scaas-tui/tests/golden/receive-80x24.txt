@@ -1,0 +1,33 @@
+scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
+┌ Accounts ────────────────────────────────────────────────────────────────────┐
+│Receive                                                                       │
+│                                                                              │
+│                        main                                                  │
+│  seed daily                                                                  │
+│  kind ua 0x0101, account 0, index 0                                          │
+│                                                                              │
+│  the id, whole, in groups of four:                                           │
+│  0x 0123 4567 89ab cdef fedc ba98 7654 3210                                  │
+│     0011 2233 4455 6677 dead beef cafe 1234                                  │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+[keys]  Esc back  Tab/→ next screen  S-Tab/← previous screen  ? help  L lock all
+q quit
+-- styles
+ 0   0..10  Reset Reset BOLD
+ 0  17..27  Cyan Reset BOLD
+22   8..11  Cyan Reset NONE
+22  18..23  Cyan Reset NONE
+22  37..44  Cyan Reset NONE
+22  62..63  Cyan Reset NONE
+22  70..71  Cyan Reset NONE
+23   0..1   Cyan Reset NONE

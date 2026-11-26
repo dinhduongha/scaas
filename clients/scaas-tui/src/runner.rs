@@ -45,6 +45,7 @@ impl Runner {
         }
         let (tx, backups) = (self.tx.clone(), self.backups.clone());
         let v = self.sdk.vault();
+        let (acc, w) = (self.sdk.account(), self.sdk.wallet());
         tokio::spawn(async move {
             let m = match c {
                 Cmd::Exit(_) | Cmd::Overwrite | Cmd::Purge => return,
@@ -139,6 +140,32 @@ impl Runner {
                         .and_then(|b| b.verify(answers.0).map_err(|e| e.code()));
                     Msg::Verified(seed, r)
                 }
+                Cmd::AccountAccounts { seed } => Msg::Accounts {
+                    r: acc.accounts(seed.clone()).await.map_err(|e| e.code()),
+                    seed,
+                    chain: None,
+                },
+                Cmd::AccountMarks { seed, chain } => Msg::Accounts {
+                    r: acc
+                        .marks(seed.clone(), chain.clone())
+                        .await
+                        .map_err(|e| e.code()),
+                    seed,
+                    chain: Some(chain),
+                },
+                Cmd::WalletTokens { chain, with_index } => Msg::Tokens {
+                    r: w.tokens(chain.clone(), with_index)
+                        .await
+                        .map_err(|e| e.code()),
+                    chain,
+                },
+                Cmd::WalletBalances { id, chain } => Msg::Balances {
+                    r: w.balances(id.clone(), chain.clone())
+                        .await
+                        .map_err(|e| e.code()),
+                    id,
+                    chain,
+                },
             };
             let _ = tx.send(m);
         });

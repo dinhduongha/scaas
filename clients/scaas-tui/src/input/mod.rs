@@ -39,6 +39,10 @@ pub enum Action {
     Lock,
     Hidden,
     Remove,
+    /// the accounts screen (plan T4): the selected row's receive view, the next chain profile, a search over the list
+    Receive,
+    Chain,
+    Search,
 }
 
 impl Action {
@@ -67,6 +71,9 @@ impl Action {
             Action::Lock => "lock",
             Action::Hidden => "hidden set",
             Action::Remove => "remove",
+            Action::Receive => "receive",
+            Action::Chain => "chain",
+            Action::Search => "search",
         }
     }
 }
@@ -133,6 +140,9 @@ pub const BASIC: &[Binding] = &[
     b(&[Chord(K::Char('x'), NONE)], "x", Action::Lock),
     b(&[Chord(K::Char('H'), NONE)], "H", Action::Hidden),
     b(&[Chord(K::Char('d'), NONE)], "d", Action::Remove),
+    b(&[Chord(K::Char('r'), NONE)], "r", Action::Receive),
+    b(&[Chord(K::Char('c'), NONE)], "c", Action::Chain),
+    b(&[Chord(K::Char('/'), NONE)], "/", Action::Search),
     b(&[Chord(K::Char('L'), NONE)], "L", Action::LockAll),
     b(&[Chord(K::Char('q'), NONE)], "q", Action::Quit),
 ];

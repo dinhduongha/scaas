@@ -1,0 +1,40 @@
+scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
+┌ Accounts ────────────────────────────────────────────────────────────────────┐
+│                        main                                                  │
+│  id 0x0123456789abcdeffedcba98765432100011223344556677deadbeefcafe1234       │
+│chain: local-evm                                                              │
+│                                                                              │
+│at block 42                                                                   │
+│native: none (a UA holds no native coin)                                      │
+│                                                                              │
+│            pqUSD  pq dollar                                                  │
+│            57896044618658097711785492504343953926634992332820282019728.7920  │
+│            03956564819969  (57896044618658097711785492504343953926634992332  │
+│            820282019728792003956564819969 smallest units)                    │
+│            0x1111111111111111111111111111111111111111                        │
+│                                                                              │
+│  unlisted  EV1  \u{202E}gnp a\u{061C}b\u{200B}c                              │
+│            balance not read                                                  │
+│            0x2222222222222222222222222222222222222221                        │
+│                                                                              │
+│  unlisted  EV2  \u{05E9}\u{05DC}\u{05D5}\u{05DD}                             │
+│            balance not read                                                  │
+└──────────────────────────────────────────────────────────────────────────────┘
+[keys]  ↑ up  ↓ down  PgUp page up  PgDn page down  r receive  Esc back
+Tab/→ next screen  S-Tab/← previous screen  ? help  L lock all  q quit
+-- styles
+ 0   0..10  Reset Reset BOLD
+ 0  17..27  Cyan Reset BOLD
+15   3..13  Yellow Reset NONE
+19   3..13  Yellow Reset NONE
+22   8..9   Cyan Reset NONE
+22  14..15  Cyan Reset NONE
+22  22..26  Cyan Reset NONE
+22  36..40  Cyan Reset NONE
+22  52..53  Cyan Reset NONE
+22  63..66  Cyan Reset NONE
+23   0..5   Cyan Reset NONE
+23  19..26  Cyan Reset NONE
+23  44..45  Cyan Reset NONE
+23  52..53  Cyan Reset NONE
+23  64..65  Cyan Reset NONE
