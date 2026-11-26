@@ -223,6 +223,10 @@ fn leave_and_check(p: &mut Pty, words: &[String], purge: Option<bool>) {
     p.wait_for("q quit");
 }
 
+fn find(b: &[u8], pat: &[u8]) -> Option<usize> {
+    b.windows(pat.len()).position(|w| w == pat)
+}
+
 /// Three consecutive words of the phrase, in order, on one line of `text`.
 fn visible(text: &str, words: &[String]) -> bool {
     text.lines().any(|l| {
@@ -308,7 +312,7 @@ fn reveal_shown_only_in_reveal() {
         );
     }
     // the reveal frame drawn whole before the leave's offset is taken
-    while !p.quiet_for(Duration::from_millis(300)) {}
+    p.settle();
     let leave = p.bytes().len();
     // positive control of the check: the reveal frame shows them
     assert!(visible(&rows_of(&replay(&p.bytes(), &sizes)), &words));
@@ -328,6 +332,12 @@ fn reveal_shown_only_in_reveal() {
         .position(|w| w == clear.as_slice())
         .map(|i| leave + i + clear.len())
         .expect("no overwrite after the reveal");
+    // ... the first thing after the Enter: before the check's first frame
+    let check = find(&b[leave..], b"Check the backup").map(|i| leave + i);
+    assert!(
+        check.is_some_and(|c| gone <= c),
+        "the check drawn before the overwrite"
+    );
     assert_eq!(
         shown_between(&b, &sizes, gone, b.len(), &words),
         None,
@@ -475,7 +485,13 @@ fn secret_scan() {
     let words = reveal(&mut p);
     let at = p.bytes().len();
     leave_and_check(&mut p, &words, None);
-    cleared.push(("after the reveal", contains(&p.bytes()[at..], &clear)));
+    let b = p.bytes();
+    let first_clear = find(&b[at..], &clear);
+    let check = find(&b[at..], b"Check the backup");
+    cleared.push((
+        "after the reveal, before the check",
+        first_clear.zip(check).is_some_and(|(c, k)| c < k),
+    ));
     // lock, unlock with the canary
     let at = p.bytes().len();
     p.write(b"L");

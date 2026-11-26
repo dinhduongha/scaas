@@ -225,9 +225,13 @@ impl Pty {
                 panic!("the child did not exit within {DEADLINE:?}");
             }
         };
-        // the reader thread may not have read the child's last bytes yet: until none come for 200 ms
-        while !self.quiet_for(Duration::from_millis(200)) {}
+        self.settle();
         s
+    }
+
+    /// Until no byte comes for 200 ms: the reader thread has read what the child wrote before it exited or stopped.
+    pub fn settle(&self) {
+        while !self.quiet_for(Duration::from_millis(200)) {}
     }
 
     /// Waits until the child stopped (`SIGSTOP`, `SIGTSTP`'s default): whether it did within [`DEADLINE`].
@@ -239,7 +243,9 @@ impl Pty {
             let r = unsafe { libc::waitpid(pid, &mut st, libc::WUNTRACED) };
             let _ = tx.send(r == pid && libc::WIFSTOPPED(st));
         });
-        rx.recv_timeout(DEADLINE).unwrap_or(false)
+        let stopped = rx.recv_timeout(DEADLINE).unwrap_or(false);
+        self.settle();
+        stopped
     }
 
     /// The slave's mode now.
