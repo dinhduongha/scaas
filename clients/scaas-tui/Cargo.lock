@@ -4185,6 +4185,7 @@ dependencies = [
  "rustix",
  "scaas-rpc",
  "scaas-sdk",
+ "scaas-ua",
  "serde",
  "serde_json",
  "sha2 0.10.9",

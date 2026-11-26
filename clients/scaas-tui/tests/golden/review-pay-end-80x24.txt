@@ -1,0 +1,37 @@
+scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
+┌ Review ──────────────────────────────────────────────────────────────────────┐
+│signer                ua key 0x0101, account 0, index 0, of seed s1           │
+│expires               2100-01-01T00:00:00Z (4102444800)                       │
+│                                                                              │
+│The quote                                                                     │
+│path asked            gateway                                                 │
+│path                  self-relay                                              │
+│payer                 0x00112233445566778899aabbccddeeff00112233              │
+│gas limit             123457                                                  │
+│max fee per gas       30000000017 wei                                         │
+│max priority fee      1500000003 wei                                          │
+│max cost              3703713098725769 wei                                    │
+│cap: fee per gas      90000000001 wei                                         │
+│cap: gas              7000003                                                 │
+│cap: cost             500000000000000007 wei                                  │
+│fee to relayer        0                                                       │
+│gateways              #0 gw-alpha, #1 gw-beta                                 │
+│fan-out               2 of the profile's 2                                    │
+│                                                                              │
+│Ctrl-Y: sign and send this operation.  Esc: back, nothing signed.             │
+└──────────────────────────────────────────────────────────────────────────────┘
+[confirm]  ↑/k up  ↓/j down  PgUp page up  PgDn/Space page down  p path
+^Y confirm  Esc back  ? help
+-- styles
+ 0   0..10  Reset Reset BOLD
+ 0  10..17  Cyan Reset BOLD
+ 5   1..10  Reset Reset BOLD
+20   1..66  Reset Reset BOLD
+22  11..14  Cyan Reset NONE
+22  19..22  Cyan Reset NONE
+22  29..33  Cyan Reset NONE
+22  43..53  Cyan Reset NONE
+22  65..66  Cyan Reset NONE
+23   0..2   Cyan Reset NONE
+23  12..15  Cyan Reset NONE
+23  22..23  Cyan Reset NONE

@@ -28,7 +28,7 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
-use ui::text::{inert_value, print_outside, Inert};
+use ui::text::{inert_name, inert_value, print_outside, Inert};
 
 /// A start-up refusal: a code and where (the TUI's own words; never a value from a file, a URL or a secret).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -81,6 +81,96 @@ mod hooks {
     #[allow(clippy::panic)]
     pub fn panic_now() -> ! {
         panic!("scaas-tui-canary-panic-5f1d")
+    }
+
+    /// A fixed prepared value and its quote (no chain runs in the PTY tests): `fault` `review`, or `review-opaque` for one whose
+    /// `opaque()` is true.
+    pub fn fixture(opaque: bool) -> (crate::vm::review::Shown, scaas_sdk::op::SubmitQuote) {
+        use scaas_sdk::op::{KeyRef, ReviewField, Source, SubmitPath, SubmitQuote};
+        let f = |name: &str, value: &str, display: &str, source| ReviewField {
+            name: name.into(),
+            value: value.into(),
+            display: display.into(),
+            source,
+        };
+        let shown = crate::vm::review::Shown {
+            id: "0xhook".into(),
+            chain: "hook-evm".into(),
+            entry: "mtxPay".into(),
+            fields: vec![
+                f(
+                    "to",
+                    "0x00112233445566778899aabbccddeeff00112233",
+                    "0x00112233445566778899aabbccddeeff00112233",
+                    Source::Signed,
+                ),
+                f("value", "1", "1", Source::Signed),
+                f("fee", "0", "0", Source::Signed),
+            ],
+            signer: KeyRef::Ua {
+                seed: "hook".into(),
+                kind: 0x0101,
+                account: 0,
+                index: 0,
+            },
+            expires_at: 4_102_444_800,
+            opaque,
+        };
+        let q = SubmitQuote {
+            path: SubmitPath::Gateway,
+            payer: None,
+            gas_limit: 0,
+            regular_gas: 0,
+            gas: None,
+            gas_from: None,
+            max_fee_per_gas: "0".into(),
+            max_priority_fee_per_gas: "0".into(),
+            max_cost: "0".into(),
+            fee_to_relayer: "0".into(),
+            gateways: vec![0],
+            tx_nonce: 0,
+            tx_type: 2,
+        };
+        (shown, q)
+    }
+
+    /// A pay form filled but for the payer, its focus on the last field (`fault` `form`): Enter prepares it.
+    pub fn form() -> Option<crate::vm::seeds::Form> {
+        let row = scaas_sdk::account::AccountInfo {
+            id: "hook-row".into(),
+            seed: "hook".into(),
+            name: "hook".into(),
+            shape: "ua".into(),
+            kind: Some(0x0101),
+            account: Some(0),
+            index: Some(0),
+            network: None,
+            id_text: "0x0123456789abcdeffedcba98765432100011223344556677deadbeefcafe1234".into(),
+            verified: true,
+            delegated: false,
+        };
+        let mut f = crate::vm::send::form(crate::vm::seeds::Kind::Pay, &row, "hook-evm", &[])?;
+        let values = [
+            ("token", "0x1111111111111111111111111111111111111111"),
+            (
+                "to",
+                "0x0123456789abcdeffedcba98765432100011223344556677deadbeefcafe1234",
+            ),
+            ("value", "1"),
+            ("save", "no"),
+            ("valid until", "4102444800"),
+            ("fee mode", "0"),
+            ("fee", "0"),
+        ];
+        for (name, v) in values {
+            if let Some(x) = f.fields.iter_mut().find(|x| x.name == name) {
+                v.chars().for_each(|c| {
+                    x.push(c);
+                });
+            }
+        }
+        f.focus = f.fields.len().saturating_sub(1);
+        Some(f)
     }
 
     /// `unlocked=<n>` written to the file `SCAAS_TUI_TEST_REPORT` names: the seeds still unlocked after a lock (hang-up,
@@ -217,6 +307,19 @@ fn start() -> Result<ExitCode, Refused> {
         .clone()
         .filter(|k| app.accounts.chains.iter().any(|c| &c.key == k))
         .or_else(|| app.accounts.chains.first().map(|c| c.key.clone()));
+    // the quote's caps in force and the gateways it names by index (CLI-TUI-12, CLI-TUI-06)
+    app.limits = limits.clone();
+    app.gateways = profiles
+        .iter()
+        .map(|p| {
+            let labels = p
+                .gateways
+                .iter()
+                .map(|g| inert_name(g.label.as_deref().unwrap_or("(no label)")))
+                .collect();
+            (p.key.clone(), labels)
+        })
+        .collect();
     let handle = rt.handle().clone();
     rt.block_on(session(
         SdkConfig {
@@ -363,6 +466,8 @@ async fn session(cfg: SdkConfig, mut app: App) -> Result<ExitCode, Refused> {
             Some((mut batch, at)) = in_rx.recv() => {
                 #[cfg(feature = "test-hooks")]
                 fault(&batch, &runner);
+                #[cfg(feature = "test-hooks")]
+                hook_review(&batch, &mut app);
                 // a new size: the cells overwritten at it and the next frame drawn in full (never only an erase-display)
                 let resized = batch.iter().any(|e| matches!(e, crossterm::event::Event::Resize(..)));
                 let mut c = if resized { vec![Cmd::Overwrite] } else { vec![] };
@@ -397,6 +502,36 @@ async fn session(cfg: SdkConfig, mut app: App) -> Result<ExitCode, Refused> {
                 app.cont(idle::now())
             }
         };
+    }
+}
+
+/// The test hooks' review and form (plan T5), opened by the key `!`: a fixed prepared value with its quote (its `op quote`
+/// command dropped: the hook answers it), or a filled pay form.
+#[cfg(feature = "test-hooks")]
+fn hook_review(batch: &[crossterm::event::Event], app: &mut App) {
+    use crossterm::event::{Event, KeyCode};
+    if !batch
+        .iter()
+        .any(|e| matches!(e, Event::Key(k) if k.code == KeyCode::Char('!')))
+    {
+        return;
+    }
+    let fault = hooks::fault();
+    match fault.as_str() {
+        "review" | "review-opaque" => {
+            let (shown, q) = hooks::fixture(fault == "review-opaque");
+            let id = shown.id.clone();
+            let path = scaas_sdk::op::SubmitPath::Gateway;
+            let _ = app.open_review("hook", shown, path, None);
+            let serial = app.review().map_or(0, |r| r.serial);
+            let _ = app.msg(Msg::Quoted {
+                id,
+                serial,
+                r: Ok(q),
+            });
+        }
+        "form" => app.dialog = hooks::form().map(vm::seeds::Dialog::Form),
+        _ => {}
     }
 }
 

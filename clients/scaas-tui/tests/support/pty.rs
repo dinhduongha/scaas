@@ -152,7 +152,12 @@ impl Pty {
         }
     }
 
+    /// Writes `bytes`. An Enter goes in a batch of its own: the bytes before it are given 60 ms to be read first (the TUI
+    /// takes more than 8 keys in one batch as a paste, where no Enter acts: CLI-TUI-08 (4), plan T5).
     pub fn write(&mut self, bytes: &[u8]) {
+        if bytes.contains(&b'\r') {
+            std::thread::sleep(Duration::from_millis(60));
+        }
         self.master.write_all(bytes).unwrap();
     }
 

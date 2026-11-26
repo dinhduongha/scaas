@@ -1,24 +1,60 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The Runner: executes the App's commands against the SDK, each call spawned on the runtime, its result sent back as a
 //! [`Msg`] (one per command); the event loop never awaits an SDK call (spec §3). It holds the SDK objects the App names by id:
-//! a new seed's `SeedBackup`, until its check passed. UNAUDITED.
+//! a new seed's `SeedBackup`, until its check passed; a prepared operation's `Prepared`, which `op quote` and `op submit` take
+//! as it is (nothing rebuilt; plan T5). UNAUDITED.
 
 use crate::app::{Cmd, Msg};
 use crate::input::secret::Sec;
+use crate::vm::review::Shown;
+use scaas_sdk::op::Prepared;
 use scaas_sdk::vault::{
     ConfirmRemove, ConfirmRemoveUnbacked, Generate, ImportWords, Remove, SeedBackup, Unlock,
 };
-use scaas_sdk::Sdk;
+use scaas_sdk::{Sdk, SdkError};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use tokio::sync::mpsc::UnboundedSender;
 
 type Backups = Arc<Mutex<HashMap<String, Arc<SeedBackup>>>>;
+// ponytail: one entry per prepared value until its submit returns an id; a review left unsubmitted stays (it holds no
+// secret and nothing signed); drop them on lock if the count matters
+type Prepareds = Arc<Mutex<HashMap<String, Arc<Prepared>>>>;
 
 pub struct Runner {
     sdk: Arc<Sdk>,
     tx: UnboundedSender<Msg>,
     backups: Backups,
+    prepared: Prepareds,
+    /// the test hooks' count of operation commands run (prepare, submit)
+    #[cfg(feature = "test-hooks")]
+    pub ops: Arc<std::sync::atomic::AtomicUsize>,
+}
+
+/// A prepared value kept, and what it shows.
+fn keep(m: &Prepareds, r: Result<Arc<Prepared>, SdkError>) -> Result<Shown, &'static str> {
+    let p = r.map_err(|e| e.code())?;
+    let shown = Shown {
+        id: p.id(),
+        chain: p.chain(),
+        entry: p.entry(),
+        fields: p.review(),
+        signer: p.signer(),
+        expires_at: p.expires_at(),
+        opaque: p.opaque(),
+    };
+    m.lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(shown.id.clone(), p);
+    Ok(shown)
+}
+
+fn held(m: &Prepareds, id: &str) -> Result<Arc<Prepared>, &'static str> {
+    m.lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get(id)
+        .cloned()
+        .ok_or("PreparedUnknown")
 }
 
 fn backup(b: &Backups, seed: &str) -> Result<Arc<SeedBackup>, &'static str> {
@@ -35,6 +71,9 @@ impl Runner {
             sdk,
             tx,
             backups: Arc::default(),
+            prepared: Arc::default(),
+            #[cfg(feature = "test-hooks")]
+            ops: Arc::default(),
         }
     }
 
@@ -43,7 +82,19 @@ impl Runner {
         if c.local() {
             return;
         }
-        let (tx, backups) = (self.tx.clone(), self.backups.clone());
+        #[cfg(feature = "test-hooks")]
+        if matches!(
+            c,
+            Cmd::WalletPrepareTransfer { .. } | Cmd::WalletPreparePay { .. } | Cmd::OpSubmit { .. }
+        ) {
+            let n = self.ops.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+            if let Some(f) = std::env::var_os("SCAAS_TUI_TEST_OPS") {
+                let _ = std::fs::write(f, format!("ops={n}\n"));
+            }
+        }
+        let (tx, backups, prepared) =
+            (self.tx.clone(), self.backups.clone(), self.prepared.clone());
+        let op = self.sdk.op();
         let v = self.sdk.vault();
         let (acc, w) = (self.sdk.account(), self.sdk.wallet());
         tokio::spawn(async move {
@@ -166,6 +217,43 @@ impl Runner {
                     id,
                     chain,
                 },
+                Cmd::WalletPrepareTransfer { seed, req } => Msg::Prepared {
+                    r: keep(&prepared, w.prepare_transfer(*req).await),
+                    seed,
+                },
+                Cmd::WalletPreparePay { seed, req } => Msg::Prepared {
+                    r: keep(&prepared, w.prepare_pay(*req).await),
+                    seed,
+                },
+                Cmd::OpQuote { id, path, serial } => {
+                    let r = match held(&prepared, &id) {
+                        Ok(p) => op.quote(p, path).await.map_err(|e| e.code()),
+                        Err(c) => Err(c),
+                    };
+                    Msg::Quoted { id, serial, r }
+                }
+                Cmd::OpSubmit { id, quote } => {
+                    let (chain, entry, r) = match held(&prepared, &id) {
+                        Ok(p) => (
+                            p.chain(),
+                            p.entry(),
+                            op.submit(p, *quote).await.map_err(|e| e.code()),
+                        ),
+                        Err(c) => (String::new(), String::new(), Err(c)),
+                    };
+                    if r.is_ok() {
+                        prepared
+                            .lock()
+                            .unwrap_or_else(PoisonError::into_inner)
+                            .remove(&id);
+                    }
+                    Msg::Submitted {
+                        id,
+                        chain,
+                        entry,
+                        r,
+                    }
+                }
             };
             let _ = tx.send(m);
         });

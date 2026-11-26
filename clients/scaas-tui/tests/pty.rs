@@ -568,3 +568,168 @@ fn secret_scan() {
     }
     restored(&mut p, "secret_scan exit");
 }
+
+// ---- plan T5, first half: the confirm gate on the real binary (CLI-TUI-08 (4), (5), (6); spec §6, §14) ----
+// No chain runs here: the hook (feature `test-hooks`, key `!`) opens a fixed prepared value with its quote (`review`), or a
+// filled pay form (`form`); `SCAAS_TUI_TEST_OPS` names a file the Runner writes `ops=<n>` to, the prepare and submit
+// commands it ran. The hook's submit reaches no SDK object ("nothing was signed: PreparedUnknown"): the controls' sign.
+
+const SIGNED_NOTHING: &str = "nothing was signed: PreparedUnknown";
+const PROMPT: &str = "Ctrl-Y: sign and send";
+
+fn hooked(fault: &str) -> (Pty, std::path::PathBuf) {
+    let d = dirs();
+    let ops = d.path().join("ops");
+    let o = ops.to_str().unwrap().to_string();
+    let p = Pty::spawn(
+        &[],
+        &[("SCAAS_TUI_TEST_FAULT", fault), ("SCAAS_TUI_TEST_OPS", &o)],
+        d,
+    );
+    p.wait_for("q quit");
+    (p, ops)
+}
+
+/// A fixed wait on the wall clock (the settle interval is time, not quiet: a tick's frame writes a few bytes each second).
+fn pause(ms: u64) {
+    std::thread::sleep(Duration::from_millis(ms));
+}
+
+fn ops(f: &std::path::Path) -> usize {
+    std::fs::read_to_string(f)
+        .ok()
+        .and_then(|s| s.trim().strip_prefix("ops=")?.parse().ok())
+        .unwrap_or(0)
+}
+
+/// Pages down, one key and one frame at a time, until the prompt is drawn.
+fn page_to_prompt(p: &mut Pty) {
+    for _ in 0..10 {
+        if contents(p).contains(PROMPT) {
+            return;
+        }
+        p.write(b"\x1b[6~");
+        p.settle();
+    }
+    panic!("the prompt was never drawn: {}", contents(p));
+}
+
+/// The hook's review open and read to its prompt.
+fn review_read(p: &mut Pty) {
+    p.write(b"!");
+    p.wait_for("Every line below");
+    page_to_prompt(p);
+}
+
+/// Neither a burst of keys nor a bracketed paste of `<id>\n…\x19` confirms on the review, or submits a form by its newline;
+/// the controls: one `Ctrl-Y`, one Enter.
+#[test]
+fn paste_never_confirms() {
+    let (mut p, f) = hooked("review");
+    review_read(&mut p);
+    pause(700);
+    // unbracketed: 13 keys in one batch, a newline and Ctrl-Y among them
+    p.write(b"0xabcdef0123\n\x19");
+    p.settle();
+    p.write(b"\x1b[200~0xabcdef\n\x19\x1b[201~");
+    p.settle();
+    pause(700);
+    assert!(!contents(&p).contains(SIGNED_NOTHING), "{}", contents(&p));
+    assert_eq!(ops(&f), 0, "a paste confirmed");
+    p.write(b"\x19");
+    p.wait_for(SIGNED_NOTHING);
+    assert_eq!(ops(&f), 1, "the control");
+    p.write(b"\x1b");
+    p.settle();
+    p.write(b"q");
+    assert!(p.wait_exit().success());
+
+    // a form: a bracketed paste of a newline, then a burst ending in Enter, into its last field
+    let (mut p, f) = hooked("form");
+    p.write(b"!");
+    p.wait_for("Pay (with its PayMeta)");
+    p.write(b"\x1b[200~\r\x1b[201~");
+    p.settle();
+    p.write(&[0x7f; 4]);
+    p.settle();
+    p.write(b"0123456789\r");
+    p.settle();
+    pause(300);
+    assert_eq!(
+        ops(&f),
+        0,
+        "a newline in a paste submitted: {}",
+        contents(&p)
+    );
+    p.write(&[0x7f; 20]);
+    p.settle();
+    p.write(b"\r");
+    assert!(
+        p.wait_until(pty::DEADLINE, |_| ops(&f) == 1),
+        "the control: Enter alone prepares"
+    );
+    p.settle();
+    p.write(b"\x1b");
+    p.settle();
+    p.write(b"q");
+    assert!(p.wait_exit().success());
+}
+
+/// A held `Ctrl-Y` (a key every 100 ms, from before the prompt settled) never confirms: without the kitty protocol the
+/// terminal reports no repeat, and a `Ctrl-Y` within 500 ms of the last one is ignored. The control: one press after a pause.
+#[test]
+fn repeat_never_confirms() {
+    let (mut p, f) = hooked("review");
+    review_read(&mut p);
+    for _ in 0..15 {
+        p.write(b"\x19");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    p.settle();
+    assert!(!contents(&p).contains(SIGNED_NOTHING), "{}", contents(&p));
+    assert_eq!(ops(&f), 0, "a repeat confirmed");
+    pause(700);
+    p.write(b"\x19");
+    p.wait_for(SIGNED_NOTHING);
+    assert_eq!(ops(&f), 1);
+    p.write(b"\x1b");
+    p.settle();
+    p.write(b"q");
+    assert!(p.wait_exit().success());
+}
+
+/// Below 80 × 24 on the review `Ctrl-Y` does nothing; back at 80 × 24 every line is drawn again before it counts.
+#[test]
+fn resize_kills_confirm() {
+    let (mut p, f) = hooked("review");
+    review_read(&mut p);
+    pause(700);
+    p.resize(24, 79);
+    p.wait_for("too small");
+    pause(700);
+    p.write(b"\x19");
+    p.settle();
+    pause(300);
+    assert_eq!(ops(&f), 0, "confirmed below 80 x 24");
+    p.resize(24, 80);
+    p.wait_for(PROMPT);
+    pause(700);
+    p.write(b"\x19");
+    p.settle();
+    pause(300);
+    assert_eq!(ops(&f), 0, "the lines drawn before the resize counted");
+    // the control: the document again from its top, then confirmed
+    for _ in 0..4 {
+        p.write(b"\x1b[5~");
+        p.settle();
+    }
+    page_to_prompt(&mut p);
+    pause(700);
+    p.write(b"\x19");
+    p.wait_for(SIGNED_NOTHING);
+    assert_eq!(ops(&f), 1);
+    p.write(b"\x1b");
+    p.settle();
+    p.write(b"q");
+    assert!(p.wait_exit().success());
+}

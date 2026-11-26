@@ -24,6 +24,8 @@ pub fn dialog(
 ) -> Range<usize> {
     let lines = match d {
         Dialog::Form(form) => form_lines(form, seeds, warn, look, area.width),
+        // drawn by `ui::review` (the App never passes it here)
+        Dialog::Review { .. } => vec![],
         Dialog::Purge { .. } => vec![
             Line::from("The terminal did not confirm its alternate screen: the words may"),
             Line::from("remain in its scrollback."),
@@ -43,7 +45,17 @@ pub fn dialog(
         }
     };
     let n = lines.len().min(usize::from(area.height));
-    f.render_widget(Paragraph::new(lines), area);
+    let p = Paragraph::new(lines);
+    // a send or pay form's values are drawn whole: a long one wraps
+    let op = matches!(d, Dialog::Form(x) if x.op.is_some());
+    f.render_widget(
+        if op {
+            p.wrap(ratatui::widgets::Wrap { trim: false })
+        } else {
+            p
+        },
+        area,
+    );
     0..n
 }
 
@@ -86,20 +98,28 @@ fn status(c: Check) -> &'static str {
 }
 
 /// One field's line: the focus mark, the name, the value (a secret: the placeholder only), the word-list verdict.
-fn field_line(x: &Field, focused: bool, look: Look) -> Line<'static> {
+fn field_line(x: &Field, focused: bool, op: bool, look: Look) -> Line<'static> {
     let mut name = x.name.to_string();
     if let Some(n) = x.number {
         name.push_str(&format!(" {n:>2}"));
     }
     let value = if x.secret {
         PLACEHOLDER.to_string()
+    } else if op {
+        crate::ui::text::inert_value(x.text_value())
+            .text(look.ascii)
+            .to_string()
     } else {
         crate::ui::text::inert_label(x.text_value())
             .text(look.ascii)
             .to_string()
     };
     // a word's name is short: its column narrower, so two columns of words fit 80 columns with their verdicts
-    let pad = if x.number.is_some() { 9 } else { 19 };
+    let pad = match (x.number.is_some(), op) {
+        (true, _) => 9,
+        (false, true) => 15,
+        (false, false) => 19,
+    };
     let style = look.style(if focused {
         Style::new().fg(Color::Cyan).add_modifier(Modifier::BOLD)
     } else {
@@ -125,6 +145,9 @@ fn intro(kind: Kind) -> &'static [&'static str] {
         Kind::Remove => &["Type the seed's label to remove it from this data directory."],
         Kind::Gate => &["Type reveal and press Enter to see the new seed's words, once."],
         Kind::Check => &["The words at these positions, from what you wrote down."],
+        Kind::Transfer | Kind::Pay => {
+            &["Path: empty (auto), gateway or self-relay. Nothing is signed before Ctrl-Y."]
+        }
     }
 }
 
@@ -146,16 +169,34 @@ fn form_lines(
         title.push(Span::raw(r.label.text(look.ascii).to_string()));
     }
     let mut lines = vec![Line::from(title)];
+    let note = look.style(Style::new().fg(Color::Yellow));
+    // a send or pay form is tall: its state goes under the title, where 80 x 24 shows it
+    if form.op.is_some() {
+        if form.busy {
+            lines.push(Line::from("working: waiting for the SDK"));
+        }
+        if let Some(n) = form.note {
+            lines.push(Line::styled(n, note));
+        }
+    }
     lines.extend(intro(form.kind).iter().map(|s| Line::from(*s)));
+    if let Some(op) = &form.op {
+        for (k, v) in [("account", &op.account), ("chain", &op.chain)] {
+            let v = crate::ui::text::inert_value(v);
+            lines.push(Line::from(format!("{k:<9}{}", v.text(look.ascii))));
+        }
+    }
     if form.kind == Kind::Gate && warn {
         let w = look.style(Style::new().fg(Color::Yellow));
         lines.extend(WARNING.iter().map(|s| Line::styled(*s, w)));
     }
-    lines.push(Line::from(""));
+    if form.op.is_none() {
+        lines.push(Line::from(""));
+    }
     let at = |i: usize| {
         form.fields
             .get(i)
-            .map(|x| field_line(x, form.focus == i, look))
+            .map(|x| field_line(x, form.focus == i, form.op.is_some(), look))
     };
     if form.kind == Kind::Import {
         // the label, the words in two columns (1-12 left, 13-24 right), the passphrases
@@ -178,12 +219,15 @@ fn form_lines(
     } else {
         lines.extend((0..form.fields.len()).filter_map(at));
     }
+    if form.op.is_some() {
+        return lines;
+    }
     lines.push(Line::from(""));
     if form.busy {
         lines.push(Line::from("working: waiting for the SDK"));
     }
     if let Some(n) = form.note {
-        lines.push(Line::styled(n, look.style(Style::new().fg(Color::Yellow))));
+        lines.push(Line::styled(n, note));
     }
     lines
 }

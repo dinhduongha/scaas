@@ -76,6 +76,8 @@ vt100 = "=0.18.1"
 vte = "=0.15.0"
 libc = "0.2"
 tempfile = "3"
+# review_complete_both_ways (tests/review.rs): the SDK's entry table, `entries::entry_rows` (already in the graph under the SDK)
+scaas-ua = { path = "../ua-rs", default-features = false, features = ["wallet"] }
 
 # scrypt and the ML-KEM code crawl unoptimised: dependencies at opt-level 3, as the SDK
 [profile.dev.package."*"]

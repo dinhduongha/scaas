@@ -198,6 +198,9 @@ pub enum Kind {
     Gate,
     /// three words of the new seed, at the SDK's positions
     Check,
+    /// the transfer on ids (`mtxExecuteTransfer`) and a pay (`mtxPay`), plan T5 (`super::send`)
+    Transfer,
+    Pay,
 }
 
 impl Kind {
@@ -210,6 +213,8 @@ impl Kind {
             Kind::Remove => "Remove",
             Kind::Gate => "The new seed's words",
             Kind::Check => "Check the backup",
+            Kind::Transfer => "Send (a transfer on ids)",
+            Kind::Pay => "Pay (with its PayMeta)",
         }
     }
 }
@@ -230,6 +235,8 @@ pub struct Form {
     pub busy: bool,
     /// a removal's second confirmation (backup pending)
     pub second: bool,
+    /// a send or pay form's signer, account and chain (plan T5)
+    pub op: Option<Box<super::send::Ctx>>,
 }
 
 impl Form {
@@ -242,7 +249,15 @@ impl Form {
             note: None,
             busy: false,
             second: false,
+            op: None,
         }
+    }
+
+    /// A send or pay form of `seed` (`super::send::form`).
+    pub fn with_op(kind: Kind, seed: &str, fields: Vec<Field>, op: super::send::Ctx) -> Form {
+        let mut f = Form::new(kind, Some(seed.into()), fields);
+        f.op = Some(Box::new(op));
+        f
     }
 
     pub fn generate() -> Form {
@@ -330,13 +345,19 @@ pub enum Dialog {
     Purge {
         seed: String,
     },
+    /// the review and confirm of a prepared operation of `seed` (plan T5); its state is the seed's `Held::review`
+    Review {
+        seed: String,
+    },
 }
 
 impl Dialog {
     pub fn seed(&self) -> Option<&str> {
         match self {
             Dialog::Form(f) => f.seed.as_deref(),
-            Dialog::Reveal { seed, .. } | Dialog::Purge { seed } => Some(seed),
+            Dialog::Reveal { seed, .. } | Dialog::Purge { seed } | Dialog::Review { seed } => {
+                Some(seed)
+            }
         }
     }
 
@@ -345,7 +366,7 @@ impl Dialog {
         match self {
             Dialog::Form(f) => f.has_secret() || f.kind == Kind::Check,
             Dialog::Reveal { .. } => true,
-            Dialog::Purge { .. } => false,
+            Dialog::Purge { .. } | Dialog::Review { .. } => false,
         }
     }
 }

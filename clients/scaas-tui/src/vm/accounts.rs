@@ -352,6 +352,13 @@ impl Accounts {
         if self.selected_row(seeds).is_some() {
             v.extend([Action::Open, Action::Receive]);
         }
+        // plan T5: a row that signs, on a chosen chain
+        let signs = self
+            .selected_row(seeds)
+            .is_some_and(|r| super::send::key_ref(&r.info).is_some());
+        if signs && self.chain.is_some() {
+            v.extend([Action::Send, Action::Pay]);
+        }
         if self.chains.len() >= 2 {
             v.push(Action::Chain);
         }

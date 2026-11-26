@@ -1,0 +1,145 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The review and its confirm gate (spec §6; CLI-TUI-02, CLI-TUI-08, CLI-TUI-09). The review document (`ui::review::doc`) is
+//! every `ReviewField` of the prepared value, its chain, entry, signer and expiry, the quote with the caps in force, then the
+//! prompt. What was seen is the set of document lines drawn in completed, uncovered frames, keyed to the quote shown and the
+//! width (a new quote or path starts it empty; a new prepared value is a new `Review`). `Ctrl-Y` counts only when every line
+//! was seen, the quote is there, the last completed frame drew the prompt uncovered, 500 ms after the frame that completed
+//! that, the key read after it, not a repeat, not within 500 ms of an earlier `Ctrl-Y`, not in a burst, and the value is not
+//! opaque. Keys read before the review's first frame are drained. UNAUDITED.
+
+use super::seeds::Form;
+use crate::ui::Drawn;
+use scaas_sdk::op::{KeyRef, ReviewField, SubmitPath, SubmitQuote};
+use std::collections::BTreeSet;
+use std::time::{Duration, Instant};
+
+/// The settle interval (CLI-TUI-08 (3), (5)).
+pub const SETTLE: Duration = Duration::from_millis(500);
+
+/// What the SDK's `Prepared` shows, copied out of it (the Runner keeps the object by `id`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Shown {
+    pub id: String,
+    pub chain: String,
+    pub entry: String,
+    pub fields: Vec<ReviewField>,
+    pub signer: KeyRef,
+    pub expires_at: u64,
+    pub opaque: bool,
+}
+
+/// A line drawn in place of the prompt (an error line: confirm is dead while it is up).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Note {
+    /// the SDK refused before it wrote the operation's row (CLI-TUI-09)
+    NothingSigned(&'static str),
+    /// the quote was refused
+    Quote(&'static str),
+}
+
+#[derive(Debug, Clone)]
+pub struct Review {
+    pub seed: String,
+    pub prepared: Shown,
+    pub path: SubmitPath,
+    pub quote: Option<SubmitQuote>,
+    /// moves with every new quote or path: what was seen is keyed to it
+    pub serial: u64,
+    /// the form it came from, its fields kept (`PreparedStale` returns to it)
+    pub form: Option<Form>,
+    pub top: usize,
+    /// the document's length at the last completed frame
+    pub len: usize,
+    pub seen: BTreeSet<usize>,
+    seen_for: Option<(u64, u16)>,
+    /// the first completed frame of this review (or of its quote): keys read before it are drained
+    pub since: Option<Instant>,
+    /// the completed frame from which the gate was open
+    pub ready: Option<Instant>,
+    /// the last `Ctrl-Y`, counted or not
+    pressed: Option<Instant>,
+    /// the submission runs: no key does anything
+    pub busy: bool,
+    pub note: Option<Note>,
+}
+
+impl Review {
+    pub fn new(seed: &str, prepared: Shown, path: SubmitPath, form: Option<Form>) -> Review {
+        Review {
+            seed: seed.into(),
+            prepared,
+            path,
+            quote: None,
+            serial: 0,
+            form,
+            top: 0,
+            len: 0,
+            seen: BTreeSet::new(),
+            seen_for: None,
+            since: None,
+            ready: None,
+            pressed: None,
+            busy: false,
+            note: None,
+        }
+    }
+
+    /// A new quote or path: what was seen goes, the input queue is drained again.
+    pub fn void(&mut self) {
+        self.serial += 1;
+        self.since = None;
+        self.ready = None;
+    }
+
+    /// Whether every line of a document of `len` lines was seen.
+    pub fn all_seen(&self, len: usize) -> bool {
+        (0..len).all(|i| self.seen.contains(&i))
+    }
+
+    /// A completed frame `d` at `at` that drew this review.
+    pub fn frame(&mut self, d: &Drawn, at: Instant) {
+        let key = (self.serial, d.width);
+        if self.seen_for != Some(key) {
+            self.seen.clear();
+            self.seen_for = Some(key);
+            self.ready = None;
+        }
+        self.since.get_or_insert(at);
+        let uncovered = !d.too_small && !d.covered;
+        if uncovered {
+            self.seen.extend(d.lines.clone());
+            self.top = d.lines.start;
+            self.len = d.len;
+        }
+        let open = uncovered
+            && d.prompt
+            && self.quote.is_some()
+            && !self.prepared.opaque
+            && self.all_seen(d.len);
+        self.ready = if open { self.ready.or(Some(at)) } else { None };
+    }
+
+    /// Whether a key read at `at` was read before the review's first frame (type-ahead: drained).
+    pub fn drained(&self, at: Instant) -> bool {
+        self.since.is_none_or(|s| at < s)
+    }
+
+    /// A `Ctrl-Y` read at `at`: whether it confirms.
+    pub fn confirm(&mut self, at: Instant, repeat: bool, burst: bool) -> bool {
+        let prev = self.pressed.replace(at);
+        if repeat || burst || self.busy || self.prepared.opaque {
+            return false;
+        }
+        if prev.is_some_and(|p| at.saturating_duration_since(p) < SETTLE) {
+            return false;
+        }
+        self.ready.is_some_and(|t| at >= t + SETTLE)
+    }
+
+    /// The view moved by `by` lines (no jump to the end: the callers step by a line or a view).
+    pub fn scroll(&mut self, by: isize, view: usize) {
+        let last = self.len.saturating_sub(view);
+        self.top = self.top.saturating_add_signed(by).min(last);
+        self.note = None;
+    }
+}

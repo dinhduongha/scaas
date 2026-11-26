@@ -692,6 +692,7 @@ async fn lock_forgets_view_models() {
             s.clone(),
             Held {
                 decrypted: vec![("acct".into(), inert_label("12.5"))],
+                ..Held::default()
             },
         );
         d.app.seeds.hidden.push(HiddenSet {

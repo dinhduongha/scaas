@@ -3,10 +3,12 @@
 //! `&'static str` only (CLI-TUI-05). Each frame reports what it drew ([`Drawn`]), which the App keeps once the frame has
 //! completed (`App::frame_done`, CLI-TUI-08 (1)). UNAUDITED.
 pub mod accounts;
+pub mod activity;
 pub mod backup;
 pub mod balances;
 pub mod layout;
 pub mod receive;
+pub mod review;
 pub mod seeds;
 pub mod text;
 
@@ -87,6 +89,10 @@ pub struct Drawn {
     pub covered: bool,
     pub screen: Screen,
     pub lines: Range<usize>,
+    /// the document's length (the review's; plan T5)
+    pub len: usize,
+    /// the review's confirm prompt is on the frame, uncovered (CLI-TUI-08 (6))
+    pub prompt: bool,
 }
 
 /// One line of outside text.

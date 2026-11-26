@@ -10,17 +10,22 @@ use crate::input::secret::{join, Check, Sec, PHRASE, WORD};
 use crate::input::{Action, Key, Keys, Mode};
 use crate::ui::{self, layout, text::Inert, Drawn, Look};
 use crate::vm::accounts::{Accounts, View};
+use crate::vm::activity::Activity;
 use crate::vm::backup::GATE_WORD;
+use crate::vm::review::{Note as Said, Review, Shown};
 use crate::vm::seeds::{Dialog, Form, HiddenSet, Kind, Mark, Note, Seeds, IMPORT_WORDS};
+use crate::vm::send::{self, Req};
 use crate::vm::{Held, Screen};
-use crossterm::event::Event as Term;
+use crossterm::event::{Event as Term, KeyEventKind};
 use ratatui::layout::{Constraint, Layout};
 use ratatui::text::Line;
 use ratatui::widgets::{Block, Paragraph};
 use ratatui::Frame;
 use scaas_sdk::account::AccountInfo;
+use scaas_sdk::op::{KeyRef, SubmitPath, SubmitQuote};
 use scaas_sdk::vault::SeedInfo;
-use scaas_sdk::wallet::{Balances, TokenInfo};
+use scaas_sdk::wallet::{Balances, Pay, TokenInfo, Transfer};
+use scaas_sdk::Limits;
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
@@ -104,6 +109,26 @@ pub enum Cmd {
         id: String,
         chain: String,
     },
+    /// plan T5: the request as the form read it, for `seed`'s form
+    WalletPrepareTransfer {
+        seed: String,
+        req: Box<Transfer>,
+    },
+    WalletPreparePay {
+        seed: String,
+        req: Box<Pay>,
+    },
+    /// the quote of the prepared value `id` on `path`; `serial`: the review's, so a late answer for another path is dropped
+    OpQuote {
+        id: String,
+        path: SubmitPath,
+        serial: u64,
+    },
+    /// the prepared value `id` with the quote shown, as shown (nothing rebuilt)
+    OpSubmit {
+        id: String,
+        quote: Box<SubmitQuote>,
+    },
 }
 
 impl Cmd {
@@ -129,6 +154,10 @@ impl Cmd {
             Cmd::AccountMarks { .. } => "account marks",
             Cmd::WalletTokens { .. } => "wallet tokens",
             Cmd::WalletBalances { .. } => "wallet balances",
+            Cmd::WalletPrepareTransfer { .. } => "wallet prepare-transfer",
+            Cmd::WalletPreparePay { .. } => "wallet prepare-pay",
+            Cmd::OpQuote { .. } => "op quote",
+            Cmd::OpSubmit { .. } => "op submit",
         }
     }
 
@@ -178,6 +207,24 @@ pub enum Msg {
         chain: String,
         r: R<Balances>,
     },
+    /// a send or pay form's prepared value (what `Prepared` shows; the Runner keeps the object by its id)
+    Prepared {
+        seed: String,
+        r: R<Shown>,
+    },
+    Quoted {
+        id: String,
+        serial: u64,
+        r: R<SubmitQuote>,
+    },
+    /// `submit` of the prepared value `id` (its chain and entry for the activity row): the operation's id once its row is
+    /// written; an `Err` means nothing was signed or sent (CLI-TUI-09)
+    Submitted {
+        id: String,
+        chain: String,
+        entry: String,
+        r: R<String>,
+    },
 }
 
 impl Msg {
@@ -198,6 +245,9 @@ impl Msg {
             Msg::Accounts { r, .. } => e(r),
             Msg::Tokens { r, .. } => e(r),
             Msg::Balances { r, .. } => e(r),
+            Msg::Prepared { r, .. } => e(r),
+            Msg::Quoted { r, .. } => e(r),
+            Msg::Submitted { r, .. } => e(r),
             Msg::Locked | Msg::WordInList(..) => None,
         }
     }
@@ -220,6 +270,9 @@ impl Msg {
             Msg::Accounts { .. } => "Accounts",
             Msg::Tokens { .. } => "Tokens",
             Msg::Balances { .. } => "Balances",
+            Msg::Prepared { .. } => "Prepared",
+            Msg::Quoted { .. } => "Quoted",
+            Msg::Submitted { .. } => "Submitted",
         }
     }
 }
@@ -242,6 +295,11 @@ pub const PASTE_WORDS: &str = "a paste into word 1 fills the fields: 12 to 24 wo
 pub const EMPTY: &str = "every field is needed";
 pub const LABEL_AGAIN: &str = "backup pending, its words never checked: type the label again";
 pub const LABEL_WRONG: &str = "the label differs: type the seed's label to remove it";
+pub const STALE: &str =
+    "PreparedStale: nothing was signed; Enter prepares it again with these fields";
+
+/// More key events than this in one batch are a paste (CLI-TUI-08 (4)): no Enter submits and no `Ctrl-Y` confirms in it.
+pub const BURST: usize = 8;
 
 #[derive(Debug, Clone, Default)]
 pub struct App {
@@ -264,6 +322,12 @@ pub struct App {
     pub held: BTreeMap<String, Held>,
     /// the last completed frame and when it completed
     pub last: Option<(Drawn, Instant)>,
+    /// the operations `submit` wrote (plan T5)
+    pub activity: Activity,
+    /// the caps in force, shown on every quote (CLI-TUI-12)
+    pub limits: Limits,
+    /// per chain profile, its gateways' labels in the profile's order (the quote names them by index)
+    pub gateways: BTreeMap<String, Vec<Inert>>,
 }
 
 impl App {
@@ -289,6 +353,7 @@ impl App {
     pub fn mode(&self) -> Mode {
         match &self.dialog {
             Some(Dialog::Form(_)) if !self.too_small() => Mode::Field,
+            Some(Dialog::Review { .. }) if !self.too_small() => Mode::Confirm,
             None if self.searching() && !self.too_small() => Mode::Field,
             _ => Mode::Keys,
         }
@@ -325,6 +390,9 @@ impl App {
             return vec![Action::Quit];
         }
         if self.help {
+            if self.review().is_some() {
+                return vec![Action::Back, Action::Help];
+            }
             return vec![Action::Back, Action::Help, Action::Quit];
         }
         match &self.dialog {
@@ -338,18 +406,46 @@ impl App {
             }
             Some(Dialog::Reveal { .. }) => vec![Action::Open, Action::LockAll, Action::Quit],
             Some(Dialog::Purge { .. }) => vec![Action::Open, Action::Back],
+            // by line or page only, no jump to the end (CLI-TUI-08 (2))
+            Some(Dialog::Review { .. }) => vec![
+                Action::Up,
+                Action::Down,
+                Action::PageUp,
+                Action::PageDown,
+                Action::Path,
+                Action::Confirm,
+                Action::Back,
+                Action::Help,
+            ],
             None => self.screen_actions(),
         }
     }
 
-    /// A batch of terminal events read together, at `_at`. A key moves the idle deadline (at the next [`App::tick`]).
-    pub fn input(&mut self, batch: &[Term], _at: Instant) -> Vec<Cmd> {
+    /// A batch of terminal events read together, at `at`. A key moves the idle deadline (at the next [`App::tick`]). More
+    /// than [`BURST`] keys in the batch are a paste: no Enter acts in a field and no `Ctrl-Y` confirms (CLI-TUI-08 (4)); keys
+    /// read before the review's first frame are drained (CLI-TUI-08 (3)).
+    pub fn input(&mut self, batch: &[Term], at: Instant) -> Vec<Cmd> {
         let mut out = vec![];
+        let keys = batch
+            .iter()
+            .filter(|e| matches!(e, Term::Key(k) if k.kind != KeyEventKind::Release))
+            .count();
+        let burst = keys > BURST;
         for e in batch {
             match e {
                 Term::Key(k) => {
                     self.idle.touched = true;
-                    match self.keys.key(self.mode(), k) {
+                    if self.review().is_some_and(|r| r.drained(at)) {
+                        continue;
+                    }
+                    let mode = self.mode();
+                    match self.keys.key(mode, k) {
+                        Key::Act(Action::Open) if burst && mode == Mode::Field => {}
+                        Key::Act(Action::Confirm)
+                            if self.actions(self.too_small()).contains(&Action::Confirm) =>
+                        {
+                            out.extend(self.confirm(at, k.kind == KeyEventKind::Repeat, burst))
+                        }
                         Key::Act(a) if self.actions(self.too_small()).contains(&a) => {
                             out.extend(self.act(a))
                         }
@@ -456,7 +552,10 @@ impl App {
             | Action::Delete
             | Action::Receive
             | Action::Chain
-            | Action::Search => {}
+            | Action::Search
+            | Action::Send
+            | Action::Pay
+            | Action::Path => {}
         }
         vec![]
     }
@@ -524,6 +623,22 @@ impl App {
                 vec![]
             }
             Action::Chain => acc.next_chain(seeds),
+            Action::Send | Action::Pay => {
+                let kind = if a == Action::Send {
+                    Kind::Transfer
+                } else {
+                    Kind::Pay
+                };
+                let all: Vec<AccountInfo> = acc.all(seeds).into_iter().map(|r| r.info).collect();
+                let form = acc
+                    .selected_row(seeds)
+                    .zip(acc.chain.clone())
+                    .and_then(|(r, chain)| send::form(kind, &r.info, &chain, &all));
+                if let Some(f) = form {
+                    self.dialog = Some(Dialog::Form(f));
+                }
+                vec![]
+            }
             _ => return None,
         })
     }
@@ -547,8 +662,116 @@ impl App {
                 self.challenge(seed)
             }
             (Some(Dialog::Form(_)), a) => self.act_form(a),
+            (Some(Dialog::Review { .. }), a) => self.act_review(a),
             _ => vec![],
         }
+    }
+
+    /// The review under the dialog.
+    pub fn review(&self) -> Option<&Review> {
+        match &self.dialog {
+            Some(Dialog::Review { seed }) => self.held.get(seed)?.review.as_deref(),
+            _ => None,
+        }
+    }
+
+    fn review_mut(&mut self) -> Option<&mut Review> {
+        match &self.dialog {
+            Some(Dialog::Review { seed }) => self.held.get_mut(seed)?.review.as_deref_mut(),
+            _ => None,
+        }
+    }
+
+    /// The review of `shown`, prepared from `form` (none: a test hook's), on `path`; its quote asked.
+    pub fn open_review(
+        &mut self,
+        seed: &str,
+        shown: Shown,
+        path: SubmitPath,
+        form: Option<Form>,
+    ) -> Vec<Cmd> {
+        let mut r = Review::new(seed, shown, path, form);
+        let c = quote(&mut r);
+        self.held.entry(seed.into()).or_default().review = Some(Box::new(r));
+        self.dialog = Some(Dialog::Review { seed: seed.into() });
+        vec![c]
+    }
+
+    fn act_review(&mut self, a: Action) -> Vec<Cmd> {
+        let view = self.last.as_ref().map_or(1, |(d, _)| d.lines.len().max(1));
+        // a second key while the submission runs does nothing (spec §6)
+        if self.review().is_none_or(|r| r.busy) {
+            return vec![];
+        }
+        match a {
+            Action::Help => {
+                self.help = true;
+                return vec![];
+            }
+            Action::Back => return self.back_to_form(None),
+            _ => {}
+        }
+        let Some(r) = self.review_mut() else {
+            return vec![];
+        };
+        let page = view as isize;
+        match a {
+            Action::Up => r.scroll(-1, view),
+            Action::Down => r.scroll(1, view),
+            Action::PageUp => r.scroll(-page, view),
+            Action::PageDown => r.scroll(page, view),
+            Action::Path => {
+                r.path = match &r.path {
+                    SubmitPath::Auto { .. } => SubmitPath::Gateway,
+                    SubmitPath::Gateway => match payer(r) {
+                        Some(payer) => SubmitPath::SelfRelay { payer },
+                        None => SubmitPath::Auto { payer: None },
+                    },
+                    SubmitPath::SelfRelay { payer } => SubmitPath::Auto {
+                        payer: Some(payer.clone()),
+                    },
+                };
+                return vec![quote(r)];
+            }
+            _ => {}
+        }
+        vec![]
+    }
+
+    /// `Ctrl-Y` read at `at`: one submission of the prepared value with the quote shown, when the gate is open.
+    fn confirm(&mut self, at: Instant, repeat: bool, burst: bool) -> Vec<Cmd> {
+        let Some(r) = self.review_mut() else {
+            return vec![];
+        };
+        if !r.confirm(at, repeat, burst) {
+            return vec![];
+        }
+        let Some(q) = r.quote.clone() else {
+            return vec![];
+        };
+        r.busy = true;
+        vec![Cmd::OpSubmit {
+            id: r.prepared.id.clone(),
+            quote: Box::new(q),
+        }]
+    }
+
+    /// The review left: back to its form with the fields kept (`note` on it), or closed; nothing signed.
+    fn back_to_form(&mut self, note: Option<&'static str>) -> Vec<Cmd> {
+        let Some(Dialog::Review { seed }) = self.dialog.take() else {
+            return vec![];
+        };
+        let form = self
+            .held
+            .get_mut(&seed)
+            .and_then(|h| h.review.take())
+            .and_then(|r| r.form);
+        if let Some(mut f) = form {
+            f.busy = false;
+            f.note = note;
+            self.dialog = Some(Dialog::Form(f));
+        }
+        vec![]
     }
 
     fn act_form(&mut self, a: Action) -> Vec<Cmd> {
@@ -604,6 +827,27 @@ impl App {
         f.note = None;
         let seed = f.seed.clone().unwrap_or_default();
         let cmd = match f.kind {
+            Kind::Transfer | Kind::Pay => match send::request(f) {
+                Ok((req, path)) => {
+                    if let Some(op) = &mut f.op {
+                        op.path = path;
+                    }
+                    match req {
+                        Req::Transfer(t) => Cmd::WalletPrepareTransfer {
+                            seed,
+                            req: Box::new(t),
+                        },
+                        Req::Pay(p) => Cmd::WalletPreparePay {
+                            seed,
+                            req: Box::new(p),
+                        },
+                    }
+                }
+                Err(note) => {
+                    f.note = Some(note);
+                    return vec![];
+                }
+            },
             Kind::Generate | Kind::Import => match new_seed(f) {
                 Ok(c) => c,
                 Err(note) => {
@@ -801,6 +1045,78 @@ impl App {
                 }
                 Err(code) => self.refused(code),
             },
+            Msg::Prepared { seed, r } if waiting(Kind::Transfer) || waiting(Kind::Pay) => {
+                if on.as_ref() != Some(&seed) {
+                    return vec![];
+                }
+                match r {
+                    Ok(shown) => match self.dialog.take() {
+                        Some(Dialog::Form(mut f)) => {
+                            f.busy = false;
+                            f.note = None;
+                            let path =
+                                f.op.as_ref()
+                                    .map_or(SubmitPath::Auto { payer: None }, |o| o.path.clone());
+                            self.open_review(&seed, shown, path, Some(f))
+                        }
+                        d => {
+                            self.dialog = d;
+                            vec![]
+                        }
+                    },
+                    Err(code) => self.refused(code),
+                }
+            }
+            Msg::Quoted { id, serial, r } => {
+                let Some(rv) = self.review_mut() else {
+                    return vec![];
+                };
+                if rv.prepared.id != id || rv.serial != serial {
+                    return vec![];
+                }
+                match r {
+                    Ok(q) => {
+                        rv.quote = Some(q);
+                        rv.void();
+                    }
+                    Err("PreparedStale") => return self.back_to_form(Some(STALE)),
+                    Err(code) => rv.note = Some(Said::Quote(code)),
+                }
+                vec![]
+            }
+            Msg::Submitted {
+                id,
+                chain,
+                entry,
+                r,
+            } => {
+                let mine = self
+                    .review()
+                    .is_some_and(|rv| rv.busy && rv.prepared.id == id);
+                match r {
+                    // CLI-TUI-09: the row exists, whatever the send does: an activity row, never an error
+                    Ok(op) => {
+                        self.activity.add(op, chain, entry);
+                        if mine {
+                            if let Some(Dialog::Review { seed }) = self.dialog.take() {
+                                if let Some(h) = self.held.get_mut(&seed) {
+                                    h.review = None;
+                                }
+                            }
+                            self.screen = Screen::Activity;
+                        }
+                        vec![]
+                    }
+                    Err("PreparedStale") if mine => self.back_to_form(Some(STALE)),
+                    Err(code) => {
+                        if let Some(rv) = self.review_mut().filter(|_| mine) {
+                            rv.busy = false;
+                            rv.note = Some(Said::NothingSigned(code));
+                        }
+                        vec![]
+                    }
+                }
+            }
             Msg::Confirmed(r) => {
                 if let Err(code) = r {
                     self.seeds.note = Some(Note::Code(code));
@@ -880,6 +1196,11 @@ impl App {
                 }],
                 _ => vec![],
             },
+            // a model changes, never the focus (CLI-TUI-08 (7))
+            E::OpState { op, state } => {
+                self.activity.state(op, state);
+                vec![]
+            }
             E::SeedUnlocked { .. }
             | E::KeystoreChanged { .. }
             | E::KeystoreMismatch { .. }
@@ -925,6 +1246,9 @@ impl App {
                 View::Receive { .. } => {}
             }
         }
+        if let Some(r) = self.review_mut() {
+            r.frame(&d, at);
+        }
         self.last = Some((d, at));
     }
 
@@ -939,6 +1263,8 @@ impl App {
             covered: small || self.help,
             screen: self.screen,
             lines: 0..0,
+            len: 0,
+            prompt: false,
         };
         if small {
             layout::draw_too_small(f);
@@ -966,12 +1292,34 @@ impl App {
             .collect();
         f.render_widget(Paragraph::new(lines), banner);
         f.render_widget(Paragraph::new(layout::tabs(self.screen, self.look)), tabs);
+        let review = self.review();
+        let title = match review {
+            Some(_) => "Review",
+            None => self.screen.title(),
+        };
         let block = Block::bordered()
             .border_set(self.look.border())
-            .title(format!(" {} ", self.screen.title()));
+            .title(format!(" {title} "));
         let inner = block.inner(main);
         f.render_widget(block, main);
         d.lines = match (self.screen, &self.dialog) {
+            (_, Some(Dialog::Review { .. })) => match review {
+                Some(r) => {
+                    let gw = self
+                        .gateways
+                        .get(&r.prepared.chain)
+                        .map_or(&[][..], |g| g.as_slice());
+                    let (lines, len, prompt) =
+                        ui::review::draw(f, inner, r, &self.limits, gw, self.look);
+                    d.len = len;
+                    d.prompt = prompt && !self.help;
+                    lines
+                }
+                None => 0..0,
+            },
+            (_, Some(dialog @ Dialog::Form(x))) if x.op.is_some() => {
+                ui::backup::dialog(f, inner, dialog, &self.seeds, false, self.look)
+            }
             (Screen::Seeds, Some(dialog)) => {
                 let warn = self.remote || !self.alt_confirmed;
                 ui::backup::dialog(f, inner, dialog, &self.seeds, warn, self.look)
@@ -980,6 +1328,7 @@ impl App {
             (Screen::Accounts, _) => {
                 ui::accounts::draw(f, inner, &self.accounts, &self.seeds, self.look)
             }
+            (Screen::Activity, _) => ui::activity::draw(f, inner, &self.activity, self.look),
             _ => {
                 f.render_widget(Paragraph::new("Not built yet."), inner);
                 0..1
@@ -1083,4 +1432,25 @@ fn hidden(f: &mut Form, seed: String) -> Result<Cmd, Option<&'static str>> {
         passphrase,
         bip39,
     })
+}
+
+/// A new quote asked on the review's path: what was seen of the old one goes.
+fn quote(r: &mut Review) -> Cmd {
+    r.quote = None;
+    r.note = None;
+    r.void();
+    Cmd::OpQuote {
+        id: r.prepared.id.clone(),
+        path: r.path.clone(),
+        serial: r.serial,
+    }
+}
+
+/// The payer the form named (a self-relay's), if any.
+fn payer(r: &Review) -> Option<KeyRef> {
+    match r.form.as_ref()?.op.as_ref()?.path.clone() {
+        SubmitPath::Auto { payer } => payer,
+        SubmitPath::SelfRelay { payer } => Some(payer),
+        SubmitPath::Gateway => None,
+    }
 }

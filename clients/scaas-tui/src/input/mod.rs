@@ -43,6 +43,11 @@ pub enum Action {
     Receive,
     Chain,
     Search,
+    /// the accounts screen (plan T5): a send (the transfer on ids) or a pay from the selected row
+    Send,
+    Pay,
+    /// the confirm screen (plan T5): the next submission path, a new quote
+    Path,
 }
 
 impl Action {
@@ -74,6 +79,9 @@ impl Action {
             Action::Receive => "receive",
             Action::Chain => "chain",
             Action::Search => "search",
+            Action::Send => "send",
+            Action::Pay => "pay",
+            Action::Path => "path",
         }
     }
 }
@@ -143,6 +151,8 @@ pub const BASIC: &[Binding] = &[
     b(&[Chord(K::Char('r'), NONE)], "r", Action::Receive),
     b(&[Chord(K::Char('c'), NONE)], "c", Action::Chain),
     b(&[Chord(K::Char('/'), NONE)], "/", Action::Search),
+    b(&[Chord(K::Char('s'), NONE)], "s", Action::Send),
+    b(&[Chord(K::Char('p'), NONE)], "p", Action::Pay),
     b(&[Chord(K::Char('L'), NONE)], "L", Action::LockAll),
     b(&[Chord(K::Char('q'), NONE)], "q", Action::Quit),
 ];
@@ -181,6 +191,7 @@ pub const CONFIRM: &[Binding] = &[
     b(&[Chord(K::PageUp, NONE)], "PgUp", Action::PageUp),
     b(&[Chord(K::PageDown, NONE)], "PgDn", Action::PageDown),
     b(&[Chord(K::Char(' '), NONE)], "Space", Action::PageDown),
+    b(&[Chord(K::Char('p'), NONE)], "p", Action::Path),
     b(&[Chord(K::Char('y'), CTRL)], "^Y", Action::Confirm),
     b(&[Chord(K::Esc, NONE)], "Esc", Action::Back),
     b(&[Chord(K::Char('?'), NONE)], "?", Action::Help),
