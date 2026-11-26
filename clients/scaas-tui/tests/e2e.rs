@@ -424,9 +424,12 @@ async fn tui_pay_on_anvil() {
     wait(&p, pty::DEADLINE, &(HALF - VALUE).to_string());
     println!("STEP 3 pay: landed, balance moved by {VALUE}");
 
-    // step 4: no confidential token in this fixture
+    // step 4: the pay fixture holds no confidential token; the SDK's Zether e2e (`DEPLOY_ZETHER`, two UA registrations, a
+    // factory token) quotes its writes with an app gas figure (`quote_with_gas`), which the TUI does not offer, and no gas row
+    // of the profile covers them
     println!(
-        "\nNOT RUN step 4 (confidential shield and transfer): the fixture deploys no Zether or PQZ token and registers no UA"
+        "\nNOT RUN step 4 (confidential shield and transfer): no Zether or PQZ token in the pay fixture; \
+         the SDK's Zether fixture quotes by an app gas figure the TUI does not offer"
     );
 
     // step 5: lock all, quit, the byte stream
