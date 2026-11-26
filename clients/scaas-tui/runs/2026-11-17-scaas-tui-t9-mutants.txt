@@ -1,0 +1,5 @@
+# t9 mutants (name | outcome | commit | test | first failure line)
+hide minFill (the order's review without it) | killed | fa2ab8f09 | ../../scripts/capped cargo test --locked --offline -j2 --test dex min_fill_as_signed | panicked at tests/dex.rs:526:14:
+the pair's mark: listed once any list came | killed | fa2ab8f09 | ../../scripts/capped cargo test --locked --offline -j2 --test dex pair_marked_in_view | panicked at tests/dex.rs:656:5:
+a venue read without the value filter (the label builder) | killed | fa2ab8f09 | ../../scripts/capped cargo test --locked --offline -j2 --test dex dex_read_text_inert | panicked at tests/dex.rs:728:5:
+3 mutants, 3 killed, 0 survived, 0 not loaded, 0 other failure
