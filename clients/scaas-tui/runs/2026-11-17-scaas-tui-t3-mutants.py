@@ -74,12 +74,12 @@ MUTANTS = [
      S + "buffer_fixed_capacity"),
     ("write the hidden-set confirmation to the config",
      [("clients/scaas-tui/src/runner.rs",
-       "                    Msg::Hidden(seed, r.map(|s| s.id).map_err(|e| e.code()))\n",
+       "                    Msg::Hidden(seed, r.map(|s| s.id).map_err(&mut code))\n",
        "                    if let Some(d) = std::env::var_os(\"XDG_CONFIG_HOME\") {\n"
        "                        let _ = std::fs::create_dir_all(&d);\n"
        "                        let _ = std::fs::write(std::path::Path::new(&d).join(\"hidden-confirmed\"), b\"1\");\n"
        "                    }\n"
-       "                    Msg::Hidden(seed, r.map(|s| s.id).map_err(|e| e.code()))\n")],
+       "                    Msg::Hidden(seed, r.map(|s| s.id).map_err(&mut code))\n")],
      P + "secret_scan"),
 ]
 
