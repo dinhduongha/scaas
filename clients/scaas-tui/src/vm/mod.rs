@@ -18,6 +18,8 @@ pub mod review;
 pub mod seeds;
 pub mod send;
 pub mod settings;
+#[cfg(feature = "pqvault")]
+pub mod vault;
 
 use crate::ui::text::Inert;
 use scaas_sdk::account::AccountInfo;

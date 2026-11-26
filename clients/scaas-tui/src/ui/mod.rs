@@ -18,6 +18,8 @@ pub mod review;
 pub mod seeds;
 pub mod settings;
 pub mod text;
+#[cfg(feature = "pqvault")]
+pub mod vault;
 
 use crate::vm::Screen;
 use ratatui::style::Style;
