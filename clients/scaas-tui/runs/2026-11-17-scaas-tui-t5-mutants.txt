@@ -20,5 +20,5 @@ allow a second operation on a busy lane | killed | 1bffb4a09 | ../../scripts/cap
 quit without waiting for sent | killed | 1bffb4a09 | ../../scripts/capped cargo test --locked --offline -j2 --features test-hooks --test pty quit_waits_for_sent | panicked at tests/support/pty.rs:206:9:
 draw TxFinalFailed as failed | killed | 1bffb4a09 | ../../scripts/capped cargo test --locked --offline -j2 --test activity in_flight_never_an_end | panicked at tests/activity.rs:585:9:
 resend on a timer | killed | 1bffb4a09 | ../../scripts/capped cargo test --locked --offline -j2 --test activity nothing_without_a_key | panicked at tests/activity.rs:711:5:
-cancel without review (submitted on its quote) | killed | 1bffb4a09 | ../../scripts/capped cargo test --locked --offline -j2 --test activity cancel_is_reviewed | panicked at tests/activity.rs:310:9:
+cancel without review (submitted on its quote) | killed | 7ee83aa1f | ../../scripts/capped cargo test --locked --offline -j2 --test activity cancel_is_reviewed | panicked at tests/activity.rs:310:9:
 22 mutants, 22 killed, 0 survived, 0 not loaded, 0 other failure
