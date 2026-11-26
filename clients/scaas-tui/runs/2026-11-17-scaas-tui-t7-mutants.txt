@@ -1,0 +1,9 @@
+# t7 mutants (name | outcome | commit | test | first failure line)
+merge the two registration steps under one confirm | killed | 053d5dc25 | ../../scripts/capped cargo test --locked --offline -j2 --test review register_pq_split | panicked at tests/review.rs:1388:5:
+add a hex calldata field | killed | 053d5dc25 | ../../scripts/capped cargo test --locked --offline -j2 --test review execute_decoded_only | panicked at tests/review.rs:1662:13:
+drop a token-kind field (UAUnwrap's minOut read from wrapped) | killed | 053d5dc25 | ../../scripts/capped cargo test --locked --offline -j2 --test review review_complete_unwrap | panicked at tests/review.rs:1732:9:
+a mandate field read from another (maxPerPeriod from maxPerPayment) | killed | 053d5dc25 | ../../scripts/capped cargo test --locked --offline -j2 --test review review_complete_set_mandate | panicked at tests/review.rs:1732:9:
+drop the smart account's key index | killed | 053d5dc25 | ../../scripts/capped cargo test --locked --offline -j2 --test review review_complete_smart_add_key | panicked at tests/review.rs:1732:9:
+the payer's balance does not void what was seen | killed | 053d5dc25 | ../../scripts/capped cargo test --locked --offline -j2 --test review payer_row | panicked at tests/review.rs:1489:5:
+a native send's ends worded as a relayed operation's | killed | 053d5dc25 | ../../scripts/capped cargo test --locked --offline -j2 --test review native_send_ends | panicked at tests/review.rs:1609:9:
+7 mutants, 7 killed, 0 survived, 0 not loaded, 0 other failure
