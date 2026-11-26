@@ -1,9 +1,9 @@
 sdk-test | f900e38f7 | 0 | 485 passed, 0 failed, 18 ignored (42 binaries)
 tui-deny | 39894235a | 0 | -
-tui-test | 42d7b0461 | 0 | 45 passed, 0 failed, 0 ignored (11 binaries)
-tui-pty | 42d7b0461 | 0 | 8 passed, 0 failed, 0 ignored (1 binaries)
-tui-clippy | 42d7b0461 | 0 | -
-tui-features | 42d7b0461 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
-tui-min | 42d7b0461 | 0 | 45 passed, 0 failed, 0 ignored (11 binaries)
-docs | 42d7b0461 | 0 | -
-mutants-check | 42d7b0461 | 0 | -
+tui-test | b035942ea | 0 | 57 passed, 0 failed, 0 ignored (12 binaries)
+tui-min | b035942ea | 0 | 57 passed, 0 failed, 0 ignored (12 binaries)
+tui-clippy | b035942ea | 0 | -
+tui-pty | b035942ea | 0 | 8 passed, 0 failed, 0 ignored (1 binaries)
+tui-features | b035942ea | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
+docs | b035942ea | 0 | -
+mutants-check | b035942ea | 0 | -
