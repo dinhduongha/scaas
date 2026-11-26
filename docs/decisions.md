@@ -12840,8 +12840,10 @@ same day): part C after part A; part B after `pqchat-core`'s tree-mode fixes are
 **Why.** Topics need no Matrix login and no encryption, so they reach the terminal first; mode 1 is the crate's group mode for larger
 sessions and the TUI is one of its front-ends.
 **Cost if wrong.** A TUI that reads topics but cannot answer them; tree sessions refused in one front-end while the others offer them.
-**Source.** Owner 2026-11-26, verbatim "Thêm phần C, cả đọc lẫn ghi, reply .v.v. Chat mode 1: Làm luôn." (Add part C, read and
-write, replies and so on. Chat mode 1: do it now.)
+**Source.** Owner ruling 2026-11-26 (chat): "TUI có phần C: Public Topic, đọc và ghi (duyệt, luồng reply, post, reply, sửa,
+vote, tạo / cập nhật topic, writer)." (The TUI has a part C: public topics, read and write: browse, reply threads, post, reply,
+edit, vote, create / update a topic, writer.) "TUI hỗ trợ chat mode 1 (TreeKEM) ở phần B." (The TUI supports chat mode 1,
+TreeKEM, in part B.)
 
 ## 43. Clients — chat app core (`pqchat-core`)
 
