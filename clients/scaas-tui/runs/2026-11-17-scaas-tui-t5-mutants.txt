@@ -2,7 +2,7 @@
 skip one review row | killed | ca3d022cc | ../../scripts/capped cargo test --locked --offline -j2 --test review review_shows_every_field | panicked at tests/review.rs:330:21:
 keep a maximum instead of a line set | killed | ca3d022cc | ../../scripts/capped cargo test --locked --offline -j2 --test review confirm_needs_every_line | panicked at tests/review.rs:527:5:
 enable confirm on open | killed | ca3d022cc | ../../scripts/capped cargo test --locked --offline -j2 --test review confirm_needs_every_line | panicked at tests/review.rs:516:5:
-add jump-to-end | killed | ca3d022cc | ../../scripts/capped cargo test --locked --offline -j2 --test review confirm_needs_every_line | panicked at tests/review.rs:507:9:
+add jump-to-end | killed | bfbf65a0d | ../../scripts/capped cargo test --locked --offline -j2 --test review confirm_needs_every_line | panicked at tests/review.rs:523:9:
 skip the input drain | killed | ca3d022cc | ../../scripts/capped cargo test --locked --offline -j2 --test review typeahead_drained | panicked at tests/review.rs:591:5:
 drop the settle interval | killed | ca3d022cc | ../../scripts/capped cargo test --locked --offline -j2 --test review settle_interval | panicked at tests/review.rs:605:5:
 let a paste act as keys | killed | 6c3b42c27 | ../../scripts/capped cargo test --locked --offline -j2 --features test-hooks --test pty paste_never_confirms | panicked at tests/pty.rs:661:5:
