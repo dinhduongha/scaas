@@ -4177,6 +4177,7 @@ dependencies = [
 name = "scaas-tui"
 version = "0.1.0"
 dependencies = [
+ "alloy",
  "crossterm",
  "icu_properties",
  "libc",

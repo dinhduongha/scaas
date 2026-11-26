@@ -58,7 +58,8 @@ MUTANTS = [
        "            }\n            _ => false,\n        }\n")],
      S + "idle_after_clock_jump"),
     ("skip the hang-up lock",
-     [(LIB, "_ = hup.recv() => vec![Cmd::Exit(Exit::Quit)],",
+     # plan T5 (second half): the hang-up arm waits for the signed rows, then exits through the same lock
+     [(LIB, "_ = hup.recv() => {\n                let mut c = app.quit();\n                c.extend(app.tick(idle::now()));\n                c\n            }",
        "_ = hup.recv() => {\n                term::restore();\n                return Ok(ExitCode::SUCCESS);\n            }")],
      P + "hangup_locks"),
     ("skip the suspend lock",

@@ -173,6 +173,14 @@ mod hooks {
         Some(f)
     }
 
+    /// The quit's wait in milliseconds (`SCAAS_TUI_TEST_QUIT_MS`), shorter than 30 s for the PTY tests; unset: 30 s.
+    pub fn quit_wait() -> Option<std::time::Duration> {
+        std::env::var("SCAAS_TUI_TEST_QUIT_MS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .map(std::time::Duration::from_millis)
+    }
+
     /// `unlocked=<n>` written to the file `SCAAS_TUI_TEST_REPORT` names: the seeds still unlocked after a lock (hang-up,
     /// suspend), as the PTY tests read it.
     pub async fn report(r: &crate::runner::Runner) {
@@ -436,7 +444,12 @@ async fn session(cfg: SdkConfig, mut app: App) -> Result<ExitCode, Refused> {
     std::thread::spawn(move || read_input(in_tx));
 
     let mut tick = tokio::time::interval(Duration::from_secs(1));
+    #[cfg(feature = "test-hooks")]
+    {
+        app.quit_wait = hooks::quit_wait();
+    }
     let mut cmds = app.start();
+    cmds.extend(app.resume());
     loop {
         for c in std::mem::take(&mut cmds) {
             match c {
@@ -456,9 +469,11 @@ async fn session(cfg: SdkConfig, mut app: App) -> Result<ExitCode, Refused> {
             }
         }
         let mut drawn = None;
-        terminal
-            .draw(|f| drawn = Some(app.render(f)))
-            .map_err(io_refused)?;
+        let r = terminal.draw(|f| drawn = Some(app.render(f)));
+        // a hang-up's wait goes on with the terminal gone (an SSH drop): the signed rows still reach `sent`, then the lock
+        if r.is_err() && app.quitting.is_none() {
+            return Err(io_refused(()));
+        }
         if let Some(d) = drawn {
             app.frame_done(d, Instant::now());
         }
@@ -480,9 +495,17 @@ async fn session(cfg: SdkConfig, mut app: App) -> Result<ExitCode, Refused> {
             Some(m) = msg_rx.recv() => app.msg(m),
             Some(e) = ev_rx.recv() => app.event(&e),
             _ = tick.tick() => app.tick(idle::now()),
-            // ponytail: the 30 s wait for signed rows to reach `sent` comes with the operations (plan T5)
-            _ = hup.recv() => vec![Cmd::Exit(Exit::Quit)],
-            _ = term_sig.recv() => vec![Cmd::Exit(Exit::Quit)],
+            // CLI-TUI-09: hang-up and SIGTERM wait, bounded, for the signed rows to reach `sent`, then lock and exit
+            _ = hup.recv() => {
+                let mut c = app.quit();
+                c.extend(app.tick(idle::now()));
+                c
+            }
+            _ = term_sig.recv() => {
+                let mut c = app.quit();
+                c.extend(app.tick(idle::now()));
+                c
+            }
             _ = tstp.recv() => {
                 app.suspend();
                 runner.lock_all().await;
@@ -531,6 +554,14 @@ fn hook_review(batch: &[crossterm::event::Event], app: &mut App) {
             });
         }
         "form" => app.dialog = hooks::form().map(vm::seeds::Dialog::Form),
+        // a signed row whose send is never reported (no SDK operation behind it): quit waits for it
+        "signed" => app.activity.add(
+            "0xhook-op".into(),
+            "hook-evm".into(),
+            "mtxPay".into(),
+            None,
+            None,
+        ),
         _ => {}
     }
 }

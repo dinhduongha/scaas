@@ -430,7 +430,14 @@ fn seed_selection_by_id() {
     ] {
         assert_eq!(a.event(&e), vec![Cmd::VaultSeeds], "{e:?}");
     }
-    assert_eq!(a.event(&E::StateChanged { rev: 1 }), vec![]);
+    // plan T5 (second half): `StateChanged` re-reads the activity list (it asks for the seed list too); a balance change of
+    // no open view asks for nothing
+    let moved = E::BalanceChanged {
+        account: "0x01".into(),
+        chain: "c".into(),
+        token: "0x02".into(),
+    };
+    assert_eq!(a.event(&moved), vec![]);
     assert_eq!(a.screen, scaas_tui::vm::Screen::Seeds);
     assert_eq!(
         a.msg(Msg::Seeds(Err("Internal"))),

@@ -24,8 +24,8 @@ pub fn dialog(
 ) -> Range<usize> {
     let lines = match d {
         Dialog::Form(form) => form_lines(form, seeds, warn, look, area.width),
-        // drawn by `ui::review` (the App never passes it here)
-        Dialog::Review { .. } => vec![],
+        // drawn by `ui::review` and `ui::activity` (the App never passes them here)
+        Dialog::Review { .. } | Dialog::Blocked { .. } | Dialog::Resending { .. } => vec![],
         Dialog::Purge { .. } => vec![
             Line::from("The terminal did not confirm its alternate screen: the words may"),
             Line::from("remain in its scrollback."),
@@ -148,6 +148,10 @@ fn intro(kind: Kind) -> &'static [&'static str] {
         Kind::Transfer | Kind::Pay => {
             &["Path: empty (auto), gateway or self-relay. Nothing is signed before Ctrl-Y."]
         }
+        Kind::Cancel => &[
+            "A new operation: it spends the nonce of the lane to cancel. Its own lane is",
+            "another one. Path: empty (auto), gateway or self-relay. Ctrl-Y signs it.",
+        ],
     }
 }
 

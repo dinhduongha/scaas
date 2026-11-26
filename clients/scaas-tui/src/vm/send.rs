@@ -8,12 +8,13 @@ use super::seeds::{Form, Kind};
 use crate::input::secret::Field;
 use scaas_sdk::account::AccountInfo;
 use scaas_sdk::op::{KeyRef, SubmitPath};
-use scaas_sdk::wallet::{Envelope, Pay, PayBody, PayMeta, Transfer};
+use scaas_sdk::wallet::{CancelNonce, Envelope, Pay, PayBody, PayMeta, Transfer};
 
 /// The operations the TUI offers by this module, by entry (review_complete_both_ways holds them to the SDK's entry list).
-pub const OFFERED: [(&str, &str); 2] = [
+pub const OFFERED: [(&str, &str); 3] = [
     ("UAMetaTransfer", "mtxExecuteTransfer"),
     ("UAMetaTransfer", "mtxPay"),
+    ("UACancelNonce", "mtxCancelNonce"),
 ];
 
 /// What the form acts for: the signer, its account row, the chain; the path read at the last Enter.
@@ -33,12 +34,17 @@ pub struct Ctx {
 pub enum Req {
     Transfer(Transfer),
     Pay(Pay),
+    /// the lane's cancel (`UACancelNonce`): a new operation on its own lane, reviewed like any other (CLI-TUI-03)
+    Cancel(CancelNonce),
 }
 
 const TOKEN: &str = "token";
+/// the cancel's fields: the token (or mandate wallet) and the lane whose nonce it spends
+pub const CONTRACT: &str = "contract";
+pub const CANCELLED: &str = "lane to cancel";
 const TO: &str = "to";
 const VALUE: &str = "value";
-const LANE: &str = "lane";
+pub const LANE: &str = "lane";
 const PAY_NO: &str = "pay number";
 const SAVE: &str = "save";
 const NOTE: &str = "note";
@@ -100,6 +106,9 @@ pub fn form(kind: Kind, row: &AccountInfo, chain: &str, rows: &[AccountInfo]) ->
         Kind::Pay => &[
             TOKEN, TO, VALUE, PAY_NO, SAVE, NOTE, VALID, MODE, FEE, RELAYER, RECIPIENT, PATH, PAYER,
         ],
+        Kind::Cancel => &[
+            CONTRACT, CANCELLED, LANE, VALID, MODE, FEE, RELAYER, RECIPIENT, PATH, PAYER,
+        ],
         _ => return None,
     };
     let fields: Vec<Field> = names
@@ -114,6 +123,16 @@ pub fn form(kind: Kind, row: &AccountInfo, chain: &str, rows: &[AccountInfo]) ->
         path: SubmitPath::Auto { payer: None },
     };
     Some(Form::with_op(kind, &row.seed, fields, ctx))
+}
+
+/// A form's field `name` set to `value` (a cancel's contract and lane, from the operation's row).
+pub fn set(f: &mut Form, name: &str, value: &str) {
+    if let Some(x) = f.fields.iter_mut().find(|x| x.name == name) {
+        x.clear();
+        value.chars().for_each(|c| {
+            x.push(c);
+        });
+    }
 }
 
 /// A field's text: trimmed, but the note, which is signed as typed.
@@ -173,6 +192,17 @@ pub fn request(f: &Form) -> Result<(Req, SubmitPath), &'static str> {
         fee_recipient: optional(f, RECIPIENT),
     };
     let (signer, chain) = (ctx.signer.clone(), ctx.chain.clone());
+    if f.kind == Kind::Cancel {
+        let req = Req::Cancel(CancelNonce {
+            signer,
+            chain,
+            contract: needed(f, CONTRACT)?,
+            batch: needed(f, LANE)?,
+            lane: needed(f, CANCELLED)?,
+            envelope,
+        });
+        return Ok((req, path));
+    }
     let (token, to, value) = (needed(f, TOKEN)?, needed(f, TO)?, needed(f, VALUE)?);
     let req = match f.kind {
         Kind::Transfer => Req::Transfer(Transfer {

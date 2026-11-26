@@ -18,6 +18,9 @@ use scaas_sdk::Limits;
 use std::ops::Range;
 
 pub const PROMPT: &str = "Ctrl-Y: sign and send this operation.  Esc: back, nothing signed.";
+pub const RESEND_PROMPT: &str =
+    "Ctrl-Y: send the same signed bytes again.  Esc: back, nothing sent.";
+pub const NOTHING_SENT: &str = "nothing was sent:";
 pub const HIDDEN: &str = "contains hidden characters";
 pub const NOTHING_SIGNED: &str = "nothing was signed:";
 pub const OPAQUE: &str = "an undecoded call: this build never signs it";
@@ -111,10 +114,21 @@ pub fn doc(
     let warn = look.style(Style::new().fg(Color::Yellow));
     let p = &r.prepared;
     let v = |s: &str| inert_value(s);
-    let mut out = vec![
-        Line::styled("Every line below is what you sign; read each one.", bold),
-        Line::from(""),
-    ];
+    let mut out = match &r.resend {
+        None => vec![Line::styled(
+            "Every line below is what you sign; read each one.",
+            bold,
+        )],
+        Some(op) => {
+            let mut head = vec![Line::styled(
+                "A resend: the same signed bytes; the fields as stored, the new quote below.",
+                bold,
+            )];
+            head.extend(row("operation", &inert_value(op), look, width));
+            head
+        }
+    };
+    out.push(Line::from(""));
     for f in &p.fields {
         let (name, display, value) = (v(&f.name), v(&f.display), v(&f.value));
         let lead = vec![Span::raw(format!("{:<SRC$}", source(f.source)))];
@@ -225,6 +239,7 @@ pub fn doc(
     let last = match (r.note, p.opaque, &r.quote, r.busy) {
         (Some(Note::NothingSigned(c)), ..) => Err(format!("{NOTHING_SIGNED} {c}")),
         (Some(Note::Quote(c)), ..) => Err(format!("no quote: {c}; p: another path")),
+        (Some(Note::NothingSent(c)), ..) => Err(format!("{NOTHING_SENT} {c}")),
         (None, true, ..) => Err(OPAQUE.into()),
         (None, false, None, _) => Err(WAITING.into()),
         (None, false, Some(_), true) => Err(BUSY.into()),
@@ -232,6 +247,7 @@ pub fn doc(
     };
     let prompt = last.is_ok();
     match last {
+        Ok(()) if r.resend.is_some() => out.push(Line::styled(RESEND_PROMPT, bold)),
         Ok(()) => out.push(Line::styled(PROMPT, bold)),
         Err(t) => out.extend(indented(&t, 0, width).into_iter().map(|l| l.style(warn))),
     }

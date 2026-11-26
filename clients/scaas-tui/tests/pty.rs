@@ -736,3 +736,60 @@ fn resize_kills_confirm() {
     p.write(b"q");
     assert!(p.wait_exit().success());
 }
+
+/// Quit and hang-up with a signed row whose send is never reported (the hook's `signed` row): the wait is said on screen,
+/// bounded (the hook shortens the 30 s to 3 s: `SCAAS_TUI_TEST_QUIT_MS`, read only in a `test-hooks` build), then every
+/// seed locked and the process exits restored. The control: without the row, `q` exits at once. The 30 s itself is held by
+/// tests/activity.rs `quit_waits_at_most_30_s`.
+#[test]
+fn quit_waits_for_sent() {
+    for how in ["quit", "SIGHUP", "control"] {
+        let r = tempfile::tempdir().unwrap();
+        let report = r.path().join("report");
+        let rep = report.to_str().unwrap().to_owned();
+        let mut p = Pty::spawn(
+            &[],
+            &[
+                ("SCAAS_TUI_TEST_FAULT", "signed"),
+                ("SCAAS_TUI_TEST_QUIT_MS", "3000"),
+                ("SCAAS_TUI_TEST_REPORT", rep.as_str()),
+            ],
+            dirs(),
+        );
+        p.wait_for("q quit");
+        if how != "control" {
+            p.write(b"!");
+            p.settle();
+        }
+        let t0 = std::time::Instant::now();
+        match how {
+            "SIGHUP" => p.signal(libc::SIGHUP),
+            _ => p.write(b"q"),
+        }
+        if how == "control" {
+            assert!(p.wait_exit().success());
+            assert!(
+                t0.elapsed() < Duration::from_millis(2500),
+                "the control waited"
+            );
+        } else {
+            p.wait_for("Quitting: waiting at most 3 s for 1 signed");
+            assert!(p.wait_exit().success(), "{how}");
+            let took = t0.elapsed();
+            assert!(
+                took >= Duration::from_millis(2800),
+                "{how}: no wait ({took:?})"
+            );
+            assert!(
+                took < Duration::from_secs(10),
+                "{how}: unbounded ({took:?})"
+            );
+        }
+        assert_eq!(
+            std::fs::read_to_string(&report).unwrap(),
+            "unlocked=0\n",
+            "{how}: not locked before the exit"
+        );
+        restored(&mut p, how);
+    }
+}

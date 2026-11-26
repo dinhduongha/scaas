@@ -20,7 +20,9 @@ VR = "clients/scaas-tui/src/vm/review.rs"
 APP = "clients/scaas-tui/src/app.rs"
 SEND = "clients/scaas-tui/src/vm/send.rs"
 KEYS = "clients/scaas-tui/src/input/mod.rs"
-OPSTATE = "            E::OpState { op, state } => {\n                self.activity.state(op, state);\n"
+# the second half changed the arm's body (`activity.state` returns whether `op resume`'s rows all came): the mutant's lines
+# go before it, as they went before the call
+OPSTATE = "            E::OpState { op, state } => {\n"
 MUTANTS = [
     ("skip one review row",
      [(UR, "    for f in &p.fields {\n", "    for f in p.fields.iter().skip(1) {\n")],
@@ -98,6 +100,46 @@ MUTANTS = [
     ("hide the caps on the quote",
      [(UR, "            out.extend(row(\"cap: cost\", &wei(&limits.max_cost), look, width));\n", "")],
      R + "quote_shown_whole"),
+]
+
+# the second half: activity, busy lane, quit wait, resend, cancel
+A = T + "--test activity "
+VA = "clients/scaas-tui/src/vm/activity.rs"
+MUTANTS += [
+    ("select by index",
+     [(VA, "            self.rows.insert(at, r);\n",
+       "            let i = self.rows.iter().position(|x| Some(&x.op) == self.selected.as_ref());\n"
+       "            self.rows.insert(at, r);\n"
+       "            self.selected = i.and_then(|i| self.rows.get(i)).map(|x| x.op.clone());\n")],
+     A + "selection_by_id"),
+    ("allow a second operation on a busy lane",
+     [(VA, "                let lane = (r.from.is_empty() || same_id(&r.from, from))\n",
+       "                let lane = false && (r.from.is_empty() || same_id(&r.from, from))\n")],
+     A + "busy_lane_blocked"),
+    ("quit without waiting for sent",
+     [(APP, "        if self.waits() == 0 {\n            return vec![Cmd::Exit(Exit::Quit)];\n        }\n        self.quitting",
+       "        if true {\n            return vec![Cmd::Exit(Exit::Quit)];\n        }\n        self.quitting")],
+     P + "quit_waits_for_sent"),
+    ("draw TxFinalFailed as failed",
+     [(VA, "            InFlight::TxFinalFailed => \"in flight: its transaction reverted, it may still land\",\n",
+       "            InFlight::TxFinalFailed => \"failed\",\n")],
+     A + "in_flight_never_an_end"),
+    ("resend on a timer",
+     [(APP, "        out.extend(self.quit_check(Some(now)));\n        out\n",
+       "        if let Some(op) = self.activity.selected.clone() {\n            out.extend(self.resend(op));\n        }\n"
+       "        out.extend(self.quit_check(Some(now)));\n        out\n")],
+     A + "nothing_without_a_key"),
+    ("cancel without review (submitted on its quote)",
+     [(APP, "                    Ok(q) => {\n                        rv.quote = Some(q);\n",
+       "                    Ok(q) if rv.form.as_ref().is_some_and(|f| f.kind == Kind::Cancel) => {\n"
+       "                        rv.busy = true;\n"
+       "                        return vec![Cmd::OpSubmit {\n"
+       "                            id: rv.prepared.id.clone(),\n"
+       "                            quote: Box::new(q),\n"
+       "                        }];\n"
+       "                    }\n"
+       "                    Ok(q) => {\n                        rv.quote = Some(q);\n")],
+     A + "cancel_is_reviewed"),
 ]
 
 if __name__ == "__main__":

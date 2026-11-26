@@ -48,6 +48,11 @@ pub enum Action {
     Pay,
     /// the confirm screen (plan T5): the next submission path, a new quote
     Path,
+    /// an operation in flight (plan T5, CLI-TUI-03, CLI-TUI-09): the same signed bytes again, a cancel of its lane's nonce,
+    /// or wait (back to the form a busy lane refused)
+    Resend,
+    Cancel,
+    Wait,
 }
 
 impl Action {
@@ -82,6 +87,9 @@ impl Action {
             Action::Send => "send",
             Action::Pay => "pay",
             Action::Path => "path",
+            Action::Resend => "resend",
+            Action::Cancel => "cancel",
+            Action::Wait => "wait",
         }
     }
 }
@@ -153,6 +161,9 @@ pub const BASIC: &[Binding] = &[
     b(&[Chord(K::Char('/'), NONE)], "/", Action::Search),
     b(&[Chord(K::Char('s'), NONE)], "s", Action::Send),
     b(&[Chord(K::Char('p'), NONE)], "p", Action::Pay),
+    b(&[Chord(K::Char('R'), NONE)], "R", Action::Resend),
+    b(&[Chord(K::Char('C'), NONE)], "C", Action::Cancel),
+    b(&[Chord(K::Char('w'), NONE)], "w", Action::Wait),
     b(&[Chord(K::Char('L'), NONE)], "L", Action::LockAll),
     b(&[Chord(K::Char('q'), NONE)], "q", Action::Quit),
 ];

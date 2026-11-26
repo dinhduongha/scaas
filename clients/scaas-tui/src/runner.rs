@@ -85,7 +85,11 @@ impl Runner {
         #[cfg(feature = "test-hooks")]
         if matches!(
             c,
-            Cmd::WalletPrepareTransfer { .. } | Cmd::WalletPreparePay { .. } | Cmd::OpSubmit { .. }
+            Cmd::WalletPrepareTransfer { .. }
+                | Cmd::WalletPreparePay { .. }
+                | Cmd::WalletPrepareCancelNonce { .. }
+                | Cmd::OpSubmit { .. }
+                | Cmd::OpResend { .. }
         ) {
             let n = self.ops.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
             if let Some(f) = std::env::var_os("SCAAS_TUI_TEST_OPS") {
@@ -224,6 +228,28 @@ impl Runner {
                 Cmd::WalletPreparePay { seed, req } => Msg::Prepared {
                     r: keep(&prepared, w.prepare_pay(*req).await),
                     seed,
+                },
+                Cmd::WalletPrepareCancelNonce { seed, req } => Msg::Prepared {
+                    r: keep(&prepared, w.prepare_cancel_nonce(*req).await),
+                    seed,
+                },
+                Cmd::OpResume => Msg::Resumed(op.resume().await.map_err(|e| e.code())),
+                Cmd::OpState { op: id } => Msg::OpRead {
+                    r: op.state(id.clone()).await.map_err(|e| e.code()),
+                    op: id,
+                },
+                // the first page's operations only (`ops`): one item of the logs is the least `limit`
+                Cmd::WalletHistory { account, chain } => Msg::History {
+                    r: w.history(account.clone(), chain.clone(), None, 1)
+                        .await
+                        .map(|p| p.ops)
+                        .map_err(|e| e.code()),
+                    account,
+                    chain,
+                },
+                Cmd::OpResend { op: id, quote } => Msg::Resent {
+                    r: op.resend(id.clone(), *quote).await.map_err(|e| e.code()),
+                    op: id,
                 },
                 Cmd::OpQuote { id, path, serial } => {
                     let r = match held(&prepared, &id) {

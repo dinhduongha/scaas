@@ -10,7 +10,7 @@ use crate::input::secret::{join, Check, Sec, PHRASE, WORD};
 use crate::input::{Action, Key, Keys, Mode};
 use crate::ui::{self, layout, text::Inert, Drawn, Look};
 use crate::vm::accounts::{Accounts, View};
-use crate::vm::activity::Activity;
+use crate::vm::activity::{lane_of, same_id, Activity};
 use crate::vm::backup::GATE_WORD;
 use crate::vm::review::{Note as Said, Review, Shown};
 use crate::vm::seeds::{Dialog, Form, HiddenSet, Kind, Mark, Note, Seeds, IMPORT_WORDS};
@@ -24,8 +24,8 @@ use ratatui::Frame;
 use scaas_sdk::account::AccountInfo;
 use scaas_sdk::op::{KeyRef, SubmitPath, SubmitQuote};
 use scaas_sdk::vault::SeedInfo;
-use scaas_sdk::wallet::{Balances, Pay, TokenInfo, Transfer};
-use scaas_sdk::Limits;
+use scaas_sdk::wallet::{Balances, CancelNonce, OpItem, Pay, TokenInfo, Transfer};
+use scaas_sdk::{Limits, OpState};
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
@@ -129,6 +129,26 @@ pub enum Cmd {
         id: String,
         quote: Box<SubmitQuote>,
     },
+    WalletPrepareCancelNonce {
+        seed: String,
+        req: Box<CancelNonce>,
+    },
+    /// at start: every row still `signed` sent, the same bytes (the rows it sends listed first)
+    OpResume,
+    /// the state of `op` now (a read: nothing is sent)
+    OpState {
+        op: String,
+    },
+    /// the operations of `account` on `chain` (`wallet history`'s first page: its `ops`)
+    WalletHistory {
+        account: String,
+        chain: String,
+    },
+    /// the same signed bytes of `op` again on the quote shown (the user's confirm only, CLI-TUI-03)
+    OpResend {
+        op: String,
+        quote: Box<SubmitQuote>,
+    },
 }
 
 impl Cmd {
@@ -158,6 +178,11 @@ impl Cmd {
             Cmd::WalletPreparePay { .. } => "wallet prepare-pay",
             Cmd::OpQuote { .. } => "op quote",
             Cmd::OpSubmit { .. } => "op submit",
+            Cmd::WalletPrepareCancelNonce { .. } => "wallet prepare-cancel-nonce",
+            Cmd::OpResume => "op resume",
+            Cmd::OpState { .. } => "op state",
+            Cmd::WalletHistory { .. } => "wallet history",
+            Cmd::OpResend { .. } => "op resend",
         }
     }
 
@@ -225,6 +250,24 @@ pub enum Msg {
         entry: String,
         r: R<String>,
     },
+    /// `op resume`: how many rows it sent
+    Resumed(R<u32>),
+    /// `op state` of `op`
+    OpRead {
+        op: String,
+        r: R<OpState>,
+    },
+    /// `wallet history`'s operations of `account` on `chain`
+    History {
+        account: String,
+        chain: String,
+        r: R<Vec<OpItem>>,
+    },
+    /// `op resend` of `op`: an `Err` means nothing was sent
+    Resent {
+        op: String,
+        r: R<()>,
+    },
 }
 
 impl Msg {
@@ -248,6 +291,10 @@ impl Msg {
             Msg::Prepared { r, .. } => e(r),
             Msg::Quoted { r, .. } => e(r),
             Msg::Submitted { r, .. } => e(r),
+            Msg::Resumed(r) => e(r),
+            Msg::OpRead { r, .. } => e(r),
+            Msg::History { r, .. } => e(r),
+            Msg::Resent { r, .. } => e(r),
             Msg::Locked | Msg::WordInList(..) => None,
         }
     }
@@ -273,6 +320,10 @@ impl Msg {
             Msg::Prepared { .. } => "Prepared",
             Msg::Quoted { .. } => "Quoted",
             Msg::Submitted { .. } => "Submitted",
+            Msg::Resumed(_) => "Resumed",
+            Msg::OpRead { .. } => "OpRead",
+            Msg::History { .. } => "History",
+            Msg::Resent { .. } => "Resent",
         }
     }
 }
@@ -297,6 +348,20 @@ pub const LABEL_AGAIN: &str = "backup pending, its words never checked: type the
 pub const LABEL_WRONG: &str = "the label differs: type the seed's label to remove it";
 pub const STALE: &str =
     "PreparedStale: nothing was signed; Enter prepares it again with these fields";
+
+/// A busy lane's form, back from the refusal.
+pub const BUSY_LANE: &str =
+    "this lane or pay number has an operation in flight: wait for it, resend it or cancel it";
+/// Resend needs the request the operation was prepared from (rows this process submitted).
+pub const NO_RESEND: &str = "resend: this row was read from the SDK's state, which keeps its request private; wait or cancel";
+/// Cancel needs the operation's account, unlocked, among the listed accounts.
+pub const NO_CANCEL: &str =
+    "cancel: the operation's account is not listed here unlocked: unlock its seed, then again";
+
+/// Quit and hang-up wait at most this long for every signed row to reach `sent`, said on screen (CLI-TUI-09, spec §5.5).
+pub const QUIT_WAIT: Duration = Duration::from_secs(30);
+/// The rows in flight have their state read this often (`op state`: a read, never a send).
+pub const FOLLOW: Duration = Duration::from_secs(15);
 
 /// More key events than this in one batch are a paste (CLI-TUI-08 (4)): no Enter submits and no `Ctrl-Y` confirms in it.
 pub const BURST: usize = 8;
@@ -328,6 +393,17 @@ pub struct App {
     pub limits: Limits,
     /// per chain profile, its gateways' labels in the profile's order (the quote names them by index)
     pub gateways: BTreeMap<String, Vec<Inert>>,
+    /// `op submit`, `op resend` and `op resume` sent and not answered: quit waits for them
+    pub writes: usize,
+    /// quit or hang-up asked: waiting for the signed rows, until the deadline (set at the next tick)
+    pub quitting: Option<Option<Duration>>,
+    /// the quit wait, shorter only through the test hooks (`None`: [`QUIT_WAIT`])
+    pub quit_wait: Option<Duration>,
+    /// the next follow of the rows in flight, on the idle clock
+    follow_at: Option<Duration>,
+    /// the activity list is read again: at the next seed list, the seeds whose accounts come next give their `wallet history`
+    reread_seeds: bool,
+    reread: std::collections::BTreeSet<String>,
 }
 
 impl App {
@@ -342,6 +418,53 @@ impl App {
 
     /// The commands at the start of a session.
     pub fn start(&self) -> Vec<Cmd> {
+        vec![Cmd::VaultSeeds]
+    }
+
+    /// At start, after [`App::start`]: the rows still `signed` sent again by the SDK (`op resume`); the ones it sends are
+    /// listed first (CLI-TUI-09).
+    pub fn resume(&mut self) -> Vec<Cmd> {
+        self.writes += 1;
+        self.activity.resuming = true;
+        vec![Cmd::OpResume]
+    }
+
+    /// Whether quit waits: a write not answered, or a signed row whose send is not reported.
+    fn waits(&self) -> usize {
+        self.writes + self.activity.sending()
+    }
+
+    /// Quit or hang-up (CLI-TUI-09): at once when no signed row waits for its send, else after the wait (said on screen,
+    /// at most [`QUIT_WAIT`]); the exit locks every seed.
+    pub fn quit(&mut self) -> Vec<Cmd> {
+        if self.waits() == 0 {
+            return vec![Cmd::Exit(Exit::Quit)];
+        }
+        self.quitting.get_or_insert(None);
+        vec![]
+    }
+
+    /// The quit's wait over (`now`: a tick on the idle clock, which also starts the deadline): the exit.
+    fn quit_check(&mut self, now: Option<Duration>) -> Vec<Cmd> {
+        let wait = self.quit_wait.unwrap_or(QUIT_WAIT);
+        let Some(end) = self.quitting.as_mut() else {
+            return vec![];
+        };
+        if let Some(now) = now {
+            if now >= *end.get_or_insert(now + wait) {
+                return vec![Cmd::Exit(Exit::Quit)];
+            }
+        }
+        if self.waits() == 0 {
+            return vec![Cmd::Exit(Exit::Quit)];
+        }
+        vec![]
+    }
+
+    /// The activity list read again (focus, `StateChanged`, `Lagged`, after `op resume`): the seeds, their accounts, each
+    /// account's operations on each chain.
+    fn reread(&mut self) -> Vec<Cmd> {
+        self.reread_seeds = true;
         vec![Cmd::VaultSeeds]
     }
 
@@ -372,6 +495,7 @@ impl App {
         let mut v = match self.screen {
             Screen::Seeds => self.seeds.actions(),
             Screen::Accounts => self.accounts.actions(&self.seeds),
+            Screen::Activity => self.activity.actions(),
             _ => vec![],
         };
         v.extend([
@@ -386,6 +510,9 @@ impl App {
 
     /// The actions the current state takes (`too_small`: the last frame showed only the message).
     pub fn actions(&self, too_small: bool) -> Vec<Action> {
+        if self.quitting.is_some() {
+            return vec![];
+        }
         if too_small {
             return vec![Action::Quit];
         }
@@ -406,6 +533,11 @@ impl App {
             }
             Some(Dialog::Reveal { .. }) => vec![Action::Open, Action::LockAll, Action::Quit],
             Some(Dialog::Purge { .. }) => vec![Action::Open, Action::Back],
+            // CLI-TUI-09: the second operation refused, wait, resend and cancel offered
+            Some(Dialog::Blocked { .. }) => {
+                vec![Action::Wait, Action::Resend, Action::Cancel, Action::Back]
+            }
+            Some(Dialog::Resending { .. }) => vec![Action::Back],
             // by line or page only, no jump to the end (CLI-TUI-08 (2))
             Some(Dialog::Review { .. }) => vec![
                 Action::Up,
@@ -426,6 +558,9 @@ impl App {
     /// read before the review's first frame are drained (CLI-TUI-08 (3)).
     pub fn input(&mut self, batch: &[Term], at: Instant) -> Vec<Cmd> {
         let mut out = vec![];
+        if self.quitting.is_some() {
+            return out;
+        }
         let keys = batch
             .iter()
             .filter(|e| matches!(e, Term::Key(k) if k.kind != KeyEventKind::Release))
@@ -510,11 +645,19 @@ impl App {
     }
 
     fn act(&mut self, a: Action) -> Vec<Cmd> {
+        if a == Action::Quit {
+            return self.quit();
+        }
         if self.dialog.is_some() && !self.help {
             return self.act_dialog(a);
         }
         if self.screen == Screen::Accounts && !self.help {
             if let Some(out) = self.act_accounts(a) {
+                return out;
+            }
+        }
+        if self.screen == Screen::Activity && !self.help {
+            if let Some(out) = self.act_activity(a) {
                 return out;
             }
         }
@@ -535,7 +678,7 @@ impl App {
             Action::Help => self.help = !self.help,
             Action::Back => self.help = false,
             Action::LockAll => return self.lock_all(),
-            Action::Quit => return vec![Cmd::Exit(Exit::Quit)],
+            Action::Quit => return self.quit(),
             Action::Generate => self.dialog = Some(Dialog::Form(Form::generate())),
             Action::Import => self.dialog = Some(Dialog::Form(Form::import())),
             Action::Open => self.dialog = open(Form::unlock),
@@ -555,18 +698,104 @@ impl App {
             | Action::Search
             | Action::Send
             | Action::Pay
-            | Action::Path => {}
+            | Action::Path
+            | Action::Resend
+            | Action::Cancel
+            | Action::Wait => {}
         }
         vec![]
     }
 
-    /// A screen gains focus: the accounts screen reads the seed list (its result reads every seed's rows).
+    /// A screen gains focus: the accounts screen reads the seed list (its result reads every seed's rows); the activity
+    /// list is read again (another process may have changed the SDK's state, Fable I2).
     fn enter_screen(&mut self, s: Screen) -> Vec<Cmd> {
         self.screen = s;
         match s {
             Screen::Accounts => vec![Cmd::VaultSeeds],
+            Screen::Activity => self.reread(),
             _ => vec![],
         }
+    }
+
+    /// The activity screen's own actions (`None`: a shell action).
+    fn act_activity(&mut self, a: Action) -> Option<Vec<Cmd>> {
+        // ponytail: a page is half the lines the last frame showed (a row takes two lines or more)
+        let page = self
+            .last
+            .as_ref()
+            .map_or(1, |(d, _)| (d.lines.len() / 2).max(1)) as isize;
+        let by = match a {
+            Action::Up => -1,
+            Action::Down => 1,
+            Action::PageUp => -page,
+            Action::PageDown => page,
+            Action::First => isize::MIN / 2,
+            Action::Last => isize::MAX / 2,
+            _ => 0,
+        };
+        if by != 0 {
+            self.activity.step(by);
+            return Some(vec![]);
+        }
+        let op = self.activity.selected.clone()?;
+        match a {
+            Action::Resend => Some(self.resend(op)),
+            Action::Cancel => Some(self.cancel(op)),
+            _ => None,
+        }
+    }
+
+    /// Resend of `op` (the user's, CLI-TUI-03): the request it was prepared from prepared again, for the new quote; the
+    /// review then shows the stored operation's fields beside it.
+    fn resend(&mut self, op: String) -> Vec<Cmd> {
+        self.activity.note = None;
+        let again = self
+            .activity
+            .get(&op)
+            .filter(|r| r.in_flight() && r.shown.is_some())
+            .and_then(|r| r.again.clone());
+        let Some((seed, req, _)) = again else {
+            self.activity.note = Some(NO_RESEND);
+            return vec![];
+        };
+        self.dialog = Some(Dialog::Resending {
+            seed: seed.clone(),
+            op,
+            note: None,
+        });
+        vec![prepare(seed, req)]
+    }
+
+    /// Cancel of `op`'s lane (CLI-TUI-03): a new operation, its form filled with the token and the lane where known, then
+    /// reviewed like any other.
+    fn cancel(&mut self, op: String) -> Vec<Cmd> {
+        self.activity.note = None;
+        let Some(row) = self.activity.get(&op).filter(|r| r.in_flight()) else {
+            return vec![];
+        };
+        let all: Vec<AccountInfo> = self
+            .accounts
+            .all(&self.seeds)
+            .into_iter()
+            .map(|r| r.info)
+            .collect();
+        let form = all
+            .iter()
+            .find(|i| same_id(&i.id_text, &row.from))
+            .filter(|_| !row.chain.is_empty())
+            .and_then(|i| send::form(Kind::Cancel, i, &row.chain, &all));
+        let Some(mut f) = form else {
+            self.activity.note = Some(NO_CANCEL);
+            return vec![];
+        };
+        if let Some(c) = row.field("contract") {
+            send::set(&mut f, send::CONTRACT, c);
+        }
+        if let Some(b) = &row.batch {
+            send::set(&mut f, send::CANCELLED, b);
+        }
+        self.dialog = Some(Dialog::Form(f));
+        vec![]
     }
 
     /// The accounts screen's own actions (`None`: a shell action).
@@ -650,7 +879,33 @@ impl App {
                 self.leave_reveal(seed)
             }
             (Some(Dialog::Reveal { .. }), Action::LockAll) => self.lock_all(),
-            (Some(Dialog::Reveal { .. }), Action::Quit) => vec![Cmd::Exit(Exit::Quit)],
+            (Some(Dialog::Blocked { .. }), Action::Wait | Action::Back) => {
+                if let Some(Dialog::Blocked { form, .. }) = self.dialog.take() {
+                    let mut f = *form;
+                    f.busy = false;
+                    f.note = Some(BUSY_LANE);
+                    self.dialog = Some(Dialog::Form(f));
+                }
+                vec![]
+            }
+            // ponytail: resend and cancel act on the first operation in flight there (a lane holds one at a time)
+            (Some(Dialog::Blocked { ops, .. }), Action::Resend | Action::Cancel) => {
+                let Some(op) = ops.first().cloned() else {
+                    return vec![];
+                };
+                self.dialog = None;
+                self.screen = Screen::Activity;
+                self.activity.selected = Some(op.clone());
+                if a == Action::Resend {
+                    self.resend(op)
+                } else {
+                    self.cancel(op)
+                }
+            }
+            (Some(Dialog::Resending { .. }), Action::Back) => {
+                self.dialog = None;
+                vec![]
+            }
             (Some(Dialog::Purge { seed }), Action::Open) => {
                 let seed = seed.clone();
                 let mut out = vec![Cmd::Purge];
@@ -750,10 +1005,57 @@ impl App {
             return vec![];
         };
         r.busy = true;
-        vec![Cmd::OpSubmit {
-            id: r.prepared.id.clone(),
-            quote: Box::new(q),
-        }]
+        let c = match r.resend.clone() {
+            Some(op) => Cmd::OpResend {
+                op,
+                quote: Box::new(q),
+            },
+            None => Cmd::OpSubmit {
+                id: r.prepared.id.clone(),
+                quote: Box::new(q),
+            },
+        };
+        self.writes += 1;
+        vec![c]
+    }
+
+    /// The review closed (its operation submitted or resent).
+    fn close_review(&mut self) {
+        if let Some(Dialog::Review { seed }) = self.dialog.take() {
+            if let Some(h) = self.held.get_mut(&seed) {
+                h.review = None;
+            }
+        }
+    }
+
+    /// A resend's prepared value `new` (the same request again): the review of the stored operation's fields with the new
+    /// value's quote (its id), on the row's path; confirm resends (`op resend`).
+    fn open_resend(&mut self, seed: &str, new: Shown) -> Vec<Cmd> {
+        let Some(Dialog::Resending { op, .. }) = self.dialog.take() else {
+            return vec![];
+        };
+        let Some((stored, path)) = self
+            .activity
+            .get(&op)
+            .and_then(|r| Some((r.shown.clone()?, r.again.clone()?.2)))
+        else {
+            return vec![];
+        };
+        let payer = match &path {
+            SubmitPath::Auto { payer } => payer.clone(),
+            SubmitPath::SelfRelay { payer } => Some(payer.clone()),
+            SubmitPath::Gateway => None,
+        };
+        let shown = Shown {
+            id: new.id,
+            ..stored
+        };
+        let out = self.open_review(seed, shown, path, None);
+        if let Some(r) = self.review_mut() {
+            r.resend = Some(op);
+            r.payer = payer;
+        }
+        out
     }
 
     /// The review left: back to its form with the fields kept (`note` on it), or closed; nothing signed.
@@ -827,21 +1129,12 @@ impl App {
         f.note = None;
         let seed = f.seed.clone().unwrap_or_default();
         let cmd = match f.kind {
-            Kind::Transfer | Kind::Pay => match send::request(f) {
+            Kind::Transfer | Kind::Pay | Kind::Cancel => match send::request(f) {
                 Ok((req, path)) => {
                     if let Some(op) = &mut f.op {
                         op.path = path;
                     }
-                    match req {
-                        Req::Transfer(t) => Cmd::WalletPrepareTransfer {
-                            seed,
-                            req: Box::new(t),
-                        },
-                        Req::Pay(p) => Cmd::WalletPreparePay {
-                            seed,
-                            req: Box::new(p),
-                        },
-                    }
+                    prepare(seed, req)
                 }
                 Err(note) => {
                     f.note = Some(note);
@@ -951,8 +1244,14 @@ impl App {
         vec![Cmd::Overwrite, Cmd::VaultLockAll]
     }
 
-    /// A result of a command.
+    /// A result of a command; a quit waiting for the signed rows ends when none waits.
     pub fn msg(&mut self, m: Msg) -> Vec<Cmd> {
+        let mut out = self.msg_of(m);
+        out.extend(self.quit_check(None));
+        out
+    }
+
+    fn msg_of(&mut self, m: Msg) -> Vec<Cmd> {
         if m.code() == Some("Internal") {
             return vec![Cmd::Exit(Exit::Internal)];
         }
@@ -964,20 +1263,39 @@ impl App {
         let waiting =
             |k: Kind| matches!(&self.dialog, Some(Dialog::Form(f)) if f.kind == k && f.busy);
         let on_seed = |k: Kind, s: &String| waiting(k) && on.as_ref() == Some(s);
+        let operation = waiting(Kind::Transfer) || waiting(Kind::Pay) || waiting(Kind::Cancel);
+        let resending =
+            |s: &String| matches!(&self.dialog, Some(Dialog::Resending { seed, .. }) if seed == s);
         match m {
             Msg::Seeds(r) => {
                 let ok = r.is_ok();
                 self.seeds.read(r);
-                if ok && self.screen == Screen::Accounts {
+                let reread = ok && std::mem::take(&mut self.reread_seeds);
+                if reread {
+                    self.reread = self.seeds.rows.iter().map(|r| r.id.clone()).collect();
+                }
+                if ok && (self.screen == Screen::Accounts || reread) {
                     self.accounts.keep(&self.seeds);
                     return self.accounts.reads(&self.seeds);
                 }
                 vec![]
             }
             Msg::Accounts { seed, chain, r } => {
+                // the activity list read again: each of the seed's accounts' operations on each chain
+                let mut out = vec![];
+                if chain.is_none() && r.is_ok() && self.reread.remove(&seed) {
+                    for i in r.iter().flatten() {
+                        for c in &self.accounts.chains {
+                            out.push(Cmd::WalletHistory {
+                                account: i.id_text.clone(),
+                                chain: c.key.clone(),
+                            });
+                        }
+                    }
+                }
                 self.accounts.read(seed, chain, r);
                 self.accounts.keep(&self.seeds);
-                vec![]
+                out
             }
             Msg::Tokens { chain, r } => {
                 if let View::Balances(b) = &mut self.accounts.view {
@@ -1045,7 +1363,16 @@ impl App {
                 }
                 Err(code) => self.refused(code),
             },
-            Msg::Prepared { seed, r } if waiting(Kind::Transfer) || waiting(Kind::Pay) => {
+            Msg::Prepared { seed, r } if resending(&seed) => match r {
+                Ok(shown) => self.open_resend(&seed, shown),
+                Err(code) => {
+                    if let Some(Dialog::Resending { note, .. }) = &mut self.dialog {
+                        *note = Some(code);
+                    }
+                    vec![]
+                }
+            },
+            Msg::Prepared { seed, r } if operation => {
                 if on.as_ref() != Some(&seed) {
                     return vec![];
                 }
@@ -1054,6 +1381,22 @@ impl App {
                         Some(Dialog::Form(mut f)) => {
                             f.busy = false;
                             f.note = None;
+                            // CLI-TUI-09: a second operation on a lane or `payNo` in flight is refused before its review
+                            let (from, batch, pay_no) = lane_of(&shown);
+                            let ops = self.activity.blocking(
+                                &shown.chain,
+                                &from,
+                                batch.as_deref(),
+                                pay_no.as_deref(),
+                            );
+                            if !ops.is_empty() {
+                                self.dialog = Some(Dialog::Blocked {
+                                    seed,
+                                    ops,
+                                    form: Box::new(f),
+                                });
+                                return vec![];
+                            }
                             let path =
                                 f.op.as_ref()
                                     .map_or(SubmitPath::Auto { payer: None }, |o| o.path.clone());
@@ -1090,19 +1433,27 @@ impl App {
                 entry,
                 r,
             } => {
+                self.writes = self.writes.saturating_sub(1);
                 let mine = self
                     .review()
-                    .is_some_and(|rv| rv.busy && rv.prepared.id == id);
+                    .filter(|rv| rv.busy && rv.prepared.id == id && rv.resend.is_none());
+                // what the review showed and the request, kept on the row for resend
+                let kept = mine.map(|rv| {
+                    let again = rv
+                        .form
+                        .as_ref()
+                        .and_then(|f| send::request(f).ok())
+                        .map(|(req, _)| (rv.seed.clone(), req, rv.path.clone()));
+                    (rv.prepared.clone(), again)
+                });
+                let mine = mine.is_some();
                 match r {
                     // CLI-TUI-09: the row exists, whatever the send does: an activity row, never an error
                     Ok(op) => {
-                        self.activity.add(op, chain, entry);
+                        let (shown, again) = kept.map_or((None, None), |(s, a)| (Some(s), a));
+                        self.activity.add(op, chain, entry, shown, again);
                         if mine {
-                            if let Some(Dialog::Review { seed }) = self.dialog.take() {
-                                if let Some(h) = self.held.get_mut(&seed) {
-                                    h.review = None;
-                                }
-                            }
+                            self.close_review();
                             self.screen = Screen::Activity;
                         }
                         vec![]
@@ -1116,6 +1467,67 @@ impl App {
                         vec![]
                     }
                 }
+            }
+            Msg::Resent { op, r } => {
+                self.writes = self.writes.saturating_sub(1);
+                let mine = self
+                    .review()
+                    .is_some_and(|rv| rv.busy && rv.resend.as_ref() == Some(&op));
+                match r {
+                    Ok(()) => {
+                        if mine {
+                            self.close_review();
+                            self.screen = Screen::Activity;
+                        }
+                    }
+                    Err(code) => {
+                        if let Some(rv) = self.review_mut().filter(|_| mine) {
+                            rv.busy = false;
+                            rv.note = Some(Said::NothingSent(code));
+                        }
+                    }
+                }
+                vec![]
+            }
+            Msg::Resumed(r) => {
+                self.writes = self.writes.saturating_sub(1);
+                // its rows are listed as their events come (they may come after this answer); once all came, the list read
+                // again names their chain and entry
+                if self.activity.resumed(r.ok()) {
+                    self.reread()
+                } else {
+                    vec![]
+                }
+            }
+            Msg::History { account, chain, r } => match r {
+                Ok(items) => {
+                    self.activity.failed = None;
+                    items
+                        .iter()
+                        .filter(|i| {
+                            self.activity
+                                .listed(&i.op, &chain, &i.entry, &account, &i.state)
+                        })
+                        .map(|i| Cmd::OpState { op: i.op.clone() })
+                        .collect()
+                }
+                Err(code) => {
+                    self.activity.failed = Some(code);
+                    vec![]
+                }
+            },
+            Msg::OpRead { op, r } => {
+                match r {
+                    Ok(state) => {
+                        self.activity.state(&op, &state, false);
+                    }
+                    Err(_) => {
+                        if let Some(row) = self.activity.get_mut(&op) {
+                            row.reading = false;
+                        }
+                    }
+                }
+                vec![]
             }
             Msg::Confirmed(r) => {
                 if let Err(code) = r {
@@ -1172,6 +1584,12 @@ impl App {
     /// An SDK event: the models it touches are read again; it never moves focus (CLI-TUI-08 (7)) and never moves the idle
     /// deadline.
     pub fn event(&mut self, e: &scaas_sdk::Event) -> Vec<Cmd> {
+        let mut out = self.event_of(e);
+        out.extend(self.quit_check(None));
+        out
+    }
+
+    fn event_of(&mut self, e: &scaas_sdk::Event) -> Vec<Cmd> {
         use scaas_sdk::Event as E;
         match e {
             E::SeedLocked { seed } => {
@@ -1185,10 +1603,21 @@ impl App {
             }
             // missed events: everything shown read again (spec §11), never an error
             E::Lagged { .. } => {
-                let mut out = vec![Cmd::VaultSeeds];
+                // a resumed row's event may be among those missed: the list read again lists it
+                self.activity.resumed(None);
+                let mut out = self.reread();
                 out.extend(self.accounts.balance_reads());
                 out
             }
+            // another process changed the SDK's state (Fable I2): the list read again
+            E::StateChanged { .. } => self.reread(),
+            // a new log of an account on `chain` may be an operation's landing: the rows in flight there read
+            E::HistoryAdded { chain, .. } => self
+                .activity
+                .follow(Some(chain))
+                .into_iter()
+                .map(|op| Cmd::OpState { op })
+                .collect(),
             E::BalanceChanged { account, chain, .. } => match &self.accounts.view {
                 View::Balances(b) if b.about(account, chain) => vec![Cmd::WalletBalances {
                     id: b.id_text.clone(),
@@ -1198,23 +1627,36 @@ impl App {
             },
             // a model changes, never the focus (CLI-TUI-08 (7))
             E::OpState { op, state } => {
-                self.activity.state(op, state);
+                if self.activity.state(op, state, true) {
+                    return self.reread();
+                }
                 vec![]
             }
             E::SeedUnlocked { .. }
             | E::KeystoreChanged { .. }
             | E::KeystoreMismatch { .. }
             | E::KeystoreRollback => vec![Cmd::VaultSeeds],
-            _ => vec![],
         }
     }
 
     /// The tick, `now` on the idle clock (`idle::now`): past the deadline, every seed locked and the seed list shown.
     pub fn tick(&mut self, now: Duration) -> Vec<Cmd> {
+        let mut out = vec![];
         if self.idle.due(now) {
-            return self.lock_all();
+            out = self.lock_all();
         }
-        vec![]
+        // following (CLI-TUI-03): the rows in flight read, never sent
+        if self.follow_at.is_none_or(|t| now >= t) {
+            self.follow_at = Some(now + FOLLOW);
+            out.extend(
+                self.activity
+                    .follow(None)
+                    .into_iter()
+                    .map(|op| Cmd::OpState { op }),
+            );
+        }
+        out.extend(self.quit_check(Some(now)));
+        out
     }
 
     /// Before the process stops (`SIGTSTP`) and at a lock: the dialogs closed, the seed list.
@@ -1245,6 +1687,9 @@ impl App {
                 View::List => self.accounts.top = d.lines.start,
                 View::Receive { .. } => {}
             }
+        }
+        if !d.too_small && d.screen == Screen::Activity && self.dialog.is_none() {
+            self.activity.top = d.lines.start;
         }
         if let Some(r) = self.review_mut() {
             r.frame(&d, at);
@@ -1293,16 +1738,28 @@ impl App {
         f.render_widget(Paragraph::new(lines), banner);
         f.render_widget(Paragraph::new(layout::tabs(self.screen, self.look)), tabs);
         let review = self.review();
-        let title = match review {
-            Some(_) => "Review",
-            None => self.screen.title(),
+        let title = match (review, self.quitting) {
+            (_, Some(_)) => "Quitting",
+            (Some(r), _) if r.resend.is_some() => "Resend",
+            (Some(_), _) => "Review",
+            (None, _) => self.screen.title(),
         };
         let block = Block::bordered()
             .border_set(self.look.border())
             .title(format!(" {title} "));
         let inner = block.inner(main);
         f.render_widget(block, main);
+        if self.quitting.is_some() {
+            let wait = self.quit_wait.unwrap_or(QUIT_WAIT).as_secs();
+            ui::activity::quitting(f, inner, self.waits(), wait);
+            d.covered = true;
+            f.render_widget(Paragraph::new(foot), footer);
+            return d;
+        }
         d.lines = match (self.screen, &self.dialog) {
+            (_, Some(d @ (Dialog::Blocked { .. } | Dialog::Resending { .. }))) => {
+                ui::activity::dialog(f, inner, d, &self.activity, self.look)
+            }
             (_, Some(Dialog::Review { .. })) => match review {
                 Some(r) => {
                     let gw = self
@@ -1448,9 +1905,30 @@ fn quote(r: &mut Review) -> Cmd {
 
 /// The payer the form named (a self-relay's), if any.
 fn payer(r: &Review) -> Option<KeyRef> {
-    match r.form.as_ref()?.op.as_ref()?.path.clone() {
+    let Some(op) = r.form.as_ref().and_then(|f| f.op.as_ref()) else {
+        return r.payer.clone();
+    };
+    match op.path.clone() {
         SubmitPath::Auto { payer } => payer,
         SubmitPath::SelfRelay { payer } => Some(payer),
         SubmitPath::Gateway => None,
+    }
+}
+
+/// The prepare command of a request read from a form (or kept on an activity row, for a resend).
+fn prepare(seed: String, req: Req) -> Cmd {
+    match req {
+        Req::Transfer(t) => Cmd::WalletPrepareTransfer {
+            seed,
+            req: Box::new(t),
+        },
+        Req::Pay(p) => Cmd::WalletPreparePay {
+            seed,
+            req: Box::new(p),
+        },
+        Req::Cancel(c) => Cmd::WalletPrepareCancelNonce {
+            seed,
+            req: Box::new(c),
+        },
     }
 }

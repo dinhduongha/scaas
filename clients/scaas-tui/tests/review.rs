@@ -352,10 +352,10 @@ fn review_shows_every_field() {
 }
 
 /// The SDK's entry list (`scaas-ua` `entry_rows`, what `Op::prepare` builds) against what the TUI offers, both ways. Offered
-/// now (plan T5): `mtxPay` and the transfer on ids `mtxExecuteTransfer` (the SDK's `prepare_transfer`, `Draft::ids`: no row of
-/// its own, signed as the `UAMetaTransfer` struct). Every other row is named by the plan task that offers it: T5's second half
-/// (the lane's cancel), T7 (mandate wallet, `SmartKeyAccount`), T8 (Zether, PQZ), T9 (DEX, orders), T10 (admin, the router);
-/// the token rows no plan task names are listed in `UNASSIGNED` (the controller assigns them). Each task moves its rows from
+/// now (plan T5): `mtxPay`, the transfer on ids `mtxExecuteTransfer` (the SDK's `prepare_transfer`, `Draft::ids`: no row of
+/// its own, signed as the `UAMetaTransfer` struct) and the lane's cancel `UACancelNonce`. Every other row is named by the
+/// plan task that offers it: T7 (mandate wallet, `SmartKeyAccount`, its `CancelNonce` too), T8 (Zether, PQZ), T9 (DEX,
+/// orders), T10 (admin, the router); the token rows no plan task names are listed in `UNASSIGNED` (the controller assigns them). Each task moves its rows from
 /// here into `OFFERED`.
 #[test]
 fn review_complete_both_ways() {
@@ -383,7 +383,6 @@ fn review_complete_both_ways() {
     let later = |r: &scaas_ua::wallet::entries::EntryRow| -> Option<&'static str> {
         let k = |x: &str| r.kinds.contains(&x);
         Some(match r.name {
-            "UACancelNonce" | "CancelNonce" => "T5 second half",
             "UAWrapOrder" | "CancelUAOrder" | "CancelUAWrapOrder" | "UAInvalidateNonces" => "T9",
             n if UNASSIGNED.contains(&n) => "unassigned",
             _ if k("wallet") || k("account") => "T7",

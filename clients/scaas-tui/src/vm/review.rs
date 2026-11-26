@@ -35,6 +35,8 @@ pub enum Note {
     NothingSigned(&'static str),
     /// the quote was refused
     Quote(&'static str),
+    /// a resend refused before it sent anything
+    NothingSent(&'static str),
 }
 
 #[derive(Debug, Clone)]
@@ -47,6 +49,11 @@ pub struct Review {
     pub serial: u64,
     /// the form it came from, its fields kept (`PreparedStale` returns to it)
     pub form: Option<Form>,
+    /// a resend of this operation (plan T5): `prepared` shows the stored operation's fields, its `id` the same request
+    /// prepared again, whose quote is the new one; confirm resends the same signed bytes (`op resend`)
+    pub resend: Option<String>,
+    /// a resend's self-relay payer (a form's is in its context)
+    pub payer: Option<KeyRef>,
     pub top: usize,
     /// the document's length at the last completed frame
     pub len: usize,
@@ -72,6 +79,8 @@ impl Review {
             quote: None,
             serial: 0,
             form,
+            resend: None,
+            payer: None,
             top: 0,
             len: 0,
             seen: BTreeSet::new(),

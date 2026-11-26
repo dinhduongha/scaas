@@ -78,6 +78,10 @@ libc = "0.2"
 tempfile = "3"
 # review_complete_both_ways (tests/review.rs): the SDK's entry table, `entries::entry_rows` (already in the graph under the SDK)
 scaas-ua = { path = "../ua-rs", default-features = false, features = ["wallet"] }
+# tests/activity.rs: the SDK's fake chain and gateway (`clients/scaas-sdk/tests/common/fake_chain.rs`, by `#[path]`) for the
+# re-read of the operations over a real `Sdk`; the versions already in the graph under the SDK
+alloy = { version = "~1.6", default-features = false }
+tokio = { version = "1", features = ["net", "io-util"] }
 
 # scrypt and the ML-KEM code crawl unoptimised: dependencies at opt-level 3, as the SDK
 [profile.dev.package."*"]

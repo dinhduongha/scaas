@@ -201,6 +201,8 @@ pub enum Kind {
     /// the transfer on ids (`mtxExecuteTransfer`) and a pay (`mtxPay`), plan T5 (`super::send`)
     Transfer,
     Pay,
+    /// the lane's cancel (`UACancelNonce`) of an operation in flight (plan T5, `super::send`)
+    Cancel,
 }
 
 impl Kind {
@@ -215,6 +217,7 @@ impl Kind {
             Kind::Check => "Check the backup",
             Kind::Transfer => "Send (a transfer on ids)",
             Kind::Pay => "Pay (with its PayMeta)",
+            Kind::Cancel => "Cancel a lane's nonce (UACancelNonce)",
         }
     }
 }
@@ -349,15 +352,30 @@ pub enum Dialog {
     Review {
         seed: String,
     },
+    /// a prepared value refused before its review (CLI-TUI-09): its lane or `payNo` has the operations `ops` in flight;
+    /// wait (back to `form`), resend or cancel the first
+    Blocked {
+        seed: String,
+        ops: Vec<String>,
+        form: Box<Form>,
+    },
+    /// resend of `op`: the same request prepared again for its new quote (`note`: the SDK's code when that failed)
+    Resending {
+        seed: String,
+        op: String,
+        note: Option<&'static str>,
+    },
 }
 
 impl Dialog {
     pub fn seed(&self) -> Option<&str> {
         match self {
             Dialog::Form(f) => f.seed.as_deref(),
-            Dialog::Reveal { seed, .. } | Dialog::Purge { seed } | Dialog::Review { seed } => {
-                Some(seed)
-            }
+            Dialog::Reveal { seed, .. }
+            | Dialog::Purge { seed }
+            | Dialog::Review { seed }
+            | Dialog::Blocked { seed, .. }
+            | Dialog::Resending { seed, .. } => Some(seed),
         }
     }
 
@@ -366,7 +384,10 @@ impl Dialog {
         match self {
             Dialog::Form(f) => f.has_secret() || f.kind == Kind::Check,
             Dialog::Reveal { .. } => true,
-            Dialog::Purge { .. } | Dialog::Review { .. } => false,
+            Dialog::Purge { .. }
+            | Dialog::Review { .. }
+            | Dialog::Blocked { .. }
+            | Dialog::Resending { .. } => false,
         }
     }
 }
