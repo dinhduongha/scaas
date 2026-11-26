@@ -10,5 +10,5 @@ skip the hang-up lock | killed | 1bffb4a09 | ../../scripts/capped cargo test --l
 skip the suspend lock | killed | 0aefda267 | ../../scripts/capped cargo test --locked --offline -j1 --features test-hooks --test pty suspend_locks | panicked at tests/pty.rs:441:5:
 keep the decrypted balance after lock | killed | 0aefda267 | ../../scripts/capped cargo test --locked --offline -j1 --test seeds lock_forgets_view_models | panicked at tests/seeds.rs:708:5:
 let the buffer grow | killed | 0aefda267 | ../../scripts/capped cargo test --locked --offline -j1 --test seeds buffer_fixed_capacity | panicked at tests/seeds.rs:284:9:
-write the hidden-set confirmation to the config | killed | 0aefda267 | ../../scripts/capped cargo test --locked --offline -j1 --features test-hooks --test pty secret_scan | panicked at tests/pty.rs:560:5:
+write the hidden-set confirmation to the config | killed | f6358bd2a | ../../scripts/capped cargo test --locked --offline -j1 --features test-hooks --test pty secret_scan | panicked at tests/pty.rs:560:5:
 12 mutants, 12 killed, 0 survived, 0 not loaded, 0 other failure
