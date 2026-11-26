@@ -402,6 +402,39 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ("SignalSetup", "the signal handlers could not be set"),
     ("TerminalIo", "the terminal could not be written"),
     ("TerminalSetup", "the terminal could not be set up"),
+    // pqvault-core (`Error`, the vault screens' codes: `crate::vault::code`; feature `pqvault`)
+    (
+        "SeedNotPqRooted",
+        "the seed set is not a verified 24-word PQ-rooted set",
+    ),
+    ("UaKindNotPq", "the account's UA is not of a PQ kind"),
+    ("PassphraseWrong", "the vault passphrase is wrong"),
+    ("PassphraseRequired", "this vault needs its passphrase"),
+    ("PassphraseTooShort", "a new passphrase needs 16 characters"),
+    (
+        "PassphraseReused",
+        "a shared vault may not reuse a personal vault's passphrase",
+    ),
+    (
+        "PassphraseInvalid",
+        "the passphrase is empty or holds a control",
+    ),
+    (
+        "PassKdfUnknown",
+        "the vault's passphrase function is unknown",
+    ),
+    (
+        "EpochUnopenable",
+        "the vault's newest epoch cannot be opened",
+    ),
+    ("ChainUnverified", "the vault's records did not verify"),
+    ("Pending", "a pending vault: accept it first"),
+    ("Unreadable", "this cannot be read on this device"),
+    ("Rollback", "a node answered fewer records than seen before"),
+    ("Shape", "the item is out of its bounds"),
+    ("NotAdmin", "only an admin of the vault may do this"),
+    ("NotMember", "this account is not a member of the vault"),
+    ("Conflict", "the item changed meanwhile: review the merge"),
 ];
 
 /// The TUI's line for `code`, if it knows the code.

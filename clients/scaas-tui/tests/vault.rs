@@ -261,3 +261,123 @@ fn unsupported_type_shown() {
     bad.value = Err(pqvault_core::Error::Unreadable);
     assert!(item_of(&Item::of(&bad)).contains("cannot be read on this device"));
 }
+
+const REPO: &str = "bench hurt jump file august wise shallow faculty impulse spring exact slush thunder author capable act festival slice deposit sauce coconut afford frown better";
+const TWELVE: &str = "legal winner thank year wave sausage worth useful legal winner thank yellow";
+
+fn sec(b: &[u8]) -> std::sync::Arc<scaas_sdk::app_core::SecretBytes> {
+    let s = scaas_sdk::app_core::SecretBytes::new(b.len()).unwrap();
+    s.with_mut(|m| m.copy_from_slice(b));
+    std::sync::Arc::new(s)
+}
+
+fn ua_key(seed: &str, kind: u16) -> scaas_sdk::op::KeyRef {
+    scaas_sdk::op::KeyRef::Ua {
+        seed: seed.into(),
+        kind,
+        account: pqvault_core::PQV_ACCOUNT,
+        index: 1,
+    }
+}
+
+/// CLI-PQV-06 through the TUI's vault holder: a 12-word seed set and a native key are `SeedNotPqRooted`, a classical kind
+/// `UaKindNotPq`, before any call (pqvault-core's P1; its own tests prove no SDK call). A pending vault is refused by the TUI
+/// (`Pending`) before `unlock` is called; the control, the same state accepted, reaches pqvault-core (which refuses a vault
+/// with no epoch, `ChainUnverified`). `lock_all` leaves nothing unlocked.
+#[tokio::test(flavor = "multi_thread")]
+async fn classical_seed_refused() {
+    use scaas_sdk::vault::{ImportWords, MemoryStore};
+    use scaas_sdk::{Limits, RuntimeChoice, Sdk, SdkConfig};
+    let sdk = Sdk::open(SdkConfig {
+        profiles: vec![],
+        store: MemoryStore::new(),
+        authenticator: None,
+        rp_id: None,
+        runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
+        limits: Limits::default(),
+        clock: None,
+        gas_tables: vec![],
+    })
+    .await
+    .unwrap();
+    let mut ids = vec![];
+    for (label, w) in [("full", REPO), ("twelve", TWELVE)] {
+        ids.push(
+            sdk.vault()
+                .import_words(ImportWords {
+                    label: label.into(),
+                    words: sec(w.as_bytes()),
+                    vault_passphrase: sec(b"river-otter-7 canary"),
+                })
+                .await
+                .unwrap()
+                .id,
+        );
+    }
+    let v = scaas_tui::vault::Vaults::new(pqvault_core::PqVault::new(sdk).unwrap());
+    let at = state(false).at;
+    for (k, want) in [
+        (ua_key(&ids[1], pqvault_core::FNDSA512), "SeedNotPqRooted"),
+        (
+            scaas_sdk::op::KeyRef::Native {
+                seed: ids[0].clone(),
+                network: "evm".into(),
+                index: 0,
+            },
+            "SeedNotPqRooted",
+        ),
+        (ua_key(&ids[0], 0x0108), "UaKindNotPq"),
+    ] {
+        assert_eq!(v.list(&k, &at).await.err(), Some(want));
+    }
+    let k = ua_key(&ids[0], pqvault_core::FNDSA512);
+    let mut s = state(true);
+    s.me = v.pv.ua(&k).unwrap();
+    v.keep(&k, s.clone()).await;
+    assert_eq!(v.unlock(s.vault_id, None).await.err(), Some("Pending"));
+    s.pending = false;
+    v.keep(&k, s.clone()).await;
+    assert_eq!(
+        v.unlock(s.vault_id, None).await.err(),
+        Some("ChainUnverified"),
+        "the control reaches pqvault-core"
+    );
+    assert_eq!(
+        v.unlock(B32([0x77; 32]), None).await.err(),
+        Some("Argument")
+    );
+    v.lock_all().await;
+    assert!(v.unlocked().await.is_empty());
+}
+
+/// Every `pqvault-core` code the vault holder returns has its line in the TUI's table (spec §11).
+#[test]
+fn vault_codes_have_messages() {
+    use pqvault_core::Error as V;
+    for e in [
+        V::SeedNotPqRooted,
+        V::UaKindNotPq,
+        V::PassphraseWrong,
+        V::PassphraseRequired,
+        V::PassphraseTooShort,
+        V::PassphraseReused,
+        V::PassphraseInvalid,
+        V::PassKdfUnknown,
+        V::EpochUnopenable {
+            epoch: 1,
+            author: B32::default(),
+        },
+        V::ChainUnverified,
+        V::Pending,
+        V::Unreadable,
+        V::Rollback,
+        V::Shape,
+        V::NotAdmin,
+        V::NotMember,
+        V::Conflict(pqvault_core::Merge::Clean(json!({}))),
+        V::Sdk(scaas_sdk::SdkError::Argument),
+    ] {
+        let c = scaas_tui::vault::code(&e);
+        assert!(scaas_tui::ui::messages::message(c).is_some(), "{c}");
+    }
+}

@@ -19,6 +19,8 @@ pub mod profiles;
 pub mod runner;
 pub mod term;
 pub mod ui;
+#[cfg(feature = "pqvault")]
+pub mod vault;
 pub mod vm;
 
 use app::{App, Cmd, Exit, Msg};
