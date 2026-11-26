@@ -175,6 +175,22 @@ fn field_line(x: &Field, focused: bool, op: bool, look: Look) -> Line<'static> {
     ])
 }
 
+/// A confidential balance read's form (plan T8).
+#[cfg(any(feature = "zether", feature = "pqz"))]
+const BALANCE: &str = "Decrypted for you only, drawn here, forgotten at lock. Nothing is signed.";
+
+/// A busy form's line: a proof's (it cannot be cancelled, plan T8) or the SDK's work.
+fn busy(kind: Kind) -> &'static str {
+    #[cfg(any(feature = "zether", feature = "pqz"))]
+    if let Kind::Op(op) = kind {
+        if crate::vm::confidential::proved(op) {
+            return crate::vm::confidential::PROVING;
+        }
+    }
+    let _ = kind;
+    "working: waiting for the SDK"
+}
+
 fn intro(kind: Kind) -> &'static [&'static str] {
     match kind {
         Kind::Generate => &["A label, then the vault passphrase twice. The words follow, once."],
@@ -201,6 +217,13 @@ fn intro(kind: Kind) -> &'static [&'static str] {
         Kind::Op(Op::NativeSend) => {
             &["The value in wei, to an address; no calldata. Nothing is signed before Ctrl-Y."]
         }
+        #[cfg(feature = "zether")]
+        Kind::Op(Op::ZetherBalance) => &[
+            BALANCE,
+            "pending: yes reads the received part not rolled over yet.",
+        ],
+        #[cfg(feature = "pqz")]
+        Kind::Op(Op::PqzBalance) => &[BALANCE],
         Kind::Op(_) => {
             &["Path: empty (auto), gateway or self-relay. Nothing is signed before Ctrl-Y."]
         }
@@ -229,7 +252,7 @@ fn form_lines(
     // a send or pay form is tall: its state goes under the title, where 80 x 24 shows it
     if form.op.is_some() {
         if form.busy {
-            lines.push(Line::from("working: waiting for the SDK"));
+            lines.push(Line::from(busy(form.kind)));
         }
         if let Some(n) = form.note {
             lines.push(Line::styled(said(n), note));

@@ -48,6 +48,32 @@ pub enum Op {
     SmartCancelNonce,
     SmartExecute,
     InitiateRecovery,
+    // plan T8 (`super::confidential`): a family's view (an entry of the list), its operations and its balance read; never in
+    // `ALL` (the accounts list's own)
+    #[cfg(feature = "zether")]
+    Zether,
+    #[cfg(feature = "zether")]
+    ZetherShield,
+    #[cfg(feature = "zether")]
+    ZetherTransfer,
+    #[cfg(feature = "zether")]
+    ZetherUnshield,
+    #[cfg(feature = "zether")]
+    ZetherRollOver,
+    #[cfg(feature = "zether")]
+    ZetherBalance,
+    #[cfg(feature = "pqz")]
+    Pqz,
+    #[cfg(feature = "pqz")]
+    PqzShield,
+    #[cfg(feature = "pqz")]
+    PqzTransfer,
+    #[cfg(feature = "pqz")]
+    PqzUnshield,
+    #[cfg(feature = "pqz")]
+    PqzRollOver,
+    #[cfg(feature = "pqz")]
+    PqzBalance,
 }
 
 // the fields beside `send`'s
@@ -87,6 +113,17 @@ const PQZ: &str = "pqz key";
 const KEM: &str = "kem";
 const FEE: &str = send::FEE;
 const MODE: &str = send::MODE;
+// plan T8's
+#[cfg(any(feature = "zether", feature = "pqz"))]
+const VALID_BLOCK: &str = "until block";
+#[cfg(feature = "pqz")]
+const KEY_VERSION: &str = "key version";
+#[cfg(any(feature = "zether", feature = "pqz"))]
+const UA_ROLLED: &str = "ua";
+#[cfg(any(feature = "zether", feature = "pqz"))]
+const ENTRIES: &str = "n";
+#[cfg(feature = "zether")]
+const PENDING: &str = "pending";
 
 /// The envelope's fields and the path, last on every form that has them.
 const E: [&str; 7] = [VALID, MODE, FEE, RELAYER, RECIPIENT, PATH, PAYER];
@@ -134,6 +171,26 @@ impl Op {
     pub fn row(self) -> Option<(&'static str, &'static str)> {
         Some(match self {
             Op::Register | Op::NativeSend => return None,
+            #[cfg(feature = "zether")]
+            Op::Zether | Op::ZetherBalance => return None,
+            #[cfg(feature = "pqz")]
+            Op::Pqz | Op::PqzBalance => return None,
+            #[cfg(feature = "zether")]
+            Op::ZetherShield => ("UAShield", "mtxShield"),
+            #[cfg(feature = "zether")]
+            Op::ZetherTransfer => ("UAZetherTransferSingle", "mtxConfidentialTransferSingle"),
+            #[cfg(feature = "zether")]
+            Op::ZetherUnshield => ("UAZetherUnshield", "mtxUnshield"),
+            #[cfg(feature = "zether")]
+            Op::ZetherRollOver => ("UARollOver", "mtxRollOver"),
+            #[cfg(feature = "pqz")]
+            Op::PqzShield => ("UAShield", "mtxShield"),
+            #[cfg(feature = "pqz")]
+            Op::PqzTransfer => ("UAPqzTransferSingle", "mtxConfidentialTransferSingle"),
+            #[cfg(feature = "pqz")]
+            Op::PqzUnshield => ("UAPqzUnshield", "mtxUnshield"),
+            #[cfg(feature = "pqz")]
+            Op::PqzRollOver => ("UAPqzRollOver", "mtxRollOver"),
             Op::Burn => ("UABurn", "mtxBurn"),
             Op::Wrap => ("Wrap", "mtxWrap"),
             Op::WrapLeg => ("WrapLeg", "mtxWrapLeg"),
@@ -190,6 +247,30 @@ impl Op {
             Op::SmartCancelNonce => "Smart account: cancel a lane (CancelNonce)",
             Op::SmartExecute => "Smart account: a call (Execute)",
             Op::InitiateRecovery => "Smart account: recover one it guards (Execute)",
+            #[cfg(feature = "zether")]
+            Op::Zether => "Zether: balances and operations (confidential)",
+            #[cfg(feature = "zether")]
+            Op::ZetherShield => "Zether: shield (UAShield)",
+            #[cfg(feature = "zether")]
+            Op::ZetherTransfer => "Zether: transfer (UAZetherTransferSingle)",
+            #[cfg(feature = "zether")]
+            Op::ZetherUnshield => "Zether: unshield (UAZetherUnshield)",
+            #[cfg(feature = "zether")]
+            Op::ZetherRollOver => "Zether: roll over (UARollOver)",
+            #[cfg(feature = "zether")]
+            Op::ZetherBalance => "Zether: read the balance (decrypted for you only)",
+            #[cfg(feature = "pqz")]
+            Op::Pqz => "PQZ: balances and operations (confidential)",
+            #[cfg(feature = "pqz")]
+            Op::PqzShield => "PQZ: shield (UAShield)",
+            #[cfg(feature = "pqz")]
+            Op::PqzTransfer => "PQZ: transfer (UAPqzTransferSingle)",
+            #[cfg(feature = "pqz")]
+            Op::PqzUnshield => "PQZ: unshield (UAPqzUnshield)",
+            #[cfg(feature = "pqz")]
+            Op::PqzRollOver => "PQZ: roll over (UAPqzRollOver)",
+            #[cfg(feature = "pqz")]
+            Op::PqzBalance => "PQZ: read the balance (decrypted for you only)",
         }
     }
 
@@ -259,6 +340,33 @@ impl Op {
                 true,
             ),
             Op::InitiateRecovery => (&[ACCOUNT, KEY_INDEX, GUARDED, KEY_ADDR, LANE], true),
+            #[cfg(feature = "zether")]
+            Op::Zether => (&[], false),
+            #[cfg(feature = "zether")]
+            Op::ZetherShield => (&[TOKEN, TO, AMOUNT, LANE], true),
+            #[cfg(feature = "zether")]
+            Op::ZetherTransfer => (&[TOKEN, TO, AMOUNT, LANE, VALID_BLOCK], true),
+            #[cfg(feature = "zether")]
+            Op::ZetherUnshield => (&[TOKEN, RECEIVER, AMOUNT, LANE, VALID_BLOCK], true),
+            #[cfg(feature = "zether")]
+            Op::ZetherRollOver => (&[TOKEN, UA_ROLLED, ENTRIES, LANE], true),
+            #[cfg(feature = "zether")]
+            Op::ZetherBalance => (&[TOKEN, PENDING], false),
+            #[cfg(feature = "pqz")]
+            Op::Pqz => (&[], false),
+            #[cfg(feature = "pqz")]
+            Op::PqzShield => (&[TOKEN, TO, AMOUNT, LANE], true),
+            #[cfg(feature = "pqz")]
+            Op::PqzTransfer => (&[TOKEN, KEY_VERSION, TO, AMOUNT, LANE, VALID_BLOCK], true),
+            #[cfg(feature = "pqz")]
+            Op::PqzUnshield => (
+                &[TOKEN, KEY_VERSION, RECEIVER, AMOUNT, LANE, VALID_BLOCK],
+                true,
+            ),
+            #[cfg(feature = "pqz")]
+            Op::PqzRollOver => (&[TOKEN, UA_ROLLED, KEY_VERSION, ENTRIES, LANE], true),
+            #[cfg(feature = "pqz")]
+            Op::PqzBalance => (&[TOKEN, KEY_VERSION], false),
         };
         let mut v = head.to_vec();
         if envelope {
@@ -286,14 +394,20 @@ impl Op {
             | Op::SmartCancelNonce
             | Op::SmartExecute
             | Op::InitiateRecovery => native || matches!(k, KeyRef::Key { .. }),
+            // plan T8: the confidential families' holder is a UA key (its seed and account give the Zether key)
+            #[cfg(any(feature = "zether", feature = "pqz"))]
+            _ if super::confidential::Family::of(self).is_some() => matches!(k, KeyRef::Ua { .. }),
             _ => true,
         }
     }
 }
 
-/// The operations the row `r` offers, in order.
+/// The operations the row `r` offers, in order: the accounts list's, then each confidential family's view (plan T8).
 pub fn offered(r: &AccountInfo) -> Vec<Op> {
-    Op::ALL.into_iter().filter(|o| o.offered_for(r)).collect()
+    let all = Op::ALL.into_iter();
+    #[cfg(any(feature = "zether", feature = "pqz"))]
+    let all = all.chain(super::confidential::Family::ALL.iter().map(|f| f.entry()));
+    all.filter(|o| o.offered_for(r)).collect()
 }
 
 /// The form of `op` for the row `row` on `chain`; `rows`: every account row (the payers are the seed's native EVM rows).
@@ -361,6 +475,10 @@ pub fn request(op: Op, f: &Form) -> Result<(Req, SubmitPath), &'static str> {
         });
         return Ok((req, SubmitPath::SelfRelay { payer: signer }));
     }
+    #[cfg(any(feature = "zether", feature = "pqz"))]
+    if let Some(r) = confidential(op, f, ctx) {
+        return r;
+    }
     let path = path(f, ctx)?;
     // a plain row's shared part: its contract, lane and envelope
     macro_rules! plain {
@@ -387,6 +505,20 @@ pub fn request(op: Op, f: &Form) -> Result<(Req, SubmitPath), &'static str> {
     };
     let req = match op {
         Op::Register | Op::NativeSend => return Err(EMPTY),
+        #[cfg(feature = "zether")]
+        Op::Zether
+        | Op::ZetherShield
+        | Op::ZetherTransfer
+        | Op::ZetherUnshield
+        | Op::ZetherRollOver
+        | Op::ZetherBalance => return Err(EMPTY),
+        #[cfg(feature = "pqz")]
+        Op::Pqz
+        | Op::PqzShield
+        | Op::PqzTransfer
+        | Op::PqzUnshield
+        | Op::PqzRollOver
+        | Op::PqzBalance => return Err(EMPTY),
         Op::Burn => plain!(Burn, Burn, TOKEN { amount: s(AMOUNT)? }),
         Op::Wrap => plain!(Wrap, Wrap, TOKEN { amount: s(AMOUNT)? }),
         Op::WrapLeg => plain!(
@@ -566,4 +698,157 @@ pub fn request(op: Op, f: &Form) -> Result<(Req, SubmitPath), &'static str> {
         ),
     };
     Ok((req, path))
+}
+
+/// A confidential family's request (plan T8), as typed; `None`: not one. The plaintext amount and recipient go to the SDK as
+/// named fields; the SDK reads the words, makes the proof and lists them on the review (`Source::Request` where the signed
+/// struct holds them encrypted).
+#[cfg(any(feature = "zether", feature = "pqz"))]
+fn confidential(op: Op, f: &Form, ctx: &Ctx) -> Option<Result<(Req, SubmitPath), &'static str>> {
+    use scaas_sdk::confidential as c;
+    super::confidential::Family::of(op)?;
+    let (signer, chain) = (ctx.signer.clone(), ctx.chain.clone());
+    let s = |n: &str| needed(f, n);
+    // the Zether key is the holder's seed and account (`m/12381/60/<account>/7`)
+    #[cfg(feature = "zether")]
+    let holder: Result<(String, u32), &'static str> = match &signer {
+        KeyRef::Ua { seed, account, .. } => Ok((seed.clone(), *account)),
+        _ => Err(EMPTY),
+    };
+    Some((|| {
+        // a balance read is no operation: no path, nothing signed
+        let read = SubmitPath::Gateway;
+        let req = match op {
+            #[cfg(feature = "zether")]
+            Op::ZetherBalance => {
+                let (seed, account) = holder.clone()?;
+                return Ok((
+                    Req::ZetherBalance(c::ZetherBalanceRequest {
+                        seed,
+                        account,
+                        chain,
+                        token: s(TOKEN)?,
+                        pending: yes_no(f, PENDING)?,
+                        table_bits: None,
+                        bound_bits: None,
+                    }),
+                    read,
+                ));
+            }
+            #[cfg(feature = "pqz")]
+            Op::PqzBalance => {
+                return Ok((
+                    Req::PqzBalance(c::PqzBalanceRequest {
+                        signer,
+                        chain,
+                        token: s(TOKEN)?,
+                        key_version: number(f, KEY_VERSION)?,
+                    }),
+                    read,
+                ))
+            }
+            #[cfg(feature = "zether")]
+            Op::ZetherShield => Req::ZetherShield(c::ZetherShield {
+                signer,
+                chain,
+                token: s(TOKEN)?,
+                batch: s(LANE)?,
+                to_ua: s(TO)?,
+                amount: s(AMOUNT)?,
+                envelope: envelope(f)?,
+            }),
+            #[cfg(feature = "zether")]
+            Op::ZetherTransfer => {
+                let (seed, account) = holder.clone()?;
+                Req::ZetherTransfer(c::ZetherTransfer {
+                    seed,
+                    account,
+                    chain,
+                    token: s(TOKEN)?,
+                    batch: s(LANE)?,
+                    to_ua: s(TO)?,
+                    amount: s(AMOUNT)?,
+                    valid_until_block: number(f, VALID_BLOCK)?,
+                    envelope: envelope(f)?,
+                    table_bits: None,
+                    bound_bits: None,
+                })
+            }
+            #[cfg(feature = "zether")]
+            Op::ZetherUnshield => {
+                let (seed, account) = holder.clone()?;
+                Req::ZetherUnshield(c::ZetherUnshield {
+                    seed,
+                    account,
+                    chain,
+                    token: s(TOKEN)?,
+                    batch: s(LANE)?,
+                    recipient: s(RECEIVER)?,
+                    amount: s(AMOUNT)?,
+                    valid_until_block: number(f, VALID_BLOCK)?,
+                    envelope: envelope(f)?,
+                    table_bits: None,
+                    bound_bits: None,
+                })
+            }
+            #[cfg(feature = "zether")]
+            Op::ZetherRollOver => Req::ZetherRollOver(c::ZetherRollOver {
+                signer,
+                chain,
+                token: s(TOKEN)?,
+                batch: s(LANE)?,
+                ua: s(UA_ROLLED)?,
+                n: s(ENTRIES)?,
+                envelope: envelope(f)?,
+            }),
+            #[cfg(feature = "pqz")]
+            Op::PqzShield => Req::PqzShield(c::PqzShield {
+                signer,
+                chain,
+                token: s(TOKEN)?,
+                batch: s(LANE)?,
+                to_ua: s(TO)?,
+                amount: s(AMOUNT)?,
+                envelope: envelope(f)?,
+            }),
+            #[cfg(feature = "pqz")]
+            Op::PqzTransfer => Req::PqzTransfer(c::PqzTransfer {
+                signer,
+                chain,
+                token: s(TOKEN)?,
+                batch: s(LANE)?,
+                key_version: number(f, KEY_VERSION)?,
+                to_ua: s(TO)?,
+                amount: s(AMOUNT)?,
+                valid_until_block: number(f, VALID_BLOCK)?,
+                envelope: envelope(f)?,
+            }),
+            #[cfg(feature = "pqz")]
+            Op::PqzUnshield => Req::PqzUnshield(c::PqzUnshield {
+                signer,
+                chain,
+                token: s(TOKEN)?,
+                batch: s(LANE)?,
+                key_version: number(f, KEY_VERSION)?,
+                recipient: s(RECEIVER)?,
+                amount: s(AMOUNT)?,
+                valid_until_block: number(f, VALID_BLOCK)?,
+                envelope: envelope(f)?,
+            }),
+            #[cfg(feature = "pqz")]
+            Op::PqzRollOver => Req::PqzRollOver(c::PqzAccountOp {
+                signer,
+                chain,
+                token: s(TOKEN)?,
+                batch: s(LANE)?,
+                ua: s(UA_ROLLED)?,
+                key_version: number(f, KEY_VERSION)?,
+                value: s(ENTRIES)?,
+                envelope: envelope(f)?,
+            }),
+            // a view's entry has no form
+            _ => return Err(EMPTY),
+        };
+        Ok((req, path(f, ctx)?))
+    })())
 }

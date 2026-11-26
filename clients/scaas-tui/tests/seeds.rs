@@ -691,7 +691,13 @@ async fn lock_forgets_view_models() {
         d.app.held.insert(
             s.clone(),
             Held {
-                decrypted: vec![("acct".into(), inert_label("12.5"))],
+                decrypted: vec![scaas_tui::vm::Decrypted {
+                    account: "acct".into(),
+                    family: "Zether",
+                    token: inert_label("tok"),
+                    amount: inert_label("12.5"),
+                    block: 1,
+                }],
                 ..Held::default()
             },
         );

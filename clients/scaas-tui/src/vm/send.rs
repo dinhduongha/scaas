@@ -86,6 +86,27 @@ pub enum Req {
     Register(Register),
     /// the EVM native send of a value (no calldata: CLI-TUI-08 (8))
     Native(w::NativeSend),
+    /// plan T8 (`super::confidential`): Zether's and PQZ's operations and balance reads (a read prepares nothing)
+    #[cfg(feature = "zether")]
+    ZetherShield(scaas_sdk::confidential::ZetherShield),
+    #[cfg(feature = "zether")]
+    ZetherTransfer(scaas_sdk::confidential::ZetherTransfer),
+    #[cfg(feature = "zether")]
+    ZetherUnshield(scaas_sdk::confidential::ZetherUnshield),
+    #[cfg(feature = "zether")]
+    ZetherRollOver(scaas_sdk::confidential::ZetherRollOver),
+    #[cfg(feature = "zether")]
+    ZetherBalance(scaas_sdk::confidential::ZetherBalanceRequest),
+    #[cfg(feature = "pqz")]
+    PqzShield(scaas_sdk::confidential::PqzShield),
+    #[cfg(feature = "pqz")]
+    PqzTransfer(scaas_sdk::confidential::PqzTransfer),
+    #[cfg(feature = "pqz")]
+    PqzUnshield(scaas_sdk::confidential::PqzUnshield),
+    #[cfg(feature = "pqz")]
+    PqzRollOver(scaas_sdk::confidential::PqzAccountOp),
+    #[cfg(feature = "pqz")]
+    PqzBalance(scaas_sdk::confidential::PqzBalanceRequest),
 }
 
 /// What a `SmartKeyAccount` entry takes beside its [`SmartOp`].
@@ -141,13 +162,44 @@ impl Req {
             },
             Req::Register(_) => "account prepare-register",
             Req::Native(_) => "wallet prepare-native-send",
+            #[cfg(feature = "zether")]
+            Req::ZetherShield(_) => "confidential prepare-zether-shield",
+            #[cfg(feature = "zether")]
+            Req::ZetherTransfer(_) => "confidential prepare-zether-transfer",
+            #[cfg(feature = "zether")]
+            Req::ZetherUnshield(_) => "confidential prepare-zether-unshield",
+            #[cfg(feature = "zether")]
+            Req::ZetherRollOver(_) => "confidential prepare-zether-roll-over",
+            #[cfg(feature = "zether")]
+            Req::ZetherBalance(_) => "confidential zether-balance",
+            #[cfg(feature = "pqz")]
+            Req::PqzShield(_) => "confidential prepare-pqz-shield",
+            #[cfg(feature = "pqz")]
+            Req::PqzTransfer(_) => "confidential prepare-pqz-transfer",
+            #[cfg(feature = "pqz")]
+            Req::PqzUnshield(_) => "confidential prepare-pqz-unshield",
+            #[cfg(feature = "pqz")]
+            Req::PqzRollOver(_) => "confidential prepare-pqz-roll-over",
+            #[cfg(feature = "pqz")]
+            Req::PqzBalance(_) => "confidential pqz-balance",
         }
     }
 
     /// A resend prepares the same request again for its new quote: an operation's only (a registry write's or a native
     /// send's row is not resent from here).
     pub fn resendable(&self) -> bool {
-        !matches!(self, Req::Register(_) | Req::Native(_))
+        !matches!(self, Req::Register(_) | Req::Native(_)) && !self.read()
+    }
+
+    /// A balance read (plan T8): no operation, nothing signed.
+    pub fn read(&self) -> bool {
+        match self {
+            #[cfg(feature = "zether")]
+            Req::ZetherBalance(_) => true,
+            #[cfg(feature = "pqz")]
+            Req::PqzBalance(_) => true,
+            _ => false,
+        }
     }
 }
 

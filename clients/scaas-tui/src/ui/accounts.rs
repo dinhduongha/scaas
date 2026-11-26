@@ -53,6 +53,9 @@ pub fn draw(f: &mut Frame, area: Rect, vm: &Accounts, seeds: &Seeds, look: Look)
         View::Receive { id } => {
             super::receive::draw(f, area, vm.row(seeds, id).as_ref(), seeds, look)
         }
+        // drawn by `super::confidential` (the App holds its decrypted balances)
+        #[cfg(any(feature = "zether", feature = "pqz"))]
+        View::Confidential { .. } => 0..0,
     }
 }
 

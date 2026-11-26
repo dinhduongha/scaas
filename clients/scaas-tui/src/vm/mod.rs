@@ -5,6 +5,8 @@ pub mod accounts;
 pub mod activity;
 pub mod backup;
 pub mod balances;
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub mod confidential;
 pub mod endpoints;
 pub mod ops;
 pub mod receive;
@@ -21,10 +23,27 @@ use scaas_sdk::account::AccountInfo;
 /// construction.
 #[derive(Debug, Clone, Default)]
 pub struct Held {
-    /// decrypted amounts by account (plan T8 fills it)
-    pub decrypted: Vec<(String, Inert)>,
+    /// decrypted amounts (plan T8): drawn for the holder only, never read by anything the TUI does (CLI-TUI-03)
+    pub decrypted: Vec<Decrypted>,
     /// the prepared value under review, its quote and the form it came from (plan T5)
     pub review: Option<Box<review::Review>>,
+}
+
+/// A decrypted balance (spec §5.6): the account row's id text, the family's name, the token as the read named it, the amount,
+/// the final block it was read at. Its `Debug` names the block only: the amount reaches no log line, error or `Debug` output.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Decrypted {
+    pub account: String,
+    pub family: &'static str,
+    pub token: Inert,
+    pub amount: Inert,
+    pub block: u64,
+}
+
+impl std::fmt::Debug for Decrypted {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Decrypted(block {})", self.block)
+    }
 }
 
 /// The screens (spec §5.2), in tab order.

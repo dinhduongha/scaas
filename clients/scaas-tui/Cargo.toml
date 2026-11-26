@@ -55,8 +55,8 @@ ratatui = { version = "=0.30.2", default-features = false, features = ["crosster
 crossterm = { version = "=0.29.0", default-features = false, features = ["bracketed-paste", "events"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "sync", "time"] }
 # RLIMIT_CORE, PR_SET_DUMPABLE, the stop at SIGTSTP, the DECRQM answer read off the terminal (poll), the idle clock
-# (CLOCK_BOOTTIME): the version crossterm takes
-rustix = { version = "1", features = ["process", "event", "time"] }
+# (CLOCK_BOOTTIME), `--log`'s O_NOFOLLOW: the version crossterm takes
+rustix = { version = "1", features = ["process", "event", "time", "fs"] }
 zeroize = "=1.8.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

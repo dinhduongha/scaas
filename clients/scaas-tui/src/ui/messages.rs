@@ -409,9 +409,26 @@ pub fn message(code: &str) -> Option<&'static str> {
     MESSAGES.iter().find(|(c, _)| *c == code).map(|(_, m)| *m)
 }
 
+/// The PQZ parameter set this build carries, by its name (the SDK's feature bits), or `none`.
+pub fn build_set() -> &'static str {
+    use scaas_sdk::bits::*;
+    let f = scaas_sdk::Sdk::features();
+    [
+        (PQZ_SET_N2048_KMAX1024, "n2048-kmax1024"),
+        (PQZ_SET_N2304_KMAX4096, "n2304-kmax4096"),
+        (PQZ_SET_N2560_KMAX16384, "n2560-kmax16384"),
+        (PQZ_SET_N2816_KMAX65536, "n2816-kmax65536"),
+    ]
+    .into_iter()
+    .find(|(b, _)| f & b != 0)
+    .map_or("none", |(_, n)| n)
+}
+
 /// `code` as drawn: `Code: message`, or the code alone when the table does not know it (an own note passes unchanged).
 pub fn said(code: &str) -> String {
     match message(code) {
+        // spec §5.6: the set this build carries, by name
+        Some(m) if code == "PqzSetMismatch" => format!("{code}: {m}: {}", build_set()),
         Some(m) => format!("{code}: {m}"),
         None => code.to_string(),
     }

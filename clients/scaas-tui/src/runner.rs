@@ -232,6 +232,8 @@ impl Runner {
         let op = self.sdk.op();
         let v = self.sdk.vault();
         let (acc, w) = (self.sdk.account(), self.sdk.wallet());
+        #[cfg(any(feature = "zether", feature = "pqz"))]
+        let conf = self.sdk.confidential();
         // a read's endpoint failures name endpoints of this chain's RPC list
         let chain = match &c {
             Cmd::AccountMarks { chain, .. }
@@ -395,6 +397,39 @@ impl Runner {
                                 seed,
                             };
                         }
+                        // plan T8: a balance read decrypts for the holder; its amount goes to the App only
+                        #[cfg(feature = "zether")]
+                        Req::ZetherBalance(r) => {
+                            let r = conf.zether_balance(r).await.map_err(&mut code);
+                            break 'm Msg::Decrypted {
+                                r: r.map(|b| (b.amount, b.block)),
+                                seed,
+                            };
+                        }
+                        #[cfg(feature = "pqz")]
+                        Req::PqzBalance(r) => {
+                            let r = conf.pqz_balance(r).await.map_err(&mut code);
+                            break 'm Msg::Decrypted {
+                                r: r.map(|b| (b.amount, b.block)),
+                                seed,
+                            };
+                        }
+                        #[cfg(feature = "zether")]
+                        Req::ZetherShield(r) => conf.prepare_zether_shield(r).await,
+                        #[cfg(feature = "zether")]
+                        Req::ZetherTransfer(r) => conf.prepare_zether_transfer(r).await,
+                        #[cfg(feature = "zether")]
+                        Req::ZetherUnshield(r) => conf.prepare_zether_unshield(r).await,
+                        #[cfg(feature = "zether")]
+                        Req::ZetherRollOver(r) => conf.prepare_zether_roll_over(r).await,
+                        #[cfg(feature = "pqz")]
+                        Req::PqzShield(r) => conf.prepare_pqz_shield(r).await,
+                        #[cfg(feature = "pqz")]
+                        Req::PqzTransfer(r) => conf.prepare_pqz_transfer(r).await,
+                        #[cfg(feature = "pqz")]
+                        Req::PqzUnshield(r) => conf.prepare_pqz_unshield(r).await,
+                        #[cfg(feature = "pqz")]
+                        Req::PqzRollOver(r) => conf.prepare_pqz_roll_over(r).await,
                         Req::Transfer(r) => w.prepare_transfer(r).await,
                         Req::Pay(r) => w.prepare_pay(r).await,
                         Req::Cancel(r) => w.prepare_cancel_nonce(r).await,

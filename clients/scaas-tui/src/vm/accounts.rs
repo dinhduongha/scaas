@@ -114,6 +114,12 @@ pub enum View {
     Balances(Box<Bal>),
     /// the receive view of row `id`
     Receive { id: String },
+    /// a confidential family's view of row `id` (plan T8): its decrypted balances (held per seed), its operations
+    #[cfg(any(feature = "zether", feature = "pqz"))]
+    Confidential {
+        family: super::confidential::Family,
+        id: String,
+    },
 }
 
 /// The search over the list: typed into while `active`; a query left by Enter keeps filtering until Esc.
@@ -293,17 +299,23 @@ impl Accounts {
     pub fn forget(&mut self, seed: &str) {
         let on = match &self.view {
             View::Balances(b) => b.seed == seed,
-            View::Receive { id } => self
-                .by_seed
-                .get(seed)
-                .and_then(|r| r.as_ref().ok())
-                .is_some_and(|l| l.iter().any(|i| &i.id == id)),
+            View::Receive { id } => self.has(seed, id),
+            #[cfg(any(feature = "zether", feature = "pqz"))]
+            View::Confidential { id, .. } => self.has(seed, id),
             View::List => false,
         };
         if on {
             self.view = View::List;
         }
         self.delegated.remove(seed);
+    }
+
+    /// Whether `seed`'s rows as last read hold the row `id`.
+    fn has(&self, seed: &str, id: &str) -> bool {
+        self.by_seed
+            .get(seed)
+            .and_then(|r| r.as_ref().ok())
+            .is_some_and(|l| l.iter().any(|i| i.id == id))
     }
 
     /// A character typed into the search (refused past [`QUERY_MAX`]).
@@ -322,6 +334,11 @@ impl Accounts {
         let mut v = vec![];
         match &self.view {
             View::Receive { .. } => return vec![Action::Back],
+            // plan T8: Enter reads a balance (a form), `o` its family's operations
+            #[cfg(any(feature = "zether", feature = "pqz"))]
+            View::Confidential { .. } => {
+                return vec![Action::Open, Action::Operations, Action::Back]
+            }
             View::Balances(_) => {
                 v.extend([
                     Action::Up,

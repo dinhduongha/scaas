@@ -288,6 +288,12 @@ pub enum Msg {
         op: String,
         r: R<()>,
     },
+    /// a confidential balance read (plan T8): the decrypted amount and the final block it was read at, for the holder's form
+    /// only; nothing the App does depends on it (CLI-TUI-03)
+    Decrypted {
+        seed: String,
+        r: R<(String, u64)>,
+    },
     /// what an SDK error said beyond its code, sent by the Runner just before the result it belongs to (spec §7, §11): a
     /// node's own refusal (`code`, `detail`), and the endpoints of `chain`'s RPC list a read named as failed
     Seen {
@@ -323,6 +329,7 @@ impl Msg {
             Msg::OpRead { r, .. } => e(r),
             Msg::History { r, .. } => e(r),
             Msg::Resent { r, .. } => e(r),
+            Msg::Decrypted { r, .. } => e(r),
             Msg::Locked | Msg::WordInList(..) | Msg::Seen { .. } => None,
         }
     }
@@ -354,6 +361,7 @@ impl Msg {
             Msg::History { .. } => "History",
             Msg::Resent { .. } => "Resent",
             Msg::Seen { .. } => "Seen",
+            Msg::Decrypted { .. } => "Decrypted",
         }
     }
 }
@@ -361,6 +369,8 @@ impl Msg {
 impl std::fmt::Debug for Msg {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self.code() {
+            // the amount never reaches a log line or `Debug` output (spec §8, §13)
+            None if matches!(self, Msg::Decrypted { .. }) => f.write_str("Decrypted(Ok)"),
             Some(c) => write!(f, "{}(Err({c}))", self.name()),
             None => f.write_str(self.name()),
         }
@@ -591,6 +601,8 @@ impl App {
                     View::List => self.accounts.selected.clone()?,
                     View::Receive { id } => id.clone(),
                     View::Balances(_) => return None,
+                    #[cfg(any(feature = "zether", feature = "pqz"))]
+                    View::Confidential { .. } => return None,
                 };
                 Some(Public::account(&self.accounts.row(&self.seeds, &id)?.info))
             }
@@ -637,6 +649,8 @@ impl App {
             return v;
         }
         match &self.dialog {
+            // plan T8: a proof the SDK makes cannot be cancelled; the form takes no key until it is made (spec §5.6)
+            Some(Dialog::Form(f)) if f.busy && proving(f) => vec![],
             Some(Dialog::Form(f)) => {
                 let mut v = vec![Action::Back];
                 if f.fields.len() > 1 {
@@ -1026,6 +1040,10 @@ impl App {
 
     /// The accounts screen's own actions (`None`: a shell action).
     fn act_accounts(&mut self, a: Action) -> Option<Vec<Cmd>> {
+        #[cfg(any(feature = "zether", feature = "pqz"))]
+        if let View::Confidential { family, id } = &self.accounts.view {
+            return self.act_confidential(*family, id.clone(), a);
+        }
         let page = self.last.as_ref().map_or(1, |(d, _)| d.lines.len().max(1)) as isize;
         let (acc, seeds) = (&mut self.accounts, &self.seeds);
         let by = match a {
@@ -1113,6 +1131,48 @@ impl App {
         })
     }
 
+    /// A confidential family's view (plan T8): Enter opens the balance read's form, `o` the family's operations, Esc the list.
+    #[cfg(any(feature = "zether", feature = "pqz"))]
+    fn act_confidential(
+        &mut self,
+        family: crate::vm::confidential::Family,
+        id: String,
+        a: Action,
+    ) -> Option<Vec<Cmd>> {
+        let all: Vec<AccountInfo> = self
+            .accounts
+            .all(&self.seeds)
+            .into_iter()
+            .map(|r| r.info)
+            .collect();
+        let row = all.iter().find(|i| i.id == id)?;
+        let chain = self.accounts.chain.clone()?;
+        match a {
+            Action::Open => {
+                self.dialog = ops::form(family.balance(), row, &chain, &all).map(Dialog::Form);
+            }
+            Action::Operations => {
+                let ops: Vec<ops::Op> = family
+                    .ops()
+                    .into_iter()
+                    .filter(|o| o.offered_for(row))
+                    .collect();
+                if !ops.is_empty() {
+                    self.dialog = Some(Dialog::Ops {
+                        seed: row.seed.clone(),
+                        account: row.id.clone(),
+                        chain,
+                        ops,
+                        sel: 0,
+                    });
+                }
+            }
+            Action::Back => self.accounts.view = View::List,
+            _ => return None,
+        }
+        Some(vec![])
+    }
+
     /// The operations list (plan T7): a move, its form opened, or closed.
     fn act_ops(&mut self, a: Action) -> Vec<Cmd> {
         let Some(Dialog::Ops {
@@ -1130,6 +1190,20 @@ impl App {
             Action::Down => *sel = (*sel + 1).min(ops.len().saturating_sub(1)),
             Action::Open => {
                 let (op, account, chain) = (ops.get(*sel).copied(), account.clone(), chain.clone());
+                // plan T8: a confidential family's entry opens its view of the row
+                #[cfg(any(feature = "zether", feature = "pqz"))]
+                if let Some(family) = crate::vm::confidential::Family::ALL
+                    .iter()
+                    .copied()
+                    .find(|f| Some(f.entry()) == op)
+                {
+                    self.dialog = None;
+                    self.accounts.view = View::Confidential {
+                        family,
+                        id: account,
+                    };
+                    return vec![];
+                }
                 let all: Vec<AccountInfo> = self
                     .accounts
                     .all(&self.seeds)
@@ -1718,6 +1792,22 @@ impl App {
                     Err(code) => self.refused(code),
                 }
             }
+            // plan T8: a decrypted balance is stored for its form's row and drawn; nothing is sent, read or timed from it
+            Msg::Decrypted { seed, r } if operation && on.as_ref() == Some(&seed) => match r {
+                Ok((amount, block)) => {
+                    if let Some(Dialog::Form(f)) = &self.dialog {
+                        if let Some(d) = decrypted(f, &amount, block) {
+                            let held = &mut self.held.entry(seed).or_default().decrypted;
+                            held.retain(|x| {
+                                (x.family, &x.account, &x.token) != (d.family, &d.account, &d.token)
+                            });
+                            held.push(d);
+                        }
+                    }
+                    self.close()
+                }
+                Err(code) => self.refused(code),
+            },
             Msg::Writes { seed, r } if operation => {
                 if on.as_ref() != Some(&seed) {
                     return vec![];
@@ -2061,6 +2151,8 @@ impl App {
                 View::Balances(b) => b.top = d.lines.start,
                 View::List => self.accounts.top = d.lines.start,
                 View::Receive { .. } => {}
+                #[cfg(any(feature = "zether", feature = "pqz"))]
+                View::Confidential { .. } => {}
             }
         }
         if !d.too_small && d.screen == Screen::Activity && self.dialog.is_none() {
@@ -2167,6 +2259,18 @@ impl App {
                 ui::backup::dialog(f, inner, dialog, &self.seeds, warn, self.look)
             }
             (Screen::Seeds, None) => ui::seeds::list(f, inner, &self.seeds, self.look),
+            #[cfg(any(feature = "zether", feature = "pqz"))]
+            (Screen::Accounts, _) if matches!(self.accounts.view, View::Confidential { .. }) => {
+                let View::Confidential { family, id } = &self.accounts.view else {
+                    return d;
+                };
+                let row = self.accounts.row(&self.seeds, id);
+                let held = row
+                    .as_ref()
+                    .and_then(|r| self.held.get(&r.info.seed))
+                    .map_or(&[][..], |h| h.decrypted.as_slice());
+                ui::confidential::draw(f, inner, *family, row.as_ref(), held, self.look)
+            }
             (Screen::Accounts, _) => {
                 ui::accounts::draw(f, inner, &self.accounts, &self.seeds, self.look)
             }
@@ -2330,4 +2434,36 @@ fn prepare(seed: String, req: Req) -> Cmd {
             req: Box::new(req),
         },
     }
+}
+
+/// Whether the form waits for a proof (plan T8: a confidential transfer's or unshield's prepare).
+fn proving(f: &Form) -> bool {
+    #[cfg(any(feature = "zether", feature = "pqz"))]
+    if let Kind::Op(op) = f.kind {
+        return crate::vm::confidential::proved(op);
+    }
+    let _ = f;
+    false
+}
+
+/// The decrypted balance a balance form's read gave (plan T8); `None`: not such a form.
+fn decrypted(f: &Form, amount: &str, block: u64) -> Option<crate::vm::Decrypted> {
+    #[cfg(any(feature = "zether", feature = "pqz"))]
+    if let Kind::Op(op) = f.kind {
+        let family = crate::vm::confidential::Family::of(op).filter(|x| x.balance() == op)?;
+        let token = f
+            .fields
+            .iter()
+            .find(|x| x.name == send::TOKEN)?
+            .text_value();
+        return Some(crate::vm::Decrypted {
+            account: f.op.as_ref()?.account.clone(),
+            family: family.name(),
+            token: crate::ui::text::inert_name(token),
+            amount: crate::ui::text::inert_value(amount),
+            block,
+        });
+    }
+    let _ = (f, amount, block);
+    None
 }

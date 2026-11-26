@@ -376,10 +376,23 @@ fn review_complete_both_ways() {
     for r in OFFERED.iter().skip(3) {
         assert!(t7.contains(r), "{r:?} listed, no form offers it");
     }
+    // plan T8: the confidential families' shield, transfer, unshield and roll over, each an SDK row
+    #[cfg(any(feature = "zether", feature = "pqz"))]
+    let t8 = scaas_tui::vm::confidential::offered_rows();
+    #[cfg(not(any(feature = "zether", feature = "pqz")))]
+    let t8: Vec<(&str, &str)> = vec![];
+    for (name, entry) in &t8 {
+        assert!(
+            rows.iter().any(|r| r.name == *name && r.entry == *entry),
+            "{name} {entry} is not an SDK entry"
+        );
+    }
     let later = |r: &scaas_ua::wallet::entries::EntryRow| -> Option<&'static str> {
         let k = |x: &str| r.kinds.contains(&x);
         Some(match r.name {
             "UAWrapOrder" | "CancelUAOrder" | "CancelUAWrapOrder" | "UAInvalidateNonces" => "T9",
+            // the confidential rows T8 does not offer (wrap-shield, multi and compact transfers, unwrap legs, the owner's
+            // statements, the prepare): decisions §42, controller call of plan T8
             _ if k("zether") || k("pqz") => "T8",
             _ if k("dex") => "T9",
             _ if k("gov_router") => "T10",
@@ -388,7 +401,10 @@ fn review_complete_both_ways() {
     };
     // every SDK row is offered or named by its task
     for r in &rows {
-        let offered = OFFERED.iter().any(|(n, e)| *n == r.name && *e == r.entry);
+        let offered = OFFERED
+            .iter()
+            .chain(&t8)
+            .any(|(n, e)| *n == r.name && *e == r.entry);
         assert!(
             offered || later(r).is_some(),
             "{} {} {:?}: neither offered nor named",
@@ -1676,7 +1692,11 @@ fn leaves(v: &serde_json::Value, key: &str, out: &mut Vec<(String, serde_json::V
     match v {
         serde_json::Value::Object(m) => {
             for (k, x) in m {
-                if !matches!(k.as_str(), "signer" | "key" | "payer" | "chain") {
+                // a Zether request names its key by the signer's seed and account (plan T8)
+                if !matches!(
+                    k.as_str(),
+                    "signer" | "key" | "payer" | "chain" | "seed" | "account"
+                ) {
                     leaves(x, k, out);
                 }
             }
@@ -1708,9 +1728,8 @@ fn complete(op: Op) {
     let mut typed = vec![];
     for (i, name) in n.iter().enumerate() {
         let v = match *name {
-            "valid until" | "fee mode" | "pay until" | "fee until" | "tax mode" => {
-                (100 + i).to_string()
-            }
+            "valid until" | "fee mode" | "pay until" | "fee until" | "tax mode" | "until block"
+            | "key version" => (100 + i).to_string(),
             "save" | "allowed" | "pqz key" | "kem" => "yes".into(),
             "key address" => format!("0x{:040x}", 0xabc000 + i),
             "payer" => PAYER.into(),
@@ -1750,7 +1769,11 @@ fn complete(op: Op) {
                 typed.iter().any(|(_, v)| *v == x.to_string()) || k == "kind"
             }
             serde_json::Value::Bool(b) => *b,
-            serde_json::Value::Null => matches!(k.as_str(), "salt" | "data" | "tx_type"),
+            // the BSGS table and bound: the facade's defaults (plan T8)
+            serde_json::Value::Null => matches!(
+                k.as_str(),
+                "salt" | "data" | "tx_type" | "table_bits" | "bound_bits"
+            ),
             _ => false,
         };
         assert!(ok, "{op:?}: {k} = {l} is no typed value: {text}");
@@ -1791,6 +1814,22 @@ complete_tests! {
     review_complete_smart_cancel_nonce: SmartCancelNonce,
     review_complete_smart_execute: SmartExecute,
     review_complete_initiate_recovery: InitiateRecovery,
+}
+
+#[cfg(feature = "zether")]
+complete_tests! {
+    review_complete_zether_shield: ZetherShield,
+    review_complete_zether_transfer: ZetherTransfer,
+    review_complete_zether_unshield: ZetherUnshield,
+    review_complete_zether_roll_over: ZetherRollOver,
+}
+
+#[cfg(feature = "pqz")]
+complete_tests! {
+    review_complete_pqz_shield: PqzShield,
+    review_complete_pqz_transfer: PqzTransfer,
+    review_complete_pqz_unshield: PqzUnshield,
+    review_complete_pqz_roll_over: PqzRollOver,
 }
 
 /// The accounts list's `o`: the operations a row offers, by its kind of key (a registration for a UA row, a native send for

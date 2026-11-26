@@ -14,6 +14,7 @@ pub mod app;
 pub mod config;
 pub mod idle;
 pub mod input;
+pub mod log;
 pub mod profiles;
 pub mod runner;
 pub mod term;
@@ -215,17 +216,24 @@ mod hooks {
 struct Args {
     #[cfg_attr(not(feature = "dev-profiles"), allow(dead_code))]
     profiles: Option<PathBuf>,
+    /// `--log <file>` (spec §8)
+    log: Option<PathBuf>,
 }
 
-// without `dev-profiles` the loop refuses the first argument: it never loops
-#[cfg_attr(
-    not(feature = "dev-profiles"),
-    allow(clippy::never_loop, clippy::while_let_on_iterator, unused_mut)
-)]
 fn parse_args(args: impl IntoIterator<Item = OsString>) -> Result<Args, Refused> {
-    let mut out = Args { profiles: None };
+    let mut out = Args {
+        profiles: None,
+        log: None,
+    };
     let mut it = args.into_iter();
     while let Some(a) = it.next() {
+        if a == "--log" {
+            let f = it
+                .next()
+                .ok_or_else(|| Refused::new("ArgumentMissing", "--log <file>"))?;
+            out.log = Some(PathBuf::from(f));
+            continue;
+        }
         #[cfg(feature = "dev-profiles")]
         if a == "--profiles" {
             let f = it
@@ -285,6 +293,10 @@ fn start() -> Result<ExitCode, Refused> {
     term::harden()?;
     check_features(Sdk::features() | hooks::extra_bits())?;
     let args = parse_args(std::env::args_os().skip(1))?;
+    let log = match &args.log {
+        Some(f) => Some(log::Log::open(f).map_err(|_| Refused::new("FileUnusable", "--log"))?),
+        None => None,
+    };
     let cfg_dir = config::dir("XDG_CONFIG_HOME", ".config");
     let tui = match cfg_dir.as_ref().map(|d| d.join("tui.toml")) {
         Some(f) => match config::read_bounded(&f, "tui.toml")? {
@@ -354,6 +366,7 @@ fn start() -> Result<ExitCode, Refused> {
             gas_tables: vec![],
         },
         app,
+        log,
     ))
 }
 
@@ -425,7 +438,11 @@ async fn leave(runner: &Runner, exit: Exit) -> ExitCode {
     }
 }
 
-async fn session(cfg: SdkConfig, mut app: App) -> Result<ExitCode, Refused> {
+async fn session(
+    cfg: SdkConfig,
+    mut app: App,
+    mut log: Option<log::Log>,
+) -> Result<ExitCode, Refused> {
     use tokio::signal::unix::{signal, SignalKind};
     use tokio::sync::mpsc::unbounded_channel;
     let sig = |k: SignalKind| signal(k).map_err(|_| Refused::new("SignalSetup", "signals"));
@@ -467,6 +484,9 @@ async fn session(cfg: SdkConfig, mut app: App) -> Result<ExitCode, Refused> {
     let mut taken = false;
     loop {
         for c in std::mem::take(&mut cmds) {
+            if let Some(l) = &mut log {
+                l.cmd(&c);
+            }
             match c {
                 Cmd::Exit(e) => {
                     // ratatui's terminal shows the cursor when dropped: before the restore, never after it
@@ -522,7 +542,12 @@ async fn session(cfg: SdkConfig, mut app: App) -> Result<ExitCode, Refused> {
                 c.extend(app.tick(idle::now()));
                 c
             }
-            Some(m) = msg_rx.recv() => app.msg(m),
+            Some(m) = msg_rx.recv() => {
+                if let Some(l) = &mut log {
+                    l.msg(&m);
+                }
+                app.msg(m)
+            }
             Some(e) = ev_rx.recv() => app.event(&e),
             _ = tick.tick() => app.tick(idle::now()),
             // CLI-TUI-09: hang-up and SIGTERM wait, bounded, for the signed rows to reach `sent`, then lock and exit

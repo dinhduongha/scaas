@@ -1,0 +1,37 @@
+scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
+┌ Accounts ────────────────────────────────────────────────────────────────────┐
+│PQZ (confidential)                                                            │
+│                                                                              │
+│  a1                                                                          │
+│  id 0x0123456789abcdeffedcba98765432100011223344556677deadbeefcafe1234       │
+│                                                                              │
+│Amounts are decrypted for you only and forgotten when the seed locks.         │
+│Nothing is done from them: no rollover, no read again by itself.              │
+│                                                                              │
+│  token  0x1111111111111111111111111111111111111111                           │
+│  amount 1250000                                                              │
+│  at final block 77                                                           │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+[keys]  Enter open  o operations  Esc back  ^P palette  Tab/→ next screen
+S-Tab/← previous screen  ? help  L lock all  q quit
+-- styles
+ 0   0..10  Reset Reset BOLD
+ 0  17..27  Cyan Reset BOLD
+ 2   1..19  Reset Reset BOLD
+22   8..13  Cyan Reset NONE
+22  20..21  Cyan Reset NONE
+22  34..37  Cyan Reset NONE
+22  44..46  Cyan Reset NONE
+22  56..61  Cyan Reset NONE
+23   0..7   Cyan Reset NONE
+23  25..26  Cyan Reset NONE
+23  33..34  Cyan Reset NONE
+23  45..46  Cyan Reset NONE
