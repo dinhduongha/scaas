@@ -255,9 +255,12 @@ pub fn run() -> ExitCode {
         Ok(c) => c,
         Err(r) => {
             term::restore();
-            // the code with the TUI's line for it, then where (spec §10: a refused file stops the start with a named message)
-            let said = ui::messages::said(r.code);
-            print_outside(&inert_value(&format!("scaas-tui: {said} ({})", r.what)));
+            // the code, where, and the TUI's line for the code (spec §10: a refused file stops the start with a named message)
+            let line = ui::messages::message(r.code).map_or(String::new(), |m| format!(" ({m})"));
+            print_outside(&inert_value(&format!(
+                "scaas-tui: {}: {}{line}",
+                r.code, r.what
+            )));
             ExitCode::FAILURE
         }
     }

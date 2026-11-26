@@ -47,12 +47,17 @@ fn code<T: std::fmt::Debug>(r: Result<T, scaas_tui::Refused>) -> &'static str {
 }
 
 fn labels(l: &[scaas_sdk::EndpointConfig]) -> Vec<&str> {
-    l.iter().map(|e| e.label.as_deref().unwrap_or("-")).collect()
+    l.iter()
+        .map(|e| e.label.as_deref().unwrap_or("-"))
+        .collect()
 }
 
 /// A frame row's text, inside the border, ends with ` <label>`.
 fn ends(row: &str, label: &str) -> bool {
-    row.trim_end().trim_end_matches('│').trim_end().ends_with(&format!(" {label}"))
+    row.trim_end()
+        .trim_end_matches('│')
+        .trim_end()
+        .ends_with(&format!(" {label}"))
 }
 
 fn key(c: KeyCode) -> Event {
@@ -108,10 +113,16 @@ fn overlay_adds_named_only() {
     assert_eq!(p[0].rpc_policy, Policy::StrictMajority);
     let mut p = profiles("failover");
     assert_eq!(
-        code(apply_overlay("[profiles.local]\nrpc = []\ngateways = []\n", &mut p)),
+        code(apply_overlay(
+            "[profiles.local]\nrpc = []\ngateways = []\n",
+            &mut p
+        )),
         "Ok"
     );
-    assert_eq!((labels(&p[0].rpc), labels(&p[0].gateways)), (vec!["a", "b"], vec!["gw0"]));
+    assert_eq!(
+        (labels(&p[0].rpc), labels(&p[0].gateways)),
+        (vec!["a", "b"], vec!["gw0"])
+    );
     // refused: what an overlay may not hold
     for bad in [
         "[profiles.local]\nchain_uid = \"0x02\"\n",
@@ -135,7 +146,10 @@ fn overlay_adds_named_only() {
     );
     let mut sm = profiles("strict_majority");
     assert_eq!(
-        code(apply_overlay("[profiles.local]\nrpc_policy = \"strict_majority\"\n", &mut sm)),
+        code(apply_overlay(
+            "[profiles.local]\nrpc_policy = \"strict_majority\"\n",
+            &mut sm
+        )),
         "Ok"
     );
     assert_eq!(sm[0].rpc_policy, Policy::StrictMajority);
@@ -168,7 +182,11 @@ fn overlay_appends_unless_first() {
         ]
     );
     for a in &added {
-        let list = if a.list == List::Rpc { &p[0].rpc } else { &p[0].gateways };
+        let list = if a.list == List::Rpc {
+            &p[0].rpc
+        } else {
+            &p[0].gateways
+        };
         assert_eq!(list[a.index].label.as_deref(), Some(a.label.as_str()));
     }
     // on screen: r2 decides the RPC list, gw0 still the gateway list; the lists drawn apart
@@ -180,19 +198,29 @@ fn overlay_appends_unless_first() {
             .unwrap_or_else(|| panic!("{label} not drawn:\n{t}"))
             .to_string()
     };
-    assert!(line("r2").contains("#0") && line("r2").contains("decides"), "{t}");
+    assert!(
+        line("r2").contains("#0") && line("r2").contains("decides"),
+        "{t}"
+    );
     assert!(line("gw0").contains("decides"), "{t}");
     for l in ["a", "b", "r1", "r3", "g1"] {
         assert!(!line(l).contains("decides"), "{l}: {t}");
     }
     let gw = t.find("gateways:").unwrap();
-    assert!(t.find(" r3").unwrap() < gw && t.find(" g1").unwrap() > gw, "{t}");
+    assert!(
+        t.find(" r3").unwrap() < gw && t.find(" g1").unwrap() > gw,
+        "{t}"
+    );
     // the control: without `first` the profile's own first endpoint decides
     let mut q = profiles("failover");
     let added = apply_overlay(&o.replace("first = true\n", ""), &mut q).unwrap();
     assert_eq!(labels(&q[0].rpc), ["a", "b", "r1", "r2", "r3"]);
     let t = text(&mut screen(&q, &added), 120, 40);
-    assert!(t.lines().any(|l| l.contains("#0") && l.contains("decides") && ends(l, "a")), "{t}");
+    assert!(
+        t.lines()
+            .any(|l| l.contains("#0") && l.contains("decides") && ends(l, "a")),
+        "{t}"
+    );
 }
 
 /// The fan-out to gateways is the profile's: no overlay field sets it, and the quote names the profile's gateways, the
@@ -240,12 +268,24 @@ fn no_full_url_drawn() {
     }
     let debug = format!("{a:?} {:?} {added:?}", a.endpoints);
     for secret in [
-        "alice", "hunter2", "8545", "key-abc123", "token", "sekret42", "b\u{fc}cher", "k3yinsub", "api=", "/v1",
+        "alice",
+        "hunter2",
+        "8545",
+        "key-abc123",
+        "token",
+        "sekret42",
+        "b\u{fc}cher",
+        "k3yinsub",
+        "api=",
+        "/v1",
     ] {
         assert!(!all.contains(secret), "{secret} drawn:\n{all}");
         assert!(!debug.contains(secret), "{secret} in a Debug: {debug}");
     }
-    assert!(all.contains("host not shown: shown by its label only"), "{all}");
+    assert!(
+        all.contains("host not shown: shown by its label only"),
+        "{all}"
+    );
     // the control: the scan sees a URL part where one is drawn
     let planted = all.clone() + "hunter2";
     assert!(planted.contains("hunter2"));
@@ -256,15 +296,26 @@ fn no_full_url_drawn() {
 #[test]
 fn strict_majority_tolerance_stated() {
     let two = tolerance(Policy::StrictMajority, 2);
-    assert!(two.contains("detects one liar") && two.contains("tolerates no failure") && two.contains("n >= 3"), "{two}");
+    assert!(
+        two.contains("detects one liar")
+            && two.contains("tolerates no failure")
+            && two.contains("n >= 3"),
+        "{two}"
+    );
     let three = tolerance(Policy::StrictMajority, 3);
-    assert!(three.contains("on 2 equal answers") && three.contains("tolerates 1 endpoint(s)"), "{three}");
+    assert!(
+        three.contains("on 2 equal answers") && three.contains("tolerates 1 endpoint(s)"),
+        "{three}"
+    );
     assert!(tolerance(Policy::StrictMajority, 4).contains("an even n adds nothing"));
     assert!(tolerance(Policy::Failover, 2).starts_with("failover"));
     let mut errs = vec![];
     let mut p2 = profiles("strict_majority");
     let t = text(&mut screen(&p2, &[]), 80, 24);
-    assert!(t.contains("strict_majority, n = 2") && !t.contains("tolerates 1"), "{t}");
+    assert!(
+        t.contains("strict_majority, n = 2") && !t.contains("tolerates 1"),
+        "{t}"
+    );
     if let Err(e) = golden::check("endpoints-strict-n2-80x24", &t) {
         errs.push(e);
     }
@@ -291,7 +342,11 @@ fn strict_majority_tolerance_stated() {
 fn endpoint_dropped_shown() {
     let mut a = screen(&profiles("failover"), &[]);
     let before = text(&mut a, 120, 40);
-    assert_eq!(before.matches("health: no failure seen").count(), 2, "{before}");
+    assert_eq!(
+        before.matches("health: no failure seen").count(),
+        2,
+        "{before}"
+    );
     for (chain, i) in [("other", 1), ("local", 7)] {
         a.msg(Msg::Seen {
             chain: Some(chain.into()),
@@ -310,8 +365,14 @@ fn endpoint_dropped_shown() {
     );
     let t = text(&mut a, 120, 40);
     let lines: Vec<&str> = t.lines().collect();
-    let row = lines.iter().position(|l| l.contains("#1") && ends(l, "b")).unwrap();
-    assert!(lines[row + 2].contains("health: last failure: another chain: dropped"), "{t}");
+    let row = lines
+        .iter()
+        .position(|l| l.contains("#1") && ends(l, "b"))
+        .unwrap();
+    assert!(
+        lines[row + 2].contains("health: last failure: another chain: dropped"),
+        "{t}"
+    );
     assert_eq!(t.matches("health: no failure seen").count(), 1, "{t}");
     assert_eq!(a.screen, Screen::Endpoints);
 }
@@ -430,7 +491,10 @@ fn secret_never_copied() {
     let mut on = accounts(true);
     assert!(text(&mut on, 80, 24).contains("y copy"));
     let cmds = press(&mut on, KeyCode::Char('y'));
-    assert!(matches!(&cmds[..], [Cmd::Copy(p)] if p.text() == UA), "{cmds:?}");
+    assert!(
+        matches!(&cmds[..], [Cmd::Copy(p)] if p.text() == UA),
+        "{cmds:?}"
+    );
     // off: nothing, and not in the footer
     let mut off = accounts(false);
     assert!(!text(&mut off, 80, 24).contains("y copy"));
@@ -441,16 +505,18 @@ fn secret_never_copied() {
     press(&mut f, KeyCode::Enter);
     assert!(f.dialog.is_some());
     for c in "my passphrase y".chars() {
-        assert!(!press(&mut f, KeyCode::Char(c)).iter().any(|c| matches!(c, Cmd::Copy(_))));
+        assert!(!press(&mut f, KeyCode::Char(c))
+            .iter()
+            .any(|c| matches!(c, Cmd::Copy(_))));
     }
     // the reveal: nothing copied
     let mut r = accounts(true);
     r.dialog = Some(scaas_tui::vm::seeds::Dialog::Reveal {
         seed: "s1".into(),
-        words: scaas_tui::input::secret::Sec(std::sync::Arc::new(scaas_sdk::SecretBytes::from_zeroizing(
-            zeroize::Zeroizing::new(b"abandon".to_vec()),
-        )
-        .unwrap())),
+        words: scaas_tui::input::secret::Sec(std::sync::Arc::new(
+            scaas_sdk::SecretBytes::from_zeroizing(zeroize::Zeroizing::new(b"abandon".to_vec()))
+                .unwrap(),
+        )),
     });
     assert_eq!(press(&mut r, KeyCode::Char('y')), vec![]);
     // the one builder of a copied value from an account row is its id
