@@ -6,7 +6,7 @@ reveal without the typed word | killed | df50a6e41 | ../../scripts/capped cargo 
 purge at exit when the alternate screen worked | killed | df50a6e41 | ../../scripts/capped cargo test --locked --offline -j1 --features test-hooks --test pty purge_only_when_unconfirmed | panicked at tests/pty.rs:349:5:
 let the idle deadline reset on an SDK event | killed | 0aefda267 | ../../scripts/capped cargo test --locked --offline -j1 --test seeds idle_locks | panicked at tests/seeds.rs:637:5:
 count ticks instead of the clock | killed | 0aefda267 | ../../scripts/capped cargo test --locked --offline -j1 --test seeds idle_after_clock_jump | panicked at tests/seeds.rs:668:5:
-skip the hang-up lock | killed | 0aefda267 | ../../scripts/capped cargo test --locked --offline -j1 --features test-hooks --test pty hangup_locks | panicked at tests/pty.rs:425:42:
+skip the hang-up lock | killed | 1bffb4a09 | ../../scripts/capped cargo test --locked --offline -j1 --features test-hooks --test pty hangup_locks | panicked at tests/pty.rs:425:42:
 skip the suspend lock | killed | 0aefda267 | ../../scripts/capped cargo test --locked --offline -j1 --features test-hooks --test pty suspend_locks | panicked at tests/pty.rs:441:5:
 keep the decrypted balance after lock | killed | 0aefda267 | ../../scripts/capped cargo test --locked --offline -j1 --test seeds lock_forgets_view_models | panicked at tests/seeds.rs:708:5:
 let the buffer grow | killed | 0aefda267 | ../../scripts/capped cargo test --locked --offline -j1 --test seeds buffer_fixed_capacity | panicked at tests/seeds.rs:284:9:
