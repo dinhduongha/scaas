@@ -1,0 +1,7 @@
+# t8 mutants (name | outcome | commit | test | first failure line)
+refresh on a balance change (a read again when the decrypted value moved) | killed | 55959a69c | ../../scripts/capped cargo test --locked --offline -j2 --test confidential no_action_from_a_decrypted_value | panicked at tests/confidential.rs:569:9:
+log the decrypted amount (the result's Debug prints it) | killed | 55959a69c | ../../scripts/capped cargo test --locked --offline -j2 --test confidential decrypted_balance_not_logged | panicked at tests/confidential.rs:610:5:
+keep the decrypted balance after lock | killed | 55959a69c | ../../scripts/capped cargo test --locked --offline -j2 --test confidential decrypted_forgotten_at_lock | panicked at tests/confidential.rs:648:9:
+draw the review without request rows | killed | 55959a69c | ../../scripts/capped cargo test --locked --offline -j2 --test confidential request_fields_shown | panicked at tests/confidential.rs:395:17:
+remove the filter from this screen (the token by the label builder) | killed | 55959a69c | ../../scripts/capped cargo test --locked --offline -j2 --test confidential confidential_view_inert | panicked at tests/confidential.rs:685:9:
+5 mutants, 5 killed, 0 survived, 0 not loaded, 0 other failure
