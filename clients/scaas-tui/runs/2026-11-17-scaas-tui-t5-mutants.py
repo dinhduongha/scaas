@@ -130,7 +130,7 @@ MUTANTS += [
        "        out.extend(self.quit_check(Some(now)));\n        out\n")],
      A + "nothing_without_a_key"),
     ("cancel without review (submitted on its quote)",
-     [(APP, "                    Ok(q) => {\n                        rv.quote = Some(q);\n",
+     [(APP, "                    Ok(q) => {\n                        // CLI-TUI-13: a self-relay's payer is shown with its balance, read now\n",
        "                    Ok(q) if rv.form.as_ref().is_some_and(|f| f.kind == Kind::Cancel) => {\n"
        "                        rv.busy = true;\n"
        "                        return vec![Cmd::OpSubmit {\n"
@@ -138,7 +138,7 @@ MUTANTS += [
        "                            quote: Box::new(q),\n"
        "                        }];\n"
        "                    }\n"
-       "                    Ok(q) => {\n                        rv.quote = Some(q);\n")],
+       "                    Ok(q) => {\n                        // CLI-TUI-13: a self-relay's payer is shown with its balance, read now\n")],
      A + "cancel_is_reviewed"),
 ]
 
