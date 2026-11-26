@@ -6,7 +6,8 @@
 # Each step writes clients/scaas-tui/runs/2026-11-17-scaas-tui-<step>.log (git-ignored; first line `# <step> at commit <sha>`,
 # last `rc=<n>`) and, on a clean tree only, one row `step | commit | rc | counts` of 2026-11-17-scaas-tui-summary.txt. A step
 # done (rc=0) at the same commit on a clean tree is skipped unless --force. Heavy steps run through scripts/capped, in the
-# foreground; the e2e at CAPPED_MEM=6G. Counts: cargo's `test result:` lines. An unknown step exits 2 and writes nothing.
+# foreground, at capped's defaults (the e2e too: no CAPPED_MEM). Counts: cargo's `test result:` lines and the tests'
+# `NOT RUN <step>: <reason>` lines. An unknown step exits 2 and writes nothing.
 set -uo pipefail
 W=$(git rev-parse --show-toplevel)
 cd "$W" || exit 2
@@ -28,7 +29,7 @@ STEPS=(
     "tui-deny|clients/scaas-tui|$cap cargo deny --all-features check && $cap cargo audit"
     "tui-pty|clients/scaas-tui|$cap cargo test $C --features test-hooks --test pty"
     "tui-vault|clients/scaas-tui|$cap cargo test $C --features pqvault"
-    "tui-e2e|clients/scaas-tui|CAPPED_MEM=6G $cap cargo test $C --test e2e -- --ignored"
+    "tui-e2e|clients/scaas-tui|$cap cargo test $C --features dev-profiles,test-hooks --test e2e -- --ignored --nocapture"
     "sdk-test|clients/scaas-sdk|$cap cargo test $C --features $F"
     "docs|.|python3 scripts/docs_check.py check && python3 scripts/test_docs_check.py"
     "mutants-check|.|$MCHECK"

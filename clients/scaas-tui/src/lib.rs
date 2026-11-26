@@ -323,7 +323,10 @@ fn start() -> Result<ExitCode, Refused> {
         .ok_or_else(|| Refused::new("DataDirMissing", "XDG_DATA_HOME or HOME"))?;
     let store = scaas_sdk::vault::FileStore::new(data)
         .map_err(|_| Refused::new("DataDirUnusable", "the data directory"))?;
+    // plan T11's e2e: a submit on a real chain overflowed a worker's default 2 MiB stack in a development build (an abort,
+    // past every guard); 8 MiB per worker and blocking thread
     let rt = tokio::runtime::Builder::new_multi_thread()
+        .thread_stack_size(8 << 20)
         .enable_all()
         .build()
         .map_err(|_| Refused::new("RuntimeFailed", "tokio"))?;

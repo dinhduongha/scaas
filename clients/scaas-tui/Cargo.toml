@@ -94,3 +94,8 @@ opt-level = 3
 [[test]]
 name = "pty"
 required-features = ["test-hooks"]
+
+# plan T11: the e2e on anvil (ignored by default; gate tui-e2e): the profile from a file, the PTY harness's input marks
+[[test]]
+name = "e2e"
+required-features = ["dev-profiles", "test-hooks"]
