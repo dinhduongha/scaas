@@ -120,6 +120,9 @@ pub enum View {
         family: super::confidential::Family,
         id: String,
     },
+    /// the DEX's view of a row (plan T9): the venue's reads, its operations
+    #[cfg(feature = "dex")]
+    Dex(Box<super::dex::Dex>),
 }
 
 /// The search over the list: typed into while `active`; a query left by Enter keeps filtering until Esc.
@@ -302,6 +305,8 @@ impl Accounts {
             View::Receive { id } => self.has(seed, id),
             #[cfg(any(feature = "zether", feature = "pqz"))]
             View::Confidential { id, .. } => self.has(seed, id),
+            #[cfg(feature = "dex")]
+            View::Dex(d) => d.seed == seed,
             View::List => false,
         };
         if on {
@@ -338,6 +343,21 @@ impl Accounts {
             #[cfg(any(feature = "zether", feature = "pqz"))]
             View::Confidential { .. } => {
                 return vec![Action::Open, Action::Operations, Action::Back]
+            }
+            // plan T9: a move over the markets and orders, Enter reads the market again, `o` the DEX's operations
+            #[cfg(feature = "dex")]
+            View::Dex(d) => {
+                if d.rows() >= 2 {
+                    v.extend([Action::Up, Action::Down]);
+                }
+                v.extend([
+                    Action::PageUp,
+                    Action::PageDown,
+                    Action::Open,
+                    Action::Operations,
+                    Action::Back,
+                ]);
+                return v;
             }
             View::Balances(_) => {
                 v.extend([

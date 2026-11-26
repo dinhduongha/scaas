@@ -32,6 +32,9 @@ enum Kept {
     Op(Arc<Prepared>),
     Registry(Arc<RegistryWrite>),
     Native(Box<NativeQuote>),
+    /// a trade order (plan T9): signed and placed by `dex place`, never quoted or submitted
+    #[cfg(feature = "dex")]
+    Order(Arc<scaas_sdk::dex::PreparedOrder>),
 }
 
 impl Kept {
@@ -40,8 +43,34 @@ impl Kept {
             Kept::Op(p) => (p.chain(), p.entry()),
             Kept::Registry(w) => (w.chain(), w.entry()),
             Kept::Native(q) => (q.chain.clone(), NATIVE_ENTRY.into()),
+            #[cfg(feature = "dex")]
+            Kept::Order(o) => (o.chain(), crate::vm::dex::ORDER_ENTRY.into()),
         }
     }
+}
+
+/// A trade order kept, and what it shows: every signed field (`minFill` as signed) and the DEX and the pair's tokens with
+/// their marks, as the SDK's review gives them; it expires at its `validUntil`.
+#[cfg(feature = "dex")]
+fn keep_order(
+    m: &Prepareds,
+    r: Result<Arc<scaas_sdk::dex::PreparedOrder>, &'static str>,
+    valid_until: u64,
+) -> Result<Shown, &'static str> {
+    let o = r?;
+    let shown = Shown {
+        id: o.id(),
+        chain: o.chain(),
+        entry: crate::vm::dex::ORDER_ENTRY.into(),
+        fields: o.review(),
+        signer: o.signer(),
+        expires_at: valid_until,
+        opaque: false,
+    };
+    m.lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(shown.id.clone(), Kept::Order(o));
+    Ok(shown)
 }
 
 /// The native sends' review ids, this process's own (the SDK's `NativeQuote` has none).
@@ -221,7 +250,8 @@ impl Runner {
                 | Cmd::Prepare { .. }
                 | Cmd::OpSubmit { .. }
                 | Cmd::OpResend { .. }
-        ) {
+        ) || self.dex_write(&c)
+        {
             let n = self.ops.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
             if let Some(f) = std::env::var_os("SCAAS_TUI_TEST_OPS") {
                 let _ = std::fs::write(f, format!("ops={n}\n"));
@@ -234,6 +264,8 @@ impl Runner {
         let (acc, w) = (self.sdk.account(), self.sdk.wallet());
         #[cfg(any(feature = "zether", feature = "pqz"))]
         let conf = self.sdk.confidential();
+        #[cfg(feature = "dex")]
+        let dex = self.sdk.dex();
         // a read's endpoint failures name endpoints of this chain's RPC list
         let chain = match &c {
             Cmd::AccountMarks { chain, .. }
@@ -397,6 +429,22 @@ impl Runner {
                                 seed,
                             };
                         }
+                        // plan T9: a trade order is kept as the SDK's `PreparedOrder` (placed after its review)
+                        #[cfg(feature = "dex")]
+                        Req::Trade(t) => {
+                            let until = t.valid_until;
+                            let r = dex.prepare_trade_order(t).await.map_err(&mut code);
+                            break 'm Msg::Prepared {
+                                r: keep_order(&prepared, r, until),
+                                seed,
+                            };
+                        }
+                        #[cfg(feature = "dex")]
+                        Req::CancelOrder(r) => dex.prepare_cancel_order(r).await,
+                        #[cfg(feature = "dex")]
+                        Req::WrapOrder(r) => dex.prepare_wrap_order(r).await,
+                        #[cfg(feature = "dex")]
+                        Req::CancelWrap(r) => dex.prepare_cancel_wrap_order(r).await,
                         // plan T8: a balance read decrypts for the holder; its amount goes to the App only
                         #[cfg(feature = "zether")]
                         Req::ZetherBalance(r) => {
@@ -489,6 +537,8 @@ impl Runner {
                 Cmd::OpQuote { id, path, serial } => {
                     let r = match held(&prepared, &id) {
                         Ok(Kept::Op(p)) => op.quote(p, path).await.map_err(&mut code),
+                        #[cfg(feature = "dex")]
+                        Ok(Kept::Order(_)) => Err("Argument"),
                         Ok(Kept::Registry(wr)) => {
                             acc.quote_registry_write(wr).await.map_err(&mut code)
                         }
@@ -524,6 +574,8 @@ impl Runner {
                             let (chain, entry) = k.chain_entry();
                             let r = match k {
                                 Kept::Op(p) => op.submit(p, *quote).await,
+                                #[cfg(feature = "dex")]
+                                Kept::Order(_) => Err(SdkError::Argument),
                                 Kept::Registry(wr) => acc.submit_registry_write(wr, *quote).await,
                                 // the quote as shown, with the request it was quoted for
                                 Kept::Native(q) => {
@@ -551,6 +603,46 @@ impl Runner {
                         r,
                     }
                 }
+                #[cfg(feature = "dex")]
+                Cmd::DexRead {
+                    chain,
+                    read,
+                    market,
+                    maker,
+                } => {
+                    use crate::vm::dex::Read;
+                    let c = chain.clone();
+                    let m = market.unwrap_or_default();
+                    let r = match read {
+                        Read::Markets => dex.markets(c).await,
+                        Read::Ticker => dex.ticker(c, m).await,
+                        Read::Depth => dex.depth(c, m, None).await,
+                        Read::Trades => dex.trades(c, m).await,
+                        Read::Orders => dex.orders(c, maker.unwrap_or_default()).await,
+                    };
+                    Msg::DexRead {
+                        r: r.map_err(&mut code),
+                        chain,
+                        read,
+                        market,
+                    }
+                }
+                // the order as reviewed: the SDK signs it under its check and places it at the first gateway that answers
+                #[cfg(feature = "dex")]
+                Cmd::DexPlace { id } => {
+                    let r = match held(&prepared, &id) {
+                        Ok(Kept::Order(o)) => dex.place(o).await.map_err(&mut code),
+                        Ok(_) => Err("Argument"),
+                        Err(c) => Err(c),
+                    };
+                    if r.is_ok() {
+                        prepared
+                            .lock()
+                            .unwrap_or_else(PoisonError::into_inner)
+                            .remove(&id);
+                    }
+                    Msg::Placed { id, r }
+                }
             };
             if let Some((node, failed)) = seen {
                 let _ = tx.send(Msg::Seen {
@@ -561,6 +653,17 @@ impl Runner {
             }
             let _ = tx.send(m);
         });
+    }
+
+    /// Whether `c` is a DEX write (the test hooks count it with the operations).
+    #[cfg(feature = "test-hooks")]
+    fn dex_write(&self, c: &Cmd) -> bool {
+        #[cfg(feature = "dex")]
+        if matches!(c, Cmd::DexPlace { .. }) {
+            return true;
+        }
+        let _ = c;
+        false
     }
 
     /// Every seed locked (before any exit, at `SIGTSTP`).

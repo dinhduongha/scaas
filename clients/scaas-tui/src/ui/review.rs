@@ -31,6 +31,10 @@ pub const BUSY: &str = "signing and sending: waiting for the SDK";
 pub const LINKED: &str =
     "on chain: the payer's own transaction carries this operation, so it is linked to the signer";
 pub const READING: &str = "reading";
+/// A trade order's review (plan T9): no quote, the venue places it.
+pub const ORDER: &str =
+    "No quote: an order is signed for the venue and placed by a gateway of the list; no transaction from you.";
+pub const ORDER_PROMPT: &str = "Ctrl-Y: sign this order and place it.  Esc: back, nothing signed.";
 /// The key column of the quote's rows.
 const KEY: usize = 22;
 /// A field's source column.
@@ -199,6 +203,43 @@ pub fn doc(
         out.extend(row("total gas", &v(&gas(g.total_gas)), look, width));
     }
     out.push(Line::from(""));
+    if r.order {
+        out.extend(indented(ORDER, 0, width));
+    } else {
+        quote_rows(r, limits, gateways, look, width, &mut out);
+    }
+    out.push(Line::from(""));
+    let quoted = r.quote.is_some() || r.order;
+    let last = match (r.note, p.opaque, quoted, r.busy) {
+        (Some(Note::NothingSigned(c)), ..) => Err(format!("{NOTHING_SIGNED} {}", said(c))),
+        (Some(Note::Quote(c)), ..) => Err(format!("no quote: {}; p: another path", said(c))),
+        (Some(Note::NothingSent(c)), ..) => Err(format!("{NOTHING_SENT} {}", said(c))),
+        (None, true, ..) => Err(OPAQUE.into()),
+        (None, false, false, _) => Err(WAITING.into()),
+        (None, false, true, true) => Err(BUSY.into()),
+        (None, false, true, false) => Ok(()),
+    };
+    let prompt = last.is_ok();
+    match last {
+        Ok(()) if r.resend.is_some() => out.push(Line::styled(RESEND_PROMPT, bold)),
+        Ok(()) if r.order => out.push(Line::styled(ORDER_PROMPT, bold)),
+        Ok(()) => out.push(Line::styled(PROMPT, bold)),
+        Err(t) => out.extend(indented(&t, 0, width).into_iter().map(|l| l.style(warn))),
+    }
+    (out, prompt)
+}
+
+/// The quote's rows: the path asked and, once quoted, the path, payer, gas, fees, the caps in force, gateways and fan-out.
+fn quote_rows(
+    r: &Review,
+    limits: &Limits,
+    gateways: &[Inert],
+    look: Look,
+    width: usize,
+    out: &mut Vec<Line<'static>>,
+) {
+    let bold = look.style(Style::new().add_modifier(Modifier::BOLD));
+    let v = |s: &str| inert_value(s);
     out.push(Line::styled("The quote", bold));
     let path = match &r.path {
         SubmitPath::Auto { .. } => "auto",
@@ -278,23 +319,6 @@ pub fn doc(
             out.extend(row("fan-out", &v(&fan), look, width));
         }
     }
-    out.push(Line::from(""));
-    let last = match (r.note, p.opaque, &r.quote, r.busy) {
-        (Some(Note::NothingSigned(c)), ..) => Err(format!("{NOTHING_SIGNED} {}", said(c))),
-        (Some(Note::Quote(c)), ..) => Err(format!("no quote: {}; p: another path", said(c))),
-        (Some(Note::NothingSent(c)), ..) => Err(format!("{NOTHING_SENT} {}", said(c))),
-        (None, true, ..) => Err(OPAQUE.into()),
-        (None, false, None, _) => Err(WAITING.into()),
-        (None, false, Some(_), true) => Err(BUSY.into()),
-        (None, false, Some(_), false) => Ok(()),
-    };
-    let prompt = last.is_ok();
-    match last {
-        Ok(()) if r.resend.is_some() => out.push(Line::styled(RESEND_PROMPT, bold)),
-        Ok(()) => out.push(Line::styled(PROMPT, bold)),
-        Err(t) => out.extend(indented(&t, 0, width).into_iter().map(|l| l.style(warn))),
-    }
-    (out, prompt)
 }
 
 /// The window of the document from the review's top into `area`: the lines drawn, the document's length, and whether the

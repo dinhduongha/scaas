@@ -107,6 +107,16 @@ pub enum Req {
     PqzRollOver(scaas_sdk::confidential::PqzAccountOp),
     #[cfg(feature = "pqz")]
     PqzBalance(scaas_sdk::confidential::PqzBalanceRequest),
+    /// plan T9 (`super::dex`): a trade order (signed and placed at the venue after its review, no quote), the cancel of one
+    /// order, a wrap order and its cancel (operations)
+    #[cfg(feature = "dex")]
+    Trade(scaas_sdk::dex::TradeOrder),
+    #[cfg(feature = "dex")]
+    CancelOrder(scaas_sdk::dex::CancelOrder),
+    #[cfg(feature = "dex")]
+    WrapOrder(scaas_sdk::dex::WrapOrder),
+    #[cfg(feature = "dex")]
+    CancelWrap(scaas_sdk::dex::CancelWrapOrder),
 }
 
 /// What a `SmartKeyAccount` entry takes beside its [`SmartOp`].
@@ -182,12 +192,24 @@ impl Req {
             Req::PqzRollOver(_) => "confidential prepare-pqz-roll-over",
             #[cfg(feature = "pqz")]
             Req::PqzBalance(_) => "confidential pqz-balance",
+            #[cfg(feature = "dex")]
+            Req::Trade(_) => "dex prepare-trade-order",
+            #[cfg(feature = "dex")]
+            Req::CancelOrder(_) => "dex prepare-cancel-order",
+            #[cfg(feature = "dex")]
+            Req::WrapOrder(_) => "dex prepare-wrap-order",
+            #[cfg(feature = "dex")]
+            Req::CancelWrap(_) => "dex prepare-cancel-wrap-order",
         }
     }
 
     /// A resend prepares the same request again for its new quote: an operation's only (a registry write's or a native
     /// send's row is not resent from here).
     pub fn resendable(&self) -> bool {
+        #[cfg(feature = "dex")]
+        if matches!(self, Req::Trade(_)) {
+            return false;
+        }
         !matches!(self, Req::Register(_) | Req::Native(_)) && !self.read()
     }
 

@@ -56,6 +56,9 @@ pub fn draw(f: &mut Frame, area: Rect, vm: &Accounts, seeds: &Seeds, look: Look)
         // drawn by `super::confidential` (the App holds its decrypted balances)
         #[cfg(any(feature = "zether", feature = "pqz"))]
         View::Confidential { .. } => 0..0,
+        // drawn by `super::dex`
+        #[cfg(feature = "dex")]
+        View::Dex(_) => 0..0,
     }
 }
 

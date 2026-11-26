@@ -74,6 +74,17 @@ pub enum Op {
     PqzRollOver,
     #[cfg(feature = "pqz")]
     PqzBalance,
+    // plan T9 (`super::dex`): the DEX's view (an entry of the list) and its operations; never in `ALL`
+    #[cfg(feature = "dex")]
+    Dex,
+    #[cfg(feature = "dex")]
+    DexTrade,
+    #[cfg(feature = "dex")]
+    DexCancel,
+    #[cfg(feature = "dex")]
+    DexWrapOrder,
+    #[cfg(feature = "dex")]
+    DexCancelWrap,
 }
 
 // the fields beside `send`'s
@@ -175,6 +186,15 @@ impl Op {
             Op::Zether | Op::ZetherBalance => return None,
             #[cfg(feature = "pqz")]
             Op::Pqz | Op::PqzBalance => return None,
+            #[cfg(feature = "dex")]
+            Op::Dex | Op::DexTrade => return None,
+            // the SDK's choice by the order's `from`: `CancelUAOrder` (a 32-byte id) or `CancelDexOrder` (an address)
+            #[cfg(feature = "dex")]
+            Op::DexCancel => ("CancelUAOrder", "mtxCancelOrder"),
+            #[cfg(feature = "dex")]
+            Op::DexWrapOrder => ("UAWrapOrder", "mtxWrapOrder"),
+            #[cfg(feature = "dex")]
+            Op::DexCancelWrap => ("CancelUAWrapOrder", "mtxCancelOrder"),
             #[cfg(feature = "zether")]
             Op::ZetherShield => ("UAShield", "mtxShield"),
             #[cfg(feature = "zether")]
@@ -271,6 +291,16 @@ impl Op {
             Op::PqzRollOver => "PQZ: roll over (UAPqzRollOver)",
             #[cfg(feature = "pqz")]
             Op::PqzBalance => "PQZ: read the balance (decrypted for you only)",
+            #[cfg(feature = "dex")]
+            Op::Dex => "DEX: markets, depth, trades and your orders",
+            #[cfg(feature = "dex")]
+            Op::DexTrade => "DEX: a trade order (UATradeOrder or DexOrder)",
+            #[cfg(feature = "dex")]
+            Op::DexCancel => "DEX: cancel one order (CancelUAOrder or CancelDexOrder)",
+            #[cfg(feature = "dex")]
+            Op::DexWrapOrder => "DEX: a wrap order (UAWrapOrder)",
+            #[cfg(feature = "dex")]
+            Op::DexCancelWrap => "DEX: cancel one wrap order (CancelUAWrapOrder)",
         }
     }
 
@@ -367,6 +397,16 @@ impl Op {
             Op::PqzRollOver => (&[TOKEN, UA_ROLLED, KEY_VERSION, ENTRIES, LANE], true),
             #[cfg(feature = "pqz")]
             Op::PqzBalance => (&[TOKEN, KEY_VERSION], false),
+            #[cfg(feature = "dex")]
+            Op::Dex => (&[], false),
+            #[cfg(feature = "dex")]
+            Op::DexTrade => (&super::dex::TRADE, false),
+            #[cfg(feature = "dex")]
+            Op::DexCancel => (&super::dex::CANCEL, false),
+            #[cfg(feature = "dex")]
+            Op::DexWrapOrder => (&super::dex::WRAP, false),
+            #[cfg(feature = "dex")]
+            Op::DexCancelWrap => (&super::dex::CANCEL_WRAP, false),
         };
         let mut v = head.to_vec();
         if envelope {
@@ -407,6 +447,8 @@ pub fn offered(r: &AccountInfo) -> Vec<Op> {
     let all = Op::ALL.into_iter();
     #[cfg(any(feature = "zether", feature = "pqz"))]
     let all = all.chain(super::confidential::Family::ALL.iter().map(|f| f.entry()));
+    #[cfg(feature = "dex")]
+    let all = all.chain([Op::Dex]);
     all.filter(|o| o.offered_for(r)).collect()
 }
 
@@ -479,6 +521,10 @@ pub fn request(op: Op, f: &Form) -> Result<(Req, SubmitPath), &'static str> {
     if let Some(r) = confidential(op, f, ctx) {
         return r;
     }
+    #[cfg(feature = "dex")]
+    if let Some(r) = super::dex::request(op, f, ctx) {
+        return r;
+    }
     let path = path(f, ctx)?;
     // a plain row's shared part: its contract, lane and envelope
     macro_rules! plain {
@@ -519,6 +565,10 @@ pub fn request(op: Op, f: &Form) -> Result<(Req, SubmitPath), &'static str> {
         | Op::PqzUnshield
         | Op::PqzRollOver
         | Op::PqzBalance => return Err(EMPTY),
+        #[cfg(feature = "dex")]
+        Op::Dex | Op::DexTrade | Op::DexCancel | Op::DexWrapOrder | Op::DexCancelWrap => {
+            return Err(EMPTY)
+        }
         Op::Burn => plain!(Burn, Burn, TOKEN { amount: s(AMOUNT)? }),
         Op::Wrap => plain!(Wrap, Wrap, TOKEN { amount: s(AMOUNT)? }),
         Op::WrapLeg => plain!(

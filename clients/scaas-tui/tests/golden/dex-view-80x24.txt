@@ -1,0 +1,41 @@
+scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
+┌ Accounts ────────────────────────────────────────────────────────────────────┐
+│DEX                                                                           │
+│chain: local                                                                  │
+│account: 0x0123456789abcdeffedcba98765432100011223344556677deadbeefcafe1234   │
+│The venue's answers as a gateway gave them (filtered, not trusted); an order's│
+│ life is the venue's.                                                         │
+│                                                                              │
+│Markets                                                                       │
+│  dex: 0x5ca00000000000000000000000000000000000b4                             │
+│> market 3                                                                    │
+│    base: 0x5ca00000000000000000000000000000000000a1 listed                   │
+│    quote: 0x5ca00000000000000000000000000000000000b3 unlisted                │
+│                                                                              │
+│Markets: the answer                                                           │
+│  dex: 0x5ca00000000000000000000000000000000000b4                             │
+│  markets[0].base: 0x5ca00000000000000000000000000000000000a1                 │
+│  markets[0].id: 3                                                            │
+│  markets[0].quote: 0x5ca00000000000000000000000000000000000b3                │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+[keys]  PgUp page up  PgDn page down  Enter open  o operations  Esc back
+^P palette  Tab/→ next screen  S-Tab/← previous screen  ? help  L lock all
+q quit
+-- styles
+ 0   0..10  Reset Reset BOLD
+ 0  17..27  Cyan Reset BOLD
+ 2   1..4   Reset Reset BOLD
+ 8   1..8   Reset Reset BOLD
+14   1..20  Reset Reset BOLD
+21   8..12  Cyan Reset NONE
+21  22..26  Cyan Reset NONE
+21  38..43  Cyan Reset NONE
+21  50..51  Cyan Reset NONE
+21  64..67  Cyan Reset NONE
+22   0..2   Cyan Reset NONE
+22  12..17  Cyan Reset NONE
+22  31..38  Cyan Reset NONE
+22  56..57  Cyan Reset NONE
+22  64..65  Cyan Reset NONE
+23   0..1   Cyan Reset NONE

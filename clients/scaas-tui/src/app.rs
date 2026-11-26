@@ -158,6 +158,20 @@ pub enum Cmd {
     },
     /// the event loop: one public value onto the clipboard by OSC 52 (CLI-TUI-14; only when it is turned on)
     Copy(Public),
+    /// plan T9: a venue read through the gateway list (`dex markets`, `ticker`, `depth`, `trades` of `market`, `orders` of
+    /// `maker`)
+    #[cfg(feature = "dex")]
+    DexRead {
+        chain: String,
+        read: crate::vm::dex::Read,
+        market: Option<i64>,
+        maker: Option<String>,
+    },
+    /// the trade order `id` as reviewed, signed and placed (the user's confirm only)
+    #[cfg(feature = "dex")]
+    DexPlace {
+        id: String,
+    },
 }
 
 impl Cmd {
@@ -194,6 +208,10 @@ impl Cmd {
             Cmd::WalletHistory { .. } => "wallet history",
             Cmd::OpResend { .. } => "op resend",
             Cmd::Copy(_) => "copy",
+            #[cfg(feature = "dex")]
+            Cmd::DexRead { read, .. } => read.cli(),
+            #[cfg(feature = "dex")]
+            Cmd::DexPlace { .. } => "dex place",
         }
     }
 
@@ -301,6 +319,21 @@ pub enum Msg {
         node: Option<(String, Option<String>)>,
         failed: Vec<(usize, FailureKind)>,
     },
+    /// a venue read (plan T9): the gateway's JSON as text, drawn through the filters only
+    #[cfg(feature = "dex")]
+    DexRead {
+        chain: String,
+        read: crate::vm::dex::Read,
+        market: Option<i64>,
+        r: R<String>,
+    },
+    /// `dex place` of the order `id`: its hash; an `Err` after the signature may still have reached a gateway (the orders
+    /// read says)
+    #[cfg(feature = "dex")]
+    Placed {
+        id: String,
+        r: R<String>,
+    },
 }
 
 impl Msg {
@@ -330,6 +363,8 @@ impl Msg {
             Msg::History { r, .. } => e(r),
             Msg::Resent { r, .. } => e(r),
             Msg::Decrypted { r, .. } => e(r),
+            #[cfg(feature = "dex")]
+            Msg::DexRead { r, .. } | Msg::Placed { r, .. } => e(r),
             Msg::Locked | Msg::WordInList(..) | Msg::Seen { .. } => None,
         }
     }
@@ -362,6 +397,10 @@ impl Msg {
             Msg::Resent { .. } => "Resent",
             Msg::Seen { .. } => "Seen",
             Msg::Decrypted { .. } => "Decrypted",
+            #[cfg(feature = "dex")]
+            Msg::DexRead { .. } => "DexRead",
+            #[cfg(feature = "dex")]
+            Msg::Placed { .. } => "Placed",
         }
     }
 }
@@ -603,6 +642,8 @@ impl App {
                     View::Balances(_) => return None,
                     #[cfg(any(feature = "zether", feature = "pqz"))]
                     View::Confidential { .. } => return None,
+                    #[cfg(feature = "dex")]
+                    View::Dex(_) => return None,
                 };
                 Some(Public::account(&self.accounts.row(&self.seeds, &id)?.info))
             }
@@ -675,16 +716,15 @@ impl App {
                 v
             }
             // by line or page only, no jump to the end (CLI-TUI-08 (2))
-            Some(Dialog::Review { .. }) => vec![
-                Action::Up,
-                Action::Down,
-                Action::PageUp,
-                Action::PageDown,
-                Action::Path,
-                Action::Confirm,
-                Action::Back,
-                Action::Help,
-            ],
+            Some(Dialog::Review { .. }) => {
+                let mut v = vec![Action::Up, Action::Down, Action::PageUp, Action::PageDown];
+                // a trade order has no path: the venue places it
+                if !self.review().is_some_and(|r| r.order) {
+                    v.push(Action::Path);
+                }
+                v.extend([Action::Confirm, Action::Back, Action::Help]);
+                v
+            }
             None => self.screen_actions(),
         }
     }
@@ -1044,6 +1084,10 @@ impl App {
         if let View::Confidential { family, id } = &self.accounts.view {
             return self.act_confidential(*family, id.clone(), a);
         }
+        #[cfg(feature = "dex")]
+        if matches!(self.accounts.view, View::Dex(_)) {
+            return self.act_dex(a);
+        }
         let page = self.last.as_ref().map_or(1, |(d, _)| d.lines.len().max(1)) as isize;
         let (acc, seeds) = (&mut self.accounts, &self.seeds);
         let by = match a {
@@ -1173,6 +1217,64 @@ impl App {
         Some(vec![])
     }
 
+    /// The DEX's view (plan T9): a move over the markets and orders (a market's reads asked when it is selected), Enter
+    /// reads it all again, `o` the DEX's operations, Esc the list.
+    #[cfg(feature = "dex")]
+    fn act_dex(&mut self, a: Action) -> Option<Vec<Cmd>> {
+        let page = self.last.as_ref().map_or(1, |(d, _)| d.lines.len().max(1)) as isize;
+        let View::Dex(d) = &mut self.accounts.view else {
+            return None;
+        };
+        Some(match a {
+            Action::Up | Action::Down => {
+                d.step(if a == Action::Up { -1 } else { 1 });
+                market_reads(d)
+            }
+            Action::PageUp | Action::PageDown => {
+                d.follow = false;
+                d.top = d
+                    .top
+                    .saturating_add_signed(if a == Action::PageUp { -page } else { page });
+                vec![]
+            }
+            Action::Open => {
+                let mut out = dex_reads(d);
+                d.market = None;
+                out.extend(market_reads(d));
+                out
+            }
+            Action::Operations => {
+                let (seed, account, chain) = (d.seed.clone(), d.id.clone(), d.chain.clone());
+                let all: Vec<AccountInfo> = self
+                    .accounts
+                    .all(&self.seeds)
+                    .into_iter()
+                    .map(|r| r.info)
+                    .collect();
+                let row = all.iter().find(|i| i.id == account)?;
+                let ops: Vec<ops::Op> = crate::vm::dex::OPS
+                    .into_iter()
+                    .filter(|o| o.offered_for(row))
+                    .collect();
+                if !ops.is_empty() {
+                    self.dialog = Some(Dialog::Ops {
+                        seed,
+                        account,
+                        chain,
+                        ops,
+                        sel: 0,
+                    });
+                }
+                vec![]
+            }
+            Action::Back => {
+                self.accounts.view = View::List;
+                vec![]
+            }
+            _ => return None,
+        })
+    }
+
     /// The operations list (plan T7): a move, its form opened, or closed.
     fn act_ops(&mut self, a: Action) -> Vec<Cmd> {
         let Some(Dialog::Ops {
@@ -1204,15 +1306,39 @@ impl App {
                     };
                     return vec![];
                 }
+                // plan T9: the DEX's entry opens its view of the row, its reads asked
+                #[cfg(feature = "dex")]
+                if op == Some(ops::Op::Dex) {
+                    self.dialog = None;
+                    let Some(row) = self.accounts.row(&self.seeds, &account) else {
+                        return vec![];
+                    };
+                    let mut d = crate::vm::dex::Dex::new(
+                        &account,
+                        &row.info.seed,
+                        &row.info.id_text,
+                        &chain,
+                    );
+                    let out = dex_reads(&mut d);
+                    self.accounts.view = View::Dex(Box::new(d));
+                    return out;
+                }
                 let all: Vec<AccountInfo> = self
                     .accounts
                     .all(&self.seeds)
                     .into_iter()
                     .map(|r| r.info)
                     .collect();
-                let form = op
+                #[allow(unused_mut)]
+                let mut form = op
                     .zip(all.iter().find(|i| i.id == account))
                     .and_then(|(op, row)| ops::form(op, row, &chain, &all));
+                // plan T9: a DEX form takes what the view holds (the selected market, the selected order)
+                #[cfg(feature = "dex")]
+                if let (View::Dex(d), Some(op), Some(f)) = (&self.accounts.view, op, form.as_mut())
+                {
+                    d.fill(op, f);
+                }
                 self.dialog = form.map(Dialog::Form);
             }
             Action::Back => self.dialog = None,
@@ -1296,10 +1422,15 @@ impl App {
         form: Option<Form>,
     ) -> Vec<Cmd> {
         let mut r = Review::new(seed, shown, path, form);
-        let c = quote(&mut r);
+        #[cfg(feature = "dex")]
+        {
+            r.order = r.prepared.entry == crate::vm::dex::ORDER_ENTRY;
+        }
+        // a trade order has no quote (plan T9): nothing asked
+        let c = (!r.order).then(|| quote(&mut r));
         self.held.entry(seed.into()).or_default().review = Some(Box::new(r));
         self.dialog = Some(Dialog::Review { seed: seed.into() });
-        vec![c]
+        c.into_iter().collect()
     }
 
     fn act_review(&mut self, a: Action) -> Vec<Cmd> {
@@ -1326,6 +1457,7 @@ impl App {
             Action::PageUp => r.scroll(-page, view),
             Action::PageDown => r.scroll(page, view),
             // a registry write's or a native send's path is its payer's own transaction: `p` asks the quote again
+            Action::Path if r.order => {}
             Action::Path if r.fixed_path() => return vec![quote(r)],
             Action::Path => {
                 r.path = match &r.path {
@@ -1352,6 +1484,13 @@ impl App {
         };
         if !r.confirm(at, repeat, burst) {
             return vec![];
+        }
+        #[cfg(feature = "dex")]
+        if r.order {
+            r.busy = true;
+            let id = r.prepared.id.clone();
+            self.writes += 1;
+            return vec![Cmd::DexPlace { id }];
         }
         let Some(q) = r.quote.clone() else {
             return vec![];
@@ -1672,10 +1811,19 @@ impl App {
                 out
             }
             Msg::Tokens { chain, r } => {
-                if let View::Balances(b) = &mut self.accounts.view {
-                    if b.chain == chain {
-                        b.set_tokens(r);
+                match &mut self.accounts.view {
+                    View::Balances(b) if b.chain == chain => b.set_tokens(r),
+                    // plan T9: a pair token is `listed` only on the profile's list (an error: every token unlisted)
+                    #[cfg(feature = "dex")]
+                    View::Dex(d) if d.chain == chain => {
+                        d.listed = r.ok().map(|l| {
+                            l.into_iter()
+                                .filter(|t| t.listed)
+                                .map(|t| t.address)
+                                .collect()
+                        });
                     }
+                    _ => {}
                 }
                 vec![]
             }
@@ -1765,12 +1913,17 @@ impl App {
                             f.note = None;
                             // CLI-TUI-09: a second operation on a lane or `payNo` in flight is refused before its review
                             let (from, batch, pay_no) = lane_of(&shown);
-                            let ops = self.activity.blocking(
-                                &shown.chain,
-                                &from,
-                                batch.as_deref(),
-                                pay_no.as_deref(),
-                            );
+                            // an order's lane is the venue's, not an envelope's: no operation of the lane blocks it
+                            let ops = if is_order(&shown.entry) {
+                                vec![]
+                            } else {
+                                self.activity.blocking(
+                                    &shown.chain,
+                                    &from,
+                                    batch.as_deref(),
+                                    pay_no.as_deref(),
+                                )
+                            };
                             if !ops.is_empty() {
                                 self.dialog = Some(Dialog::Blocked {
                                     seed,
@@ -1844,6 +1997,53 @@ impl App {
                     },
                     Err(code) => self.refused(code),
                 }
+            }
+            #[cfg(feature = "dex")]
+            Msg::DexRead {
+                chain,
+                read,
+                market,
+                r,
+            } => {
+                match &mut self.accounts.view {
+                    View::Dex(d) if d.chain == chain => {
+                        d.set(read, market, r);
+                        // the first market's reads once the markets came
+                        if read == crate::vm::dex::Read::Markets && d.market.is_none() {
+                            return market_reads(d);
+                        }
+                        vec![]
+                    }
+                    _ => vec![],
+                }
+            }
+            // plan T9: the order placed (or not): the review closed, the view says so, the orders read again
+            #[cfg(feature = "dex")]
+            Msg::Placed { id, r } => {
+                self.writes = self.writes.saturating_sub(1);
+                let mine = self
+                    .review()
+                    .is_some_and(|rv| rv.busy && rv.prepared.id == id);
+                if !mine {
+                    return vec![];
+                }
+                self.close_review();
+                let View::Dex(d) = &mut self.accounts.view else {
+                    return vec![];
+                };
+                d.note = Some(crate::ui::text::inert_value(&match r {
+                    Ok(hash) => format!("placed: order {hash}"),
+                    Err(c) => format!(
+                        "not placed: {}; a gateway may hold it: read your orders",
+                        crate::ui::messages::said(c)
+                    ),
+                }));
+                vec![Cmd::DexRead {
+                    chain: d.chain.clone(),
+                    read: crate::vm::dex::Read::Orders,
+                    market: None,
+                    maker: Some(d.maker.clone()),
+                }]
             }
             Msg::Quoted { id, serial, r } => {
                 let Some(rv) = self.review_mut() else {
@@ -2153,6 +2353,8 @@ impl App {
                 View::Receive { .. } => {}
                 #[cfg(any(feature = "zether", feature = "pqz"))]
                 View::Confidential { .. } => {}
+                #[cfg(feature = "dex")]
+                View::Dex(x) => x.top = d.lines.start,
             }
         }
         if !d.too_small && d.screen == Screen::Activity && self.dialog.is_none() {
@@ -2270,6 +2472,15 @@ impl App {
                     .and_then(|r| self.held.get(&r.info.seed))
                     .map_or(&[][..], |h| h.decrypted.as_slice());
                 ui::confidential::draw(f, inner, *family, row.as_ref(), held, self.look)
+            }
+            #[cfg(feature = "dex")]
+            (Screen::Accounts, _) if matches!(self.accounts.view, View::Dex(_)) => {
+                let View::Dex(x) = &self.accounts.view else {
+                    return d;
+                };
+                let (lines, len) = ui::dex::draw(f, inner, x, self.look);
+                d.len = len;
+                lines
             }
             (Screen::Accounts, _) => {
                 ui::accounts::draw(f, inner, &self.accounts, &self.seeds, self.look)
@@ -2466,4 +2677,60 @@ fn decrypted(f: &Form, amount: &str, block: u64) -> Option<crate::vm::Decrypted>
     }
     let _ = (f, amount, block);
     None
+}
+
+/// Whether a review's entry is a trade order's (plan T9: placed at the venue, no quote).
+fn is_order(entry: &str) -> bool {
+    #[cfg(feature = "dex")]
+    if entry == crate::vm::dex::ORDER_ENTRY {
+        return true;
+    }
+    let _ = entry;
+    false
+}
+
+/// The DEX view's reads of the venue (its markets and the row's open orders) and the profile's token list (the pairs'
+/// marks).
+#[cfg(feature = "dex")]
+fn dex_reads(d: &mut crate::vm::dex::Dex) -> Vec<Cmd> {
+    use crate::vm::dex::Read;
+    d.markets = None;
+    d.orders = None;
+    let read = |read, maker| Cmd::DexRead {
+        chain: d.chain.clone(),
+        read,
+        market: None,
+        maker,
+    };
+    vec![
+        read(Read::Markets, None),
+        read(Read::Orders, Some(d.maker.clone())),
+        Cmd::WalletTokens {
+            chain: d.chain.clone(),
+            with_index: false,
+        },
+    ]
+}
+
+/// The selected market's reads (ticker, depth, trades), asked when the selection moved to another market.
+#[cfg(feature = "dex")]
+fn market_reads(d: &mut crate::vm::dex::Dex) -> Vec<Cmd> {
+    use crate::vm::dex::Read;
+    let Some(id) = d.pair().map(|p| p.id) else {
+        return vec![];
+    };
+    if d.market == Some(id) {
+        return vec![];
+    }
+    d.market = Some(id);
+    (d.ticker, d.depth, d.trades) = (None, None, None);
+    [Read::Ticker, Read::Depth, Read::Trades]
+        .into_iter()
+        .map(|read| Cmd::DexRead {
+            chain: d.chain.clone(),
+            read,
+            market: Some(id),
+            maker: None,
+        })
+        .collect()
 }

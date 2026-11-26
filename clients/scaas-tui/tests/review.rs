@@ -355,8 +355,10 @@ fn review_shows_every_field() {
 /// plan T5's `mtxPay`, the transfer on ids `mtxExecuteTransfer` (the SDK's `prepare_transfer`, `Draft::ids`: no row of its
 /// own, signed as the `UAMetaTransfer` struct) and the lane's cancel `UACancelNonce`; plan T7's mandate wallet and
 /// `SmartKeyAccount` rows (its `CancelNonce` too) and the eleven token rows the controller gave it (ruling after T5a), each an
-/// `ops::Op` whose `row` is listed. Every other row is named by the plan task that offers it: T8 (Zether, PQZ), T9 (DEX,
-/// orders), T10 (admin, the router). No row is left unassigned.
+/// `ops::Op` whose `row` is listed; plan T8's confidential rows; plan T9's DEX rows (the cancel of one order, the wrap order
+/// and its cancel). Every other row is named by the plan task that offers it or why it is not offered: T8 (the confidential
+/// rows it does not offer), T9 (the nonce invalidations: the SDK's `cancel_all` signs them with no review), T10 (admin, the
+/// router). No row is left unassigned.
 #[test]
 fn review_complete_both_ways() {
     use scaas_tui::vm::ops::Op;
@@ -381,7 +383,12 @@ fn review_complete_both_ways() {
     let t8 = scaas_tui::vm::confidential::offered_rows();
     #[cfg(not(any(feature = "zether", feature = "pqz")))]
     let t8: Vec<(&str, &str)> = vec![];
-    for (name, entry) in &t8 {
+    // plan T9: the DEX's operations, each an SDK row
+    #[cfg(feature = "dex")]
+    let t9 = scaas_tui::vm::dex::offered_rows();
+    #[cfg(not(feature = "dex"))]
+    let t9: Vec<(&str, &str)> = vec![];
+    for (name, entry) in t8.iter().chain(&t9) {
         assert!(
             rows.iter().any(|r| r.name == *name && r.entry == *entry),
             "{name} {entry} is not an SDK entry"
@@ -390,11 +397,14 @@ fn review_complete_both_ways() {
     let later = |r: &scaas_ua::wallet::entries::EntryRow| -> Option<&'static str> {
         let k = |x: &str| r.kinds.contains(&x);
         Some(match r.name {
-            "UAWrapOrder" | "CancelUAOrder" | "CancelUAWrapOrder" | "UAInvalidateNonces" => "T9",
+            // the SDK's `cancel_all` signs with no review: not offered (decisions §42, controller call of plan T9)
+            "UAInvalidateNonces" | "InvalidateNonces" => "T9",
+            // a build without `dex` offers no DEX row
+            #[cfg(not(feature = "dex"))]
+            "UAWrapOrder" | "CancelUAOrder" | "CancelUAWrapOrder" | "CancelDexOrder" => "T9",
             // the confidential rows T8 does not offer (wrap-shield, multi and compact transfers, unwrap legs, the owner's
             // statements, the prepare): decisions §42, controller call of plan T8
             _ if k("zether") || k("pqz") => "T8",
-            _ if k("dex") => "T9",
             _ if k("gov_router") => "T10",
             _ => return None,
         })
@@ -404,6 +414,7 @@ fn review_complete_both_ways() {
         let offered = OFFERED
             .iter()
             .chain(&t8)
+            .chain(&t9)
             .any(|(n, e)| *n == r.name && *e == r.entry);
         assert!(
             offered || later(r).is_some(),

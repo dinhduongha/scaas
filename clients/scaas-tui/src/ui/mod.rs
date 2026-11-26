@@ -8,6 +8,8 @@ pub mod backup;
 pub mod balances;
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub mod confidential;
+#[cfg(feature = "dex")]
+pub mod dex;
 pub mod endpoints;
 pub mod layout;
 pub mod messages;

@@ -77,6 +77,9 @@ pub struct Review {
     pub gas: Option<RegistrationGas>,
     /// the quote's payer's native balance (CLI-TUI-13): read after the quote came; `None` while it is read
     pub payer_balance: Option<Result<String, &'static str>>,
+    /// a trade order (plan T9): signed and placed at the venue by a gateway of the list; it has no quote (no transaction
+    /// from the signer, no fee path), so the gate opens without one
+    pub order: bool,
 }
 
 impl Review {
@@ -103,6 +106,7 @@ impl Review {
             then: vec![],
             gas: None,
             payer_balance: None,
+            order: false,
         }
     }
 
@@ -147,7 +151,7 @@ impl Review {
         }
         let open = uncovered
             && d.prompt
-            && self.quote.is_some()
+            && (self.quote.is_some() || self.order)
             && !self.prepared.opaque
             && self.all_seen(d.len);
         self.ready = if open { self.ready.or(Some(at)) } else { None };
