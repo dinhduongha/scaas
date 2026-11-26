@@ -648,6 +648,9 @@ fn paste_never_confirms() {
     let (mut p, f) = hooked("form");
     p.write(b"!");
     p.wait_for("Pay (with its PayMeta)");
+    // the hook's `!` was typed into the field it opened on
+    p.write(&[0x7f]);
+    p.settle();
     p.write(b"\x1b[200~\r\x1b[201~");
     p.settle();
     p.write(&[0x7f; 4]);
