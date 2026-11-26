@@ -34,10 +34,10 @@ scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
 |                                                                                                                      |
 |                                                                                                                      |
 |                                                                                                                      |
-|                                                                                                                      |
 +----------------------------------------------------------------------------------------------------------------------+
 [keys]  Up up  Down down  PgUp page up  PgDn page down  Home first  End last  Enter open  n new seed  i import
-H hidden set  d remove  Tab/Right next screen  S-Tab/Left previous screen  ? help  L lock all  q quit
+H hidden set  d remove  / search  ^P palette  Tab/Right next screen  S-Tab/Left previous screen  ? help  L lock all
+q quit
 -- styles
  0   0..10  Reset Reset BOLD
  0  10..17  Cyan Reset BOLD
@@ -52,19 +52,21 @@ H hidden set  d remove  Tab/Right next screen  S-Tab/Left previous screen  ? hel
  6  13..27  Yellow Reset NONE
  7   3..9   Blue Reset NONE
  7  29..41  Yellow Reset NONE
-38   8..10  Cyan Reset NONE
-38  15..19  Cyan Reset NONE
-38  26..30  Cyan Reset NONE
-38  40..44  Cyan Reset NONE
-38  56..60  Cyan Reset NONE
-38  68..71  Cyan Reset NONE
-38  78..83  Cyan Reset NONE
-38  90..91  Cyan Reset NONE
-38 102..103 Cyan Reset NONE
+37   8..10  Cyan Reset NONE
+37  15..19  Cyan Reset NONE
+37  26..30  Cyan Reset NONE
+37  40..44  Cyan Reset NONE
+37  56..60  Cyan Reset NONE
+37  68..71  Cyan Reset NONE
+37  78..83  Cyan Reset NONE
+37  90..91  Cyan Reset NONE
+37 102..103 Cyan Reset NONE
+38   0..1   Cyan Reset NONE
+38  14..15  Cyan Reset NONE
+38  24..25  Cyan Reset NONE
+38  34..36  Cyan Reset NONE
+38  46..55  Cyan Reset NONE
+38  69..79  Cyan Reset NONE
+38  97..98  Cyan Reset NONE
+38 105..106 Cyan Reset NONE
 39   0..1   Cyan Reset NONE
-39  14..15  Cyan Reset NONE
-39  24..33  Cyan Reset NONE
-39  47..57  Cyan Reset NONE
-39  75..76  Cyan Reset NONE
-39  83..84  Cyan Reset NONE
-39  95..96  Cyan Reset NONE

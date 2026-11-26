@@ -2,13 +2,15 @@
 //! The seed list: each row's marks first, as words at a fixed column, then the label wrapped whole (never cut); `>` marks
 //! the selected row. The view scrolls to keep the selection on screen. UNAUDITED.
 
-use super::layout::wrap;
+use super::layout::{wrap, wrapped};
+use super::messages::said;
+use super::text::inert_label;
 use super::Look;
 use crate::vm::seeds::{Flow, Mark, Note, Seeds};
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::Paragraph;
+use ratatui::widgets::{Paragraph, Wrap};
 use ratatui::Frame;
 use std::ops::Range;
 
@@ -46,13 +48,13 @@ pub fn list(f: &mut Frame, area: Rect, vm: &Seeds, look: Look) -> Range<usize> {
         Flow::Reading => Some(Line::from("reading the seeds")),
         Flow::Failed(code) => Some(Line::from(vec![
             Span::raw("the seeds could not be read: "),
-            Span::raw(code),
+            Span::raw(said(code)),
         ])),
         Flow::Ready if vm.rows.is_empty() => Some(Line::from("No seed in this data directory.")),
         Flow::Ready => None,
     };
     if let Some(l) = note {
-        f.render_widget(Paragraph::new(l), area);
+        f.render_widget(Paragraph::new(l).wrap(Wrap { trim: false }), area);
         return 0..1;
     }
     // each slot as wide as its widest word in the list (0 when no row has one), two spaces after it
@@ -69,8 +71,23 @@ pub fn list(f: &mut Frame, area: Rect, vm: &Seeds, look: Look) -> Range<usize> {
     let room = usize::from(area.width).saturating_sub(2 + col);
     let sel = vm.index();
     let mut doc: Vec<Line> = vec![];
+    if vm.search.active || !vm.search.query.is_empty() {
+        doc.push(Line::from(vec![
+            Span::raw(if vm.search.active {
+                "search: "
+            } else {
+                "filter (Esc clears): "
+            }),
+            Span::raw(inert_label(&vm.search.query).text(look.ascii).to_string()),
+        ]));
+        doc.push(Line::from(""));
+    }
+    let shown = vm.visible();
+    if shown.is_empty() {
+        doc.push(Line::from("No seed label holds the search."));
+    }
     let mut sel_lines = 0..0;
-    for (i, r) in vm.rows.iter().enumerate() {
+    for (i, r) in shown.into_iter().enumerate() {
         let first = doc.len();
         let chosen = sel == Some(i);
         let mut spans = vec![Span::raw(if chosen { "> " } else { "  " })];
@@ -119,10 +136,12 @@ pub fn list(f: &mut Frame, area: Rect, vm: &Seeds, look: Look) -> Range<usize> {
         }
         Some(Note::Code(code)) => {
             doc.push(Line::from(""));
-            doc.push(Line::from(vec![
-                Span::raw("The SDK refused: "),
-                Span::raw(code),
-            ]));
+            doc.extend(wrapped(
+                vec![Span::raw("The SDK refused: ")],
+                2,
+                &said(code),
+                usize::from(area.width).saturating_sub(17),
+            ));
         }
         None => {}
     }

@@ -119,21 +119,27 @@ pub fn footer(
 
 /// The help overlay over `area`: the keys of the screen beneath with their words, and the rules that hold everywhere.
 pub fn help(f: &mut Frame, area: Rect, actions: &[Action], map: Keymap, look: Look) {
-    let mut lines: Vec<Line<'static>> = actions
+    let entry = |a: &Action| format!("{:<14}{}", keys_of(*a, map, Mode::Keys, look), a.label());
+    // ponytail: two columns once the list is long, so the rules below still fit at 80 x 24
+    let half = if actions.len() > 10 {
+        actions.len().div_ceil(2)
+    } else {
+        actions.len()
+    };
+    let (left, right) = actions.split_at(half.min(actions.len()));
+    let mut lines: Vec<Line<'static>> = left
         .iter()
-        .map(|a| {
-            Line::from(format!(
-                "{:<14}{}",
-                keys_of(*a, map, Mode::Keys, look),
-                a.label()
-            ))
+        .enumerate()
+        .map(|(i, a)| match right.get(i) {
+            Some(b) => Line::from(format!("{:<37}{}", entry(a), entry(b))),
+            None => Line::from(entry(a)),
         })
         .collect();
     lines.push(Line::from(""));
     lines.push(Line::from("Ctrl-Y confirms, on the confirm screen only."));
     lines.push(Line::from("In a field every printable key is input;"));
     lines.push(Line::from("Esc, Tab and Enter leave it."));
-    let w = 52.min(area.width);
+    let w = if right.is_empty() { 52 } else { 76 }.min(area.width);
     let h = (lines.len() as u16 + 2).min(area.height);
     let r = Rect::new(
         area.x + (area.width - w) / 2,
@@ -145,6 +151,46 @@ pub fn help(f: &mut Frame, area: Rect, actions: &[Action], map: Keymap, look: Lo
         .border_set(look.border())
         .border_style(look.style(Style::new().fg(Color::Cyan)))
         .title(" help ");
+    f.render_widget(Clear, r);
+    f.render_widget(Paragraph::new(lines).block(block), r);
+}
+
+/// The command palette over `area` (CLI-TUI-18): the query, then the screen's actions it keeps by name, the chosen one
+/// marked `>`, each with its keys.
+pub fn palette(
+    f: &mut Frame,
+    area: Rect,
+    p: &crate::vm::Palette,
+    entries: &[Action],
+    map: Keymap,
+    look: Look,
+) {
+    let q = super::text::inert_label(&p.query);
+    let mut lines = vec![
+        Line::from(format!("> {}", q.text(look.ascii))),
+        Line::from(""),
+    ];
+    if entries.is_empty() {
+        lines.push(Line::from("  no action of this screen holds that name"));
+    }
+    // the window of entries that keeps the chosen one in view
+    let room = usize::from(area.height.saturating_sub(4)).max(1);
+    let start = (p.sel + 1).saturating_sub(room);
+    for (i, a) in entries.iter().enumerate().skip(start).take(room) {
+        let mark = if i == p.sel { ">" } else { " " };
+        lines.push(Line::from(format!(
+            "{mark} {:<30}{}",
+            a.name(),
+            keys_of(*a, map, Mode::Keys, look)
+        )));
+    }
+    let w = 52.min(area.width);
+    let h = (lines.len() as u16 + 2).min(area.height);
+    let r = Rect::new(area.x + (area.width - w) / 2, area.y + 1, w, h);
+    let block = Block::bordered()
+        .border_set(look.border())
+        .border_style(look.style(Style::new().fg(Color::Cyan)))
+        .title(" palette: Enter runs, Esc closes ");
     f.render_widget(Clear, r);
     f.render_widget(Paragraph::new(lines).block(block), r);
 }

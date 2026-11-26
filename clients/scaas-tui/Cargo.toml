@@ -66,6 +66,10 @@ sha2 = "0.10"
 # through scaas-rpc's HTTP stack: no crate added to the graph)
 unicode-width = "0.2"
 icu_properties = "2"
+# the endpoints screen's host (userinfo, port, path and query dropped; an IDN as punycode), CLI-TUI-06: the version scaas-rpc
+# takes; the clipboard's OSC 52 payload (CLI-TUI-14): a version already in the graph. No crate added to the graph.
+url = "2"
+base64 = "0.22"
 
 [build-dependencies]
 sha2 = "0.10"

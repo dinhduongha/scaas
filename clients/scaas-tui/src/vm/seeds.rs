@@ -109,10 +109,12 @@ pub struct Seeds {
     pub flow: Flow,
     /// the first document line the last completed frame drew (set by `App::frame_done`)
     pub top: usize,
+    /// `/` over the list (plan T6, as the accounts list's): the rows whose drawn label holds the query
+    pub search: super::accounts::Search,
 }
 
 impl Seeds {
-    /// `vault seeds`' result: the rows replaced, the selection kept by id (else the first row).
+    /// `vault seeds`' result: the rows replaced, the selection kept by id (else the first row shown).
     pub fn read(&mut self, r: Result<Vec<SeedInfo>, &'static str>) {
         match r {
             Ok(list) => {
@@ -122,42 +124,65 @@ impl Seeds {
                     .map(|s| (s.id.clone(), s.label.clone()))
                     .collect();
                 self.flow = Flow::Ready;
-                let kept = self
-                    .selected
-                    .as_ref()
-                    .filter(|id| self.rows.iter().any(|r| &r.id == *id));
-                if kept.is_none() {
-                    self.selected = self.rows.first().map(|r| r.id.clone());
-                }
+                self.keep();
             }
             Err(code) => self.flow = Flow::Failed(code),
         }
     }
 
-    pub fn index(&self) -> Option<usize> {
-        let id = self.selected.as_ref()?;
-        self.rows.iter().position(|r| &r.id == id)
+    /// The rows shown: those whose drawn label holds the search's query (an escape is found as drawn).
+    pub fn visible(&self) -> Vec<&SeedRow> {
+        let q = &self.search.query;
+        self.rows
+            .iter()
+            .filter(|r| q.is_empty() || r.label.text(false).contains(q.as_str()))
+            .collect()
     }
 
-    /// The selection moved by `by` rows, held to the list.
+    /// The selected row's place among the shown rows.
+    pub fn index(&self) -> Option<usize> {
+        let id = self.selected.as_ref()?;
+        self.visible().iter().position(|r| &r.id == id)
+    }
+
+    /// The selection moved by `by` shown rows, held to the list.
     pub fn step(&mut self, by: isize) {
-        let Some(last) = self.rows.len().checked_sub(1) else {
+        let v = self.visible();
+        let Some(last) = v.len().checked_sub(1) else {
             return;
         };
         let i = self.index().unwrap_or(0) as isize;
         let j = (i + by).clamp(0, last as isize) as usize;
-        self.selected = self.rows.get(j).map(|r| r.id.clone());
+        self.selected = v.get(j).map(|r| r.id.clone());
+    }
+
+    /// The selection kept by id while its row is shown, else the first shown row.
+    pub fn keep(&mut self) {
+        if self.index().is_none() {
+            self.selected = self.visible().first().map(|r| r.id.clone());
+        }
+    }
+
+    /// A character typed into the search (refused past the accounts search's bound).
+    pub fn typed(&mut self, c: char) {
+        if self.search.query.len() + c.len_utf8() <= super::accounts::QUERY_MAX {
+            self.search.query.push(c);
+            self.keep();
+        }
     }
 
     pub fn row(&self) -> Option<&SeedRow> {
-        self.rows.get(self.index()?)
+        self.visible().get(self.index()?).copied()
     }
 
     /// The actions this list takes: moving needs two rows; open (unlock) a locked row, lock an unlocked one; a new seed and
     /// an import always; a hidden set and remove on a selected row.
     pub fn actions(&self) -> Vec<Action> {
+        if self.search.active {
+            return vec![Action::Back, Action::Open, Action::Delete];
+        }
         let mut v = vec![];
-        if self.rows.len() >= 2 {
+        if self.visible().len() >= 2 {
             v.extend([
                 Action::Up,
                 Action::Down,
@@ -176,6 +201,12 @@ impl Seeds {
         v.extend([Action::Generate, Action::Import]);
         if row.is_some() {
             v.extend([Action::Hidden, Action::Remove]);
+        }
+        if !self.rows.is_empty() {
+            v.push(Action::Search);
+        }
+        if !self.search.query.is_empty() {
+            v.push(Action::Back);
         }
         v
     }

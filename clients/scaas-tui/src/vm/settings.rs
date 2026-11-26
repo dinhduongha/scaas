@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The settings screen (spec §10, §12; CLI-TUI-12, CLI-TUI-14, CLI-TUI-18): the TUI's own configuration as this session runs
+//! it, read from `tui.toml` at start (the screen changes nothing): the idle lock, colour, ASCII, the key map, the clipboard
+//! opt-in, the default profile, and the caps in force beside the build's (lower only). UNAUDITED.
+
+use crate::config::{Keymap, TuiConfig};
+use crate::ui::text::{inert_name, Inert};
+use crate::ui::Look;
+use scaas_sdk::Limits;
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Settings {
+    pub idle_secs: u64,
+    /// as drawn (`NO_COLOR` and the locale applied)
+    pub look: Look,
+    pub keymap: Keymap,
+    pub clipboard: bool,
+    pub default_profile: Option<Inert>,
+    /// the caps in force, and the build's
+    pub caps: Limits,
+    pub build: Limits,
+}
+
+impl Settings {
+    pub fn of(c: &TuiConfig, look: Look, caps: &Limits) -> Settings {
+        Settings {
+            idle_secs: c.idle_secs,
+            look,
+            keymap: c.keymap,
+            clipboard: c.clipboard,
+            default_profile: c.default_profile.as_deref().map(inert_name),
+            caps: caps.clone(),
+            build: Limits::default(),
+        }
+    }
+}

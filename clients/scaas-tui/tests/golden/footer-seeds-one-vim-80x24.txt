@@ -1,2 +1,3 @@
-[keys]  x lock  n new seed  i import  H hidden set  d remove
-Tab/→/l next screen  S-Tab/←/h previous screen  ? help  L lock all  q quit
+[keys]  x lock  n new seed  i import  H hidden set  d remove  / search
+^P/: palette  Tab/→/l next screen  S-Tab/←/h previous screen  ? help  L lock all
+q quit

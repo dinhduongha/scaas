@@ -5,6 +5,7 @@
 //! modules. UNAUDITED.
 
 use super::layout::{scroll, wrapped};
+use super::messages::said;
 use super::Look;
 use crate::ui::text::{inert_label, inert_name};
 use crate::vm::accounts::{Accounts, Mark, Row, View, DELEGATED};
@@ -106,19 +107,23 @@ fn list(f: &mut Frame, area: Rect, vm: &Accounts, seeds: &Seeds, look: Look) -> 
             Span::raw(q.text(look.ascii).to_string()),
         ]));
     }
+    let width = usize::from(area.width);
+    // an error's code with its line, wrapped under its lead
+    let coded = |lead: &'static str, code: &str| {
+        wrapped(
+            vec![Span::raw(lead)],
+            4,
+            &said(code),
+            width.saturating_sub(lead.len()),
+        )
+    };
     if let Some(code) = vm.marks_failed {
-        doc.push(Line::from(vec![
-            Span::raw("delegation marks not read on this chain: "),
-            Span::raw(code),
-        ]));
+        doc.extend(coded("delegation marks not read on this chain: ", code));
     }
     doc.push(Line::from(""));
     match seeds.flow {
         Flow::Reading => doc.push(Line::from("reading the seeds")),
-        Flow::Failed(code) => doc.push(Line::from(vec![
-            Span::raw("the seeds could not be read: "),
-            Span::raw(code),
-        ])),
+        Flow::Failed(code) => doc.extend(coded("the seeds could not be read: ", code)),
         Flow::Ready if seeds.rows.is_empty() => {
             doc.push(Line::from("No seed in this data directory."))
         }
@@ -134,10 +139,7 @@ fn list(f: &mut Frame, area: Rect, vm: &Accounts, seeds: &Seeds, look: Look) -> 
         ]));
         match vm.by_seed.get(&s.id) {
             None => doc.push(Line::from("  reading the accounts")),
-            Some(Err(code)) => doc.push(Line::from(vec![
-                Span::raw("  the accounts could not be read: "),
-                Span::raw(*code),
-            ])),
+            Some(Err(code)) => doc.extend(coded("  the accounts could not be read: ", code)),
             Some(Ok(l)) if l.is_empty() => doc.push(Line::from("  no account")),
             Some(Ok(_)) => {
                 for r in shown.iter().filter(|r| r.info.seed == s.id) {

@@ -1,2 +1,2 @@
-[keys]  n new seed  i import  Tab/→/l next screen  S-Tab/←/h previous screen
-? help  L lock all  q quit
+[keys]  n new seed  i import  ^P/: palette  Tab/→/l next screen
+S-Tab/←/h previous screen  ? help  L lock all  q quit

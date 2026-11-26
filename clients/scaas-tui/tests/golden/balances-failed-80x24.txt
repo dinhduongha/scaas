@@ -4,9 +4,8 @@ scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
 │  id 0x0123456789abcdeffedcba98765432100011223344556677deadbeefcafe1234       │
 │chain: local-evm                                                              │
 │                                                                              │
-│the balances could not be read: ChainUnknown                                  │
-│                                                                              │
-│                                                                              │
+│the balances could not be read: ChainUnknown: no chain profile of that key i  │
+│  n this build                                                                │
 │                                                                              │
 │                                                                              │
 │                                                                              │
@@ -21,18 +20,20 @@ scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
 │                                                                              │
 └──────────────────────────────────────────────────────────────────────────────┘
 [keys]  ↑ up  ↓ down  PgUp page up  PgDn page down  r receive  Esc back
-Tab/→ next screen  S-Tab/← previous screen  ? help  L lock all  q quit
+^P palette  Tab/→ next screen  S-Tab/← previous screen  ? help  L lock all
+q quit
 -- styles
  0   0..10  Reset Reset BOLD
  0  17..27  Cyan Reset BOLD
-22   8..9   Cyan Reset NONE
-22  14..15  Cyan Reset NONE
-22  22..26  Cyan Reset NONE
-22  36..40  Cyan Reset NONE
-22  52..53  Cyan Reset NONE
-22  63..66  Cyan Reset NONE
-23   0..5   Cyan Reset NONE
-23  19..26  Cyan Reset NONE
-23  44..45  Cyan Reset NONE
-23  52..53  Cyan Reset NONE
-23  64..65  Cyan Reset NONE
+21   8..9   Cyan Reset NONE
+21  14..15  Cyan Reset NONE
+21  22..26  Cyan Reset NONE
+21  36..40  Cyan Reset NONE
+21  52..53  Cyan Reset NONE
+21  63..66  Cyan Reset NONE
+22   0..2   Cyan Reset NONE
+22  12..17  Cyan Reset NONE
+22  31..38  Cyan Reset NONE
+22  56..57  Cyan Reset NONE
+22  64..65  Cyan Reset NONE
+23   0..1   Cyan Reset NONE

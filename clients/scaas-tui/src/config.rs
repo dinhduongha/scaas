@@ -220,6 +220,8 @@ pub enum List {
 pub struct Added {
     pub profile: String,
     pub list: List,
+    /// its place in the list after the overlay
+    pub index: usize,
     pub label: String,
     pub first: bool,
     pub show: Show,
@@ -288,18 +290,32 @@ fn endpoint(e: &OverlayEndpoint) -> Result<EndpointConfig, Refused> {
     })
 }
 
-fn add(list: &mut Vec<EndpointConfig>, eps: &[OverlayEndpoint]) -> Result<(), Refused> {
-    let mut front = Vec::new();
+/// The overlay's endpoints added to `list`: those marked `first` in front, in the overlay's order, the rest appended (Fable
+/// U13); each one's place in the list, in the overlay's order.
+fn add(list: &mut Vec<EndpointConfig>, eps: &[OverlayEndpoint]) -> Result<Vec<usize>, Refused> {
+    let (mut front, mut back) = (Vec::new(), Vec::new());
     for e in eps {
         let c = endpoint(e)?;
         if e.first {
             front.push(c);
         } else {
-            list.push(c);
+            back.push(c);
         }
     }
+    // the places: the `first` ones from 0, the others after the profile's own
+    let (k, n) = (front.len(), list.len());
+    let (mut f, mut b) = (0, n + k);
+    let places = eps
+        .iter()
+        .map(|e| {
+            let slot = if e.first { &mut f } else { &mut b };
+            *slot += 1;
+            *slot - 1
+        })
+        .collect();
     list.splice(0..0, front);
-    Ok(())
+    list.extend(back);
+    Ok(places)
 }
 
 /// Applies `endpoints.toml`'s text to the profiles: named endpoints added (first or appended), a stronger policy; refused: a
@@ -323,12 +339,16 @@ pub fn apply_overlay(text: &str, profiles: &mut [ChainProfile]) -> Result<Vec<Ad
                 return Err(Refused::new("PolicyWeakened", "endpoints.toml rpc_policy"))
             }
         }
-        add(&mut p.rpc, &op.rpc)?;
-        add(&mut p.gateways, &op.gateways)?;
-        for (list, eps) in [(List::Rpc, &op.rpc), (List::Gateways, &op.gateways)] {
-            added.extend(eps.iter().map(|e| Added {
+        let rpc = add(&mut p.rpc, &op.rpc)?;
+        let gateways = add(&mut p.gateways, &op.gateways)?;
+        for (list, eps, places) in [
+            (List::Rpc, &op.rpc, rpc),
+            (List::Gateways, &op.gateways, gateways),
+        ] {
+            added.extend(eps.iter().zip(places).map(|(e, index)| Added {
                 profile: key.clone(),
                 list,
+                index,
                 label: e.label.clone(),
                 first: e.first,
                 show: e.show,

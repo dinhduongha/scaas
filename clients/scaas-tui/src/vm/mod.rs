@@ -5,12 +5,15 @@ pub mod accounts;
 pub mod activity;
 pub mod backup;
 pub mod balances;
+pub mod endpoints;
 pub mod receive;
 pub mod review;
 pub mod seeds;
 pub mod send;
+pub mod settings;
 
 use crate::ui::text::Inert;
+use scaas_sdk::account::AccountInfo;
 
 /// What the view models hold for one seed beyond its row (CLI-TUI-16, Fable U17): dropped whole at its `SeedLocked`. Plan T4,
 /// T5 and T8 add their per-seed models here (forms, prepared values, quotes, balances), so the lock forgets them by
@@ -23,8 +26,7 @@ pub struct Held {
     pub review: Option<Box<review::Review>>,
 }
 
-/// The screens (spec §5.2), in tab order. Activity, endpoints and settings come with plan T5 and T6; until then they show an
-/// empty state.
+/// The screens (spec §5.2), in tab order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Screen {
     #[default]
@@ -63,4 +65,45 @@ impl Screen {
             .copied()
             .unwrap_or_default()
     }
+}
+
+/// A value the clipboard may take (CLI-TUI-14): built only from an account row's id (a UA id or an address) or an operation's
+/// id, so no field, passphrase or word can reach it.
+///
+/// ```compile_fail
+/// let _ = scaas_tui::vm::Public(String::from("a secret"));
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Public(String);
+
+impl Public {
+    pub fn account(i: &AccountInfo) -> Public {
+        Public(i.id_text.clone())
+    }
+
+    pub fn op(r: &activity::Row) -> Public {
+        Public(r.op.clone())
+    }
+
+    pub fn text(&self) -> &str {
+        &self.0
+    }
+}
+
+/// A node's own refusal (spec §11, CLI-TUI-05): its `code` under the pattern rule, its `detail` drawn only after the key,
+/// framed as raw text from the node.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NodeRefusal {
+    pub code: Inert,
+    pub detail: Option<Inert>,
+    /// the detail is shown
+    pub open: bool,
+}
+
+/// The command palette (CLI-TUI-18): a text field over the current screen's actions, by name.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Palette {
+    pub query: String,
+    /// the chosen entry among those the query keeps
+    pub sel: usize,
 }

@@ -5,6 +5,7 @@
 //! for its new quote, and the quit's wait for the signed rows (said on screen). UNAUDITED.
 
 use super::layout::{scroll, wrapped};
+use super::messages::said;
 use super::text::inert_value;
 use super::Look;
 use crate::vm::activity::{word, Activity, Row};
@@ -87,7 +88,7 @@ pub fn draw(f: &mut Frame, area: Rect, a: &Activity, look: Look) -> Range<usize>
     let mut lines = vec![];
     if let Some(code) = a.failed {
         lines.push(Line::styled(
-            format!("the operations were not read: {code}"),
+            format!("the operations were not read: {}", said(code)),
             warn,
         ));
     }
@@ -157,7 +158,7 @@ pub fn dialog(f: &mut Frame, area: Rect, d: &Dialog, a: &Activity, look: Look) -
                     "preparing the same request again for a new quote: waiting for the SDK",
                 )),
                 Some(code) => lines.push(Line::styled(
-                    format!("the new quote could not be prepared: {code}"),
+                    format!("the new quote could not be prepared: {}", said(code)),
                     warn,
                 )),
             }

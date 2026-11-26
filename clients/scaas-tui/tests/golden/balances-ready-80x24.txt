@@ -18,23 +18,24 @@ scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
 │            0x2222222222222222222222222222222222222221                        │
 │                                                                              │
 │  unlisted  EV2  \u{05E9}\u{05DC}\u{05D5}\u{05DD}                             │
-│            balance not read                                                  │
 └──────────────────────────────────────────────────────────────────────────────┘
 [keys]  ↑ up  ↓ down  PgUp page up  PgDn page down  r receive  Esc back
-Tab/→ next screen  S-Tab/← previous screen  ? help  L lock all  q quit
+^P palette  Tab/→ next screen  S-Tab/← previous screen  ? help  L lock all
+q quit
 -- styles
  0   0..10  Reset Reset BOLD
  0  17..27  Cyan Reset BOLD
 15   3..13  Yellow Reset NONE
 19   3..13  Yellow Reset NONE
-22   8..9   Cyan Reset NONE
-22  14..15  Cyan Reset NONE
-22  22..26  Cyan Reset NONE
-22  36..40  Cyan Reset NONE
-22  52..53  Cyan Reset NONE
-22  63..66  Cyan Reset NONE
-23   0..5   Cyan Reset NONE
-23  19..26  Cyan Reset NONE
-23  44..45  Cyan Reset NONE
-23  52..53  Cyan Reset NONE
-23  64..65  Cyan Reset NONE
+21   8..9   Cyan Reset NONE
+21  14..15  Cyan Reset NONE
+21  22..26  Cyan Reset NONE
+21  36..40  Cyan Reset NONE
+21  52..53  Cyan Reset NONE
+21  63..66  Cyan Reset NONE
+22   0..2   Cyan Reset NONE
+22  12..17  Cyan Reset NONE
+22  31..38  Cyan Reset NONE
+22  56..57  Cyan Reset NONE
+22  64..65  Cyan Reset NONE
+23   0..1   Cyan Reset NONE

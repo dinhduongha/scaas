@@ -1,0 +1,459 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The TUI's own message per error code (spec §11, CLI-TUI-05, CLI-SDK-13): one English line per code it knows, appended
+//! only, as the codes are. An error is drawn by its code and this line; a code the table does not know is drawn as itself.
+//! The codes keep their layer's names (`scaas-sdk`, `scaas-rpc`, `ua-rs`, the TUI's start-up refusals). A node's own
+//! `code` never comes here: it is drawn by its pattern (`text::node_code`), its `detail` only on request. UNAUDITED.
+
+use super::layout::wrapped;
+use super::Look;
+use crate::vm::NodeRefusal;
+use ratatui::layout::Rect;
+use ratatui::style::{Color, Style};
+use ratatui::text::{Line, Span};
+use ratatui::widgets::{Block, Clear, Paragraph};
+use ratatui::Frame;
+
+/// (code, message): at most 72 bytes of printable ASCII each (tests/errors.rs). Appended only.
+pub const MESSAGES: &[(&str, &str)] = &[
+    // scaas-sdk's own codes (`SdkError`, `OWN_CODES`), in its order
+    ("Argument", "an input or a setting the call does not take"),
+    ("VaultVersion", "a keystore or vault of another version"),
+    ("VaultFormat", "the keystore is not in the SDK's format"),
+    ("VaultIo", "the keystore could not be read or written"),
+    (
+        "StoreConflict",
+        "another process changed the store: read it again",
+    ),
+    (
+        "KeystoreMismatch",
+        "the keystore differs from the one this seed opened",
+    ),
+    (
+        "KeystoreRollback",
+        "the keystore went back to an older version",
+    ),
+    (
+        "AccountUnverified",
+        "the account is not verified against its seed",
+    ),
+    ("SeedUnknown", "no such seed in this data directory"),
+    ("SeedExists", "this seed is already in the keystore"),
+    ("LabelTaken", "another seed has this label"),
+    (
+        "ConfirmationMissing",
+        "the call needs its typed confirmation",
+    ),
+    ("MnemonicInvalid", "the words are not a valid BIP-39 phrase"),
+    ("VaultPassphraseWeak", "the vault passphrase is too weak"),
+    (
+        "DerivationPassphraseShort",
+        "the BIP-39 passphrase is too short",
+    ),
+    ("OriginSignature", "the origin's signature does not verify"),
+    ("AuthenticatorRefused", "the authenticator refused"),
+    ("ChainUnknown", "no chain profile of that key in this build"),
+    (
+        "ProfileMismatch",
+        "an endpoint answers for another chain than the profile",
+    ),
+    ("FeatureMissing", "this build leaves that feature out"),
+    (
+        "PreparedStale",
+        "the prepared value is stale: prepare it again",
+    ),
+    (
+        "PreparedUnknown",
+        "the prepared value is not known (gone or never made)",
+    ),
+    (
+        "OpaqueCallRefused",
+        "an undecoded call: this build never signs it",
+    ),
+    ("FeeAboveCap", "the fee is above the caps in force"),
+    (
+        "GasAboveTxCap",
+        "the gas is above the chain's per-transaction cap",
+    ),
+    (
+        "PayerDelegated",
+        "the payer address carries an EIP-7702 delegation",
+    ),
+    (
+        "SubmitPathNone",
+        "no submission path: no gateway takes it, no payer",
+    ),
+    (
+        "VerdictRefused",
+        "the chain's verdict refused the operation",
+    ),
+    (
+        "TxTypeRefused",
+        "a transaction type this chain does not take",
+    ),
+    (
+        "KindDisabled",
+        "this kind is disabled on this chain's profile",
+    ),
+    ("RawDigestRefused", "signing a raw digest is refused"),
+    ("AppDomainRefused", "an app record under a SCaaS domain"),
+    ("AppPurposeRefused", "an app record under a SCaaS purpose"),
+    ("AppSaltMismatch", "the app domain's salt is not its app id"),
+    (
+        "AppHandleForeign",
+        "a key handle of another app scope or store",
+    ),
+    ("AppLabelRefused", "an app key label the SDK refuses"),
+    ("AppKeyUsage", "an app key used for another usage"),
+    ("AppArenaFull", "too many app key handles are open"),
+    ("KemKeyGone", "the KEM key is no longer held"),
+    (
+        "ReceiverUnregistered",
+        "the receiver is not registered on this chain",
+    ),
+    (
+        "RegistrationUaMismatch",
+        "the registration names another UA",
+    ),
+    (
+        "RegistrationKindDisabled",
+        "registering this kind is disabled here",
+    ),
+    (
+        "RegistrationPopInvalid",
+        "the registration's proof of possession fails",
+    ),
+    (
+        "RegistrationKemMissing",
+        "the registration lacks its KEM key",
+    ),
+    (
+        "AbiMismatch",
+        "the contract does not answer the expected ABI",
+    ),
+    (
+        "Internal",
+        "an internal error: the TUI locks every seed and exits",
+    ),
+    ("AccountExists", "the seed lists this account already"),
+    ("GasUnquoted", "no gas table row quotes this operation"),
+    (
+        "ValidUntilRefused",
+        "the validity is past or beyond the chain's window",
+    ),
+    (
+        "TokenUncatalogued",
+        "the factory does not catalogue this token",
+    ),
+    ("LegKeyMismatch", "the registry record holds another key"),
+    (
+        "SignerNotAccountKey",
+        "the signer is not a key of this account",
+    ),
+    (
+        "PqzOpeningUnsupported",
+        "a PQZ token with the sealed opening: not built",
+    ),
+    (
+        "MsigSlotInactive",
+        "an msig slot that is not enabled and accepted",
+    ),
+    (
+        "GasSigBytesMissing",
+        "a gas table verify row without its signature length",
+    ),
+    (
+        "SignedGasAboveCap",
+        "the signed call's gas is above the cap: not sent",
+    ),
+    (
+        "GasItemUnpaired",
+        "a gas table row with per_item and item unpaired",
+    ),
+    (
+        "GasItemUnknown",
+        "a gas table row names a count the SDK cannot read",
+    ),
+    (
+        "GasCountUnknown",
+        "the operation's count cannot be read for its gas",
+    ),
+    (
+        "BlsMultiBelowThreshold",
+        "the valid partial signatures are below threshold",
+    ),
+    ("GasFieldUnknown", "a gas table key outside the format"),
+    (
+        "RegistrationVerifyOnly",
+        "this registry carries the kind verify-only",
+    ),
+    ("UaUnregistered", "no registry generation holds this UA"),
+    (
+        "PqzHomeNone",
+        "the UA has no PQZ home on the registry's walk",
+    ),
+    (
+        "DexNotListed",
+        "the DEX or wrapped token is not on the profile's list",
+    ),
+    (
+        "PqzAuditorNative",
+        "a PQZ auditor must be a UA, not a native key",
+    ),
+    (
+        "GasAboveBlockShare",
+        "a step above half the block gas limit: not sent",
+    ),
+    (
+        "ImportKindRefused",
+        "an imported operation of a kind not checkable here",
+    ),
+    (
+        "ImportNotPayee",
+        "the imported operation pays none of your ids",
+    ),
+    (
+        "ImportRelayerBound",
+        "the imported operation is bound to another relayer",
+    ),
+    ("ImportFeeRefused", "an imported operation carries a fee"),
+    ("ImportExpired", "the imported operation expires too soon"),
+    ("ImportConsumed", "the imported operation is already spent"),
+    (
+        "ImportedOpRefused",
+        "the payer's simulation refused the import",
+    ),
+    (
+        "PayerUnavailable",
+        "no payer for an upload above the free tier",
+    ),
+    ("PaymentRequired", "the bundler asks for payment"),
+    ("UploadRejected", "no bundler accepted the upload"),
+    (
+        "UploadUnsettled",
+        "the upload is still unsettled; its bytes stay kept",
+    ),
+    ("ArweaveItem", "an Arweave data item its parser refused"),
+    (
+        "FileTooLarge",
+        "a file above its bound (a TUI file: 64 KiB)",
+    ),
+    (
+        "FileHashMismatch",
+        "the file's SHA-256 is not the signed one",
+    ),
+    ("Cancelled", "the call was cancelled"),
+    // scaas-rpc (`RpcError::code`)
+    (
+        "EndpointScheme",
+        "an endpoint URL that is not http or https",
+    ),
+    ("EndpointListEmpty", "an endpoint list with no endpoint"),
+    (
+        "EndpointAllFailed",
+        "no endpoint answered: see the endpoints screen",
+    ),
+    (
+        "EndpointNoMajority",
+        "no strict majority agreed: see the endpoints screen",
+    ),
+    (
+        "NoTrustedEndpoint",
+        "no named or default endpoint for this read",
+    ),
+    (
+        "AgreementNeedsThree",
+        "this agreed read needs three endpoints or more",
+    ),
+    (
+        "PinnedReadsUntrusted",
+        "pinned reads are not trusted on this chain",
+    ),
+    (
+        "HeadMoving",
+        "the endpoint's head kept moving during the read",
+    ),
+    ("Revert", "the contract reverted"),
+    (
+        "NodeRefused",
+        "the node refused: its own code is shown beside",
+    ),
+    (
+        "NodeApiVersion",
+        "the node speaks an API version this client does not",
+    ),
+    (
+        "BodyTooLarge",
+        "the request is above the route's body cap: not sent",
+    ),
+    // ua-rs (`wallet::Error::code`), the codes the SDK passes through
+    ("KeyRevoked", "the key's wallet was locked or freed"),
+    ("WalletLocked", "the seed is locked: unlock it first"),
+    ("KindUnavailable", "this build lacks that kind"),
+    ("Rng", "the system's random number generator failed"),
+    ("FalconKeygenCap", "Falcon key generation gave up"),
+    ("FalconSelfCheck", "a Falcon signature failed its own check"),
+    ("PolicyRefused", "the signing policy refused what was asked"),
+    (
+        "WebAuthnAssertion",
+        "the WebAuthn assertion does not verify",
+    ),
+    ("WebAuthnTooLong", "the WebAuthn assertion is too long"),
+    ("KemHolder", "this kind holds no KEM key"),
+    ("KemCheck", "a KEM input failed its checks"),
+    ("Aead", "an authentication tag does not verify"),
+    ("SealOpen", "the seal does not open with this key"),
+    ("SealVersion", "a seal of another version or scheme"),
+    (
+        "ContainerSender",
+        "the container's sender or purpose is not expected",
+    ),
+    (
+        "ContainerReplay",
+        "the container was made outside its window",
+    ),
+    (
+        "VaultOpen",
+        "the passphrase is wrong, or the vault was altered",
+    ),
+    ("VaultParams", "the vault's scrypt parameters are refused"),
+    ("BackupRollback", "the backup is older than the wallet's"),
+    (
+        "WalletMismatch",
+        "another wallet's vault or BIP-39 passphrase",
+    ),
+    (
+        "PqzSetMismatch",
+        "a PQZ parameter set other than this build's",
+    ),
+    (
+        "ExternalSignature",
+        "the external key's signature does not verify",
+    ),
+    ("AppKeyRooted", "the app root key cannot be sealed"),
+    (
+        "PqChatContent",
+        "a PqChat content not as a sealer writes it",
+    ),
+    ("PqChatTooFar", "a PqChat chain walk too far"),
+    ("FileLength", "a file object of the wrong length"),
+    ("FileFrame", "a file object's frame is wrong"),
+    // the TUI's start-up refusals (`Refused`): the start stops with the code and this line
+    ("ArgumentMissing", "an option without its value"),
+    ("ArgumentUnknown", "an argument this build does not take"),
+    ("CapInvalid", "a cap that is not a decimal number"),
+    (
+        "CapRaised",
+        "a cap above the build's: caps may only be lowered",
+    ),
+    (
+        "ConfigRefused",
+        "tui.toml holds a field or value the TUI refuses",
+    ),
+    (
+        "CredentialFileReadable",
+        "a credential file readable by group or others",
+    ),
+    (
+        "CredentialForm",
+        "a credential names one file or one environment name",
+    ),
+    (
+        "CredentialMissing",
+        "the credential's environment variable is not set",
+    ),
+    ("CredentialUnreadable", "the credential file cannot be read"),
+    (
+        "DataDirMissing",
+        "no data directory: set XDG_DATA_HOME or HOME",
+    ),
+    ("DataDirUnusable", "the data directory cannot be used"),
+    (
+        "FeatureRefused",
+        "the SDK was built with a feature the TUI refuses",
+    ),
+    ("FileUnreadable", "a file that cannot be read"),
+    ("HardenFailed", "the process could not be hardened"),
+    (
+        "IdleZero",
+        "idle_secs 0: the idle lock cannot be turned off",
+    ),
+    (
+        "OverlayProfileUnknown",
+        "endpoints.toml names a profile the build has not",
+    ),
+    (
+        "OverlayRefused",
+        "endpoints.toml holds what an overlay may not",
+    ),
+    (
+        "PolicyWeakened",
+        "endpoints.toml weakens a profile's policy",
+    ),
+    (
+        "ProfilesDigest",
+        "the profiles differ from the build's digest",
+    ),
+    ("ProfilesRefused", "the profile file is refused"),
+    (
+        "ProfileUnknown",
+        "tui.toml names a profile the build has not",
+    ),
+    ("RuntimeFailed", "the async runtime could not start"),
+    ("SignalSetup", "the signal handlers could not be set"),
+    ("TerminalIo", "the terminal could not be written"),
+    ("TerminalSetup", "the terminal could not be set up"),
+];
+
+/// The TUI's line for `code`, if it knows the code.
+pub fn message(code: &str) -> Option<&'static str> {
+    MESSAGES.iter().find(|(c, _)| *c == code).map(|(_, m)| *m)
+}
+
+/// `code` as drawn: `Code: message`, or the code alone when the table does not know it (an own note passes unchanged).
+pub fn said(code: &str) -> String {
+    match message(code) {
+        Some(m) => format!("{code}: {m}"),
+        None => code.to_string(),
+    }
+}
+
+/// The node refusal's line under the screen: its code (pattern rule), and the key for its detail.
+pub fn refusal_line(f: &mut Frame, area: Rect, r: &NodeRefusal, look: Look) {
+    let warn = look.style(Style::new().fg(Color::Yellow));
+    let line = Line::from(vec![
+        Span::styled("the node refused: ", warn),
+        Span::styled(r.code.text(look.ascii).to_string(), warn),
+        Span::raw(if r.detail.is_some() {
+            "  (e: its detail)"
+        } else {
+            "  (e: no detail sent)"
+        }),
+    ]);
+    f.render_widget(Paragraph::new(line), area);
+}
+
+/// The lead above a node's detail: what follows is the node's, not the TUI's.
+pub const RAW: &str = "Raw text from the node, not written or checked by the TUI:";
+
+/// The node's detail over `area`, framed as raw text from the node (inert: printable ASCII, 256 bytes).
+pub fn detail(f: &mut Frame, area: Rect, r: &NodeRefusal, look: Look) {
+    let w = 70.min(area.width);
+    let room = usize::from(w.saturating_sub(2));
+    let mut lines = vec![Line::from(RAW), Line::from("")];
+    match &r.detail {
+        Some(d) => lines.extend(wrapped(vec![], 0, d.text(look.ascii), room)),
+        None => lines.push(Line::from("(the node sent no detail)")),
+    }
+    let h = (lines.len() as u16 + 2).min(area.height);
+    let at = Rect::new(
+        area.x + (area.width - w) / 2,
+        area.y + (area.height - h) / 2,
+        w,
+        h,
+    );
+    let block = Block::bordered()
+        .border_set(look.border())
+        .title(" node detail ");
+    f.render_widget(Clear, at);
+    f.render_widget(Paragraph::new(lines).block(block), at);
+}

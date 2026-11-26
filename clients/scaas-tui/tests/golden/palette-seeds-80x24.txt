@@ -1,0 +1,47 @@
+scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
+┌ Seeds ───────────────────────────────────────────────────────────────────────┐
+│> unlocked   ┌ palette: Enter runs, Esc closes ─────────────────┐             │
+│  locked    b│> q                                               │             │
+│  locked     │                                                  │             │
+│  locked     │> quit                          q                 │wrap at eight│
+│             └──────────────────────────────────────────────────┘ytes         │
+│  unlocked  backup pending                Ünïcödé pay\u{202E}fdp              │
+│  locked                    imported_key  an old key                          │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+[field]  Esc back  Enter open  Bksp delete
+-- styles
+ 0   0..10  Reset Reset BOLD
+ 0  10..17  Cyan Reset BOLD
+ 2   3..11  Green Reset NONE
+ 2  14..66  Cyan Reset NONE
+ 3   3..9   Blue Reset NONE
+ 3  13..14  Yellow Reset NONE
+ 3  14..15  Cyan Reset NONE
+ 3  65..66  Cyan Reset NONE
+ 4   3..9   Blue Reset NONE
+ 4  14..15  Cyan Reset NONE
+ 4  65..66  Cyan Reset NONE
+ 5   3..9   Blue Reset NONE
+ 5  14..15  Cyan Reset NONE
+ 5  65..66  Cyan Reset NONE
+ 6  14..66  Cyan Reset NONE
+ 7   3..11  Green Reset NONE
+ 7  13..27  Yellow Reset NONE
+ 8   3..9   Blue Reset NONE
+ 8  29..41  Yellow Reset NONE
+23   9..12  Cyan Reset NONE
+23  19..24  Cyan Reset NONE
+23  31..35  Cyan Reset NONE

@@ -5,6 +5,7 @@
 //! The view shows a window of it; what it drew goes to the gate (`vm::review`). UNAUDITED.
 
 use super::layout::wrapped;
+use super::messages::said;
 use super::text::{inert_value, Inert};
 use super::Look;
 use crate::vm::review::{Note, Review};
@@ -237,9 +238,9 @@ pub fn doc(
     }
     out.push(Line::from(""));
     let last = match (r.note, p.opaque, &r.quote, r.busy) {
-        (Some(Note::NothingSigned(c)), ..) => Err(format!("{NOTHING_SIGNED} {c}")),
-        (Some(Note::Quote(c)), ..) => Err(format!("no quote: {c}; p: another path")),
-        (Some(Note::NothingSent(c)), ..) => Err(format!("{NOTHING_SENT} {c}")),
+        (Some(Note::NothingSigned(c)), ..) => Err(format!("{NOTHING_SIGNED} {}", said(c))),
+        (Some(Note::Quote(c)), ..) => Err(format!("no quote: {}; p: another path", said(c))),
+        (Some(Note::NothingSent(c)), ..) => Err(format!("{NOTHING_SENT} {}", said(c))),
         (None, true, ..) => Err(OPAQUE.into()),
         (None, false, None, _) => Err(WAITING.into()),
         (None, false, Some(_), true) => Err(BUSY.into()),

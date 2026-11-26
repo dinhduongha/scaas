@@ -5,6 +5,7 @@
 
 use super::accounts::{chain_line, colour, mark_spans, MARKS, SEL};
 use super::layout::{scroll, wrapped};
+use super::messages::said;
 use super::Look;
 use crate::vm::accounts::{Accounts, Mark, Row};
 use crate::vm::balances::{Bal, State};
@@ -57,10 +58,12 @@ pub fn draw(
     match &b.state {
         _ if vm.chain.is_none() => {}
         State::Reading => doc.push(Line::from("reading the balances")),
-        State::Failed(code) => doc.push(Line::from(vec![
-            Span::raw("the balances could not be read: "),
-            Span::raw(*code),
-        ])),
+        State::Failed(code) => doc.extend(wrapped(
+            vec![Span::raw("the balances could not be read: ")],
+            2,
+            &said(code),
+            w.saturating_sub(32),
+        )),
         State::Ready {
             block,
             native,

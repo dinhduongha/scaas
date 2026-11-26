@@ -15,12 +15,13 @@ use crate::vm::backup::GATE_WORD;
 use crate::vm::review::{Note as Said, Review, Shown};
 use crate::vm::seeds::{Dialog, Form, HiddenSet, Kind, Mark, Note, Seeds, IMPORT_WORDS};
 use crate::vm::send::{self, Req};
-use crate::vm::{Held, Screen};
+use crate::vm::{Held, NodeRefusal, Palette, Public, Screen};
 use crossterm::event::{Event as Term, KeyEventKind};
 use ratatui::layout::{Constraint, Layout};
 use ratatui::text::Line;
 use ratatui::widgets::{Block, Paragraph};
 use ratatui::Frame;
+use scaas_rpc::FailureKind;
 use scaas_sdk::account::AccountInfo;
 use scaas_sdk::op::{KeyRef, SubmitPath, SubmitQuote};
 use scaas_sdk::vault::SeedInfo;
@@ -149,6 +150,8 @@ pub enum Cmd {
         op: String,
         quote: Box<SubmitQuote>,
     },
+    /// the event loop: one public value onto the clipboard by OSC 52 (CLI-TUI-14; only when it is turned on)
+    Copy(Public),
 }
 
 impl Cmd {
@@ -183,12 +186,16 @@ impl Cmd {
             Cmd::OpState { .. } => "op state",
             Cmd::WalletHistory { .. } => "wallet history",
             Cmd::OpResend { .. } => "op resend",
+            Cmd::Copy(_) => "copy",
         }
     }
 
     /// Handled by the event loop, not the Runner: no `Msg` comes back.
     pub fn local(&self) -> bool {
-        matches!(self, Cmd::Exit(_) | Cmd::Overwrite | Cmd::Purge)
+        matches!(
+            self,
+            Cmd::Exit(_) | Cmd::Overwrite | Cmd::Purge | Cmd::Copy(_)
+        )
     }
 }
 
@@ -268,6 +275,13 @@ pub enum Msg {
         op: String,
         r: R<()>,
     },
+    /// what an SDK error said beyond its code, sent by the Runner just before the result it belongs to (spec §7, §11): a
+    /// node's own refusal (`code`, `detail`), and the endpoints of `chain`'s RPC list a read named as failed
+    Seen {
+        chain: Option<String>,
+        node: Option<(String, Option<String>)>,
+        failed: Vec<(usize, FailureKind)>,
+    },
 }
 
 impl Msg {
@@ -295,7 +309,7 @@ impl Msg {
             Msg::OpRead { r, .. } => e(r),
             Msg::History { r, .. } => e(r),
             Msg::Resent { r, .. } => e(r),
-            Msg::Locked | Msg::WordInList(..) => None,
+            Msg::Locked | Msg::WordInList(..) | Msg::Seen { .. } => None,
         }
     }
 
@@ -324,6 +338,7 @@ impl Msg {
             Msg::OpRead { .. } => "OpRead",
             Msg::History { .. } => "History",
             Msg::Resent { .. } => "Resent",
+            Msg::Seen { .. } => "Seen",
         }
     }
 }
@@ -404,6 +419,13 @@ pub struct App {
     /// the activity list is read again: at the next seed list, the seeds whose accounts come next give their `wallet history`
     reread_seeds: bool,
     reread: std::collections::BTreeSet<String>,
+    /// the endpoints screen's and the settings screen's models (plan T6)
+    pub endpoints: crate::vm::endpoints::Endpoints,
+    pub settings: crate::vm::settings::Settings,
+    /// the command palette, open (CLI-TUI-18)
+    pub palette: Option<Palette>,
+    /// the last node refusal (CLI-TUI-05): its code on a line, its detail on request
+    pub refusal: Option<NodeRefusal>,
 }
 
 impl App {
@@ -477,28 +499,43 @@ impl App {
         match &self.dialog {
             Some(Dialog::Form(_)) if !self.too_small() => Mode::Field,
             Some(Dialog::Review { .. }) if !self.too_small() => Mode::Confirm,
-            None if self.searching() && !self.too_small() => Mode::Field,
+            None if (self.palette.is_some() || self.searching()) && !self.too_small() => {
+                Mode::Field
+            }
             _ => Mode::Keys,
         }
     }
 
-    /// The accounts screen's search takes keys (help aside).
+    /// A list's search takes keys (help, a dialog and the palette aside).
     fn searching(&self) -> bool {
-        self.screen == Screen::Accounts && self.accounts.search.active && !self.help
+        let on = match self.screen {
+            Screen::Accounts => self.accounts.search.active,
+            Screen::Seeds => self.seeds.search.active && self.dialog.is_none(),
+            _ => false,
+        };
+        on && !self.help && self.palette.is_none()
     }
 
     /// The current screen's actions, without an overlay.
     fn screen_actions(&self) -> Vec<Action> {
-        if self.searching() {
-            return self.accounts.actions(&self.seeds);
-        }
         let mut v = match self.screen {
             Screen::Seeds => self.seeds.actions(),
             Screen::Accounts => self.accounts.actions(&self.seeds),
             Screen::Activity => self.activity.actions(),
-            _ => vec![],
+            Screen::Endpoints => self.endpoint_moves(),
+            Screen::Settings => vec![],
         };
+        if self.searching() {
+            return v;
+        }
+        if self.settings.clipboard && self.public().is_some() {
+            v.push(Action::Copy);
+        }
+        if self.refusal.is_some() {
+            v.push(Action::Detail);
+        }
         v.extend([
+            Action::Palette,
             Action::NextScreen,
             Action::PrevScreen,
             Action::Help,
@@ -506,6 +543,54 @@ impl App {
             Action::Quit,
         ]);
         v
+    }
+
+    /// The endpoints screen scrolls when the last frame did not show its whole document.
+    fn endpoint_moves(&self) -> Vec<Action> {
+        let Some((d, _)) = self
+            .last
+            .as_ref()
+            .filter(|(d, _)| d.screen == Screen::Endpoints)
+        else {
+            return vec![];
+        };
+        let mut v = vec![];
+        if d.lines.start > 0 {
+            v.extend([Action::Up, Action::PageUp]);
+        }
+        if d.lines.end < d.len {
+            v.extend([Action::Down, Action::PageDown]);
+        }
+        v
+    }
+
+    /// The public value the copy key takes here (CLI-TUI-14): the selected account's id, the receive view's, the selected
+    /// operation's id.
+    fn public(&self) -> Option<Public> {
+        match self.screen {
+            Screen::Accounts => {
+                let id = match &self.accounts.view {
+                    View::List => self.accounts.selected.clone()?,
+                    View::Receive { id } => id.clone(),
+                    View::Balances(_) => return None,
+                };
+                Some(Public::account(&self.accounts.row(&self.seeds, &id)?.info))
+            }
+            Screen::Activity => {
+                let op = self.activity.selected.as_ref()?;
+                self.activity.get(op).map(Public::op)
+            }
+            _ => None,
+        }
+    }
+
+    /// The palette's entries: the screen's actions (itself aside) whose name holds the query.
+    pub fn palette_entries(&self) -> Vec<Action> {
+        let q = self.palette.as_ref().map_or("", |p| p.query.as_str());
+        self.screen_actions()
+            .into_iter()
+            .filter(|a| *a != Action::Palette && a.name().contains(q))
+            .collect()
     }
 
     /// The actions the current state takes (`too_small`: the last frame showed only the message).
@@ -521,6 +606,17 @@ impl App {
                 return vec![Action::Back, Action::Help];
             }
             return vec![Action::Back, Action::Help, Action::Quit];
+        }
+        if self.refusal.as_ref().is_some_and(|r| r.open) {
+            return vec![Action::Back, Action::Detail];
+        }
+        if self.palette.is_some() {
+            let mut v = vec![Action::Back, Action::Open];
+            if self.palette_entries().len() > 1 {
+                v.extend([Action::NextField, Action::PrevField]);
+            }
+            v.push(Action::Delete);
+            return v;
         }
         match &self.dialog {
             Some(Dialog::Form(f)) => {
@@ -606,8 +702,18 @@ impl App {
     }
 
     fn typed(&mut self, c: char) {
+        if let Some(p) = &mut self.palette {
+            if p.query.len() + c.len_utf8() <= crate::vm::accounts::QUERY_MAX {
+                p.query.push(c);
+                p.sel = 0;
+            }
+            return;
+        }
         if self.searching() {
-            return self.accounts.typed(&self.seeds, c);
+            return match self.screen {
+                Screen::Seeds => self.seeds.typed(c),
+                _ => self.accounts.typed(&self.seeds, c),
+            };
         }
         if let Some(f) = self.form() {
             let full = f.field().is_some_and(|x| !x.push(c));
@@ -645,11 +751,57 @@ impl App {
     }
 
     fn act(&mut self, a: Action) -> Vec<Cmd> {
+        if self.palette.is_some() {
+            return self.act_palette(a);
+        }
         if a == Action::Quit {
             return self.quit();
         }
+        if self.refusal.as_ref().is_some_and(|r| r.open) {
+            // leaving the detail dismisses the refusal
+            self.refusal = None;
+            return vec![];
+        }
         if self.dialog.is_some() && !self.help {
             return self.act_dialog(a);
+        }
+        if !self.help {
+            match a {
+                Action::Palette => {
+                    self.palette = Some(Palette::default());
+                    return vec![];
+                }
+                Action::Detail => {
+                    if let Some(r) = &mut self.refusal {
+                        r.open = true;
+                    }
+                    return vec![];
+                }
+                Action::Copy => return self.public().map(Cmd::Copy).into_iter().collect(),
+                _ => {}
+            }
+        }
+        if self.screen == Screen::Seeds && !self.help {
+            if let Some(out) = self.act_search(a) {
+                return out;
+            }
+        }
+        if self.screen == Screen::Endpoints && !self.help {
+            let (shown, top) = self
+                .last
+                .as_ref()
+                .map_or((1, 0), |(d, _)| (d.lines.len().max(1), d.lines.start));
+            let by = match a {
+                Action::Up => -1,
+                Action::Down => 1,
+                Action::PageUp => -(shown as isize),
+                Action::PageDown => shown as isize,
+                _ => 0,
+            };
+            if by != 0 {
+                self.endpoints.top = top.saturating_add_signed(by);
+                return vec![];
+            }
         }
         if self.screen == Screen::Accounts && !self.help {
             if let Some(out) = self.act_accounts(a) {
@@ -701,9 +853,56 @@ impl App {
             | Action::Path
             | Action::Resend
             | Action::Cancel
-            | Action::Wait => {}
+            | Action::Wait
+            | Action::Palette
+            | Action::Detail
+            | Action::Copy => {}
         }
         vec![]
+    }
+
+    /// The palette's keys: Esc closes it, Tab and Shift-Tab choose, Backspace edits the query, Enter runs the chosen action.
+    fn act_palette(&mut self, a: Action) -> Vec<Cmd> {
+        let entries = self.palette_entries();
+        let Some(p) = &mut self.palette else {
+            return vec![];
+        };
+        let n = entries.len().max(1);
+        match a {
+            Action::NextField => p.sel = (p.sel + 1) % n,
+            Action::PrevField => p.sel = (p.sel + n - 1) % n,
+            Action::Delete => {
+                p.query.pop();
+                p.sel = 0;
+            }
+            Action::Open => {
+                let chosen = entries.get(p.sel).copied();
+                self.palette = None;
+                return chosen.map_or(vec![], |x| self.act(x));
+            }
+            _ => self.palette = None,
+        }
+        vec![]
+    }
+
+    /// The seed list's search (as the accounts list's): `/` opens it, typed into like a field; Enter keeps the filter, Esc
+    /// clears it.
+    fn act_search(&mut self, a: Action) -> Option<Vec<Cmd>> {
+        let s = &mut self.seeds;
+        match a {
+            Action::Search => s.search.active = true,
+            Action::Back if s.search.active || !s.search.query.is_empty() => {
+                s.search = Default::default();
+                s.keep();
+            }
+            Action::Open if s.search.active => s.search.active = false,
+            Action::Delete if s.search.active => {
+                s.search.query.pop();
+                s.keep();
+            }
+            _ => return None,
+        }
+        Some(vec![])
     }
 
     /// A screen gains focus: the accounts screen reads the seed list (its result reads every seed's rows); the activity
@@ -1267,6 +1466,25 @@ impl App {
         let resending =
             |s: &String| matches!(&self.dialog, Some(Dialog::Resending { seed, .. }) if seed == s);
         match m {
+            Msg::Seen {
+                chain,
+                node,
+                failed,
+            } => {
+                if let Some((code, detail)) = node {
+                    self.refusal = Some(NodeRefusal {
+                        code: crate::ui::text::node_code(&code),
+                        detail: detail.as_deref().map(crate::ui::text::inert_detail),
+                        open: false,
+                    });
+                }
+                if let Some(c) = chain {
+                    for (i, k) in failed {
+                        self.endpoints.failed(&c, i, k);
+                    }
+                }
+                vec![]
+            }
             Msg::Seeds(r) => {
                 let ok = r.is_ok();
                 self.seeds.read(r);
@@ -1663,6 +1881,11 @@ impl App {
     pub fn suspend(&mut self) {
         self.dialog = None;
         self.help = false;
+        self.palette = None;
+        self.seeds.search.active = false;
+        if let Some(r) = &mut self.refusal {
+            r.open = false;
+        }
         self.screen = Screen::Seeds;
         self.accounts.view = View::List;
         self.accounts.search.active = false;
@@ -1690,6 +1913,9 @@ impl App {
         }
         if !d.too_small && d.screen == Screen::Activity && self.dialog.is_none() {
             self.activity.top = d.lines.start;
+        }
+        if !d.too_small && d.screen == Screen::Endpoints {
+            self.endpoints.top = d.lines.start;
         }
         if let Some(r) = self.review_mut() {
             r.frame(&d, at);
@@ -1723,13 +1949,17 @@ impl App {
             self.look,
             area.width,
         );
-        let [banner, tabs, main, footer] = Layout::vertical([
+        let [banner, tabs, main, said, footer] = Layout::vertical([
             Constraint::Length(self.banner.len() as u16),
             Constraint::Length(1),
             Constraint::Fill(1),
+            Constraint::Length(u16::from(self.refusal.is_some())),
             Constraint::Length(foot.len() as u16),
         ])
         .areas(area);
+        if let Some(r) = &self.refusal {
+            ui::messages::refusal_line(f, said, r, self.look);
+        }
         let lines: Vec<Line> = self
             .banner
             .iter()
@@ -1786,14 +2016,24 @@ impl App {
                 ui::accounts::draw(f, inner, &self.accounts, &self.seeds, self.look)
             }
             (Screen::Activity, _) => ui::activity::draw(f, inner, &self.activity, self.look),
-            _ => {
-                f.render_widget(Paragraph::new("Not built yet."), inner);
-                0..1
+            (Screen::Endpoints, _) => {
+                let (lines, len) = ui::endpoints::draw(f, inner, &self.endpoints, self.look);
+                d.len = len;
+                lines
             }
+            (Screen::Settings, _) => ui::settings::draw(f, inner, &self.settings, self.look),
         };
         f.render_widget(Paragraph::new(foot), footer);
         if self.help {
             layout::help(f, main, &self.screen_actions(), map, self.look);
+        }
+        if let Some(r) = self.refusal.as_ref().filter(|r| r.open) {
+            ui::messages::detail(f, main, r, self.look);
+            d.covered = true;
+        }
+        if let Some(p) = &self.palette {
+            layout::palette(f, main, p, &self.palette_entries(), map, self.look);
+            d.covered = true;
         }
         d
     }

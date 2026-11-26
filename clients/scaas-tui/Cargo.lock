@@ -4178,6 +4178,7 @@ name = "scaas-tui"
 version = "0.1.0"
 dependencies = [
  "alloy",
+ "base64 0.22.1",
  "crossterm",
  "icu_properties",
  "libc",
@@ -4194,6 +4195,7 @@ dependencies = [
  "tokio",
  "toml",
  "unicode-width",
+ "url",
  "vt100",
  "vte",
  "zeroize",

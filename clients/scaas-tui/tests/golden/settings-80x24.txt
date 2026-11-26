@@ -1,0 +1,33 @@
+scaas-tui  Seeds  Accounts  Activity  Endpoints [Settings]
+┌ Settings ────────────────────────────────────────────────────────────────────┐
+│Read from tui.toml in the configuration directory at start; edit it there.    │
+│                                                                              │
+│idle lock         every seed locked after 120 s without a key                 │
+│colour            on (off under NO_COLOR or colour = false)                   │
+│ASCII             off (on under ascii = true or a non-UTF-8 locale)           │
+│key map           vim                                                         │
+│clipboard         on (when on: y copies an id or an address, by OSC 52)       │
+│default profile   local                                                       │
+│                                                                              │
+│caps in force (tui.toml may lower each, never raise it):                      │
+│  max_fee_per_gas 1000000000000  (the build's)                                │
+│  max_gas         1000000  (lowered from the build's 16777216)                │
+│  max_cost        1000000000000000000  (the build's)                          │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+[keys]  ^P/: palette  Tab/→/l next screen  S-Tab/←/h previous screen  ? help
+L lock all  q quit
+-- styles
+ 0   0..10  Reset Reset BOLD
+ 0  48..58  Cyan Reset BOLD
+22   8..12  Cyan Reset NONE
+22  22..29  Cyan Reset NONE
+22  43..52  Cyan Reset NONE
+22  70..71  Cyan Reset NONE
+23   0..1   Cyan Reset NONE
+23  12..13  Cyan Reset NONE

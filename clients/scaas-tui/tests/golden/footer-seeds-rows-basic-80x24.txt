@@ -1,3 +1,3 @@
 [keys]  ↑ up  ↓ down  PgUp page up  PgDn page down  Home first  End last
-Enter open  n new seed  i import  H hidden set  d remove  Tab/→ next screen
-S-Tab/← previous screen  ? help  L lock all  q quit
+Enter open  n new seed  i import  H hidden set  d remove  / search  ^P palette
+Tab/→ next screen  S-Tab/← previous screen  ? help  L lock all  q quit

@@ -2,6 +2,7 @@
 //! The dialogs over the seed list (spec §5.3, §8): the forms (a secret field is one fixed placeholder, whatever it holds), the
 //! backup's gate with its warning (CLI-TUI-15), the words once, the purge offer (CLI-TUI-16). UNAUDITED.
 
+use super::messages::said;
 use super::Look;
 use crate::input::secret::{Check, Field, PLACEHOLDER};
 use crate::vm::backup::WARNING;
@@ -180,7 +181,7 @@ fn form_lines(
             lines.push(Line::from("working: waiting for the SDK"));
         }
         if let Some(n) = form.note {
-            lines.push(Line::styled(n, note));
+            lines.push(Line::styled(said(n), note));
         }
     }
     lines.extend(intro(form.kind).iter().map(|s| Line::from(*s)));
@@ -231,7 +232,7 @@ fn form_lines(
         lines.push(Line::from("working: waiting for the SDK"));
     }
     if let Some(n) = form.note {
-        lines.push(Line::styled(n, note));
+        lines.push(Line::styled(said(n), note));
     }
     lines
 }

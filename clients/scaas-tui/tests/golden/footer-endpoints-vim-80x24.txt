@@ -1,2 +1,2 @@
-[keys]  Tab/→/l next screen  S-Tab/←/h previous screen  ? help  L lock all
-q quit
+[keys]  ^P/: palette  Tab/→/l next screen  S-Tab/←/h previous screen  ? help
+L lock all  q quit

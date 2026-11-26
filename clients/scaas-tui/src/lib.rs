@@ -28,7 +28,7 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
-use ui::text::{inert_name, inert_value, print_outside, Inert};
+use ui::text::{inert_value, print_outside, Inert};
 
 /// A start-up refusal: a code and where (the TUI's own words; never a value from a file, a URL or a secret).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -255,7 +255,9 @@ pub fn run() -> ExitCode {
         Ok(c) => c,
         Err(r) => {
             term::restore();
-            print_outside(&inert_value(&format!("scaas-tui: {}: {}", r.code, r.what)));
+            // the code with the TUI's line for it, then where (spec §10: a refused file stops the start with a named message)
+            let said = ui::messages::said(r.code);
+            print_outside(&inert_value(&format!("scaas-tui: {said} ({})", r.what)));
             ExitCode::FAILURE
         }
     }
@@ -274,9 +276,10 @@ fn start() -> Result<ExitCode, Refused> {
         None => config::TuiConfig::default(),
     };
     let (mut profiles, banner) = load_profiles(&args)?;
+    let mut added = vec![];
     if let Some(f) = cfg_dir.map(|d| d.join("endpoints.toml")) {
         if let Some(t) = config::read_bounded(&f, "endpoints.toml")? {
-            config::apply_overlay(&t, &mut profiles)?;
+            added = config::apply_overlay(&t, &mut profiles)?;
         }
     }
     if let Some(k) = &tui.default_profile {
@@ -299,6 +302,8 @@ fn start() -> Result<ExitCode, Refused> {
         ascii: tui.ascii || !ui::utf8_locale(|k| std::env::var(k).ok()),
     };
     let mut app = App::new(banner, look, tui.keymap);
+    app.endpoints = vm::endpoints::Endpoints::of(&profiles, &added);
+    app.settings = vm::settings::Settings::of(&tui, look, &limits);
     app.idle = idle::Idle::new(tui.idle_secs);
     app.remote = vm::backup::remote(|k| std::env::var_os(k).is_some());
     // the chains the accounts screen offers: the EVM profiles in use, the default profile first chosen
@@ -317,17 +322,7 @@ fn start() -> Result<ExitCode, Refused> {
         .or_else(|| app.accounts.chains.first().map(|c| c.key.clone()));
     // the quote's caps in force and the gateways it names by index (CLI-TUI-12, CLI-TUI-06)
     app.limits = limits.clone();
-    app.gateways = profiles
-        .iter()
-        .map(|p| {
-            let labels = p
-                .gateways
-                .iter()
-                .map(|g| inert_name(g.label.as_deref().unwrap_or("(no label)")))
-                .collect();
-            (p.key.clone(), labels)
-        })
-        .collect();
+    app.gateways = vm::endpoints::gateway_labels(&profiles);
     let handle = rt.handle().clone();
     rt.block_on(session(
         SdkConfig {
@@ -462,6 +457,13 @@ async fn session(cfg: SdkConfig, mut app: App) -> Result<ExitCode, Refused> {
                 Cmd::Purge => {
                     let mut out = std::io::stdout();
                     out.write_all(term::PURGE)
+                        .and_then(|_| out.flush())
+                        .map_err(io_refused)?;
+                }
+                // CLI-TUI-14: the App emits it only when the clipboard is on, and only for a public value
+                Cmd::Copy(p) => {
+                    let mut out = std::io::stdout();
+                    out.write_all(&term::osc52(p.text()))
                         .and_then(|_| out.flush())
                         .map_err(io_refused)?;
                 }

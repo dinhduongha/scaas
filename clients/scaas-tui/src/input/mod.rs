@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Keys (spec §12; CLI-TUI-07, CLI-TUI-16, CLI-TUI-18): a key goes to an [`Action`] through the tables below, the one source
-//! of both what a screen does and what its footer lists. `basic` (the default) is modeless; `vim` adds `h j k l`, `gg` / `G`,
-//! `Ctrl-D` / `Ctrl-U`. Inside a text or secret field ([`Mode::Field`]) every printable key is input and the same few keys
+//! of both what a screen does and what its footer lists. `basic` (the default) is modeless (`/` search, `Ctrl-P` the
+//! palette); `vim` adds `h j k l`, `gg` / `G`, `Ctrl-D` / `Ctrl-U` and `:` (the palette). Inside a text or secret field ([`Mode::Field`]) every printable key is input and the same few keys
 //! leave or edit it under either map; the confirm screen ([`Mode::Confirm`]) has one table for both maps, by line or page
 //! only, never a jump to the end (CLI-TUI-08 (2)), and is the only place `Ctrl-Y` is bound. Never bound: `Ctrl-B`, `Ctrl-A`,
 //! `Ctrl-S`, `Ctrl-Q`, `Ctrl-\`; no action needs `Alt` or a function key (tests/keymap.rs). UNAUDITED.
@@ -53,6 +53,12 @@ pub enum Action {
     Resend,
     Cancel,
     Wait,
+    /// the command palette (plan T6, CLI-TUI-18): the current screen's actions by name, one run by Enter
+    Palette,
+    /// a node's refusal (plan T6, CLI-TUI-05): its `detail`, shown on request only, framed as raw text from the node
+    Detail,
+    /// one public value by OSC 52, when the clipboard is turned on (CLI-TUI-14)
+    Copy,
 }
 
 impl Action {
@@ -90,6 +96,49 @@ impl Action {
             Action::Resend => "resend",
             Action::Cancel => "cancel",
             Action::Wait => "wait",
+            Action::Palette => "palette",
+            Action::Detail => "node detail",
+            Action::Copy => "copy",
+        }
+    }
+
+    /// The palette's name for it (CLI-TUI-18): the CLI's subcommand where the action runs one, else its word.
+    pub fn name(self) -> &'static str {
+        match self {
+            Action::Generate => "vault generate",
+            Action::Import => "vault import-words",
+            Action::Lock => "vault lock",
+            Action::LockAll => "vault lock-all",
+            Action::Hidden => "vault open-hidden",
+            Action::Remove => "vault remove",
+            Action::Send => "wallet prepare-transfer",
+            Action::Pay => "wallet prepare-pay",
+            Action::Resend => "op resend",
+            Action::Cancel => "wallet prepare-cancel-nonce",
+            Action::Up => "up",
+            Action::Down => "down",
+            Action::PageUp => "page-up",
+            Action::PageDown => "page-down",
+            Action::First => "first",
+            Action::Last => "last",
+            Action::NextScreen => "next-screen",
+            Action::PrevScreen => "previous-screen",
+            Action::Open => "open",
+            Action::Back => "back",
+            Action::Help => "help",
+            Action::Quit => "quit",
+            Action::Confirm => "confirm",
+            Action::NextField => "next-field",
+            Action::PrevField => "previous-field",
+            Action::Delete => "delete",
+            Action::Receive => "receive",
+            Action::Chain => "chain",
+            Action::Search => "search",
+            Action::Path => "path",
+            Action::Wait => "wait",
+            Action::Palette => "palette",
+            Action::Detail => "node-detail",
+            Action::Copy => "copy",
         }
     }
 }
@@ -164,6 +213,9 @@ pub const BASIC: &[Binding] = &[
     b(&[Chord(K::Char('R'), NONE)], "R", Action::Resend),
     b(&[Chord(K::Char('C'), NONE)], "C", Action::Cancel),
     b(&[Chord(K::Char('w'), NONE)], "w", Action::Wait),
+    b(&[Chord(K::Char('p'), CTRL)], "^P", Action::Palette),
+    b(&[Chord(K::Char('e'), NONE)], "e", Action::Detail),
+    b(&[Chord(K::Char('y'), NONE)], "y", Action::Copy),
     b(&[Chord(K::Char('L'), NONE)], "L", Action::LockAll),
     b(&[Chord(K::Char('q'), NONE)], "q", Action::Quit),
 ];
@@ -182,6 +234,7 @@ pub const VIM: &[Binding] = &[
     b(&[Chord(K::Char('G'), NONE)], "G", Action::Last),
     b(&[Chord(K::Char('l'), NONE)], "l", Action::NextScreen),
     b(&[Chord(K::Char('h'), NONE)], "h", Action::PrevScreen),
+    b(&[Chord(K::Char(':'), NONE)], ":", Action::Palette),
 ];
 
 /// A text or secret field under either map (CLI-TUI-16): every printable key is input; these leave it or edit it.

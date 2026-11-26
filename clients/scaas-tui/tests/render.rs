@@ -209,7 +209,8 @@ fn footer_lines(frame: &str) -> Vec<String> {
     lines[last + 1..].iter().map(|l| l.to_string()).collect()
 }
 
-/// The key labels a footer lists: each entry's first word, split at `/` (the first entry is the mode).
+/// The key labels a footer lists: each entry's first word, split at `/` (the first entry is the mode); the key `/` itself
+/// (plan T6: search on the seed list) is one label.
 fn footer_keys(frame: &str) -> Vec<String> {
     let all = footer_lines(frame).join("  ");
     let mut entries = all.split("  ").filter(|e| !e.trim().is_empty());
@@ -220,12 +221,11 @@ fn footer_keys(frame: &str) -> Vec<String> {
     );
     entries
         .flat_map(|e| {
-            e.split_whitespace()
-                .next()
-                .unwrap()
-                .split('/')
-                .map(str::to_string)
-                .collect::<Vec<_>>()
+            let k = e.split_whitespace().next().unwrap();
+            if k == "/" {
+                return vec![k.to_string()];
+            }
+            k.split('/').map(str::to_string).collect::<Vec<_>>()
         })
         .collect()
 }
@@ -492,4 +492,150 @@ async fn runner_reads_seeds() {
     assert_eq!(m, Msg::Seeds(Ok(vec![])));
     a.msg(m);
     assert_eq!(a.seeds.flow, Flow::Ready);
+}
+
+/// The command palette (CLI-TUI-18): `Ctrl-P`, and `:` under vim, list exactly the current screen's actions (itself aside) by
+/// their CLI-style names; it is a text field (printable keys are its query, `q` quits nothing); Enter runs the chosen one,
+/// Esc closes it. The control: a name not of the screen is not listed.
+#[test]
+fn palette_runs_screen_actions() {
+    use scaas_tui::input::{Action, Mode};
+    let ctrl_p = Event::Key(KeyEvent::new(KeyCode::Char('p'), KeyModifiers::CONTROL));
+    for (map, open) in [
+        (Keymap::Basic, ctrl_p.clone()),
+        (Keymap::Vim, ctrl_p.clone()),
+        (Keymap::Vim, key(KeyCode::Char(':'))),
+    ] {
+        for (name, base) in states(map).into_iter().filter(|(n, _)| *n != "help") {
+            let mut a = base;
+            let listed = a.actions(false);
+            assert!(listed.contains(&Action::Palette), "{name}: no palette");
+            assert_eq!(a.input(std::slice::from_ref(&open), Instant::now()), vec![]);
+            assert!(a.palette.is_some() && a.mode() == Mode::Field, "{name}");
+            let want: Vec<Action> = listed
+                .into_iter()
+                .filter(|x| *x != Action::Palette)
+                .collect();
+            assert_eq!(a.palette_entries(), want, "{map:?} {name}");
+            let t = text(&mut a, 80, 24);
+            for x in want.iter().take(12) {
+                assert!(t.contains(x.name()), "{name}: {} not drawn\n{t}", x.name());
+            }
+            if name == "seeds-rows" {
+                assert!(!t.contains("wallet prepare-transfer"), "{t}");
+            }
+            press(&mut a, KeyCode::Esc);
+            assert!(a.palette.is_none());
+        }
+    }
+    // a text field: `q` and `L` are typed, never run; Enter runs the one entry the query keeps
+    let mut a = app(COLOUR, Keymap::Basic, Some(rows()));
+    a.input(std::slice::from_ref(&ctrl_p), Instant::now());
+    for c in "lock-all".chars() {
+        assert_eq!(press(&mut a, KeyCode::Char(c)), vec![]);
+    }
+    assert_eq!(a.palette_entries(), vec![Action::LockAll]);
+    let t = text(&mut a, 80, 24);
+    assert!(
+        t.contains("> lock-all") && t.contains("vault lock-all"),
+        "{t}"
+    );
+    assert_eq!(
+        press(&mut a, KeyCode::Enter),
+        vec![Cmd::Overwrite, Cmd::VaultLockAll]
+    );
+    assert!(a.palette.is_none());
+    // Tab chooses the next entry; Enter runs it
+    let mut a = app(COLOUR, Keymap::Basic, Some(rows()));
+    a.input(std::slice::from_ref(&ctrl_p), Instant::now());
+    for c in "vault".chars() {
+        press(&mut a, KeyCode::Char(c));
+    }
+    let e = a.palette_entries();
+    assert!(
+        e.len() >= 3 && e.iter().all(|x| x.name().starts_with("vault")),
+        "{e:?}"
+    );
+    press(&mut a, KeyCode::Tab);
+    let chosen = e[1];
+    let mut b = a.clone();
+    b.palette = None;
+    let direct = b.input(
+        &[key(match chosen {
+            Action::Lock => KeyCode::Char('x'),
+            Action::Generate => KeyCode::Char('n'),
+            Action::Import => KeyCode::Char('i'),
+            Action::Hidden => KeyCode::Char('H'),
+            Action::Remove => KeyCode::Char('d'),
+            Action::LockAll => KeyCode::Char('L'),
+            x => panic!("{x:?}"),
+        })],
+        Instant::now(),
+    );
+    assert_eq!(press(&mut a, KeyCode::Enter), direct, "{chosen:?}");
+    assert_eq!(format!("{:?}", a.dialog), format!("{:?}", b.dialog));
+    assert!(a.dialog.is_some(), "{chosen:?} opened nothing");
+    // q in the palette is its query
+    let mut a = app(COLOUR, Keymap::Basic, Some(rows()));
+    a.input(&[ctrl_p], Instant::now());
+    assert_eq!(press(&mut a, KeyCode::Char('q')), vec![]);
+    assert_eq!(a.palette.as_ref().unwrap().query, "q");
+    assert!(a.palette_entries().iter().all(|x| x.name().contains('q')));
+    let mut errs = vec![];
+    if let Err(e) = golden::check("palette-seeds-80x24", &text(&mut a, 80, 24)) {
+        errs.push(e);
+    }
+    assert!(errs.is_empty(), "{}", errs.join("\n\n"));
+}
+
+/// `/` on the seed list, as on the accounts list: the rows whose drawn (inert) label holds the query; Enter keeps the
+/// filter, Esc clears it; the selection stays by id.
+#[test]
+fn seed_search_filters_inert_text() {
+    let mut a = app(COLOUR, Keymap::Basic, Some(rows()));
+    press(&mut a, KeyCode::Down);
+    assert_eq!(a.seeds.selected.as_deref(), Some("s2"));
+    assert_eq!(press(&mut a, KeyCode::Char('/')), vec![]);
+    assert_eq!(a.mode(), scaas_tui::input::Mode::Field);
+    for c in "sav".chars() {
+        assert_eq!(press(&mut a, KeyCode::Char(c)), vec![]);
+    }
+    let t = text(&mut a, 80, 24);
+    assert!(
+        t.contains("search: sav") && t.contains("savings 2026") && !t.contains("daily"),
+        "{t}"
+    );
+    assert_eq!(a.seeds.selected.as_deref(), Some("s2"));
+    // the escape is what is drawn, so it is what is found
+    press(&mut a, KeyCode::Esc);
+    press(&mut a, KeyCode::Char('/'));
+    for c in "\\u{202E}".chars() {
+        press(&mut a, KeyCode::Char(c));
+    }
+    let t = text(&mut a, 80, 24);
+    assert!(
+        t.contains("pay\\u{202E}fdp") && !t.contains("savings"),
+        "{t}"
+    );
+    assert_eq!(a.seeds.selected.as_deref(), Some("s5"));
+    let mut errs = vec![];
+    if let Err(e) = golden::check("seeds-search-80x24", &t) {
+        errs.push(e);
+    }
+    // Enter keeps the filter; the list's keys act on the shown rows only; Esc clears it, the selection kept
+    press(&mut a, KeyCode::Enter);
+    assert_eq!(a.mode(), scaas_tui::input::Mode::Keys);
+    assert!(text(&mut a, 80, 24).contains("filter (Esc clears)"));
+    press(&mut a, KeyCode::Down);
+    assert_eq!(a.seeds.selected.as_deref(), Some("s5"));
+    press(&mut a, KeyCode::Esc);
+    let t = text(&mut a, 80, 24);
+    assert!(t.contains("daily") && t.contains("savings"), "{t}");
+    assert_eq!(a.seeds.selected.as_deref(), Some("s5"));
+    assert!(a.seeds.search.query.is_empty());
+    // no row, no search
+    let mut e = app(COLOUR, Keymap::Basic, Some(vec![]));
+    assert_eq!(press(&mut e, KeyCode::Char('/')), vec![]);
+    assert_eq!(e.mode(), scaas_tui::input::Mode::Keys);
+    assert!(errs.is_empty(), "{}", errs.join("\n\n"));
 }

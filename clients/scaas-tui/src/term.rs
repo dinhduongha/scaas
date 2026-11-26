@@ -58,6 +58,13 @@ pub fn enter() -> Result<(), Refused> {
 /// The scrollback purge (CSI 3 J): only after a reveal where the alternate screen was not confirmed, on consent (CLI-TUI-16).
 pub const PURGE: &[u8] = b"\x1b[3J";
 
+/// OSC 52: `text` onto the clipboard (CLI-TUI-14; the App gives it public values only, and only when turned on).
+pub fn osc52(text: &str) -> Vec<u8> {
+    use base64::Engine;
+    let b = base64::engine::general_purpose::STANDARD.encode(text);
+    format!("\x1b]52;c;{b}\x07").into_bytes()
+}
+
 /// Whether the terminal confirms the alternate screen (spec §5.3): a DECRQM query of mode 1049 (`CSI ? 1049 $ p`) then DA1
 /// (`CSI c`), read off the terminal before the input thread starts; confirmed only by `CSI ? 1049 ; 1 $ y` or `; 2 $ y`
 /// before DA1's answer. No DA1 answer within a second also means "not confirmed" (the T1 verify record: tmux answers DA1,

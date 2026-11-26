@@ -6,10 +6,13 @@ pub mod accounts;
 pub mod activity;
 pub mod backup;
 pub mod balances;
+pub mod endpoints;
 pub mod layout;
+pub mod messages;
 pub mod receive;
 pub mod review;
 pub mod seeds;
+pub mod settings;
 pub mod text;
 
 use crate::vm::Screen;
