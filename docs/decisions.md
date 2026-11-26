@@ -12826,6 +12826,23 @@ Change (controller calls of scaas-tui plan T4; owner: no; status: SPECIFIED, cod
 
 Change (owner 2026-11-24, answers to spec §16, verbatim on the Source line; owner: yes; status: SPECIFIED): (O8) Q-T2 yes: the TUI links `pqchat-core` and `pqvault-core` (CLI-TUI-01, spec §5.10, plan T14); Q-T5, Q-T6 and Q-T7 agreed as recommended (CLI-TUI-13, CLI-TUI-14, CLI-TUI-15, now owner rules). UNAUDITED.
 
+<a id="CLI-TUI-31"></a>
+### CLI-TUI-31 — Owner rulings of 2026-11-26: public topics in the TUI, read and write; TreeKEM mode 1 sessions now
+- old: — · status: current · owner: yes · date: 2026-11-26 · normative: decisions.md#CLI-TUI-31 · superseded-by: —
+
+**Rule.** The owner's rulings as stated (verbatim on the Source line). (1) The TUI gets a part C, public topics, **read and write**,
+over `pqchat-core`'s topics (CTR-CHAT-15 to CTR-CHAT-18): browse the paged lists, open a topic, read posts and threaded replies,
+an entry's versions and score; create and update a topic, set a writer, post, reply, edit, vote, each signed by `ua-rs` through
+the SDK and reviewed (CLI-TUI-02). (2) Chat **mode 1** (`groupMode = 1`, TreeKEM, CLI-PQC-17) is built now in the TUI's chat part
+(plan T14 part B), shown as `pqchat-core`'s tree mode exposes it; the plan's refusal of tree sessions is dropped. Order (controller,
+same day): part C after part A; part B after `pqchat-core`'s tree-mode fixes are merged into `dev` and `dev` into `scaas-tui`.
+**Status.** SPECIFIED (spec §1 O9, §5.10; plan T14 parts B and C; CLI-TUI-01). UNAUDITED.
+**Why.** Topics need no Matrix login and no encryption, so they reach the terminal first; mode 1 is the crate's group mode for larger
+sessions and the TUI is one of its front-ends.
+**Cost if wrong.** A TUI that reads topics but cannot answer them; tree sessions refused in one front-end while the others offer them.
+**Source.** Owner 2026-11-26, verbatim "Thêm phần C, cả đọc lẫn ghi, reply .v.v. Chat mode 1: Làm luôn." (Add part C, read and
+write, replies and so on. Chat mode 1: do it now.)
+
 ## 43. Clients — chat app core (`pqchat-core`)
 
 The rules are in [clients/pqchat-core.md](clients/pqchat-core.md); the design is the [pqchat-core spec](superpowers/specs/2026-11-17-pqchat-core.md) (Fable's review of 2026-11-17 applied, its §14), the plan its [build plan](superpowers/plans/2026-11-17-pqchat-core.md). The protocol stays normative in [contracts/pqchat.md](contracts/pqchat.md) and the UA-7 spec.
