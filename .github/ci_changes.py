@@ -357,7 +357,12 @@ if __name__ == "__main__":
     assert not needed(["clients/scaas-sdk/runs/2026-11-17-scaas-sdk-summary.txt"])["scaas-sdk"]
     # scaas-tui plan T1: its own crate starts its job (and the crate-wide checks), no other client's; pqvault-core (its feature
     # `pqvault`) starts it too; its runs/ records start only `docs`
-    assert {j for j, r in needed(["clients/scaas-tui/src/lib.rs"]).items() if r} == {"scaas-tui", "test-features", "ua-deps", "docs"}
+    assert {j for j, r in needed(["clients/scaas-tui/src/lib.rs"]).items() if r} == {
+        "scaas-tui",
+        "test-features",
+        "ua-deps",
+        "docs",
+    }
     assert needed(["clients/pqvault-core/src/lib.rs"])["scaas-tui"]
     assert not needed(["clients/scaas-tui/runs/2026-11-17-scaas-tui-summary.txt"])["scaas-tui"]
     assert needed(["smartcontracts/vectors/keystore/keystore.json"])["keystore-vectors"]

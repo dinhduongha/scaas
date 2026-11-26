@@ -218,7 +218,11 @@ pub fn same_mode(a: &libc::termios, b: &libc::termios) -> bool {
 
 /// The bytes replayed on an 80 × 24 terminal.
 pub fn screen(bytes: &[u8]) -> vt100::Screen {
-    let mut p = vt100::Parser::new(24, 80, 0);
+    let mut p = vt100::Parser::new(
+        std::num::NonZeroU16::new(24).unwrap(),
+        std::num::NonZeroU16::new(80).unwrap(),
+        0,
+    );
     p.process(bytes);
     p.screen().clone()
 }

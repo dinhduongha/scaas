@@ -239,6 +239,20 @@ fn read_input(tx: tokio::sync::mpsc::UnboundedSender<Batch>) {
     }
 }
 
+type Term = ratatui::Terminal<ratatui::backend::CrosstermBackend<std::io::Stdout>>;
+
+/// The cells overwritten with spaces and a new terminal whose buffers match them, so the next frame draws in full. Not
+/// ratatui's `clear`: it asks the terminal for the cursor position (DSR), which a terminal may never answer.
+fn fresh_terminal() -> Result<Term, Refused> {
+    let (w, h) = crossterm::terminal::size().map_err(io_refused)?;
+    let mut out = std::io::stdout();
+    out.write_all(&term::clear_bytes(w, h))
+        .and_then(|_| out.flush())
+        .map_err(io_refused)?;
+    ratatui::Terminal::new(ratatui::backend::CrosstermBackend::new(std::io::stdout()))
+        .map_err(io_refused)
+}
+
 fn io_refused<E>(_: E) -> Refused {
     Refused::new("TerminalIo", "the terminal")
 }
@@ -283,10 +297,7 @@ async fn session(cfg: SdkConfig, mut app: App) -> Result<ExitCode, Refused> {
     });
 
     term::enter()?;
-    let mut terminal =
-        ratatui::Terminal::new(ratatui::backend::CrosstermBackend::new(std::io::stdout()))
-            .map_err(io_refused)?;
-    terminal.clear().map_err(io_refused)?;
+    let mut terminal = fresh_terminal()?;
     let (in_tx, mut in_rx) = unbounded_channel::<Batch>();
     std::thread::spawn(move || read_input(in_tx));
 
@@ -310,19 +321,20 @@ async fn session(cfg: SdkConfig, mut app: App) -> Result<ExitCode, Refused> {
                 term::stop_self();
                 // continued: back in (the SIGCONT arm redraws as well; plan T3 checks the idle deadline here)
                 term::enter()?;
-                terminal.clear().map_err(io_refused)?;
+                terminal = fresh_terminal()?;
                 vec![]
             }
             _ = cont.recv() => {
                 term::enter()?;
-                terminal.clear().map_err(io_refused)?;
+                terminal = fresh_terminal()?;
                 vec![]
             }
         };
-        for c in cmds {
-            match c {
-                Cmd::Exit(e) => return Ok(leave(&runner, e).await),
-            }
+        // plan T2: the other commands go to the Runner; an exit ends the loop
+        if let Some(Cmd::Exit(e)) = cmds.into_iter().find(|c| matches!(c, Cmd::Exit(_))) {
+            // ratatui's terminal shows the cursor when dropped: before the restore, never after it
+            drop(terminal);
+            return Ok(leave(&runner, e).await);
         }
     }
 }

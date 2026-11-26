@@ -10,37 +10,44 @@ use std::process::Command;
 
 const DIR: &str = env!("CARGO_MANIFEST_DIR");
 
+/// The crates of the build (`cargo tree`, forward) and every feature of `scaas-sdk` the build turns on (`-i scaas-sdk`: the
+/// forward tree does not list a dependency feature that only the root's own features enable), one node per line.
 fn tree(manifest: &Path, features: &[&str]) -> String {
-    let mut c = Command::new(env!("CARGO"));
-    c.args([
-        "tree",
-        "--locked",
-        "--offline",
-        "-e",
-        "features",
-        "--prefix",
-        "none",
-        "--manifest-path",
-    ])
-    .arg(manifest);
-    if features.contains(&"--no-default-features") {
-        c.arg("--no-default-features");
+    let mut out = String::new();
+    for extra in [&[][..], &["-i", "scaas-sdk"][..]] {
+        let mut c = Command::new(env!("CARGO"));
+        c.args([
+            "tree",
+            "--locked",
+            "--offline",
+            "-e",
+            "features",
+            "--prefix",
+            "none",
+        ])
+        .args(extra)
+        .arg("--manifest-path")
+        .arg(manifest);
+        if features.contains(&"--no-default-features") {
+            c.arg("--no-default-features");
+        }
+        let f: Vec<&str> = features
+            .iter()
+            .copied()
+            .filter(|f| !f.starts_with("--"))
+            .collect();
+        if !f.is_empty() {
+            c.args(["--features", &f.join(",")]);
+        }
+        let o = c.output().unwrap();
+        assert!(
+            o.status.success(),
+            "cargo tree: {}",
+            String::from_utf8_lossy(&o.stderr)
+        );
+        out.push_str(&String::from_utf8(o.stdout).unwrap());
     }
-    let f: Vec<&str> = features
-        .iter()
-        .copied()
-        .filter(|f| !f.starts_with("--"))
-        .collect();
-    if !f.is_empty() {
-        c.args(["--features", &f.join(",")]);
-    }
-    let o = c.output().unwrap();
-    assert!(
-        o.status.success(),
-        "cargo tree: {}",
-        String::from_utf8_lossy(&o.stderr)
-    );
-    String::from_utf8(o.stdout).unwrap()
+    out
 }
 
 /// What the tree must not hold, by line: an empty list passes.

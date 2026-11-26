@@ -87,6 +87,8 @@ pub fn restore() {
 /// The panic hook (CLI-TUI-10): restore, print only the location (the message may hold data), abort.
 pub fn install_panic_hook() {
     std::panic::set_hook(Box::new(|info| {
+        // held until the abort: another thread drawing blocks at its next write, so no frame follows the restore
+        let _out = std::io::stdout().lock();
         restore();
         match info.location() {
             Some(l) => eprintln!("scaas-tui: internal error at {}:{}", l.file(), l.line()),
