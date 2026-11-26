@@ -1,0 +1,348 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! `scaas-tui`: the terminal front-end over `scaas-sdk` (CLI-TUI-01, docs/clients/scaas-tui.md; spec
+//! docs/superpowers/specs/2026-11-17-scaas-tui.md; plan docs/superpowers/plans/2026-11-17-scaas-tui.md). Every call goes to the
+//! SDK; the TUI holds no cryptography, transport, signer or byte format (CLI-TUI-17). UNAUDITED.
+#![forbid(unsafe_code)]
+#![deny(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
+
+pub mod app;
+pub mod config;
+pub mod profiles;
+pub mod runner;
+pub mod term;
+pub mod ui;
+
+use app::{App, Cmd, Exit, Msg};
+use runner::Runner;
+use scaas_sdk::{bits, ChainProfile, Limits, Sdk, SdkConfig};
+use std::ffi::OsString;
+use std::io::Write;
+use std::path::PathBuf;
+use std::process::ExitCode;
+use std::time::{Duration, Instant};
+use ui::text::{inert_value, print_outside, Inert};
+
+/// A start-up refusal: a code and where (the TUI's own words; never a value from a file, a URL or a secret).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Refused {
+    pub code: &'static str,
+    pub what: String,
+}
+
+impl Refused {
+    pub fn new(code: &'static str, what: impl Into<String>) -> Refused {
+        Refused {
+            code,
+            what: what.into(),
+        }
+    }
+}
+
+/// The SDK features the TUI refuses to run with (CLI-TUI-17), by bit and name.
+pub const REFUSED_FEATURES: [(u64, &str); 3] = [
+    (bits::NATIVE_NETWORKS, "native-networks"),
+    (bits::RAW_NATIVE, "raw-native"),
+    (bits::OPAQUE_CALLS, "opaque-calls"),
+];
+
+/// The start check over `Sdk::features()`'s bits: `FeatureRefused` naming the first refused feature present.
+pub fn check_features(mask: u64) -> Result<(), Refused> {
+    for (bit, name) in REFUSED_FEATURES {
+        if mask & bit != 0 {
+            return Err(Refused::new("FeatureRefused", name));
+        }
+    }
+    Ok(())
+}
+
+/// The PTY tests' injected faults (feature `test-hooks`, never in a release): extra feature bits OR'ed into the SDK's (they
+/// can only add a refused bit, never hide one), and the fault the key `!` sets off.
+#[cfg(feature = "test-hooks")]
+mod hooks {
+    pub fn extra_bits() -> u64 {
+        std::env::var("SCAAS_TUI_TEST_FEATURES")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0)
+    }
+
+    pub fn fault() -> String {
+        std::env::var("SCAAS_TUI_TEST_FAULT").unwrap_or_default()
+    }
+
+    #[allow(clippy::panic)]
+    pub fn panic_now() -> ! {
+        panic!("scaas-tui-canary-panic-5f1d")
+    }
+}
+
+#[cfg(not(feature = "test-hooks"))]
+mod hooks {
+    pub fn extra_bits() -> u64 {
+        0
+    }
+}
+
+struct Args {
+    #[cfg_attr(not(feature = "dev-profiles"), allow(dead_code))]
+    profiles: Option<PathBuf>,
+}
+
+// without `dev-profiles` the loop refuses the first argument: it never loops
+#[cfg_attr(
+    not(feature = "dev-profiles"),
+    allow(clippy::never_loop, clippy::while_let_on_iterator, unused_mut)
+)]
+fn parse_args(args: impl IntoIterator<Item = OsString>) -> Result<Args, Refused> {
+    let mut out = Args { profiles: None };
+    let mut it = args.into_iter();
+    while let Some(a) = it.next() {
+        #[cfg(feature = "dev-profiles")]
+        if a == "--profiles" {
+            let f = it
+                .next()
+                .ok_or_else(|| Refused::new("ArgumentMissing", "--profiles <file>"))?;
+            out.profiles = Some(PathBuf::from(f));
+            continue;
+        }
+        let _ = a;
+        return Err(Refused::new(
+            "ArgumentUnknown",
+            "an argument this build does not take",
+        ));
+    }
+    Ok(out)
+}
+
+/// The profiles and the banner: the release's, digest-checked; in a `dev-profiles` build `--profiles <file>` instead, with the
+/// file's SHA-256 in the banner.
+fn load_profiles(args: &Args) -> Result<(Vec<ChainProfile>, Vec<Inert>), Refused> {
+    #[cfg(feature = "dev-profiles")]
+    if let Some(f) = &args.profiles {
+        let text = config::read_bounded(f, "--profiles")?
+            .ok_or_else(|| Refused::new("FileUnreadable", "--profiles"))?;
+        let banner = vec![
+            inert_value("DEVELOPMENT BUILD (dev-profiles): profiles from a file"),
+            inert_value(&format!("sha256 {}", profiles::sha256_hex(&text))),
+        ];
+        return Ok((profiles::parse(&text)?, banner));
+    }
+    let _ = args;
+    let p = profiles::pinned(profiles::RELEASE, profiles::RELEASE_SHA256)?;
+    let banner = cfg!(feature = "dev-profiles")
+        .then(|| inert_value("DEVELOPMENT BUILD (dev-profiles): the release profiles"));
+    Ok((p, banner.into_iter().collect()))
+}
+
+/// Runs the TUI; the process's exit code.
+pub fn run() -> ExitCode {
+    term::install_panic_hook();
+    match start() {
+        Ok(c) => c,
+        Err(r) => {
+            term::restore();
+            print_outside(&inert_value(&format!("scaas-tui: {}: {}", r.code, r.what)));
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn start() -> Result<ExitCode, Refused> {
+    term::harden()?;
+    check_features(Sdk::features() | hooks::extra_bits())?;
+    let args = parse_args(std::env::args_os().skip(1))?;
+    let cfg_dir = config::dir("XDG_CONFIG_HOME", ".config");
+    let tui = match cfg_dir.as_ref().map(|d| d.join("tui.toml")) {
+        Some(f) => match config::read_bounded(&f, "tui.toml")? {
+            Some(t) => config::parse_tui(&t)?,
+            None => config::TuiConfig::default(),
+        },
+        None => config::TuiConfig::default(),
+    };
+    let (mut profiles, banner) = load_profiles(&args)?;
+    if let Some(f) = cfg_dir.map(|d| d.join("endpoints.toml")) {
+        if let Some(t) = config::read_bounded(&f, "endpoints.toml")? {
+            config::apply_overlay(&t, &mut profiles)?;
+        }
+    }
+    if let Some(k) = &tui.default_profile {
+        if !profiles.iter().any(|p| &p.key == k) {
+            return Err(Refused::new("ProfileUnknown", "tui.toml default_profile"));
+        }
+    }
+    let mut limits = Limits::default();
+    config::apply_caps(&tui.caps, &Limits::default(), &mut limits)?;
+    let data = config::dir("XDG_DATA_HOME", ".local/share")
+        .ok_or_else(|| Refused::new("DataDirMissing", "XDG_DATA_HOME or HOME"))?;
+    let store = scaas_sdk::vault::FileStore::new(data)
+        .map_err(|_| Refused::new("DataDirUnusable", "the data directory"))?;
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .map_err(|_| Refused::new("RuntimeFailed", "tokio"))?;
+    let app = App {
+        banner,
+        ascii: tui.ascii,
+    };
+    let handle = rt.handle().clone();
+    rt.block_on(session(
+        SdkConfig {
+            profiles,
+            store,
+            authenticator: None,
+            rp_id: None,
+            runtime: scaas_sdk::RuntimeChoice::Adopt(handle),
+            limits,
+            clock: None,
+            gas_tables: vec![],
+        },
+        app,
+    ))
+}
+
+type Batch = (Vec<crossterm::event::Event>, Instant);
+
+/// The input thread: a blocking read, then every event that follows within 20 ms, sent as one batch with its instant. Nothing
+/// is read while the terminal is restored (at `SIGTSTP`, at exit).
+fn read_input(tx: tokio::sync::mpsc::UnboundedSender<Batch>) {
+    use crossterm::event::{poll, read};
+    loop {
+        if !term::active() {
+            if tx.is_closed() {
+                return;
+            }
+            std::thread::park_timeout(Duration::from_millis(100));
+            continue;
+        }
+        match poll(Duration::from_millis(200)) {
+            Ok(true) => {}
+            Ok(false) if tx.is_closed() => return,
+            Ok(false) => continue,
+            Err(_) => return,
+        }
+        let mut batch = Vec::new();
+        while term::active() {
+            let Ok(e) = read() else { break };
+            batch.push(e);
+            if !matches!(poll(Duration::from_millis(20)), Ok(true)) {
+                break;
+            }
+        }
+        if tx.send((batch, Instant::now())).is_err() {
+            return;
+        }
+    }
+}
+
+fn io_refused<E>(_: E) -> Refused {
+    Refused::new("TerminalIo", "the terminal")
+}
+
+/// Locks every seed, restores the terminal, and the exit code.
+async fn leave(runner: &Runner, exit: Exit) -> ExitCode {
+    runner.lock_all().await;
+    let _ = std::io::stdout().flush();
+    term::restore();
+    match exit {
+        Exit::Quit => ExitCode::SUCCESS,
+        Exit::Internal => {
+            print_outside(&inert_value("scaas-tui: Internal"));
+            ExitCode::FAILURE
+        }
+    }
+}
+
+async fn session(cfg: SdkConfig, mut app: App) -> Result<ExitCode, Refused> {
+    use tokio::signal::unix::{signal, SignalKind};
+    use tokio::sync::mpsc::unbounded_channel;
+    let sig = |k: SignalKind| signal(k).map_err(|_| Refused::new("SignalSetup", "signals"));
+    let mut hup = sig(SignalKind::hangup())?;
+    let mut term_sig = sig(SignalKind::terminate())?;
+    let mut tstp = sig(SignalKind::from_raw(rustix::process::Signal::TSTP.as_raw()))?;
+    let mut cont = sig(SignalKind::from_raw(rustix::process::Signal::CONT.as_raw()))?;
+
+    let sdk = Sdk::open(cfg)
+        .await
+        .map_err(|e| Refused::new(e.code(), "Sdk::open"))?;
+    let (msg_tx, mut msg_rx) = unbounded_channel::<Msg>();
+    let runner = Runner::new(sdk.clone(), msg_tx);
+    // one task forwards the SDK's events (the SDK states no cancel safety for `next` inside a `select!`)
+    let (ev_tx, mut ev_rx) = unbounded_channel();
+    let sub = sdk.subscribe();
+    tokio::spawn(async move {
+        while !ev_tx.is_closed() {
+            if let Some(e) = sub.next(1_000).await {
+                let _ = ev_tx.send(e);
+            }
+        }
+    });
+
+    term::enter()?;
+    let mut terminal =
+        ratatui::Terminal::new(ratatui::backend::CrosstermBackend::new(std::io::stdout()))
+            .map_err(io_refused)?;
+    terminal.clear().map_err(io_refused)?;
+    let (in_tx, mut in_rx) = unbounded_channel::<Batch>();
+    std::thread::spawn(move || read_input(in_tx));
+
+    loop {
+        terminal.draw(|f| app.render(f)).map_err(io_refused)?;
+        let cmds = tokio::select! {
+            Some((batch, at)) = in_rx.recv() => {
+                #[cfg(feature = "test-hooks")]
+                fault(&batch, &runner);
+                app.input(&batch, at)
+            }
+            Some(m) = msg_rx.recv() => app.msg(m),
+            Some(e) = ev_rx.recv() => { app.event(&e); vec![] }
+            // ponytail: the 30 s wait for signed rows to reach `sent` comes with the operations (plan T5)
+            _ = hup.recv() => vec![Cmd::Exit(Exit::Quit)],
+            _ = term_sig.recv() => vec![Cmd::Exit(Exit::Quit)],
+            _ = tstp.recv() => {
+                runner.lock_all().await;
+                let _ = std::io::stdout().flush();
+                term::restore();
+                term::stop_self();
+                // continued: back in (the SIGCONT arm redraws as well; plan T3 checks the idle deadline here)
+                term::enter()?;
+                terminal.clear().map_err(io_refused)?;
+                vec![]
+            }
+            _ = cont.recv() => {
+                term::enter()?;
+                terminal.clear().map_err(io_refused)?;
+                vec![]
+            }
+        };
+        for c in cmds {
+            match c {
+                Cmd::Exit(e) => return Ok(leave(&runner, e).await),
+            }
+        }
+    }
+}
+
+/// The test hooks' faults, set off by the key `!`.
+#[cfg(feature = "test-hooks")]
+fn fault(batch: &[crossterm::event::Event], runner: &Runner) {
+    use crossterm::event::{Event, KeyCode};
+    if !batch
+        .iter()
+        .any(|e| matches!(e, Event::Key(k) if k.code == KeyCode::Char('!')))
+    {
+        return;
+    }
+    match hooks::fault().as_str() {
+        "panic-ui" => hooks::panic_now(),
+        "panic-worker" => {
+            tokio::spawn(async { hooks::panic_now() });
+        }
+        "internal" => runner.reply(Msg::Failed("Internal")),
+        _ => {}
+    }
+}

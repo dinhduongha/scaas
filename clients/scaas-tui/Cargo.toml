@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+# The terminal front-end over scaas-sdk (CLI-TUI-01, docs/clients/scaas-tui.md; spec docs/superpowers/specs/2026-11-17-scaas-tui.md
+# §3; plan docs/superpowers/plans/2026-11-17-scaas-tui.md T1). A thin layer: every call goes to the SDK. UNAUDITED.
+[package]
+name = "scaas-tui"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.97.1"
+publish = false
+license-file = "../../LICENSE"
+description = "scaas-tui: the terminal front-end over scaas-sdk (CLI-TUI-01). UNAUDITED."
+build = "build.rs"
+
+[lib]
+name = "scaas_tui"
+path = "src/lib.rs"
+
+[[bin]]
+name = "scaas-tui"
+path = "src/main.rs"
+
+[features]
+# spec §3: the SDK's features pass through, one PQZ set per build (the SDK's rule)
+default = ["zether", "pqz", "pqz-set-n2304-kmax4096", "dex"]
+zether = ["scaas-sdk/zether"]
+pqz = ["scaas-sdk/pqz"]
+pqz-set-n2048-kmax1024 = ["scaas-sdk/pqz-set-n2048-kmax1024"]
+pqz-set-n2304-kmax4096 = ["scaas-sdk/pqz-set-n2304-kmax4096"]
+pqz-set-n2560-kmax16384 = ["scaas-sdk/pqz-set-n2560-kmax16384"]
+pqz-set-n2816-kmax65536 = ["scaas-sdk/pqz-set-n2816-kmax65536"]
+dex = ["scaas-sdk/dex"]
+admin = ["scaas-sdk/admin"]
+# CLI-TUI-11: `--profiles <file>`, only in a development build, under a banner; never in a release
+dev-profiles = ["scaas-sdk/dev-profiles"]
+# spec §5.10 (O8): the vault screens over `pqvault-core` (plan T14 part A)
+pqvault = ["dep:pqvault-core"]
+# the PTY tests' injected faults (a panic on the UI thread or a worker, a fake `Internal`, extra feature bits), read from the
+# environment only in a build with this feature; never default, never in a release
+test-hooks = []
+
+[dependencies]
+# CLI-TUI-17: never `native-networks`, `raw-native`, `opaque-calls` or `vectors` (tests/feature_tree.rs)
+scaas-sdk = { path = "../scaas-sdk", default-features = false, features = [
+  "vault",
+  "account",
+  "wallet",
+  "evm",
+  "file-store",
+  "mlock",
+] }
+# the endpoint types `SdkConfig` takes (`Class`, `Policy`, `EndpointAuth`, `Secret`), as the CLI; no call into it
+scaas-rpc = { path = "../scaas-rpc", default-features = false }
+pqvault-core = { path = "../pqvault-core", optional = true }
+ratatui = { version = "=0.30.2", default-features = false, features = ["crossterm"] }
+crossterm = { version = "=0.29.0", default-features = false, features = ["bracketed-paste", "events"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "sync", "time"] }
+# RLIMIT_CORE, PR_SET_DUMPABLE, the stop at SIGTSTP: the version crossterm takes
+rustix = { version = "1", features = ["process"] }
+zeroize = "=1.8.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = { version = "0.9", default-features = false, features = ["parse", "display", "serde", "std"] }
+sha2 = "0.10"
+# CLI-TUI-05: a label's characters by width (the version ratatui takes) and by general category (the version idna takes
+# through scaas-rpc's HTTP stack: no crate added to the graph)
+unicode-width = "0.2"
+icu_properties = "2"
+
+[build-dependencies]
+sha2 = "0.10"
+
+[dev-dependencies]
+# the PTY harness (tests/support/pty.rs): openpty, the screen replay, the sequence-kind scan
+vt100 = "=0.18.1"
+vte = "=0.15.0"
+libc = "0.2"
+tempfile = "3"
+
+# scrypt and the ML-KEM code crawl unoptimised: dependencies at opt-level 3, as the SDK
+[profile.dev.package."*"]
+opt-level = 3
+
+[[test]]
+name = "pty"
+required-features = ["test-hooks"]

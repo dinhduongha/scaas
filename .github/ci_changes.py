@@ -116,6 +116,18 @@ JOBS = {
         "smartcontracts/vectors/",
     ]
     + UARS,
+    # the terminal front-end (scaas-tui plan T1) over the SDK: what the SDK builds, pqvault-core (feature `pqvault`), its own
+    # crate
+    "scaas-tui": [
+        "clients/scaas-tui/",
+        "clients/pqvault-core/",
+        "clients/scaas-sdk/",
+        "clients/scaas-rpc/",
+        "clients/zether-prover/",
+        "clients/scaas-ct/",
+        "smartcontracts/vectors/",
+    ]
+    + UARS,
     # PqVault's app core (plan V10) over the SDK: what the SDK builds, and its own crate
     "pqvault-core": [
         "clients/pqvault-core/",
@@ -154,6 +166,7 @@ GROUPS = {
         "test-features",
         "keystore-vectors",
         "scaas-cli",
+        "scaas-tui",
         "pqvault-core",
         "pqchat-core",
     ]
@@ -326,6 +339,7 @@ if __name__ == "__main__":
         "scaas-sdk-wasm",
         "keystore-vectors",
         "scaas-cli",
+        "scaas-tui",
         "pqvault-core",
         "pqchat-core",
     }
@@ -336,10 +350,16 @@ if __name__ == "__main__":
         "scaas-sdk-wasm",
         "keystore-vectors",
         "scaas-cli",
+        "scaas-tui",
         "pqvault-core",
         "pqchat-core",
     }, sdk
     assert not needed(["clients/scaas-sdk/runs/2026-11-17-scaas-sdk-summary.txt"])["scaas-sdk"]
+    # scaas-tui plan T1: its own crate starts its job (and the crate-wide checks), no other client's; pqvault-core (its feature
+    # `pqvault`) starts it too; its runs/ records start only `docs`
+    assert {j for j, r in needed(["clients/scaas-tui/src/lib.rs"]).items() if r} == {"scaas-tui", "test-features", "ua-deps", "docs"}
+    assert needed(["clients/pqvault-core/src/lib.rs"])["scaas-tui"]
+    assert not needed(["clients/scaas-tui/runs/2026-11-17-scaas-tui-summary.txt"])["scaas-tui"]
     assert needed(["smartcontracts/vectors/keystore/keystore.json"])["keystore-vectors"]
     assert all(needed(["docs/x.md"], ["ci-full"]).values())
     assert needed(["docs/x.md"], ["bug", "ci-full-node"]) == needed(
@@ -392,6 +412,7 @@ if __name__ == "__main__":
         "scaas-sdk-wasm",
         "keystore-vectors",
         "scaas-cli",
+        "scaas-tui",
         "pqvault-core",
         "pqchat-core",
     }

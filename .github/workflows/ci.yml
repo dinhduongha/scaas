@@ -131,6 +131,10 @@
 #                          Go store and authenticator, the PRF by the copy call, a panic as Internal, Go errors as the SDK's)
 #   scaas-cli:             in clients/scaas-cli: cargo test --locked; cargo test --locked --features dev-profiles (the review and the quote
 #                          before a submit, against the SDK tests' fake chain); cargo clippy --locked --all-targets --features dev-profiles -- -D warnings
+#   scaas-tui:             in clients/scaas-tui (scaas-tui plan T1): cargo test --locked; cargo test --locked --no-default-features;
+#                          cargo test --locked --features pqvault,dev-profiles; cargo test --locked --features test-hooks --test pty
+#                          (the real binary on a pseudo-terminal); cargo clippy --locked --all-targets -- -D warnings, default,
+#                          --no-default-features and --features pqvault,dev-profiles,test-hooks
 #   pqvault-core:          in clients/pqvault-core (PqVault plan V10): cargo test --locked; cargo test --locked --features vectors --test vectors;
 #                          cargo clippy --locked --all-targets -- -D warnings, default and --features vectors; the real-crypto e2e on anvil
 #                          (cargo test --test e2e -- --ignored, V10e) stays local (runs/2026-11-22-pqvault-e2e.sh)
@@ -262,6 +266,7 @@ jobs:
       # the bindings' matrix cells: a JSON list of the enabled languages a change needs (decisions CLI-SDK-33 (102))
       scaas_sdk_bind_langs: ${{ steps.f.outputs.scaas_sdk_bind_langs }}
       scaas_cli: ${{ steps.f.outputs.scaas_cli }}
+      scaas_tui: ${{ steps.f.outputs.scaas_tui }}
       pqvault_core: ${{ steps.f.outputs.pqvault_core }}
       pqchat_core: ${{ steps.f.outputs.pqchat_core }}
       keystore_vectors: ${{ steps.f.outputs.keystore_vectors }}
@@ -1520,6 +1525,45 @@ jobs:
         run: cargo test --locked --features dev-profiles
       - name: cargo clippy
         run: cargo clippy --locked --all-targets --features dev-profiles -- -D warnings
+
+  # the terminal front-end (scaas-tui plan T1, CLI-TUI-01): its tests in the default and the smallest build, the vault and
+  # dev-profiles build, the PTY tests (feature test-hooks), clippy over the three
+  scaas-tui:
+    needs: changes
+    if: needs.changes.outputs.scaas_tui == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: clients/scaas-tui
+    steps:
+      - uses: actions/checkout@v4
+      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
+      # vendor/falcon-rs-0.3.1 for every crate over ua-rs, vendor/pqclean-falcon-seeded for ua-rs's native pq build
+      - name: vendor/ at its pins
+        working-directory: .
+        run: |
+          scripts/vendor.sh install
+          scripts/vendor.sh check
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: clients/scaas-tui
+      - name: cargo test (the default build)
+        run: cargo test --locked
+      - name: cargo test (no default features)
+        run: cargo test --locked --no-default-features
+      - name: cargo test (pqvault, dev-profiles)
+        run: cargo test --locked --features pqvault,dev-profiles
+      - name: cargo test (the PTY tests)
+        run: cargo test --locked --features test-hooks --test pty
+      - name: cargo clippy
+        run: |
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo clippy --locked --all-targets --no-default-features -- -D warnings
+          cargo clippy --locked --all-targets --features pqvault,dev-profiles,test-hooks -- -D warnings
 
   # PqVault's app core above the SDK (plan V10, CLI-PQV-01): its tests and the vectors through it
   pqvault-core:

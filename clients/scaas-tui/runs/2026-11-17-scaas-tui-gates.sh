@@ -23,10 +23,10 @@ MCHECK='bad=0; for f in clients/scaas-tui/runs/*-mutants.py; do [[ -e $f ]] || c
 STEPS=(
     "tui-test|clients/scaas-tui|$cap cargo test $C"
     "tui-min|clients/scaas-tui|$cap cargo test $C --no-default-features"
-    "tui-clippy|clients/scaas-tui|$cap cargo clippy $C --all-targets -- -D warnings && $cap cargo clippy $C --all-targets --no-default-features -- -D warnings && $cap cargo clippy $C --all-targets --features pqvault,dev-profiles -- -D warnings"
+    "tui-clippy|clients/scaas-tui|$cap cargo clippy $C --all-targets -- -D warnings && $cap cargo clippy $C --all-targets --no-default-features -- -D warnings && $cap cargo clippy $C --all-targets --features pqvault,dev-profiles,test-hooks -- -D warnings"
     "tui-features|clients/scaas-tui|$cap cargo test $C --test feature_tree"
     "tui-deny|clients/scaas-tui|$cap cargo deny --all-features check && $cap cargo audit"
-    "tui-pty|clients/scaas-tui|$cap cargo test $C --test pty"
+    "tui-pty|clients/scaas-tui|$cap cargo test $C --features test-hooks --test pty"
     "tui-vault|clients/scaas-tui|$cap cargo test $C --features pqvault"
     "tui-e2e|clients/scaas-tui|CAPPED_MEM=6G $cap cargo test $C --test e2e -- --ignored"
     "sdk-test|clients/scaas-sdk|$cap cargo test $C --features $F"

@@ -12669,6 +12669,8 @@ Change (owner 2026-11-24, the answer to spec §16 Q-T2, verbatim on the Source l
 **Cost if wrong.** A malicious token or node rewrites what the review shows.
 **Source.** CLI-SDK-13, CLI-SDK-15, CLI-RPC-11; [spec](superpowers/specs/2026-11-17-scaas-tui.md) §9, §13, §18.
 
+Change (controller call of scaas-tui plan T1; owner: no; status: SPECIFIED, code UNAUDITED on branch `scaas-tui`): the value filter (`inert_value`) draws everything outside printable ASCII as its escape (no bidi reordering, no look-alike letter on a review), unbounded, nothing removed; the row's "contains hidden characters" mark is set only when a character also fails the label list (a control, a format character, a separator, a mark), so a visible accented letter is escaped but not called hidden. A backslash is drawn as `\u{005C}` in every form, so outside text cannot fake an escape.
+
 ### CLI-TUI-06 — The user may add named endpoints; the TUI discovers none and shows no full URL
 - old: — · status: current · owner: no · date: 2026-11-17 · normative: clients/scaas-tui.md#CLI-TUI-06 · superseded-by: —
 
@@ -12732,6 +12734,8 @@ Change (owner 2026-11-24, the answer to spec §16 Q-T2, verbatim on the Source l
 **Cost if wrong.** A huge fee quoted by an endpoint and confirmed.
 **Source.** CLI-SDK-09, CLI-RPC-05; [spec](superpowers/specs/2026-11-17-scaas-tui.md) §10, §18.
 
+Change (controller call of scaas-tui plan T1; owner: no; status: SPECIFIED, code UNAUDITED on branch `scaas-tui`): the SDK holds one `Limits` per `Sdk`, not one per profile, so the lower caps of `tui.toml` are one `[caps]` table (`max_fee_per_gas`, `max_gas`, `max_cost`) applied to every profile, each checked against the build's (`Limits::default()`); per-profile caps wait for per-profile limits in the SDK.
+
 ### CLI-TUI-13 — The one native key is an EVM payer key, through the SDK
 - old: — · status: current · owner: yes · date: 2026-11-17 · normative: clients/scaas-tui.md#CLI-TUI-13 · superseded-by: —
 
@@ -12782,6 +12786,8 @@ Change (owner 2026-11-24, the answer to spec §16 Q-T7, verbatim on the Source l
 **Why.** The controller's means for the owner's "thin layer, no separate code path"; moved out of CLI-TUI-01 (Fable U14). The start-time check is exact where a dependency-tree test is indirect (U25); another process may change the SDK's state with no event to the TUI (I2).
 **Cost if wrong.** A second implementation beside the SDK; a raw signing path reachable from a screen.
 **Source.** CLI-SDK-12, CLI-SDK-17; [spec](superpowers/specs/2026-11-17-scaas-tui.md) §3, §18.
+
+Change (controller calls of scaas-tui plan T1; owner: no; status: SPECIFIED, code UNAUDITED on branch `scaas-tui`): (a) the TUI also depends on `scaas-rpc` (path, no default features) for the endpoint types `SdkConfig` takes (`Class`, `Policy`, `EndpointAuth`, `Secret`), as the CLI does; it calls nothing in it. (b) The PTY tests' injected faults (a panic on the UI thread or a worker, a fake `Internal`, extra feature bits OR'ed into `Sdk::features()`'s, so a hook can add a refused bit and never hide one) exist only under the crate feature `test-hooks`, never default; the PTY test target requires it, so the gate step `tui-pty` and the CI job run `--features test-hooks --test pty`, and `tui-clippy`'s third build adds it. (c) No PTY crate: the harness opens the pseudo-terminal with `libc::openpty` (tests only), replays the screen with `vt100` 0.18.1 and scans sequence kinds with `vte` 0.15.0; crossterm 0.29.0 with its features `bracketed-paste` and `events` only (the input is a blocking reader thread sending batches). (d) Verify-at-T1 results: `clients/scaas-tui/runs/2026-11-17-scaas-tui-t1-verify.md` (none contradicts a rule).
 
 ### CLI-TUI-18 — Two key maps, `basic` by default and `vim` as an option; no prefix keys
 - old: — · status: current · owner: yes · date: 2026-11-24 · normative: clients/scaas-tui.md#CLI-TUI-18 · superseded-by: —
