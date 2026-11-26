@@ -1,0 +1,11 @@
+# t1 mutants (name | outcome | commit | test | first failure line)
+label passes U+202E | killed | 9b28552a4 | ../../scripts/capped cargo test --locked --offline -j2 --test text inert_allow_list | panicked at tests/text.rs:59:13:
+inert_value bounded | killed | 9b28552a4 | ../../scripts/capped cargo test --locked --offline -j2 --test text inert_value_never_strips | panicked at tests/text.rs:115:5:
+no :// break | killed | 9b28552a4 | ../../scripts/capped cargo test --locked --offline -j2 --test text links_broken | panicked at tests/text.rs:140:9:
+panic hook skips the clear | killed | 9b28552a4 | ../../scripts/capped cargo test --locked --offline -j2 --features test-hooks --test pty panic_aborts | panicked at tests/pty.rs:32:5:
+panic hook restores without aborting | killed | 9b28552a4 | ../../scripts/capped cargo test --locked --offline -j2 --features test-hooks --test pty panic_aborts | panicked at tests/pty.rs:93:13:
+profile of another digest accepted | killed | 9b28552a4 | ../../scripts/capped cargo test --locked --offline -j2 --test profiles profiles_pinned | panicked at tests/profiles.rs:20:40:
+cap above the build's accepted | killed | 9b28552a4 | ../../scripts/capped cargo test --locked --offline -j2 --test config caps_lower_only | panicked at tests/config.rs:38:9:
+credential value accepted | killed | 9b28552a4 | ../../scripts/capped cargo test --locked --offline -j2 --test config config_refuses | panicked at tests/config.rs:135:5:
+feature-bit check skipped | killed | 9b28552a4 | ../../scripts/capped cargo test --locked --offline -j2 --test term start_refuses_feature_bits | panicked at tests/term.rs:18:55:
+9 mutants, 9 killed, 0 survived, 0 not loaded, 0 other failure
