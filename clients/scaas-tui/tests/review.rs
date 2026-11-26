@@ -351,28 +351,16 @@ fn review_shows_every_field() {
     }
 }
 
-/// The SDK's entry list (`scaas-ua` `entry_rows`, what `Op::prepare` builds) against what the TUI offers, both ways. Offered
-/// now (plan T5): `mtxPay`, the transfer on ids `mtxExecuteTransfer` (the SDK's `prepare_transfer`, `Draft::ids`: no row of
-/// its own, signed as the `UAMetaTransfer` struct) and the lane's cancel `UACancelNonce`. Every other row is named by the
-/// plan task that offers it: T7 (mandate wallet, `SmartKeyAccount`, its `CancelNonce` too), T8 (Zether, PQZ), T9 (DEX,
-/// orders), T10 (admin, the router); the token rows no plan task names are listed in `UNASSIGNED` (the controller assigns them). Each task moves its rows from
-/// here into `OFFERED`.
+/// The SDK's entry list (`scaas-ua` `entry_rows`, what `Op::prepare` builds) against what the TUI offers, both ways. Offered:
+/// plan T5's `mtxPay`, the transfer on ids `mtxExecuteTransfer` (the SDK's `prepare_transfer`, `Draft::ids`: no row of its
+/// own, signed as the `UAMetaTransfer` struct) and the lane's cancel `UACancelNonce`; plan T7's mandate wallet and
+/// `SmartKeyAccount` rows (its `CancelNonce` too) and the eleven token rows the controller gave it (ruling after T5a), each an
+/// `ops::Op` whose `row` is listed. Every other row is named by the plan task that offers it: T8 (Zether, PQZ), T9 (DEX,
+/// orders), T10 (admin, the router). No row is left unassigned.
 #[test]
 fn review_complete_both_ways() {
+    use scaas_tui::vm::ops::Op;
     use scaas_ua::wallet::entries::entry_rows;
-    const UNASSIGNED: &[&str] = &[
-        "UABurn",
-        "Wrap",
-        "WrapLeg",
-        "UAUnwrap",
-        "UAUnwrapLeg",
-        "AddReserve",
-        "WrapToUA",
-        "UAUnwrapToUA",
-        "UAPayeeFee",
-        "UAPayWithTax",
-        "UARelayFee",
-    ];
     let rows = entry_rows();
     // the TUI's offers are the SDK's: a row, or the transfer on ids over the struct of a row
     for (name, entry) in OFFERED {
@@ -380,12 +368,18 @@ fn review_complete_both_ways() {
         let ids = entry == "mtxExecuteTransfer" && rows.iter().any(|r| r.name == name);
         assert!(row || ids, "{name} {entry} is not an SDK entry");
     }
+    // plan T7's forms are the rows listed, and each listed row past T5's is a form's
+    let t7: Vec<(&str, &str)> = Op::ALL.iter().filter_map(|o| o.row()).collect();
+    for r in &t7 {
+        assert!(OFFERED.contains(r), "{r:?} offered by a form, not listed");
+    }
+    for r in OFFERED.iter().skip(3) {
+        assert!(t7.contains(r), "{r:?} listed, no form offers it");
+    }
     let later = |r: &scaas_ua::wallet::entries::EntryRow| -> Option<&'static str> {
         let k = |x: &str| r.kinds.contains(&x);
         Some(match r.name {
             "UAWrapOrder" | "CancelUAOrder" | "CancelUAWrapOrder" | "UAInvalidateNonces" => "T9",
-            n if UNASSIGNED.contains(&n) => "unassigned",
-            _ if k("wallet") || k("account") => "T7",
             _ if k("zether") || k("pqz") => "T8",
             _ if k("dex") => "T9",
             _ if k("gov_router") => "T10",
@@ -402,10 +396,6 @@ fn review_complete_both_ways() {
             r.entry,
             r.kinds
         );
-    }
-    // the named ones exist (no stale name)
-    for n in UNASSIGNED {
-        assert!(rows.iter().any(|r| r.name == *n), "{n}");
     }
 }
 
@@ -1224,4 +1214,595 @@ fn review_goldens() {
     let rows = t.draw();
     check("activity-row-80x24", &rows);
     assert!(errs.is_empty(), "{}", errs.join("\n\n"));
+}
+
+// ---- plan T7: the account operations (spec §5.4, §5.5; CLI-TUI-02, CLI-TUI-03, CLI-TUI-08 (8), CLI-TUI-13) ----
+
+use scaas_sdk::account::{RegistrationGas, StepGas};
+use scaas_tui::vm::ops::{self, Op};
+use scaas_tui::vm::seeds::Form;
+use scaas_tui::vm::send::{set, Req};
+
+fn account(id: &str, shape: &str, id_text: &str) -> AccountInfo {
+    AccountInfo {
+        id: id.into(),
+        seed: "s1".into(),
+        name: id.into(),
+        shape: shape.into(),
+        kind: (shape == "ua").then_some(0x0101),
+        account: (shape == "ua").then_some(0),
+        index: Some(0),
+        network: (shape == "native").then(|| "evm".to_string()),
+        id_text: id_text.into(),
+        verified: true,
+        delegated: false,
+    }
+}
+
+/// A UA row, the seed's native EVM row (the payer), a key row.
+fn rows() -> Vec<AccountInfo> {
+    vec![
+        account("ua-row", "ua", UA),
+        account("evm-row", "native", PAYER),
+        account("key-row", "key", UA),
+    ]
+}
+
+fn evm_key() -> KeyRef {
+    KeyRef::Native {
+        seed: "s1".into(),
+        network: "evm".into(),
+        index: 0,
+    }
+}
+
+/// `op`'s form on the first row that offers it.
+fn op_form(op: Op) -> Form {
+    let all = rows();
+    let row = all.iter().find(|r| op.offered_for(r)).unwrap();
+    ops::form(op, row, CHAIN, &all).unwrap()
+}
+
+fn names(f: &Form) -> Vec<&'static str> {
+    f.fields.iter().map(|x| x.name).collect()
+}
+
+/// The form in the App's dialog, submitted by Enter on its last field: the command it gave.
+fn submit_form(t: &mut T, mut f: Form) -> Vec<Cmd> {
+    f.focus = f.fields.len() - 1;
+    t.app.dialog = Some(Dialog::Form(f));
+    t.press(KeyCode::Enter)
+}
+
+fn submitted(c: &[Cmd]) -> Vec<String> {
+    c.iter()
+        .filter_map(|c| match c {
+            Cmd::OpSubmit { id, .. } => Some(id.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+fn quoted_id(c: &[Cmd]) -> (String, u64) {
+    c.iter()
+        .find_map(|c| match c {
+            Cmd::OpQuote { id, serial, .. } => Some((id.clone(), *serial)),
+            _ => None,
+        })
+        .expect("an op quote")
+}
+
+/// The document read from its top again (after something voided what was seen), then to the prompt.
+fn reread(t: &mut T) {
+    t.doc.clear();
+    for _ in 0..20 {
+        t.press(KeyCode::PageUp);
+        t.draw();
+    }
+    t.read_to_end();
+}
+
+/// A PQ registration whose one transaction is above the cap: the SDK gives two writes, `register` (without the proof) then
+/// `storePqzPop`. Two reviewed operations: the first confirmed under the gate submits the first write only; its result opens
+/// the second's review with nothing seen (its own quote, its own lines, the settle interval), whose confirm submits the
+/// second. Controls: a confirm before the lines were drawn submits nothing, at each step.
+#[test]
+fn register_pq_split() {
+    let mut t = T::new();
+    let mut form = op_form(Op::Register);
+    assert_eq!(names(&form), ["pqz key", "kem", "payer"]);
+    set(&mut form, "pqz key", "yes");
+    set(&mut form, "kem", "no");
+    set(&mut form, "payer", PAYER);
+    let c = submit_form(&mut t, form);
+    let Some(Cmd::Prepare { req, .. }) = c.first() else {
+        panic!("{c:?}")
+    };
+    assert_eq!(req.cli(), "account prepare-register");
+    let Req::Register(r) = &**req else {
+        panic!("{req:?}")
+    };
+    assert!(r.attrs.pqz_key && !r.attrs.kem);
+    assert_eq!(r.payer, evm_key());
+    let write = |id: &str, entry: &str, extra: (&str, &str)| Shown {
+        id: id.into(),
+        chain: CHAIN.into(),
+        entry: entry.into(),
+        fields: vec![
+            f("ua", UA, UA, Source::Signed),
+            f(extra.0, extra.1, extra.1, Source::Signed),
+        ],
+        signer: evm_key(),
+        expires_at: u64::MAX,
+        opaque: false,
+    };
+    let gas = RegistrationGas {
+        transactions: 2,
+        steps: vec![
+            StepGas {
+                entry: "register".into(),
+                gas: Some(9_100_007),
+                regular_gas: Some(8_000_009),
+            },
+            StepGas {
+                entry: "storePqzPop".into(),
+                gas: None,
+                regular_gas: None,
+            },
+        ],
+        total_gas: None,
+    };
+    let writes = vec![
+        write("w-register", "register", ("pop", "0xab01")),
+        write("w-store", "storePqzPop", ("pqzPop", "0xcd02")),
+    ];
+    let c = t.app.msg(Msg::Writes {
+        seed: "s1".into(),
+        r: Ok((writes, Some(gas))),
+    });
+    let (id, serial) = quoted_id(&c);
+    assert_eq!(id, "w-register");
+    t.answer(&id, serial);
+    t.draw();
+    t.wait(600);
+    assert!(
+        submitted(&t.confirm()).is_empty(),
+        "step 1 confirmed unread"
+    );
+    t.read_to_end();
+    let flat = t.flat();
+    for s in [
+        "Step1of2:register",
+        "transactions2",
+        "1:register,gas9100007",
+        "2:storePqzPop,gasknownafterthestepbeforelanded",
+        "0xab01",
+    ] {
+        assert!(flat.contains(s), "{s}: {flat}");
+    }
+    assert!(
+        !flat.contains("0xcd02"),
+        "the second write's fields on the first review"
+    );
+    t.wait(600);
+    assert_eq!(
+        submitted(&t.confirm()),
+        ["w-register"],
+        "one write per confirm"
+    );
+    // its row written: the second step's review, nothing of it seen
+    let c = t.app.msg(Msg::Submitted {
+        id: "w-register".into(),
+        chain: CHAIN.into(),
+        entry: "register".into(),
+        r: Ok("op-1".into()),
+    });
+    let (id, serial) = quoted_id(&c);
+    assert_eq!(id, "w-store");
+    assert!(t.app.activity.get("op-1").is_some());
+    t.answer(&id, serial);
+    t.doc.clear();
+    t.draw();
+    t.wait(600);
+    assert!(
+        submitted(&t.confirm()).is_empty(),
+        "step 2 confirmed unread"
+    );
+    t.read_to_end();
+    let flat = t.flat();
+    assert!(
+        flat.contains("Step2of2:storePqzPop") && flat.contains("0xcd02"),
+        "{flat}"
+    );
+    t.wait(600);
+    assert_eq!(submitted(&t.confirm()), ["w-store"]);
+    t.app.msg(Msg::Submitted {
+        id: "w-store".into(),
+        chain: CHAIN.into(),
+        entry: "storePqzPop".into(),
+        r: Ok("op-2".into()),
+    });
+    assert!(t.app.review().is_none());
+    assert_eq!(t.app.screen, Screen::Activity);
+    assert_eq!(t.app.activity.rows.len(), 2);
+    // a registry write's path is its payer's transaction: `p` asks the quote again on it, never another path
+    let mut t = T::new();
+    let c = t.app.open_review(
+        "s1",
+        write("w-one", "register", ("pop", "0x01")),
+        SubmitPath::SelfRelay { payer: evm_key() },
+        None,
+    );
+    let (_, serial) = quoted_id(&c);
+    t.answer("w-one", serial);
+    t.draw();
+    let c = t.press(KeyCode::Char('p'));
+    assert!(
+        matches!(c.as_slice(), [Cmd::OpQuote { path: SubmitPath::SelfRelay { payer }, .. }] if *payer == evm_key()),
+        "{c:?}"
+    );
+}
+
+/// CLI-TUI-13: a self-relay's quote shows the payer's address whole, its balance (read when the quote came; the document read
+/// again once it arrived) and the line that the payer is linked on chain; `PayerDelegated` is drawn by its code. Control: a
+/// gateway quote asks no balance and draws no payer line.
+#[test]
+fn payer_row() {
+    use scaas_sdk::wallet::Balances;
+    let mut t = T::new();
+    let s = shown("mtxPay", pay_fields(), false);
+    let c = t
+        .app
+        .open_review("s1", s.clone(), SubmitPath::Gateway, None);
+    let (id, serial) = quoted_id(&c);
+    let c = t.app.msg(Msg::Quoted {
+        id: id.clone(),
+        serial,
+        r: Ok(quote()),
+    });
+    assert!(
+        c.iter().any(
+            |c| matches!(c, Cmd::WalletBalances { id, chain } if id == PAYER && chain == CHAIN)
+        ),
+        "{c:?}"
+    );
+    t.read_to_end();
+    let flat = t.flat();
+    for x in [
+        format!("payer{PAYER}"),
+        "payerbalancereading".into(),
+        squash(&format!("linked{}", ui_review::LINKED)),
+    ] {
+        assert!(flat.contains(&x), "{x}: {flat}");
+    }
+    t.app.msg(Msg::Balances {
+        id: PAYER.into(),
+        chain: CHAIN.into(),
+        r: Ok(Balances {
+            block: 7,
+            native: Some("123456789012".into()),
+            tokens: vec![],
+        }),
+    });
+    t.draw();
+    t.wait(600);
+    assert_eq!(
+        submits(&t.confirm()),
+        0,
+        "the balance came: every line to be drawn again"
+    );
+    reread(&mut t);
+    assert!(
+        t.flat().contains("payerbalance123456789012wei"),
+        "{}",
+        t.flat()
+    );
+    t.wait(600);
+    assert_eq!(
+        submits(&t.confirm()),
+        1,
+        "the control: read again, confirmed"
+    );
+
+    // PayerDelegated, by code
+    let mut t = T::new();
+    let c = t
+        .app
+        .open_review("s1", s.clone(), SubmitPath::Gateway, None);
+    let (id, serial) = quoted_id(&c);
+    t.app.msg(Msg::Quoted {
+        id,
+        serial,
+        r: Err("PayerDelegated"),
+    });
+    // no prompt is drawn in its place: the document by pages
+    t.draw();
+    for _ in 0..10 {
+        t.press(KeyCode::PageDown);
+        t.draw();
+    }
+    assert!(!t.prompt());
+    let flat = t.flat();
+    assert!(flat.contains("noquote:PayerDelegated:"), "{flat}");
+
+    // a gateway quote: no payer, no balance read, no linked line
+    let mut t = T::new();
+    let c = t.app.open_review("s1", s, SubmitPath::Gateway, None);
+    let (id, serial) = quoted_id(&c);
+    let q = SubmitQuote {
+        path: SubmitPath::Gateway,
+        payer: None,
+        ..quote()
+    };
+    let c = t.app.msg(Msg::Quoted {
+        id,
+        serial,
+        r: Ok(q),
+    });
+    assert!(!c.iter().any(|c| matches!(c, Cmd::WalletBalances { .. })));
+    t.read_to_end();
+    let flat = t.flat();
+    assert!(
+        !flat.contains("payerbalance") && !flat.contains("linked"),
+        "{flat}"
+    );
+}
+
+/// The SDK reports a native send's ends in `OpState` (`native_state`: final and successful `Landed`, final and failed
+/// `Reverted`, replaced `Consumed`), so the send is in the build (spec §15 D8): its form takes an address and a value (no
+/// calldata), its path is its key's own transaction; its rows end on those facts, drawn as the transaction's ends. Control:
+/// in flight until then, and a relayed operation's replaced transaction stays in flight.
+#[test]
+fn native_send_ends() {
+    let f = op_form(Op::NativeSend);
+    assert_eq!(names(&f), ["to", "value"]);
+    let mut t = T::new();
+    let mut f = f;
+    set(&mut f, "to", RELAYER);
+    set(&mut f, "value", "1000000000000000000");
+    let c = submit_form(&mut t, f);
+    let Some(Cmd::Prepare { req, .. }) = c.first() else {
+        panic!("{c:?}")
+    };
+    let Req::Native(n) = &**req else {
+        panic!("{req:?}")
+    };
+    assert_eq!((n.data.as_deref(), n.key.clone()), (None, evm_key()));
+    let ends = [
+        (
+            OpState::Landed {
+                block: 9,
+                hash: "0xaa".into(),
+            },
+            "landed",
+        ),
+        (
+            OpState::Reverted {
+                block: 9,
+                hash: "0xbb".into(),
+            },
+            "reverted: its transaction failed, final",
+        ),
+        (
+            OpState::Consumed {
+                basis: scaas_sdk::events::Basis::Majority,
+            },
+            "replaced: its nonce spent by another transaction, final",
+        ),
+    ];
+    for (state, words) in ends {
+        let mut t = T::new();
+        t.app.screen = Screen::Activity;
+        t.app
+            .activity
+            .add("n1".into(), CHAIN.into(), "transfer".into(), None, None);
+        assert!(
+            t.app.activity.get("n1").unwrap().in_flight(),
+            "before its end"
+        );
+        t.app.event(&E::OpState {
+            op: "n1".into(),
+            state: state.clone(),
+        });
+        assert!(!t.app.activity.get("n1").unwrap().in_flight(), "{words}");
+        let text = t.text();
+        assert!(text.contains(words), "{words}: {text}");
+    }
+    // the control: a relayed operation whose self-relay transaction was replaced is in flight
+    let mut t = T::new();
+    t.app.screen = Screen::Activity;
+    t.app
+        .activity
+        .add("m1".into(), CHAIN.into(), "mtxPay".into(), None, None);
+    t.app.event(&E::OpState {
+        op: "m1".into(),
+        state: OpState::InFlight {
+            detail: InFlight::TxReplaced,
+        },
+    });
+    assert!(t.app.activity.get("m1").unwrap().in_flight());
+    assert!(t.text().contains("in flight: its transaction replaced"));
+}
+
+/// CLI-TUI-08 (8): the `Execute` forms (a mandate wallet's, a `SmartKeyAccount`'s) take a named call only, an ERC-20
+/// transfer by its token, receiver and amount; no form of any operation has a field for calldata, and calldata typed into a
+/// call field is a token's or a receiver's text the SDK refuses as an address, never a call.
+#[test]
+fn execute_decoded_only() {
+    const CALLDATA: &str =
+        "0xa9059cbb000000000000000000000000112233445566778899aabbccddeeff0011223344";
+    for op in [Op::Execute, Op::SmartExecute] {
+        let mut f = op_form(op);
+        let n = names(&f);
+        for x in ["call token", "call to", "call amount"] {
+            assert!(n.contains(&x), "{op:?}: {x}");
+        }
+        for (i, name) in n.clone().into_iter().enumerate() {
+            let v = match name {
+                "valid until" | "fee mode" => "1".to_string(),
+                "path" | "payer" | "key index" => String::new(),
+                _ if name.starts_with("call") => CALLDATA.to_string(),
+                _ => format!("v{i}"),
+            };
+            set(&mut f, name, &v);
+        }
+        let (req, _) = scaas_tui::vm::send::request(&f).unwrap();
+        let call = match &req {
+            Req::Execute(e) => serde_json::to_value(&e.call).unwrap(),
+            Req::Smart(_, scaas_tui::vm::send::Smart::Execute(c)) => {
+                serde_json::to_value(c).unwrap()
+            }
+            r => panic!("{r:?}"),
+        };
+        assert!(call.get("Transfer").is_some(), "{op:?}: {call}");
+    }
+    for op in Op::ALL {
+        let n = names(&op_form(op));
+        for x in &n {
+            assert!(
+                !(x.contains("data")
+                    || x.contains("calldata")
+                    || *x == "call"
+                    || x.contains("digest")),
+                "{op:?}: a field {x}"
+            );
+        }
+    }
+}
+
+/// Every leaf of a request's JSON with the key it sits under (the signer's, a key's or a payer's `KeyRef` and the chain left
+/// out: they come from the row and the screen).
+fn leaves(v: &serde_json::Value, key: &str, out: &mut Vec<(String, serde_json::Value)>) {
+    match v {
+        serde_json::Value::Object(m) => {
+            for (k, x) in m {
+                if !matches!(k.as_str(), "signer" | "key" | "payer" | "chain") {
+                    leaves(x, k, out);
+                }
+            }
+        }
+        serde_json::Value::Array(a) => a.iter().for_each(|x| leaves(x, key, out)),
+        x => out.push((key.into(), x.clone())),
+    }
+}
+
+/// One operation's form against the SDK's request, both ways (CLI-TUI-02): every field drawn on the form at 80 × 24 (it
+/// scrolls to its focus), every typed value reaches the request, and every leaf of the request is a typed value (or the
+/// key's fixed words, an unset optional the SDK derives), so no field of the request is filled by the TUI and none typed is
+/// dropped.
+fn complete(op: Op) {
+    let mut f = op_form(op);
+    let n = names(&f);
+    // drawn: Tab through every field, each frame's text
+    let mut t = T::new();
+    t.app.dialog = Some(Dialog::Form(f.clone()));
+    let mut seen = String::new();
+    for _ in 0..n.len() {
+        seen.push_str(&t.text());
+        t.press(KeyCode::Tab);
+    }
+    for x in &n {
+        assert!(seen.contains(x), "{op:?}: {x} not drawn at 80x24");
+    }
+    // typed: a distinct value per field, of its type
+    let mut typed = vec![];
+    for (i, name) in n.iter().enumerate() {
+        let v = match *name {
+            "valid until" | "fee mode" | "pay until" | "fee until" | "tax mode" => {
+                (100 + i).to_string()
+            }
+            "save" | "allowed" | "pqz key" | "kem" => "yes".into(),
+            "key address" => format!("0x{:040x}", 0xabc000 + i),
+            "payer" => PAYER.into(),
+            "path" => String::new(),
+            _ => format!("v{i:02}x"),
+        };
+        set(&mut f, name, &v);
+        if !matches!(
+            *name,
+            "payer" | "path" | "save" | "allowed" | "pqz key" | "kem"
+        ) {
+            typed.push((*name, v));
+        }
+    }
+    let (req, _) = scaas_tui::vm::send::request(&f).unwrap_or_else(|e| panic!("{op:?}: {e}"));
+    let json = serde_json::to_value(&req).unwrap();
+    let text = json.to_string();
+    for (name, v) in &typed {
+        assert!(
+            text.contains(v.trim_start_matches("0x")),
+            "{op:?}: {name} = {v} not in {text}"
+        );
+    }
+    let mut ls = vec![];
+    leaves(&json, "", &mut ls);
+    let zero = format!("0x{}", "0".repeat(64));
+    for (k, l) in ls {
+        let ok = match &l {
+            serde_json::Value::String(s) => {
+                typed
+                    .iter()
+                    .any(|(_, v)| s.contains(v.trim_start_matches("0x")))
+                    || *s == zero
+                    || s == "CancelRecovery"
+            }
+            serde_json::Value::Number(x) => {
+                typed.iter().any(|(_, v)| *v == x.to_string()) || k == "kind"
+            }
+            serde_json::Value::Bool(b) => *b,
+            serde_json::Value::Null => matches!(k.as_str(), "salt" | "data" | "tx_type"),
+            _ => false,
+        };
+        assert!(ok, "{op:?}: {k} = {l} is no typed value: {text}");
+    }
+}
+
+macro_rules! complete_tests {
+    ($( $name:ident: $op:ident ),* $(,)?) => {
+        $( #[test] fn $name() { complete(Op::$op); } )*
+    };
+}
+
+complete_tests! {
+    review_complete_register: Register,
+    review_complete_native_send: NativeSend,
+    review_complete_burn: Burn,
+    review_complete_wrap: Wrap,
+    review_complete_wrap_leg: WrapLeg,
+    review_complete_unwrap: Unwrap,
+    review_complete_unwrap_leg: UnwrapLeg,
+    review_complete_add_reserve: AddReserve,
+    review_complete_wrap_to_ua: WrapToUa,
+    review_complete_unwrap_to_ua: UnwrapToUa,
+    review_complete_payee_fee: PayeeFee,
+    review_complete_pay_with_tax: PayWithTax,
+    review_complete_relay_fee: RelayFee,
+    review_complete_set_mandate: SetMandate,
+    review_complete_set_payee: SetPayee,
+    review_complete_revoke_mandate: RevokeMandate,
+    review_complete_delegate_revoke: DelegateRevoke,
+    review_complete_pay_under_mandate: PayUnderMandate,
+    review_complete_execute: Execute,
+    review_complete_smart_add_key: SmartAddKey,
+    review_complete_smart_remove_key: SmartRemoveKey,
+    review_complete_smart_rotate_key: SmartRotateKey,
+    review_complete_smart_set_guardian: SmartSetGuardian,
+    review_complete_smart_cancel_recovery: SmartCancelRecovery,
+    review_complete_smart_cancel_nonce: SmartCancelNonce,
+    review_complete_smart_execute: SmartExecute,
+    review_complete_initiate_recovery: InitiateRecovery,
+}
+
+/// The accounts list's `o`: the operations a row offers, by its kind of key (a registration for a UA row, a native send for
+/// an EVM row, the smart account's entries for an EVM or key row), one chosen by Enter opens its form.
+#[test]
+fn operations_offered_by_row() {
+    let all = rows();
+    let of = |i: usize| ops::offered(&all[i]);
+    assert!(of(0).contains(&Op::Register) && !of(0).contains(&Op::NativeSend));
+    assert!(of(1).contains(&Op::NativeSend) && !of(1).contains(&Op::Register));
+    assert!(of(1).contains(&Op::SmartAddKey) && of(2).contains(&Op::SmartAddKey));
+    assert!(!of(0).contains(&Op::SmartAddKey) && !of(0).contains(&Op::Wrap));
+    let watch = account("watch-row", "watch", UA);
+    assert!(ops::offered(&watch).is_empty(), "a watch row signs nothing");
 }

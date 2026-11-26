@@ -20,6 +20,6 @@ scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
 |                                                                              |
 +------------------------------------------------------------------------------+
 [keys]  Up up  Down down  PgUp page up  PgDn page down  Home first  End last
-Enter open  r receive  s send  p pay  / search  ^P palette
+Enter open  r receive  s send  p pay  o operations  / search  ^P palette
 Tab/Right next screen  S-Tab/Left previous screen  ? help  L lock all  q quit
 -- styles

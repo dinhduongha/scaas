@@ -36,8 +36,8 @@ scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
 │                                                                                                                      │
 │                                                                                                                      │
 └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-[keys]  ↑ up  ↓ down  PgUp page up  PgDn page down  Home first  End last  Enter open  r receive  s send  p pay  c chain
-/ search  ^P palette  Tab/→ next screen  S-Tab/← previous screen  ? help  L lock all  q quit
+[keys]  ↑ up  ↓ down  PgUp page up  PgDn page down  Home first  End last  Enter open  r receive  s send  p pay
+o operations  c chain  / search  ^P palette  Tab/→ next screen  S-Tab/← previous screen  ? help  L lock all  q quit
 -- styles
  0   0..10  Reset Reset BOLD
  0  17..27  Cyan Reset BOLD
@@ -54,11 +54,12 @@ scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
 38  86..87  Cyan Reset NONE
 38  97..98  Cyan Reset NONE
 38 105..106 Cyan Reset NONE
-38 112..113 Cyan Reset NONE
 39   0..1   Cyan Reset NONE
-39  10..12  Cyan Reset NONE
-39  22..27  Cyan Reset NONE
-39  41..48  Cyan Reset NONE
-39  66..67  Cyan Reset NONE
-39  74..75  Cyan Reset NONE
-39  86..87  Cyan Reset NONE
+39  14..15  Cyan Reset NONE
+39  23..24  Cyan Reset NONE
+39  33..35  Cyan Reset NONE
+39  45..50  Cyan Reset NONE
+39  64..71  Cyan Reset NONE
+39  89..90  Cyan Reset NONE
+39  97..98  Cyan Reset NONE
+39 109..110 Cyan Reset NONE

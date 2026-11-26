@@ -335,6 +335,20 @@ impl Activity {
 }
 
 /// A state in words (CLI-TUI-07): an end, or `in flight:` and the SDK's detail; never "failed" or "dead" while it may land.
+/// A row's state in words, by its class (CLI-TUI-03): a registry write or a native send (an entry not `mtx*`) ends on its
+/// own transaction's facts, so its revert and replacement are said as that transaction's ends; a relayed operation's by
+/// [`word`].
+pub fn word_of(r: &Row, s: &OpState) -> &'static str {
+    let own = !r.entry.is_empty() && !r.entry.starts_with("mtx");
+    match s {
+        OpState::Reverted { .. } if own => "reverted: its transaction failed, final",
+        OpState::Consumed { .. } if own => {
+            "replaced: its nonce spent by another transaction, final"
+        }
+        s => word(s),
+    }
+}
+
 pub fn word(s: &OpState) -> &'static str {
     match s {
         OpState::Landed { .. } => "landed",

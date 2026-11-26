@@ -1,7 +1,5 @@
 scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
 ┌ Review ──────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-│    as signed: 0x01890a5dac96774bbcceb302099a805700000000000000000000000000000000                                     │
-│signed   save                                                                                                         │
 │    true                                                                                                              │
 │signed   schema                                                                                                       │
 │    1                                                                                                                 │
@@ -24,6 +22,8 @@ scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
 │path asked            gateway                                                                                         │
 │path                  self-relay                                                                                      │
 │payer                 0x00112233445566778899aabbccddeeff00112233                                                      │
+│payer balance         reading                                                                                         │
+│linked                on chain: the payer's own transaction carries this operation, so it is linked to the signer     │
 │gas limit             123457                                                                                          │
 │max fee per gas       30000000017 wei                                                                                 │
 │max priority fee      1500000003 wei                                                                                  │
@@ -41,7 +41,7 @@ scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
 -- styles
  0   0..10  Reset Reset BOLD
  0  10..17  Cyan Reset BOLD
-22   1..10  Reset Reset BOLD
+20   1..10  Reset Reset BOLD
 37   1..66  Reset Reset BOLD
 39  11..14  Cyan Reset NONE
 39  19..22  Cyan Reset NONE

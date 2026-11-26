@@ -6,6 +6,7 @@ pub mod activity;
 pub mod backup;
 pub mod balances;
 pub mod endpoints;
+pub mod ops;
 pub mod receive;
 pub mod review;
 pub mod seeds;

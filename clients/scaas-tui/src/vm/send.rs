@@ -6,15 +6,40 @@
 
 use super::seeds::{Form, Kind};
 use crate::input::secret::Field;
-use scaas_sdk::account::AccountInfo;
+use scaas_sdk::account::{AccountInfo, Register, SmartCall, SmartOp, SubjectKeyArgs};
 use scaas_sdk::op::{KeyRef, SubmitPath};
-use scaas_sdk::wallet::{CancelNonce, Envelope, Pay, PayBody, PayMeta, Transfer};
+use scaas_sdk::wallet::{self as w, CancelNonce, Envelope, Pay, PayBody, PayMeta, Transfer};
 
-/// The operations the TUI offers by this module, by entry (review_complete_both_ways holds them to the SDK's entry list).
-pub const OFFERED: [(&str, &str); 3] = [
+/// The operations the TUI offers, by entry (review_complete_both_ways holds them to the SDK's entry list): this module's
+/// (plan T5), then `super::ops`'s (plan T7; each its `Op::row`).
+pub const OFFERED: [(&str, &str); 27] = [
     ("UAMetaTransfer", "mtxExecuteTransfer"),
     ("UAMetaTransfer", "mtxPay"),
     ("UACancelNonce", "mtxCancelNonce"),
+    ("UABurn", "mtxBurn"),
+    ("Wrap", "mtxWrap"),
+    ("WrapLeg", "mtxWrapLeg"),
+    ("UAUnwrap", "mtxUnwrap"),
+    ("UAUnwrapLeg", "mtxUnwrapLeg"),
+    ("AddReserve", "mtxAddReserve"),
+    ("WrapToUA", "mtxWrapToUA"),
+    ("UAUnwrapToUA", "mtxUnwrapToUA"),
+    ("UAPayeeFee", "mtxPayWithPayeeFee"),
+    ("UAPayWithTax", "mtxPayWithTax"),
+    ("UARelayFee", "mtxRelayFee"),
+    ("UASetMandate", "mtxSetMandate"),
+    ("UASetPayee", "mtxSetPayee"),
+    ("UARevokeMandate", "mtxRevokeMandate"),
+    ("UADelegateRevoke", "mtxDelegateRevoke"),
+    ("UAPayUnderMandate", "mtxPayUnderMandate"),
+    ("UAExecute", "mtxExecute"),
+    ("AddKey", "mtxAddKey"),
+    ("RemoveKey", "mtxRemoveKey"),
+    ("RotateKey", "mtxRotateKey"),
+    ("SetGuardian", "mtxSetGuardian"),
+    ("CancelRecovery", "mtxCancelRecovery"),
+    ("CancelNonce", "mtxCancelNonce"),
+    ("Execute", "mtxExecute"),
 ];
 
 /// What the form acts for: the signer, its account row, the chain; the path read at the last Enter.
@@ -30,31 +55,119 @@ pub struct Ctx {
 }
 
 /// The request read from a form.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub enum Req {
     Transfer(Transfer),
     Pay(Pay),
     /// the lane's cancel (`UACancelNonce`): a new operation on its own lane, reviewed like any other (CLI-TUI-03)
     Cancel(CancelNonce),
+    /// plan T7 (`super::ops`): the token kinds' entries
+    Burn(w::Burn),
+    Wrap(w::Wrap),
+    WrapLeg(w::WrapLeg),
+    Unwrap(w::Unwrap),
+    UnwrapLeg(w::UnwrapLeg),
+    AddReserve(w::AddReserve),
+    WrapToUa(w::WrapToUa),
+    UnwrapToUa(w::UnwrapToUa),
+    PayeeFee(w::PayeeFee),
+    PayWithTax(w::PayWithTax),
+    RelayFee(w::RelayFee),
+    /// the mandate wallet's
+    SetMandate(w::SetMandate),
+    SetPayee(w::SetPayee),
+    RevokeMandate(w::RevokeMandate),
+    DelegateRevoke(w::DelegateRevoke),
+    PayUnderMandate(w::PayUnderMandate),
+    Execute(w::Execute),
+    /// a `SmartKeyAccount`'s, signed by one of its keys
+    Smart(SmartOp, Smart),
+    /// a UA key's registration, its writes self-relayed by the payer (a split one gives two)
+    Register(Register),
+    /// the EVM native send of a value (no calldata: CLI-TUI-08 (8))
+    Native(w::NativeSend),
 }
 
-const TOKEN: &str = "token";
+/// What a `SmartKeyAccount` entry takes beside its [`SmartOp`].
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub enum Smart {
+    AddKey(SubjectKeyArgs),
+    /// the index of the key removed
+    RemoveKey(String),
+    RotateKey(String, SubjectKeyArgs),
+    SetGuardian(String),
+    CancelRecovery,
+    /// the lane whose nonce it spends
+    CancelNonce(String),
+    /// a decoded call only (spec §13.2)
+    Execute(SmartCall),
+    /// the guardian's `Execute` of `initiateRecovery(key)` on the account it guards
+    InitiateRecovery(String, SubjectKeyArgs),
+}
+
+impl Req {
+    /// The CLI-style name of its prepare command.
+    pub fn cli(&self) -> &'static str {
+        match self {
+            Req::Transfer(_) => "wallet prepare-transfer",
+            Req::Pay(_) => "wallet prepare-pay",
+            Req::Cancel(_) => "wallet prepare-cancel-nonce",
+            Req::Burn(_) => "wallet prepare-burn",
+            Req::Wrap(_) => "wallet prepare-wrap",
+            Req::WrapLeg(_) => "wallet prepare-wrap-leg",
+            Req::Unwrap(_) => "wallet prepare-unwrap",
+            Req::UnwrapLeg(_) => "wallet prepare-unwrap-leg",
+            Req::AddReserve(_) => "wallet prepare-add-reserve",
+            Req::WrapToUa(_) => "wallet prepare-wrap-to-ua",
+            Req::UnwrapToUa(_) => "wallet prepare-unwrap-to-ua",
+            Req::PayeeFee(_) => "wallet prepare-payee-fee",
+            Req::PayWithTax(_) => "wallet prepare-pay-with-tax",
+            Req::RelayFee(_) => "wallet prepare-relay-fee",
+            Req::SetMandate(_) => "wallet prepare-set-mandate",
+            Req::SetPayee(_) => "wallet prepare-set-payee",
+            Req::RevokeMandate(_) => "wallet prepare-revoke-mandate",
+            Req::DelegateRevoke(_) => "wallet prepare-delegate-revoke",
+            Req::PayUnderMandate(_) => "wallet prepare-pay-under-mandate",
+            Req::Execute(_) => "wallet prepare-execute",
+            Req::Smart(_, s) => match s {
+                Smart::AddKey(_) => "account prepare-smart-add-key",
+                Smart::RemoveKey(_) => "account prepare-smart-remove-key",
+                Smart::RotateKey(..) => "account prepare-smart-rotate-key",
+                Smart::SetGuardian(_) => "account prepare-smart-set-guardian",
+                Smart::CancelRecovery => "account prepare-smart-cancel-recovery",
+                Smart::CancelNonce(_) => "account prepare-smart-cancel-nonce",
+                Smart::Execute(_) => "account prepare-smart-execute",
+                Smart::InitiateRecovery(..) => "account prepare-initiate-recovery",
+            },
+            Req::Register(_) => "account prepare-register",
+            Req::Native(_) => "wallet prepare-native-send",
+        }
+    }
+
+    /// A resend prepares the same request again for its new quote: an operation's only (a registry write's or a native
+    /// send's row is not resent from here).
+    pub fn resendable(&self) -> bool {
+        !matches!(self, Req::Register(_) | Req::Native(_))
+    }
+}
+
+pub(crate) const TOKEN: &str = "token";
 /// the cancel's fields: the token (or mandate wallet) and the lane whose nonce it spends
 pub const CONTRACT: &str = "contract";
 pub const CANCELLED: &str = "lane to cancel";
-const TO: &str = "to";
-const VALUE: &str = "value";
+pub(crate) const TO: &str = "to";
+pub(crate) const VALUE: &str = "value";
 pub const LANE: &str = "lane";
-const PAY_NO: &str = "pay number";
-const SAVE: &str = "save";
-const NOTE: &str = "note";
-const VALID: &str = "valid until";
-const MODE: &str = "fee mode";
-const FEE: &str = "fee";
-const RELAYER: &str = "relayer";
-const RECIPIENT: &str = "fee recipient";
-const PATH: &str = "path";
-const PAYER: &str = "payer";
+pub(crate) const PAY_NO: &str = "pay number";
+pub(crate) const SAVE: &str = "save";
+pub(crate) const NOTE: &str = "note";
+pub(crate) const VALID: &str = "valid until";
+pub(crate) const MODE: &str = "fee mode";
+pub(crate) const FEE: &str = "fee";
+pub(crate) const RELAYER: &str = "relayer";
+pub(crate) const RECIPIENT: &str = "fee recipient";
+pub(crate) const PATH: &str = "path";
+pub(crate) const PAYER: &str = "payer";
 
 /// The form's notes.
 pub const EMPTY: &str =
@@ -109,6 +222,8 @@ pub fn form(kind: Kind, row: &AccountInfo, chain: &str, rows: &[AccountInfo]) ->
         Kind::Cancel => &[
             CONTRACT, CANCELLED, LANE, VALID, MODE, FEE, RELAYER, RECIPIENT, PATH, PAYER,
         ],
+        // plan T7: `super::ops::form` sets its fields
+        Kind::Op(_) => &[],
         _ => return None,
     };
     let fields: Vec<Field> = names
@@ -136,7 +251,7 @@ pub fn set(f: &mut Form, name: &str, value: &str) {
 }
 
 /// A field's text: trimmed, but the note, which is signed as typed.
-fn text<'a>(f: &'a Form, name: &str) -> &'a str {
+pub(crate) fn text<'a>(f: &'a Form, name: &str) -> &'a str {
     let t = f
         .fields
         .iter()
@@ -149,7 +264,7 @@ fn text<'a>(f: &'a Form, name: &str) -> &'a str {
     }
 }
 
-fn needed(f: &Form, name: &str) -> Result<String, &'static str> {
+pub(crate) fn needed(f: &Form, name: &str) -> Result<String, &'static str> {
     let t = text(f, name);
     if t.is_empty() {
         return Err(EMPTY);
@@ -157,14 +272,13 @@ fn needed(f: &Form, name: &str) -> Result<String, &'static str> {
     Ok(t.to_string())
 }
 
-fn optional(f: &Form, name: &str) -> Option<String> {
+pub(crate) fn optional(f: &Form, name: &str) -> Option<String> {
     Some(text(f, name).to_string()).filter(|t| !t.is_empty())
 }
 
-/// The request and the path of a send or pay form, as typed; a note when a field is missing or not of its type.
-pub fn request(f: &Form) -> Result<(Req, SubmitPath), &'static str> {
-    let ctx = f.op.as_deref().ok_or(EMPTY)?;
-    let payer = match optional(f, PAYER) {
+/// The payer a form names (a native EVM account of its seed), if any.
+pub(crate) fn payer(f: &Form, ctx: &Ctx) -> Result<Option<KeyRef>, &'static str> {
+    Ok(match optional(f, PAYER) {
         None => None,
         Some(a) => Some(
             ctx.payers
@@ -173,8 +287,13 @@ pub fn request(f: &Form) -> Result<(Req, SubmitPath), &'static str> {
                 .map(|(_, k)| k.clone())
                 .ok_or(PAYER_NOTE)?,
         ),
-    };
-    let path = match text(f, PATH) {
+    })
+}
+
+/// The path a form names: empty or `auto` (the default; spec §5.5, the path is not signed), `gateway`, `self-relay`.
+pub(crate) fn path(f: &Form, ctx: &Ctx) -> Result<SubmitPath, &'static str> {
+    let payer = payer(f, ctx)?;
+    Ok(match text(f, PATH) {
         // spec §5.5: `Auto` by default (the path is not signed)
         "" | "auto" => SubmitPath::Auto { payer },
         "gateway" => SubmitPath::Gateway,
@@ -182,15 +301,52 @@ pub fn request(f: &Form) -> Result<(Req, SubmitPath), &'static str> {
             payer: payer.ok_or(PAYER_NOTE)?,
         },
         _ => return Err(PATH_WORDS),
-    };
-    let envelope = Envelope {
+    })
+}
+
+/// The envelope's terms as typed.
+pub(crate) fn envelope(f: &Form) -> Result<Envelope, &'static str> {
+    Ok(Envelope {
         valid_until: needed(f, VALID)?.parse().map_err(|_| NUMBER)?,
         mode: needed(f, MODE)?.parse().map_err(|_| NUMBER)?,
         relayer: optional(f, RELAYER),
         // CLI-TUI-09, spec §5.5: the fee as typed, 0 included; never a default
         fee: needed(f, FEE)?,
         fee_recipient: optional(f, RECIPIENT),
-    };
+    })
+}
+
+/// A yes / no field.
+pub(crate) fn yes_no(f: &Form, name: &str) -> Result<bool, &'static str> {
+    match needed(f, name)?.as_str() {
+        "yes" => Ok(true),
+        "no" => Ok(false),
+        _ => Err(YES_NO),
+    }
+}
+
+/// A pay's `PayMeta` from its pay number, save and note fields.
+pub(crate) fn meta(f: &Form) -> Result<PayMeta, &'static str> {
+    Ok(PayMeta {
+        salt: None,
+        pay_no: optional(f, PAY_NO),
+        save: yes_no(f, SAVE)?,
+        body: match optional(f, NOTE) {
+            Some(note) => PayBody::Note { note },
+            None => PayBody::None,
+        },
+    })
+}
+
+/// The request and the path of a send or pay form, as typed; a note when a field is missing or not of its type. The
+/// account operations of plan T7 read theirs in [`super::ops::request`].
+pub fn request(f: &Form) -> Result<(Req, SubmitPath), &'static str> {
+    if let Kind::Op(op) = f.kind {
+        return super::ops::request(op, f);
+    }
+    let ctx = f.op.as_deref().ok_or(EMPTY)?;
+    let path = path(f, ctx)?;
+    let envelope = envelope(f)?;
     let (signer, chain) = (ctx.signer.clone(), ctx.chain.clone());
     if f.kind == Kind::Cancel {
         let req = Req::Cancel(CancelNonce {
@@ -220,19 +376,7 @@ pub fn request(f: &Form) -> Result<(Req, SubmitPath), &'static str> {
             token,
             to,
             value,
-            meta: PayMeta {
-                salt: None,
-                pay_no: optional(f, PAY_NO),
-                save: match needed(f, SAVE)?.as_str() {
-                    "yes" => true,
-                    "no" => false,
-                    _ => return Err(YES_NO),
-                },
-                body: match optional(f, NOTE) {
-                    Some(note) => PayBody::Note { note },
-                    None => PayBody::None,
-                },
-            },
+            meta: meta(f)?,
             envelope,
         }),
         _ => return Err(EMPTY),

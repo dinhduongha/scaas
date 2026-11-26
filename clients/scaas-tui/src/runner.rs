@@ -2,16 +2,20 @@
 //! The Runner: executes the App's commands against the SDK, each call spawned on the runtime, its result sent back as a
 //! [`Msg`] (one per command); the event loop never awaits an SDK call (spec §3). It holds the SDK objects the App names by id:
 //! a new seed's `SeedBackup`, until its check passed; a prepared operation's `Prepared`, which `op quote` and `op submit` take
-//! as it is (nothing rebuilt; plan T5). UNAUDITED.
+//! as it is (nothing rebuilt; plan T5); a registration's `RegistryWrite`s and a native send's `NativeQuote` the same way, by
+//! the SDK's calls for them (plan T7). UNAUDITED.
 
 use crate::app::{Cmd, Msg};
 use crate::input::secret::Sec;
 use crate::vm::review::Shown;
+use crate::vm::send::{Req, Smart};
 use scaas_rpc::{FailureKind, RpcError};
-use scaas_sdk::op::Prepared;
+use scaas_sdk::account::RegistryWrite;
+use scaas_sdk::op::{Prepared, ReviewField, Source};
 use scaas_sdk::vault::{
     ConfirmRemove, ConfirmRemoveUnbacked, Generate, ImportWords, Remove, SeedBackup, Unlock,
 };
+use scaas_sdk::wallet::{NativeQuote, NativeSend};
 use scaas_sdk::{Sdk, SdkError};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -20,7 +24,31 @@ use tokio::sync::mpsc::UnboundedSender;
 type Backups = Arc<Mutex<HashMap<String, Arc<SeedBackup>>>>;
 // ponytail: one entry per prepared value until its submit returns an id; a review left unsubmitted stays (it holds no
 // secret and nothing signed); drop them on lock if the count matters
-type Prepareds = Arc<Mutex<HashMap<String, Arc<Prepared>>>>;
+type Prepareds = Arc<Mutex<HashMap<String, Kept>>>;
+
+/// What a review's id names: an operation, a registry write, a native send (its quote the one it was prepared with).
+#[derive(Clone)]
+enum Kept {
+    Op(Arc<Prepared>),
+    Registry(Arc<RegistryWrite>),
+    Native(Box<NativeQuote>),
+}
+
+impl Kept {
+    fn chain_entry(&self) -> (String, String) {
+        match self {
+            Kept::Op(p) => (p.chain(), p.entry()),
+            Kept::Registry(w) => (w.chain(), w.entry()),
+            Kept::Native(q) => (q.chain.clone(), NATIVE_ENTRY.into()),
+        }
+    }
+}
+
+/// The native sends' review ids, this process's own (the SDK's `NativeQuote` has none).
+static NATIVE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+/// A native send's entry as the SDK's row names it.
+pub const NATIVE_ENTRY: &str = "transfer";
 
 pub struct Runner {
     sdk: Arc<Sdk>,
@@ -66,11 +94,92 @@ fn keep(m: &Prepareds, r: Result<Arc<Prepared>, &'static str>) -> Result<Shown, 
     };
     m.lock()
         .unwrap_or_else(PoisonError::into_inner)
-        .insert(shown.id.clone(), p);
+        .insert(shown.id.clone(), Kept::Op(p));
     Ok(shown)
 }
 
-fn held(m: &Prepareds, id: &str) -> Result<Arc<Prepared>, &'static str> {
+/// A registration's writes kept, and what each shows: the registry's review, signed by the payer's transaction.
+fn keep_writes(
+    m: &Prepareds,
+    r: Result<Vec<Arc<RegistryWrite>>, &'static str>,
+) -> Result<(Vec<Shown>, Option<scaas_sdk::account::RegistrationGas>), &'static str> {
+    let writes = r?;
+    let gas = writes.iter().find_map(|w| w.registration_gas());
+    let mut map = m.lock().unwrap_or_else(PoisonError::into_inner);
+    let shown = writes
+        .into_iter()
+        .map(|w| {
+            let s = Shown {
+                id: w.id(),
+                chain: w.chain(),
+                entry: w.entry(),
+                fields: w.review(),
+                signer: w.payer(),
+                expires_at: u64::MAX,
+                opaque: false,
+            };
+            map.insert(s.id.clone(), Kept::Registry(w));
+            s
+        })
+        .collect();
+    Ok((shown, gas))
+}
+
+/// A native send's fields as its review shows them (the transaction's own: to, value, no calldata from this TUI; the sender,
+/// and its EIP-7702 mark), kept under a fresh id.
+fn keep_native(m: &Prepareds, r: Result<NativeQuote, &'static str>) -> Result<Shown, &'static str> {
+    let q = r?;
+    let f = |name: &str, v: &str, d: &str, source| ReviewField {
+        name: name.into(),
+        value: v.into(),
+        display: d.into(),
+        source,
+    };
+    let delegated = if q.delegated {
+        "yes: the sender's code is an EIP-7702 designator; this is still its own transaction"
+    } else {
+        "no"
+    };
+    let data = if q.data == "0x" {
+        "none"
+    } else {
+        q.data.as_str()
+    };
+    let shown = Shown {
+        id: format!(
+            "native-{}",
+            NATIVE.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        ),
+        chain: q.chain.clone(),
+        entry: NATIVE_ENTRY.into(),
+        fields: vec![
+            f("from", &q.from, &q.from, Source::Derived),
+            f("to", &q.to, &q.to, Source::Signed),
+            f(
+                "value",
+                &q.value,
+                &format!("{} wei", q.value),
+                Source::Signed,
+            ),
+            f("data", &q.data, data, Source::Signed),
+            f(
+                "delegated",
+                &q.delegated.to_string(),
+                delegated,
+                Source::Derived,
+            ),
+        ],
+        signer: q.key.clone(),
+        expires_at: u64::MAX,
+        opaque: false,
+    };
+    m.lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(shown.id.clone(), Kept::Native(Box::new(q)));
+    Ok(shown)
+}
+
+fn held(m: &Prepareds, id: &str) -> Result<Kept, &'static str> {
     m.lock()
         .unwrap_or_else(PoisonError::into_inner)
         .get(id)
@@ -109,6 +218,7 @@ impl Runner {
             Cmd::WalletPrepareTransfer { .. }
                 | Cmd::WalletPreparePay { .. }
                 | Cmd::WalletPrepareCancelNonce { .. }
+                | Cmd::Prepare { .. }
                 | Cmd::OpSubmit { .. }
                 | Cmd::OpResend { .. }
         ) {
@@ -269,6 +379,60 @@ impl Runner {
                     ),
                     seed,
                 },
+                Cmd::Prepare { seed, req } => 'm: {
+                    let op_r = match *req {
+                        Req::Register(r) => {
+                            let r = acc.prepare_register(r).await.map_err(&mut code);
+                            break 'm Msg::Writes {
+                                r: keep_writes(&prepared, r),
+                                seed,
+                            };
+                        }
+                        Req::Native(n) => {
+                            let r = w.prepare_native_send(n).await.map_err(&mut code);
+                            break 'm Msg::Prepared {
+                                r: keep_native(&prepared, r),
+                                seed,
+                            };
+                        }
+                        Req::Transfer(r) => w.prepare_transfer(r).await,
+                        Req::Pay(r) => w.prepare_pay(r).await,
+                        Req::Cancel(r) => w.prepare_cancel_nonce(r).await,
+                        Req::Burn(r) => w.prepare_burn(r).await,
+                        Req::Wrap(r) => w.prepare_wrap(r).await,
+                        Req::WrapLeg(r) => w.prepare_wrap_leg(r).await,
+                        Req::Unwrap(r) => w.prepare_unwrap(r).await,
+                        Req::UnwrapLeg(r) => w.prepare_unwrap_leg(r).await,
+                        Req::AddReserve(r) => w.prepare_add_reserve(r).await,
+                        Req::WrapToUa(r) => w.prepare_wrap_to_ua(r).await,
+                        Req::UnwrapToUa(r) => w.prepare_unwrap_to_ua(r).await,
+                        Req::PayeeFee(r) => w.prepare_payee_fee(r).await,
+                        Req::PayWithTax(r) => w.prepare_pay_with_tax(r).await,
+                        Req::RelayFee(r) => w.prepare_relay_fee(r).await,
+                        Req::SetMandate(r) => w.prepare_set_mandate(r).await,
+                        Req::SetPayee(r) => w.prepare_set_payee(r).await,
+                        Req::RevokeMandate(r) => w.prepare_revoke_mandate(r).await,
+                        Req::DelegateRevoke(r) => w.prepare_delegate_revoke(r).await,
+                        Req::PayUnderMandate(r) => w.prepare_pay_under_mandate(r).await,
+                        Req::Execute(r) => w.prepare_execute(r).await,
+                        Req::Smart(o, s) => match s {
+                            Smart::AddKey(k) => acc.prepare_smart_add_key(o, k).await,
+                            Smart::RemoveKey(i) => acc.prepare_smart_remove_key(o, i).await,
+                            Smart::RotateKey(i, k) => acc.prepare_smart_rotate_key(o, i, k).await,
+                            Smart::SetGuardian(g) => acc.prepare_smart_set_guardian(o, g).await,
+                            Smart::CancelRecovery => acc.prepare_smart_cancel_recovery(o).await,
+                            Smart::CancelNonce(l) => acc.prepare_smart_cancel_nonce(o, l).await,
+                            Smart::Execute(c) => acc.prepare_smart_execute(o, c).await,
+                            Smart::InitiateRecovery(a, k) => {
+                                acc.prepare_initiate_recovery(o, a, k).await
+                            }
+                        },
+                    };
+                    Msg::Prepared {
+                        r: keep(&prepared, op_r.map_err(&mut code)),
+                        seed,
+                    }
+                }
                 Cmd::OpResume => Msg::Resumed(op.resume().await.map_err(&mut code)),
                 Cmd::OpState { op: id } => Msg::OpRead {
                     r: op.state(id.clone()).await.map_err(&mut code),
@@ -289,18 +453,54 @@ impl Runner {
                 },
                 Cmd::OpQuote { id, path, serial } => {
                     let r = match held(&prepared, &id) {
-                        Ok(p) => op.quote(p, path).await.map_err(&mut code),
+                        Ok(Kept::Op(p)) => op.quote(p, path).await.map_err(&mut code),
+                        Ok(Kept::Registry(wr)) => {
+                            acc.quote_registry_write(wr).await.map_err(&mut code)
+                        }
+                        // a native send's quote is its prepare's: the same request quoted again, kept as the new one
+                        Ok(Kept::Native(q)) => {
+                            let again = NativeSend {
+                                key: q.key.clone(),
+                                chain: q.chain.clone(),
+                                to: q.to.clone(),
+                                value: q.value.clone(),
+                                data: (q.data != "0x").then(|| q.data.clone()),
+                                tx_type: None,
+                            };
+                            match w.prepare_native_send(again).await {
+                                Ok(n) => {
+                                    let quote = n.quote.clone();
+                                    prepared
+                                        .lock()
+                                        .unwrap_or_else(PoisonError::into_inner)
+                                        .insert(id.clone(), Kept::Native(Box::new(n)));
+                                    Ok(quote)
+                                }
+                                Err(e) => Err(code(e)),
+                            }
+                        }
                         Err(c) => Err(c),
                     };
                     Msg::Quoted { id, serial, r }
                 }
                 Cmd::OpSubmit { id, quote } => {
                     let (chain, entry, r) = match held(&prepared, &id) {
-                        Ok(p) => (
-                            p.chain(),
-                            p.entry(),
-                            op.submit(p, *quote).await.map_err(&mut code),
-                        ),
+                        Ok(k) => {
+                            let (chain, entry) = k.chain_entry();
+                            let r = match k {
+                                Kept::Op(p) => op.submit(p, *quote).await,
+                                Kept::Registry(wr) => acc.submit_registry_write(wr, *quote).await,
+                                // the quote as shown, with the request it was quoted for
+                                Kept::Native(q) => {
+                                    let q = NativeQuote {
+                                        quote: *quote,
+                                        ..*q
+                                    };
+                                    w.submit_native_send(q).await
+                                }
+                            };
+                            (chain, entry, r.map_err(&mut code))
+                        }
                         Err(c) => (String::new(), String::new(), Err(c)),
                     };
                     if r.is_ok() {

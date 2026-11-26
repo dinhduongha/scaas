@@ -27,6 +27,10 @@ pub const NOTHING_SIGNED: &str = "nothing was signed:";
 pub const OPAQUE: &str = "an undecoded call: this build never signs it";
 pub const WAITING: &str = "waiting for the quote";
 pub const BUSY: &str = "signing and sending: waiting for the SDK";
+/// CLI-TUI-13: a self-relay's payer is linked on chain to what it carries.
+pub const LINKED: &str =
+    "on chain: the payer's own transaction carries this operation, so it is linked to the signer";
+pub const READING: &str = "reading";
 /// The key column of the quote's rows.
 const KEY: usize = 22;
 /// A field's source column.
@@ -129,6 +133,16 @@ pub fn doc(
             head
         }
     };
+    if let Some((k, n)) = r.step {
+        out.extend(indented(
+            &format!(
+                "Step {k} of {n}: {}. Each step is an operation of its own, reviewed and confirmed apart.",
+                v(&p.entry).text(look.ascii)
+            ),
+            0,
+            width,
+        ));
+    }
     out.push(Line::from(""));
     for f in &p.fields {
         let (name, display, value) = (v(&f.name), v(&f.display), v(&f.value));
@@ -165,6 +179,25 @@ pub fn doc(
         s => format!("{} ({s})", utc(s)),
     };
     out.extend(row("expires", &v(&expires), look, width));
+    // a registration carrying its PQZ key's proof: one transaction or two, each step's gas and the total (SDK's)
+    if let Some(g) = &r.gas {
+        let gas = |g: Option<u64>| {
+            g.map_or("known after the step before landed".into(), |g| {
+                g.to_string()
+            })
+        };
+        out.extend(row(
+            "transactions",
+            &v(&g.transactions.to_string()),
+            look,
+            width,
+        ));
+        for (i, st) in g.steps.iter().enumerate() {
+            let t = format!("{}: {}, gas {}", i + 1, st.entry, gas(st.gas));
+            out.extend(row("step", &v(&t), look, width));
+        }
+        out.extend(row("total gas", &v(&gas(g.total_gas)), look, width));
+    }
     out.push(Line::from(""));
     out.push(Line::styled("The quote", bold));
     let path = match &r.path {
@@ -186,6 +219,15 @@ pub fn doc(
                 .as_deref()
                 .unwrap_or("none: no transaction from you");
             out.extend(row("payer", &v(payer), look, width));
+            if q.payer.is_some() {
+                let bal = match &r.payer_balance {
+                    None => READING.to_string(),
+                    Some(Ok(b)) => format!("{b} wei"),
+                    Some(Err(c)) => format!("not read: {}", said(c)),
+                };
+                out.extend(row("payer balance", &v(&bal), look, width));
+                out.extend(row("linked", &v(LINKED), look, width));
+            }
             out.extend(row("gas limit", &v(&q.gas_limit.to_string()), look, width));
             let wei = |s: &str| v(&format!("{s} wei"));
             out.extend(row(

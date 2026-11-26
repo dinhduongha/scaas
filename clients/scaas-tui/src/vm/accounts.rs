@@ -359,6 +359,13 @@ impl Accounts {
         if signs && self.chain.is_some() {
             v.extend([Action::Send, Action::Pay]);
         }
+        // plan T7: the account operations the row offers
+        let ops = self
+            .selected_row(seeds)
+            .is_some_and(|r| !super::ops::offered(&r.info).is_empty());
+        if ops && self.chain.is_some() {
+            v.push(Action::Operations);
+        }
         if self.chains.len() >= 2 {
             v.push(Action::Chain);
         }

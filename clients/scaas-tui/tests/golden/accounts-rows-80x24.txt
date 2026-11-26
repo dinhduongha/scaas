@@ -17,32 +17,33 @@ scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
 │                        ua 0x0101, account 0, index 0                         │
 │                        0x0123456789abcdeffedcba98765432100011223344556677de  │
 │                        adbeefcafe1234                                        │
-│                                                                              │
 └──────────────────────────────────────────────────────────────────────────────┘
 [keys]  ↑ up  ↓ down  PgUp page up  PgDn page down  Home first  End last
-Enter open  r receive  s send  p pay  c chain  / search  ^P palette
-Tab/→ next screen  S-Tab/← previous screen  ? help  L lock all  q quit
+Enter open  r receive  s send  p pay  o operations  c chain  / search
+^P palette  Tab/→ next screen  S-Tab/← previous screen  ? help  L lock all
+q quit
 -- styles
  0   0..10  Reset Reset BOLD
  0  17..27  Cyan Reset BOLD
  5  25..29  Reset Reset BOLD
  9  14..23  Red Reset NONE
 15   3..13  Yellow Reset NONE
-21   8..9   Cyan Reset NONE
-21  14..15  Cyan Reset NONE
-21  22..26  Cyan Reset NONE
-21  36..40  Cyan Reset NONE
-21  52..56  Cyan Reset NONE
-21  64..67  Cyan Reset NONE
-22   0..5   Cyan Reset NONE
-22  12..13  Cyan Reset NONE
-22  23..24  Cyan Reset NONE
-22  31..32  Cyan Reset NONE
-22  38..39  Cyan Reset NONE
-22  47..48  Cyan Reset NONE
-22  57..59  Cyan Reset NONE
-23   0..5   Cyan Reset NONE
-23  19..26  Cyan Reset NONE
-23  44..45  Cyan Reset NONE
-23  52..53  Cyan Reset NONE
-23  64..65  Cyan Reset NONE
+20   8..9   Cyan Reset NONE
+20  14..15  Cyan Reset NONE
+20  22..26  Cyan Reset NONE
+20  36..40  Cyan Reset NONE
+20  52..56  Cyan Reset NONE
+20  64..67  Cyan Reset NONE
+21   0..5   Cyan Reset NONE
+21  12..13  Cyan Reset NONE
+21  23..24  Cyan Reset NONE
+21  31..32  Cyan Reset NONE
+21  38..39  Cyan Reset NONE
+21  52..53  Cyan Reset NONE
+21  61..62  Cyan Reset NONE
+22   0..2   Cyan Reset NONE
+22  12..17  Cyan Reset NONE
+22  31..38  Cyan Reset NONE
+22  56..57  Cyan Reset NONE
+22  64..65  Cyan Reset NONE
+23   0..1   Cyan Reset NONE

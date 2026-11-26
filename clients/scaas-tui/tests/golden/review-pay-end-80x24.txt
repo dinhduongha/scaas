@@ -1,12 +1,12 @@
 scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
 ┌ Review ──────────────────────────────────────────────────────────────────────┐
-│signer                ua key 0x0101, account 0, index 0, of seed s1           │
-│expires               2100-01-01T00:00:00Z (4102444800)                       │
-│                                                                              │
 │The quote                                                                     │
 │path asked            gateway                                                 │
 │path                  self-relay                                              │
 │payer                 0x00112233445566778899aabbccddeeff00112233              │
+│payer balance         reading                                                 │
+│linked                on chain: the payer's own transaction carries this opera│
+│                      tion, so it is linked to the signer                     │
 │gas limit             123457                                                  │
 │max fee per gas       30000000017 wei                                         │
 │max priority fee      1500000003 wei                                          │
@@ -25,7 +25,7 @@ scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
 -- styles
  0   0..10  Reset Reset BOLD
  0  10..17  Cyan Reset BOLD
- 5   1..10  Reset Reset BOLD
+ 2   1..10  Reset Reset BOLD
 20   1..66  Reset Reset BOLD
 22  11..14  Cyan Reset NONE
 22  19..22  Cyan Reset NONE

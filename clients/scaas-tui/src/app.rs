@@ -12,6 +12,7 @@ use crate::ui::{self, layout, text::Inert, Drawn, Look};
 use crate::vm::accounts::{Accounts, View};
 use crate::vm::activity::{lane_of, same_id, Activity};
 use crate::vm::backup::GATE_WORD;
+use crate::vm::ops;
 use crate::vm::review::{Note as Said, Review, Shown};
 use crate::vm::seeds::{Dialog, Form, HiddenSet, Kind, Mark, Note, Seeds, IMPORT_WORDS};
 use crate::vm::send::{self, Req};
@@ -22,7 +23,7 @@ use ratatui::text::Line;
 use ratatui::widgets::{Block, Paragraph};
 use ratatui::Frame;
 use scaas_rpc::FailureKind;
-use scaas_sdk::account::AccountInfo;
+use scaas_sdk::account::{AccountInfo, RegistrationGas};
 use scaas_sdk::op::{KeyRef, SubmitPath, SubmitQuote};
 use scaas_sdk::vault::SeedInfo;
 use scaas_sdk::wallet::{Balances, CancelNonce, OpItem, Pay, TokenInfo, Transfer};
@@ -134,6 +135,11 @@ pub enum Cmd {
         seed: String,
         req: Box<CancelNonce>,
     },
+    /// plan T7: an account operation's prepare (`wallet prepare-burn`, `account prepare-register`, ...: [`Req::cli`])
+    Prepare {
+        seed: String,
+        req: Box<Req>,
+    },
     /// at start: every row still `signed` sent, the same bytes (the rows it sends listed first)
     OpResume,
     /// the state of `op` now (a read: nothing is sent)
@@ -182,6 +188,7 @@ impl Cmd {
             Cmd::OpQuote { .. } => "op quote",
             Cmd::OpSubmit { .. } => "op submit",
             Cmd::WalletPrepareCancelNonce { .. } => "wallet prepare-cancel-nonce",
+            Cmd::Prepare { req, .. } => req.cli(),
             Cmd::OpResume => "op resume",
             Cmd::OpState { .. } => "op state",
             Cmd::WalletHistory { .. } => "wallet history",
@@ -249,6 +256,12 @@ pub enum Msg {
         serial: u64,
         r: R<SubmitQuote>,
     },
+    /// a registration's writes, in the order they land (a split one: `register`, then `storePqzPop`), each kept by its id,
+    /// and its transactions and gas as quoted at prepare (plan T7)
+    Writes {
+        seed: String,
+        r: R<(Vec<Shown>, Option<RegistrationGas>)>,
+    },
     /// `submit` of the prepared value `id` (its chain and entry for the activity row): the operation's id once its row is
     /// written; an `Err` means nothing was signed or sent (CLI-TUI-09)
     Submitted {
@@ -304,6 +317,7 @@ impl Msg {
             Msg::Balances { r, .. } => e(r),
             Msg::Prepared { r, .. } => e(r),
             Msg::Quoted { r, .. } => e(r),
+            Msg::Writes { r, .. } => e(r),
             Msg::Submitted { r, .. } => e(r),
             Msg::Resumed(r) => e(r),
             Msg::OpRead { r, .. } => e(r),
@@ -333,6 +347,7 @@ impl Msg {
             Msg::Balances { .. } => "Balances",
             Msg::Prepared { .. } => "Prepared",
             Msg::Quoted { .. } => "Quoted",
+            Msg::Writes { .. } => "Writes",
             Msg::Submitted { .. } => "Submitted",
             Msg::Resumed(_) => "Resumed",
             Msg::OpRead { .. } => "OpRead",
@@ -369,6 +384,9 @@ pub const BUSY_LANE: &str =
     "this lane or pay number has an operation in flight: wait for it, resend it or cancel it";
 /// Resend needs the request the operation was prepared from (rows this process submitted).
 pub const NO_RESEND: &str = "resend: this row was read from the SDK's state, which keeps its request private; wait or cancel";
+/// A registration with nothing left to write (the SDK gives only what the registry misses).
+pub const REGISTERED: &str =
+    "nothing to register: the registry holds this key's registration already";
 /// Cancel needs the operation's account, unlocked, among the listed accounts.
 pub const NO_CANCEL: &str =
     "cancel: the operation's account is not listed here unlocked: unlock its seed, then again";
@@ -634,6 +652,14 @@ impl App {
                 vec![Action::Wait, Action::Resend, Action::Cancel, Action::Back]
             }
             Some(Dialog::Resending { .. }) => vec![Action::Back],
+            Some(Dialog::Ops { ops, .. }) => {
+                let mut v = vec![];
+                if ops.len() >= 2 {
+                    v.extend([Action::Up, Action::Down]);
+                }
+                v.extend([Action::Open, Action::Back]);
+                v
+            }
             // by line or page only, no jump to the end (CLI-TUI-08 (2))
             Some(Dialog::Review { .. }) => vec![
                 Action::Up,
@@ -856,7 +882,8 @@ impl App {
             | Action::Wait
             | Action::Palette
             | Action::Detail
-            | Action::Copy => {}
+            | Action::Copy
+            | Action::Operations => {}
         }
         vec![]
     }
@@ -1067,8 +1094,57 @@ impl App {
                 }
                 vec![]
             }
+            Action::Operations => {
+                if let Some((r, chain)) = acc.selected_row(seeds).zip(acc.chain.clone()) {
+                    let ops = ops::offered(&r.info);
+                    if !ops.is_empty() {
+                        self.dialog = Some(Dialog::Ops {
+                            seed: r.info.seed.clone(),
+                            account: r.info.id.clone(),
+                            chain,
+                            ops,
+                            sel: 0,
+                        });
+                    }
+                }
+                vec![]
+            }
             _ => return None,
         })
+    }
+
+    /// The operations list (plan T7): a move, its form opened, or closed.
+    fn act_ops(&mut self, a: Action) -> Vec<Cmd> {
+        let Some(Dialog::Ops {
+            account,
+            chain,
+            ops,
+            sel,
+            ..
+        }) = &mut self.dialog
+        else {
+            return vec![];
+        };
+        match a {
+            Action::Up => *sel = sel.saturating_sub(1),
+            Action::Down => *sel = (*sel + 1).min(ops.len().saturating_sub(1)),
+            Action::Open => {
+                let (op, account, chain) = (ops.get(*sel).copied(), account.clone(), chain.clone());
+                let all: Vec<AccountInfo> = self
+                    .accounts
+                    .all(&self.seeds)
+                    .into_iter()
+                    .map(|r| r.info)
+                    .collect();
+                let form = op
+                    .zip(all.iter().find(|i| i.id == account))
+                    .and_then(|(op, row)| ops::form(op, row, &chain, &all));
+                self.dialog = form.map(Dialog::Form);
+            }
+            Action::Back => self.dialog = None,
+            _ => {}
+        }
+        vec![]
     }
 
     fn act_dialog(&mut self, a: Action) -> Vec<Cmd> {
@@ -1115,6 +1191,7 @@ impl App {
                 let seed = seed.clone();
                 self.challenge(seed)
             }
+            (Some(Dialog::Ops { .. }), a) => self.act_ops(a),
             (Some(Dialog::Form(_)), a) => self.act_form(a),
             (Some(Dialog::Review { .. }), a) => self.act_review(a),
             _ => vec![],
@@ -1174,6 +1251,8 @@ impl App {
             Action::Down => r.scroll(1, view),
             Action::PageUp => r.scroll(-page, view),
             Action::PageDown => r.scroll(page, view),
+            // a registry write's or a native send's path is its payer's own transaction: `p` asks the quote again
+            Action::Path if r.fixed_path() => return vec![quote(r)],
             Action::Path => {
                 r.path = match &r.path {
                     SubmitPath::Auto { .. } => SubmitPath::Gateway,
@@ -1328,7 +1407,7 @@ impl App {
         f.note = None;
         let seed = f.seed.clone().unwrap_or_default();
         let cmd = match f.kind {
-            Kind::Transfer | Kind::Pay | Kind::Cancel => match send::request(f) {
+            Kind::Transfer | Kind::Pay | Kind::Cancel | Kind::Op(_) => match send::request(f) {
                 Ok((req, path)) => {
                     if let Some(op) = &mut f.op {
                         op.path = path;
@@ -1462,7 +1541,10 @@ impl App {
         let waiting =
             |k: Kind| matches!(&self.dialog, Some(Dialog::Form(f)) if f.kind == k && f.busy);
         let on_seed = |k: Kind, s: &String| waiting(k) && on.as_ref() == Some(s);
-        let operation = waiting(Kind::Transfer) || waiting(Kind::Pay) || waiting(Kind::Cancel);
+        let operation = waiting(Kind::Transfer)
+            || waiting(Kind::Pay)
+            || waiting(Kind::Cancel)
+            || matches!(&self.dialog, Some(Dialog::Form(f)) if matches!(f.kind, Kind::Op(_)) && f.busy);
         let resending =
             |s: &String| matches!(&self.dialog, Some(Dialog::Resending { seed, .. }) if seed == s);
         match m {
@@ -1526,7 +1608,15 @@ impl App {
             Msg::Balances { id, chain, r } => {
                 if let View::Balances(b) = &mut self.accounts.view {
                     if b.id_text == id && b.chain == chain {
-                        b.set_balances(r);
+                        b.set_balances(r.clone());
+                    }
+                }
+                if let Some(rv) = self.review_mut() {
+                    let payer = rv.quote.as_ref().and_then(|q| q.payer.as_deref());
+                    if payer == Some(id.as_str()) && rv.prepared.chain == chain {
+                        rv.payer_balance =
+                            Some(r.map(|b| b.native.unwrap_or_else(|| "none".into())));
+                        rv.redrawn();
                     }
                 }
                 vec![]
@@ -1628,6 +1718,43 @@ impl App {
                     Err(code) => self.refused(code),
                 }
             }
+            Msg::Writes { seed, r } if operation => {
+                if on.as_ref() != Some(&seed) {
+                    return vec![];
+                }
+                match r {
+                    Ok((writes, gas)) => match self.dialog.take() {
+                        Some(Dialog::Form(mut f)) => {
+                            f.busy = false;
+                            f.note = None;
+                            let mut it = writes.into_iter();
+                            let Some(first) = it.next() else {
+                                f.note = Some(REGISTERED);
+                                self.dialog = Some(Dialog::Form(f));
+                                return vec![];
+                            };
+                            let path =
+                                f.op.as_ref()
+                                    .map_or(SubmitPath::Auto { payer: None }, |o| o.path.clone());
+                            let then: Vec<Shown> = it.collect();
+                            let n = then.len() + 1;
+                            let out = self.open_review(&seed, first, path, Some(f));
+                            if let Some(rv) = self.review_mut() {
+                                // spec §5.4: a split registration is two operations, each its own review and confirm
+                                rv.step = (n > 1).then_some((1, n));
+                                rv.then = then;
+                                rv.gas = gas;
+                            }
+                            out
+                        }
+                        d => {
+                            self.dialog = d;
+                            vec![]
+                        }
+                    },
+                    Err(code) => self.refused(code),
+                }
+            }
             Msg::Quoted { id, serial, r } => {
                 let Some(rv) = self.review_mut() else {
                     return vec![];
@@ -1637,8 +1764,15 @@ impl App {
                 }
                 match r {
                     Ok(q) => {
+                        // CLI-TUI-13: a self-relay's payer is shown with its balance, read now
+                        let read = q.payer.clone().map(|id| Cmd::WalletBalances {
+                            id,
+                            chain: rv.prepared.chain.clone(),
+                        });
                         rv.quote = Some(q);
+                        rv.payer_balance = None;
                         rv.void();
+                        return read.into_iter().collect();
                     }
                     Err("PreparedStale") => return self.back_to_form(Some(STALE)),
                     Err(code) => rv.note = Some(Said::Quote(code)),
@@ -1661,8 +1795,14 @@ impl App {
                         .form
                         .as_ref()
                         .and_then(|f| send::request(f).ok())
+                        .filter(|(req, _)| req.resendable())
                         .map(|(req, _)| (rv.seed.clone(), req, rv.path.clone()));
                     (rv.prepared.clone(), again)
+                });
+                // a split registration's next step: its own review, opened by this confirm's result (plan T7)
+                let next = mine.filter(|rv| !rv.then.is_empty()).map(|rv| {
+                    let (seed, form, path) = (rv.seed.clone(), rv.form.clone(), rv.path.clone());
+                    (seed, form, path, rv.then.clone(), rv.step, rv.gas.clone())
                 });
                 let mine = mine.is_some();
                 match r {
@@ -1672,6 +1812,18 @@ impl App {
                         self.activity.add(op, chain, entry, shown, again);
                         if mine {
                             self.close_review();
+                            if let Some((seed, form, path, then, step, gas)) = next {
+                                let mut it = then.into_iter();
+                                if let Some(first) = it.next() {
+                                    let out = self.open_review(&seed, first, path, form);
+                                    if let Some(rv) = self.review_mut() {
+                                        rv.step = step.map(|(k, n)| (k + 1, n));
+                                        rv.then = it.collect();
+                                        rv.gas = gas;
+                                    }
+                                    return out;
+                                }
+                            }
                             self.screen = Screen::Activity;
                         }
                         vec![]
@@ -2004,6 +2156,9 @@ impl App {
                 }
                 None => 0..0,
             },
+            (_, Some(dialog @ Dialog::Ops { .. })) => {
+                ui::backup::dialog(f, inner, dialog, &self.seeds, false, self.look)
+            }
             (_, Some(dialog @ Dialog::Form(x))) if x.op.is_some() => {
                 ui::backup::dialog(f, inner, dialog, &self.seeds, false, self.look)
             }
@@ -2169,6 +2324,10 @@ fn prepare(seed: String, req: Req) -> Cmd {
         Req::Cancel(c) => Cmd::WalletPrepareCancelNonce {
             seed,
             req: Box::new(c),
+        },
+        req => Cmd::Prepare {
+            seed,
+            req: Box::new(req),
         },
     }
 }

@@ -59,6 +59,8 @@ pub enum Action {
     Detail,
     /// one public value by OSC 52, when the clipboard is turned on (CLI-TUI-14)
     Copy,
+    /// the accounts screen (plan T7): the operations the selected row offers, one chosen opens its form
+    Operations,
 }
 
 impl Action {
@@ -99,6 +101,7 @@ impl Action {
             Action::Palette => "palette",
             Action::Detail => "node detail",
             Action::Copy => "copy",
+            Action::Operations => "operations",
         }
     }
 
@@ -139,6 +142,7 @@ impl Action {
             Action::Palette => "palette",
             Action::Detail => "node-detail",
             Action::Copy => "copy",
+            Action::Operations => "operations",
         }
     }
 }
@@ -210,6 +214,7 @@ pub const BASIC: &[Binding] = &[
     b(&[Chord(K::Char('/'), NONE)], "/", Action::Search),
     b(&[Chord(K::Char('s'), NONE)], "s", Action::Send),
     b(&[Chord(K::Char('p'), NONE)], "p", Action::Pay),
+    b(&[Chord(K::Char('o'), NONE)], "o", Action::Operations),
     b(&[Chord(K::Char('R'), NONE)], "R", Action::Resend),
     b(&[Chord(K::Char('C'), NONE)], "C", Action::Cancel),
     b(&[Chord(K::Char('w'), NONE)], "w", Action::Wait),

@@ -9,6 +9,7 @@
 
 use super::seeds::Form;
 use crate::ui::Drawn;
+use scaas_sdk::account::RegistrationGas;
 use scaas_sdk::op::{KeyRef, ReviewField, SubmitPath, SubmitQuote};
 use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
@@ -68,6 +69,14 @@ pub struct Review {
     /// the submission runs: no key does anything
     pub busy: bool,
     pub note: Option<Note>,
+    /// a split registration (plan T7): this step's place (1-based) and the count; the later steps, each its own review
+    /// after this one is signed
+    pub step: Option<(usize, usize)>,
+    pub then: Vec<Shown>,
+    /// the registration's transactions and gas as the SDK quoted them at prepare
+    pub gas: Option<RegistrationGas>,
+    /// the quote's payer's native balance (CLI-TUI-13): read after the quote came; `None` while it is read
+    pub payer_balance: Option<Result<String, &'static str>>,
 }
 
 impl Review {
@@ -90,7 +99,23 @@ impl Review {
             pressed: None,
             busy: false,
             note: None,
+            step: None,
+            then: vec![],
+            gas: None,
+            payer_balance: None,
         }
+    }
+
+    /// Whether its path is the SDK's one (a registry write's, a native send's: its payer's own transaction); `p` only asks
+    /// the quote again.
+    pub fn fixed_path(&self) -> bool {
+        !self.prepared.entry.starts_with("mtx")
+    }
+
+    /// The document changed under the same quote (the payer's balance came): every line is to be drawn again.
+    pub fn redrawn(&mut self) {
+        self.seen_for = None;
+        self.ready = None;
     }
 
     /// A new quote or path: what was seen goes, the input queue is drained again.
@@ -149,6 +174,10 @@ impl Review {
     pub fn scroll(&mut self, by: isize, view: usize) {
         let last = self.len.saturating_sub(view);
         self.top = self.top.saturating_add_signed(by).min(last);
-        self.note = None;
+        // a refused quote's line stays until a new quote is asked (it sits at the document's end: scrolling there to read it
+        // must not clear it); a refused submit's clears, so confirm counts again
+        if !matches!(self.note, Some(Note::Quote(_))) {
+            self.note = None;
+        }
     }
 }

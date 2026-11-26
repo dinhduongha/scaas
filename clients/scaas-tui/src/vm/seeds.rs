@@ -234,6 +234,8 @@ pub enum Kind {
     Pay,
     /// the lane's cancel (`UACancelNonce`) of an operation in flight (plan T5, `super::send`)
     Cancel,
+    /// an account operation of plan T7 (`super::ops`)
+    Op(super::ops::Op),
 }
 
 impl Kind {
@@ -249,6 +251,7 @@ impl Kind {
             Kind::Transfer => "Send (a transfer on ids)",
             Kind::Pay => "Pay (with its PayMeta)",
             Kind::Cancel => "Cancel a lane's nonce (UACancelNonce)",
+            Kind::Op(op) => op.title(),
         }
     }
 }
@@ -396,6 +399,14 @@ pub enum Dialog {
         op: String,
         note: Option<&'static str>,
     },
+    /// the operations the account row `account` (by id) of `seed` offers on `chain` (plan T7): one chosen opens its form
+    Ops {
+        seed: String,
+        account: String,
+        chain: String,
+        ops: Vec<super::ops::Op>,
+        sel: usize,
+    },
 }
 
 impl Dialog {
@@ -406,7 +417,8 @@ impl Dialog {
             | Dialog::Purge { seed }
             | Dialog::Review { seed }
             | Dialog::Blocked { seed, .. }
-            | Dialog::Resending { seed, .. } => Some(seed),
+            | Dialog::Resending { seed, .. }
+            | Dialog::Ops { seed, .. } => Some(seed),
         }
     }
 
@@ -418,7 +430,8 @@ impl Dialog {
             Dialog::Purge { .. }
             | Dialog::Review { .. }
             | Dialog::Blocked { .. }
-            | Dialog::Resending { .. } => false,
+            | Dialog::Resending { .. }
+            | Dialog::Ops { .. } => false,
         }
     }
 }

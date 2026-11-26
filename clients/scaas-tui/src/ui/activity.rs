@@ -8,7 +8,7 @@ use super::layout::{scroll, wrapped};
 use super::messages::said;
 use super::text::inert_value;
 use super::Look;
-use crate::vm::activity::{word, Activity, Row};
+use crate::vm::activity::{word_of, Activity, Row};
 use crate::vm::seeds::Dialog;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
@@ -25,7 +25,7 @@ pub const SENT_AT_OPEN: &str = "sent at open";
 /// A row's state in words: the SDK's, or the stored one until it is read.
 fn state(r: &Row, ascii: bool) -> String {
     match (&r.state, &r.stored) {
-        (Some(s), _) => word(s).into(),
+        (Some(s), _) => word_of(r, s).into(),
         (None, Some(s)) => format!("reading its state (stored: {})", inert_value(s).text(ascii)),
         (None, None) => "reading its state".into(),
     }

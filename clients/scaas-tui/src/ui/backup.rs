@@ -6,6 +6,7 @@ use super::messages::said;
 use super::Look;
 use crate::input::secret::{Check, Field, PLACEHOLDER};
 use crate::vm::backup::WARNING;
+use crate::vm::ops::Op;
 use crate::vm::seeds::{Dialog, Form, Kind, Seeds, IMPORT_WORDS};
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
@@ -27,6 +28,7 @@ pub fn dialog(
         Dialog::Form(form) => form_lines(form, seeds, warn, look, area.width),
         // drawn by `ui::review` and `ui::activity` (the App never passes them here)
         Dialog::Review { .. } | Dialog::Blocked { .. } | Dialog::Resending { .. } => vec![],
+        Dialog::Ops { ops, sel, .. } => return ops_list(f, area, ops, *sel, look),
         Dialog::Purge { .. } => vec![
             Line::from("The terminal did not confirm its alternate screen: the words may"),
             Line::from("remain in its scrollback."),
@@ -45,6 +47,16 @@ pub fn dialog(
             });
         }
     };
+    let mut lines = lines;
+    // a form taller than the view (plan T7's longest) scrolls to keep its focused field on screen; its fields are its last
+    // lines
+    if let Dialog::Form(x) = d {
+        let at = lines.len().saturating_sub(x.fields.len()) + x.focus;
+        let shown = super::layout::scroll(lines.len(), usize::from(area.height), 0, at..at + 1);
+        if x.op.is_some() && shown.start > 0 {
+            lines.drain(..shown.start);
+        }
+    }
     let n = lines.len().min(usize::from(area.height));
     let p = Paragraph::new(lines);
     // a send or pay form's values are drawn whole: a long one wraps
@@ -58,6 +70,35 @@ pub fn dialog(
         area,
     );
     0..n
+}
+
+/// The operations an account row offers (plan T7), the chosen one marked; the list scrolls to keep it on screen.
+fn ops_list(f: &mut Frame, area: Rect, ops: &[Op], sel: usize, look: Look) -> Range<usize> {
+    let bold = look.style(Style::new().add_modifier(Modifier::BOLD));
+    let mut lines = vec![
+        Line::styled("Operations of this account", bold),
+        Line::from("Enter opens the form; nothing is signed before its review and Ctrl-Y."),
+        Line::from(""),
+    ];
+    let head = lines.len();
+    for (i, op) in ops.iter().enumerate() {
+        let mark = if i == sel { "> " } else { "  " };
+        let style = look.style(if i == sel {
+            Style::new().fg(Color::Cyan).add_modifier(Modifier::BOLD)
+        } else {
+            Style::new()
+        });
+        lines.push(Line::styled(format!("{mark}{}", op.title()), style));
+    }
+    let keep = head + sel..head + sel + 1;
+    let shown = super::layout::scroll(lines.len(), usize::from(area.height), 0, keep);
+    let view: Vec<Line> = lines
+        .into_iter()
+        .skip(shown.start)
+        .take(shown.len())
+        .collect();
+    f.render_widget(Paragraph::new(view), area);
+    shown
 }
 
 /// The reveal frame: the words numbered, four to a line in order.
@@ -153,6 +194,16 @@ fn intro(kind: Kind) -> &'static [&'static str] {
             "A new operation: it spends the nonce of the lane to cancel. Its own lane is",
             "another one. Path: empty (auto), gateway or self-relay. Ctrl-Y signs it.",
         ],
+        Kind::Op(Op::Register) => &[
+            "pqz key, kem: yes or no. The payer's transaction sends the registry writes;",
+            "a split one is two operations, each reviewed. Nothing is signed before Ctrl-Y.",
+        ],
+        Kind::Op(Op::NativeSend) => {
+            &["The value in wei, to an address; no calldata. Nothing is signed before Ctrl-Y."]
+        }
+        Kind::Op(_) => {
+            &["Path: empty (auto), gateway or self-relay. Nothing is signed before Ctrl-Y."]
+        }
     }
 }
 
