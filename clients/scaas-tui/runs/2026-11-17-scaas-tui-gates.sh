@@ -21,9 +21,9 @@ MCHECK='bad=0; for f in clients/scaas-tui/runs/*-mutants.py; do [[ -e $f ]] || c
 
 # step | directory | command (run with bash -c from the directory)
 STEPS=(
-    "tui-test|clients/scaas-tui|$cap cargo test $C"
+    "tui-test|clients/scaas-tui|$cap cargo test $C && $cap cargo test $C --features admin"
     "tui-min|clients/scaas-tui|$cap cargo test $C --no-default-features"
-    "tui-clippy|clients/scaas-tui|$cap cargo clippy $C --all-targets -- -D warnings && $cap cargo clippy $C --all-targets --no-default-features -- -D warnings && $cap cargo clippy $C --all-targets --features pqvault,dev-profiles,test-hooks -- -D warnings"
+    "tui-clippy|clients/scaas-tui|$cap cargo clippy $C --all-targets -- -D warnings && $cap cargo clippy $C --all-targets --no-default-features -- -D warnings && $cap cargo clippy $C --all-targets --features pqvault,dev-profiles,test-hooks -- -D warnings && $cap cargo clippy $C --all-targets --features admin -- -D warnings"
     "tui-features|clients/scaas-tui|$cap cargo test $C --test feature_tree"
     "tui-deny|clients/scaas-tui|$cap cargo deny --all-features check && $cap cargo audit"
     "tui-pty|clients/scaas-tui|$cap cargo test $C --features test-hooks --test pty"

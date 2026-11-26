@@ -3,6 +3,8 @@
 //! toolkit type and no SDK call. Names are provisional until scaas-app's view-model contract (B10) lands. UNAUDITED.
 pub mod accounts;
 pub mod activity;
+#[cfg(feature = "admin")]
+pub mod admin;
 pub mod backup;
 pub mod balances;
 #[cfg(any(feature = "zether", feature = "pqz"))]

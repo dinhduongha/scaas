@@ -31,6 +31,8 @@ pub const BUSY: &str = "signing and sending: waiting for the SDK";
 pub const LINKED: &str =
     "on chain: the payer's own transaction carries this operation, so it is linked to the signer";
 pub const READING: &str = "reading";
+/// A router creation's preview (plan T10).
+pub const CREATE3: &str = "The creation's addresses (CREATE3 preview)";
 /// A trade order's review (plan T9): no quote, the venue places it.
 pub const ORDER: &str =
     "No quote: an order is signed for the venue and placed by a gateway of the list; no transaction from you.";
@@ -201,6 +203,20 @@ pub fn doc(
             out.extend(row("step", &v(&t), look, width));
         }
         out.extend(row("total gas", &v(&gas(g.total_gas)), look, width));
+    }
+    // plan T10: a router creation's addresses, as the SDK's CREATE3 preview computes them
+    if r.creation {
+        out.push(Line::from(""));
+        out.push(Line::styled(CREATE3, bold));
+        match &r.preview {
+            None => out.push(Line::from(READING)),
+            Some(Err(c)) => out.extend(indented(&format!("not computed: {}", said(c)), 0, width)),
+            Some(Ok([s, proxy, instance])) => {
+                out.extend(row("salt word s", &v(s), look, width));
+                out.extend(row("proxy", &v(proxy), look, width));
+                out.extend(row("instance", &v(instance), look, width));
+            }
+        }
     }
     out.push(Line::from(""));
     if r.order {

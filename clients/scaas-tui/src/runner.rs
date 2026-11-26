@@ -266,6 +266,8 @@ impl Runner {
         let conf = self.sdk.confidential();
         #[cfg(feature = "dex")]
         let dex = self.sdk.dex();
+        #[cfg(feature = "admin")]
+        let admin = self.sdk.admin();
         // a read's endpoint failures name endpoints of this chain's RPC list
         let chain = match &c {
             Cmd::AccountMarks { chain, .. }
@@ -438,6 +440,11 @@ impl Runner {
                                 r: keep_order(&prepared, r, until),
                                 seed,
                             };
+                        }
+                        // plan T10: a router entry, its SDK struct read from the named fields
+                        #[cfg(feature = "admin")]
+                        Req::Admin { entry, value } => {
+                            crate::vm::admin::prepare(&admin, entry, value).await
                         }
                         #[cfg(feature = "dex")]
                         Req::CancelOrder(r) => dex.prepare_cancel_order(r).await,
@@ -627,6 +634,21 @@ impl Runner {
                         market,
                     }
                 }
+                #[cfg(feature = "admin")]
+                Cmd::AdminCreate3 {
+                    id,
+                    factory,
+                    creator,
+                    class,
+                    kind,
+                    salt,
+                } => Msg::Create3 {
+                    r: admin
+                        .create3_address(factory, creator, class, kind, salt)
+                        .map(|p| [p.s, p.proxy, p.instance])
+                        .map_err(&mut code),
+                    id,
+                },
                 // the order as reviewed: the SDK signs it under its check and places it at the first gateway that answers
                 #[cfg(feature = "dex")]
                 Cmd::DexPlace { id } => {

@@ -117,6 +117,12 @@ pub enum Req {
     WrapOrder(scaas_sdk::dex::WrapOrder),
     #[cfg(feature = "dex")]
     CancelWrap(scaas_sdk::dex::CancelWrapOrder),
+    /// plan T10 (`super::admin`): the router entry `ENTRIES[entry]`, its SDK struct as named-field JSON
+    #[cfg(feature = "admin")]
+    Admin {
+        entry: usize,
+        value: serde_json::Value,
+    },
 }
 
 /// What a `SmartKeyAccount` entry takes beside its [`SmartOp`].
@@ -200,6 +206,10 @@ impl Req {
             Req::WrapOrder(_) => "dex prepare-wrap-order",
             #[cfg(feature = "dex")]
             Req::CancelWrap(_) => "dex prepare-cancel-wrap-order",
+            #[cfg(feature = "admin")]
+            Req::Admin { entry, .. } => {
+                super::admin::ENTRIES.get(*entry).map_or("admin", |e| e.cli)
+            }
         }
     }
 

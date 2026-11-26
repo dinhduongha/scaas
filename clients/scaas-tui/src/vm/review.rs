@@ -80,6 +80,10 @@ pub struct Review {
     /// a trade order (plan T9): signed and placed at the venue by a gateway of the list; it has no quote (no transaction
     /// from the signer, no fee path), so the gate opens without one
     pub order: bool,
+    /// a router creation (plan T10): its CREATE3 preview (salt word, proxy, instance) is part of the document and the gate
+    /// waits for it; `None` while it is computed
+    pub creation: bool,
+    pub preview: Option<Result<[String; 3], &'static str>>,
 }
 
 impl Review {
@@ -107,6 +111,8 @@ impl Review {
             gas: None,
             payer_balance: None,
             order: false,
+            creation: false,
+            preview: None,
         }
     }
 
@@ -152,6 +158,7 @@ impl Review {
         let open = uncovered
             && d.prompt
             && (self.quote.is_some() || self.order)
+            && (!self.creation || matches!(self.preview, Some(Ok(_))))
             && !self.prepared.opaque
             && self.all_seen(d.len);
         self.ready = if open { self.ready.or(Some(at)) } else { None };

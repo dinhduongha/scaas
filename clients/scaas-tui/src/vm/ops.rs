@@ -85,6 +85,11 @@ pub enum Op {
     DexWrapOrder,
     #[cfg(feature = "dex")]
     DexCancelWrap,
+    /// plan T10 (`super::admin`): the admin forms' entry of the list, offered only in a build with `admin`
+    Admin,
+    /// the form of `super::admin::ENTRIES[i]`
+    #[cfg(feature = "admin")]
+    AdminEntry(usize),
 }
 
 // the fields beside `send`'s
@@ -188,6 +193,10 @@ impl Op {
             Op::Pqz | Op::PqzBalance => return None,
             #[cfg(feature = "dex")]
             Op::Dex | Op::DexTrade => return None,
+            // the admin rows are named by struct (`super::admin::offered_names`)
+            Op::Admin => return None,
+            #[cfg(feature = "admin")]
+            Op::AdminEntry(_) => return None,
             // the SDK's choice by the order's `from`: `CancelUAOrder` (a 32-byte id) or `CancelDexOrder` (an address)
             #[cfg(feature = "dex")]
             Op::DexCancel => ("CancelUAOrder", "mtxCancelOrder"),
@@ -301,11 +310,18 @@ impl Op {
             Op::DexWrapOrder => "DEX: a wrap order (UAWrapOrder)",
             #[cfg(feature = "dex")]
             Op::DexCancelWrap => "DEX: cancel one wrap order (CancelUAWrapOrder)",
+            Op::Admin => "Admin: the GovernanceRouter's entries",
+            #[cfg(feature = "admin")]
+            Op::AdminEntry(i) => super::admin::ENTRIES.get(i).map_or("", |e| e.name),
         }
     }
 
     /// The form's fields, in order.
     pub fn fields(self) -> Vec<&'static str> {
+        #[cfg(feature = "admin")]
+        if let Op::AdminEntry(i) = self {
+            return super::admin::fields(i);
+        }
         let (head, envelope): (&[&'static str], bool) = match self {
             Op::Register => (&[PQZ, KEM, PAYER], false),
             Op::NativeSend => (&[TO, VALUE], false),
@@ -407,6 +423,9 @@ impl Op {
             Op::DexWrapOrder => (&super::dex::WRAP, false),
             #[cfg(feature = "dex")]
             Op::DexCancelWrap => (&super::dex::CANCEL_WRAP, false),
+            Op::Admin => (&[], false),
+            #[cfg(feature = "admin")]
+            Op::AdminEntry(_) => (&[], false),
         };
         let mut v = head.to_vec();
         if envelope {
@@ -449,6 +468,8 @@ pub fn offered(r: &AccountInfo) -> Vec<Op> {
     let all = all.chain(super::confidential::Family::ALL.iter().map(|f| f.entry()));
     #[cfg(feature = "dex")]
     let all = all.chain([Op::Dex]);
+    #[cfg(feature = "admin")]
+    let all = all.chain([Op::Admin]);
     all.filter(|o| o.offered_for(r)).collect()
 }
 
@@ -525,6 +546,10 @@ pub fn request(op: Op, f: &Form) -> Result<(Req, SubmitPath), &'static str> {
     if let Some(r) = super::dex::request(op, f, ctx) {
         return r;
     }
+    #[cfg(feature = "admin")]
+    if let Op::AdminEntry(i) = op {
+        return super::admin::request(i, f, ctx);
+    }
     let path = path(f, ctx)?;
     // a plain row's shared part: its contract, lane and envelope
     macro_rules! plain {
@@ -569,6 +594,9 @@ pub fn request(op: Op, f: &Form) -> Result<(Req, SubmitPath), &'static str> {
         Op::Dex | Op::DexTrade | Op::DexCancel | Op::DexWrapOrder | Op::DexCancelWrap => {
             return Err(EMPTY)
         }
+        Op::Admin => return Err(EMPTY),
+        #[cfg(feature = "admin")]
+        Op::AdminEntry(_) => return Err(EMPTY),
         Op::Burn => plain!(Burn, Burn, TOKEN { amount: s(AMOUNT)? }),
         Op::Wrap => plain!(Wrap, Wrap, TOKEN { amount: s(AMOUNT)? }),
         Op::WrapLeg => plain!(

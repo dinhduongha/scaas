@@ -409,13 +409,20 @@ fn review_complete_both_ways() {
             _ => return None,
         })
     };
+    // plan T10: the router's entries, named by struct (feature `admin`)
+    #[cfg(feature = "admin")]
+    let t10 = scaas_tui::vm::admin::offered_names();
+    #[cfg(not(feature = "admin"))]
+    let t10: Vec<&str> = vec![];
     // every SDK row is offered or named by its task
     for r in &rows {
-        let offered = OFFERED
-            .iter()
-            .chain(&t8)
-            .chain(&t9)
-            .any(|(n, e)| *n == r.name && *e == r.entry);
+        let admin = r.kinds.contains(&"gov_router") && t10.contains(&r.name);
+        let offered = admin
+            || OFFERED
+                .iter()
+                .chain(&t8)
+                .chain(&t9)
+                .any(|(n, e)| *n == r.name && *e == r.entry);
         assert!(
             offered || later(r).is_some(),
             "{} {} {:?}: neither offered nor named",
@@ -1855,4 +1862,34 @@ fn operations_offered_by_row() {
     assert!(!of(0).contains(&Op::SmartAddKey) && !of(0).contains(&Op::Wrap));
     let watch = account("watch-row", "watch", UA);
     assert!(ops::offered(&watch).is_empty(), "a watch row signs nothing");
+}
+
+/// Plan T10: the default build has no admin screen or form: no account row offers the admin list, and the operations list a
+/// row opens names no admin entry. Control: `tests/admin.rs` `every_admin_entry_has_a_form` (with `admin`, offered).
+#[cfg(not(feature = "admin"))]
+#[test]
+fn admin_absent_by_default() {
+    use scaas_tui::vm::ops::{offered, Op};
+    let row = |shape: &str, network: Option<&str>| AccountInfo {
+        id: "r".into(),
+        seed: "s1".into(),
+        name: "r".into(),
+        shape: shape.into(),
+        kind: Some(0x0101),
+        account: Some(0),
+        index: Some(0),
+        network: network.map(Into::into),
+        id_text: "0x00".into(),
+        verified: true,
+        delegated: false,
+    };
+    for r in [row("ua", None), row("native", Some("evm"))] {
+        let ops = offered(&r);
+        assert!(!ops.is_empty(), "the row offers its operations");
+        assert!(!ops.contains(&Op::Admin), "{:?}", r.shape);
+        assert!(
+            ops.iter().all(|o| !o.title().starts_with("Admin")),
+            "{ops:?}"
+        );
+    }
 }

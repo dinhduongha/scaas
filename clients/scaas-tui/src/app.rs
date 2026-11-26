@@ -172,6 +172,16 @@ pub enum Cmd {
     DexPlace {
         id: String,
     },
+    /// plan T10: the CREATE3 preview of the creation under review `id` (pure: nothing read or signed)
+    #[cfg(feature = "admin")]
+    AdminCreate3 {
+        id: String,
+        factory: String,
+        creator: String,
+        class: u16,
+        kind: u16,
+        salt: String,
+    },
 }
 
 impl Cmd {
@@ -212,6 +222,8 @@ impl Cmd {
             Cmd::DexRead { read, .. } => read.cli(),
             #[cfg(feature = "dex")]
             Cmd::DexPlace { .. } => "dex place",
+            #[cfg(feature = "admin")]
+            Cmd::AdminCreate3 { .. } => "admin create3-address",
         }
     }
 
@@ -334,6 +346,12 @@ pub enum Msg {
         id: String,
         r: R<String>,
     },
+    /// the CREATE3 preview of the creation `id`: its salt word, proxy and instance
+    #[cfg(feature = "admin")]
+    Create3 {
+        id: String,
+        r: R<[String; 3]>,
+    },
 }
 
 impl Msg {
@@ -365,6 +383,8 @@ impl Msg {
             Msg::Decrypted { r, .. } => e(r),
             #[cfg(feature = "dex")]
             Msg::DexRead { r, .. } | Msg::Placed { r, .. } => e(r),
+            #[cfg(feature = "admin")]
+            Msg::Create3 { r, .. } => e(r),
             Msg::Locked | Msg::WordInList(..) | Msg::Seen { .. } => None,
         }
     }
@@ -401,6 +421,8 @@ impl Msg {
             Msg::DexRead { .. } => "DexRead",
             #[cfg(feature = "dex")]
             Msg::Placed { .. } => "Placed",
+            #[cfg(feature = "admin")]
+            Msg::Create3 { .. } => "Create3",
         }
     }
 }
@@ -1306,6 +1328,17 @@ impl App {
                     };
                     return vec![];
                 }
+                // plan T10: the admin entry opens the list of the router's entries, each its form
+                #[cfg(feature = "admin")]
+                if op == Some(ops::Op::Admin) {
+                    if let Some(Dialog::Ops { ops, sel, .. }) = &mut self.dialog {
+                        *ops = (0..crate::vm::admin::ENTRIES.len())
+                            .map(ops::Op::AdminEntry)
+                            .collect();
+                        *sel = 0;
+                    }
+                    return vec![];
+                }
                 // plan T9: the DEX's entry opens its view of the row, its reads asked
                 #[cfg(feature = "dex")]
                 if op == Some(ops::Op::Dex) {
@@ -1427,10 +1460,30 @@ impl App {
             r.order = r.prepared.entry == crate::vm::dex::ORDER_ENTRY;
         }
         // a trade order has no quote (plan T9): nothing asked
-        let c = (!r.order).then(|| quote(&mut r));
+        #[allow(unused_mut)]
+        let mut c: Vec<Cmd> = (!r.order).then(|| quote(&mut r)).into_iter().collect();
+        // plan T10: a router creation's review waits for its CREATE3 preview
+        #[cfg(feature = "admin")]
+        if let Some(Kind::Op(ops::Op::AdminEntry(i))) = r.form.as_ref().map(|f| f.kind) {
+            let name = crate::vm::admin::ENTRIES.get(i).map_or("", |e| e.name);
+            if crate::vm::admin::CREATIONS.contains(&name) {
+                r.creation = true;
+                match crate::vm::admin::create3_inputs(name, &r.prepared.fields) {
+                    Some((factory, creator, class, kind, salt)) => c.push(Cmd::AdminCreate3 {
+                        id: r.prepared.id.clone(),
+                        factory,
+                        creator,
+                        class,
+                        kind,
+                        salt,
+                    }),
+                    None => r.preview = Some(Err("Argument")),
+                }
+            }
+        }
         self.held.entry(seed.into()).or_default().review = Some(Box::new(r));
         self.dialog = Some(Dialog::Review { seed: seed.into() });
-        c.into_iter().collect()
+        c
     }
 
     fn act_review(&mut self, a: Action) -> Vec<Cmd> {
@@ -2044,6 +2097,14 @@ impl App {
                     market: None,
                     maker: Some(d.maker.clone()),
                 }]
+            }
+            #[cfg(feature = "admin")]
+            Msg::Create3 { id, r } => {
+                if let Some(rv) = self.review_mut().filter(|rv| rv.prepared.id == id) {
+                    rv.preview = Some(r);
+                    rv.redrawn();
+                }
+                vec![]
             }
             Msg::Quoted { id, serial, r } => {
                 let Some(rv) = self.review_mut() else {

@@ -133,8 +133,9 @@
 #                          before a submit, against the SDK tests' fake chain); cargo clippy --locked --all-targets --features dev-profiles -- -D warnings
 #   scaas-tui:             in clients/scaas-tui (scaas-tui plan T1): cargo test --locked; cargo test --locked --no-default-features;
 #                          cargo test --locked --features pqvault,dev-profiles; cargo test --locked --features test-hooks --test pty
-#                          (the real binary on a pseudo-terminal); cargo clippy --locked --all-targets -- -D warnings, default,
-#                          --no-default-features and --features pqvault,dev-profiles,test-hooks
+#                          (the real binary on a pseudo-terminal); cargo test --locked --features admin (plan T10); cargo clippy
+#                          --locked --all-targets -- -D warnings, default, --no-default-features, --features admin and --features
+#                          pqvault,dev-profiles,test-hooks
 #   pqvault-core:          in clients/pqvault-core (PqVault plan V10): cargo test --locked; cargo test --locked --features vectors --test vectors;
 #                          cargo clippy --locked --all-targets -- -D warnings, default and --features vectors; the real-crypto e2e on anvil
 #                          (cargo test --test e2e -- --ignored, V10e) stays local (runs/2026-11-22-pqvault-e2e.sh)
@@ -1527,7 +1528,7 @@ jobs:
         run: cargo clippy --locked --all-targets --features dev-profiles -- -D warnings
 
   # the terminal front-end (scaas-tui plan T1, CLI-TUI-01): its tests in the default and the smallest build, the vault and
-  # dev-profiles build, the PTY tests (feature test-hooks), clippy over the three
+  # dev-profiles build, the PTY tests (feature test-hooks), the admin build (plan T10), clippy over the four
   scaas-tui:
     needs: changes
     if: needs.changes.outputs.scaas_tui == 'true'
@@ -1559,10 +1560,13 @@ jobs:
         run: cargo test --locked --features pqvault,dev-profiles
       - name: cargo test (the PTY tests)
         run: cargo test --locked --features test-hooks --test pty
+      - name: cargo test (admin)
+        run: cargo test --locked --features admin
       - name: cargo clippy
         run: |
           cargo clippy --locked --all-targets -- -D warnings
           cargo clippy --locked --all-targets --no-default-features -- -D warnings
+          cargo clippy --locked --all-targets --features admin -- -D warnings
           cargo clippy --locked --all-targets --features pqvault,dev-profiles,test-hooks -- -D warnings
 
   # PqVault's app core above the SDK (plan V10, CLI-PQV-01): its tests and the vectors through it
