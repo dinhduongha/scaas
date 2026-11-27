@@ -123,6 +123,9 @@ pub enum View {
     /// the DEX's view of a row (plan T9): the venue's reads, its operations
     #[cfg(feature = "dex")]
     Dex(Box<super::dex::Dex>),
+    /// the vaults of a UA row (plan T14 part A): its items are the view's, so closing it forgets them
+    #[cfg(feature = "pqvault")]
+    Vault(Box<super::vault::Vault>),
 }
 
 /// The search over the list: typed into while `active`; a query left by Enter keeps filtering until Esc.
@@ -307,6 +310,8 @@ impl Accounts {
             View::Confidential { id, .. } => self.has(seed, id),
             #[cfg(feature = "dex")]
             View::Dex(d) => d.seed == seed,
+            #[cfg(feature = "pqvault")]
+            View::Vault(v) => v.seed == seed,
             View::List => false,
         };
         if on {
@@ -339,6 +344,8 @@ impl Accounts {
         let mut v = vec![];
         match &self.view {
             View::Receive { .. } => return vec![Action::Back],
+            #[cfg(feature = "pqvault")]
+            View::Vault(v) => return v.actions(),
             // plan T8: Enter reads a balance (a form), `o` its family's operations
             #[cfg(any(feature = "zether", feature = "pqz"))]
             View::Confidential { .. } => {

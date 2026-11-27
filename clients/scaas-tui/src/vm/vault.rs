@@ -4,12 +4,16 @@
 //! cryptography: every open, verify and signature is `pqvault-core`'s through the SDK. A pending vault (CLI-PQV-11) offers
 //! accept and decline only, never unlock and never items. An item's secret fields (CLI-PQV-04) are held as `Zeroizing`
 //! strings, drawn as the fixed placeholder until the user's reveal key for that one field, hidden again after
-//! [`REVEAL`]; their `Debug` prints nothing of them. UNAUDITED.
+//! [`REVEAL`]; their `Debug` prints nothing of them. The view is one of an account row's (as T9's DEX), so a lock of the
+//! row's seed closes it and forgets every item with it. UNAUDITED.
 
+use super::ops::Op;
+use crate::input::Action;
 use crate::ui::text::{inert_label, inert_name, inert_value, Inert};
 use pqvault_core::content::TYPES;
 use pqvault_core::records::hex;
 use pqvault_core::{ItemVersion, VaultState, B32};
+use scaas_sdk::op::KeyRef;
 use serde_json::Value;
 use std::time::Duration;
 use zeroize::Zeroizing;
@@ -20,6 +24,48 @@ pub const UNAUDITED: &str = "PqVault: UNAUDITED, test data only (CLI-PQV-08)";
 pub const REVEAL: Duration = Duration::from_secs(30);
 /// The fields every item may carry (spec §6.8), drawn as plain text.
 const COMMON: [&str; 4] = ["title", "folder", "tags", "ts"];
+/// Where the instance came from (owner 2026-11-27, decisions §42 T14a (e)), drawn on every vault screen.
+pub const FROM_CATALOGUE: &str = "from the factory catalogue (class 4)";
+pub const FROM_CONFIG: &str = "from tui.toml, not the factory catalogue";
+/// The delete's review row (spec §5.10).
+pub const BYTES_STAY: &str =
+    "a tombstone version: the earlier versions' bytes stay in contract state, readable by every member who could read them";
+/// The remove's review row (spec §5.10): what to do next.
+pub const REMOVE_NEXT: &str =
+    "the removed member keeps what it could read; change the passphrase next (o, change passphrase)";
+/// A form's note: the two passphrase fields differ.
+pub const AGAIN_DIFFERS: &str = "the two passphrases differ";
+/// The note of a vault form whose value does not parse.
+pub const UA_NOTE: &str = "member: a UA, 0x and 64 hex";
+
+/// A chain profile's PqVault inputs (lib.rs, from the chain profile and `tui.toml`): its chain id and factory, and an
+/// instance `tui.toml` names.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct VaultChain {
+    pub chain_id: u64,
+    pub factory: Option<String>,
+    pub contract: Option<String>,
+}
+
+/// The instance found for a chain profile.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct At {
+    pub chain: String,
+    pub chain_id: u64,
+    pub contract: String,
+    /// named by `tui.toml` (shown as such), not read from the catalogue
+    pub from_config: bool,
+}
+
+impl At {
+    pub fn source(&self) -> &'static str {
+        if self.from_config {
+            FROM_CONFIG
+        } else {
+            FROM_CATALOGUE
+        }
+    }
+}
 
 /// A vault as listed: its ids and people as text (public chain data), whether it is pending.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,6 +79,10 @@ pub struct Row {
     pub members: Vec<(Inert, u64)>,
     pub pending: bool,
     pub verified: bool,
+    /// the newest epoch has a passphrase
+    pub pass: bool,
+    /// the user is an admin of the newest epoch
+    pub admin: bool,
 }
 
 impl Row {
@@ -51,7 +101,17 @@ impl Row {
             members: members.iter().map(|m| (ua(&m.ua), m.key_id.0)).collect(),
             pending: s.pending,
             verified: s.verified,
+            pass: e.map_or(s.create.pass_kdf.0, |e| u64::from(e.pass_kdf)) != 0,
+            admin: admins.contains(&s.me),
         }
+    }
+
+    /// The members as distinct UAs (a UA may hold several keys, CTR-CHAT-24).
+    fn member_count(&self) -> usize {
+        let mut u: Vec<&str> = self.members.iter().map(|(m, _)| m.text(false)).collect();
+        u.sort_unstable();
+        u.dedup();
+        u.len()
     }
 }
 
@@ -71,27 +131,130 @@ pub fn offers(r: &Row) -> &'static [Offer] {
     }
 }
 
+/// The vault's operations (each a form, then `pqvault-core`'s record and the SDK's prepared call reviewed under §6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VaultOp {
+    /// the account row's entry: the view of its vaults
+    View,
+    Unlock,
+    Accept,
+    Decline,
+    NewLogin,
+    NewNote,
+    Edit,
+    Delete,
+    Share,
+    Remove,
+    Leave,
+    Passphrase,
+}
+
+/// A field of a vault form: its name and whether it is secret.
+pub type FormField = (&'static str, bool);
+
+pub const PASSPHRASE: &str = "vault passphrase";
+pub const NEW_PASSPHRASE: &str = "new passphrase";
+pub const AGAIN: &str = "again";
+pub const MEMBER: &str = "member";
+const PAYER: FormField = ("payer", false);
+
+/// The fields an edit offers per item type (the spec's named fields; a card's and an identity's are not pinned, so neither is
+/// edited here, and a file or a vault reference is never edited by hand).
+pub fn edit_fields(kind: &str) -> Option<&'static [FormField]> {
+    Some(match kind {
+        "login" => &[
+            ("title", false),
+            ("username", false),
+            ("password", true),
+            ("notes", false),
+            ("totp", true),
+        ],
+        "note" => &[("title", false), ("body", false)],
+        "totp" => &[
+            ("title", false),
+            ("secret", true),
+            ("algorithm", false),
+            ("digits", false),
+            ("period", false),
+        ],
+        "sshKey" => &[
+            ("title", false),
+            ("privateKey", true),
+            ("publicKey", false),
+            ("passphrase", true),
+        ],
+        _ => return None,
+    })
+}
+
+impl VaultOp {
+    pub fn title(self) -> &'static str {
+        match self {
+            VaultOp::View => "PqVault: your vaults (UNAUDITED)",
+            VaultOp::Unlock => "Unlock the vault",
+            VaultOp::Accept => "Accept the vault (a vaultRef in your index vault)",
+            VaultOp::Decline => "Decline the vault (a vaultRef in your index vault)",
+            VaultOp::NewLogin => "A new login",
+            VaultOp::NewNote => "A new note",
+            VaultOp::Edit => "Edit the item (a new version)",
+            VaultOp::Delete => "Delete the item (a tombstone version)",
+            VaultOp::Share => "Share: add a member (a new epoch)",
+            VaultOp::Remove => "Remove a member",
+            VaultOp::Leave => "Leave the vault",
+            VaultOp::Passphrase => "Change the vault passphrase (a new epoch)",
+        }
+    }
+
+    /// The form's fields (an edit's are its item type's, [`edit_fields`]).
+    pub fn fields(self, kind: Option<&str>) -> Vec<FormField> {
+        let mut v: Vec<FormField> = match self {
+            VaultOp::View => return vec![],
+            VaultOp::Unlock => return vec![(PASSPHRASE, true)],
+            VaultOp::Accept | VaultOp::Decline | VaultOp::Delete | VaultOp::Leave => vec![],
+            VaultOp::NewLogin => vec![
+                ("title", false),
+                ("username", false),
+                ("password", true),
+                ("notes", false),
+            ],
+            VaultOp::NewNote => vec![("title", false), ("body", false)],
+            VaultOp::Edit => kind.and_then(edit_fields).unwrap_or_default().to_vec(),
+            VaultOp::Share | VaultOp::Remove => vec![(MEMBER, false)],
+            VaultOp::Passphrase => vec![(NEW_PASSPHRASE, true), (AGAIN, true)],
+        };
+        v.push(PAYER);
+        v
+    }
+}
+
 /// One field of an item: its name, and its value (a secret one held apart, never as an `Inert` until revealed).
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 pub enum Val {
     Plain(Inert),
     Secret(Zeroizing<String>),
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Field {
     pub name: Inert,
+    /// the name as the item has it (an edit form's prefill)
+    pub key: String,
     pub value: Val,
+    /// the value as the item has it, for an edit form's prefill (a secret one only through `Val::Secret`)
+    raw: Zeroizing<String>,
 }
 
 impl Field {
     pub fn secret(&self) -> bool {
         matches!(self.value, Val::Secret(_))
     }
+    pub fn raw(&self) -> &str {
+        &self.raw
+    }
 }
 
 /// An item as drawn: its type (an unknown one unsupported, never acted on), title, fields, and the one field revealed now.
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Item {
     pub item: B32,
     pub version: u32,
@@ -101,8 +264,8 @@ pub struct Item {
     pub title: Inert,
     pub fields: Vec<Field>,
     pub unreadable: bool,
-    /// the field shown and when it was revealed (the idle clock)
-    pub revealed: Option<(usize, Duration)>,
+    /// the field shown and when the clock first saw it (the idle clock; `None` until the next tick)
+    pub revealed: Option<(usize, Option<Duration>)>,
 }
 
 impl std::fmt::Debug for Item {
@@ -155,41 +318,63 @@ impl Item {
         // an unknown type is drawn as unsupported: nothing of it beyond its type and title
         let Some(kind) = it.kind else { return it };
         for (k, x) in o {
-            if k == "type" || k == "title" {
+            if k == "type" {
                 continue;
             }
+            let raw = Zeroizing::new(text_of(x));
             let value = if is_secret(kind, k) && !COMMON.contains(&k.as_str()) {
-                Val::Secret(Zeroizing::new(text_of(x)))
+                Val::Secret(raw.clone())
             } else {
-                Val::Plain(inert_value(&text_of(x)))
+                Val::Plain(inert_value(&raw))
             };
+            // the title is drawn once, as the title ([`Item::drawn`] skips it); kept for an edit's prefill
             it.fields.push(Field {
                 name: inert_value(k),
+                key: k.clone(),
                 value,
+                raw,
             });
         }
         it
     }
 
-    /// The reveal key on field `i`: shown only when it is a secret one (one field at a time).
-    pub fn reveal(&mut self, i: usize, now: Duration) -> bool {
+    /// The fields drawn under the title (the title itself aside).
+    pub fn drawn(&self) -> impl Iterator<Item = (usize, &Field)> {
+        self.fields
+            .iter()
+            .enumerate()
+            .filter(|(_, f)| f.key != "title")
+    }
+
+    /// Whether the item is a tombstone (`deleted`): listed as such, never edited.
+    pub fn deleted(&self) -> bool {
+        self.kind == Some("deleted")
+    }
+
+    /// The reveal key on field `i`: shown only when it is a secret one (one field at a time); the clock starts at the next
+    /// tick.
+    pub fn reveal(&mut self, i: usize) -> bool {
         let ok = self.fields.get(i).is_some_and(Field::secret);
         if ok {
-            self.revealed = Some((i, now));
+            self.revealed = Some((i, None));
         }
         ok
     }
 
     /// Hides a revealed field (a lock, a screen change, leaving the item): true when one was shown, so the caller overwrites
-    /// the cells and draws two full frames (CLI-TUI-16).
+    /// the cells (CLI-TUI-16).
     pub fn hide(&mut self) -> bool {
         self.revealed.take().is_some()
     }
 
-    /// The clock: hidden after [`REVEAL`]; true when it hid one now.
+    /// The clock: the reveal's start noted at its first tick, hidden after [`REVEAL`]; true when it hid one now.
     pub fn tick(&mut self, now: Duration) -> bool {
-        match self.revealed {
-            Some((_, at)) if now.saturating_sub(at) >= REVEAL => self.hide(),
+        match &mut self.revealed {
+            Some((_, at @ None)) => {
+                *at = Some(now);
+                false
+            }
+            Some((_, Some(at))) if now.saturating_sub(*at) >= REVEAL => self.hide(),
             _ => false,
         }
     }
@@ -202,5 +387,181 @@ impl Item {
             Val::Secret(s) if self.revealed.is_some_and(|(r, _)| r == i) => inert_value(s),
             Val::Secret(_) => inert_label(crate::input::secret::PLACEHOLDER),
         })
+    }
+}
+
+/// An unlocked vault's items, the one opened and its selected field.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Open {
+    pub vault: B32,
+    pub items: Vec<Item>,
+    pub sel: usize,
+    /// the item shown (an index into `items`)
+    pub item: Option<usize>,
+    /// the selected field of the item shown (an index into its `fields`)
+    pub field: usize,
+}
+
+/// The vault view of an account row (a UA row): the instance, the vaults it lists, the one unlocked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Vault {
+    /// the account row's id, seed and key (the main UA `recover` takes)
+    pub account: String,
+    pub seed: String,
+    pub key: KeyRef,
+    pub chain: String,
+    pub at: Option<Result<At, &'static str>>,
+    pub rows: Option<Result<Vec<Row>, &'static str>>,
+    pub sel: usize,
+    pub open: Option<Open>,
+    pub note: Option<&'static str>,
+    /// the vaults the Runner holds unlocked (Enter reads their items again, no passphrase asked)
+    pub unlocked: std::collections::BTreeSet<B32>,
+}
+
+impl Vault {
+    pub fn new(account: &str, seed: &str, key: KeyRef, chain: &str) -> Vault {
+        Vault {
+            account: account.into(),
+            seed: seed.into(),
+            key,
+            chain: chain.into(),
+            at: None,
+            rows: None,
+            sel: 0,
+            open: None,
+            note: None,
+            unlocked: std::collections::BTreeSet::new(),
+        }
+    }
+
+    pub fn rows(&self) -> &[Row] {
+        self.rows
+            .as_ref()
+            .and_then(|r| r.as_ref().ok())
+            .map_or(&[], Vec::as_slice)
+    }
+
+    pub fn row(&self) -> Option<&Row> {
+        self.rows().get(self.sel)
+    }
+
+    /// The row of the vault unlocked now.
+    pub fn open_row(&self) -> Option<&Row> {
+        let v = self.open.as_ref()?.vault;
+        self.rows().iter().find(|r| r.vault == v)
+    }
+
+    pub fn item(&self) -> Option<&Item> {
+        let o = self.open.as_ref()?;
+        o.items.get(o.item?)
+    }
+
+    pub fn item_mut(&mut self) -> Option<&mut Item> {
+        let o = self.open.as_mut()?;
+        o.items.get_mut(o.item?)
+    }
+
+    /// Every revealed field hidden: true when one was shown.
+    pub fn hide(&mut self) -> bool {
+        self.open
+            .as_mut()
+            .is_some_and(|o| o.items.iter_mut().fold(false, |a, i| i.hide() | a))
+    }
+
+    /// The operations offered where the view is (`o`).
+    pub fn ops(&self) -> Vec<Op> {
+        let mut v = vec![];
+        if let Some(it) = self.item() {
+            if it.kind.is_some_and(|k| edit_fields(k).is_some()) {
+                v.push(VaultOp::Edit);
+            }
+            if it.kind.is_some() && !it.deleted() {
+                v.push(VaultOp::Delete);
+            }
+        } else if let Some(r) = self.open_row() {
+            v.extend([VaultOp::NewLogin, VaultOp::NewNote]);
+            if r.admin {
+                v.extend([VaultOp::Share, VaultOp::Remove, VaultOp::Passphrase]);
+            }
+            // the only member does not leave (spec §5.10)
+            if r.member_count() > 1 {
+                v.push(VaultOp::Leave);
+            }
+        } else if self.row().is_some_and(|r| r.pending) {
+            v.extend([VaultOp::Accept, VaultOp::Decline]);
+        }
+        v.into_iter().map(Op::Vault).collect()
+    }
+
+    /// The view's keys: moves where there are two rows or more, Enter (unlock, open, read again), the reveal of a secret field,
+    /// the operations, Esc.
+    pub fn actions(&self) -> Vec<Action> {
+        let mut v = vec![];
+        let n = match (&self.open, self.item()) {
+            (_, Some(it)) => it.drawn().count(),
+            (Some(o), None) => o.items.len(),
+            (None, _) => self.rows().len(),
+        };
+        if n >= 2 {
+            v.extend([Action::Up, Action::Down]);
+        }
+        match (self.item(), &self.open) {
+            (Some(it), _) => {
+                let sel = self.open.as_ref().map_or(0, |o| o.field);
+                if it.fields.get(sel).is_some_and(Field::secret) {
+                    v.push(Action::Reveal);
+                }
+            }
+            (None, Some(o)) if !o.items.is_empty() => v.push(Action::Open),
+            (None, Some(_)) => {}
+            // a pending vault is never unlocked (CLI-PQV-11); a failed read is read again
+            (None, None) => {
+                if self.row().is_some_and(|r| !r.pending)
+                    || matches!(self.rows, Some(Err(_)))
+                    || matches!(self.at, Some(Err(_)))
+                {
+                    v.push(Action::Open);
+                }
+            }
+        }
+        if !self.ops().is_empty() {
+            v.push(Action::Operations);
+        }
+        v.push(Action::Back);
+        v
+    }
+
+    /// A move over the rows, the items or the item's fields.
+    pub fn step(&mut self, by: isize) {
+        let rows = self.rows().len();
+        match &mut self.open {
+            Some(o) => match o.item {
+                Some(i) => {
+                    let idx: Vec<usize> = o
+                        .items
+                        .get(i)
+                        .map(|it| it.drawn().map(|(j, _)| j).collect())
+                        .unwrap_or_default();
+                    let at = idx.iter().position(|j| *j == o.field).unwrap_or(0);
+                    let to = at
+                        .saturating_add_signed(by)
+                        .min(idx.len().saturating_sub(1));
+                    o.field = idx.get(to).copied().unwrap_or(0);
+                }
+                None => {
+                    o.sel = o
+                        .sel
+                        .saturating_add_signed(by)
+                        .min(o.items.len().saturating_sub(1))
+                }
+            },
+            None => {
+                self.sel = self
+                    .sel
+                    .saturating_add_signed(by)
+                    .min(rows.saturating_sub(1))
+            }
+        }
     }
 }

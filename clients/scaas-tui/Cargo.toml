@@ -57,11 +57,11 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "syn
 # RLIMIT_CORE, PR_SET_DUMPABLE, the stop at SIGTSTP, the DECRQM answer read off the terminal (poll), the idle clock
 # (CLOCK_BOOTTIME), `--log`'s O_NOFOLLOW: the version crossterm takes
 rustix = { version = "1", features = ["process", "event", "time", "fs"] }
-zeroize = "=1.8.2"
+zeroize = "=1.9.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 toml = { version = "0.9", default-features = false, features = ["parse", "display", "serde", "std"] }
-sha2 = "0.10"
+sha2 = "0.11"
 # CLI-TUI-05: a label's characters by width (the version ratatui takes) and by general category (the version idna takes
 # through scaas-rpc's HTTP stack: no crate added to the graph)
 unicode-width = "0.2"
@@ -72,7 +72,7 @@ url = "2"
 base64 = "0.22"
 
 [build-dependencies]
-sha2 = "0.10"
+sha2 = "0.11"
 
 [dev-dependencies]
 # the PTY harness (tests/support/pty.rs): openpty, the screen replay, the sequence-kind scan
@@ -86,6 +86,8 @@ scaas-ua = { path = "../ua-rs", default-features = false, features = ["wallet"] 
 # re-read of the operations over a real `Sdk`; the versions already in the graph under the SDK
 alloy = { version = "~1.6", default-features = false }
 tokio = { version = "1", features = ["net", "io-util"] }
+# tests/vault.rs: the seam `pqvault-core`'s `Net` is (an `async_trait`; the version already in the graph under pqvault-core)
+async-trait = "0.1"
 
 # scrypt and the ML-KEM code crawl unoptimised: dependencies at opt-level 3, as the SDK
 [profile.dev.package."*"]

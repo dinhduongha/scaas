@@ -1,0 +1,25 @@
+scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
+┌ Accounts ────────────────────────────────────────────────────────────────────┐
+│PqVault: UNAUDITED, test data only (CLI-PQV-08)                               │
+│instance from the factory catalogue (class 4)                                 │
+│  0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa on anvil                         │
+│Item                                                                          │
+│                                                                              │
+│  type   login                                                                │
+│  title  mail                                                                 │
+│  version 1                                                                   │
+│                                                                              │
+│> password                                                                    │
+│      (secret)                                                                │
+│  username                                                                    │
+│      ann                                                                     │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+[keys]  ↑ up  ↓ down  v reveal  o operations  Esc back  ^P palette
+Tab/→ next screen  S-Tab/← previous screen  ? help  L lock all  q quit
+-- styles

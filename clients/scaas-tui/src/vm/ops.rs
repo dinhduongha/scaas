@@ -90,6 +90,9 @@ pub enum Op {
     /// the form of `super::admin::ENTRIES[i]`
     #[cfg(feature = "admin")]
     AdminEntry(usize),
+    /// plan T14 part A (`super::vault`): the vault view of a UA row (`View`), and the view's own forms
+    #[cfg(feature = "pqvault")]
+    Vault(super::vault::VaultOp),
 }
 
 // the fields beside `send`'s
@@ -197,6 +200,9 @@ impl Op {
             Op::Admin => return None,
             #[cfg(feature = "admin")]
             Op::AdminEntry(_) => return None,
+            // a vault write is the app contract's call (`AppCore::prepare_app_call`), no entry row
+            #[cfg(feature = "pqvault")]
+            Op::Vault(_) => return None,
             // the SDK's choice by the order's `from`: `CancelUAOrder` (a 32-byte id) or `CancelDexOrder` (an address)
             #[cfg(feature = "dex")]
             Op::DexCancel => ("CancelUAOrder", "mtxCancelOrder"),
@@ -313,6 +319,8 @@ impl Op {
             Op::Admin => "Admin: the GovernanceRouter's entries",
             #[cfg(feature = "admin")]
             Op::AdminEntry(i) => super::admin::ENTRIES.get(i).map_or("", |e| e.name),
+            #[cfg(feature = "pqvault")]
+            Op::Vault(v) => v.title(),
         }
     }
 
@@ -426,6 +434,9 @@ impl Op {
             Op::Admin => (&[], false),
             #[cfg(feature = "admin")]
             Op::AdminEntry(_) => (&[], false),
+            // the vault view builds its forms (`super::vault::VaultOp::fields`: secret fields among them)
+            #[cfg(feature = "pqvault")]
+            Op::Vault(_) => (&[], false),
         };
         let mut v = head.to_vec();
         if envelope {
@@ -456,6 +467,10 @@ impl Op {
             // plan T8: the confidential families' holder is a UA key (its seed and account give the Zether key)
             #[cfg(any(feature = "zether", feature = "pqz"))]
             _ if super::confidential::Family::of(self).is_some() => matches!(k, KeyRef::Ua { .. }),
+            // plan T14 part A: the vaults of a UA row (P1, CLI-PQV-06, is pqvault-core's: a classical-rooted seed set is
+            // refused by code at the view's first read); the view's own forms are not on the row's list
+            #[cfg(feature = "pqvault")]
+            Op::Vault(v) => v == super::vault::VaultOp::View && matches!(k, KeyRef::Ua { .. }),
             _ => true,
         }
     }
@@ -470,6 +485,8 @@ pub fn offered(r: &AccountInfo) -> Vec<Op> {
     let all = all.chain([Op::Dex]);
     #[cfg(feature = "admin")]
     let all = all.chain([Op::Admin]);
+    #[cfg(feature = "pqvault")]
+    let all = all.chain([Op::Vault(super::vault::VaultOp::View)]);
     all.filter(|o| o.offered_for(r)).collect()
 }
 
@@ -597,6 +614,8 @@ pub fn request(op: Op, f: &Form) -> Result<(Req, SubmitPath), &'static str> {
         Op::Admin => return Err(EMPTY),
         #[cfg(feature = "admin")]
         Op::AdminEntry(_) => return Err(EMPTY),
+        #[cfg(feature = "pqvault")]
+        Op::Vault(_) => return Err(EMPTY),
         Op::Burn => plain!(Burn, Burn, TOKEN { amount: s(AMOUNT)? }),
         Op::Wrap => plain!(Wrap, Wrap, TOKEN { amount: s(AMOUNT)? }),
         Op::WrapLeg => plain!(

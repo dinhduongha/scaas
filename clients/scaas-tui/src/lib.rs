@@ -319,6 +319,13 @@ fn start() -> Result<ExitCode, Refused> {
             return Err(Refused::new("ProfileUnknown", "tui.toml default_profile"));
         }
     }
+    if tui
+        .pqvault
+        .keys()
+        .any(|k| !profiles.iter().any(|p| &p.key == k))
+    {
+        return Err(Refused::new("ProfileUnknown", "tui.toml pqvault"));
+    }
     let mut limits = Limits::default();
     config::apply_caps(&tui.caps, &Limits::default(), &mut limits)?;
     let data = config::dir("XDG_DATA_HOME", ".local/share")
@@ -355,6 +362,21 @@ fn start() -> Result<ExitCode, Refused> {
         .clone()
         .filter(|k| app.accounts.chains.iter().any(|c| &c.key == k))
         .or_else(|| app.accounts.chains.first().map(|c| c.key.clone()));
+    // plan T14 part A (owner 2026-11-27): each EVM chain profile's PqVault inputs, `tui.toml`'s instance over the catalogue's
+    #[cfg(feature = "pqvault")]
+    for p in profiles
+        .iter()
+        .filter(|p| p.family == scaas_sdk::Family::Evm)
+    {
+        app.vault_chains.insert(
+            p.key.clone(),
+            vm::vault::VaultChain {
+                chain_id: p.chain_id.unwrap_or_default(),
+                factory: p.factory.clone(),
+                contract: tui.pqvault.get(&p.key).map(|i| i.contract.clone()),
+            },
+        );
+    }
     // the quote's caps in force and the gateways it names by index (CLI-TUI-12, CLI-TUI-06)
     app.limits = limits.clone();
     app.gateways = vm::endpoints::gateway_labels(&profiles);

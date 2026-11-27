@@ -1,16 +1,25 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The Runner's side of the vault screens (plan T14 part A, spec §5.10; feature `pqvault`): it holds `pqvault-core`'s
-//! `PqVault` scope and the vaults unlocked on this device by id, and turns its calls into view-model rows and codes. No vault
-//! logic, no cryptography: P1 (CLI-PQV-06), verification, unlocking, opening and locking are `pqvault-core`'s through the
-//! SDK. The passphrase crosses as the secret field's `Sec` (CLI-TUI-16) and is dropped after the call. An error crosses as its
-//! code only (no plaintext, key or passphrase in any of them). UNAUDITED.
+//! `PqVault` scope, the vault states read (public), the vaults unlocked on this device and their opened versions, by vault id,
+//! and turns its calls into view-model rows, items, review fields and codes. No vault logic, no cryptography: P1
+//! (CLI-PQV-06), verification, unlocking, opening, every record, every merge and locking are `pqvault-core`'s through the SDK;
+//! every write is the SDK's prepared call of the app contract (`AppCore::prepare_app_call`), reviewed under §6 and sent by
+//! `Wallet::submit_native_send` after the confirm (the Runner's native path). The passphrase crosses as the secret field's
+//! `Sec` (CLI-TUI-16) and is dropped after the call. An error crosses as its code only (no plaintext, key or passphrase in
+//! any of them). UNAUDITED.
 
 use crate::input::secret::Sec;
-use crate::vm::vault::{Item, Row};
-use pqvault_core::{Error, Instance, Passphrase, PqVault, Unlocked, VaultState, B32};
-use scaas_sdk::op::KeyRef;
+use crate::vm::vault::{is_secret, At, Item, Row, VaultChain, BYTES_STAY, REMOVE_NEXT};
+use pqvault_core::records::{hex, Addr, Num};
+use pqvault_core::{
+    Error, Instance, ItemVersion, Link, Merge, Passphrase, PqVault, Unlocked, VaultState, B32,
+};
+use scaas_sdk::app_core::AppCall;
+use scaas_sdk::op::{KeyRef, ReviewField, Source};
+use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use tokio::sync::Mutex;
+use zeroize::Zeroizing;
 
 /// A `pqvault-core` error by code (`PassphraseWrong`, `SeedNotPqRooted`, ...); an SDK error by the SDK's code.
 pub fn code(e: &Error) -> &'static str {
@@ -36,11 +45,152 @@ pub fn code(e: &Error) -> &'static str {
     }
 }
 
-/// The vaults of this process: the scope, the states last read (by vault id) and the unlocked ones.
+fn c(e: Error) -> &'static str {
+    code(&e)
+}
+
+/// The factory's catalogue page (`IOpenFactory.contractsPage`), every parameter and component named.
+const CONTRACTS_PAGE: &str = "function contractsPage(uint16 contractClass,uint256 from,uint256 n) view returns \
+((address addr,bytes32 creatorId,uint16 contractClass,uint16 kind,uint64 version,uint64 createdBlock,uint64 createdAt)[] page,\
+uint256 total)";
+/// PqVault's contract class (CTR-PQV-13).
+const CLASS: u16 = pqvault_core::CLASS;
+/// A catalogue page asked at once, and the most records read.
+const PAGE: u64 = 64;
+const CATALOGUE_MAX: u64 = 4096;
+/// The per-vault UA indexes tried for a state read for one of them (`recover` stops after `GAP` empty ones).
+const INDEX_MAX: u32 = 256;
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Created {
+    addr: Addr,
+    contract_class: Num,
+    version: Num,
+}
+
+/// A vault write as the form gave it (named fields; a secret value a `Sec` or a `Zeroizing` string), and its payer (a native
+/// EVM key of the seed). Its `Debug` names the kind only.
+#[derive(Clone, PartialEq, Eq)]
+pub enum VaultReq {
+    Accept {
+        vault: B32,
+        accept: bool,
+    },
+    Item {
+        vault: B32,
+        value: Value,
+    },
+    Edit {
+        vault: B32,
+        item: B32,
+        changes: Vec<(String, Zeroizing<String>)>,
+    },
+    Delete {
+        vault: B32,
+        item: B32,
+    },
+    Share {
+        vault: B32,
+        member: B32,
+    },
+    Remove {
+        vault: B32,
+        member: B32,
+    },
+    Leave {
+        vault: B32,
+    },
+    Passphrase {
+        vault: B32,
+        pass: Sec,
+    },
+}
+
+impl VaultReq {
+    pub fn name(&self) -> &'static str {
+        match self {
+            VaultReq::Accept { accept: true, .. } => "pqvault accept",
+            VaultReq::Accept { accept: false, .. } => "pqvault decline",
+            VaultReq::Item { .. } => "pqvault prepare-item",
+            VaultReq::Edit { .. } => "pqvault prepare-edit",
+            VaultReq::Delete { .. } => "pqvault prepare-delete",
+            VaultReq::Share { .. } => "pqvault prepare-share",
+            VaultReq::Remove { .. } => "pqvault prepare-remove",
+            VaultReq::Leave { .. } => "pqvault prepare-leave",
+            VaultReq::Passphrase { .. } => "pqvault prepare-passphrase",
+        }
+    }
+}
+
+impl std::fmt::Debug for VaultReq {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+fn row(name: &str, value: &str, source: Source) -> ReviewField {
+    ReviewField {
+        name: name.into(),
+        value: value.into(),
+        display: value.into(),
+        source,
+    }
+}
+
+/// The review of an app call (spec §6): the payer's transaction (from, to, value, the EIP-7702 mark), every field the SDK's
+/// review names (the contract, the entry, each argument of the signed record), then `extra` (what the write means: the item
+/// as typed with its secret fields as the placeholder, a merge, an exposure, the affected items).
+pub fn review_of(call: &AppCall, extra: Vec<ReviewField>) -> Vec<ReviewField> {
+    let q = &call.quote;
+    let mut v = vec![
+        row("from", &q.from, Source::Derived),
+        row("to", &q.to, Source::Signed),
+        ReviewField {
+            name: "value".into(),
+            value: q.value.clone(),
+            display: format!("{} wei", q.value),
+            source: Source::Signed,
+        },
+        row(
+            "delegated",
+            if q.delegated { "yes" } else { "no" },
+            Source::Derived,
+        ),
+    ];
+    v.extend(call.review.iter().cloned());
+    v.extend(extra);
+    v
+}
+
+/// An item's fields as review rows, a secret one as the placeholder (CLI-PQV-04: never shown outside its reveal).
+fn item_rows(prefix: &str, v: &Value) -> Vec<ReviewField> {
+    let ty = v.get("type").and_then(Value::as_str).unwrap_or_default();
+    let Some(o) = v.as_object() else {
+        return vec![];
+    };
+    o.iter()
+        .map(|(k, x)| {
+            let shown = if is_secret(ty, k) && k != "title" {
+                crate::input::secret::PLACEHOLDER.to_string()
+            } else {
+                match x {
+                    Value::String(s) => s.clone(),
+                    o => o.to_string(),
+                }
+            };
+            row(&format!("{prefix}.{k}"), &shown, Source::Derived)
+        })
+        .collect()
+}
+
+/// The vaults of this process: the scope, the states read (with the key that unlocks each), the unlocked ones and the
+/// versions each opened.
 pub struct Vaults {
     pub pv: PqVault,
     states: Mutex<BTreeMap<B32, (KeyRef, VaultState)>>,
     open: Mutex<BTreeMap<B32, Unlocked>>,
+    items: Mutex<BTreeMap<B32, Vec<ItemVersion>>>,
 }
 
 impl Vaults {
@@ -49,30 +199,105 @@ impl Vaults {
             pv,
             states: Mutex::new(BTreeMap::new()),
             open: Mutex::new(BTreeMap::new()),
+            items: Mutex::new(BTreeMap::new()),
         }
     }
 
-    /// `vault list`: the user's vaults from state alone (P1 first, `SeedNotPqRooted` before any call), as rows.
-    pub async fn list(&self, account: &KeyRef, at: &Instance) -> Result<Vec<Row>, &'static str> {
-        let all = self.pv.recover(account, at).await.map_err(|e| code(&e))?;
+    /// The PqVault instance of `chain` (owner 2026-11-27): the one `tui.toml` names, else the newest the chain profile's
+    /// factory catalogues as class 4 (`contractsPage`, a version other than 0). `PqVaultNoInstance` when none.
+    pub async fn instance(&self, chain: &str, cfg: &VaultChain) -> Result<At, &'static str> {
+        let at = |contract: String, from_config| At {
+            chain: chain.into(),
+            chain_id: cfg.chain_id,
+            contract,
+            from_config,
+        };
+        if let Some(a) = &cfg.contract {
+            return Ok(at(a.to_ascii_lowercase(), true));
+        }
+        let factory = cfg.factory.as_deref().ok_or("PqVaultNoInstance")?;
+        let factory = addr(factory).ok_or("Argument")?;
+        let (mut from, mut found) = (0u64, None);
+        while from < CATALOGUE_MAX {
+            let v = self
+                .pv
+                .net
+                .read(
+                    chain,
+                    factory,
+                    CONTRACTS_PAGE,
+                    json!({"contractClass": CLASS.to_string(), "from": from.to_string(), "n": PAGE.to_string()}),
+                )
+                .await
+                .map_err(|e| e.code())?;
+            let page: Vec<Created> =
+                serde_json::from_value(v.get("page").cloned().unwrap_or(Value::Null))
+                    .map_err(|_| "Argument")?;
+            let total: Num = serde_json::from_value(v.get("total").cloned().unwrap_or(Value::Null))
+                .map_err(|_| "Argument")?;
+            if page.len() as u64 > PAGE {
+                return Err("Argument");
+            }
+            for p in &page {
+                if p.contract_class.0 == u64::from(CLASS) && p.version.0 != 0 {
+                    found = Some(p.addr);
+                }
+            }
+            from += page.len() as u64;
+            if page.is_empty() || from >= total.0 {
+                break;
+            }
+        }
+        found
+            .map(|a| at(hex(&a.0), false))
+            .ok_or("PqVaultNoInstance")
+    }
+
+    /// `vault list`: the user's vaults from state alone (P1 first, `SeedNotPqRooted` before any call), as rows; each state
+    /// kept with the key whose UA it was read for (the main UA, or a per-vault UA of the seed).
+    pub async fn list(&self, account: &KeyRef, at: &At) -> Result<Vec<Row>, &'static str> {
+        let inst = instance(at)?;
+        let all = self.pv.recover(account, &inst).await.map_err(c)?;
+        let main = self.pv.ua(account).map_err(c)?;
+        let seed = match account {
+            KeyRef::Ua { seed, .. } => seed.clone(),
+            _ => return Err("SeedNotPqRooted"),
+        };
         let rows = all.iter().map(Row::of).collect();
         let mut st = self.states.lock().await;
         for s in all {
-            st.insert(s.vault_id, (account.clone(), s));
+            let key = if s.me == main {
+                account.clone()
+            } else {
+                self.key_of(&seed, s.me)?
+            };
+            st.insert(s.vault_id, (key, s));
         }
         Ok(rows)
     }
 
-    /// Keeps a state read elsewhere (a test's, a replica's) for [`Self::unlock`].
-    pub async fn keep(&self, account: &KeyRef, s: VaultState) {
+    /// The per-vault UA key of `seed` whose UA is `ua` (derived, no read).
+    fn key_of(&self, seed: &str, ua: B32) -> Result<KeyRef, &'static str> {
+        for i in 0..INDEX_MAX {
+            let k = PqVault::vault_key(seed, i);
+            if self.pv.ua(&k).map_err(c)? == ua {
+                return Ok(k);
+            }
+        }
+        Err("NotMember")
+    }
+
+    /// Keeps a state read elsewhere (a test's, a replica's) for [`Self::unlock`], with the key that unlocks it.
+    pub async fn keep(&self, key: &KeyRef, s: VaultState) {
         self.states
             .lock()
             .await
-            .insert(s.vault_id, (account.clone(), s));
+            .insert(s.vault_id, (key.clone(), s));
     }
 
     /// `vault unlock`: a listed vault unlocked with the passphrase as typed (`None`: the vault has none), then its items
-    /// opened. A pending vault is `Pending` and an unknown one `Argument`, before any call. The passphrase is dropped here.
+    /// opened. A pending vault is `Pending` and an unknown one `Argument`, before the call. The passphrase is dropped here.
+    /// Nothing is sent: the state was read whole before (no network call on a wrong passphrase).
     pub async fn unlock(&self, vault: B32, pass: Option<Sec>) -> Result<Vec<Item>, &'static str> {
         let (account, s) = self
             .states
@@ -84,20 +309,28 @@ impl Vaults {
         if s.pending {
             return Err("Pending");
         }
+        // unlocked already and no passphrase given: its items read again (no unlock)
+        if pass.is_none() {
+            let open = self.open.lock().await;
+            if let Some(u) = open.get(&vault) {
+                let opened = self.pv.open_latest(u).await.map_err(c)?;
+                let items = opened.iter().map(Item::of).collect();
+                self.items.lock().await.insert(vault, opened);
+                return Ok(items);
+            }
+        }
         let pass = pass.map_or(Passphrase::Off, |p| Passphrase::Given(p.0));
-        let u = self
-            .pv
-            .unlock(&account, s, &pass)
-            .await
-            .map_err(|e| code(&e))?;
+        let u = self.pv.unlock(&account, s, &pass).await.map_err(c)?;
         drop(pass);
-        let items = match self.pv.open_latest(&u).await {
-            Ok(v) => v.iter().map(Item::of).collect(),
+        let opened = match self.pv.open_latest(&u).await {
+            Ok(v) => v,
             Err(e) => {
                 self.pv.lock(u);
                 return Err(code(&e));
             }
         };
+        let items = opened.iter().map(Item::of).collect();
+        self.items.lock().await.insert(vault, opened);
         if let Some(old) = self.open.lock().await.insert(vault, u) {
             self.pv.lock(old);
         }
@@ -109,11 +342,249 @@ impl Vaults {
         self.open.lock().await.keys().copied().collect()
     }
 
-    /// A seed locked, the idle deadline, a hang-up, a suspend: every vault locked (its key handles wiped in `scaas-ua`).
+    /// Whether any opened version is held (for the lock tests).
+    pub async fn holds_items(&self) -> bool {
+        !self.items.lock().await.is_empty()
+    }
+
+    /// A seed locked, the idle deadline, a hang-up, a suspend: every vault locked (its key handles wiped in `scaas-ua`), every
+    /// opened version dropped.
     pub async fn lock_all(&self) {
         let all = std::mem::take(&mut *self.open.lock().await);
         for u in all.into_values() {
             self.pv.lock(u);
         }
+        self.items.lock().await.clear();
     }
+
+    /// The index vault of `seed` (per-vault UA 0), unlocked (it has no passphrase): where accept and decline write.
+    async fn index_vault(&self, seed: &str) -> Result<B32, &'static str> {
+        let k = PqVault::vault_key(seed, 0);
+        let ua = self.pv.ua(&k).map_err(c)?;
+        let id = self
+            .states
+            .lock()
+            .await
+            .values()
+            .find(|(_, s)| s.me == ua && s.create.creator == ua)
+            .map(|(_, s)| s.vault_id)
+            .ok_or("PqVaultNoIndex")?;
+        if !self.open.lock().await.contains_key(&id) {
+            self.unlock(id, None).await?;
+        }
+        Ok(id)
+    }
+
+    /// The latest opened version of `item` in `vault`.
+    async fn base(&self, vault: B32, item: B32) -> Result<ItemVersion, &'static str> {
+        let items = self.items.lock().await;
+        let v = items
+            .get(&vault)
+            .and_then(|l| {
+                l.iter()
+                    .filter(|x| x.item_id == item)
+                    .max_by_key(|x| x.version)
+            })
+            .ok_or("Argument")?;
+        Ok(ItemVersion {
+            item_id: v.item_id,
+            version: v.version,
+            version_count: v.version_count,
+            epoch_id: v.epoch_id,
+            author: v.author,
+            value: v
+                .value
+                .as_ref()
+                .map(Clone::clone)
+                .map_err(|_| Error::Unreadable),
+        })
+    }
+
+    /// A write prepared: `pqvault-core`'s record (signed by the SDK's PqVault call, nothing sent), then the SDK's prepared call
+    /// of the app contract, paid by `payer`, with what the review shows beyond the call (spec §5.10).
+    pub async fn write(
+        &self,
+        req: VaultReq,
+        payer: KeyRef,
+    ) -> Result<(AppCall, Vec<ReviewField>), &'static str> {
+        let pv = &self.pv;
+        if let VaultReq::Accept { vault, accept } = &req {
+            let s = self.state(*vault).await?;
+            let seed = seed_of(&self.states.lock().await.get(vault).ok_or("Argument")?.0)?;
+            let idx = self.index_vault(&seed).await?;
+            let open = self.open.lock().await;
+            let iu = open.get(&idx).ok_or("Argument")?;
+            let r = pv.accept(iu, &s, *accept, None).await.map_err(c)?;
+            let call = pv.prepare_item(&iu.state.at, &r, payer).await.map_err(c)?;
+            let word = if *accept { "accepted" } else { "declined" };
+            let extra = vec![
+                row("vaultRef.vault", &hex(&vault.0), Source::Derived),
+                row("vaultRef.state", word, Source::Derived),
+            ];
+            return Ok((call, extra));
+        }
+        let vault = match &req {
+            VaultReq::Accept { vault, .. }
+            | VaultReq::Item { vault, .. }
+            | VaultReq::Edit { vault, .. }
+            | VaultReq::Delete { vault, .. }
+            | VaultReq::Share { vault, .. }
+            | VaultReq::Remove { vault, .. }
+            | VaultReq::Leave { vault }
+            | VaultReq::Passphrase { vault, .. } => *vault,
+        };
+        let open = self.open.lock().await;
+        let u = open.get(&vault).ok_or("Argument")?;
+        let at = u.state.at.clone();
+        let e = u.state.newest().ok_or("ChainUnverified")?;
+        let (members, admins) = (e.members.clone(), e.admins.clone());
+        Ok(match req {
+            VaultReq::Accept { .. } => return Err("Argument"),
+            VaultReq::Item { value, .. } => {
+                let r = pv.create_item(u, &value).await.map_err(c)?;
+                let call = pv.prepare_item(&at, &r, payer).await.map_err(c)?;
+                (call, item_rows("item", &value))
+            }
+            VaultReq::Edit { item, changes, .. } => {
+                let base = self.base(vault, item).await?;
+                let before = base.value.as_ref().map_err(|_| "Unreadable")?.clone();
+                let mut value = before.clone();
+                for (k, v) in &changes {
+                    if let Some(o) = value.as_object_mut() {
+                        o.insert(k.clone(), Value::String(v.to_string()));
+                    }
+                }
+                let r = pv.edit_item(u, &base, &value).await.map_err(c)?;
+                match pv.prepare_edit(&at, &r, payer.clone()).await {
+                    Ok(call) => (call, item_rows("item", &value)),
+                    // another device wrote a newer version (`PqVaultVersion`): pqvault-core's merge against the latest, its
+                    // result reviewed before the new version
+                    Err(err) => {
+                        let latest = pv.history(u, item).await.map_err(c)?;
+                        if latest.last().is_none_or(|l| l.version <= base.version) {
+                            return Err(code(&err));
+                        }
+                        let (r, m) = pv.resolve(u, &before, &value, item).await.map_err(c)?;
+                        let call = pv.prepare_edit(&at, &r, payer).await.map_err(c)?;
+                        let (merged, both) = match &m {
+                            Merge::Clean(x) => (x.clone(), vec![]),
+                            Merge::Conflict(x, f) => (x.clone(), f.clone()),
+                        };
+                        let mut extra = vec![row(
+                            "merge",
+                            if both.is_empty() {
+                                "clean: a newer version was merged with this edit"
+                            } else {
+                                "conflict: both sides changed the fields below; this edit's values are kept"
+                            },
+                            Source::Derived,
+                        )];
+                        for f in both {
+                            extra.push(row("merge.both changed", &f, Source::Derived));
+                        }
+                        extra.extend(item_rows("merged", &merged));
+                        (call, extra)
+                    }
+                }
+            }
+            VaultReq::Delete { item, .. } => {
+                let base = self.base(vault, item).await?;
+                let r = pv
+                    .edit_item(u, &base, &json!({"type": "deleted"}))
+                    .await
+                    .map_err(c)?;
+                let call = pv.prepare_edit(&at, &r, payer).await.map_err(c)?;
+                (call, vec![row("deleted", BYTES_STAY, Source::Derived)])
+            }
+            VaultReq::Share { member, .. } => {
+                let mk = pv.member_key(&at, member).await.map_err(c)?;
+                let mut m = members;
+                m.push(mk);
+                let (s, wraps, x) = pv
+                    .rekey(u, &m, &admins, None, Link::Prev)
+                    .await
+                    .map_err(c)?;
+                let call = pv.prepare_rekey(&at, &s, &wraps, payer).await.map_err(c)?;
+                (call, exposure(x.weaker, x.items, x.versions))
+            }
+            VaultReq::Remove { member, .. } => {
+                let (s, affected) = pv.remove(u, &[member]).await.map_err(c)?;
+                let call = pv.prepare_remove(&at, &s, payer).await.map_err(c)?;
+                let mut extra = vec![row(
+                    "affected items",
+                    &affected.len().to_string(),
+                    Source::Derived,
+                )];
+                for a in affected {
+                    extra.push(row(
+                        "affected",
+                        &format!("{} version {}", hex(&a.item_id.0), a.version),
+                        Source::Derived,
+                    ));
+                }
+                extra.push(row("next", REMOVE_NEXT, Source::Derived));
+                (call, extra)
+            }
+            VaultReq::Leave { .. } => {
+                let s = pv.leave(u).await.map_err(c)?;
+                (pv.prepare_leave(&at, &s, payer).await.map_err(c)?, vec![])
+            }
+            VaultReq::Passphrase { pass, .. } => {
+                let p = Passphrase::On(pass.0);
+                let (s, wraps, x) = pv
+                    .rekey(u, &members, &admins, Some(&p), Link::Prev)
+                    .await
+                    .map_err(c)?;
+                drop(p);
+                let call = pv.prepare_rekey(&at, &s, &wraps, payer).await.map_err(c)?;
+                (call, exposure(x.weaker, x.items, x.versions))
+            }
+        })
+    }
+
+    async fn state(&self, vault: B32) -> Result<VaultState, &'static str> {
+        self.states
+            .lock()
+            .await
+            .get(&vault)
+            .map(|(_, s)| s.clone())
+            .ok_or("Argument")
+    }
+}
+
+/// What a rekey exposes (spec §6.5): weaker or not, the items and versions the linked history reaches.
+fn exposure(weaker: bool, items: u64, versions: u64) -> Vec<ReviewField> {
+    vec![
+        row(
+            "exposure.weaker",
+            if weaker {
+                "yes: the new epoch is weaker (a member added or the passphrase off)"
+            } else {
+                "no"
+            },
+            Source::Derived,
+        ),
+        row("exposure.items", &items.to_string(), Source::Derived),
+        row("exposure.versions", &versions.to_string(), Source::Derived),
+    ]
+}
+
+fn seed_of(k: &KeyRef) -> Result<String, &'static str> {
+    match k {
+        KeyRef::Ua { seed, .. } => Ok(seed.clone()),
+        _ => Err("SeedNotPqRooted"),
+    }
+}
+
+fn addr(s: &str) -> Option<Addr> {
+    let b = pqvault_core::records::unhex(s, 20)?;
+    Some(Addr(b.try_into().ok()?))
+}
+
+fn instance(at: &At) -> Result<Instance, &'static str> {
+    Ok(Instance {
+        chain: at.chain.clone(),
+        chain_id: at.chain_id,
+        contract: addr(&at.contract).ok_or("Argument")?,
+    })
 }

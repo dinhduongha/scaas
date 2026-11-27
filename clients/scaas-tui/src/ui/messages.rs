@@ -402,6 +402,10 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ("SignalSetup", "the signal handlers could not be set"),
     ("TerminalIo", "the terminal could not be written"),
     ("TerminalSetup", "the terminal could not be set up"),
+    (
+        "PqVaultInstanceInvalid",
+        "tui.toml: a pqvault contract is not an address",
+    ),
     // pqvault-core (`Error`, the vault screens' codes: `crate::vault::code`; feature `pqvault`)
     (
         "SeedNotPqRooted",
@@ -435,6 +439,14 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ("NotAdmin", "only an admin of the vault may do this"),
     ("NotMember", "this account is not a member of the vault"),
     ("Conflict", "the item changed meanwhile: review the merge"),
+    (
+        "PqVaultNoInstance",
+        "no PqVault instance: none in the catalogue, none in tui.toml",
+    ),
+    (
+        "PqVaultNoIndex",
+        "no index vault: accept and decline write into it",
+    ),
 ];
 
 /// The TUI's line for `code`, if it knows the code.

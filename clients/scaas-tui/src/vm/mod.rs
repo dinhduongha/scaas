@@ -111,6 +111,12 @@ impl Public {
         Public(r.op.clone())
     }
 
+    /// A vault's id (public chain data; plan T14 part A): never an item's field.
+    #[cfg(feature = "pqvault")]
+    pub fn vault(r: &vault::Row) -> Public {
+        Public(pqvault_core::records::hex(&r.vault.0))
+    }
+
     pub fn text(&self) -> &str {
         &self.0
     }

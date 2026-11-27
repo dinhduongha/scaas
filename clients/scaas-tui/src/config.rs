@@ -70,6 +70,16 @@ pub struct TuiConfig {
     pub keymap: Keymap,
     pub default_profile: Option<String>,
     pub caps: Caps,
+    /// plan T14 part A (owner 2026-11-27): a PqVault instance per chain profile, in place of the factory catalogue's (a test
+    /// chain, a private instance); shown as such on every vault screen
+    pub pqvault: std::collections::BTreeMap<String, PqVaultInstance>,
+}
+
+/// `[pqvault.<chain profile>]`: the instance's address.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PqVaultInstance {
+    pub contract: String,
 }
 
 impl Default for TuiConfig {
@@ -82,6 +92,7 @@ impl Default for TuiConfig {
             keymap: Keymap::Basic,
             default_profile: None,
             caps: Caps::default(),
+            pqvault: std::collections::BTreeMap::new(),
         }
     }
 }
@@ -107,6 +118,13 @@ pub fn parse_tui(text: &str) -> Result<TuiConfig, Refused> {
         toml::from_str(text).map_err(|e| toml_refused("ConfigRefused", "tui.toml", text, &e))?;
     if c.idle_secs == 0 {
         return Err(Refused::new("IdleZero", "tui.toml idle_secs"));
+    }
+    let address = |a: &str| {
+        a.strip_prefix("0x")
+            .is_some_and(|h| h.len() == 40 && h.bytes().all(|b| b.is_ascii_hexdigit()))
+    };
+    if c.pqvault.values().any(|p| !address(&p.contract)) {
+        return Err(Refused::new("PqVaultInstanceInvalid", "tui.toml pqvault"));
     }
     Ok(c)
 }

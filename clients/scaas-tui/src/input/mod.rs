@@ -61,6 +61,8 @@ pub enum Action {
     Copy,
     /// the accounts screen (plan T7): the operations the selected row offers, one chosen opens its form
     Operations,
+    /// a vault item's secret field shown (plan T14 part A, CLI-PQV-04): that field only, hidden again after 30 s
+    Reveal,
 }
 
 impl Action {
@@ -102,6 +104,7 @@ impl Action {
             Action::Detail => "node detail",
             Action::Copy => "copy",
             Action::Operations => "operations",
+            Action::Reveal => "reveal",
         }
     }
 
@@ -143,6 +146,7 @@ impl Action {
             Action::Detail => "node-detail",
             Action::Copy => "copy",
             Action::Operations => "operations",
+            Action::Reveal => "reveal",
         }
     }
 }
@@ -221,6 +225,7 @@ pub const BASIC: &[Binding] = &[
     b(&[Chord(K::Char('p'), CTRL)], "^P", Action::Palette),
     b(&[Chord(K::Char('e'), NONE)], "e", Action::Detail),
     b(&[Chord(K::Char('y'), NONE)], "y", Action::Copy),
+    b(&[Chord(K::Char('v'), NONE)], "v", Action::Reveal),
     b(&[Chord(K::Char('L'), NONE)], "L", Action::LockAll),
     b(&[Chord(K::Char('q'), NONE)], "q", Action::Quit),
 ];

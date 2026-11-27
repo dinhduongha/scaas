@@ -59,6 +59,8 @@ pub fn draw(f: &mut Frame, area: Rect, vm: &Accounts, seeds: &Seeds, look: Look)
         // drawn by `super::dex`
         #[cfg(feature = "dex")]
         View::Dex(_) => 0..0,
+        #[cfg(feature = "pqvault")]
+        View::Vault(_) => 0..0,
     }
 }
 

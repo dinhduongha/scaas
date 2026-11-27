@@ -84,6 +84,9 @@ pub struct Runner {
     tx: UnboundedSender<Msg>,
     backups: Backups,
     prepared: Prepareds,
+    /// plan T14 part A: the PqVault scope and the vaults of this process (`None`: the scope was refused)
+    #[cfg(feature = "pqvault")]
+    vaults: Option<Arc<crate::vault::Vaults>>,
     /// the test hooks' count of operation commands run (prepare, submit)
     #[cfg(feature = "test-hooks")]
     pub ops: Arc<std::sync::atomic::AtomicUsize>,
@@ -208,6 +211,33 @@ fn keep_native(m: &Prepareds, r: Result<NativeQuote, &'static str>) -> Result<Sh
     Ok(shown)
 }
 
+/// A vault write's prepared call kept as a native send (sent by `submit_native_send` after the confirm), and what its review
+/// shows: the payer's transaction, every field of the SDK's review of the call, what the write means (plan T14 part A).
+#[cfg(feature = "pqvault")]
+fn keep_app(m: &Prepareds, call: scaas_sdk::app_core::AppCall, extra: Vec<ReviewField>) -> Shown {
+    let entry = call
+        .review
+        .iter()
+        .find(|f| f.name == "entry")
+        .map_or_else(|| NATIVE_ENTRY.to_string(), |f| f.value.clone());
+    let shown = Shown {
+        id: format!(
+            "native-{}",
+            NATIVE.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        ),
+        chain: call.quote.chain.clone(),
+        entry,
+        fields: crate::vault::review_of(&call, extra),
+        signer: call.quote.key.clone(),
+        expires_at: u64::MAX,
+        opaque: false,
+    };
+    m.lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(shown.id.clone(), Kept::Native(Box::new(call.quote)));
+    shown
+}
+
 fn held(m: &Prepareds, id: &str) -> Result<Kept, &'static str> {
     m.lock()
         .unwrap_or_else(PoisonError::into_inner)
@@ -226,7 +256,13 @@ fn backup(b: &Backups, seed: &str) -> Result<Arc<SeedBackup>, &'static str> {
 
 impl Runner {
     pub fn new(sdk: Arc<Sdk>, tx: UnboundedSender<Msg>) -> Runner {
+        #[cfg(feature = "pqvault")]
+        let vaults = pqvault_core::PqVault::new(sdk.clone())
+            .ok()
+            .map(|p| Arc::new(crate::vault::Vaults::new(p)));
         Runner {
+            #[cfg(feature = "pqvault")]
+            vaults,
             sdk,
             tx,
             backups: Arc::default(),
@@ -268,6 +304,8 @@ impl Runner {
         let dex = self.sdk.dex();
         #[cfg(feature = "admin")]
         let admin = self.sdk.admin();
+        #[cfg(feature = "pqvault")]
+        let vaults = self.vaults.clone();
         // a read's endpoint failures name endpoints of this chain's RPC list
         let chain = match &c {
             Cmd::AccountMarks { chain, .. }
@@ -289,6 +327,10 @@ impl Runner {
                 Cmd::VaultSeeds => Msg::Seeds(v.seeds().await.map_err(&mut code)),
                 // the SDK's `SeedLocked` events bring the list up to date
                 Cmd::VaultLockAll => {
+                    #[cfg(feature = "pqvault")]
+                    if let Some(x) = &vaults {
+                        x.lock_all().await;
+                    }
                     v.lock_all().await;
                     Msg::Locked
                 }
@@ -665,6 +707,48 @@ impl Runner {
                     }
                     Msg::Placed { id, r }
                 }
+                #[cfg(feature = "pqvault")]
+                Cmd::VaultInstance { chain, cfg } => Msg::VaultAt {
+                    r: match &vaults {
+                        Some(v) => v.instance(&chain, &cfg).await,
+                        None => Err("AppLabelRefused"),
+                    },
+                    chain,
+                },
+                #[cfg(feature = "pqvault")]
+                Cmd::VaultList { account, at } => Msg::VaultRows {
+                    r: match &vaults {
+                        Some(v) => v.list(&account, &at).await,
+                        None => Err("AppLabelRefused"),
+                    },
+                    account,
+                },
+                #[cfg(feature = "pqvault")]
+                Cmd::VaultOpen { vault, pass } => Msg::VaultItems {
+                    r: match &vaults {
+                        Some(v) => v.unlock(vault, pass).await,
+                        None => Err("AppLabelRefused"),
+                    },
+                    vault,
+                },
+                #[cfg(feature = "pqvault")]
+                Cmd::VaultWrite { seed, req, payer } => Msg::Prepared {
+                    r: match &vaults {
+                        Some(v) => v
+                            .write(*req, payer)
+                            .await
+                            .map(|(call, extra)| keep_app(&prepared, call, extra)),
+                        None => Err("AppLabelRefused"),
+                    },
+                    seed,
+                },
+                #[cfg(feature = "pqvault")]
+                Cmd::VaultsLock => {
+                    if let Some(v) = &vaults {
+                        v.lock_all().await;
+                    }
+                    Msg::Locked
+                }
             };
             if let Some((node, failed)) = seen {
                 let _ = tx.send(Msg::Seen {
@@ -690,7 +774,23 @@ impl Runner {
 
     /// Every seed locked (before any exit, at `SIGTSTP`).
     pub async fn lock_all(&self) {
+        #[cfg(feature = "pqvault")]
+        if let Some(v) = &self.vaults {
+            v.lock_all().await;
+        }
         self.sdk.vault().lock_all().await;
+    }
+
+    /// A Runner over a vault holder built elsewhere (a test's, over a seam).
+    #[cfg(feature = "pqvault")]
+    pub fn with_vaults(
+        sdk: Arc<Sdk>,
+        tx: UnboundedSender<Msg>,
+        vaults: Arc<crate::vault::Vaults>,
+    ) -> Runner {
+        let mut r = Runner::new(sdk, tx);
+        r.vaults = Some(vaults);
+        r
     }
 
     /// How many seeds are unlocked now (the test hooks' report).

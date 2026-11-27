@@ -31,6 +31,9 @@ use scaas_sdk::{Limits, OpState};
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
+#[cfg(feature = "pqvault")]
+mod vault;
+
 /// How the session ends.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Exit {
@@ -182,6 +185,34 @@ pub enum Cmd {
         kind: u16,
         salt: String,
     },
+    /// plan T14 part A: the PqVault instance of `chain` (`tui.toml`'s, else the factory catalogue's class 4)
+    #[cfg(feature = "pqvault")]
+    VaultInstance {
+        chain: String,
+        cfg: crate::vm::vault::VaultChain,
+    },
+    /// the vaults of the main UA `account` at the instance (pqvault-core's `recover`: P1 first)
+    #[cfg(feature = "pqvault")]
+    VaultList {
+        account: KeyRef,
+        at: crate::vm::vault::At,
+    },
+    /// a listed vault unlocked with the passphrase typed (`None`: it has none), its items opened
+    #[cfg(feature = "pqvault")]
+    VaultOpen {
+        vault: pqvault_core::B32,
+        pass: Option<Sec>,
+    },
+    /// a vault write prepared (pqvault-core's record, the SDK's call), its review next: `Msg::Prepared`
+    #[cfg(feature = "pqvault")]
+    VaultWrite {
+        seed: String,
+        req: Box<crate::vault::VaultReq>,
+        payer: KeyRef,
+    },
+    /// every vault locked (a seed's lock; the exit and `SIGTSTP` lock them in `Runner::lock_all`)
+    #[cfg(feature = "pqvault")]
+    VaultsLock,
 }
 
 impl Cmd {
@@ -224,6 +255,16 @@ impl Cmd {
             Cmd::DexPlace { .. } => "dex place",
             #[cfg(feature = "admin")]
             Cmd::AdminCreate3 { .. } => "admin create3-address",
+            #[cfg(feature = "pqvault")]
+            Cmd::VaultInstance { .. } => "pqvault instance",
+            #[cfg(feature = "pqvault")]
+            Cmd::VaultList { .. } => "pqvault list",
+            #[cfg(feature = "pqvault")]
+            Cmd::VaultOpen { .. } => "pqvault unlock",
+            #[cfg(feature = "pqvault")]
+            Cmd::VaultWrite { req, .. } => req.name(),
+            #[cfg(feature = "pqvault")]
+            Cmd::VaultsLock => "pqvault lock-all",
         }
     }
 
@@ -352,6 +393,24 @@ pub enum Msg {
         id: String,
         r: R<[String; 3]>,
     },
+    /// plan T14 part A: the PqVault instance of `chain`
+    #[cfg(feature = "pqvault")]
+    VaultAt {
+        chain: String,
+        r: R<crate::vm::vault::At>,
+    },
+    /// the vaults of `account` (public chain data)
+    #[cfg(feature = "pqvault")]
+    VaultRows {
+        account: KeyRef,
+        r: R<Vec<crate::vm::vault::Row>>,
+    },
+    /// a vault unlocked: its items (decrypted: `Debug` names none)
+    #[cfg(feature = "pqvault")]
+    VaultItems {
+        vault: pqvault_core::B32,
+        r: R<Vec<crate::vm::vault::Item>>,
+    },
 }
 
 impl Msg {
@@ -385,6 +444,12 @@ impl Msg {
             Msg::DexRead { r, .. } | Msg::Placed { r, .. } => e(r),
             #[cfg(feature = "admin")]
             Msg::Create3 { r, .. } => e(r),
+            #[cfg(feature = "pqvault")]
+            Msg::VaultAt { r, .. } => e(r),
+            #[cfg(feature = "pqvault")]
+            Msg::VaultRows { r, .. } => e(r),
+            #[cfg(feature = "pqvault")]
+            Msg::VaultItems { r, .. } => e(r),
             Msg::Locked | Msg::WordInList(..) | Msg::Seen { .. } => None,
         }
     }
@@ -423,6 +488,12 @@ impl Msg {
             Msg::Placed { .. } => "Placed",
             #[cfg(feature = "admin")]
             Msg::Create3 { .. } => "Create3",
+            #[cfg(feature = "pqvault")]
+            Msg::VaultAt { .. } => "VaultAt",
+            #[cfg(feature = "pqvault")]
+            Msg::VaultRows { .. } => "VaultRows",
+            #[cfg(feature = "pqvault")]
+            Msg::VaultItems { .. } => "VaultItems",
         }
     }
 }
@@ -515,6 +586,12 @@ pub struct App {
     pub palette: Option<Palette>,
     /// the last node refusal (CLI-TUI-05): its code on a line, its detail on request
     pub refusal: Option<NodeRefusal>,
+    /// per chain profile, its PqVault inputs (plan T14 part A: the chain id, the factory, `tui.toml`'s instance)
+    #[cfg(feature = "pqvault")]
+    pub vault_chains: BTreeMap<String, crate::vm::vault::VaultChain>,
+    /// a vault was unlocked since the last `VaultsLock`: a seed's lock locks the vaults too
+    #[cfg(feature = "pqvault")]
+    vaults_open: bool,
 }
 
 impl App {
@@ -666,6 +743,8 @@ impl App {
                     View::Confidential { .. } => return None,
                     #[cfg(feature = "dex")]
                     View::Dex(_) => return None,
+                    #[cfg(feature = "pqvault")]
+                    View::Vault(_) => return self.vault_public(),
                 };
                 Some(Public::account(&self.accounts.row(&self.seeds, &id)?.info))
             }
@@ -959,7 +1038,8 @@ impl App {
             | Action::Palette
             | Action::Detail
             | Action::Copy
-            | Action::Operations => {}
+            | Action::Operations
+            | Action::Reveal => {}
         }
         vec![]
     }
@@ -1011,12 +1091,18 @@ impl App {
     /// A screen gains focus: the accounts screen reads the seed list (its result reads every seed's rows); the activity
     /// list is read again (another process may have changed the SDK's state, Fable I2).
     fn enter_screen(&mut self, s: Screen) -> Vec<Cmd> {
+        // plan T14 part A: a screen change hides a revealed vault field, its cells overwritten
+        #[cfg(feature = "pqvault")]
+        let mut out = self.vault_hide();
+        #[cfg(not(feature = "pqvault"))]
+        let mut out = vec![];
         self.screen = s;
-        match s {
+        out.extend(match s {
             Screen::Accounts => vec![Cmd::VaultSeeds],
             Screen::Activity => self.reread(),
             _ => vec![],
-        }
+        });
+        out
     }
 
     /// The activity screen's own actions (`None`: a shell action).
@@ -1109,6 +1195,10 @@ impl App {
         #[cfg(feature = "dex")]
         if matches!(self.accounts.view, View::Dex(_)) {
             return self.act_dex(a);
+        }
+        #[cfg(feature = "pqvault")]
+        if matches!(self.accounts.view, View::Vault(_)) {
+            return self.act_vault(a);
         }
         let page = self.last.as_ref().map_or(1, |(d, _)| d.lines.len().max(1)) as isize;
         let (acc, seeds) = (&mut self.accounts, &self.seeds);
@@ -1338,6 +1428,15 @@ impl App {
                         *sel = 0;
                     }
                     return vec![];
+                }
+                // plan T14 part A: the vault entry opens the row's vaults; the view's own operations their forms
+                #[cfg(feature = "pqvault")]
+                if let Some(ops::Op::Vault(v)) = op {
+                    self.dialog = None;
+                    return match v {
+                        crate::vm::vault::VaultOp::View => self.vault_view(&account, &chain),
+                        v => self.vault_form(v),
+                    };
                 }
                 // plan T9: the DEX's entry opens its view of the row, its reads asked
                 #[cfg(feature = "dex")]
@@ -1667,12 +1766,23 @@ impl App {
             .and_then(Dialog::seed)
             .and_then(|s| self.seeds.labels.get(s))
             .cloned();
+        #[cfg(feature = "pqvault")]
+        let vctx = self.vault_ctx();
         let Some(f) = self.form() else {
             return vec![];
         };
         f.note = None;
         let seed = f.seed.clone().unwrap_or_default();
         let cmd = match f.kind {
+            // plan T14 part A: a vault form's command (the unlock, or a write and its payer)
+            #[cfg(feature = "pqvault")]
+            Kind::Op(ops::Op::Vault(v)) => match vault::vault_cmd(v, f, &vctx) {
+                Ok(c) => c,
+                Err(note) => {
+                    f.note = Some(note);
+                    return vec![];
+                }
+            },
             Kind::Transfer | Kind::Pay | Kind::Cancel | Kind::Op(_) => match send::request(f) {
                 Ok((req, path)) => {
                     if let Some(op) = &mut f.op {
@@ -1799,6 +1909,11 @@ impl App {
         if m.code() == Some("Internal") {
             return vec![Cmd::Exit(Exit::Internal)];
         }
+        #[cfg(feature = "pqvault")]
+        let m = match self.vault_msg(m) {
+            Ok(out) => return out,
+            Err(m) => *m,
+        };
         let on = self
             .dialog
             .as_ref()
@@ -2294,12 +2409,21 @@ impl App {
     /// on it (overwritten when it held a secret).
     fn forget(&mut self, seed: &str) -> Vec<Cmd> {
         self.held.remove(seed);
+        // plan T14 part A: a revealed vault field overwritten, the view (its items) closed, every vault locked
+        #[cfg(feature = "pqvault")]
+        let mut out = self.vault_hide();
+        #[cfg(feature = "pqvault")]
+        if std::mem::take(&mut self.vaults_open) {
+            out.push(Cmd::VaultsLock);
+        }
+        #[cfg(not(feature = "pqvault"))]
+        let mut out = vec![];
         self.accounts.forget(seed);
         self.seeds.hidden.retain(|h| h.seed != seed);
         if self.dialog.as_ref().and_then(Dialog::seed) == Some(seed) {
-            return self.close();
+            out.extend(self.close());
         }
-        vec![]
+        out
     }
 
     /// An SDK event: the models it touches are read again; it never moves focus (CLI-TUI-08 (7)) and never moves the idle
@@ -2376,6 +2500,8 @@ impl App {
                     .map(|op| Cmd::OpState { op }),
             );
         }
+        #[cfg(feature = "pqvault")]
+        out.extend(self.vault_tick(now));
         out.extend(self.quit_check(Some(now)));
         out
     }
@@ -2416,6 +2542,8 @@ impl App {
                 View::Confidential { .. } => {}
                 #[cfg(feature = "dex")]
                 View::Dex(x) => x.top = d.lines.start,
+                #[cfg(feature = "pqvault")]
+                View::Vault(_) => {}
             }
         }
         if !d.too_small && d.screen == Screen::Activity && self.dialog.is_none() {
@@ -2542,6 +2670,13 @@ impl App {
                 let (lines, len) = ui::dex::draw(f, inner, x, self.look);
                 d.len = len;
                 lines
+            }
+            #[cfg(feature = "pqvault")]
+            (Screen::Accounts, _) if matches!(self.accounts.view, View::Vault(_)) => {
+                let View::Vault(v) = &self.accounts.view else {
+                    return d;
+                };
+                ui::vault::draw(f, inner, v, self.look)
             }
             (Screen::Accounts, _) => {
                 ui::accounts::draw(f, inner, &self.accounts, &self.seeds, self.look)
