@@ -277,6 +277,14 @@ impl Runner {
         if c.local() {
             return;
         }
+        // plan T14 part A's PTY test: the vault's commands answered without a chain
+        #[cfg(all(feature = "test-hooks", feature = "pqvault"))]
+        if crate::hooks::fault() == "vault" {
+            if let Some(m) = crate::hooks::vault(&c) {
+                self.reply(m);
+                return;
+            }
+        }
         #[cfg(feature = "test-hooks")]
         if matches!(
             c,

@@ -793,3 +793,101 @@ fn quit_waits_for_sent() {
         restored(&mut p, how);
     }
 }
+
+// ---- plan T14 part A: the vault's secrets on the real binary (CLI-PQV-04, CLI-TUI-04, CLI-TUI-16; spec §14) ----
+// No chain: the hook (`fault` `vault`, key `!`) opens the operations list of a fixed UA row; the Runner answers the vault's
+// commands with one vault and one login (`SCAAS_TUI_TEST_VAULT_PW` its password) once the passphrase typed is
+// `SCAAS_TUI_TEST_VAULT_PASS`.
+
+#[cfg(feature = "pqvault")]
+const VAULT_PASS: &str = "Wq8Lm3Zt6Rk1Vy9X";
+#[cfg(feature = "pqvault")]
+const VAULT_PW: &str = "Pz4Nc7Hs2Qj5Tb8G";
+
+/// The vault passphrase and an item's `password` as high-entropy canaries through unlock (a wrong one first), the reveal,
+/// leaving the item and the lock: the passphrase never in the raw bytes; the password only between its reveal and the
+/// overwrite that leaving the item writes (the positive control: it is there), never after; neither in the `--log` file; no
+/// foreign sequence.
+#[cfg(feature = "pqvault")]
+#[test]
+fn secret_scan_vault() {
+    let _h = heavy();
+    let d = dirs();
+    let log = d.path().join("tui.log");
+    let l = log.to_str().unwrap().to_string();
+    let mut p = Pty::spawn(
+        &["--log", &l],
+        &[
+            ("SCAAS_TUI_TEST_FAULT", "vault"),
+            ("SCAAS_TUI_TEST_VAULT_PASS", VAULT_PASS),
+            ("SCAAS_TUI_TEST_VAULT_PW", VAULT_PW),
+        ],
+        d,
+    );
+    p.wait_for("q quit");
+    p.write(b"!");
+    p.wait_for("PqVault: your vaults");
+    p.write(b"\r");
+    p.wait_for("offers    unlock");
+    p.write(b"\r");
+    p.wait_for("Unlock the vault");
+    p.write(b"Wrong4Pass7Here2");
+    p.write(b"\r");
+    p.wait_for("PassphraseWrong");
+    p.write(&[0x7f; 16]);
+    p.write(VAULT_PASS.as_bytes());
+    p.write(b"\r");
+    p.wait_for("Items");
+    p.write(b"\r");
+    p.wait_for("(secret)");
+    let before = p.bytes().len();
+    p.write(b"v");
+    p.wait_for(VAULT_PW);
+    p.settle();
+    let shown = p.bytes().len();
+    // leaving the item: the overwrite, then the items again
+    p.write(b"\x1b");
+    let ok = p.wait_until(pty::DEADLINE, |b| {
+        let s = pty::screen(b).contents();
+        s.contains("Items") && !s.contains(VAULT_PW)
+    });
+    assert!(ok, "{}", pty::screen(&p.bytes()).contents());
+    p.settle();
+    let left = p.bytes().len();
+    // the lock: the view closed (the seed list shown)
+    p.write(b"L");
+    let ok = p.wait_until(pty::DEADLINE, |b| {
+        !pty::screen(b).contents().contains("Items")
+    });
+    assert!(ok, "{}", pty::screen(&p.bytes()).contents());
+    p.write(b"q");
+    assert!(p.wait_exit().success());
+    let b = p.bytes();
+    assert!(
+        !contains(&b, VAULT_PASS.as_bytes()),
+        "the passphrase reached the terminal"
+    );
+    assert!(
+        !contains(&b[..before], VAULT_PW.as_bytes()),
+        "before the reveal"
+    );
+    assert!(
+        contains(&b[before..shown], VAULT_PW.as_bytes()),
+        "the control: the reveal drew it"
+    );
+    let clear = scaas_tui::term::clear_bytes(80, 24);
+    let gone = find(&b[shown..], &clear)
+        .map(|i| shown + i + clear.len())
+        .expect("no overwrite after the reveal");
+    assert!(gone <= left);
+    assert!(
+        !contains(&b[gone..], VAULT_PW.as_bytes()),
+        "after the overwrite"
+    );
+    assert_eq!(foreign_sequences(&b), Vec::<String>::new());
+    let logged = std::fs::read(&log).unwrap();
+    assert!(!logged.is_empty(), "the log was written (control)");
+    for c in [VAULT_PASS, VAULT_PW, "mail"] {
+        assert!(!contains(&logged, c.as_bytes()), "{c} in the log");
+    }
+}

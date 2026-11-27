@@ -132,7 +132,8 @@
 #   scaas-cli:             in clients/scaas-cli: cargo test --locked; cargo test --locked --features dev-profiles (the review and the quote
 #                          before a submit, against the SDK tests' fake chain); cargo clippy --locked --all-targets --features dev-profiles -- -D warnings
 #   scaas-tui:             in clients/scaas-tui (scaas-tui plan T1): cargo test --locked; cargo test --locked --no-default-features;
-#                          cargo test --locked --features pqvault,dev-profiles; cargo test --locked --features test-hooks --test pty
+#                          cargo test --locked --features pqvault,dev-profiles; cargo test --locked --features test-hooks --test pty;
+#                          cargo test --locked --features pqvault,test-hooks --test pty secret_scan_vault
 #                          (the real binary on a pseudo-terminal); cargo test --locked --features admin (plan T10); cargo clippy
 #                          --locked --all-targets -- -D warnings, default, --no-default-features, --features admin and --features
 #                          pqvault,dev-profiles,test-hooks
@@ -1570,6 +1571,8 @@ jobs:
         run: cargo test --locked --features pqvault,dev-profiles
       - name: cargo test (the PTY tests)
         run: cargo test --locked --features test-hooks --test pty
+      - name: cargo test (the vault's PTY test, plan T14 part A)
+        run: cargo test --locked --features pqvault,test-hooks --test pty secret_scan_vault
       - name: cargo test (admin)
         run: cargo test --locked --features admin
       - name: cargo clippy

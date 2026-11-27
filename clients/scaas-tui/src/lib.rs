@@ -199,6 +199,146 @@ mod hooks {
             .map(std::time::Duration::from_millis)
     }
 
+    /// Plan T14 part A (`fault` `vault`): the seed `hook`, its UA row and a payer row, and the operations list with the vault
+    /// view's entry; Enter opens it. The Runner answers its commands from [`vault`] (no chain in the PTY tests).
+    #[cfg(feature = "pqvault")]
+    pub fn vault_view(app: &mut crate::app::App) {
+        use crate::app::Msg;
+        let row = |id: &str, shape: &str, kind, network: Option<&str>, id_text: &str| {
+            scaas_sdk::account::AccountInfo {
+                id: id.into(),
+                seed: "hook".into(),
+                name: id.into(),
+                shape: shape.into(),
+                kind,
+                account: Some(0),
+                index: Some(0),
+                network: network.map(Into::into),
+                id_text: id_text.into(),
+                verified: true,
+                delegated: false,
+            }
+        };
+        let _ = app.msg(Msg::Seeds(Ok(vec![scaas_sdk::vault::SeedInfo {
+            id: "hook".into(),
+            label: "hook".into(),
+            words: 24,
+            origin: "generated".into(),
+            class: "full".into(),
+            warnings: vec![],
+            backup: "verified".into(),
+            unlocked: true,
+            verified: true,
+        }])));
+        let _ = app.msg(Msg::Accounts {
+            seed: "hook".into(),
+            chain: None,
+            r: Ok(vec![
+                row(
+                    "hook-ua",
+                    "ua",
+                    Some(0x0132),
+                    None,
+                    "0x0123456789abcdeffedcba98765432100011223344556677deadbeefcafe1234",
+                ),
+                row(
+                    "hook-pay",
+                    "native",
+                    None,
+                    Some("evm"),
+                    "0x00000000000000000000000000000000000000a1",
+                ),
+            ]),
+        });
+        app.screen = crate::vm::Screen::Accounts;
+        app.dialog = Some(crate::vm::seeds::Dialog::Ops {
+            seed: "hook".into(),
+            account: "hook-ua".into(),
+            chain: "hook-evm".into(),
+            ops: vec![crate::vm::ops::Op::Vault(crate::vm::vault::VaultOp::View)],
+            sel: 0,
+        });
+    }
+
+    /// The Runner's answers under `fault` `vault`: the instance, one vault with a passphrase, and its one login whose password
+    /// is `SCAAS_TUI_TEST_VAULT_PW` once the passphrase typed equals `SCAAS_TUI_TEST_VAULT_PASS` (else `PassphraseWrong`).
+    #[cfg(feature = "pqvault")]
+    pub fn vault(c: &crate::app::Cmd) -> Option<crate::app::Msg> {
+        use crate::app::{Cmd, Msg};
+        use pqvault_core::records::{Addr, Bytes, Num, VaultCreate, B32};
+        let env = |k: &str| std::env::var(k).unwrap_or_default();
+        let at = pqvault_core::Instance {
+            chain: "hook-evm".into(),
+            chain_id: 1,
+            contract: Addr([0xaa; 20]),
+        };
+        Some(match c {
+            Cmd::VaultInstance { chain, .. } => Msg::VaultAt {
+                chain: chain.clone(),
+                r: Ok(crate::vm::vault::At {
+                    chain: chain.clone(),
+                    chain_id: 1,
+                    contract: pqvault_core::records::hex(&[0xaa; 20]),
+                    from_config: false,
+                }),
+            },
+            Cmd::VaultList { account, .. } => {
+                let me = B32([0x22; 32]);
+                let s = pqvault_core::VaultState {
+                    at,
+                    chain_uid: B32([1; 32]),
+                    vault_id: B32([0x33; 32]),
+                    create: VaultCreate {
+                        creator: me,
+                        nonce: Num(1),
+                        mode: Num(0),
+                        home_chain: B32([1; 32]),
+                        home_vault_contract: Addr([0xaa; 20]),
+                        admins: vec![me],
+                        members: vec![],
+                        wrap_hashes: vec![],
+                        pass_kdf: Num(1),
+                        pass_salt: B32::default(),
+                        sealed_info: Bytes(vec![]),
+                        group_mode: Num(0),
+                    },
+                    epochs: vec![],
+                    me,
+                    verified: true,
+                    pending: false,
+                };
+                Msg::VaultRows {
+                    account: account.clone(),
+                    r: Ok(vec![crate::vm::vault::Row::of(&s)]),
+                }
+            }
+            Cmd::VaultOpen { vault, pass } => {
+                let ok = pass.as_ref().is_some_and(|p| {
+                    p.0.with(|b| b == env("SCAAS_TUI_TEST_VAULT_PASS").as_bytes())
+                });
+                Msg::VaultItems {
+                    vault: *vault,
+                    r: if ok {
+                        let v = pqvault_core::ItemVersion {
+                            item_id: B32([0x44; 32]),
+                            version: 1,
+                            version_count: 1,
+                            epoch_id: B32([0x33; 32]),
+                            author: B32([0x22; 32]),
+                            value: Ok(serde_json::json!({"type": "login", "title": "mail",
+                                "username": "ann", "password": env("SCAAS_TUI_TEST_VAULT_PW")})),
+                        };
+                        Ok(vec![crate::vm::vault::Item::of(&v)])
+                    } else {
+                        Err("PassphraseWrong")
+                    },
+                }
+            }
+            Cmd::VaultsLock => Msg::Locked,
+            _ => return None,
+        })
+    }
+
     /// `unlocked=<n>` written to the file `SCAAS_TUI_TEST_REPORT` names: the seeds still unlocked after a lock (hang-up,
     /// suspend), as the PTY tests read it.
     pub async fn report(r: &crate::runner::Runner) {
@@ -636,6 +776,8 @@ fn hook_review(batch: &[crossterm::event::Event], app: &mut App) {
             });
         }
         "form" => app.dialog = hooks::form().map(vm::seeds::Dialog::Form),
+        #[cfg(feature = "pqvault")]
+        "vault" => hooks::vault_view(app),
         // a signed row whose send is never reported (no SDK operation behind it): quit waits for it
         "signed" => app.activity.add(
             "0xhook-op".into(),
