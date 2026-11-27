@@ -28,8 +28,8 @@ one program. Rules marked owner below carry the owner's words only; every means 
 ## 1. Scope
 
 <a id="CLI-TUI-01"></a>**CLI-TUI-01** — **The TUI is a thin front-end over `scaas-sdk`, for SCaaS only** (owner 2026-11-09, 2026-11-17;
-BUILT except the chat screens (plan T14 part B), the vault's open items (the members' UA kinds not drawn on a vault row; no vault e2e on anvil; an item's values cross `pqvault-core`'s API as plain JSON, decisions §42 T14a (n): a finding for the closing review) and "over SSH" by mosh (the T1 verify record's manual check, row 7),
-UNAUDITED: `tests/feature_tree.rs`, `tests/pty.rs`, `tests/vault.rs` (plan T14 part A), `tests/topics.rs` (part C)). One binary, working locally and over SSH, a thin layer over the
+BUILT except the chat screens (plan T14 part B), the vault's open item (an item's values cross `pqvault-core`'s API as plain JSON, decisions §42 T14a (n): a finding for the closing review) and "over SSH" by mosh (the T1 verify record's manual check, row 7),
+UNAUDITED: `tests/feature_tree.rs`, `tests/pty.rs`, `tests/vault.rs` (plan T14 part A), `tests/topics.rs` (part C), `tests/e2e_vault.rs` (the vault on anvil)). One binary, working locally and over SSH, a thin layer over the
 same library API as the CLI and the app, with no code path of its own: it calls `scaas-sdk` and nothing below it. It is the fourth
 front-end of scaas-app's view-model contract (`app-common/viewmodel/`). SCaaS only: no native-chain app core and no Trust Wallet Core.
 It links the app cores `pqchat-core` and `pqvault-core` (owner 2026-11-24, spec §16 Q-T2), each as a crate behind its own feature, so
