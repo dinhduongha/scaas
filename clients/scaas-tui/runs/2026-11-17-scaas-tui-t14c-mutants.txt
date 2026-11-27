@@ -1,0 +1,10 @@
+# t14c mutants (name | outcome | commit | test | first failure line)
+draw a body raw | killed | f2220bab5 | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat --test topics body_is_inert | panicked at tests/topics.rs:807:5:
+drop the inert filter from a title | killed | f2220bab5 | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat --test topics body_is_inert | panicked at tests/topics.rs:807:5:
+show a ref as verified before resolve_ref | killed | f2220bab5 | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat --test topics ref_unverified_until_resolved | panicked at tests/topics.rs:895:5:
+submit a post on a paste's newline | killed | f2220bab5 | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat --test topics compose_is_a_field | panicked at tests/topics.rs:1552:5:
+skip the review of a vote | killed | f2220bab5 | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat --test topics writes_reviewed | panicked at tests/topics.rs:1443:9:
+keep a draft after lock | killed | f2220bab5 | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat --test topics topics_forgotten_at_lock | panicked at tests/topics.rs:1614:5:
+select a reply by index | killed | f2220bab5 | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat --test topics thread_depth | panicked at tests/topics.rs:1172:5:
+draw the vault list from its first line | killed | f2220bab5 | ../../scripts/capped cargo test --locked --offline -j2 --features pqvault --test vault vault_list_scrolls | panicked at tests/vault.rs:345:5:
+8 mutants, 8 killed, 0 survived, 0 not loaded, 0 other failure
