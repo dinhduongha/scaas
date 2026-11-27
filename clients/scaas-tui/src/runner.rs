@@ -327,6 +327,14 @@ impl Runner {
                 return;
             }
         }
+        // plan T14 part C's PTY test: the topics' reads answered without a chain
+        #[cfg(all(feature = "test-hooks", feature = "pqchat"))]
+        if crate::hooks::fault() == "topics" {
+            if let Some(m) = crate::hooks::topics(&c) {
+                self.reply(m);
+                return;
+            }
+        }
         #[cfg(feature = "test-hooks")]
         if matches!(
             c,

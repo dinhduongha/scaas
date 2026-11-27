@@ -205,6 +205,25 @@ mod hooks {
     /// view's entry; Enter opens it. The Runner answers its commands from [`vault`] (no chain in the PTY tests).
     #[cfg(feature = "pqvault")]
     pub fn vault_view(app: &mut crate::app::App) {
+        hook_rows(
+            app,
+            crate::vm::ops::Op::Vault(crate::vm::vault::VaultOp::View),
+        );
+    }
+
+    /// Plan T14 part C (`fault` `topics`): the same rows, and the operations list with the topics view's entry. The Runner
+    /// answers its reads from [`topics`].
+    #[cfg(feature = "pqchat")]
+    pub fn topics_view(app: &mut crate::app::App) {
+        hook_rows(
+            app,
+            crate::vm::ops::Op::Topics(crate::vm::topics::TopicOp::View),
+        );
+    }
+
+    /// The seed `hook` unlocked, its UA row and a payer row, and the UA row's operations list holding `op` alone.
+    #[cfg(any(feature = "pqvault", feature = "pqchat"))]
+    fn hook_rows(app: &mut crate::app::App, op: crate::vm::ops::Op) {
         use crate::app::Msg;
         let row = |id: &str, shape: &str, kind, network: Option<&str>, id_text: &str| {
             scaas_sdk::account::AccountInfo {
@@ -257,9 +276,82 @@ mod hooks {
             seed: "hook".into(),
             account: "hook-ua".into(),
             chain: "hook-evm".into(),
-            ops: vec![crate::vm::ops::Op::Vault(crate::vm::vault::VaultOp::View)],
+            ops: vec![op],
             sel: 0,
         });
+    }
+
+    /// The Runner's answers under `fault` `topics`: the instance, 40 topics (`t-name-00`...), each with one post whose body is
+    /// `SCAAS_TUI_TEST_TOPIC_BODY` (the PTY test's escapes and OSC), no score and no vote.
+    #[cfg(feature = "pqchat")]
+    pub fn topics(c: &crate::app::Cmd) -> Option<crate::app::Msg> {
+        use crate::app::{Cmd, Msg};
+        use crate::vm::topics::{Answer, Read, Score};
+        use pqchat_core::topics::{At, Entry, List, Page, Topic};
+        let Cmd::TopicRead { at, read } = c else {
+            return None;
+        };
+        let instance = "0x5ca00000000000000000000000000000000000c1";
+        let id = |tag: u8, n: u64| format!("0x{tag:02x}{:060x}{n:02x}", 0);
+        let n_of = |x: &str| u64::from_str_radix(x.get(64..).unwrap_or("0"), 16).unwrap_or(0);
+        let a = match read {
+            Read::Instance => Answer::Instance(At {
+                chain: at.chain.clone(),
+                instance: instance.into(),
+            }),
+            Read::Page { list, start } => Answer::Page(match list {
+                List::Topics => Page {
+                    ids: (*start..40.min(start + crate::vm::topics::PAGE))
+                        .map(|n| id(0x70, n))
+                        .collect(),
+                    total: 40,
+                },
+                List::Posts(t) => Page {
+                    ids: vec![id(0xe0, n_of(t))],
+                    total: 1,
+                },
+                _ => Page {
+                    ids: vec![],
+                    total: 0,
+                },
+            }),
+            Read::Topic(t) => Answer::Topic(Topic {
+                id: t.clone(),
+                admin: id(0xad, 1),
+                home_chain: id(0x01, 1),
+                home_chat_contract: instance.into(),
+                name: format!("t-name-{:02}", n_of(t)),
+                about: b"about".to_vec(),
+                open_replies: true,
+                seq: 0,
+            }),
+            Read::Entry(e) => Answer::Entry(Entry {
+                id: e.clone(),
+                topic_id: id(0x70, n_of(e)),
+                author: id(0xa0, 1),
+                parent_id: format!("0x{}", "0".repeat(64)),
+                depth: 0,
+                ref_state: None,
+                entry_ref: None,
+                media_type: "text/markdown".into(),
+                body: std::env::var("SCAAS_TUI_TEST_TOPIC_BODY")
+                    .unwrap_or_default()
+                    .into_bytes(),
+                version_count: 1,
+            }),
+            Read::Score { .. } => Answer::Score(Score {
+                up: 0,
+                down: 0,
+                vote: 0,
+                seq: 0,
+            }),
+            _ => return None,
+        };
+        Some(Msg::TopicRead {
+            at: at.clone(),
+            read: read.clone(),
+            r: Ok(a),
+        })
     }
 
     /// The Runner's answers under `fault` `vault`: the instance, one vault with a passphrase, and its one login whose password
@@ -788,6 +880,8 @@ fn hook_review(batch: &[crossterm::event::Event], app: &mut App) {
         "form" => app.dialog = hooks::form().map(vm::seeds::Dialog::Form),
         #[cfg(feature = "pqvault")]
         "vault" => hooks::vault_view(app),
+        #[cfg(feature = "pqchat")]
+        "topics" => hooks::topics_view(app),
         // a signed row whose send is never reported (no SDK operation behind it): quit waits for it
         "signed" => app.activity.add(
             "0xhook-op".into(),

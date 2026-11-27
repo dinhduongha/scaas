@@ -754,7 +754,7 @@ fn draw_view(t: &mut Topics, w: u16, h: u16) -> String {
     let mut r = (0..0, 0);
     term.draw(|f| r = scaas_tui::ui::topics::draw(f, f.area(), t, LOOK))
         .unwrap();
-    t.set_top(r.0.start, r.1 > r.0.len());
+    t.set_top(r.0.start);
     text(term.backend().buffer())
 }
 
@@ -1730,4 +1730,102 @@ fn topics_forgotten_at_lock() {
 #[test]
 fn nothing_without_a_key() {
     run(nothing_without_a_key_())
+}
+
+#[test]
+fn topics_goldens() {
+    run(topics_goldens_())
+}
+
+// ------------------------------------------------------------------ the goldens
+
+#[path = "support/golden.rs"]
+mod golden;
+
+const COLOUR: Look = Look {
+    colour: true,
+    ascii: false,
+};
+const MONO_ASCII: Look = Look {
+    colour: false,
+    ascii: true,
+};
+
+/// The frames `name` at each size in colour, then at 80 × 24 in monochrome ASCII.
+fn shots(d: &mut D, name: &str, sizes: &[(u16, u16)], out: &mut Vec<(String, String)>) {
+    let mut shot = |d: &mut D, look: Look, w: u16, h: u16, tag: &str| {
+        d.app.look = look;
+        let mut t = Terminal::new(TestBackend::new(w, h)).unwrap();
+        let mut drawn = None;
+        t.draw(|f| drawn = Some(d.app.render(f))).unwrap();
+        d.app.frame_done(drawn.unwrap(), d.now());
+        out.push((
+            format!("{name}-{w}x{h}{tag}"),
+            golden::frame(t.backend().buffer()),
+        ));
+    };
+    for (w, h) in sizes {
+        shot(d, COLOUR, *w, *h, "");
+    }
+    shot(d, MONO_ASCII, 80, 24, "-mono-ascii");
+    d.app.look = LOOK;
+}
+
+/// The topics view's goldens (CLI-TUI-07, spec §14): the topic list (80 × 24 and 120 × 40), a thread with a post's replies
+/// open, an entry's versions and score, the compose field and the review of a post (its first view: the record's fresh nonce
+/// and signature are further down); each also in monochrome ASCII.
+async fn topics_goldens_() {
+    let _one = ONE.lock().await;
+    let w = world().await;
+    let me = w.me.clone();
+    let mut d = D::new(w).await;
+    let [_, p1, ..] = thread(&mut d.st(), &me);
+    {
+        let mut st = d.st();
+        st.add_topic(&id(0x70, 2), &other(), "zig");
+        st.score.insert(p1.clone(), (5, 2));
+        st.votes.insert((p1.clone(), me.clone()), (1, 2));
+    }
+    let mut frames = vec![];
+    d.open_view().await;
+    shots(&mut d, "topics-list", &[(80, 24), (120, 40)], &mut frames);
+    d.key(KeyCode::Enter).await;
+    d.key(KeyCode::Char('t')).await;
+    shots(&mut d, "topics-thread", &[(80, 24)], &mut frames);
+    d.key(KeyCode::Enter).await;
+    shots(&mut d, "topics-entry", &[(80, 24)], &mut frames);
+    d.key(KeyCode::Esc).await;
+    d.op(TopicOp::Post).await;
+    d.typed("hello **md**").await;
+    shots(&mut d, "topics-compose", &[(80, 24)], &mut frames);
+    d.submit(&[("body", "hello **md**")]).await;
+    assert!(d.app.review().is_some(), "reviewed");
+    shots(&mut d, "topics-review-post", &[(80, 24)], &mut frames);
+    let errs: Vec<String> = frames
+        .iter()
+        .filter_map(|(n, f)| golden::check(n, f).err())
+        .collect();
+    assert!(errs.is_empty(), "{}", errs.join("\n"));
+}
+
+/// A page key down from the top moves the view (the selection, the first row, off the frame) and keeps the selection.
+#[test]
+fn page_down_moves_the_view() {
+    let tids: Vec<String> = (0..16).map(|n| id(0x70, n)).collect();
+    let mut t = listed(&tids);
+    assert!(
+        draw_view(&mut t, 80, 24).contains("> topic name 0 "),
+        "the control"
+    );
+    t.scroll(20);
+    let s = draw_view(&mut t, 80, 24);
+    assert!(
+        !s.contains("topic name 0 ") && s.contains("topic name 9 "),
+        "the view moved: {s}"
+    );
+    assert_eq!(
+        t.selected().as_deref(),
+        Some(tids[0].as_str()),
+        "the selection kept"
+    );
 }

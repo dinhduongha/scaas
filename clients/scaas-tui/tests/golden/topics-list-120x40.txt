@@ -1,0 +1,58 @@
+scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
+┌ Accounts ────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
+│Public topics (pqchat-core): public, untrusted text (UNAUDITED)                                                       │
+│instance: the newest PqChat instance the factory lists (class 3)                                                      │
+│  0x5ca00000000000000000000000000000000000c1 on local                                                                 │
+│                                                                                                                      │
+│Topics: every topic of the instance                                                                                   │
+│  topics 1-2 of 2                                                                                                     │
+│> topic rust                                                                                                          │
+│    owner 0xf0a55b694ab3f58dd5ac8f8508dd1d7699c67fbefd731a22df21326126a8c3c7                                          │
+│    id    0x7000000000000000000000000000000000000000000000000000000000000001                                          │
+│    replies open to any registered UA, update 0                                                                       │
+│  topic zig                                                                                                           │
+│    owner 0xee00000000000000000000000000000000000000000000000000000000000001                                          │
+│    id    0x7000000000000000000000000000000000000000000000000000000000000002                                          │
+│    replies open to any registered UA, update 0                                                                       │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+[keys]  ↑ up  ↓ down  PgUp page up  PgDn page down  Enter open  o operations  Esc back  ^P palette  Tab/→ next screen
+S-Tab/← previous screen  ? help  L lock all  q quit
+-- styles
+ 0   0..10  Reset Reset BOLD
+ 0  17..27  Cyan Reset BOLD
+ 2   1..64  Reset Reset BOLD
+ 6   1..36  Reset Reset BOLD
+38   8..9   Cyan Reset NONE
+38  14..15  Cyan Reset NONE
+38  22..26  Cyan Reset NONE
+38  36..40  Cyan Reset NONE
+38  52..57  Cyan Reset NONE
+38  64..65  Cyan Reset NONE
+38  78..81  Cyan Reset NONE
+38  88..90  Cyan Reset NONE
+38 100..105 Cyan Reset NONE
+39   0..7   Cyan Reset NONE
+39  25..26  Cyan Reset NONE
+39  33..34  Cyan Reset NONE
+39  45..46  Cyan Reset NONE

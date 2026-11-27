@@ -134,7 +134,8 @@
 #   scaas-tui:             in clients/scaas-tui (scaas-tui plan T1): cargo test --locked; cargo test --locked --no-default-features;
 #                          cargo test --locked --features pqvault,dev-profiles; cargo test --locked --features test-hooks --test pty;
 #                          cargo test --locked --features pqvault,test-hooks --test pty secret_scan_vault
-#                          (the real binary on a pseudo-terminal); cargo test --locked --features pqchat (plan T14 part C); cargo
+#                          (the real binary on a pseudo-terminal); cargo test --locked --features pqchat (plan T14 part C);
+#                          cargo test --locked --features pqchat,test-hooks --test pty topics_pty; cargo
 #                          test --locked --features admin (plan T10); cargo clippy --locked --all-targets -- -D warnings, default,
 #                          --no-default-features, --features admin and --features pqvault,pqchat,dev-profiles,test-hooks
 #   pqvault-core:          in clients/pqvault-core (PqVault plan V10): cargo test --locked; cargo test --locked --features vectors --test vectors;
@@ -1576,6 +1577,8 @@ jobs:
         run: cargo test --locked --features pqvault,test-hooks --test pty secret_scan_vault
       - name: cargo test (pqchat, the public topics, plan T14 part C)
         run: cargo test --locked --features pqchat
+      - name: cargo test (the topics' PTY test, plan T14 part C)
+        run: cargo test --locked --features pqchat,test-hooks --test pty topics_pty
       - name: cargo test (admin)
         run: cargo test --locked --features admin
       - name: cargo clippy

@@ -1,0 +1,36 @@
+scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
+┌ Review ──────────────────────────────────────────────────────────────────────┐
+│Every line below is what you sign; read each one.                             │
+│                                                                              │
+│derived  from                                                                 │
+│    0x00000000000000000000000000000000000000a1                                │
+│signed   to                                                                   │
+│    0x5ca00000000000000000000000000000000000c1                                │
+│signed   value                                                                │
+│    0 wei                                                                     │
+│    as signed: 0                                                              │
+│derived  delegated                                                            │
+│    no                                                                        │
+│derived  contract                                                             │
+│    0x5ca00000000000000000000000000000000000c1                                │
+│derived  entry                                                                │
+│    IPqChat.postEntry                                                         │
+│derived  args.e.author                                                        │
+│    0xf0a55b694ab3f58dd5ac8f8508dd1d7699c67fbefd731a22df21326126a8c3c7        │
+│derived  args.e.body                                                          │
+│    0x68656c6c6f202a2a6d642a2a                                                │
+└──────────────────────────────────────────────────────────────────────────────┘
+[confirm]  ↑/k up  ↓/j down  PgUp page up  PgDn/Space page down  p path
+^Y confirm  Esc back  ? help
+-- styles
+ 0   0..10  Reset Reset BOLD
+ 0  17..27  Cyan Reset BOLD
+ 2   1..50  Reset Reset BOLD
+22  11..14  Cyan Reset NONE
+22  19..22  Cyan Reset NONE
+22  29..33  Cyan Reset NONE
+22  43..53  Cyan Reset NONE
+22  65..66  Cyan Reset NONE
+23   0..2   Cyan Reset NONE
+23  12..15  Cyan Reset NONE
+23  22..23  Cyan Reset NONE

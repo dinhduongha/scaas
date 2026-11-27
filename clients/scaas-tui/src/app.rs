@@ -2608,12 +2608,9 @@ impl App {
                 #[cfg(feature = "dex")]
                 View::Dex(x) => x.top = d.lines.start,
                 #[cfg(feature = "pqvault")]
-                View::Vault(v) => {
-                    v.top = d.lines.start;
-                    v.tall = d.len > d.lines.len();
-                }
+                View::Vault(v) => v.top = d.lines.start,
                 #[cfg(feature = "pqchat")]
-                View::Topics(t) => t.set_top(d.lines.start, d.len > d.lines.len()),
+                View::Topics(t) => t.set_top(d.lines.start),
             }
         }
         if !d.too_small && d.screen == Screen::Activity && self.dialog.is_none() {

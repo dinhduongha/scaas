@@ -340,8 +340,6 @@ pub struct Topics {
     /// `resolve_ref`'s answers by entry id
     pub refs: BTreeMap<String, RefState>,
     pub note: Option<&'static str>,
-    /// the last frame drew less than the whole document: the page keys are offered
-    pub tall: bool,
 }
 
 impl std::fmt::Debug for Topics {
@@ -382,7 +380,6 @@ impl Topics {
             scores: BTreeMap::new(),
             refs: BTreeMap::new(),
             note: None,
-            tall: false,
         }
     }
 
@@ -462,10 +459,9 @@ impl Topics {
         st.sel = nodes.get(to).map(|n| n.id.clone());
     }
 
-    /// What the last frame drew of the level shown: its first line, and whether the document was longer.
-    pub fn set_top(&mut self, top: usize, tall: bool) {
+    /// What the last frame drew of the level shown: its first line.
+    pub fn set_top(&mut self, top: usize) {
         self.step_mut().top = top;
-        self.tall = tall;
     }
 
     /// A page key: the view moves, the selection stays.
@@ -814,9 +810,7 @@ impl Topics {
         if nodes.len() >= 2 {
             v.extend([Action::Up, Action::Down]);
         }
-        if self.tall || self.step().top > 0 {
-            v.extend([Action::PageUp, Action::PageDown]);
-        }
+        v.extend([Action::PageUp, Action::PageDown]);
         let (next, prev) = match &self.step().level {
             Level::List(p) => (p.has_next(), p.has_prev()),
             Level::Topic { posts, .. } => (posts.has_next(), posts.has_prev()),

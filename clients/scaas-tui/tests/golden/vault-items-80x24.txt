@@ -18,8 +18,8 @@ scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
 │                                                                              │
 │                                                                              │
 │                                                                              │
-│                                                                              │
 └──────────────────────────────────────────────────────────────────────────────┘
-[keys]  Enter open  o operations  Esc back  ^P palette  Tab/→ next screen
-S-Tab/← previous screen  ? help  L lock all  q quit
+[keys]  PgUp page up  PgDn page down  Enter open  o operations  Esc back
+^P palette  Tab/→ next screen  S-Tab/← previous screen  ? help  L lock all
+q quit
 -- styles

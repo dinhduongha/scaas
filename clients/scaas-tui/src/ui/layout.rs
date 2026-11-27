@@ -196,7 +196,7 @@ pub fn palette(
 }
 
 /// The document lines `top..end` a view of `h` lines shows of a document of `len` lines, starting near `top` and moved so the
-/// lines `keep` (the selection) are on it.
+/// lines `keep` (the selection) are on it; an empty `keep` (no selection, or a page key moved the view) moves nothing.
 pub fn scroll(
     len: usize,
     h: usize,
@@ -204,7 +204,8 @@ pub fn scroll(
     keep: std::ops::Range<usize>,
 ) -> std::ops::Range<usize> {
     let mut top = top.min(len.saturating_sub(h));
-    if keep.start < top {
+    if keep.is_empty() {
+    } else if keep.start < top {
         top = keep.start;
     } else if keep.end > top + h {
         top = keep.end - h;

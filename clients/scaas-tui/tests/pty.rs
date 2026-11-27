@@ -891,3 +891,74 @@ fn secret_scan_vault() {
         assert!(!contains(&logged, c.as_bytes()), "{c} in the log");
     }
 }
+
+// ---- plan T14 part C: the public topics on the real binary (CLI-TUI-05, CLI-TUI-31; spec §14) ----
+// No chain: the hook (`fault` `topics`, key `!`) opens the operations list of a fixed UA row; the Runner answers the topics'
+// reads with 40 topics, each with one post whose body is `SCAAS_TUI_TEST_TOPIC_BODY`.
+
+/// An OSC 52 (a clipboard write), an erase-display, U+202E and a link, in a Markdown body.
+#[cfg(feature = "pqchat")]
+const TOPIC_BODY: &str =
+    "osc-body \u{1b}]52;c;Zm9v\u{7} \u{1b}[2J a\u{202e}b [x](https://x.example)";
+
+/// The topics view opened, a page scrolled (the view moves, a later topic drawn and the first gone), a topic opened whose
+/// post's body carries an OSC: the body drawn escaped, and no OSC, DCS, APC or PM in the raw bytes (the positive control:
+/// the body itself holds an OSC).
+#[cfg(feature = "pqchat")]
+#[test]
+fn topics_pty() {
+    let _h = heavy();
+    let osc = |b: &[u8]| {
+        struct S(usize);
+        impl vte::Perform for S {
+            fn osc_dispatch(&mut self, _: &[&[u8]], _: bool) {
+                self.0 += 1;
+            }
+        }
+        let mut s = S(0);
+        vte::Parser::new().advance(&mut s, b);
+        s.0
+    };
+    assert_eq!(
+        osc(TOPIC_BODY.as_bytes()),
+        1,
+        "the control: the body holds an OSC"
+    );
+    let mut p = Pty::spawn(
+        &[],
+        &[
+            ("SCAAS_TUI_TEST_FAULT", "topics"),
+            ("SCAAS_TUI_TEST_TOPIC_BODY", TOPIC_BODY),
+        ],
+        dirs(),
+    );
+    p.wait_for("q quit");
+    p.write(b"!");
+    p.wait_for("Public topics (pqchat-core, UNAUDITED)");
+    p.write(b"\r");
+    p.wait_for("topics 1-16 of 40");
+    p.wait_for("t-name-00");
+    assert!(!screen(&p.bytes()).contents().contains("t-name-05"));
+    // PgDn
+    p.write(b"\x1b[6~");
+    let ok = p.wait_until(pty::DEADLINE, |b| {
+        let s = screen(b).contents();
+        s.contains("t-name-05") && !s.contains("t-name-00")
+    });
+    assert!(ok, "the page: {}", screen(&p.bytes()).contents());
+    // Enter opens the selected topic (the first: a page key moves the view alone)
+    p.write(b"\r");
+    p.wait_for("osc-body");
+    let s = screen(&p.bytes()).contents();
+    assert!(s.contains("name   t-name-00"), "{s}");
+    assert!(
+        s.contains("\\u{001B}]52") && s.contains("\\u{202E}"),
+        "drawn escaped: {s}"
+    );
+    assert!(!s.contains("://"), "no link: {s}");
+    p.write(b"q");
+    assert!(p.wait_exit().success());
+    let b = p.bytes();
+    assert!(!contains(&b, b"\x1b]52"), "the OSC reached the terminal");
+    assert_eq!(foreign_sequences(&b), Vec::<String>::new());
+}

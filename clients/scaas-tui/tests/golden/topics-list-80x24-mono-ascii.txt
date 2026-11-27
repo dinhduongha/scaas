@@ -1,0 +1,25 @@
+scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
++ Accounts --------------------------------------------------------------------+
+|Public topics (pqchat-core): public, untrusted text (UNAUDITED)               |
+|instance: the newest PqChat instance the factory lists (class 3)              |
+|  0x5ca00000000000000000000000000000000000c1 on local                         |
+|                                                                              |
+|Topics: every topic of the instance                                           |
+|  topics 1-2 of 2                                                             |
+|> topic rust                                                                  |
+|    owner 0xf0a55b694ab3f58dd5ac8f8508dd1d7699c67fbefd731a22df21326126a8c3c7  |
+|    id    0x7000000000000000000000000000000000000000000000000000000000000001  |
+|    replies open to any registered UA, update 0                               |
+|  topic zig                                                                   |
+|    owner 0xee00000000000000000000000000000000000000000000000000000000000001  |
+|    id    0x7000000000000000000000000000000000000000000000000000000000000002  |
+|    replies open to any registered UA, update 0                               |
+|                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
++------------------------------------------------------------------------------+
+[keys]  Up up  Down down  PgUp page up  PgDn page down  Enter open  o operations
+Esc back  ^P palette  Tab/Right next screen  S-Tab/Left previous screen  ? help
+L lock all  q quit
+-- styles

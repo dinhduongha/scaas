@@ -420,8 +420,6 @@ pub struct Vault {
     /// the first line the last frame drew, and whether the view follows the selection (a page key moves the view alone)
     pub top: usize,
     pub follow: bool,
-    /// the last frame drew less than the whole document: the page keys are offered
-    pub tall: bool,
 }
 
 impl Vault {
@@ -439,7 +437,6 @@ impl Vault {
             unlocked: std::collections::BTreeSet::new(),
             top: 0,
             follow: true,
-            tall: false,
         }
     }
 
@@ -548,8 +545,8 @@ impl Vault {
         v.into_iter().map(Op::Vault).collect()
     }
 
-    /// The view's keys: moves where there are two rows or more, Enter (unlock, open, read again), the reveal of a secret field,
-    /// the operations, Esc.
+    /// The view's keys: moves where there are two rows or more, the page keys, Enter (unlock, open, read again), the reveal
+    /// of a secret field, the operations, Esc.
     pub fn actions(&self) -> Vec<Action> {
         let mut v = vec![];
         let n = match (&self.open, self.item()) {
@@ -560,9 +557,7 @@ impl Vault {
         if n >= 2 {
             v.extend([Action::Up, Action::Down]);
         }
-        if self.tall || self.top > 0 {
-            v.extend([Action::PageUp, Action::PageDown]);
-        }
+        v.extend([Action::PageUp, Action::PageDown]);
         match (self.item(), &self.open) {
             (Some(it), _) => {
                 let sel = self.open.as_ref().map_or(0, |o| o.field);
