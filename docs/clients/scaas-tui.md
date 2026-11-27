@@ -28,7 +28,7 @@ one program. Rules marked owner below carry the owner's words only; every means 
 ## 1. Scope
 
 <a id="CLI-TUI-01"></a>**CLI-TUI-01** — **The TUI is a thin front-end over `scaas-sdk`, for SCaaS only** (owner 2026-11-09, 2026-11-17;
-BUILT except the chat screens (plan T14 part B), the vault's open item (an item's values cross `pqvault-core`'s API as plain JSON, decisions §42 T14a (n): a finding for the closing review) and "over SSH" by mosh (the T1 verify record's manual check, row 7),
+BUILT except the chat screens (plan T14 part B) and "over SSH" by mosh (the T1 verify record's manual check, row 7),
 UNAUDITED: `tests/feature_tree.rs`, `tests/pty.rs`, `tests/vault.rs` (plan T14 part A), `tests/topics.rs` (part C), `tests/e2e_vault.rs` (the vault on anvil)). One binary, working locally and over SSH, a thin layer over the
 same library API as the CLI and the app, with no code path of its own: it calls `scaas-sdk` and nothing below it. It is the fourth
 front-end of scaas-app's view-model contract (`app-common/viewmodel/`). SCaaS only: no native-chain app core and no Trust Wallet Core.
@@ -273,11 +273,15 @@ and the TUI keeps them local (`clients/scaas-tui/src/vm/`) until the contract ta
   account row. Model `Vault`: account, seed, key, chain, the instance (`At`: chain, chain id, contract, from the catalogue or
   `tui.toml`), the rows (`Row`: vault id, chain, creator, admins, members with their key ids, pending, verified, passphrase, admin),
   the selection by vault id, the unlocked vault's items (`Open`: items, selection by item id, the item shown, its selected field),
-  a note, the scroll. `Item`: item id, version, type (none: unsupported, never acted on), title, fields (a secret one `Zeroizing`,
-  drawn as the placeholder until its reveal; `Debug` silent), unreadable, the reveal and its 30 s. Actions: `pqvault instance`,
+  a note, the scroll. `Item`: item id, version, type (none: unsupported, never acted on), title, fields of `pqvault-core`'s kinds (no table of
+  the TUI's: a `Secret` one the crate's `Arc<SecretBytes>`, drawn as the placeholder until its reveal; a `Plain` one as inert
+  text; each custom field as it declares itself; an `Opaque` one marked, never decoded; `Debug` silent), unreadable, the reveal
+  and its 30 s. Actions: `pqvault instance`,
   `pqvault list`, unlock (the passphrase in a secret field), accept and decline (pending: nothing else), a new login or note, edit
-  (the merge on a conflict), delete (a tombstone: "the bytes stay"), share, remove (the exposure, a passphrase change next), leave
-  (not for the only member), change passphrase; each write the ordinary review. Flow: reading, listed, unlocked, an item, a revealed
+  (a newer version on chain: the merge, reviewed again after the confirm), delete (a tombstone: "the bytes stay"), share, remove (the exposure, a passphrase change next), leave
+  (not for the only member), change passphrase; each write the review of `pqvault-core`'s unsigned record and its quote
+  (CLI-SDK-36), signed on the confirm, sent on it only within that quote, else after a second review of the fresh one
+  (CLI-PQV-18). Flow: reading, listed, unlocked, an item, a revealed
   field; locked with the seed, at the idle deadline, hang-up and suspend.
 - **Public topics** (`vm/topics.rs`, `View::Topics`; feature `pqchat`, plan T14 part C; CLI-TUI-31). A view of a UA account row.
   Model `Topics`: account, seed, key, UA, chain, the instance (`At`: chain, the newest PqChat instance the factory lists), the first
@@ -285,6 +289,7 @@ and the TUI keeps them local (`clients/scaas-tui/src/vm/`) until the contract ta
   owner's, an author's entries, a topic's writers), `Level::Topic` (its posts and the replies opened under them, by parent),
   `Level::Entry` (its versions by page); `Paged`: the crate's list, its cursor (`start`), the page read; what was read by id
   (topics, entries, versions, scores with the user's vote, `ref` standings). Roles: an entry's author, depth, version count, its
+  posted time and its latest edit's (UTC, ISO 8601, never localised) with an `edited` mark, each version's time (an edit marked), its
   `ref` standing (`unverified` until `resolve_ref` answers, the fault by name), its score (up and down, never combined), a body as
   inert text. Actions: `pqchat topic-page` next and previous, replies opened or closed, an entry opened, create and update a topic,
   set a writer, post, reply, edit, vote up, down, withdraw (each the ordinary review). Flow: reading the instance, a list, a topic,
