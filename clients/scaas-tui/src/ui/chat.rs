@@ -1,0 +1,230 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The chat screens (plan T14 part B1, spec §5.10, CLI-TUI-31; feature `pqchat`): the Matrix client's state, the list (pending
+//! PqChat sessions first, apart; then the Matrix invites and rooms), a Matrix room's timeline (time, author, text), and the
+//! device verification (SAS: the emoji or the step, compare, then match / mismatch / cancel). Every name, id and body is
+//! untrusted text drawn inert (CLI-TUI-05): Markdown and HTML are shown as their text, never rendered; escapes, bidi
+//! controls and links are drawn escaped. No secret is ever drawn here: the password and the recovery key live in secret
+//! fields only. UNAUDITED.
+
+use super::layout::{scroll, wrapped};
+use super::messages::said;
+use super::topics::utc;
+use super::Look;
+use crate::ui::text::inert_value;
+use crate::vm::chat::{Chat, Client, Room, Row, Sas, HEAD, NOT_SIGNED_IN};
+use ratatui::layout::Rect;
+use ratatui::style::{Modifier, Style};
+use ratatui::text::{Line, Span};
+use ratatui::widgets::Paragraph;
+use ratatui::Frame;
+use scaas_matrix::{ItemKind, Step, TimelineItem, Trust};
+use std::ops::Range;
+
+type Doc = Vec<Line<'static>>;
+
+/// The lines of one message drawn at most.
+pub const LINES_MAX: usize = 40;
+
+fn put(doc: &mut Doc, lead: String, text: &str, look: Look, w: usize) {
+    let n = lead.chars().count();
+    doc.extend(wrapped(
+        vec![Span::raw(lead)],
+        n,
+        inert_value(text).text(look.ascii),
+        w.saturating_sub(n),
+    ));
+}
+
+fn step_word(s: Step) -> &'static str {
+    match s {
+        Step::Requested => "requested: accept it to go on",
+        Step::Ready => "ready: start the emoji comparison",
+        Step::SasStarted => "started: waiting for both sides",
+        Step::SasEmoji => "compare the emoji below with the other device",
+        Step::Confirmed => "you confirmed: waiting for the other device",
+        Step::Verified => "verified",
+        Step::Mismatch => "cancelled: the emoji did not match",
+        Step::Cancelled => "cancelled",
+        Step::TimedOut => "timed out",
+    }
+}
+
+fn trust_word(t: Trust) -> &'static str {
+    match t {
+        Trust::Verified => "",
+        Trust::Unverified => " (unverified device)",
+        Trust::Changed => " (WARNING: the sender's identity changed)",
+        Trust::Unencrypted => " (WARNING: sent in the clear in an encrypted room)",
+        Trust::Unknown => "",
+    }
+}
+
+fn sas(doc: &mut Doc, s: &Sas, look: Look, w: usize, bold: Style) {
+    doc.push(Line::styled("Device verification (SAS)", bold));
+    put(doc, "  from ".into(), &s.flow.user, look, w);
+    put(doc, "  device ".into(), &s.device, look, w);
+    doc.push(Line::from(format!("  {}", step_word(s.step))));
+    if let Some(e) = &s.emoji {
+        for (i, (sym, name)) in e.iter().enumerate() {
+            // the crate's emoji table: a symbol and its name; the ASCII look draws the name only
+            let shown = if look.ascii {
+                name.clone()
+            } else {
+                format!("{sym}  {name}")
+            };
+            put(doc, format!("  {}. ", i + 1), &shown, look, w);
+        }
+        doc.push(Line::from("  o: they match / they do not match / cancel"));
+    } else {
+        doc.push(Line::from("  o: the verification's actions"));
+    }
+}
+
+fn item(doc: &mut Doc, i: &TimelineItem, look: Look, w: usize) {
+    let head = format!(
+        "{} {}{}",
+        utc(i.ts / 1000),
+        if i.encrypted { "encrypted" } else { "plain" },
+        trust_word(i.verification)
+    );
+    doc.push(Line::from(head));
+    put(doc, "  from ".into(), &i.sender, look, w);
+    match &i.kind {
+        ItemKind::Text(b) | ItemKind::Notice(b) => {
+            let lines: Vec<&str> = b.split('\n').collect();
+            for l in lines.iter().take(LINES_MAX) {
+                put(doc, "    ".into(), l, look, w);
+            }
+            if lines.len() > LINES_MAX {
+                doc.push(Line::from(format!(
+                    "    ({} more lines)",
+                    lines.len() - LINES_MAX
+                )));
+            }
+        }
+        ItemKind::Undecryptable => doc.push(Line::from("    (cannot be decrypted on this device)")),
+        ItemKind::PqChatNeedsScaasBuild => doc.push(Line::from(
+            "    (a PqChat event in a Matrix room: not shown)",
+        )),
+        ItemKind::Other => doc.push(Line::from("    (an event of another kind)")),
+    }
+}
+
+fn room(doc: &mut Doc, r: &Room, look: Look, w: usize, bold: Style) {
+    doc.push(Line::styled("Matrix room", bold));
+    put(doc, "  ".into(), &r.name, look, w);
+    if let Some(n) = r.note {
+        put(doc, "  ".into(), &said(n), look, w);
+    }
+    doc.push(Line::from(if r.before.is_some() {
+        "  Enter: older messages   o: write a message"
+    } else {
+        "  o: write a message"
+    }));
+    if r.items.is_empty() {
+        doc.push(Line::from("  no messages read yet"));
+    }
+    for i in &r.items {
+        item(doc, i, look, w);
+    }
+}
+
+/// The view; the lines drawn and the document's length.
+pub fn draw(f: &mut Frame, area: Rect, c: &Chat, look: Look) -> (Range<usize>, usize) {
+    let w = usize::from(area.width).saturating_sub(2);
+    let bold = look.style(Style::new().add_modifier(Modifier::BOLD));
+    let mut doc: Doc = vec![Line::styled(HEAD, bold)];
+    let mut keep = 0..0;
+    if let Some(n) = c.note {
+        put(&mut doc, "  ".into(), &said(n), look, w);
+    }
+    match &c.client {
+        Client::Opening => doc.push(Line::from("  Matrix: opening the stored session...")),
+        Client::SignedOut(code) => {
+            doc.push(Line::from(format!("  {NOT_SIGNED_IN}")));
+            if let Some(code) = code {
+                put(&mut doc, "  ".into(), &said(code), look, w);
+            }
+        }
+        Client::Open { user, bound } => {
+            put(&mut doc, "  Matrix: signed in as ".into(), user, look, w);
+            doc.push(Line::from(format!(
+                "  PqChat rooms bound to sessions: {bound} (never listed as Matrix rooms)"
+            )));
+        }
+    }
+    doc.push(Line::from(""));
+    if let Some(s) = &c.sas {
+        sas(&mut doc, s, look, w, bold);
+        doc.push(Line::from(""));
+    }
+    if let Some(r) = &c.room {
+        room(&mut doc, r, look, w, bold);
+    } else if matches!(c.client, Client::Open { .. }) {
+        match &c.rows {
+            None => doc.push(Line::from("  reading the rooms...")),
+            Some(Err(code)) => put(&mut doc, "  rooms not read: ".into(), &said(code), look, w),
+            Some(Ok(rows)) => {
+                let (mut pq, mut inv, mut joined) = (false, false, false);
+                // pending PqChat sessions are previewed before any Matrix invite
+                if !rows.iter().any(|r| matches!(r, Row::PqChat(_))) {
+                    doc.push(Line::from("  no pending PqChat session"));
+                }
+                for (i, r) in rows.iter().enumerate() {
+                    let mark = if i == c.sel { "> " } else { "  " };
+                    let start = doc.len();
+                    match r {
+                        Row::PqChat(p) => {
+                            if !std::mem::replace(&mut pq, true) {
+                                doc.push(Line::styled(
+                                    "PqChat sessions pending (accept or decline)",
+                                    bold,
+                                ));
+                            }
+                            put(&mut doc, format!("{mark}session "), &p.session, look, w);
+                            put(&mut doc, "    from ".into(), &p.from, look, w);
+                        }
+                        Row::Matrix(m) if m.invited => {
+                            if !std::mem::replace(&mut inv, true) {
+                                doc.push(Line::styled("Matrix invites", bold));
+                            }
+                            put(&mut doc, format!("{mark}"), &m.name, look, w);
+                            doc.push(Line::from("    invited"));
+                        }
+                        Row::Matrix(m) => {
+                            if !std::mem::replace(&mut joined, true) {
+                                doc.push(Line::styled("Matrix rooms", bold));
+                            }
+                            put(&mut doc, format!("{mark}"), &m.name, look, w);
+                            doc.push(Line::from(format!(
+                                "    {}{}, {} unread",
+                                if m.encrypted {
+                                    "encrypted"
+                                } else {
+                                    "not encrypted"
+                                },
+                                if m.direct { ", direct" } else { "" },
+                                m.unread
+                            )));
+                        }
+                    }
+                    if i == c.sel {
+                        keep = start..doc.len();
+                    }
+                }
+                if !inv && !joined {
+                    doc.push(Line::from("  no Matrix room"));
+                }
+            }
+        }
+    }
+    let len = doc.len();
+    let shown = scroll(len, usize::from(area.height), c.top, keep);
+    let lines: Vec<Line> = doc
+        .into_iter()
+        .skip(shown.start)
+        .take(shown.len())
+        .collect();
+    f.render_widget(Paragraph::new(lines), area);
+    (shown, len)
+}

@@ -1,0 +1,297 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The chat view's models (plan T14 part B1, spec §5.10, CLI-TUI-31; owner rulings 2026-11-27 G1-G7; feature `pqchat`): a UA
+//! row's chat over the one Matrix client of `scaas-matrix` (its login, its rooms, a room's timeline, the device's SAS
+//! verification, the recovery key) and, beside it and never mixed with it, the row's PqChat sessions (plan B2 fills them).
+//! Two row kinds (G1): a Matrix room is never offered a PqChat action and a PqChat session never a Matrix one. Pending PqChat
+//! sessions are previewed before the Matrix invites are listed. Matrix bodies, names and ids are untrusted text, drawn inert
+//! by `crate::ui::chat` (CLI-TUI-05). No Matrix logic, no cryptography: every call is `scaas-matrix`'s, run by the Runner.
+//! UNAUDITED.
+
+use crate::input::Action;
+use scaas_matrix::{Flow, RoomRow, Step, TimelineItem};
+use scaas_sdk::op::KeyRef;
+
+type R<T> = Result<T, &'static str>;
+
+/// Drawn first on every chat screen.
+pub const HEAD: &str =
+    "Chat: Matrix rooms (classical encryption) and PqChat sessions, apart (UNAUDITED)";
+/// The events a room's page asks for.
+pub const PAGE: u32 = 30;
+/// A room's timeline items kept at most (every page read together).
+pub const ITEMS_MAX: usize = 1024;
+/// The compose field's capacity (a Matrix text is at most 60,000 bytes; the field is bounded below that).
+pub const TEXT: usize = 4096;
+/// The device name a login gives the homeserver (visible to it and to every user listing the account's devices).
+pub const DEVICE: &str = "scaas-tui";
+/// The login form's fields: the password is a secret field (CLI-TUI-16).
+pub const HOMESERVER: &str = "homeserver";
+pub const USER: &str = "user";
+pub const PASSWORD: &str = "password";
+/// The recovery form's one field: a secret field, never drawn (CLI-TUI-16).
+pub const RECOVERY_KEY: &str = "recovery key";
+/// The compose form's field.
+pub const MESSAGE: &str = "message";
+/// Notes.
+pub const SENT: &str = "sent (the room's encryption: classical)";
+pub const RECOVERED: &str = "the recovery key opened this device's secret storage";
+pub const NOT_SIGNED_IN: &str = "not signed in to Matrix: o, then Sign in";
+
+/// A pending PqChat session previewed before the Matrix invites (plan B2 fills it from `pqchat-core`; B1 holds the slot).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pending {
+    pub session: String,
+    pub from: String,
+}
+
+/// A row of the chat list: a PqChat session or a Matrix room, never both (G1).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Row {
+    PqChat(Pending),
+    Matrix(RoomRow),
+}
+
+/// What the chat view's operations list offers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ChatOp {
+    /// the entry on a UA row's operations list
+    View,
+    /// sign in to Matrix (homeserver, user, password)
+    Login,
+    /// the recovery key typed: this device's secret storage opened (cross-signing, key backup)
+    Recover,
+    // Matrix room actions
+    Compose,
+    AcceptInvite,
+    // the device verification's actions (SAS)
+    SasAccept,
+    SasStart,
+    SasMatch,
+    SasMismatch,
+    SasCancel,
+    // PqChat session actions (plan B2)
+    SessionPreview,
+    SessionAccept,
+    SessionDecline,
+}
+
+impl ChatOp {
+    pub fn title(self) -> &'static str {
+        match self {
+            ChatOp::View => "Chat: Matrix rooms and PqChat sessions (UNAUDITED)",
+            ChatOp::Login => "Sign in to Matrix",
+            ChatOp::Recover => "Enter the Matrix recovery key",
+            ChatOp::Compose => "Write a message to this Matrix room",
+            ChatOp::AcceptInvite => "Accept this Matrix invite",
+            ChatOp::SasAccept => "Verification: accept the request",
+            ChatOp::SasStart => "Verification: compare emoji",
+            ChatOp::SasMatch => "Verification: the emoji match",
+            ChatOp::SasMismatch => "Verification: the emoji do not match",
+            ChatOp::SasCancel => "Verification: cancel",
+            ChatOp::SessionPreview => "PqChat: preview this pending session",
+            ChatOp::SessionAccept => "PqChat: accept this session",
+            ChatOp::SessionDecline => "PqChat: decline this session",
+        }
+    }
+
+    /// A PqChat session's action (never offered on a Matrix room).
+    pub fn pqchat(self) -> bool {
+        matches!(
+            self,
+            ChatOp::SessionPreview | ChatOp::SessionAccept | ChatOp::SessionDecline
+        )
+    }
+
+    /// A Matrix room's action (never offered on a PqChat session).
+    pub fn matrix_room(self) -> bool {
+        matches!(self, ChatOp::Compose | ChatOp::AcceptInvite)
+    }
+
+    /// The form's fields: (name, secret).
+    pub fn fields(self) -> Vec<(&'static str, bool)> {
+        match self {
+            ChatOp::Login => vec![(HOMESERVER, false), (USER, false), (PASSWORD, true)],
+            ChatOp::Recover => vec![(RECOVERY_KEY, true)],
+            ChatOp::Compose => vec![(MESSAGE, false)],
+            _ => vec![],
+        }
+    }
+}
+
+/// The actions a row offers by its kind (G1: the kinds never mix).
+pub fn offers(row: &Row) -> Vec<ChatOp> {
+    match row {
+        Row::Matrix(r) if r.invited => vec![ChatOp::AcceptInvite],
+        Row::Matrix(_) => vec![ChatOp::Compose],
+        Row::PqChat(_) => vec![
+            ChatOp::SessionPreview,
+            ChatOp::SessionAccept,
+            ChatOp::SessionDecline,
+        ],
+    }
+}
+
+/// The Matrix client's state as the view knows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Client {
+    /// the profile's stored session asked for
+    Opening,
+    /// no stored session (or it failed by this code): the login is offered
+    SignedOut(Option<&'static str>),
+    /// open: the Matrix user, the PqChat rooms `pqchat-core` was told of
+    Open { user: String, bound: usize },
+}
+
+/// A room's timeline as read: its items (newest last), the token of the page before.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Room {
+    pub room: String,
+    pub name: String,
+    pub items: Vec<TimelineItem>,
+    pub before: Option<String>,
+    pub note: Option<&'static str>,
+}
+
+/// A device verification (SAS) in progress: the flow, the other device, its step, the emoji once both sides hold them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Sas {
+    pub flow: Flow,
+    pub device: String,
+    pub step: Step,
+    pub emoji: Option<Vec<(String, String)>>,
+}
+
+impl Sas {
+    /// The actions its step offers.
+    pub fn ops(&self) -> Vec<ChatOp> {
+        match self.step {
+            Step::Requested => vec![ChatOp::SasAccept, ChatOp::SasCancel],
+            Step::Ready => vec![ChatOp::SasStart, ChatOp::SasCancel],
+            Step::SasStarted => vec![ChatOp::SasAccept, ChatOp::SasCancel],
+            Step::SasEmoji => vec![ChatOp::SasMatch, ChatOp::SasMismatch, ChatOp::SasCancel],
+            Step::Confirmed => vec![ChatOp::SasCancel],
+            _ => vec![],
+        }
+    }
+}
+
+/// The chat view of a UA row.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Chat {
+    pub account: String,
+    pub seed: String,
+    pub key: KeyRef,
+    /// the row's UA (its id text)
+    pub ua: String,
+    pub client: Client,
+    /// pending PqChat sessions (B2) and Matrix rooms, as last read
+    pub rows: Option<R<Vec<Row>>>,
+    pub sel: usize,
+    pub room: Option<Room>,
+    pub sas: Option<Sas>,
+    pub note: Option<&'static str>,
+    pub top: usize,
+}
+
+impl std::fmt::Debug for Chat {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Chat(room open {})", self.room.is_some())
+    }
+}
+
+impl Chat {
+    pub fn new(account: &str, seed: &str, key: KeyRef, ua: &str) -> Chat {
+        Chat {
+            account: account.into(),
+            seed: seed.into(),
+            key,
+            ua: ua.into(),
+            client: Client::Opening,
+            rows: None,
+            sel: 0,
+            room: None,
+            sas: None,
+            note: None,
+            top: 0,
+        }
+    }
+
+    /// The rows in order: pending PqChat sessions first (previewed before any Matrix invite), then the Matrix invites, then
+    /// the Matrix rooms.
+    pub fn set_rows(&mut self, pending: Vec<Pending>, rooms: Vec<RoomRow>) {
+        let (invites, joined): (Vec<RoomRow>, Vec<RoomRow>) =
+            rooms.into_iter().partition(|r| r.invited);
+        let rows: Vec<Row> = pending
+            .into_iter()
+            .map(Row::PqChat)
+            .chain(invites.into_iter().map(Row::Matrix))
+            .chain(joined.into_iter().map(Row::Matrix))
+            .collect();
+        self.sel = self.sel.min(rows.len().saturating_sub(1));
+        self.rows = Some(Ok(rows));
+    }
+
+    pub fn row(&self) -> Option<&Row> {
+        self.rows.as_ref()?.as_ref().ok()?.get(self.sel)
+    }
+
+    pub fn move_by(&mut self, by: isize) {
+        let n = match &self.rows {
+            Some(Ok(r)) => r.len(),
+            _ => 0,
+        };
+        self.sel = self.sel.saturating_add_signed(by).min(n.saturating_sub(1));
+    }
+
+    /// A page of `room`'s timeline read: older pages go before what is held; the newest `ITEMS_MAX` kept.
+    pub fn page(&mut self, room: &str, mut items: Vec<TimelineItem>, before: Option<String>) {
+        let Some(r) = self.room.as_mut().filter(|r| r.room == room) else {
+            return;
+        };
+        items.append(&mut r.items);
+        let cut = items.len().saturating_sub(ITEMS_MAX);
+        r.items = items.split_off(cut);
+        r.before = before;
+    }
+
+    /// A live item of `room` from the sync (appended once).
+    pub fn live(&mut self, room: &str, item: TimelineItem) {
+        if let Some(r) = self.room.as_mut().filter(|r| r.room == room) {
+            if !r.items.iter().any(|i| i.event_id == item.event_id) {
+                r.items.push(item);
+                let cut = r.items.len().saturating_sub(ITEMS_MAX);
+                r.items.drain(..cut);
+            }
+        }
+    }
+
+    /// The operations list here: the SAS's when one is up, else the selected row's (by kind) and the client's.
+    pub fn ops(&self) -> Vec<ChatOp> {
+        if let Some(s) = &self.sas {
+            return s.ops();
+        }
+        match &self.client {
+            Client::Open { .. } => {
+                let mut v = match (&self.room, self.row()) {
+                    (Some(_), _) => vec![ChatOp::Compose],
+                    (None, Some(r)) => offers(r),
+                    (None, None) => vec![],
+                };
+                v.push(ChatOp::Recover);
+                v
+            }
+            Client::SignedOut(_) => vec![ChatOp::Login],
+            Client::Opening => vec![],
+        }
+    }
+
+    pub fn actions(&self) -> Vec<Action> {
+        vec![
+            Action::Up,
+            Action::Down,
+            Action::Open,
+            Action::Operations,
+            Action::Back,
+        ]
+    }
+}

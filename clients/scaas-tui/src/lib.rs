@@ -15,6 +15,8 @@ pub mod config;
 pub mod idle;
 pub mod input;
 pub mod log;
+#[cfg(feature = "matrix")]
+pub mod matrix;
 pub mod profiles;
 pub mod runner;
 pub mod term;
@@ -577,7 +579,7 @@ fn start() -> Result<ExitCode, Refused> {
     config::apply_caps(&tui.caps, &Limits::default(), &mut limits)?;
     let data = config::dir("XDG_DATA_HOME", ".local/share")
         .ok_or_else(|| Refused::new("DataDirMissing", "XDG_DATA_HOME or HOME"))?;
-    let store = scaas_sdk::vault::FileStore::new(data)
+    let store = scaas_sdk::vault::FileStore::new(data.clone())
         .map_err(|_| Refused::new("DataDirUnusable", "the data directory"))?;
     // plan T11's e2e: a submit on a real chain overflowed a worker's default 2 MiB stack in a development build (an abort,
     // past every guard); 8 MiB per worker and blocking thread
@@ -641,6 +643,7 @@ fn start() -> Result<ExitCode, Refused> {
         },
         app,
         log,
+        data,
     ))
 }
 
@@ -716,7 +719,11 @@ async fn session(
     cfg: SdkConfig,
     mut app: App,
     mut log: Option<log::Log>,
+    data: std::path::PathBuf,
 ) -> Result<ExitCode, Refused> {
+    // plan T14 part B1: each UA's Matrix profile directory under the data directory (the store-key function's temporary home)
+    #[cfg(not(feature = "matrix"))]
+    let _ = data;
     use tokio::signal::unix::{signal, SignalKind};
     use tokio::sync::mpsc::unbounded_channel;
     let sig = |k: SignalKind| signal(k).map_err(|_| Refused::new("SignalSetup", "signals"));
@@ -736,6 +743,11 @@ async fn session(
     #[cfg(feature = "pqchat")]
     let runner = match topics::Topics::new(&sdk, chat) {
         Ok(t) => runner.with_topics(std::sync::Arc::new(t)),
+        Err(_) => runner,
+    };
+    #[cfg(feature = "matrix")]
+    let runner = match matrix::Matrix::new(&sdk, data.join("tui-matrix")) {
+        Ok(m) => runner.with_matrix(std::sync::Arc::new(m)),
         Err(_) => runner,
     };
     // one task forwards the SDK's events (the SDK states no cancel safety for `next` inside a `select!`)

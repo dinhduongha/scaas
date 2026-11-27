@@ -1,0 +1,487 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The App's chat view (plan T14 part B1, spec §5.10, CLI-TUI-31; owner rulings 2026-11-27 G1-G7; feature `pqchat`): a UA
+//! row's view over the process's one Matrix client, opened from the row's operations list as the topics view. Opening asks
+//! for the stored session; the login form (homeserver, user, password in a secret field) only when none opens. The list is
+//! the Runner's answer: pending PqChat sessions first (plan B2), then the Matrix invites and rooms; the two kinds never
+//! mix. A Matrix room's timeline is read by page and followed by the sync; a message is a compose field sent once per Enter
+//! (a paste never sends). The device verification (SAS) and the recovery key (a secret field, never drawn) are the crate's.
+//! The client is closed at the seed's lock, at every lock and at exit. UNAUDITED.
+
+use super::{App, Cmd, Msg};
+use crate::input::secret::Field as Input;
+use crate::input::Action;
+use crate::vm::accounts::View;
+use crate::vm::chat::{Chat, ChatOp, Client, Room, Row, Sas, RECOVERED, SENT, TEXT};
+use crate::vm::ops::Op;
+use crate::vm::seeds::{Dialog, Form, Kind};
+use crate::vm::send;
+use scaas_matrix::{Step, Update};
+use scaas_sdk::account::AccountInfo;
+use scaas_sdk::op::KeyRef;
+
+/// A login's fields as the form gave them; the password a secret (`Debug` prints none of them).
+#[derive(Clone, PartialEq, Eq)]
+pub struct MatrixLogin {
+    pub homeserver: String,
+    pub user: String,
+    pub password: crate::input::secret::Sec,
+}
+
+impl std::fmt::Debug for MatrixLogin {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("MatrixLogin")
+    }
+}
+
+impl App {
+    pub(super) fn chat(&self) -> Option<&Chat> {
+        match &self.accounts.view {
+            View::Chat(c) => Some(c),
+            _ => None,
+        }
+    }
+
+    fn chat_mut(&mut self) -> Option<&mut Chat> {
+        match &mut self.accounts.view {
+            View::Chat(c) => Some(c),
+            _ => None,
+        }
+    }
+
+    /// The chat view of the UA row `account`: the stored Matrix session asked for.
+    pub(super) fn chat_view(&mut self, account: &str) -> Vec<Cmd> {
+        let Some(row) = self.accounts.row(&self.seeds, account) else {
+            return vec![];
+        };
+        let Some(key) = send::key_ref(&row.info).filter(|k| matches!(k, KeyRef::Ua { .. })) else {
+            return vec![];
+        };
+        let c = Chat::new(account, &row.info.seed, key.clone(), &row.info.id_text);
+        let (seed, ua) = (c.seed.clone(), c.ua.clone());
+        self.accounts.view = View::Chat(Box::new(c));
+        self.matrix_seed = Some(seed.clone());
+        vec![Cmd::MatrixOpen {
+            seed,
+            account: key,
+            ua,
+            login: None,
+        }]
+    }
+
+    /// The view's keys (`None`: a shell action).
+    pub(super) fn act_chat(&mut self, a: Action) -> Option<Vec<Cmd>> {
+        let c = self.chat_mut()?;
+        c.note = None;
+        let out = match a {
+            Action::Up => {
+                c.move_by(-1);
+                vec![]
+            }
+            Action::Down => {
+                c.move_by(1);
+                vec![]
+            }
+            // a room's older page, or the selected Matrix room opened (its newest page read)
+            Action::Open => match (&c.room, c.row().cloned()) {
+                (Some(r), _) => match &r.before {
+                    Some(b) => vec![Cmd::MatrixMessages {
+                        room: r.room.clone(),
+                        before: Some(b.clone()),
+                    }],
+                    None => vec![],
+                },
+                (None, Some(Row::Matrix(m))) if !m.invited => {
+                    c.room = Some(Room {
+                        room: m.room_id.clone(),
+                        name: m.name.clone(),
+                        items: vec![],
+                        before: None,
+                        note: None,
+                    });
+                    vec![Cmd::MatrixMessages {
+                        room: m.room_id,
+                        before: None,
+                    }]
+                }
+                _ => vec![],
+            },
+            Action::Operations => {
+                let ops: Vec<Op> = c.ops().into_iter().map(Op::Chat).collect();
+                let (seed, account) = (c.seed.clone(), c.account.clone());
+                let chain = self.accounts.chain.clone().unwrap_or_default();
+                if !ops.is_empty() {
+                    self.dialog = Some(Dialog::Ops {
+                        seed,
+                        account,
+                        chain,
+                        ops,
+                        sel: 0,
+                    });
+                }
+                vec![]
+            }
+            Action::Back => {
+                if c.room.take().is_none() {
+                    self.accounts.view = View::List;
+                }
+                vec![]
+            }
+            _ => return None,
+        };
+        Some(out)
+    }
+
+    /// An operation chosen from the chat view's list: a form, or the action at once.
+    pub(super) fn chat_op(&mut self, op: ChatOp) -> Vec<Cmd> {
+        let Some(c) = self.chat() else {
+            return vec![];
+        };
+        if !op.fields().is_empty() {
+            return self.chat_form(op);
+        }
+        let flow = c.sas.as_ref().map(|s| s.flow.clone());
+        match (op, c.row()) {
+            (ChatOp::AcceptInvite, Some(Row::Matrix(m))) if m.invited => vec![Cmd::MatrixAccept {
+                room: m.room_id.clone(),
+            }],
+            (
+                ChatOp::SasAccept
+                | ChatOp::SasStart
+                | ChatOp::SasMatch
+                | ChatOp::SasMismatch
+                | ChatOp::SasCancel,
+                _,
+            ) => flow
+                .map(|flow| Cmd::MatrixSas { flow, op })
+                .into_iter()
+                .collect(),
+            // plan B2: the PqChat sessions' actions
+            _ => vec![],
+        }
+    }
+
+    fn chat_form(&mut self, op: ChatOp) -> Vec<Cmd> {
+        let Some(c) = self.chat() else {
+            return vec![];
+        };
+        let all: Vec<AccountInfo> = self
+            .accounts
+            .all(&self.seeds)
+            .into_iter()
+            .map(|r| r.info)
+            .collect();
+        let Some(row) = all.iter().find(|i| i.id == c.account) else {
+            return vec![];
+        };
+        let chain = self.accounts.chain.clone().unwrap_or_default();
+        let Some(mut f) = send::form(Kind::Op(Op::Chat(op)), row, &chain, &all) else {
+            return vec![];
+        };
+        f.fields = op
+            .fields()
+            .into_iter()
+            .map(|(n, secret)| {
+                Input::new(
+                    n,
+                    None,
+                    secret,
+                    if secret {
+                        crate::input::secret::WORD
+                    } else {
+                        TEXT
+                    },
+                )
+            })
+            .collect();
+        self.dialog = Some(Dialog::Form(f));
+        vec![]
+    }
+
+    /// Enter on a chat form (`None`: not one): its command, once (the form is busy until the answer).
+    pub(super) fn chat_submit(&mut self) -> Option<Vec<Cmd>> {
+        let op = match &self.dialog {
+            Some(Dialog::Form(f)) => match f.kind {
+                Kind::Op(Op::Chat(op)) => op,
+                _ => return None,
+            },
+            _ => return None,
+        };
+        let c = self.chat()?;
+        let (seed, key, ua) = (c.seed.clone(), c.key.clone(), c.ua.clone());
+        // the open room's, else the selected Matrix room's (a joined one)
+        let room = match (&c.room, c.row()) {
+            (Some(r), _) => Some(r.room.clone()),
+            (None, Some(Row::Matrix(m))) if !m.invited => Some(m.room_id.clone()),
+            _ => None,
+        };
+        let Some(Dialog::Form(f)) = &mut self.dialog else {
+            return None;
+        };
+        if f.busy {
+            return Some(vec![]);
+        }
+        f.note = None;
+        match chat_cmd(op, f, seed, key, ua, room) {
+            Ok(cmd) => {
+                f.busy = true;
+                Some(vec![cmd])
+            }
+            Err(n) => {
+                f.note = Some(n);
+                Some(vec![])
+            }
+        }
+    }
+
+    /// The form waiting for `op`'s answer: closed on success, given the code back on a refusal.
+    fn chat_form_done(&mut self, op: ChatOp, r: Result<(), &'static str>) {
+        if let Some(Dialog::Form(f)) = &mut self.dialog {
+            if f.kind == Kind::Op(Op::Chat(op)) && f.busy {
+                match r {
+                    Ok(()) => self.dialog = None,
+                    Err(code) => {
+                        f.busy = false;
+                        f.note = Some(code);
+                    }
+                }
+            }
+        }
+    }
+
+    /// A chat result (`Err`: not one; the message given back).
+    pub(super) fn chat_msg(&mut self, m: Msg) -> Result<Vec<Cmd>, Box<Msg>> {
+        let out = match m {
+            Msg::MatrixOpened { seed, r } => {
+                let login = matches!(&self.dialog, Some(Dialog::Form(f)) if f.kind == Kind::Op(Op::Chat(ChatOp::Login)));
+                if login {
+                    self.chat_form_done(ChatOp::Login, r.as_ref().map(|_| ()).map_err(|c| *c));
+                }
+                let Some(c) = self.chat_mut().filter(|c| c.seed == seed) else {
+                    return Ok(vec![]);
+                };
+                match r {
+                    Ok(o) => {
+                        c.client = Client::Open {
+                            user: o.user,
+                            bound: o.bound,
+                        };
+                        vec![Cmd::MatrixRooms]
+                    }
+                    Err(code) => {
+                        c.client = Client::SignedOut(Some(code));
+                        vec![]
+                    }
+                }
+            }
+            Msg::MatrixRooms { r } => {
+                if let Some(c) = self.chat_mut() {
+                    match r {
+                        Ok((pending, rooms)) => c.set_rows(pending, rooms),
+                        Err(code) => c.rows = Some(Err(code)),
+                    }
+                }
+                vec![]
+            }
+            Msg::MatrixPage { room, r } => {
+                let Some(c) = self.chat_mut() else {
+                    return Ok(vec![]);
+                };
+                match r {
+                    Ok((items, before)) => {
+                        // the newest item read: its read position sent (a private receipt unless the user turned public
+                        // receipts on in the crate's settings; the TUI never does)
+                        let newest = items.last().map(|i| i.event_id.clone());
+                        let first = c.room.as_ref().is_some_and(|r| r.items.is_empty());
+                        c.page(&room, items, before);
+                        match newest {
+                            Some(event) if first => vec![Cmd::MatrixMarkRead { room, event }],
+                            _ => vec![],
+                        }
+                    }
+                    Err(code) => {
+                        if let Some(r) = c.room.as_mut().filter(|r| r.room == room) {
+                            r.note = Some(code);
+                        }
+                        vec![]
+                    }
+                }
+            }
+            Msg::MatrixDone { op, r } => {
+                self.chat_form_done(op, r);
+                if let (Some(c), Ok(())) = (self.chat_mut(), r) {
+                    match op {
+                        ChatOp::Compose => c.note = Some(SENT),
+                        ChatOp::Recover => c.note = Some(RECOVERED),
+                        _ => {}
+                    }
+                }
+                match (op, r) {
+                    (ChatOp::AcceptInvite, _) => vec![Cmd::MatrixRooms],
+                    (ChatOp::Compose | ChatOp::Recover, _) => vec![],
+                    (_, Err(code)) => {
+                        if let Some(c) = self.chat_mut() {
+                            c.note = Some(code);
+                        }
+                        vec![]
+                    }
+                    _ => vec![],
+                }
+            }
+            Msg::MatrixSas { flow, r } => {
+                if let Some(s) = self
+                    .chat_mut()
+                    .and_then(|c| c.sas.as_mut())
+                    .filter(|s| s.flow == flow)
+                {
+                    match r {
+                        Ok((step, emoji)) => {
+                            s.step = step;
+                            if emoji.is_some() {
+                                s.emoji = emoji;
+                            }
+                        }
+                        Err(code) => {
+                            if let Some(c) = self.chat_mut() {
+                                c.note = Some(code);
+                            }
+                        }
+                    }
+                }
+                vec![]
+            }
+            Msg::MatrixUpdate(u) => self.matrix_update(*u),
+            Msg::MatrixClosed => vec![],
+            m => return Err(Box::new(m)),
+        };
+        Ok(out)
+    }
+
+    fn matrix_update(&mut self, u: Update) -> Vec<Cmd> {
+        let Some(c) = self.chat_mut() else {
+            return vec![];
+        };
+        match u {
+            Update::RoomsChanged | Update::Lagged => vec![Cmd::MatrixRooms],
+            Update::Timeline { room, item } => {
+                c.live(&room, item);
+                vec![]
+            }
+            Update::VerificationRequest { flow, device } => {
+                c.sas = Some(Sas {
+                    flow,
+                    device,
+                    step: Step::Requested,
+                    emoji: None,
+                });
+                vec![]
+            }
+            Update::Verification { flow, step } => {
+                let Some(s) = c.sas.as_mut().filter(|s| s.flow == flow) else {
+                    return vec![];
+                };
+                s.step = step;
+                // the emoji are read once both sides hold them
+                if step == Step::SasEmoji && s.emoji.is_none() {
+                    return vec![Cmd::MatrixSas {
+                        flow,
+                        op: ChatOp::View,
+                    }];
+                }
+                vec![]
+            }
+            Update::SessionInvalid => {
+                c.client = Client::SignedOut(Some("MatrixSession"));
+                c.rows = None;
+                c.room = None;
+                vec![]
+            }
+            Update::SyncFailing => {
+                c.note = Some("MatrixSyncFailing");
+                vec![]
+            }
+            // a Matrix room's skipped events are read again by Enter on the room; PqChat events and gaps are plan B2's
+            Update::Gap { .. } | Update::PqChatEvent { .. } | Update::PqChatGap { .. } => vec![],
+        }
+    }
+
+    /// The chat closed with `seed` (its lock) or with every seed: the Matrix client closed (CLI-TUI-16; G7).
+    pub(super) fn chat_forget(&mut self, seed: Option<&str>) -> Vec<Cmd> {
+        match (&self.matrix_seed, seed) {
+            (Some(s), Some(x)) if s != x => vec![],
+            (None, _) => vec![],
+            _ => {
+                self.matrix_seed = None;
+                if self.chat().is_some() {
+                    self.accounts.view = View::List;
+                }
+                vec![Cmd::MatrixClose]
+            }
+        }
+    }
+}
+
+fn field<'a>(f: &'a Form, name: &str) -> &'a str {
+    f.fields
+        .iter()
+        .find(|x| x.name == name)
+        .map_or("", |x| x.text_value())
+}
+
+/// A secret field's value moved out (the field wiped).
+fn secret(f: &mut Form, name: &str) -> Result<crate::input::secret::Sec, &'static str> {
+    let x = f
+        .fields
+        .iter_mut()
+        .find(|x| x.name == name)
+        .ok_or(send::EMPTY)?;
+    if x.is_empty() {
+        return Err(send::EMPTY);
+    }
+    x.take()
+}
+
+/// The command of a chat form.
+fn chat_cmd(
+    op: ChatOp,
+    f: &mut Form,
+    seed: String,
+    key: KeyRef,
+    ua: String,
+    room: Option<String>,
+) -> Result<Cmd, &'static str> {
+    use crate::vm::chat::{HOMESERVER, MESSAGE, PASSWORD, RECOVERY_KEY, USER};
+    Ok(match op {
+        ChatOp::Login => {
+            let homeserver = field(f, HOMESERVER).trim().to_string();
+            let user = field(f, USER).trim().to_string();
+            if homeserver.is_empty() || user.is_empty() {
+                return Err(send::EMPTY);
+            }
+            Cmd::MatrixOpen {
+                seed,
+                account: key,
+                ua,
+                login: Some(Box::new(MatrixLogin {
+                    homeserver,
+                    user,
+                    password: secret(f, PASSWORD)?,
+                })),
+            }
+        }
+        ChatOp::Recover => Cmd::MatrixRecover {
+            key: secret(f, RECOVERY_KEY)?,
+        },
+        ChatOp::Compose => {
+            // the text as typed (never trimmed); needed
+            let text = field(f, MESSAGE).to_string();
+            if text.trim().is_empty() {
+                return Err(send::EMPTY);
+            }
+            Cmd::MatrixSend {
+                room: room.ok_or(send::EMPTY)?,
+                text,
+            }
+        }
+        _ => return Err(send::EMPTY),
+    })
+}
