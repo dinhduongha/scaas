@@ -3,9 +3,9 @@
 `scaas-tui` is an interactive terminal program for SCaaS accounts, tokens, confidential tokens, the DEX and governance. It is a
 front-end only: every call goes to `scaas-sdk` ([CLI-SDK-01](scaas-sdk.md#CLI-SDK-01)), which signs through `ua-rs` and talks through
 `scaas-rpc`. It implements the screens of scaas-app's view-model contract as that contract's fourth front-end, beside Qt, Flutter and
-the Rust UI. Status: **BUILT in part**, UNAUDITED, on branch `scaas-tui` (plan T0 to T11; the last of them `80bd07ae1`): each rule below
-carries its own tag, BUILT only where its code and tests exist, with what is not built named; the vault, chat and public-topic
-screens (plan T14 parts A, C, B) are not built. Spec `docs/superpowers/specs/2026-11-17-scaas-tui.md` (reviewed by Fable on
+the Rust UI. Status: **BUILT in part**, UNAUDITED, on branch `scaas-tui` (plan T0 to T11, T14 parts A and C; the last code commit
+`f75335d3a`): each rule below carries its own tag, BUILT only where its code and tests exist, with what is not built named; the chat
+screens (plan T14 part B) are not built. Spec `docs/superpowers/specs/2026-11-17-scaas-tui.md` (reviewed by Fable on
 2026-11-17 with every finding applied, its §18); plan `docs/superpowers/plans/2026-11-17-scaas-tui.md`; gate rows
 `clients/scaas-tui/runs/2026-11-17-scaas-tui-summary.txt`. The spec is a frame: parts that depend on SDK sections not yet settled
 are marked there, and what the TUI asks of the SDK is one list in its §15 (D9, D10). Path: `clients/scaas-tui`. The secret
@@ -28,8 +28,8 @@ one program. Rules marked owner below carry the owner's words only; every means 
 ## 1. Scope
 
 <a id="CLI-TUI-01"></a>**CLI-TUI-01** — **The TUI is a thin front-end over `scaas-sdk`, for SCaaS only** (owner 2026-11-09, 2026-11-17;
-BUILT except the chat, vault and public-topic screens (plan T14 parts A, C, B) and "over SSH" by mosh (the T1 verify record's manual
-check, row 7), UNAUDITED: `tests/feature_tree.rs`, `tests/pty.rs`). One binary, working locally and over SSH, a thin layer over the
+BUILT except the chat screens (plan T14 part B), the vault's open items (the members' UA kinds not drawn on a vault row; no vault e2e on anvil; an item's values cross `pqvault-core`'s API as plain JSON, decisions §42 T14a (n): a finding for the closing review) and "over SSH" by mosh (the T1 verify record's manual check, row 7),
+UNAUDITED: `tests/feature_tree.rs`, `tests/pty.rs`, `tests/vault.rs` (plan T14 part A), `tests/topics.rs` (part C)). One binary, working locally and over SSH, a thin layer over the
 same library API as the CLI and the app, with no code path of its own: it calls `scaas-sdk` and nothing below it. It is the fourth
 front-end of scaas-app's view-model contract (`app-common/viewmodel/`). SCaaS only: no native-chain app core and no Trust Wallet Core.
 It links the app cores `pqchat-core` and `pqvault-core` (owner 2026-11-24, spec §16 Q-T2), each as a crate behind its own feature, so
@@ -214,7 +214,7 @@ hints, not a guarantee. Leaving the reveal follows [CLI-TUI-16](#CLI-TUI-16).
 
 ## 7. View models the contract lacks (Q-T3)
 
-BUILT on branch `scaas-tui` (plan T5 to T10), UNAUDITED. scaas-app's view-model contract (`app-common/viewmodel/`, its task B10) has
+BUILT on branch `scaas-tui` (plan T5 to T10, T14 parts A and C), UNAUDITED. scaas-app's view-model contract (`app-common/viewmodel/`, its task B10) has
 no screen for the parts below. Per spec §16 Q-T3 (b) this list is handed to scaas-app's owner as additions to the contract (for the
 `scaas` build), the signing-safety state with them, so every front-end gates signing alike; nothing in scaas-app is edited from here,
 and the TUI keeps them local (`clients/scaas-tui/src/vm/`) until the contract takes or declines them. Names are the TUI's
@@ -255,5 +255,25 @@ and the TUI keeps them local (`clients/scaas-tui/src/vm/`) until the contract ta
   Actions: scroll. No URL in the model.
 - **Settings** (`vm/settings.rs`; CLI-TUI-12). Read only: idle lock, look (colour, ASCII), key map, clipboard, default profile, each
   cap in force beside the build's ("lowered").
+- **Vault** (`vm/vault.rs`, `View::Vault`; feature `pqvault`, plan T14 part A; CLI-PQV-04, CLI-PQV-08, CLI-PQV-11). A view of a UA
+  account row. Model `Vault`: account, seed, key, chain, the instance (`At`: chain, chain id, contract, from the catalogue or
+  `tui.toml`), the rows (`Row`: vault id, chain, creator, admins, members with their key ids, pending, verified, passphrase, admin),
+  the selection by vault id, the unlocked vault's items (`Open`: items, selection by item id, the item shown, its selected field),
+  a note, the scroll. `Item`: item id, version, type (none: unsupported, never acted on), title, fields (a secret one `Zeroizing`,
+  drawn as the placeholder until its reveal; `Debug` silent), unreadable, the reveal and its 30 s. Actions: `pqvault instance`,
+  `pqvault list`, unlock (the passphrase in a secret field), accept and decline (pending: nothing else), a new login or note, edit
+  (the merge on a conflict), delete (a tombstone: "the bytes stay"), share, remove (the exposure, a passphrase change next), leave
+  (not for the only member), change passphrase; each write the ordinary review. Flow: reading, listed, unlocked, an item, a revealed
+  field; locked with the seed, at the idle deadline, hang-up and suspend.
+- **Public topics** (`vm/topics.rs`, `View::Topics`; feature `pqchat`, plan T14 part C; CLI-TUI-31). A view of a UA account row.
+  Model `Topics`: account, seed, key, UA, chain, the instance (`At`: chain, the newest PqChat instance the factory lists), the first
+  level and the levels opened over it (`Step`: a `Level`, the selection by id, the scroll); `Level::List(Paged)` (every topic, an
+  owner's, an author's entries, a topic's writers), `Level::Topic` (its posts and the replies opened under them, by parent),
+  `Level::Entry` (its versions by page); `Paged`: the crate's list, its cursor (`start`), the page read; what was read by id
+  (topics, entries, versions, scores with the user's vote, `ref` standings). Roles: an entry's author, depth, version count, its
+  `ref` standing (`unverified` until `resolve_ref` answers, the fault by name), its score (up and down, never combined), a body as
+  inert text. Actions: `pqchat topic-page` next and previous, replies opened or closed, an entry opened, create and update a topic,
+  set a writer, post, reply, edit, vote up, down, withdraw (each the ordinary review). Flow: reading the instance, a list, a topic,
+  an entry; a level returned to read again.
 - **Errors and palette** (`vm/mod.rs`): `NodeRefusal` (node code by pattern, detail on request, "raw text from the node"); the
   command palette over the screen's actions by CLI-style name; `Public` (the one copyable value: an account id or an op id).

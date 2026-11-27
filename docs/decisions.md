@@ -12684,7 +12684,7 @@ The rules are in [clients/scaas-tui.md](clients/scaas-tui.md); the design is the
 - old: — · status: current · owner: yes · date: 2026-11-17 · normative: clients/scaas-tui.md#CLI-TUI-01 · superseded-by: —
 
 **Rule.** (Summary; normative [scaas-tui.md](clients/scaas-tui.md#CLI-TUI-01).) One binary, local and over SSH, a thin layer over the same library API as the CLI and the app with no code path of its own; over `scaas-sdk`; the view-model contract's fourth front-end; SCaaS only, no native-chain app core, no Trust Wallet Core; links the app cores `pqchat-core` and `pqvault-core` (owner 2026-11-24).
-**Status.** BUILT on branch `scaas-tui` (plan T1 `9b28552a4` to T11 `c7b3db2e0`) except the chat, vault and public-topic screens (plan T14 parts A, C, B: SPECIFIED) and "over SSH" by mosh (a manual check pending, the T1 verify record's row 7). UNAUDITED.
+**Status.** BUILT on branch `scaas-tui` (plan T1 `9b28552a4` to T11 `c7b3db2e0`; T14 part A, the vault, `1df54236c`; part C, the public topics, `f75335d3a`) except the chat screens (plan T14 part B: SPECIFIED), the vault's open items (the members' UA kinds not drawn on a vault row; no vault e2e on anvil; an item's values cross `pqvault-core`'s API as plain JSON, decisions §42 T14a (n): a finding for the closing review) and "over SSH" by mosh (a manual check pending, the T1 verify record's row 7). UNAUDITED.
 **Why.** Owner 2026-11-09 (TODO 11, as recommended) and 2026-11-17 (TODO 8b). The 2026-11-09 "linked directly" to `ua-rs` is replaced by "over `scaas-sdk`".
 **Cost if wrong.** The TUI and the app show or sign different things for one operation.
 **Source.** TODO 8b, 11; owner 2026-11-09 (as recommended), 2026-11-17: as proposed, write the TUI after the SDK; [spec](superpowers/specs/2026-11-17-scaas-tui.md) §1–§3; owner 2026-11-24: Q-T2, whether the TUI links pqchat-core and pqvault-core: yes (spec §1 O8, §16 Q-T2).
@@ -12936,7 +12936,9 @@ an entry's versions and score; create and update a topic, set a writer, post, re
 the SDK and reviewed (CLI-TUI-02). (2) Chat **mode 1** (`groupMode = 1`, TreeKEM, CLI-PQC-17) is built now in the TUI's chat part
 (plan T14 part B), shown as `pqchat-core`'s tree mode exposes it; the plan's refusal of tree sessions is dropped. Order (controller,
 same day): part C after part A; part B after `pqchat-core`'s tree-mode fixes are merged into `dev` and `dev` into `scaas-tui`.
-**Status.** SPECIFIED (spec §1 O9, §5.10; plan T14 parts B and C; CLI-TUI-01). UNAUDITED.
+**Status.** BUILT on branch `scaas-tui` for (1), the public topics read and write (plan T14 part C, `f75335d3a`; tests
+`tests/topics.rs`; the controller calls below), except (2), the chat sessions of `groupMode` 0 and 1 (plan T14 part B: SPECIFIED;
+spec §1 O9, §5.10; CLI-TUI-01). UNAUDITED.
 **Why.** Topics need no Matrix login and no encryption, so they reach the terminal first; mode 1 is the crate's group mode for larger
 sessions and the TUI is one of its front-ends.
 **Cost if wrong.** A TUI that reads topics but cannot answer them; tree sessions refused in one front-end while the others offer them.
@@ -12944,7 +12946,7 @@ sessions and the TUI is one of its front-ends.
 post, reply, edit, vote, create / update a topic, writers). Owner ruling 2026-11-26 (chat): the TUI supports TreeKEM mode-1 chat
 sessions in Part B.
 
-Change (controller calls of scaas-tui plan T14 part C; owner: no; status: BUILT on branch `scaas-tui` (`f75335d3a`), UNAUDITED): (a)
+Change (controller calls of scaas-tui plan T14 part C; owner: no; status: BUILT on branch `scaas-tui` (`f75335d3a`; mutants 8/8 `c397c7372`; gate rows `5d20437ad`), UNAUDITED): (a)
 **The feature**: `pqchat-core` holds no Matrix crate (it reaches Matrix through its transport trait), so part C builds under the
 plan's feature `pqchat`, which links `pqchat-core` as it is; `tests/feature_tree.rs` holds `pqchat-core` to that feature and no
 crate named `matrix*` in its tree; part B adds the one Matrix stack to the same feature. (b) **The instance**: the newest PqChat
