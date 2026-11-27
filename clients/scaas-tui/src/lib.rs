@@ -18,6 +18,8 @@ pub mod log;
 pub mod profiles;
 pub mod runner;
 pub mod term;
+#[cfg(feature = "pqchat")]
+pub mod topics;
 pub mod ui;
 #[cfg(feature = "pqvault")]
 pub mod vault;
@@ -618,11 +620,19 @@ async fn session(
     let mut tstp = sig(SignalKind::from_raw(rustix::process::Signal::TSTP.as_raw()))?;
     let mut cont = sig(SignalKind::from_raw(rustix::process::Signal::CONT.as_raw()))?;
 
+    // plan T14 part C: the chains `pqchat-core` serves (the EVM chain profiles with a registry and a factory)
+    #[cfg(feature = "pqchat")]
+    let chat = topics::conf(&cfg.profiles);
     let sdk = Sdk::open(cfg)
         .await
         .map_err(|e| Refused::new(e.code(), "Sdk::open"))?;
     let (msg_tx, mut msg_rx) = unbounded_channel::<Msg>();
     let runner = Runner::new(sdk.clone(), msg_tx);
+    #[cfg(feature = "pqchat")]
+    let runner = match topics::Topics::new(&sdk, chat) {
+        Ok(t) => runner.with_topics(std::sync::Arc::new(t)),
+        Err(_) => runner,
+    };
     // one task forwards the SDK's events (the SDK states no cancel safety for `next` inside a `select!`)
     let (ev_tx, mut ev_rx) = unbounded_channel();
     let sub = sdk.subscribe();

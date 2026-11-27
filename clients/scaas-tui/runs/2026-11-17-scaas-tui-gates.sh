@@ -24,11 +24,12 @@ MCHECK='bad=0; for f in clients/scaas-tui/runs/*-mutants.py; do [[ -e $f ]] || c
 STEPS=(
     "tui-test|clients/scaas-tui|$cap cargo test $C && $cap cargo test $C --features admin"
     "tui-min|clients/scaas-tui|$cap cargo test $C --no-default-features"
-    "tui-clippy|clients/scaas-tui|$cap cargo clippy $C --all-targets -- -D warnings && $cap cargo clippy $C --all-targets --no-default-features -- -D warnings && $cap cargo clippy $C --all-targets --features pqvault,dev-profiles,test-hooks -- -D warnings && $cap cargo clippy $C --all-targets --features admin -- -D warnings"
+    "tui-clippy|clients/scaas-tui|$cap cargo clippy $C --all-targets -- -D warnings && $cap cargo clippy $C --all-targets --no-default-features -- -D warnings && $cap cargo clippy $C --all-targets --features pqvault,pqchat,dev-profiles,test-hooks -- -D warnings && $cap cargo clippy $C --all-targets --features admin -- -D warnings"
     "tui-features|clients/scaas-tui|$cap cargo test $C --test feature_tree"
     "tui-deny|clients/scaas-tui|$cap cargo deny --all-features check && $cap cargo audit"
     "tui-pty|clients/scaas-tui|$cap cargo test $C --features test-hooks --test pty"
     "tui-vault|clients/scaas-tui|$cap cargo test $C --features pqvault && $cap cargo test $C --features pqvault,test-hooks --test pty secret_scan_vault"
+    "tui-chat|clients/scaas-tui|$cap cargo test $C --features pqchat"
     "tui-e2e|clients/scaas-tui|$cap cargo test $C --features dev-profiles,test-hooks --test e2e -- --ignored --nocapture"
     "sdk-test|clients/scaas-sdk|$cap cargo test $C --features $F"
     "docs|.|python3 scripts/docs_check.py check && python3 scripts/test_docs_check.py"

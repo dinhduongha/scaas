@@ -126,6 +126,9 @@ pub enum View {
     /// the vaults of a UA row (plan T14 part A): its items are the view's, so closing it forgets them
     #[cfg(feature = "pqvault")]
     Vault(Box<super::vault::Vault>),
+    /// the public topics of a UA row (plan T14 part C): public chain data, its forms and reviews per seed
+    #[cfg(feature = "pqchat")]
+    Topics(Box<super::topics::Topics>),
 }
 
 /// The search over the list: typed into while `active`; a query left by Enter keeps filtering until Esc.
@@ -312,6 +315,8 @@ impl Accounts {
             View::Dex(d) => d.seed == seed,
             #[cfg(feature = "pqvault")]
             View::Vault(v) => v.seed == seed,
+            #[cfg(feature = "pqchat")]
+            View::Topics(t) => t.seed == seed,
             View::List => false,
         };
         if on {
@@ -346,6 +351,8 @@ impl Accounts {
             View::Receive { .. } => return vec![Action::Back],
             #[cfg(feature = "pqvault")]
             View::Vault(v) => return v.actions(),
+            #[cfg(feature = "pqchat")]
+            View::Topics(t) => return t.actions(),
             // plan T8: Enter reads a balance (a form), `o` its family's operations
             #[cfg(any(feature = "zether", feature = "pqz"))]
             View::Confidential { .. } => {

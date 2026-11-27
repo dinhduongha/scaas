@@ -121,11 +121,12 @@ JOBS = {
         "smartcontracts/vectors/",
     ]
     + UARS,
-    # the terminal front-end (scaas-tui plan T1) over the SDK: what the SDK builds, pqvault-core (feature `pqvault`), its own
-    # crate
+    # the terminal front-end (scaas-tui plan T1) over the SDK: what the SDK builds, pqvault-core (feature `pqvault`),
+    # pqchat-core (feature `pqchat`, plan T14 part C), its own crate
     "scaas-tui": [
         "clients/scaas-tui/",
         "clients/pqvault-core/",
+        "clients/pqchat-core/",
         "clients/scaas-sdk/",
         "clients/scaas-rpc/",
         "clients/zether-prover/",
@@ -360,8 +361,8 @@ if __name__ == "__main__":
         "pqchat-core",
     }, sdk
     assert not needed(["clients/scaas-sdk/runs/2026-11-17-scaas-sdk-summary.txt"])["scaas-sdk"]
-    # scaas-tui plan T1: its own crate starts its job (and the crate-wide checks), no other client's; pqvault-core (its feature
-    # `pqvault`) starts it too; its runs/ records start only `docs`
+    # scaas-tui plan T1: its own crate starts its job (and the crate-wide checks), no other client's; pqvault-core and
+    # pqchat-core (its features `pqvault`, `pqchat`) start it too; its runs/ records start only `docs`
     assert {j for j, r in needed(["clients/scaas-tui/src/lib.rs"]).items() if r} == {
         "scaas-tui",
         "test-features",
@@ -369,6 +370,7 @@ if __name__ == "__main__":
         "docs",
     }
     assert needed(["clients/pqvault-core/src/lib.rs"])["scaas-tui"]
+    assert needed(["clients/pqchat-core/src/topics.rs"])["scaas-tui"]
     assert not needed(["clients/scaas-tui/runs/2026-11-17-scaas-tui-summary.txt"])["scaas-tui"]
     assert needed(["smartcontracts/vectors/keystore/keystore.json"])["keystore-vectors"]
     assert all(needed(["docs/x.md"], ["ci-full"]).values())

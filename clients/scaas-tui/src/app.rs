@@ -31,6 +31,8 @@ use scaas_sdk::{Limits, OpState};
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
+#[cfg(feature = "pqchat")]
+mod topics;
 #[cfg(feature = "pqvault")]
 mod vault;
 
@@ -213,6 +215,23 @@ pub enum Cmd {
     /// every vault locked (a seed's lock; the exit and `SIGTSTP` lock them in `Runner::lock_all`)
     #[cfg(feature = "pqvault")]
     VaultsLock,
+    /// plan T14 part C: a public topics read at the instance (`read`'s name: `pqchat instances`, `pqchat topic-page`...)
+    #[cfg(feature = "pqchat")]
+    TopicRead {
+        at: pqchat_core::topics::At,
+        read: crate::vm::topics::Read,
+    },
+    /// a topic record of the UA `key` (`ua`) signed and prepared (pqchat-core's, the SDK's call), its review next:
+    /// `Msg::Prepared`
+    #[cfg(feature = "pqchat")]
+    TopicWrite {
+        seed: String,
+        at: pqchat_core::topics::At,
+        key: KeyRef,
+        ua: String,
+        req: Box<crate::topics::TopicReq>,
+        payer: KeyRef,
+    },
 }
 
 impl Cmd {
@@ -265,6 +284,10 @@ impl Cmd {
             Cmd::VaultWrite { req, .. } => req.name(),
             #[cfg(feature = "pqvault")]
             Cmd::VaultsLock => "pqvault lock-all",
+            #[cfg(feature = "pqchat")]
+            Cmd::TopicRead { read, .. } => read.cli(),
+            #[cfg(feature = "pqchat")]
+            Cmd::TopicWrite { req, .. } => req.name(),
         }
     }
 
@@ -411,6 +434,13 @@ pub enum Msg {
         vault: pqvault_core::B32,
         r: R<Vec<crate::vm::vault::Item>>,
     },
+    /// plan T14 part C: a public topics read's answer (public chain data; `Debug` names the variant only)
+    #[cfg(feature = "pqchat")]
+    TopicRead {
+        at: pqchat_core::topics::At,
+        read: crate::vm::topics::Read,
+        r: R<crate::vm::topics::Answer>,
+    },
 }
 
 impl Msg {
@@ -450,6 +480,8 @@ impl Msg {
             Msg::VaultRows { r, .. } => e(r),
             #[cfg(feature = "pqvault")]
             Msg::VaultItems { r, .. } => e(r),
+            #[cfg(feature = "pqchat")]
+            Msg::TopicRead { r, .. } => e(r),
             Msg::Locked | Msg::WordInList(..) | Msg::Seen { .. } => None,
         }
     }
@@ -494,6 +526,8 @@ impl Msg {
             Msg::VaultRows { .. } => "VaultRows",
             #[cfg(feature = "pqvault")]
             Msg::VaultItems { .. } => "VaultItems",
+            #[cfg(feature = "pqchat")]
+            Msg::TopicRead { .. } => "TopicRead",
         }
     }
 }
@@ -745,6 +779,8 @@ impl App {
                     View::Dex(_) => return None,
                     #[cfg(feature = "pqvault")]
                     View::Vault(_) => return self.vault_public(),
+                    #[cfg(feature = "pqchat")]
+                    View::Topics(_) => return None,
                 };
                 Some(Public::account(&self.accounts.row(&self.seeds, &id)?.info))
             }
@@ -1039,7 +1075,13 @@ impl App {
             | Action::Detail
             | Action::Copy
             | Action::Operations
-            | Action::Reveal => {}
+            | Action::Reveal
+            | Action::NextPage
+            | Action::PrevPage
+            | Action::Expand
+            | Action::VoteUp
+            | Action::VoteDown
+            | Action::VoteWithdraw => {}
         }
         vec![]
     }
@@ -1199,6 +1241,10 @@ impl App {
         #[cfg(feature = "pqvault")]
         if matches!(self.accounts.view, View::Vault(_)) {
             return self.act_vault(a);
+        }
+        #[cfg(feature = "pqchat")]
+        if matches!(self.accounts.view, View::Topics(_)) {
+            return self.act_topics(a);
         }
         let page = self.last.as_ref().map_or(1, |(d, _)| d.lines.len().max(1)) as isize;
         let (acc, seeds) = (&mut self.accounts, &self.seeds);
@@ -1436,6 +1482,15 @@ impl App {
                     return match v {
                         crate::vm::vault::VaultOp::View => self.vault_view(&account, &chain),
                         v => self.vault_form(v),
+                    };
+                }
+                // plan T14 part C: the topics entry opens the row's view; the view's lists at once, its writes their forms
+                #[cfg(feature = "pqchat")]
+                if let Some(ops::Op::Topics(t)) = op {
+                    self.dialog = None;
+                    return match t {
+                        crate::vm::topics::TopicOp::View => self.topics_view(&account, &chain),
+                        t => self.topics_op(t),
                     };
                 }
                 // plan T9: the DEX's entry opens its view of the row, its reads asked
@@ -1759,6 +1814,11 @@ impl App {
 
     /// The form's last Enter.
     fn submit(&mut self) -> Vec<Cmd> {
+        // plan T14 part C: a topics form (a list chosen, or a write and its payer)
+        #[cfg(feature = "pqchat")]
+        if let Some(out) = self.topics_submit() {
+            return out;
+        }
         let pending = self.pending_seed();
         let label = self
             .dialog
@@ -1911,6 +1971,11 @@ impl App {
         }
         #[cfg(feature = "pqvault")]
         let m = match self.vault_msg(m) {
+            Ok(out) => return out,
+            Err(m) => *m,
+        };
+        #[cfg(feature = "pqchat")]
+        let m = match self.topics_msg(m) {
             Ok(out) => return out,
             Err(m) => *m,
         };
@@ -2543,7 +2608,12 @@ impl App {
                 #[cfg(feature = "dex")]
                 View::Dex(x) => x.top = d.lines.start,
                 #[cfg(feature = "pqvault")]
-                View::Vault(_) => {}
+                View::Vault(v) => {
+                    v.top = d.lines.start;
+                    v.tall = d.len > d.lines.len();
+                }
+                #[cfg(feature = "pqchat")]
+                View::Topics(t) => t.set_top(d.lines.start, d.len > d.lines.len()),
             }
         }
         if !d.too_small && d.screen == Screen::Activity && self.dialog.is_none() {
@@ -2676,7 +2746,18 @@ impl App {
                 let View::Vault(v) = &self.accounts.view else {
                     return d;
                 };
-                ui::vault::draw(f, inner, v, self.look)
+                let (lines, len) = ui::vault::draw(f, inner, v, self.look);
+                d.len = len;
+                lines
+            }
+            #[cfg(feature = "pqchat")]
+            (Screen::Accounts, _) if matches!(self.accounts.view, View::Topics(_)) => {
+                let View::Topics(t) = &self.accounts.view else {
+                    return d;
+                };
+                let (lines, len) = ui::topics::draw(f, inner, t, self.look);
+                d.len = len;
+                lines
             }
             (Screen::Accounts, _) => {
                 ui::accounts::draw(f, inner, &self.accounts, &self.seeds, self.look)

@@ -3453,6 +3453,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "pqchat-core"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "getrandom 0.2.17",
+ "scaas-sdk",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "tokio",
+ "tracing",
+ "uuid",
+ "zeroize",
+]
+
+[[package]]
 name = "pqvault-core"
 version = "0.1.0"
 dependencies = [
@@ -4175,8 +4192,10 @@ dependencies = [
  "async-trait",
  "base64 0.22.1",
  "crossterm",
+ "getrandom 0.2.17",
  "icu_properties",
  "libc",
+ "pqchat-core",
  "pqvault-core",
  "ratatui",
  "rustix",

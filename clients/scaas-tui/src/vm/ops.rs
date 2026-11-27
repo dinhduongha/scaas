@@ -93,6 +93,9 @@ pub enum Op {
     /// plan T14 part A (`super::vault`): the vault view of a UA row (`View`), and the view's own forms
     #[cfg(feature = "pqvault")]
     Vault(super::vault::VaultOp),
+    /// plan T14 part C (`super::topics`): the public topics view of a UA row (`View`), and the view's lists and writes
+    #[cfg(feature = "pqchat")]
+    Topics(super::topics::TopicOp),
 }
 
 // the fields beside `send`'s
@@ -203,6 +206,9 @@ impl Op {
             // a vault write is the app contract's call (`AppCore::prepare_app_call`), no entry row
             #[cfg(feature = "pqvault")]
             Op::Vault(_) => return None,
+            // a topic write is the instance's call (`AppCore::prepare_app_call`) carrying a signed record, no entry row
+            #[cfg(feature = "pqchat")]
+            Op::Topics(_) => return None,
             // the SDK's choice by the order's `from`: `CancelUAOrder` (a 32-byte id) or `CancelDexOrder` (an address)
             #[cfg(feature = "dex")]
             Op::DexCancel => ("CancelUAOrder", "mtxCancelOrder"),
@@ -321,6 +327,8 @@ impl Op {
             Op::AdminEntry(i) => super::admin::ENTRIES.get(i).map_or("", |e| e.name),
             #[cfg(feature = "pqvault")]
             Op::Vault(v) => v.title(),
+            #[cfg(feature = "pqchat")]
+            Op::Topics(t) => t.title(),
         }
     }
 
@@ -437,6 +445,9 @@ impl Op {
             // the vault view builds its forms (`super::vault::VaultOp::fields`: secret fields among them)
             #[cfg(feature = "pqvault")]
             Op::Vault(_) => (&[], false),
+            // the topics view builds its forms (`super::topics::TopicOp::fields`)
+            #[cfg(feature = "pqchat")]
+            Op::Topics(_) => (&[], false),
         };
         let mut v = head.to_vec();
         if envelope {
@@ -471,6 +482,9 @@ impl Op {
             // refused by code at the view's first read); the view's own forms are not on the row's list
             #[cfg(feature = "pqvault")]
             Op::Vault(v) => v == super::vault::VaultOp::View && matches!(k, KeyRef::Ua { .. }),
+            // plan T14 part C: the topics of a UA row (the author of every record); the view's own forms are not on the list
+            #[cfg(feature = "pqchat")]
+            Op::Topics(t) => t == super::topics::TopicOp::View && matches!(k, KeyRef::Ua { .. }),
             _ => true,
         }
     }
@@ -487,6 +501,8 @@ pub fn offered(r: &AccountInfo) -> Vec<Op> {
     let all = all.chain([Op::Admin]);
     #[cfg(feature = "pqvault")]
     let all = all.chain([Op::Vault(super::vault::VaultOp::View)]);
+    #[cfg(feature = "pqchat")]
+    let all = all.chain([Op::Topics(super::topics::TopicOp::View)]);
     all.filter(|o| o.offered_for(r)).collect()
 }
 
@@ -616,6 +632,8 @@ pub fn request(op: Op, f: &Form) -> Result<(Req, SubmitPath), &'static str> {
         Op::AdminEntry(_) => return Err(EMPTY),
         #[cfg(feature = "pqvault")]
         Op::Vault(_) => return Err(EMPTY),
+        #[cfg(feature = "pqchat")]
+        Op::Topics(_) => return Err(EMPTY),
         Op::Burn => plain!(Burn, Burn, TOKEN { amount: s(AMOUNT)? }),
         Op::Wrap => plain!(Wrap, Wrap, TOKEN { amount: s(AMOUNT)? }),
         Op::WrapLeg => plain!(

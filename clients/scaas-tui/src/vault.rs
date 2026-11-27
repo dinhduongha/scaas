@@ -138,31 +138,6 @@ fn row(name: &str, value: &str, source: Source) -> ReviewField {
     }
 }
 
-/// The review of an app call (spec §6): the payer's transaction (from, to, value, the EIP-7702 mark), every field the SDK's
-/// review names (the contract, the entry, each argument of the signed record), then `extra` (what the write means: the item
-/// as typed with its secret fields as the placeholder, a merge, an exposure, the affected items).
-pub fn review_of(call: &AppCall, extra: Vec<ReviewField>) -> Vec<ReviewField> {
-    let q = &call.quote;
-    let mut v = vec![
-        row("from", &q.from, Source::Derived),
-        row("to", &q.to, Source::Signed),
-        ReviewField {
-            name: "value".into(),
-            value: q.value.clone(),
-            display: format!("{} wei", q.value),
-            source: Source::Signed,
-        },
-        row(
-            "delegated",
-            if q.delegated { "yes" } else { "no" },
-            Source::Derived,
-        ),
-    ];
-    v.extend(call.review.iter().cloned());
-    v.extend(extra);
-    v
-}
-
 /// An item's fields as review rows, a secret one as the placeholder (CLI-PQV-04: never shown outside its reveal).
 fn item_rows(prefix: &str, v: &Value) -> Vec<ReviewField> {
     let ty = v.get("type").and_then(Value::as_str).unwrap_or_default();

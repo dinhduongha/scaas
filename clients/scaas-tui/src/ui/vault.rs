@@ -5,7 +5,7 @@
 //! first on each (CLI-PQV-08), then the instance and where it came from (owner 2026-11-27). Every string is `Inert`.
 //! UNAUDITED.
 
-use super::layout::wrapped;
+use super::layout::{scroll, wrapped};
 use super::messages::said;
 use super::Look;
 use crate::ui::text::inert_value;
@@ -43,14 +43,28 @@ fn offer_word(o: Offer) -> &'static str {
     }
 }
 
-fn show(f: &mut Frame, area: Rect, doc: Vec<Line<'static>>) -> Range<usize> {
+/// The document from `top` (moved so the lines `keep`, the selection, are on it): the lines drawn and the document's length.
+fn show(
+    f: &mut Frame,
+    area: Rect,
+    doc: Vec<Line<'static>>,
+    top: usize,
+    keep: Range<usize>,
+) -> (Range<usize>, usize) {
     let len = doc.len();
-    f.render_widget(Paragraph::new(doc), area);
-    0..len.min(usize::from(area.height))
+    let shown = scroll(len, usize::from(area.height), top, keep);
+    let lines: Vec<Line> = doc
+        .into_iter()
+        .skip(shown.start)
+        .take(shown.len())
+        .collect();
+    f.render_widget(Paragraph::new(lines), area);
+    (shown, len)
 }
 
-/// The view as it stands: reading, a refusal by its code, the list, the items, an item.
-pub fn draw(f: &mut Frame, area: Rect, v: &Vault, look: Look) -> Range<usize> {
+/// The view as it stands: reading, a refusal by its code, the list, the items, an item; scrolled from the view's top,
+/// following the selection unless a page key moved the view.
+pub fn draw(f: &mut Frame, area: Rect, v: &Vault, look: Look) -> (Range<usize>, usize) {
     let w = usize::from(area.width).saturating_sub(2);
     let at = v.at.as_ref().and_then(|a| a.as_ref().ok());
     let lead = |title| {
@@ -78,35 +92,40 @@ pub fn draw(f: &mut Frame, area: Rect, v: &Vault, look: Look) -> Range<usize> {
             w.saturating_sub(34),
         ));
         d.push(Line::from("  Enter reads them again"));
-        return show(f, area, d);
+        return show(f, area, d, 0, 0..0);
     }
-    match (&v.open, v.item()) {
-        (Some(o), Some(it)) => item(f, area, it, Some(o.field), at, look),
-        (Some(o), None) => items(f, area, o, v.open_row(), at, look),
+    let follow = |k: Range<usize>| if v.follow { k } else { 0..0 };
+    let (doc, keep) = match (&v.open, v.item()) {
+        (Some(o), Some(it)) => item_doc(it, Some(o.field), at, look, w),
+        (Some(o), None) => items_doc(o, v.open_row(), at, look, w),
         (None, _) if v.rows.is_none() => {
             let mut d = lead("Vaults");
             d.push(Line::from("  reading the vaults..."));
-            show(f, area, d)
+            (d, 0..0)
         }
         (None, _) => {
             let mut d = lead("Vaults");
-            list_lines(&mut d, v.rows(), Some(v.sel), look, w);
-            show(f, area, d)
+            let keep = list_lines(&mut d, v.rows(), Some(v.sel), look, w);
+            (d, keep)
         }
-    }
+    };
+    show(f, area, doc, v.top, follow(keep))
 }
 
+/// The rows' lines; the selected row's lines returned.
 fn list_lines(
     doc: &mut Vec<Line<'static>>,
     rows: &[Row],
     sel: Option<usize>,
     look: Look,
     w: usize,
-) {
+) -> Range<usize> {
     if rows.is_empty() {
         doc.push(Line::from("  no vault found for this account"));
     }
+    let mut keep = 0..0;
     for (i, r) in rows.iter().enumerate() {
+        let start = doc.len();
         let mark = if sel == Some(i) { "> " } else { "  " };
         let state = match (r.pending, r.verified) {
             (true, _) => "pending ",
@@ -130,8 +149,12 @@ fn list_lines(
         }
         let o: Vec<&str> = offers(r).iter().map(|o| offer_word(*o)).collect();
         doc.push(Line::from(format!("    offers    {}", o.join(", "))));
+        if sel == Some(i) {
+            keep = start..doc.len();
+        }
         doc.push(Line::from(""));
     }
+    keep
 }
 
 /// The vault list; `sel` the selected vault's index.
@@ -145,8 +168,8 @@ pub fn list(
 ) -> Range<usize> {
     let w = usize::from(area.width).saturating_sub(2);
     let mut doc = head(look, "Vaults", at, w);
-    list_lines(&mut doc, rows, sel, look, w);
-    show(f, area, doc)
+    let keep = list_lines(&mut doc, rows, sel, look, w);
+    show(f, area, doc, 0, keep).0
 }
 
 /// An unlocked vault's items by type and title.
@@ -159,7 +182,19 @@ pub fn items(
     look: Look,
 ) -> Range<usize> {
     let w = usize::from(area.width).saturating_sub(2);
+    let (doc, keep) = items_doc(o, row, at, look, w);
+    show(f, area, doc, 0, keep).0
+}
+
+fn items_doc(
+    o: &Open,
+    row: Option<&Row>,
+    at: Option<&At>,
+    look: Look,
+    w: usize,
+) -> (Vec<Line<'static>>, Range<usize>) {
     let mut doc = head(look, "Items", at, w);
+    let mut keep = 0..0;
     if let Some(r) = row {
         doc.extend(wrapped(
             vec![Span::raw("  vault ")],
@@ -174,6 +209,7 @@ pub fn items(
     }
     for (i, it) in o.items.iter().enumerate() {
         let mark = if o.sel == i { "> " } else { "  " };
+        let start = doc.len();
         let kind = match (it.unreadable, it.kind) {
             (true, _) => "unreadable",
             (false, None) => "unsupported",
@@ -186,8 +222,11 @@ pub fn items(
             it.title.text(look.ascii),
             w.saturating_sub(15),
         ));
+        if o.sel == i {
+            keep = start..doc.len();
+        }
     }
-    show(f, area, doc)
+    (doc, keep)
 }
 
 /// One item: its type (unsupported when unknown), title and fields; `sel` the selected field.
@@ -200,10 +239,22 @@ pub fn item(
     look: Look,
 ) -> Range<usize> {
     let w = usize::from(area.width).saturating_sub(2);
+    let (doc, keep) = item_doc(it, sel, at, look, w);
+    show(f, area, doc, 0, keep).0
+}
+
+fn item_doc(
+    it: &Item,
+    sel: Option<usize>,
+    at: Option<&At>,
+    look: Look,
+    w: usize,
+) -> (Vec<Line<'static>>, Range<usize>) {
     let mut doc = head(look, "Item", at, w);
+    let mut keep = 0..0;
     if it.unreadable {
         doc.push(Line::from("  this version cannot be read on this device"));
-        return show(f, area, doc);
+        return (doc, keep);
     }
     doc.extend(wrapped(
         vec![Span::raw("  type   ")],
@@ -229,6 +280,7 @@ pub fn item(
     doc.push(Line::from(""));
     for (i, fl) in it.drawn() {
         let mark = if sel == Some(i) { "> " } else { "  " };
+        let start = doc.len();
         doc.extend(wrapped(
             vec![Span::raw(mark)],
             2,
@@ -243,6 +295,9 @@ pub fn item(
                 w.saturating_sub(6),
             ));
         }
+        if sel == Some(i) {
+            keep = start..doc.len();
+        }
     }
-    show(f, area, doc)
+    (doc, keep)
 }

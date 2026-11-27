@@ -61,6 +61,8 @@ pub fn draw(f: &mut Frame, area: Rect, vm: &Accounts, seeds: &Seeds, look: Look)
         View::Dex(_) => 0..0,
         #[cfg(feature = "pqvault")]
         View::Vault(_) => 0..0,
+        #[cfg(feature = "pqchat")]
+        View::Topics(_) => 0..0,
     }
 }
 

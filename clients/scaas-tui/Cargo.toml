@@ -34,6 +34,9 @@ admin = ["scaas-sdk/admin"]
 dev-profiles = ["scaas-sdk/dev-profiles"]
 # spec §5.10 (O8): the vault screens over `pqvault-core` (plan T14 part A)
 pqvault = ["dep:pqvault-core"]
+# spec §5.10 (O9): the public topics over `pqchat-core` (plan T14 part C); `pqchat-core` reaches Matrix through a transport
+# trait only (no Matrix crate in its graph, tests/feature_tree.rs): part B adds the one Matrix stack here
+pqchat = ["dep:pqchat-core", "dep:getrandom"]
 # the PTY tests' injected faults (a panic on the UI thread or a worker, a fake `Internal`, extra feature bits), read from the
 # environment only in a build with this feature; never default, never in a release
 test-hooks = []
@@ -51,6 +54,9 @@ scaas-sdk = { path = "../scaas-sdk", default-features = false, features = [
 # the endpoint types `SdkConfig` takes (`Class`, `Policy`, `EndpointAuth`, `Secret`), as the CLI; no call into it
 scaas-rpc = { path = "../scaas-rpc", default-features = false }
 pqvault-core = { path = "../pqvault-core", optional = true }
+pqchat-core = { path = "../pqchat-core", optional = true }
+# a topic's and an entry's nonce (P36): 8 bytes of the OS generator, the version `pqchat-core` takes (not a key)
+getrandom = { version = "0.2", optional = true }
 ratatui = { version = "=0.30.2", default-features = false, features = ["crossterm"] }
 crossterm = { version = "=0.29.0", default-features = false, features = ["bracketed-paste", "events"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "sync", "time"] }

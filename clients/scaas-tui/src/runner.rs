@@ -87,6 +87,9 @@ pub struct Runner {
     /// plan T14 part A: the PqVault scope and the vaults of this process (`None`: the scope was refused)
     #[cfg(feature = "pqvault")]
     vaults: Option<Arc<crate::vault::Vaults>>,
+    /// plan T14 part C: `pqchat-core`'s topics over the SDK (`None`: not set, or its scope refused)
+    #[cfg(feature = "pqchat")]
+    topics: Option<Arc<crate::topics::Topics>>,
     /// the test hooks' count of operation commands run (prepare, submit)
     #[cfg(feature = "test-hooks")]
     pub ops: Arc<std::sync::atomic::AtomicUsize>,
@@ -211,9 +214,46 @@ fn keep_native(m: &Prepareds, r: Result<NativeQuote, &'static str>) -> Result<Sh
     Ok(shown)
 }
 
-/// A vault write's prepared call kept as a native send (sent by `submit_native_send` after the confirm), and what its review
-/// shows: the payer's transaction, every field of the SDK's review of the call, what the write means (plan T14 part A).
-#[cfg(feature = "pqvault")]
+#[cfg(any(feature = "pqvault", feature = "pqchat"))]
+fn app_row(name: &str, value: &str, source: Source) -> ReviewField {
+    ReviewField {
+        name: name.into(),
+        value: value.into(),
+        display: value.into(),
+        source,
+    }
+}
+
+#[cfg(any(feature = "pqvault", feature = "pqchat"))]
+/// The review of an app call (spec §6): the payer's transaction (from, to, value, the EIP-7702 mark), every field the SDK's
+/// review names (the contract, the entry, each argument of the signed record), then `extra` (what the write means: the item
+/// as typed with its secret fields as the placeholder, a merge, an exposure, the affected items).
+pub fn review_of(call: &scaas_sdk::app_core::AppCall, extra: Vec<ReviewField>) -> Vec<ReviewField> {
+    let q = &call.quote;
+    let mut v = vec![
+        app_row("from", &q.from, Source::Derived),
+        app_row("to", &q.to, Source::Signed),
+        ReviewField {
+            name: "value".into(),
+            value: q.value.clone(),
+            display: format!("{} wei", q.value),
+            source: Source::Signed,
+        },
+        app_row(
+            "delegated",
+            if q.delegated { "yes" } else { "no" },
+            Source::Derived,
+        ),
+    ];
+    v.extend(call.review.iter().cloned());
+    v.extend(extra);
+    v
+}
+
+/// An app write's prepared call (a vault's, plan T14 part A; a topic record's, part C) kept as a native send (sent by
+/// `submit_native_send` after the confirm), and what its review shows: the payer's transaction, every field of the SDK's
+/// review of the call, what the write means.
+#[cfg(any(feature = "pqvault", feature = "pqchat"))]
 fn keep_app(m: &Prepareds, call: scaas_sdk::app_core::AppCall, extra: Vec<ReviewField>) -> Shown {
     let entry = call
         .review
@@ -227,7 +267,7 @@ fn keep_app(m: &Prepareds, call: scaas_sdk::app_core::AppCall, extra: Vec<Review
         ),
         chain: call.quote.chain.clone(),
         entry,
-        fields: crate::vault::review_of(&call, extra),
+        fields: review_of(&call, extra),
         signer: call.quote.key.clone(),
         expires_at: u64::MAX,
         opaque: false,
@@ -263,6 +303,8 @@ impl Runner {
         Runner {
             #[cfg(feature = "pqvault")]
             vaults,
+            #[cfg(feature = "pqchat")]
+            topics: None,
             sdk,
             tx,
             backups: Arc::default(),
@@ -314,6 +356,8 @@ impl Runner {
         let admin = self.sdk.admin();
         #[cfg(feature = "pqvault")]
         let vaults = self.vaults.clone();
+        #[cfg(feature = "pqchat")]
+        let topics = self.topics.clone();
         // a read's endpoint failures name endpoints of this chain's RPC list
         let chain = match &c {
             Cmd::AccountMarks { chain, .. }
@@ -757,6 +801,33 @@ impl Runner {
                     }
                     Msg::Locked
                 }
+                #[cfg(feature = "pqchat")]
+                Cmd::TopicRead { at, read } => Msg::TopicRead {
+                    r: match &topics {
+                        Some(t) => t.read(&at, read.clone()).await,
+                        None => Err("AppLabelRefused"),
+                    },
+                    at,
+                    read,
+                },
+                #[cfg(feature = "pqchat")]
+                Cmd::TopicWrite {
+                    seed,
+                    at,
+                    key,
+                    ua,
+                    req,
+                    payer,
+                } => Msg::Prepared {
+                    r: match &topics {
+                        Some(t) => t
+                            .write(&at, &pqchat_core::session::Me { key, ua }, *req, &payer)
+                            .await
+                            .map(|(call, extra)| keep_app(&prepared, call, extra)),
+                        None => Err("AppLabelRefused"),
+                    },
+                    seed,
+                },
             };
             if let Some((node, failed)) = seen {
                 let _ = tx.send(Msg::Seen {
@@ -799,6 +870,13 @@ impl Runner {
         let mut r = Runner::new(sdk, tx);
         r.vaults = Some(vaults);
         r
+    }
+
+    /// This Runner with `pqchat-core`'s topics (lib.rs, over the chain profiles; a test's, over a seam).
+    #[cfg(feature = "pqchat")]
+    pub fn with_topics(mut self, topics: Arc<crate::topics::Topics>) -> Runner {
+        self.topics = Some(topics);
+        self
     }
 
     /// How many seeds are unlocked now (the test hooks' report).

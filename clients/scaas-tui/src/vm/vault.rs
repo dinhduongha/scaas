@@ -417,6 +417,11 @@ pub struct Vault {
     pub note: Option<&'static str>,
     /// the vaults the Runner holds unlocked (Enter reads their items again, no passphrase asked)
     pub unlocked: std::collections::BTreeSet<B32>,
+    /// the first line the last frame drew, and whether the view follows the selection (a page key moves the view alone)
+    pub top: usize,
+    pub follow: bool,
+    /// the last frame drew less than the whole document: the page keys are offered
+    pub tall: bool,
 }
 
 impl Vault {
@@ -432,7 +437,56 @@ impl Vault {
             open: None,
             note: None,
             unlocked: std::collections::BTreeSet::new(),
+            top: 0,
+            follow: true,
+            tall: false,
         }
+    }
+
+    /// A page key: the view moves by `by` lines, the selection stays.
+    pub fn page(&mut self, by: isize) {
+        self.follow = false;
+        self.top = self.top.saturating_add_signed(by);
+    }
+
+    /// Another level shown (the list, the items, an item): from its top, following the selection.
+    pub fn reset_scroll(&mut self) {
+        self.top = 0;
+        self.follow = true;
+    }
+
+    /// The listing read (again): the selection kept on the same vault where it is still listed.
+    pub fn set_rows(&mut self, r: Result<Vec<Row>, &'static str>) {
+        let was = self.row().map(|r| r.vault);
+        self.rows = Some(r);
+        let rows = self.rows();
+        self.sel = was
+            .and_then(|v| rows.iter().position(|r| r.vault == v))
+            .unwrap_or(self.sel)
+            .min(rows.len().saturating_sub(1));
+    }
+
+    /// A vault's items opened (again): the selection kept on the same item where the same vault was open.
+    pub fn set_items(&mut self, vault: B32, items: Vec<Item>) {
+        let was = self
+            .open
+            .as_ref()
+            .filter(|o| o.vault == vault)
+            .and_then(|o| o.items.get(o.sel))
+            .map(|i| i.item);
+        let sel = was
+            .and_then(|id| items.iter().position(|i| i.item == id))
+            .unwrap_or(0);
+        if was.is_none() {
+            self.reset_scroll();
+        }
+        self.open = Some(Open {
+            vault,
+            items,
+            sel,
+            item: None,
+            field: 0,
+        });
     }
 
     pub fn rows(&self) -> &[Row] {
@@ -506,6 +560,9 @@ impl Vault {
         if n >= 2 {
             v.extend([Action::Up, Action::Down]);
         }
+        if self.tall || self.top > 0 {
+            v.extend([Action::PageUp, Action::PageDown]);
+        }
         match (self.item(), &self.open) {
             (Some(it), _) => {
                 let sel = self.open.as_ref().map_or(0, |o| o.field);
@@ -534,6 +591,7 @@ impl Vault {
 
     /// A move over the rows, the items or the item's fields.
     pub fn step(&mut self, by: isize) {
+        self.follow = true;
         let rows = self.rows().len();
         match &mut self.open {
             Some(o) => match o.item {

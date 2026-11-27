@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The build holds the TUI to the SDK's surface (plan T1; CLI-TUI-17, spec §3): `cargo tree -e features` of the default build
 //! has none of the SDK features `native-networks`, `raw-native`, `opaque-calls`, `vectors`, no Trust Wallet Core, no app core
-//! and no `matrix-sdk`, and one PQZ set; `pqvault-core` appears only under `pqvault`. The control: a scratch manifest that adds
-//! `raw-native` is refused by the same check.
+//! and no `matrix-sdk`, and one PQZ set; `pqvault-core` appears only under `pqvault`, `pqchat-core` only under `pqchat` (plan
+//! T14 part C: with no Matrix crate of any name in that build: the crate reaches Matrix through a transport trait). The
+//! control: a scratch manifest that adds `raw-native` is refused by the same check.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 use std::path::{Path, PathBuf};
@@ -116,6 +117,24 @@ fn feature_tree() {
     let vault = tree(&m, &["pqvault"]);
     assert!(has_crate(&vault, "pqvault-core"));
     assert_eq!(refused(&vault), Vec::<String>::new());
+    // pqchat-core only under `pqchat`: nothing else refused, no Matrix crate of any name
+    let chat = tree(&m, &["pqchat"]);
+    assert!(has_crate(&chat, "pqchat-core"));
+    let bad: Vec<String> = refused(&chat)
+        .into_iter()
+        .filter(|l| !l.starts_with("pqchat-core"))
+        .collect();
+    assert_eq!(bad, Vec::<String>::new());
+    assert!(
+        !chat.lines().any(|l| l
+            .split_whitespace()
+            .next()
+            .is_some_and(|n| n.starts_with("matrix"))),
+        "no Matrix crate under pqchat"
+    );
+    for t in [&default, &min, &vault] {
+        assert!(!has_crate(t, "pqchat-core"));
+    }
     // the control: a scratch manifest adding `raw-native` fails the same check
     let d = tempfile::tempdir().unwrap();
     let scratch = scratch_manifest(d.path(), "raw-native");

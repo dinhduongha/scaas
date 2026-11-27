@@ -18,6 +18,8 @@ pub mod review;
 pub mod seeds;
 pub mod settings;
 pub mod text;
+#[cfg(feature = "pqchat")]
+pub mod topics;
 #[cfg(feature = "pqvault")]
 pub mod vault;
 

@@ -1,0 +1,1733 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The public topics (plan T14 part C; spec §5.10; CLI-TUI-31, CLI-TUI-05, CLI-TUI-08, CLI-TUI-16; topics spec P33-P46): the
+//! view models and screens with fixed data, and the App and Runner over a real `Sdk` (a memory store, the repository seed)
+//! and `pqchat-core`'s `PqChat` over a seam of its chain port that plays the instance (the factory's listing, the topic views
+//! answered from a table, every prepared write recorded and answered with a call that is never sent). Each record is signed
+//! by `ua-rs` through the SDK as in a real run. Only in a build with `pqchat`.
+#![cfg(feature = "pqchat")]
+#![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
+
+use async_trait::async_trait;
+use crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
+use pqchat_core::model::{hex, ZERO32};
+use pqchat_core::net::Net;
+use pqchat_core::session::Me;
+use pqchat_core::topics::{At, Entry, List, Page, RefFault, RefState, Topic, PAGE_MAX};
+use pqchat_core::{ChainConf, PqChat, PqChatConfig, PqChatError};
+use ratatui::backend::TestBackend;
+use ratatui::buffer::Buffer;
+use ratatui::Terminal;
+use scaas_sdk::account::AccountInfo;
+use scaas_sdk::app_core::{AppCall, SecretBytes};
+use scaas_sdk::op::{KeyRef, ReviewField, Source, SubmitPath, SubmitQuote};
+use scaas_sdk::pqchat_records::PqEntryRef;
+use scaas_sdk::vault::ImportWords;
+use scaas_sdk::wallet::NativeQuote;
+use scaas_sdk::{Limits, RuntimeChoice, Sdk, SdkConfig};
+use scaas_tui::app::{App, Cmd, Msg};
+use scaas_tui::config::Keymap;
+use scaas_tui::input::{Action, Mode};
+use scaas_tui::runner::Runner;
+use scaas_tui::topics::{TopicReq, Topics as Chat};
+use scaas_tui::ui::Look;
+use scaas_tui::vm::accounts::{Chain, View};
+use scaas_tui::vm::ops::Op;
+use scaas_tui::vm::seeds::Dialog;
+use scaas_tui::vm::send::PAYER_NOTE;
+use scaas_tui::vm::topics::{Answer, Level, Read, Score, TopicOp, Topics, PAGE, PUBLIC};
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use zeroize::Zeroizing;
+
+const LOOK: Look = Look {
+    colour: false,
+    ascii: false,
+};
+const CHAIN: &str = "local";
+const INSTANCE: &str = "0x5ca00000000000000000000000000000000000c1";
+const FACTORY: &str = "0x5ca00000000000000000000000000000000000f1";
+const REGISTRY: &str = "0x5ca00000000000000000000000000000000000a1";
+const PAYER: &str = "0x00000000000000000000000000000000000000a1";
+const KIND: u16 = 0x0131;
+const REPO: &str = "bench hurt jump file august wise shallow faculty impulse spring exact slush thunder author capable act festival slice deposit sauce coconut afford frown better";
+/// ESC sequences, U+202E, an OSC 52 sequence and a link, in Markdown
+const BAD: &str =
+    "# head **bold** a\u{202e}b \u{1b}[2J\u{1b}]52;c;Zm9v\u{7} [x](https://x.example)";
+
+/// One live PqChat scope at a time (the SDK refuses overlapping live label prefixes); the scrypt of the import.
+static ONE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+fn run<F: std::future::Future>(f: F) -> F::Output {
+    tokio::runtime::Builder::new_multi_thread()
+        .thread_stack_size(8 << 20)
+        .enable_all()
+        .build()
+        .unwrap()
+        .block_on(f)
+}
+
+fn uid(n: u8) -> String {
+    hex(&[n; 32])
+}
+
+/// A 32-byte id: `tag` first, `n` last.
+fn id(tag: u8, n: u8) -> String {
+    format!("0x{tag:02x}{:060x}{n:02x}", 0)
+}
+
+fn other() -> String {
+    id(0xee, 1)
+}
+
+// ------------------------------------------------------------------ the instance's seam
+
+#[derive(Clone)]
+struct E {
+    topic: String,
+    author: String,
+    parent: String,
+    depth: u64,
+    r: Option<PqEntryRef>,
+    versions: Vec<Vec<u8>>,
+}
+
+#[derive(Default)]
+struct St {
+    topics: Vec<String>,
+    /// id -> (admin, name, about, openReplies, seq)
+    topic: BTreeMap<String, (String, String, Vec<u8>, bool, u64)>,
+    entries: BTreeMap<String, E>,
+    posts: BTreeMap<String, Vec<String>>,
+    replies: BTreeMap<String, Vec<String>>,
+    writers: BTreeMap<String, Vec<String>>,
+    by_author: BTreeMap<String, Vec<String>>,
+    score: BTreeMap<String, (u64, u64)>,
+    votes: BTreeMap<(String, String), (i8, u64)>,
+    reads: Vec<(String, Value)>,
+    writes: Vec<(String, Value)>,
+}
+
+#[derive(Default)]
+struct Seam {
+    st: Mutex<St>,
+}
+
+impl St {
+    fn add_topic(&mut self, tid: &str, admin: &str, name: &str) {
+        self.topics.push(tid.into());
+        self.topic.insert(
+            tid.into(),
+            (admin.into(), name.into(), b"about".to_vec(), true, 0),
+        );
+    }
+
+    fn add_entry(&mut self, eid: &str, topic: &str, author: &str, parent: Option<&str>, n: usize) {
+        let depth = parent.map_or(0, |p| self.entries[p].depth + 1);
+        let versions = (1..=n).map(|i| format!("body {i}").into_bytes()).collect();
+        self.entries.insert(
+            eid.into(),
+            E {
+                topic: topic.into(),
+                author: author.into(),
+                parent: parent.unwrap_or(ZERO32).into(),
+                depth,
+                r: None,
+                versions,
+            },
+        );
+        match parent {
+            None => self.posts.entry(topic.into()).or_default().push(eid.into()),
+            Some(p) => self.replies.entry(p.into()).or_default().push(eid.into()),
+        }
+        self.by_author
+            .entry(author.into())
+            .or_default()
+            .push(eid.into());
+    }
+}
+
+fn arg(v: &Value, k: &str) -> String {
+    v[k].as_str().unwrap_or_default().to_string()
+}
+
+fn paged(ids: &[String], args: &Value) -> Value {
+    let start: usize = arg(args, "start").parse().unwrap();
+    let count: usize = arg(args, "count").parse().unwrap();
+    let page: Vec<&String> = ids.iter().skip(start).take(count).collect();
+    json!({"ids": page, "total": ids.len().to_string()})
+}
+
+fn flatten(prefix: &str, v: &Value, out: &mut Vec<ReviewField>) {
+    match v {
+        Value::Object(o) => o
+            .iter()
+            .for_each(|(k, x)| flatten(&format!("{prefix}.{k}"), x, out)),
+        Value::Array(a) => a
+            .iter()
+            .enumerate()
+            .for_each(|(i, x)| flatten(&format!("{prefix}.{i}"), x, out)),
+        Value::String(t) => out.push(field(prefix, t)),
+        o => out.push(field(prefix, &o.to_string())),
+    }
+}
+
+fn field(name: &str, value: &str) -> ReviewField {
+    ReviewField {
+        name: name.into(),
+        value: value.into(),
+        display: value.into(),
+        source: Source::Derived,
+    }
+}
+
+fn submit_quote(payer: &KeyRef) -> SubmitQuote {
+    SubmitQuote {
+        path: SubmitPath::SelfRelay {
+            payer: payer.clone(),
+        },
+        payer: Some(PAYER.into()),
+        gas_limit: 100_000,
+        regular_gas: 100_000,
+        gas: Some(100_000),
+        gas_from: None,
+        max_fee_per_gas: "1".into(),
+        max_priority_fee_per_gas: "1".into(),
+        max_cost: "100000".into(),
+        fee_to_relayer: "0".into(),
+        gateways: vec![],
+        tx_nonce: 0,
+        tx_type: 2,
+    }
+}
+
+#[async_trait]
+impl Net for Seam {
+    async fn read(
+        &self,
+        _chain: &str,
+        contract: &str,
+        item: &'static str,
+        args: Value,
+    ) -> Result<Value, PqChatError> {
+        pqchat_core::net::trust(item)?;
+        let mut st = self.st.lock().unwrap();
+        st.reads.push((item.into(), args.clone()));
+        let none = PqEntryRef {
+            chain_uid: ZERO32.into(),
+            pqchat: hex(&[0; 20]),
+            entry_id: ZERO32.into(),
+            content_hash: ZERO32.into(),
+        };
+        let v = match item {
+            "IOpenFactory.contractsPage" => {
+                json!({"page": [{"addr": INSTANCE, "contractClass": "3",
+                "version": "1"}], "total": "1"})
+            }
+            "IOpenFactory.infoOf" => {
+                let listed = arg(&args, "c").eq_ignore_ascii_case(INSTANCE);
+                json!({"0": {"addr": arg(&args, "c"), "contractClass": if listed { "3" } else { "4" },
+                    "version": "1"}})
+            }
+            _ if !contract.eq_ignore_ascii_case(INSTANCE) => return Err(PqChatError::Internal),
+            "IPqChat.topics" => paged(&st.topics, &args),
+            "IPqChat.topicsByAdmin" => {
+                let a = arg(&args, "admin_");
+                let ids: Vec<String> = st
+                    .topics
+                    .iter()
+                    .filter(|t| st.topic[*t].0 == a)
+                    .cloned()
+                    .collect();
+                paged(&ids, &args)
+            }
+            "IPqChat.posts" => paged(
+                st.posts.get(&arg(&args, "topicId")).unwrap_or(&vec![]),
+                &args,
+            ),
+            "IPqChat.replies" => paged(
+                st.replies.get(&arg(&args, "parentId")).unwrap_or(&vec![]),
+                &args,
+            ),
+            "IPqChat.writersOf" => paged(
+                st.writers.get(&arg(&args, "topicId")).unwrap_or(&vec![]),
+                &args,
+            ),
+            "IPqChat.byAuthor" => paged(
+                st.by_author.get(&arg(&args, "author")).unwrap_or(&vec![]),
+                &args,
+            ),
+            "IPqChat.topicOf" => {
+                let (a, n, ab, o, q) = st
+                    .topic
+                    .get(&arg(&args, "topicId"))
+                    .ok_or(PqChatError::Internal)?;
+                json!({"t": {"admin": a, "nonce": "1", "homeChain": uid(7), "homeChatContract": INSTANCE,
+                    "name": n, "about": hex(ab), "openReplies": o}, "seq": q.to_string()})
+            }
+            "IPqChat.entryOf" => {
+                let e = st
+                    .entries
+                    .get(&arg(&args, "entryId"))
+                    .ok_or(PqChatError::Internal)?;
+                let r = e.r.clone().unwrap_or(none);
+                json!({"0": {"topicId": e.topic, "author": e.author, "parentId": e.parent,
+                    "depth": e.depth.to_string(),
+                    "ref": {"chainUid": r.chain_uid, "pqchat": r.pqchat, "entryId": r.entry_id,
+                        "contentHash": r.content_hash},
+                    "mediaType": "text/markdown", "body": hex(e.versions.last().unwrap()),
+                    "sigHash": ZERO32, "versionCount": e.versions.len().to_string()}})
+            }
+            "IPqChat.versionAt" => {
+                let e = &st.entries[&arg(&args, "entryId")];
+                let n: usize = arg(&args, "version").parse().unwrap();
+                json!({"mediaType": "text/markdown", "body": hex(&e.versions[n - 1])})
+            }
+            "IPqChat.scoreOf" => {
+                let (u, d) = st
+                    .score
+                    .get(&arg(&args, "entryId"))
+                    .copied()
+                    .unwrap_or_default();
+                json!({"up": u.to_string(), "down": d.to_string()})
+            }
+            "IPqChat.voteOf" => {
+                let k = (arg(&args, "entryId"), arg(&args, "ua"));
+                let (v, q) = st.votes.get(&k).copied().unwrap_or_default();
+                json!({"value": v.to_string(), "seq": q.to_string()})
+            }
+            "IPqChat.writerOf" => json!({"granted": false, "seq": "0"}),
+            _ => return Err(PqChatError::Internal),
+        };
+        Ok(v)
+    }
+
+    async fn prepare(
+        &self,
+        chain: &str,
+        contract: &str,
+        item: &'static str,
+        args: Value,
+        payer: &KeyRef,
+    ) -> Result<AppCall, PqChatError> {
+        self.st
+            .lock()
+            .unwrap()
+            .writes
+            .push((item.into(), args.clone()));
+        let mut review = vec![field("contract", contract), field("entry", item)];
+        flatten("args", &args, &mut review);
+        Ok(AppCall {
+            review,
+            quote: NativeQuote {
+                key: payer.clone(),
+                chain: chain.into(),
+                from: PAYER.into(),
+                to: contract.into(),
+                value: "0".into(),
+                data: "0x".into(),
+                quote: submit_quote(payer),
+                delegated: false,
+            },
+        })
+    }
+
+    async fn submit(&self, _call: AppCall) -> Result<String, PqChatError> {
+        Err(PqChatError::Internal)
+    }
+}
+
+// ------------------------------------------------------------------ the world
+
+struct World {
+    sdk: Arc<Sdk>,
+    seed: String,
+    seam: Arc<Seam>,
+    chat: Arc<Chat>,
+    /// the main UA row's UA
+    me: String,
+}
+
+fn sec(b: &[u8]) -> Arc<SecretBytes> {
+    Arc::new(SecretBytes::from_zeroizing(Zeroizing::new(b.to_vec())).unwrap())
+}
+
+async fn world() -> World {
+    let sdk = Sdk::open(SdkConfig {
+        profiles: vec![],
+        store: scaas_sdk::vault::MemoryStore::new(),
+        authenticator: None,
+        rp_id: None,
+        runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
+        limits: Limits::default(),
+        clock: None,
+        gas_tables: vec![],
+    })
+    .await
+    .unwrap();
+    let seed = sdk
+        .vault()
+        .import_words(ImportWords {
+            label: "full".into(),
+            words: sec(REPO.as_bytes()),
+            vault_passphrase: sec(b"river-otter-7 canary"),
+        })
+        .await
+        .unwrap()
+        .id;
+    let scope = pqchat_core::scope(&sdk).unwrap();
+    let seam = Arc::new(Seam::default());
+    let conf = PqChatConfig {
+        chains: vec![ChainConf {
+            chain: CHAIN.into(),
+            chain_uid: uid(7),
+            registry: REGISTRY.into(),
+            factory: FACTORY.into(),
+        }],
+        ..PqChatConfig::default()
+    };
+    let pq = PqChat::with_net(
+        scope,
+        seam.clone(),
+        Arc::new(pqchat_core::MemoryStore::new()),
+        conf,
+    );
+    let wl = scaas_ua::wallet::Wallet::from_mnemonic(REPO, "").unwrap();
+    let me = hex(&wl.ua_key(KIND, 0, 0).unwrap().ua().unwrap());
+    World {
+        sdk,
+        seed,
+        seam,
+        chat: Arc::new(Chat { pq }),
+        me,
+    }
+}
+
+fn press(c: KeyCode) -> Event {
+    Event::Key(KeyEvent::new(c, KeyModifiers::NONE))
+}
+
+fn account(id: &str, seed: &str, shape: &str, network: Option<&str>, id_text: &str) -> AccountInfo {
+    AccountInfo {
+        id: id.into(),
+        seed: seed.into(),
+        name: id.into(),
+        shape: shape.into(),
+        kind: (shape == "ua").then_some(KIND),
+        account: Some(0),
+        index: Some(0),
+        network: network.map(Into::into),
+        id_text: id_text.into(),
+        verified: true,
+        delegated: false,
+    }
+}
+
+fn text(b: &Buffer) -> String {
+    let mut s = String::new();
+    for y in 0..b.area.height {
+        for x in 0..b.area.width {
+            s.push_str(b[(x, y)].symbol());
+        }
+        s.push('\n');
+    }
+    s
+}
+
+/// The App and Runner over the world: the accounts screen of the seed, its main UA row and a native EVM payer row.
+struct D {
+    app: App,
+    r: Runner,
+    rx: tokio::sync::mpsc::UnboundedReceiver<Msg>,
+    sent: Vec<Cmd>,
+    w: World,
+    ms: u64,
+    t0: Instant,
+}
+
+impl D {
+    async fn new(w: World) -> D {
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        let r = Runner::new(w.sdk.clone(), tx).with_topics(w.chat.clone());
+        let mut app = App::new(vec![], LOOK, Keymap::Basic);
+        app.alt_confirmed = true;
+        app.accounts.chains = vec![Chain {
+            key: CHAIN.into(),
+            index: false,
+        }];
+        app.accounts.chain = Some(CHAIN.into());
+        let mut d = D {
+            app,
+            r,
+            rx,
+            sent: vec![],
+            w,
+            ms: 0,
+            t0: Instant::now(),
+        };
+        d.feed().await;
+        d.key(KeyCode::Tab).await;
+        d.feed().await;
+        d
+    }
+
+    async fn feed(&mut self) {
+        let seeds = self.w.sdk.vault().seeds().await.unwrap();
+        self.app.msg(Msg::Seeds(Ok(seeds)));
+        let seed = self.w.seed.clone();
+        let me = self.w.me.clone();
+        self.app.msg(Msg::Accounts {
+            seed: seed.clone(),
+            chain: None,
+            r: Ok(vec![
+                account("main", &seed, "ua", None, &me),
+                account("pay", &seed, "native", Some("evm"), PAYER),
+            ]),
+        });
+    }
+
+    fn st(&self) -> std::sync::MutexGuard<'_, St> {
+        self.w.seam.st.lock().unwrap()
+    }
+
+    /// Runs the commands, every result fed back, until nothing is pending.
+    async fn go(&mut self, cmds: Vec<Cmd>) -> Vec<Cmd> {
+        let mut all = vec![];
+        let (mut q, mut pending) = (cmds, 0usize);
+        loop {
+            for c in std::mem::take(&mut q) {
+                self.sent.push(c.clone());
+                all.push(c.clone());
+                if c.local() {
+                    continue;
+                }
+                pending += 1;
+                self.r.run(c);
+            }
+            if pending == 0 {
+                return all;
+            }
+            let m = tokio::time::timeout(Duration::from_secs(120), self.rx.recv())
+                .await
+                .unwrap()
+                .unwrap();
+            if !matches!(m, Msg::Seen { .. }) {
+                pending -= 1;
+            }
+            q = self.app.msg(m);
+        }
+    }
+
+    fn now(&self) -> Instant {
+        self.t0 + Duration::from_millis(self.ms)
+    }
+
+    async fn input(&mut self, batch: &[Event]) -> Vec<Cmd> {
+        self.ms += 10;
+        let c = self.app.input(batch, self.now());
+        self.go(c).await
+    }
+
+    async fn key(&mut self, c: KeyCode) -> Vec<Cmd> {
+        self.input(&[press(c)]).await
+    }
+
+    async fn typed(&mut self, s: &str) {
+        for ch in s.chars() {
+            self.key(KeyCode::Char(ch)).await;
+        }
+    }
+
+    fn frame(&mut self, w: u16, h: u16) -> String {
+        let mut t = Terminal::new(TestBackend::new(w, h)).unwrap();
+        let mut d = None;
+        t.draw(|f| d = Some(self.app.render(f))).unwrap();
+        self.app.frame_done(d.unwrap(), self.now());
+        text(t.backend().buffer())
+    }
+
+    fn view(&self) -> &Topics {
+        match &self.app.accounts.view {
+            View::Topics(t) => t,
+            v => panic!("not the topics view: {v:?}"),
+        }
+    }
+
+    fn ids(&self) -> Vec<String> {
+        self.view().nodes().into_iter().map(|n| n.id).collect()
+    }
+
+    /// The topics view of the main row: its instance from the factory's listing, the first page read.
+    async fn open_view(&mut self) {
+        self.app.dialog = Some(Dialog::Ops {
+            seed: self.w.seed.clone(),
+            account: "main".into(),
+            chain: CHAIN.into(),
+            ops: vec![Op::Topics(TopicOp::View)],
+            sel: 0,
+        });
+        self.key(KeyCode::Enter).await;
+        let at = self.view().at.clone().unwrap().unwrap();
+        assert_eq!(at.instance, INSTANCE.to_ascii_lowercase(), "the factory's");
+    }
+
+    /// The row `id` selected (by moves).
+    async fn select(&mut self, id: &str) {
+        for _ in 0..64 {
+            if self.view().selected().as_deref() == Some(id) {
+                return;
+            }
+            self.key(KeyCode::Down).await;
+        }
+        panic!("{id} not reached: {:?}", self.ids());
+    }
+
+    /// `o`, the operation chosen, Enter: its form (a list op acts at once).
+    async fn op(&mut self, op: TopicOp) {
+        self.key(KeyCode::Char('o')).await;
+        let Some(Dialog::Ops { ops, .. }) = &self.app.dialog else {
+            panic!("no operations list: {:?}", self.app.dialog)
+        };
+        let at = ops
+            .iter()
+            .position(|o| *o == Op::Topics(op))
+            .unwrap_or_else(|| panic!("{op:?} not offered: {ops:?}"));
+        for _ in 0..at {
+            self.key(KeyCode::Down).await;
+        }
+        self.key(KeyCode::Enter).await;
+    }
+
+    /// The open form's fields set, then Enter on its last field: what it emitted.
+    async fn submit(&mut self, values: &[(&str, &str)]) -> Vec<Cmd> {
+        let Some(Dialog::Form(f)) = &mut self.app.dialog else {
+            panic!("no form")
+        };
+        for (name, v) in values {
+            let x = f.fields.iter_mut().find(|x| x.name == *name).unwrap();
+            x.clear();
+            v.chars().for_each(|c| {
+                x.push(c);
+            });
+        }
+        f.focus = f.fields.len() - 1;
+        self.key(KeyCode::Enter).await
+    }
+
+    fn field(&self, name: &str) -> String {
+        let Some(Dialog::Form(f)) = &self.app.dialog else {
+            panic!("no form")
+        };
+        f.fields
+            .iter()
+            .find(|x| x.name == name)
+            .unwrap()
+            .text_value()
+            .to_string()
+    }
+
+    fn note(&self) -> Option<&'static str> {
+        match &self.app.dialog {
+            Some(Dialog::Form(f)) => f.note,
+            _ => None,
+        }
+    }
+
+    fn review(&self) -> Vec<ReviewField> {
+        self.app.review().expect("a review").prepared.fields.clone()
+    }
+}
+
+fn writes(cmds: &[Cmd]) -> usize {
+    cmds.iter()
+        .filter(|c| {
+            matches!(
+                c,
+                Cmd::TopicWrite { .. }
+                    | Cmd::OpSubmit { .. }
+                    | Cmd::OpResend { .. }
+                    | Cmd::Prepare { .. }
+            )
+        })
+        .count()
+}
+
+fn value_of<'a>(f: &'a [ReviewField], name: &str) -> Option<&'a str> {
+    f.iter()
+        .find(|x| x.name == name)
+        .map(|x| x.display.as_str())
+}
+
+/// A topic `T` of the user with posts `p1` (three versions) and `p2`, `p1`'s replies `r1` and `r2`, `r1`'s reply `rr1`.
+fn thread(st: &mut St, me: &str) -> [String; 6] {
+    let (t, p1, p2, r1, r2, rr1) = (
+        id(0x70, 1),
+        id(0xe0, 1),
+        id(0xe0, 2),
+        id(0xe1, 1),
+        id(0xe1, 2),
+        id(0xe2, 1),
+    );
+    st.add_topic(&t, me, "rust");
+    st.add_entry(&p1, &t, me, None, 3);
+    st.add_entry(&p2, &t, &other(), None, 1);
+    st.add_entry(&r1, &t, &other(), Some(&p1), 1);
+    st.add_entry(&r2, &t, me, Some(&p1), 1);
+    st.add_entry(&rr1, &t, &other(), Some(&r1), 2);
+    [t, p1, p2, r1, r2, rr1]
+}
+
+// ------------------------------------------------------------------ the view models and screens alone
+
+fn at() -> At {
+    At {
+        chain: CHAIN.into(),
+        instance: INSTANCE.into(),
+    }
+}
+
+fn ua_key() -> KeyRef {
+    KeyRef::Ua {
+        seed: "s".into(),
+        kind: KIND,
+        account: 0,
+        index: 0,
+    }
+}
+
+fn topic(tid: &str, name: &str, about: &[u8]) -> Topic {
+    Topic {
+        id: tid.into(),
+        admin: id(0xad, 1),
+        home_chain: uid(7),
+        home_chat_contract: INSTANCE.into(),
+        name: name.into(),
+        about: about.to_vec(),
+        open_replies: true,
+        seq: 0,
+    }
+}
+
+fn entry(eid: &str, tid: &str, body: &[u8], r: Option<PqEntryRef>, versions: u64) -> Entry {
+    Entry {
+        id: eid.into(),
+        topic_id: tid.into(),
+        author: id(0xa0, 1),
+        parent_id: ZERO32.into(),
+        depth: 0,
+        ref_state: r.as_ref().map(|_| RefState::Unresolved),
+        entry_ref: r,
+        media_type: "text/markdown".into(),
+        body: body.to_vec(),
+        version_count: versions,
+    }
+}
+
+fn page(ids: Vec<String>) -> Answer {
+    let total = ids.len() as u64;
+    Answer::Page(Page { ids, total })
+}
+
+/// A view on `at` with the topics `tids` listed (each named `name <n>`).
+fn listed(tids: &[String]) -> Topics {
+    let mut t = Topics::new("main", "s", ua_key(), &id(0xa0, 1), CHAIN);
+    t.at = Some(Ok(at()));
+    t.set(
+        Read::Page {
+            list: List::Topics,
+            start: 0,
+        },
+        Ok(page(tids.to_vec())),
+    );
+    for (i, x) in tids.iter().enumerate() {
+        t.set(
+            Read::Topic(x.clone()),
+            Ok(Answer::Topic(topic(x, &format!("name {i}"), b"a"))),
+        );
+    }
+    t
+}
+
+fn draw_view(t: &mut Topics, w: u16, h: u16) -> String {
+    let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+    let mut r = (0..0, 0);
+    term.draw(|f| r = scaas_tui::ui::topics::draw(f, f.area(), t, LOOK))
+        .unwrap();
+    t.set_top(r.0.start, r.1 > r.0.len());
+    text(term.backend().buffer())
+}
+
+/// A VT parser's OSC and DCS dispatches over a byte stream.
+#[derive(Default)]
+struct Scan {
+    osc: usize,
+}
+impl vte::Perform for Scan {
+    fn osc_dispatch(&mut self, _: &[&[u8]], _: bool) {
+        self.osc += 1;
+    }
+    fn hook(&mut self, _: &vte::Params, _: &[u8], _: bool, _: char) {
+        self.osc += 1;
+    }
+}
+
+fn osc(bytes: &[u8]) -> usize {
+    let mut p = vte::Parser::new();
+    let mut scan = Scan::default();
+    p.advance(&mut scan, bytes);
+    scan.osc
+}
+
+/// The frame's bytes as a terminal gets them (a crossterm backend).
+fn bytes_of(t: &Topics) -> Vec<u8> {
+    let mut out: Vec<u8> = vec![];
+    {
+        let backend = ratatui::backend::CrosstermBackend::new(&mut out);
+        let mut term = Terminal::with_options(
+            backend,
+            ratatui::TerminalOptions {
+                viewport: ratatui::Viewport::Fixed(ratatui::layout::Rect::new(0, 0, 100, 40)),
+            },
+        )
+        .unwrap();
+        term.draw(|f| {
+            scaas_tui::ui::topics::draw(f, f.area(), t, LOOK);
+        })
+        .unwrap();
+    }
+    out
+}
+
+fn inert(s: &str) {
+    assert!(
+        !s.contains('\u{202e}') && !s.contains('\u{1b}') && !s.contains('\u{7}'),
+        "{s}"
+    );
+    assert!(!s.contains("://"), "no link: {s}");
+    assert!(
+        s.contains("202E") || s.contains("202e"),
+        "the escape is drawn: {s}"
+    );
+}
+
+/// CLI-TUI-05: a topic's name and about, and a Markdown body holding ESC sequences, U+202E, an OSC 52 sequence and a link,
+/// drawn escaped on the list, the thread and the entry view: no control byte, no `://`, the escapes drawn, the Markdown as
+/// its text (`**bold**` and `# head` as typed, never rendered); the frames' bytes hold no OSC. The control: the raw text
+/// holds one.
+#[test]
+fn body_is_inert() {
+    let tid = id(0x70, 1);
+    let eid = id(0xe0, 1);
+    let mut t = listed(std::slice::from_ref(&tid));
+    t.set(
+        Read::Topic(tid.clone()),
+        Ok(Answer::Topic(topic(&tid, BAD, BAD.as_bytes()))),
+    );
+    let s = draw_view(&mut t, 100, 40);
+    inert(&s);
+    assert!(s.contains("# head **bold**"), "the name as its text: {s}");
+    assert_eq!(osc(&bytes_of(&t)), 0);
+    t.open();
+    t.set(
+        Read::Page {
+            list: List::Posts(tid.clone()),
+            start: 0,
+        },
+        Ok(page(vec![eid.clone()])),
+    );
+    t.set(
+        Read::Entry(eid.clone()),
+        Ok(Answer::Entry(entry(&eid, &tid, BAD.as_bytes(), None, 1))),
+    );
+    let s = draw_view(&mut t, 100, 40);
+    inert(&s);
+    assert!(s.contains("# head **bold**"), "Markdown shown as text: {s}");
+    assert_eq!(osc(&bytes_of(&t)), 0);
+    t.open();
+    t.set(
+        Read::Version {
+            entry: eid.clone(),
+            n: 1,
+        },
+        Ok(Answer::Version(
+            "text/markdown".into(),
+            BAD.as_bytes().to_vec(),
+        )),
+    );
+    let s = draw_view(&mut t, 100, 40);
+    inert(&s);
+    assert!(s.contains("version 1 (the original)"), "{s}");
+    assert_eq!(osc(&bytes_of(&t)), 0, "no OSC in the frames' bytes");
+    assert_eq!(
+        osc(BAD.as_bytes()),
+        1,
+        "the control: the raw text holds one"
+    );
+    assert!(s.lines().next().unwrap().starts_with(PUBLIC));
+}
+
+/// P35, P46: a cross-chain `ref` is drawn unverified until `resolve_ref` answered; its fault by name after (`HashUnchecked`);
+/// verified only on that answer. The thread row says the same. The App half (`ref_resolved_by_the_crate`) has the crate
+/// answer.
+#[test]
+fn ref_unverified_until_resolved() {
+    let (tid, eid) = (id(0x70, 1), id(0xe0, 1));
+    let r = PqEntryRef {
+        chain_uid: uid(8),
+        pqchat: hex(&[0xbb; 20]),
+        entry_id: id(0xe9, 9),
+        content_hash: id(0x11, 1),
+    };
+    let mut t = listed(std::slice::from_ref(&tid));
+    t.open();
+    t.set(
+        Read::Page {
+            list: List::Posts(tid.clone()),
+            start: 0,
+        },
+        Ok(page(vec![eid.clone()])),
+    );
+    t.set(
+        Read::Entry(eid.clone()),
+        Ok(Answer::Entry(entry(&eid, &tid, b"b", Some(r.clone()), 1))),
+    );
+    assert_eq!(t.ref_state(&eid), Some(RefState::Unresolved));
+    let s = draw_view(&mut t, 100, 40);
+    assert!(s.contains("ref unverified: not resolved yet"), "{s}");
+    assert!(
+        !s.contains("verified,") && !s.contains("ref verified"),
+        "{s}"
+    );
+    // the entry view asks `resolve_ref` (a read) and draws it unverified until it answers
+    let reads = t.open();
+    let reads: Vec<Read> = reads
+        .into_iter()
+        .chain(t.set(
+            Read::Entry(eid.clone()),
+            Ok(Answer::Entry(entry(&eid, &tid, b"b", Some(r.clone()), 1))),
+        ))
+        .collect();
+    assert!(
+        reads
+            .iter()
+            .any(|x| matches!(x, Read::Ref { r: rr, .. } if *rr == r)),
+        "{reads:?}"
+    );
+    let s = draw_view(&mut t, 100, 50);
+    assert!(s.contains("ref     unverified: not resolved yet"), "{s}");
+    t.set(
+        Read::Ref {
+            entry: eid.clone(),
+            r: r.clone(),
+        },
+        Ok(Answer::Ref(RefState::Unverified(RefFault::HashUnchecked))),
+    );
+    let s = draw_view(&mut t, 100, 50);
+    assert!(s.contains("ref     unverified: HashUnchecked"), "{s}");
+    t.set(
+        Read::Ref {
+            entry: eid.clone(),
+            r: r.clone(),
+        },
+        Ok(Answer::Ref(RefState::Verified)),
+    );
+    let s = draw_view(&mut t, 100, 50);
+    assert!(s.contains("ref     verified"), "the control: {s}");
+}
+
+/// Every list of part C scrolls: the selected row (the last of a list longer than the view) is on the frame; a page key
+/// moves the view and keeps the selection (by id); the next move brings the selection back on the frame.
+fn scrolls(t: &mut Topics, last: &str, mark: &str) {
+    t.move_by(1000);
+    assert_eq!(t.selected().as_deref(), Some(last));
+    let s = draw_view(t, 80, 24);
+    assert!(s.contains(mark), "the selection on the frame: {s}");
+    t.scroll(-1000);
+    let s = draw_view(t, 80, 24);
+    assert!(!s.contains(mark), "the view moved: {s}");
+    assert_eq!(t.selected().as_deref(), Some(last), "the selection kept");
+    t.move_by(0);
+    assert!(draw_view(t, 80, 24).contains(mark));
+}
+
+#[test]
+fn topic_list_scrolls() {
+    let tids: Vec<String> = (1..=16).map(|n| id(0x70, n)).collect();
+    let mut t = listed(&tids);
+    scrolls(&mut t, &tids[15], "name 15");
+}
+
+#[test]
+fn thread_scrolls() {
+    let tid = id(0x70, 1);
+    let eids: Vec<String> = (1..=16).map(|n| id(0xe0, n)).collect();
+    let mut t = listed(std::slice::from_ref(&tid));
+    t.open();
+    t.set(
+        Read::Page {
+            list: List::Posts(tid.clone()),
+            start: 0,
+        },
+        Ok(page(eids.clone())),
+    );
+    for (i, e) in eids.iter().enumerate() {
+        let b = format!("post number {i}");
+        t.set(
+            Read::Entry(e.clone()),
+            Ok(Answer::Entry(entry(e, &tid, b.as_bytes(), None, 1))),
+        );
+    }
+    scrolls(&mut t, &eids[15], "post number 15");
+}
+
+#[test]
+fn versions_scroll() {
+    let (tid, eid) = (id(0x70, 1), id(0xe0, 1));
+    let mut t = listed(std::slice::from_ref(&tid));
+    t.open();
+    t.set(
+        Read::Page {
+            list: List::Posts(tid.clone()),
+            start: 0,
+        },
+        Ok(page(vec![eid.clone()])),
+    );
+    t.set(
+        Read::Entry(eid.clone()),
+        Ok(Answer::Entry(entry(&eid, &tid, b"b", None, 12))),
+    );
+    t.open();
+    for n in 1..=12 {
+        let b = format!("version text {n}");
+        t.set(
+            Read::Version {
+                entry: eid.clone(),
+                n,
+            },
+            Ok(Answer::Version("text/markdown".into(), b.into_bytes())),
+        );
+    }
+    scrolls(&mut t, "12", "version text 12");
+}
+
+#[test]
+fn writers_scroll() {
+    let tid = id(0x70, 1);
+    let ws: Vec<String> = (1..=30).map(|n| id(0x77, n)).collect();
+    let mut t = listed(std::slice::from_ref(&tid));
+    t.push(Level::List(scaas_tui::vm::topics::Paged::new(
+        List::Writers(tid.clone()),
+    )));
+    t.set(
+        Read::Page {
+            list: List::Writers(tid.clone()),
+            start: 0,
+        },
+        Ok(page(ws.clone())),
+    );
+    scrolls(&mut t, &ws[29], &ws[29][50..]);
+}
+
+// ------------------------------------------------------------------ the App and Runner over pqchat-core
+
+/// The crate's paged lists: every topic, an owner's, an author's entries, a topic's writers; a page at most `PAGE` ids (below
+/// the crate's `PAGE_MAX`); next and previous by the crate's cursor (`start`), offered only where there is one; the selection
+/// by id across a page change (back on its page, the same topic).
+async fn topics_paged_() {
+    let _one = ONE.lock().await;
+    let w = world().await;
+    let me = w.me.clone();
+    let mut d = D::new(w).await;
+    let tids: Vec<String> = (1..=40).map(|n| id(0x70, n)).collect();
+    {
+        let mut st = d.st();
+        for (i, t) in tids.iter().enumerate() {
+            let admin = if i % 2 == 0 { me.clone() } else { other() };
+            st.add_topic(t, &admin, &format!("topic {i}"));
+        }
+        st.add_entry(&id(0xe0, 1), &tids[0], &me, None, 1);
+        st.add_entry(&id(0xe0, 2), &tids[1], &me, None, 1);
+        st.writers
+            .insert(tids[0].clone(), vec![other(), id(0x77, 2)]);
+    }
+    d.open_view().await;
+    assert_eq!(d.ids(), tids[..16].to_vec());
+    let counts: Vec<String> = d
+        .st()
+        .reads
+        .iter()
+        .filter(|(i, _)| i.starts_with("IPqChat.") && i != "IPqChat.topicOf")
+        .map(|(_, a)| arg(a, "count"))
+        .collect();
+    assert!(
+        counts
+            .iter()
+            .all(|c| c.parse::<u64>().unwrap() == PAGE && PAGE <= PAGE_MAX),
+        "{counts:?}"
+    );
+    assert!(d.frame(80, 24).contains("topics 1-16 of 40  ] next"));
+    d.select(&tids[5]).await;
+    let a = d.view().actions();
+    assert!(
+        a.contains(&Action::NextPage) && !a.contains(&Action::PrevPage),
+        "{a:?}"
+    );
+    d.key(KeyCode::Char(']')).await;
+    assert_eq!(d.ids(), tids[16..32].to_vec());
+    assert_eq!(d.view().selected(), Some(tids[16].clone()));
+    d.key(KeyCode::Char('[')).await;
+    assert_eq!(d.ids(), tids[..16].to_vec());
+    assert_eq!(
+        d.view().selected(),
+        Some(tids[5].clone()),
+        "selection by id across the page change"
+    );
+    d.key(KeyCode::Char(']')).await;
+    d.key(KeyCode::Char(']')).await;
+    assert_eq!(d.ids(), tids[32..].to_vec());
+    assert!(!d.view().actions().contains(&Action::NextPage), "the end");
+    let starts: Vec<String> = d
+        .st()
+        .reads
+        .iter()
+        .filter(|(i, _)| i == "IPqChat.topics")
+        .map(|(_, a)| arg(a, "start"))
+        .collect();
+    assert_eq!(starts, ["0", "16", "0", "16", "32"], "the crate's cursor");
+    // by owner (the user's UA prefilled), by author, the writers of a topic
+    d.op(TopicOp::ByOwner).await;
+    assert_eq!(d.field("owner"), me);
+    d.submit(&[]).await;
+    let mine: Vec<String> = tids.iter().step_by(2).take(16).cloned().collect();
+    assert_eq!(d.ids(), mine);
+    assert!(d.frame(80, 24).contains("topics 1-16 of 20"));
+    d.op(TopicOp::ByAuthor).await;
+    d.submit(&[]).await;
+    assert_eq!(d.ids(), [id(0xe0, 1), id(0xe0, 2)]);
+    d.op(TopicOp::All).await;
+    assert_eq!(d.ids(), tids[..16].to_vec());
+    d.op(TopicOp::Writers).await;
+    assert_eq!(d.ids(), [other(), id(0x77, 2)]);
+    // the control: a UA that does not parse is refused on the form, nothing read
+    d.key(KeyCode::Esc).await;
+    d.op(TopicOp::ByOwner).await;
+    let n = d.st().reads.len();
+    d.submit(&[("owner", "0x12")]).await;
+    assert_eq!(d.note(), Some(scaas_tui::vm::topics::UA_NOTE));
+    assert_eq!(d.st().reads.len(), n);
+}
+
+/// Posts, replies and replies to replies drawn as the crate's tree (each reply under its parent), each with its author, its
+/// depth as the contract keeps it and its version count; a reordered page keeps the selection on the same id (CLI-TUI-08
+/// (7)).
+async fn thread_depth_() {
+    let _one = ONE.lock().await;
+    let w = world().await;
+    let me = w.me.clone();
+    let mut d = D::new(w).await;
+    let [_, p1, p2, r1, r2, rr1] = thread(&mut d.st(), &me);
+    d.open_view().await;
+    d.key(KeyCode::Enter).await;
+    assert_eq!(d.ids(), [p1.clone(), p2.clone()]);
+    let s = d.frame(100, 40);
+    assert!(s.contains("> post, depth 0, 3 versions"), "{s}");
+    assert!(s.contains(&format!("by {me}")), "{s}");
+    d.key(KeyCode::Char('t')).await;
+    assert_eq!(d.ids(), [p1.clone(), r1.clone(), r2.clone(), p2.clone()]);
+    d.select(&r1).await;
+    d.key(KeyCode::Char('t')).await;
+    let nodes = d.view().nodes();
+    let tree: Vec<(String, usize)> = nodes.into_iter().map(|n| (n.id, n.level)).collect();
+    assert_eq!(
+        tree,
+        [
+            (p1.clone(), 0),
+            (r1.clone(), 1),
+            (rr1.clone(), 2),
+            (r2.clone(), 1),
+            (p2.clone(), 0)
+        ]
+    );
+    let s = d.frame(100, 60);
+    assert!(s.contains("reply, depth 1, 1 version"), "{s}");
+    assert!(s.contains("reply, depth 2, 2 versions"), "{s}");
+    assert!(
+        s.contains("replies 1-2 of 2") && s.contains("replies 1-1 of 1"),
+        "{s}"
+    );
+    // the same rows reordered on the chain, read again (back from an entry): the selection stays on `r2`
+    d.select(&r2).await;
+    {
+        let mut st = d.st();
+        st.replies.insert(p1.clone(), vec![r2.clone(), r1.clone()]);
+        st.posts.values_mut().for_each(|v| v.reverse());
+    }
+    d.key(KeyCode::Enter).await;
+    d.key(KeyCode::Esc).await;
+    assert_eq!(
+        d.ids(),
+        [p2.clone(), p1.clone(), r2.clone(), r1.clone(), rr1.clone()]
+    );
+    assert_eq!(d.view().selected(), Some(r2.clone()), "selection by id");
+}
+
+/// P38: an entry's versions each by number, the original first, nothing removed; an edit that lands is drawn as a new version
+/// beside the earlier ones; more than a page by the crate's cursor.
+async fn versions_listed_() {
+    let _one = ONE.lock().await;
+    let w = world().await;
+    let me = w.me.clone();
+    let mut d = D::new(w).await;
+    let [_, p1, ..] = thread(&mut d.st(), &me);
+    d.open_view().await;
+    d.key(KeyCode::Enter).await;
+    d.key(KeyCode::Enter).await;
+    assert_eq!(d.ids(), ["1", "2", "3"]);
+    let s = d.frame(100, 50);
+    assert!(s.contains("Versions 1-3 of 3"), "{s}");
+    for (n, b) in [(1, "body 1"), (2, "body 2"), (3, "body 3")] {
+        assert!(s.contains(&format!("version {n}")) && s.contains(b), "{s}");
+    }
+    assert!(s.contains("version 1 (the original)"));
+    d.st()
+        .entries
+        .get_mut(&p1)
+        .unwrap()
+        .versions
+        .push(b"body 4".to_vec());
+    d.key(KeyCode::Esc).await;
+    d.key(KeyCode::Enter).await;
+    assert_eq!(d.ids(), ["1", "2", "3", "4"]);
+    let s = d.frame(100, 50);
+    assert!(
+        s.contains("body 1") && s.contains("body 4"),
+        "none removed: {s}"
+    );
+    for n in 5..=20 {
+        d.st()
+            .entries
+            .get_mut(&p1)
+            .unwrap()
+            .versions
+            .push(format!("body {n}").into_bytes());
+    }
+    d.key(KeyCode::Esc).await;
+    d.key(KeyCode::Enter).await;
+    assert_eq!(d.ids().len(), 16);
+    assert!(d.frame(100, 30).contains("Versions 1-16 of 20"));
+    d.key(KeyCode::Char(']')).await;
+    assert_eq!(d.ids(), ["17", "18", "19", "20"]);
+    let asked: Vec<String> = d
+        .st()
+        .reads
+        .iter()
+        .filter(|(i, _)| i == "IPqChat.versionAt")
+        .map(|(_, a)| arg(a, "version"))
+        .collect();
+    let mut last: Vec<String> = asked[asked.len() - 4..].to_vec();
+    last.sort();
+    assert_eq!(last, ["17", "18", "19", "20"], "the next page's versions");
+}
+
+/// P40: the up and down counts and the user's own vote, as the crate reads them; never a combined score.
+async fn score_shown_() {
+    let _one = ONE.lock().await;
+    let w = world().await;
+    let me = w.me.clone();
+    let mut d = D::new(w).await;
+    let [_, p1, ..] = thread(&mut d.st(), &me);
+    {
+        let mut st = d.st();
+        st.score.insert(p1.clone(), (5, 2));
+        st.votes.insert((p1.clone(), me.clone()), (-1, 3));
+    }
+    d.open_view().await;
+    d.key(KeyCode::Enter).await;
+    d.key(KeyCode::Enter).await;
+    assert_eq!(
+        d.view().scores.get(&p1),
+        Some(&Ok(Score {
+            up: 5,
+            down: 2,
+            vote: -1,
+            seq: 3
+        }))
+    );
+    let s = d.frame(100, 40);
+    assert!(s.contains("score   up 5, down 2"), "{s}");
+    assert!(s.contains("your vote  down (record 3)"), "{s}");
+    assert!(
+        !s.contains("score   3") && !s.contains("+3"),
+        "never combined: {s}"
+    );
+    // the control: another vote read again
+    d.st().votes.insert((p1.clone(), me.clone()), (1, 4));
+    d.key(KeyCode::Esc).await;
+    d.key(KeyCode::Enter).await;
+    assert!(d.frame(100, 40).contains("your vote  up (record 4)"));
+}
+
+/// The crate's `resolve_ref` through the Runner: a pinned content hash at a served, listed home is `HashUnchecked` by name;
+/// a chain the app does not serve `ChainNotServed`; the control, an unpinned ref there, verified.
+async fn ref_resolved_by_the_crate_() {
+    let _one = ONE.lock().await;
+    let w = world().await;
+    let me = w.me.clone();
+    let mut d = D::new(w).await;
+    let [_, p1, p2, ..] = thread(&mut d.st(), &me);
+    let target = id(0xe2, 1);
+    let mk = |uid_: String, hash: &str| PqEntryRef {
+        chain_uid: uid_,
+        pqchat: INSTANCE.into(),
+        entry_id: target.clone(),
+        content_hash: hash.into(),
+    };
+    {
+        let mut st = d.st();
+        st.entries.get_mut(&p1).unwrap().r = Some(mk(uid(7), &id(0x11, 1)));
+        st.entries.get_mut(&p2).unwrap().r = Some(mk(uid(9), ZERO32));
+    }
+    d.open_view().await;
+    d.key(KeyCode::Enter).await;
+    d.key(KeyCode::Enter).await;
+    assert!(d
+        .frame(100, 50)
+        .contains("ref     unverified: HashUnchecked"));
+    d.key(KeyCode::Esc).await;
+    d.select(&p2).await;
+    d.key(KeyCode::Enter).await;
+    assert!(d
+        .frame(100, 50)
+        .contains("ref     unverified: ChainNotServed"));
+    d.st().entries.get_mut(&p2).unwrap().r = Some(mk(uid(7), ZERO32));
+    d.key(KeyCode::Esc).await;
+    d.view_mut_refs_clear(&p2);
+    d.key(KeyCode::Enter).await;
+    assert!(d.frame(100, 50).contains("ref     verified"), "the control");
+    assert_eq!(writes(&d.sent), 0, "reads only");
+}
+
+impl D {
+    fn view_mut_refs_clear(&mut self, entry: &str) {
+        if let View::Topics(t) = &mut self.app.accounts.view {
+            t.refs.remove(entry);
+        }
+    }
+}
+
+/// Create and update a topic, set a writer, post, reply, edit, vote up, down and withdraw: each the crate's record signed by
+/// `ua-rs` through the SDK, prepared as the instance's call and reviewed under spec §6 with every field (the contract, the
+/// entry, each argument of the signed record, the body as text), never a digest, nothing sent before the confirm; the call's
+/// value 0 and a fee to the relayer of 0 drawn as 0. A record that replaces a value at `stored + 1` (the update's `seq`, the
+/// edit's `version`). An `msig` author: `MsigAuthorPlanned` by code. The control: no payer, nothing prepared.
+async fn writes_reviewed_() {
+    let _one = ONE.lock().await;
+    let w = world().await;
+    let me = w.me.clone();
+    let mut d = D::new(w).await;
+    let [t, p1, ..] = thread(&mut d.st(), &me);
+    d.st().topic.get_mut(&t).unwrap().4 = 4;
+    d.open_view().await;
+    let other_ = other();
+    type Case<'a> = (
+        Option<TopicOp>,
+        char,
+        Vec<(&'a str, &'a str)>,
+        &'a str,
+        Vec<(&'a str, String)>,
+    );
+    let cases: Vec<Case> = vec![
+        (
+            Some(TopicOp::Create),
+            ' ',
+            vec![("name", "zig"), ("about", "a lang")],
+            "IPqChat.createTopic",
+            vec![
+                ("args.t.name", "zig".into()),
+                ("args.t.openReplies", "true".into()),
+            ],
+        ),
+        (
+            Some(TopicOp::Update),
+            ' ',
+            vec![("name", "rust 2"), ("open replies", "no")],
+            "IPqChat.updateTopic",
+            vec![
+                ("args.u.seq", "5".into()),
+                ("args.u.openReplies", "false".into()),
+            ],
+        ),
+        (
+            Some(TopicOp::SetWriter),
+            ' ',
+            vec![("writer", &other_[..]), ("granted", "yes")],
+            "IPqChat.setTopicWriter",
+            vec![("args.w.writer", other()), ("args.w.seq", "1".into())],
+        ),
+        (
+            Some(TopicOp::Post),
+            ' ',
+            vec![("body", "hello **md**")],
+            "IPqChat.postEntry",
+            vec![
+                ("args.e.parentId", ZERO32.into()),
+                ("body as text", "hello **md**".into()),
+            ],
+        ),
+        (
+            Some(TopicOp::Reply),
+            ' ',
+            vec![("body", "re")],
+            "IPqChat.postEntry",
+            vec![
+                ("args.e.parentId", p1.clone()),
+                ("args.e.author", me.clone()),
+            ],
+        ),
+        (
+            Some(TopicOp::Edit),
+            ' ',
+            vec![("body", "edited")],
+            "IPqChat.editEntry",
+            vec![
+                ("args.e.version", "4".into()),
+                ("body as text", "edited".into()),
+            ],
+        ),
+        (
+            None,
+            '+',
+            vec![],
+            "IPqChat.voteEntry",
+            vec![("args.v.value", "1".into())],
+        ),
+        (
+            None,
+            '-',
+            vec![],
+            "IPqChat.voteEntry",
+            vec![("args.v.value", "-1".into())],
+        ),
+        (
+            None,
+            '0',
+            vec![],
+            "IPqChat.voteEntry",
+            vec![("args.v.value", "0".into())],
+        ),
+    ];
+    // the other values are leaves of each signed record
+    let leaves = |f: &[ReviewField]| f.iter().filter(|x| x.name.starts_with("args.")).count();
+    for (i, (op, key, values, item, expect)) in cases.into_iter().enumerate() {
+        d.app.dialog = None;
+        if i == 1 {
+            d.key(KeyCode::Enter).await; // into the topic `rust`
+        }
+        let before = d.sent.len();
+        let out = match op {
+            Some(op) => {
+                d.op(op).await;
+                d.submit(&values).await
+            }
+            None => d.key(KeyCode::Char(key)).await,
+        };
+        assert_eq!(
+            out.iter()
+                .filter(|c| matches!(c, Cmd::TopicWrite { .. }))
+                .count(),
+            1,
+            "{item}: {:?}",
+            d.note()
+        );
+        assert!(
+            matches!(d.app.dialog, Some(Dialog::Review { .. })),
+            "{item}: reviewed: {:?}",
+            d.note()
+        );
+        let f = d.review();
+        assert_eq!(value_of(&f, "entry"), Some(item));
+        assert_eq!(value_of(&f, "contract"), Some(INSTANCE));
+        assert_eq!(value_of(&f, "value"), Some("0 wei"));
+        assert!(leaves(&f) >= 4, "{item}: every argument");
+        assert!(
+            value_of(&f, "args.sig.signature").is_some()
+                || f.iter().any(|x| x.name.starts_with("args.sig"))
+        );
+        for (k, v) in expect {
+            assert_eq!(value_of(&f, k), Some(v.as_str()), "{item}: {k}");
+        }
+        assert!(f.iter().all(|x| x.name != "digest"), "never a digest");
+        assert!(
+            !d.sent[before..]
+                .iter()
+                .any(|c| matches!(c, Cmd::OpSubmit { .. })),
+            "nothing sent before the confirm"
+        );
+    }
+    assert_eq!(d.st().writes.len(), 9, "one prepare each");
+    // a fee of 0 kept as 0 on the review's quote rows
+    let (id_, serial) = {
+        let r = d.app.review().unwrap();
+        (r.prepared.id.clone(), r.serial)
+    };
+    let payer = KeyRef::Native {
+        seed: d.w.seed.clone(),
+        network: "evm".into(),
+        index: 0,
+    };
+    d.app.msg(Msg::Quoted {
+        id: id_,
+        serial,
+        r: Ok(submit_quote(&payer)),
+    });
+    // the quote rows close the document: paged down to them
+    let mut fee = None;
+    for _ in 0..80 {
+        let s = d.frame(100, 40);
+        let lines: Vec<&str> = s.lines().collect();
+        if let Some(k) = lines.iter().position(|l| l.contains("fee to relayer")) {
+            fee = Some(format!("{} {}", lines[k], lines.get(k + 1).unwrap_or(&"")));
+            break;
+        }
+        d.key(KeyCode::PageDown).await;
+    }
+    let fee = fee.expect("the fee row drawn");
+    assert!(
+        fee.split(|c: char| c.is_whitespace() || c == '│')
+            .any(|w| w == "0"),
+        "{fee}"
+    );
+    // the control: no payer, nothing prepared
+    d.app.dialog = None;
+    d.op(TopicOp::Post).await;
+    let n = d.st().writes.len();
+    d.submit(&[("body", "x"), ("payer", "")]).await;
+    assert_eq!(d.note(), Some(PAYER_NOTE));
+    assert_eq!(d.st().writes.len(), n);
+    // an msig author: refused by code before any record
+    let msig = Me {
+        key: KeyRef::Msig {
+            ua: me.clone(),
+            slots: vec![],
+        },
+        ua: me.clone(),
+    };
+    let r =
+        d.w.chat
+            .write(
+                &at(),
+                &msig,
+                TopicReq::Vote {
+                    entry: p1.clone(),
+                    vote: pqchat_core::topics::Vote::Up,
+                },
+                &payer,
+            )
+            .await;
+    assert_eq!(r.err(), Some("MsigAuthorPlanned"));
+    assert!(scaas_tui::ui::messages::message("MsigAuthorPlanned").is_some());
+    assert_eq!(d.st().writes.len(), n);
+}
+
+/// The body is a text field: the footer names the mode, every printable key is input (`q` does not quit), a paste (newlines
+/// in it) is text and never submits, one prepare per `Enter` on the last field, none while it runs, none in a burst.
+async fn compose_is_a_field_() {
+    let _one = ONE.lock().await;
+    let w = world().await;
+    let me = w.me.clone();
+    let mut d = D::new(w).await;
+    thread(&mut d.st(), &me);
+    d.open_view().await;
+    d.key(KeyCode::Enter).await;
+    d.op(TopicOp::Post).await;
+    assert_eq!(d.app.mode(), Mode::Field);
+    assert!(d.frame(100, 40).contains("[field]"));
+    d.typed("q?L").await;
+    assert_eq!(d.field("body"), "q?L");
+    assert!(!d.sent.iter().any(|c| matches!(c, Cmd::Exit(_))));
+    let out = d
+        .input(&[Event::Paste("\none\ntwo\r\nthree\n".into())])
+        .await;
+    assert_eq!(writes(&out), 0, "a paste never submits");
+    assert_eq!(d.field("body"), "q?L\none\ntwo\r\nthree\n");
+    assert!(matches!(d.app.dialog, Some(Dialog::Form(_))));
+    // Enter on the last field: one prepare; a second Enter while it runs: nothing
+    if let Some(Dialog::Form(f)) = &mut d.app.dialog {
+        f.focus = f.fields.len() - 1;
+    }
+    let c = d.app.input(&[press(KeyCode::Enter)], d.now());
+    assert_eq!(
+        c.iter()
+            .filter(|c| matches!(c, Cmd::TopicWrite { .. }))
+            .count(),
+        1
+    );
+    let c2 = d.app.input(&[press(KeyCode::Enter)], d.now());
+    assert_eq!(writes(&c2), 0, "busy: nothing");
+    d.go(c).await;
+    assert_eq!(d.st().writes.len(), 1);
+    // a burst (more than 8 keys in one batch) never submits
+    d.app.dialog = None;
+    d.op(TopicOp::Post).await;
+    if let Some(Dialog::Form(f)) = &mut d.app.dialog {
+        f.focus = f.fields.len() - 1;
+    }
+    if let Some(Dialog::Form(f)) = &mut d.app.dialog {
+        "burst body".chars().for_each(|c| {
+            f.fields[0].push(c);
+        });
+    }
+    // nine keys no field takes (each counts toward the burst), then Enter, in one batch
+    let mut burst: Vec<Event> = (0..9).map(|_| press(KeyCode::Left)).collect();
+    burst.push(press(KeyCode::Enter));
+    let out = d.input(&burst).await;
+    assert_eq!(writes(&out), 0, "a burst never submits");
+    // the control: the same Enter alone does
+    let out = d.key(KeyCode::Enter).await;
+    assert_eq!(
+        out.iter()
+            .filter(|c| matches!(c, Cmd::TopicWrite { .. }))
+            .count(),
+        1
+    );
+}
+
+/// CLI-TUI-16: after `SeedLocked` no draft and no prepared record is held: the compose form closed, the review dropped, the
+/// view closed with the seed's rows.
+async fn topics_forgotten_at_lock_() {
+    let _one = ONE.lock().await;
+    let w = world().await;
+    let me = w.me.clone();
+    let seed = w.seed.clone();
+    let mut d = D::new(w).await;
+    thread(&mut d.st(), &me);
+    d.open_view().await;
+    d.key(KeyCode::Enter).await;
+    d.op(TopicOp::Post).await;
+    d.typed("draft-canary-Qw7").await;
+    assert!(d.frame(100, 40).contains("draft-canary-Qw7"), "the control");
+    let c = d
+        .app
+        .event(&scaas_sdk::Event::SeedLocked { seed: seed.clone() });
+    d.go(c).await;
+    assert!(d.app.dialog.is_none(), "the draft dropped");
+    assert_eq!(d.app.accounts.view, View::List);
+    assert!(!d.frame(100, 40).contains("draft-canary-Qw7"));
+    // a prepared record under review (the seed's rows read again)
+    d.feed().await;
+    d.open_view().await;
+    d.key(KeyCode::Enter).await;
+    d.op(TopicOp::Post).await;
+    d.submit(&[("body", "prepared-canary")]).await;
+    assert!(d.app.review().is_some(), "the control: reviewed");
+    let c = d.app.event(&scaas_sdk::Event::SeedLocked { seed });
+    d.go(c).await;
+    assert!(d.app.review().is_none() && d.app.dialog.is_none());
+    assert!(!d.frame(100, 40).contains("prepared-canary"));
+}
+
+/// No write comes from a tick, an event or a read: the view read whole, a minute of ticks, the SDK's events and answers fed
+/// again emit no topic write, prepare, submit or resend; the review open meanwhile is not confirmed by them.
+async fn nothing_without_a_key_() {
+    let _one = ONE.lock().await;
+    let w = world().await;
+    let me = w.me.clone();
+    let seed = w.seed.clone();
+    let mut d = D::new(w).await;
+    let [_, p1, ..] = thread(&mut d.st(), &me);
+    d.open_view().await;
+    d.key(KeyCode::Enter).await;
+    d.key(KeyCode::Char('t')).await;
+    d.key(KeyCode::Enter).await;
+    assert_eq!(writes(&d.sent), 0, "reads only");
+    let mut out = vec![];
+    for s in 1..=60u64 {
+        out.extend(d.app.tick(Duration::from_secs(s)));
+    }
+    for e in [
+        scaas_sdk::Event::Lagged { missed: 3 },
+        scaas_sdk::Event::SeedUnlocked { seed: seed.clone() },
+    ] {
+        out.extend(d.app.event(&e));
+    }
+    let at = d.view().at.clone().unwrap().unwrap();
+    out.extend(d.app.msg(Msg::TopicRead {
+        at: at.clone(),
+        read: Read::Entry(p1.clone()),
+        r: Ok(Answer::Entry(entry(&p1, &id(0x70, 1), b"x", None, 1))),
+    }));
+    out.extend(d.app.msg(Msg::TopicRead {
+        at,
+        read: Read::Score {
+            entry: p1.clone(),
+            ua: me.clone(),
+        },
+        r: Ok(Answer::Score(Score {
+            up: 1,
+            down: 0,
+            vote: 0,
+            seq: 0,
+        })),
+    }));
+    assert_eq!(writes(&out), 0, "{out:?}");
+    // with a review open: still nothing sent by them
+    d.key(KeyCode::Char('+')).await;
+    assert!(d.app.review().is_some());
+    let mut out = vec![];
+    for s in 61..=120u64 {
+        out.extend(d.app.tick(Duration::from_secs(s)));
+    }
+    out.extend(d.app.event(&scaas_sdk::Event::Lagged { missed: 1 }));
+    assert!(
+        !out.iter()
+            .any(|c| matches!(c, Cmd::OpSubmit { .. } | Cmd::TopicWrite { .. })),
+        "{out:?}"
+    );
+    assert_eq!(d.st().writes.len(), 1, "the one the key prepared");
+}
+
+#[test]
+fn topics_paged() {
+    run(topics_paged_())
+}
+
+#[test]
+fn thread_depth() {
+    run(thread_depth_())
+}
+
+#[test]
+fn versions_listed() {
+    run(versions_listed_())
+}
+
+#[test]
+fn score_shown() {
+    run(score_shown_())
+}
+
+#[test]
+fn ref_resolved_by_the_crate() {
+    run(ref_resolved_by_the_crate_())
+}
+
+#[test]
+fn writes_reviewed() {
+    run(writes_reviewed_())
+}
+
+#[test]
+fn compose_is_a_field() {
+    run(compose_is_a_field_())
+}
+
+#[test]
+fn topics_forgotten_at_lock() {
+    run(topics_forgotten_at_lock_())
+}
+
+#[test]
+fn nothing_without_a_key() {
+    run(nothing_without_a_key_())
+}

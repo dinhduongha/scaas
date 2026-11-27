@@ -315,6 +315,89 @@ fn reveal_one_field_30s() {
     assert!(!it.hide());
 }
 
+/// The view drawn at 80 x 24 as the App draws it (from its top, following the selection), the top kept as `frame_done` does.
+fn view_frame(v: &mut scaas_tui::vm::vault::Vault) -> String {
+    let mut t = Terminal::new(TestBackend::new(80, 24)).unwrap();
+    let mut r = 0..0;
+    t.draw(|f| r = scaas_tui::ui::vault::draw(f, f.area(), v, LOOK).0)
+        .unwrap();
+    v.top = r.start;
+    text(t.backend().buffer())
+}
+
+fn nth_vault(n: u8) -> Row {
+    let mut s = synthetic(false);
+    s.vault_id = B32([n; 32]);
+    Row::of(&s)
+}
+
+/// The vault list longer than the view: the selected row (the last) is on the frame; a page key moves the view and keeps the
+/// selection; the listing read again in another order keeps the selection on the same vault (by id); the next move brings it
+/// back on the frame.
+#[test]
+fn vault_list_scrolls() {
+    let mut v = scaas_tui::vm::vault::Vault::new("a1", "s1", ua_key("s1"), CHAIN);
+    let rows: Vec<Row> = (1..=12).map(nth_vault).collect();
+    v.set_rows(Ok(rows.clone()));
+    v.step(100);
+    let last = hex(&[12; 32]);
+    let flat = |s: &str| s.replace(['\n', ' ', '│'], "");
+    assert!(
+        flat(&view_frame(&mut v)).contains(&last),
+        "the selection on the frame"
+    );
+    v.page(-1000);
+    assert!(!flat(&view_frame(&mut v)).contains(&last), "the view moved");
+    assert_eq!(
+        v.row().map(|r| r.vault),
+        Some(B32([12; 32])),
+        "the selection kept"
+    );
+    let mut again = rows;
+    again.reverse();
+    v.set_rows(Ok(again));
+    assert_eq!(v.sel, 0, "the same vault, now first");
+    assert_eq!(v.row().map(|r| r.vault), Some(B32([12; 32])));
+    v.step(11);
+    v.step(-11);
+    assert!(flat(&view_frame(&mut v)).contains(&last));
+}
+
+/// An unlocked vault's items longer than the view: the selected item (the last) on the frame; a page key moves the view and
+/// keeps it; the items opened again in another order keep the selection on the same item (by id).
+#[test]
+fn vault_items_scroll() {
+    let mut v = scaas_tui::vm::vault::Vault::new("a1", "s1", ua_key("s1"), CHAIN);
+    v.set_rows(Ok(vec![nth_vault(1)]));
+    let items: Vec<Item> = (1..=30u8)
+        .map(|n| {
+            Item::of(&version(
+                n,
+                json!({"type": "note", "title": format!("item-{n:02}")}),
+            ))
+        })
+        .collect();
+    v.set_items(B32([1; 32]), items.clone());
+    v.step(100);
+    assert!(
+        view_frame(&mut v).contains("item-30"),
+        "the selection on the frame"
+    );
+    v.page(-1000);
+    let s = view_frame(&mut v);
+    assert!(
+        !s.contains("item-30") && s.contains("item-01"),
+        "the view moved: {s}"
+    );
+    let mut again = items;
+    again.reverse();
+    v.set_items(B32([1; 32]), again);
+    let o = v.open.as_ref().unwrap();
+    assert_eq!(o.items[o.sel].item, B32([30; 32]), "the same item, by id");
+    v.step(0);
+    assert!(view_frame(&mut v).contains("item-30"));
+}
+
 /// A VT parser's OSC and DCS dispatches over a byte stream (the frame as a terminal gets it).
 #[derive(Default)]
 struct Scan {

@@ -447,6 +447,15 @@ pub const MESSAGES: &[(&str, &str)] = &[
         "PqVaultNoIndex",
         "no index vault: accept and decline write into it",
     ),
+    // pqchat-core (`PqChatError`, the public topics' codes; feature `pqchat`)
+    (
+        "InstanceUnlisted",
+        "the chain's factory lists no such PqChat instance",
+    ),
+    (
+        "MsigAuthorPlanned",
+        "an msig author is planned, not built: sign with a UA",
+    ),
 ];
 
 /// The TUI's line for `code`, if it knows the code.

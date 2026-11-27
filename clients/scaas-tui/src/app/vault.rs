@@ -13,9 +13,7 @@ use crate::vm::accounts::View;
 use crate::vm::ops::Op;
 use crate::vm::seeds::{Dialog, Form, Kind};
 use crate::vm::send;
-use crate::vm::vault::{
-    Open, Vault, VaultOp, AGAIN, AGAIN_DIFFERS, MEMBER, NEW_PASSPHRASE, UA_NOTE,
-};
+use crate::vm::vault::{Vault, VaultOp, AGAIN, AGAIN_DIFFERS, MEMBER, NEW_PASSPHRASE, UA_NOTE};
 use crate::vm::Public;
 use pqvault_core::B32;
 use scaas_sdk::account::AccountInfo;
@@ -98,10 +96,13 @@ impl App {
 
     /// The view's keys (`None`: a shell action). Any key but the reveal hides a revealed field first.
     pub(super) fn act_vault(&mut self, a: Action) -> Option<Vec<Cmd>> {
+        let page = self.last.as_ref().map_or(1, |(d, _)| d.lines.len().max(1)) as isize;
         let own = matches!(
             a,
             Action::Up
                 | Action::Down
+                | Action::PageUp
+                | Action::PageDown
                 | Action::Open
                 | Action::Operations
                 | Action::Back
@@ -124,6 +125,8 @@ impl App {
         match a {
             Action::Up => v.step(-1),
             Action::Down => v.step(1),
+            Action::PageUp => v.page(-page),
+            Action::PageDown => v.page(page),
             Action::Reveal => {
                 let f = v.open.as_ref().map_or(0, |o| o.field);
                 if let Some(it) = v.item_mut() {
@@ -142,14 +145,21 @@ impl App {
                     });
                 }
             }
-            Action::Back => match &mut v.open {
-                Some(o) if o.item.is_some() => o.item = None,
-                Some(_) => v.open = None,
-                None => self.accounts.view = View::List,
-            },
+            Action::Back => {
+                match &mut v.open {
+                    Some(o) if o.item.is_some() => o.item = None,
+                    Some(_) => v.open = None,
+                    None => self.accounts.view = View::List,
+                }
+                if let Some(v) = self.vault_mut() {
+                    v.reset_scroll();
+                }
+            }
             Action::Open => {
                 if let Some(o) = &mut v.open {
                     if o.item.is_none() && o.sel < o.items.len() {
+                        v.top = 0;
+                        v.follow = true;
                         o.item = Some(o.sel);
                         o.field = o
                             .items
@@ -266,8 +276,7 @@ impl App {
             }
             Msg::VaultRows { account, r } => {
                 if let Some(v) = self.vault_mut().filter(|v| v.key == account) {
-                    v.rows = Some(r);
-                    v.sel = v.sel.min(v.rows().len().saturating_sub(1));
+                    v.set_rows(r);
                 }
                 Ok(vec![])
             }
@@ -290,13 +299,7 @@ impl App {
                         self.vaults_open = true;
                         if let Some(v) = self.vault_mut() {
                             v.unlocked.insert(vault);
-                            v.open = Some(Open {
-                                vault,
-                                items,
-                                sel: 0,
-                                item: None,
-                                field: 0,
-                            });
+                            v.set_items(vault, items);
                         }
                     }
                     Err(code) => {

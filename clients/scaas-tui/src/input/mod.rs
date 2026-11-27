@@ -63,6 +63,14 @@ pub enum Action {
     Operations,
     /// a vault item's secret field shown (plan T14 part A, CLI-PQV-04): that field only, hidden again after 30 s
     Reveal,
+    /// the public topics (plan T14 part C): the next or previous page by the crate's cursor, the selected entry's replies
+    /// opened or closed, a vote (each reviewed under §6)
+    NextPage,
+    PrevPage,
+    Expand,
+    VoteUp,
+    VoteDown,
+    VoteWithdraw,
 }
 
 impl Action {
@@ -105,6 +113,12 @@ impl Action {
             Action::Copy => "copy",
             Action::Operations => "operations",
             Action::Reveal => "reveal",
+            Action::NextPage => "next page",
+            Action::PrevPage => "previous page",
+            Action::Expand => "replies",
+            Action::VoteUp => "vote up",
+            Action::VoteDown => "vote down",
+            Action::VoteWithdraw => "withdraw vote",
         }
     }
 
@@ -147,6 +161,12 @@ impl Action {
             Action::Copy => "copy",
             Action::Operations => "operations",
             Action::Reveal => "reveal",
+            Action::NextPage => "next-page",
+            Action::PrevPage => "previous-page",
+            Action::Expand => "replies",
+            Action::VoteUp => "pqchat prepare-vote up",
+            Action::VoteDown => "pqchat prepare-vote down",
+            Action::VoteWithdraw => "pqchat prepare-vote withdraw",
         }
     }
 }
@@ -226,6 +246,12 @@ pub const BASIC: &[Binding] = &[
     b(&[Chord(K::Char('e'), NONE)], "e", Action::Detail),
     b(&[Chord(K::Char('y'), NONE)], "y", Action::Copy),
     b(&[Chord(K::Char('v'), NONE)], "v", Action::Reveal),
+    b(&[Chord(K::Char(']'), NONE)], "]", Action::NextPage),
+    b(&[Chord(K::Char('['), NONE)], "[", Action::PrevPage),
+    b(&[Chord(K::Char('t'), NONE)], "t", Action::Expand),
+    b(&[Chord(K::Char('+'), NONE)], "+", Action::VoteUp),
+    b(&[Chord(K::Char('-'), NONE)], "-", Action::VoteDown),
+    b(&[Chord(K::Char('0'), NONE)], "0", Action::VoteWithdraw),
     b(&[Chord(K::Char('L'), NONE)], "L", Action::LockAll),
     b(&[Chord(K::Char('q'), NONE)], "q", Action::Quit),
 ];
