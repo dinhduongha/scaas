@@ -9,8 +9,9 @@
 
 use async_trait::async_trait;
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
+use pqchat_core::confirm::Path;
 use pqchat_core::model::{hex, ZERO32};
-use pqchat_core::net::Net;
+use pqchat_core::net::{Net, Signature, Unsigned};
 use pqchat_core::session::Me;
 use pqchat_core::topics::{At, Entry, List, Page, RefFault, RefState, Topic, Version, PAGE_MAX};
 use pqchat_core::{ChainConf, PqChat, PqChatConfig, PqChatError};
@@ -18,7 +19,7 @@ use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 use ratatui::Terminal;
 use scaas_sdk::account::AccountInfo;
-use scaas_sdk::app_core::{AppCall, SecretBytes};
+use scaas_sdk::app_core::{AppCall, AppQuote, AppRelay, SecretBytes};
 use scaas_sdk::op::{KeyRef, ReviewField, Source, SubmitPath, SubmitQuote};
 use scaas_sdk::pqchat_records::PqEntryRef;
 use scaas_sdk::vault::ImportWords;
@@ -33,7 +34,6 @@ use scaas_tui::ui::Look;
 use scaas_tui::vm::accounts::{Chain, View};
 use scaas_tui::vm::ops::Op;
 use scaas_tui::vm::seeds::Dialog;
-use scaas_tui::vm::send::PAYER_NOTE;
 use scaas_tui::vm::topics::{Answer, Level, Read, Score, TopicOp, Topics, PAGE, PUBLIC};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -128,7 +128,16 @@ struct St {
     score: BTreeMap<String, (u64, u64)>,
     votes: BTreeMap<(String, String), (i8, u64)>,
     reads: Vec<(String, Value)>,
+    /// the payer's calls prepared (a dispatch on the payer's path)
     writes: Vec<(String, Value)>,
+    /// the signing calls (`Net::sign`: one per confirm, CLI-PQC-21)
+    signs: usize,
+    /// the records relayed to the gateways
+    relays: Vec<(String, Value)>,
+    /// the gateways queue nothing
+    not_queued: bool,
+    /// the payer's fresh quote's max cost at the dispatch (default the reviewed 100000)
+    fresh: Option<&'static str>,
 }
 
 #[derive(Default)]
@@ -205,6 +214,10 @@ fn field(name: &str, value: &str) -> ReviewField {
 }
 
 fn submit_quote(payer: &KeyRef) -> SubmitQuote {
+    cost_quote(payer, "100000")
+}
+
+fn cost_quote(payer: &KeyRef, max_cost: &str) -> SubmitQuote {
     SubmitQuote {
         path: SubmitPath::SelfRelay {
             payer: payer.clone(),
@@ -216,7 +229,7 @@ fn submit_quote(payer: &KeyRef) -> SubmitQuote {
         gas_from: None,
         max_fee_per_gas: "1".into(),
         max_priority_fee_per_gas: "1".into(),
-        max_cost: "100000".into(),
+        max_cost: max_cost.into(),
         fee_to_relayer: "0".into(),
         gateways: vec![],
         tx_nonce: 0,
@@ -337,11 +350,11 @@ impl Net for Seam {
         args: Value,
         payer: &KeyRef,
     ) -> Result<AppCall, PqChatError> {
-        self.st
-            .lock()
-            .unwrap()
-            .writes
-            .push((item.into(), args.clone()));
+        let fresh = {
+            let mut st = self.st.lock().unwrap();
+            st.writes.push((item.into(), args.clone()));
+            st.fresh.unwrap_or("100000")
+        };
         let mut review = vec![field("contract", contract), field("entry", item)];
         flatten("args", &args, &mut review);
         Ok(AppCall {
@@ -353,7 +366,7 @@ impl Net for Seam {
                 to: contract.into(),
                 value: "0".into(),
                 data: "0x".into(),
-                quote: submit_quote(payer),
+                quote: cost_quote(payer, fresh),
                 delegated: false,
             },
         })
@@ -361,6 +374,42 @@ impl Net for Seam {
 
     async fn submit(&self, _call: AppCall) -> Result<String, PqChatError> {
         Err(PqChatError::Internal)
+    }
+
+    async fn quote(
+        &self,
+        _chain: &str,
+        _contract: &str,
+        _item: &'static str,
+        _args: Value,
+        payer: &KeyRef,
+        _signer: &KeyRef,
+    ) -> Result<AppQuote, PqChatError> {
+        Ok(AppQuote {
+            review: vec![],
+            quote: Some(submit_quote(payer)),
+        })
+    }
+
+    async fn sign(&self, u: Unsigned) -> Result<Signature, PqChatError> {
+        self.st.lock().unwrap().signs += 1;
+        pqchat_core::net::sign_now(u).await
+    }
+
+    async fn relay(
+        &self,
+        _chain: &str,
+        _contract: &str,
+        item: &'static str,
+        args: Value,
+    ) -> Result<AppRelay, PqChatError> {
+        let mut st = self.st.lock().unwrap();
+        st.relays.push((item.into(), args));
+        Ok(AppRelay {
+            queued: !st.not_queued,
+            refused: vec![],
+            unreachable: 0,
+        })
     }
 }
 
@@ -468,6 +517,8 @@ struct D {
     r: Runner,
     rx: tokio::sync::mpsc::UnboundedReceiver<Msg>,
     sent: Vec<Cmd>,
+    /// every result fed back, by its `Debug` (variant and code only)
+    got: Vec<String>,
     w: World,
     ms: u64,
     t0: Instant,
@@ -489,6 +540,7 @@ impl D {
             r,
             rx,
             sent: vec![],
+            got: vec![],
             w,
             ms: 0,
             t0: Instant::now(),
@@ -542,6 +594,7 @@ impl D {
             if !matches!(m, Msg::Seen { .. }) {
                 pending -= 1;
             }
+            self.got.push(format!("{m:?}"));
             q = self.app.msg(m);
         }
     }
@@ -664,6 +717,27 @@ impl D {
     fn review(&self) -> Vec<ReviewField> {
         self.app.review().expect("a review").prepared.fields.clone()
     }
+
+    /// The review read whole (a tall frame, then 600 ms), then Ctrl-Y.
+    async fn confirm(&mut self) -> Vec<Cmd> {
+        self.frame(120, 400);
+        self.ms += 600;
+        self.frame(120, 400);
+        self.ms += 600;
+        let y = Event::Key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::CONTROL));
+        let c = self.app.input(&[y], self.now());
+        self.go(c).await
+    }
+
+    /// The topic writes built (one `TopicWrite` each) in `cmds`.
+    fn built(cmds: &[Cmd]) -> Vec<Path> {
+        cmds.iter()
+            .filter_map(|c| match c {
+                Cmd::TopicWrite { path, .. } => Some(path.clone()),
+                _ => None,
+            })
+            .collect()
+    }
 }
 
 fn writes(cmds: &[Cmd]) -> usize {
@@ -672,6 +746,7 @@ fn writes(cmds: &[Cmd]) -> usize {
             matches!(
                 c,
                 Cmd::TopicWrite { .. }
+                    | Cmd::TopicConfirm { .. }
                     | Cmd::OpSubmit { .. }
                     | Cmd::OpResend { .. }
                     | Cmd::Prepare { .. }
@@ -1391,8 +1466,9 @@ async fn score_shown_() {
     assert!(d.frame(100, 40).contains("your vote  up (record 4)"));
 }
 
-/// The crate's `resolve_ref` through the Runner: a pinned content hash at a served, listed home is `HashUnchecked` by name;
-/// a chain the app does not serve `ChainNotServed`; the control, an unpinned ref there, verified.
+/// The crate's `resolve_ref` through the Runner (CLI-PQC-21: a pinned `contentHash` is checked against the entry's
+/// versions): a pinned hash no version has is `HashMismatch` by name; the hash of version 2 is `VerifiedVersion(2)`, drawn
+/// with its number; a chain the app does not serve `ChainNotServed`; the control, an unpinned ref there, verified.
 async fn ref_resolved_by_the_crate_() {
     let _one = ONE.lock().await;
     let w = world().await;
@@ -1416,7 +1492,23 @@ async fn ref_resolved_by_the_crate_() {
     d.key(KeyCode::Enter).await;
     assert!(d
         .frame(100, 50)
-        .contains("ref     unverified: HashUnchecked"));
+        .contains("ref     unverified: HashMismatch"));
+    // the hash of the target's version 2, as the crate rebuilds it: that version named
+    let h =
+        d.w.chat
+            .pq
+            .content_hash_at(&at(), &target, 2)
+            .await
+            .unwrap();
+    d.st().entries.get_mut(&p1).unwrap().r = Some(mk(uid(7), &h));
+    d.key(KeyCode::Esc).await;
+    d.view_mut_refs_clear(&p1);
+    d.key(KeyCode::Enter).await;
+    let s = d.frame(100, 50);
+    assert!(
+        s.contains("ref     verified: the pinned content is version 2"),
+        "{s}"
+    );
     d.key(KeyCode::Esc).await;
     d.select(&p2).await;
     d.key(KeyCode::Enter).await;
@@ -1427,7 +1519,11 @@ async fn ref_resolved_by_the_crate_() {
     d.key(KeyCode::Esc).await;
     d.view_mut_refs_clear(&p2);
     d.key(KeyCode::Enter).await;
-    assert!(d.frame(100, 50).contains("ref     verified"), "the control");
+    let s = d.frame(100, 50);
+    assert!(
+        s.contains("ref     verified") && !s.contains("pinned"),
+        "the control: {s}"
+    );
     assert_eq!(writes(&d.sent), 0, "reads only");
 }
 
@@ -1439,11 +1535,12 @@ impl D {
     }
 }
 
-/// Create and update a topic, set a writer, post, reply, edit, vote up, down and withdraw: each the crate's record signed by
-/// `ua-rs` through the SDK, prepared as the instance's call and reviewed under spec §6 with every field (the contract, the
-/// entry, each argument of the signed record, the body as text), never a digest, nothing sent before the confirm; the call's
-/// value 0 and a fee to the relayer of 0 drawn as 0. A record that replaces a value at `stored + 1` (the update's `seq`, the
-/// edit's `version`). An `msig` author: `MsigAuthorPlanned` by code. The control: no payer, nothing prepared.
+/// Create and update a topic, set a writer, post, reply, edit, vote up, down and withdraw: each the crate's `Prepared`
+/// (CLI-PQC-21), built on the relayed path by default and reviewed under spec §6 with every field of the record as the SDK
+/// will sign it (the body as text, the no-deadline notice), never a digest, nothing signed, relayed or sent before the
+/// confirm; the relayed review draws fee 0 and no quote is asked. A record that replaces a value at `stored + 1` (the
+/// update's `seq`, the edit's `version`). An `msig` author: `MsigAuthorPlanned` by code. The control: a form without a payer
+/// still builds the relayed write, and `p` on its review then changes nothing.
 async fn writes_reviewed_() {
     let _one = ONE.lock().await;
     let w = world().await;
@@ -1467,8 +1564,8 @@ async fn writes_reviewed_() {
             vec![("name", "zig"), ("about", "a lang")],
             "IPqChat.createTopic",
             vec![
-                ("args.t.name", "zig".into()),
-                ("args.t.openReplies", "true".into()),
+                ("message.name", "zig".into()),
+                ("message.openReplies", "true".into()),
             ],
         ),
         (
@@ -1477,8 +1574,8 @@ async fn writes_reviewed_() {
             vec![("name", "rust 2"), ("open replies", "no")],
             "IPqChat.updateTopic",
             vec![
-                ("args.u.seq", "5".into()),
-                ("args.u.openReplies", "false".into()),
+                ("message.seq", "5".into()),
+                ("message.openReplies", "false".into()),
             ],
         ),
         (
@@ -1486,7 +1583,7 @@ async fn writes_reviewed_() {
             ' ',
             vec![("writer", &other_[..]), ("granted", "yes")],
             "IPqChat.setTopicWriter",
-            vec![("args.w.writer", other()), ("args.w.seq", "1".into())],
+            vec![("message.writer", other()), ("message.seq", "1".into())],
         ),
         (
             Some(TopicOp::Post),
@@ -1494,7 +1591,7 @@ async fn writes_reviewed_() {
             vec![("body", "hello **md**")],
             "IPqChat.postEntry",
             vec![
-                ("args.e.parentId", ZERO32.into()),
+                ("message.parentId", ZERO32.into()),
                 ("body as text", "hello **md**".into()),
             ],
         ),
@@ -1504,8 +1601,8 @@ async fn writes_reviewed_() {
             vec![("body", "re")],
             "IPqChat.postEntry",
             vec![
-                ("args.e.parentId", p1.clone()),
-                ("args.e.author", me.clone()),
+                ("message.parentId", p1.clone()),
+                ("message.author", me.clone()),
             ],
         ),
         (
@@ -1514,7 +1611,7 @@ async fn writes_reviewed_() {
             vec![("body", "edited")],
             "IPqChat.editEntry",
             vec![
-                ("args.e.version", "4".into()),
+                ("message.version", "4".into()),
                 ("body as text", "edited".into()),
             ],
         ),
@@ -1523,25 +1620,25 @@ async fn writes_reviewed_() {
             '+',
             vec![],
             "IPqChat.voteEntry",
-            vec![("args.v.value", "1".into())],
+            vec![("message.value", "1".into())],
         ),
         (
             None,
             '-',
             vec![],
             "IPqChat.voteEntry",
-            vec![("args.v.value", "-1".into())],
+            vec![("message.value", "-1".into())],
         ),
         (
             None,
             '0',
             vec![],
             "IPqChat.voteEntry",
-            vec![("args.v.value", "0".into())],
+            vec![("message.value", "0".into())],
         ),
     ];
     // the other values are leaves of each signed record
-    let leaves = |f: &[ReviewField]| f.iter().filter(|x| x.name.starts_with("args.")).count();
+    let leaves = |f: &[ReviewField]| f.iter().filter(|x| x.name.starts_with("message.")).count();
     for (i, (op, key, values, item, expect)) in cases.into_iter().enumerate() {
         d.app.dialog = None;
         if i == 1 {
@@ -1556,11 +1653,9 @@ async fn writes_reviewed_() {
             None => d.key(KeyCode::Char(key)).await,
         };
         assert_eq!(
-            out.iter()
-                .filter(|c| matches!(c, Cmd::TopicWrite { .. }))
-                .count(),
-            1,
-            "{item}: {:?}",
+            D::built(&out),
+            [Path::Relayed],
+            "{item}: relayed by default: {:?}",
             d.note()
         );
         assert!(
@@ -1569,65 +1664,45 @@ async fn writes_reviewed_() {
             d.note()
         );
         let f = d.review();
-        assert_eq!(value_of(&f, "entry"), Some(item));
-        assert_eq!(value_of(&f, "contract"), Some(INSTANCE));
-        assert_eq!(value_of(&f, "value"), Some("0 wei"));
-        assert!(leaves(&f) >= 4, "{item}: every argument");
-        assert!(
-            value_of(&f, "args.sig.signature").is_some()
-                || f.iter().any(|x| x.name.starts_with("args.sig"))
+        assert_eq!(value_of(&f, "instance"), Some(INSTANCE));
+        assert_eq!(
+            value_of(&f, "send"),
+            Some(scaas_tui::runner::SIGN_THEN_RELAY)
         );
+        assert!(
+            value_of(&f, "noDeadline").is_some(),
+            "{item}: no deadline said"
+        );
+        assert!(leaves(&f) >= 4, "{item}: every field of the record");
         for (k, v) in expect {
             assert_eq!(value_of(&f, k), Some(v.as_str()), "{item}: {k}");
         }
         assert!(f.iter().all(|x| x.name != "digest"), "never a digest");
         assert!(
-            !d.sent[before..]
-                .iter()
-                .any(|c| matches!(c, Cmd::OpSubmit { .. })),
-            "nothing sent before the confirm"
+            !d.sent[before..].iter().any(|c| matches!(
+                c,
+                Cmd::OpSubmit { .. } | Cmd::TopicConfirm { .. } | Cmd::OpQuote { .. }
+            )),
+            "nothing quoted or sent before the confirm"
         );
+        assert_eq!(d.st().signs, 0, "{item}: nothing signed before the confirm");
+        assert!(d.st().relays.is_empty());
     }
-    assert_eq!(d.st().writes.len(), 9, "one prepare each");
-    // a fee of 0 kept as 0 on the review's quote rows
-    let (id_, serial) = {
-        let r = d.app.review().unwrap();
-        (r.prepared.id.clone(), r.serial)
-    };
-    let payer = KeyRef::Native {
-        seed: d.w.seed.clone(),
-        network: "evm".into(),
-        index: 0,
-    };
-    d.app.msg(Msg::Quoted {
-        id: id_,
-        serial,
-        r: Ok(submit_quote(&payer)),
-    });
-    // the quote rows close the document: paged down to them
-    let mut fee = None;
-    for _ in 0..80 {
-        let s = d.frame(100, 40);
-        let lines: Vec<&str> = s.lines().collect();
-        if let Some(k) = lines.iter().position(|l| l.contains("fee to relayer")) {
-            fee = Some(format!("{} {}", lines[k], lines.get(k + 1).unwrap_or(&"")));
-            break;
-        }
-        d.key(KeyCode::PageDown).await;
-    }
-    let fee = fee.expect("the fee row drawn");
-    assert!(
-        fee.split(|c: char| c.is_whitespace() || c == '│')
-            .any(|w| w == "0"),
-        "{fee}"
-    );
-    // the control: no payer, nothing prepared
+    assert_eq!(d.st().writes.len(), 0, "no payer's call prepared");
+    // the relayed review: fee 0 and no transaction said, the gate open without a quote
+    let s = d.frame(120, 400);
+    assert!(s.contains("fee 0, no transaction from you"), "{s}");
+    assert!(s.contains(scaas_tui::ui::review::RELAY_PROMPT), "{s}");
+    // the control: no payer on the form, still built relayed; `p` then changes nothing
     d.app.dialog = None;
     d.op(TopicOp::Post).await;
+    let out = d.submit(&[("body", "x"), ("payer", "")]).await;
+    assert_eq!(D::built(&out), [Path::Relayed]);
+    d.frame(120, 400); // keys before the review's first frame are drained
+    let out = d.key(KeyCode::Char('p')).await;
+    assert!(D::built(&out).is_empty(), "no payer: no other path");
+    assert!(d.app.review().is_some());
     let n = d.st().writes.len();
-    d.submit(&[("body", "x"), ("payer", "")]).await;
-    assert_eq!(d.note(), Some(PAYER_NOTE));
-    assert_eq!(d.st().writes.len(), n);
     // an msig author: refused by code before any record
     let msig = Me {
         key: KeyRef::Msig {
@@ -1645,12 +1720,108 @@ async fn writes_reviewed_() {
                     entry: p1.clone(),
                     vote: pqchat_core::topics::Vote::Up,
                 },
-                &payer,
+                &Path::Relayed,
             )
             .await;
     assert_eq!(r.err(), Some("MsigAuthorPlanned"));
     assert!(scaas_tui::ui::messages::message("MsigAuthorPlanned").is_some());
     assert_eq!(d.st().writes.len(), n);
+}
+
+/// A post `hello` from its form: what it emitted.
+async fn post_hello(d: &mut D) -> Vec<Cmd> {
+    d.app.dialog = None;
+    d.op(TopicOp::Post).await;
+    d.submit(&[("body", "hello")]).await
+}
+
+/// CLI-PQC-21 through the TUI: the confirm signs once and relays the record (fee 0; a queue said as no landing, no queue
+/// said too); `p` on the review builds the write again for the payer's own transaction (its quote asked, the path drawn),
+/// whose call is sent on that confirm only within the reviewed quote; a higher fresh cost opens a second review of the fresh
+/// call with what was reviewed, nothing sent before its own confirm. The payer's path is never taken unless chosen.
+async fn topic_writes_confirmed_() {
+    let _one = ONE.lock().await;
+    let w = world().await;
+    let me = w.me.clone();
+    let mut d = D::new(w).await;
+    thread(&mut d.st(), &me);
+    d.open_view().await;
+    d.key(KeyCode::Enter).await;
+    // relayed (the default): one signature at the confirm, one relay, the review closed, the queue said
+    let out = post_hello(&mut d).await;
+    assert_eq!(D::built(&out), [Path::Relayed]);
+    {
+        let st = d.st();
+        assert_eq!((st.signs, st.relays.len()), (0, 0));
+    }
+    let c = d.confirm().await;
+    assert!(
+        c.iter().any(|c| matches!(c, Cmd::TopicConfirm { .. })),
+        "{c:?}"
+    );
+    assert_eq!(d.st().signs, 1);
+    let relays: Vec<String> = d.st().relays.iter().map(|(i, _)| i.clone()).collect();
+    assert_eq!(relays, ["IPqChat.postEntry"]);
+    assert!(
+        d.st().relays[0].1["sig"].is_object(),
+        "the signed record relayed"
+    );
+    assert!(d.app.review().is_none(), "closed");
+    assert_eq!(d.view().note, Some(scaas_tui::vm::topics::RELAYED));
+    assert_eq!(d.st().writes.len(), 0, "no payer's call");
+    // no gateway queued it: said
+    d.st().not_queued = true;
+    post_hello(&mut d).await;
+    d.confirm().await;
+    assert_eq!(d.view().note, Some(scaas_tui::vm::topics::NOT_QUEUED));
+    d.st().not_queued = false;
+    // the payer's path, chosen by `p`: built again, its quote asked, the path drawn; within the review: sent on the confirm
+    post_hello(&mut d).await;
+    d.frame(120, 400); // keys before the review's first frame are drained
+    let out = d.key(KeyCode::Char('p')).await;
+    assert!(
+        matches!(D::built(&out).as_slice(), [Path::Payer(_)]),
+        "{out:?}"
+    );
+    let rv = d.app.review().expect("the payer's review");
+    assert!(rv.prepared.id.starts_with(scaas_tui::runner::TOPIC_ID) && !rv.relayed);
+    assert!(rv.quote.is_some(), "its quote");
+    assert_eq!(
+        value_of(&rv.prepared.fields, "path"),
+        Some(scaas_tui::runner::PAID_PATH)
+    );
+    let (got, signs) = (d.got.len(), d.st().signs);
+    d.confirm().await;
+    let new = d.got[got..].to_vec();
+    assert_eq!(d.st().signs, signs + 1);
+    assert!(new.iter().any(|m| m.starts_with("Submitted")), "{new:?}");
+    assert!(!new.iter().any(|m| m.starts_with("TopicAgain")), "{new:?}");
+    assert_eq!(d.st().writes.len(), 1, "the payer's call prepared");
+    assert_eq!(d.st().relays.len(), 2, "not relayed");
+    // a higher fresh cost: a second review of the fresh call, nothing sent
+    d.st().fresh = Some("200000");
+    post_hello(&mut d).await;
+    d.frame(120, 400);
+    d.key(KeyCode::Char('p')).await;
+    let got = d.got.len();
+    let sent = d.sent.len();
+    d.confirm().await;
+    let new = d.got[got..].to_vec();
+    assert!(new.iter().any(|m| m.starts_with("TopicAgain")), "{new:?}");
+    assert!(!new.iter().any(|m| m.starts_with("Submitted")), "{new:?}");
+    assert!(!d.sent[sent..]
+        .iter()
+        .any(|c| matches!(c, Cmd::OpSubmit { .. })));
+    let rv = d.app.review().expect("a second review");
+    assert!(rv.prepared.id.starts_with("native-") && !rv.app);
+    let f = &rv.prepared.fields;
+    assert!(value_of(f, "second review").is_some());
+    assert_eq!(value_of(f, "reviewed.max cost"), Some("100000 wei"));
+    assert_eq!(
+        value_of(f, "body as text"),
+        Some("hello"),
+        "what the write means, again"
+    );
 }
 
 /// The body is a text field: the footer names the mode, every printable key is input (`q` does not quit), a paste (newlines
@@ -1688,8 +1859,9 @@ async fn compose_is_a_field_() {
     );
     let c2 = d.app.input(&[press(KeyCode::Enter)], d.now());
     assert_eq!(writes(&c2), 0, "busy: nothing");
-    d.go(c).await;
-    assert_eq!(d.st().writes.len(), 1);
+    let all = d.go(c).await;
+    assert_eq!(D::built(&all).len(), 1);
+    assert!(d.app.review().is_some(), "one write built, reviewed");
     // a burst (more than 8 keys in one batch) never submits
     d.app.dialog = None;
     d.op(TopicOp::Post).await;
@@ -1807,7 +1979,8 @@ async fn nothing_without_a_key_() {
             .any(|c| matches!(c, Cmd::OpSubmit { .. } | Cmd::TopicWrite { .. })),
         "{out:?}"
     );
-    assert_eq!(d.st().writes.len(), 1, "the one the key prepared");
+    assert_eq!(D::built(&d.sent).len(), 1, "the one the key built");
+    assert_eq!(d.st().signs, 0, "nothing signed");
 }
 
 #[test]
@@ -1838,6 +2011,11 @@ fn ref_resolved_by_the_crate() {
 #[test]
 fn writes_reviewed() {
     run(writes_reviewed_())
+}
+
+#[test]
+fn topic_writes_confirmed() {
+    run(topic_writes_confirmed_())
 }
 
 #[test]
@@ -1895,8 +2073,8 @@ fn shots(d: &mut D, name: &str, sizes: &[(u16, u16)], out: &mut Vec<(String, Str
 }
 
 /// The topics view's goldens (CLI-TUI-07, spec §14): the topic list (80 × 24 and 120 × 40), a thread with a post's replies
-/// open, an entry's versions and score, the compose field and the review of a post (its first view: the record's fresh nonce
-/// and signature are further down); each also in monochrome ASCII.
+/// open, an entry's versions and score, the compose field and the review of a post (its first view, relayed by default: the
+/// record as it will be signed, its fresh nonce and the id it gives masked); each also in monochrome ASCII.
 async fn topics_goldens_() {
     let _one = ONE.lock().await;
     let w = world().await;
@@ -1923,7 +2101,24 @@ async fn topics_goldens_() {
     shots(&mut d, "topics-compose", &[(80, 24)], &mut frames);
     d.submit(&[("body", "hello **md**")]).await;
     assert!(d.app.review().is_some(), "reviewed");
+    let at = frames.len();
     shots(&mut d, "topics-review-post", &[(80, 24)], &mut frames);
+    // the record's nonce is random (P36), and its id hashes it: drawn masked
+    let f = d.review();
+    let masks: Vec<(String, String)> = ["id", "message.nonce"]
+        .iter()
+        .map(|k| {
+            // a nonce has 1 to 20 digits: masked with the padding after it, to a fixed width
+            let v = value_of(&f, k).unwrap().to_string();
+            let w = v.len().max(20);
+            (format!("{v}{}", " ".repeat(w - v.len())), "x".repeat(w))
+        })
+        .collect();
+    for (_, fr) in frames.iter_mut().skip(at) {
+        for (v, m) in &masks {
+            *fr = fr.replace(v.as_str(), m);
+        }
+    }
     let errs: Vec<String> = frames
         .iter()
         .filter_map(|(n, f)| golden::check(n, f).err())

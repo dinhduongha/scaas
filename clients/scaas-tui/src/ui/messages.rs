@@ -456,6 +456,10 @@ pub const MESSAGES: &[(&str, &str)] = &[
         "MsigAuthorPlanned",
         "an msig author is planned, not built: sign with a UA",
     ),
+    (
+        "RelayUnavailable",
+        "no gateway of this chain relays topic records: p on the review uses your payer's transaction",
+    ),
 ];
 
 /// The TUI's line for `code`, if it knows the code.

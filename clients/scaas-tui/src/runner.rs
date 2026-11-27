@@ -38,7 +38,34 @@ enum Kept {
     /// a vault write (plan T14 part A, CLI-SDK-36): its unsigned record, signed by `pqvault confirm`, never `op submit`
     #[cfg(feature = "pqvault")]
     Vault(Arc<VaultKept>),
+    /// a topic write (plan T14 part C, CLI-PQC-21): its unsigned record, signed by `pqchat confirm`, never `op submit`
+    #[cfg(feature = "pqchat")]
+    Topic(Arc<TopicKept>),
 }
+
+/// A topic write kept for its review: its chain and entry, its quote (the payer's path; `None`: relayed or unquoted), what
+/// it means (shown again on a second review), and `pqchat-core`'s `Prepared`, taken by the one confirm.
+#[cfg(feature = "pqchat")]
+struct TopicKept {
+    chain: String,
+    entry: String,
+    quote: Option<scaas_sdk::op::SubmitQuote>,
+    extra: Vec<ReviewField>,
+    pending: Mutex<Option<pqchat_core::topics::TopicWrite>>,
+}
+
+/// A topic write's review id starts with this (the App's gate reads it: `Review::app`).
+pub const TOPIC_ID: &str = "topic-";
+
+/// A relayed topic write's review row: what the confirm does (CLI-PQC-21).
+#[cfg(feature = "pqchat")]
+pub const SIGN_THEN_RELAY: &str =
+    "Ctrl-Y signs this record and hands it to the chain's gateways on that confirm: fee 0, \
+no transaction from you; p: your payer's own transaction instead";
+
+/// A paid topic write's review row (the relayed path is the default).
+#[cfg(feature = "pqchat")]
+pub const PAID_PATH: &str = "your payer's own transaction (you chose it); p: relayed by the chain's gateways instead, fee 0";
 
 /// A vault write kept for its review: its chain and entry, its quote from the gas rows (`None`: unquoted), what it means
 /// (shown again on a second review), and its unsigned record, taken by the one confirm.
@@ -54,8 +81,8 @@ struct VaultKept {
 /// A vault write's review id starts with this (the App's gate reads it: `Review::app`).
 pub const VAULT_ID: &str = "vault-";
 
-/// A vault write's review row: what the confirm does (CLI-SDK-36, CLI-PQV-18).
-#[cfg(feature = "pqvault")]
+/// An app write's review row: what the confirm does (CLI-SDK-36, CLI-PQV-18, CLI-PQC-21).
+#[cfg(any(feature = "pqvault", feature = "pqchat"))]
 pub const SIGN_THEN_SEND: &str = "Ctrl-Y signs this record; it is sent on that confirm only when the fresh quote is within \
 the one below (the same payer, a max cost no higher), else after a second review of the fresh quote";
 
@@ -69,6 +96,8 @@ impl Kept {
             Kept::Order(o) => (o.chain(), crate::vm::dex::ORDER_ENTRY.into()),
             #[cfg(feature = "pqvault")]
             Kept::Vault(k) => (k.chain.clone(), k.entry.clone()),
+            #[cfg(feature = "pqchat")]
+            Kept::Topic(k) => (k.chain.clone(), k.entry.clone()),
         }
     }
 }
@@ -249,6 +278,33 @@ fn app_row(name: &str, value: &str, source: Source) -> ReviewField {
 }
 
 #[cfg(any(feature = "pqvault", feature = "pqchat"))]
+/// The second review's rows (CLI-PQV-18): why it is asked and what the first review showed.
+pub fn second_rows(reviewed: &scaas_sdk::app_core::AppQuote) -> Vec<ReviewField> {
+    let mut v = vec![app_row(
+        "second review",
+        "the fresh quote is not within the one you confirmed (a higher cost, another payer, or no quote then): \
+         the record is signed, nothing is sent before this confirm",
+        Source::Derived,
+    )];
+    match &reviewed.quote {
+        Some(q) => {
+            v.push(app_row(
+                "reviewed.payer",
+                q.payer.as_deref().unwrap_or("none"),
+                Source::Derived,
+            ));
+            v.push(app_row(
+                "reviewed.max cost",
+                &format!("{} wei", q.max_cost),
+                Source::Derived,
+            ));
+        }
+        None => v.push(app_row("reviewed.quote", "unquoted", Source::Derived)),
+    }
+    v
+}
+
+#[cfg(any(feature = "pqvault", feature = "pqchat"))]
 /// The review of an app call (spec §6): the payer's transaction (from, to, value, the EIP-7702 mark), every field the SDK's
 /// review names (the contract, the entry, each argument of the signed record), then `extra` (what the write means: the item
 /// as typed with its secret fields as the placeholder, a merge, an exposure, the affected items).
@@ -345,6 +401,51 @@ fn drop_vault_writes(m: &Prepareds) {
     m.lock()
         .unwrap_or_else(PoisonError::into_inner)
         .retain(|_, k| !matches!(k, Kept::Vault(_)));
+}
+
+/// A topic write built for its review (`pqchat-core`'s `Prepared`, nothing signed) kept under a `topic-` id, and what its
+/// review shows: the record as it will be signed, what the write means, the path and what the confirm does.
+#[cfg(feature = "pqchat")]
+fn keep_topic(
+    m: &Prepareds,
+    w: pqchat_core::topics::TopicWrite,
+    extra: Vec<ReviewField>,
+    chain: String,
+    signer: scaas_sdk::op::KeyRef,
+    entry: &str,
+    relayed: bool,
+) -> Shown {
+    let mut fields = w.review().to_vec();
+    fields.extend(extra.iter().cloned());
+    if relayed {
+        fields.push(app_row("send", SIGN_THEN_RELAY, Source::Derived));
+    } else {
+        fields.push(app_row("path", PAID_PATH, Source::Derived));
+        fields.push(app_row("send", SIGN_THEN_SEND, Source::Derived));
+    }
+    let shown = Shown {
+        id: format!(
+            "{TOPIC_ID}{}",
+            NATIVE.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        ),
+        chain: chain.clone(),
+        entry: entry.into(),
+        fields,
+        signer,
+        expires_at: u64::MAX,
+        opaque: false,
+    };
+    let k = TopicKept {
+        chain,
+        entry: entry.into(),
+        quote: w.quote().and_then(|q| q.quote.clone()),
+        extra,
+        pending: Mutex::new(Some(w)),
+    };
+    m.lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(shown.id.clone(), Kept::Topic(Arc::new(k)));
+    shown
 }
 
 fn held(m: &Prepareds, id: &str) -> Result<Kept, &'static str> {
@@ -722,6 +823,8 @@ impl Runner {
                         // the quote built with the record, before its signature (the review's; none: unquoted)
                         #[cfg(feature = "pqvault")]
                         Ok(Kept::Vault(k)) => k.quote.clone().ok_or("GasUnquoted"),
+                        #[cfg(feature = "pqchat")]
+                        Ok(Kept::Topic(k)) => k.quote.clone().ok_or("GasUnquoted"),
                         Ok(Kept::Registry(wr)) => {
                             acc.quote_registry_write(wr).await.map_err(&mut code)
                         }
@@ -762,6 +865,9 @@ impl Runner {
                                 // signed and sent only by `pqvault confirm`
                                 #[cfg(feature = "pqvault")]
                                 Kept::Vault(_) => Err(SdkError::Argument),
+                                // signed and sent only by `pqchat confirm`
+                                #[cfg(feature = "pqchat")]
+                                Kept::Topic(_) => Err(SdkError::Argument),
                                 Kept::Registry(wr) => acc.submit_registry_write(wr, *quote).await,
                                 // the quote as shown, with the request it was quoted for
                                 Kept::Native(q) => {
@@ -962,17 +1068,75 @@ impl Runner {
                     key,
                     ua,
                     req,
-                    payer,
+                    path,
                 } => Msg::Prepared {
                     r: match &topics {
-                        Some(t) => t
-                            .write(&at, &pqchat_core::session::Me { key, ua }, *req, &payer)
-                            .await
-                            .map(|(call, extra)| keep_app(&prepared, call, extra)),
+                        Some(t) => {
+                            let (chain, entry) = (at.chain.clone(), req.item());
+                            let relayed = path == pqchat_core::confirm::Path::Relayed;
+                            let me = pqchat_core::session::Me {
+                                key: key.clone(),
+                                ua,
+                            };
+                            t.write(&at, &me, *req, &path).await.map(|(w, extra)| {
+                                keep_topic(&prepared, w, extra, chain, key, entry, relayed)
+                            })
+                        }
                         None => Err("AppLabelRefused"),
                     },
                     seed,
                 },
+                // CLI-PQC-21: signed now; relayed on this confirm, or the payer's call sent within the reviewed quote, else a
+                // second review
+                #[cfg(feature = "pqchat")]
+                Cmd::TopicConfirm { id } => {
+                    let k = match held(&prepared, &id) {
+                        Ok(Kept::Topic(k)) => Ok(k),
+                        Ok(_) => Err("Argument"),
+                        Err(c) => Err(c),
+                    };
+                    prepared
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .remove(&id);
+                    let k = k.and_then(|k| {
+                        let p = k
+                            .pending
+                            .lock()
+                            .unwrap_or_else(PoisonError::into_inner)
+                            .take();
+                        p.map(|p| (k, p)).ok_or("PreparedUnknown")
+                    });
+                    let next = match (&topics, k) {
+                        (Some(t), Ok((k, p))) => t.confirm(p).await.map(|n| (k, n)),
+                        (None, _) => Err("AppLabelRefused"),
+                        (_, Err(c)) => Err(c),
+                    };
+                    use crate::topics::Next;
+                    match next {
+                        // nothing was signed
+                        Err(c) => Msg::Submitted {
+                            id,
+                            chain: String::new(),
+                            entry: String::new(),
+                            r: Err(c),
+                        },
+                        Ok((_, Next::Relayed(r))) => Msg::TopicRelayed { id, r },
+                        Ok((k, Next::Send(call))) => Msg::Submitted {
+                            r: w.submit_native_send(call.quote).await.map_err(&mut code),
+                            id,
+                            chain: k.chain.clone(),
+                            entry: k.entry.clone(),
+                        },
+                        // what changed first, then the fresh call's review and what the write means
+                        Ok((k, Next::Second(call, reviewed))) => {
+                            let mut shown = keep_app(&prepared, *call, k.extra.clone());
+                            shown.fields.splice(0..0, second_rows(&reviewed));
+                            Msg::TopicAgain { id, r: Ok(shown) }
+                        }
+                        Ok((_, Next::NotSent(c))) => Msg::TopicAgain { id, r: Err(c) },
+                    }
+                }
             };
             if let Some((node, failed)) = seen {
                 let _ = tx.send(Msg::Seen {
@@ -1001,6 +1165,10 @@ impl Runner {
     fn vault_write(&self, c: &Cmd) -> bool {
         #[cfg(feature = "pqvault")]
         if matches!(c, Cmd::VaultConfirm { .. }) {
+            return true;
+        }
+        #[cfg(feature = "pqchat")]
+        if matches!(c, Cmd::TopicConfirm { .. }) {
             return true;
         }
         let _ = c;

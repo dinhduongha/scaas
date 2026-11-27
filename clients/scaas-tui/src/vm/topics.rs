@@ -29,6 +29,11 @@ pub const ROWS_MAX: usize = 1024;
 pub const PUBLIC: &str = "Public topics (pqchat-core): public, untrusted text (UNAUDITED)";
 /// Where the instance came from.
 pub const FROM_CATALOGUE: &str = "the newest PqChat instance the factory lists (class 3)";
+/// A relayed write's outcome (CLI-PQC-21): a queue is not a landing.
+pub const RELAYED: &str =
+    "relayed: a gateway queued the signed record (a queue is not a landing: Enter reads it again)";
+pub const NOT_QUEUED: &str =
+    "relayed: no gateway queued the signed record (refused or unreachable): nothing landed";
 /// A form's notes.
 pub const UA_NOTE: &str = "a UA: 0x and 64 hex";
 pub const YES_NO: &str = "open replies, granted: yes or no";
@@ -348,18 +353,21 @@ impl std::fmt::Debug for Topics {
     }
 }
 
-/// The word of a `ref`'s standing (`HashUnchecked` and the other faults by name).
-pub fn ref_word(s: RefState) -> &'static str {
+/// The word of a `ref`'s standing (`HashUnchecked` and the other faults by name; a pinned version by its number).
+pub fn ref_word(s: RefState) -> String {
     match s {
-        RefState::Unresolved => "unverified: not resolved yet",
-        RefState::Verified => "verified",
+        RefState::Unresolved => "unverified: not resolved yet".into(),
+        RefState::Verified => "verified".into(),
+        RefState::VerifiedVersion(v) => format!("verified: the pinned content is version {v}"),
         RefState::Unverified(f) => match f {
             RefFault::ChainNotServed => "unverified: ChainNotServed",
             RefFault::Unlisted => "unverified: Unlisted",
             RefFault::Unreadable => "unverified: Unreadable",
             RefFault::OtherHome => "unverified: OtherHome",
             RefFault::HashUnchecked => "unverified: HashUnchecked",
-        },
+            RefFault::HashMismatch => "unverified: HashMismatch",
+        }
+        .into(),
     }
 }
 

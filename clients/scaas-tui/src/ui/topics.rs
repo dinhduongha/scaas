@@ -119,7 +119,7 @@ fn entry_row(
     let pad = " ".repeat(ind - 2);
     match t.entries.get(id) {
         Some(Ok(e)) => {
-            let refw = t.ref_state(id).map_or("", ref_word);
+            let refw = t.ref_state(id).map_or_else(String::new, ref_word);
             let kind = if is_post(e) { "post" } else { "reply" };
             let head = format!(
                 "{mark}{pad}{kind}, depth {}, {} version{}{}{}{}",

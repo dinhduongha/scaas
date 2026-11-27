@@ -1,19 +1,20 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The Runner's side of the public topics (plan T14 part C, spec §5.10, CLI-TUI-31; feature `pqchat`): it holds
 //! `pqchat-core`'s `PqChat` over the SDK and turns its topic calls into the view models' answers, review rows and codes. No
-//! topic logic, no cryptography, no signer: every list, read, `resolve_ref` and record is `pqchat-core`'s (`src/topics.rs`),
-//! every record signed by `ua-rs` through the SDK's `prepare_pqchat_topic*` entries; a write comes back as the SDK's prepared
-//! call of the instance (`AppCall`), reviewed under §6 and sent by `Wallet::submit_native_send` after the confirm (the
-//! Runner's native path). A signed record carries its own signature, so anyone may submit it (relayable) and the call's
-//! value is 0. The only value the TUI picks is a record's nonce (P36): 8 bytes of the OS generator. An error crosses as its
-//! code only. UNAUDITED.
+//! topic logic, no cryptography, no signer: every list, read, `resolve_ref` and record is `pqchat-core`'s (`src/topics.rs`).
+//! A write is `pqchat-core`'s `Prepared` (CLI-PQC-21): nothing signed until the user's confirm of its review, then
+//! `PqChat::confirm` signs it and `PqChat::dispatch` sends it by the path the review showed: relayed by the chain's gateways
+//! (the default, fee 0) or the payer's own transaction, sent on that confirm only when its fresh quote is within the reviewed
+//! one (`Confirmed::within_review`), else after a second review. The only value the TUI picks is a record's nonce (P36): 8
+//! bytes of the OS generator. An error crosses as its code only. UNAUDITED.
 
 use crate::vm::topics::{Answer, Read, Score, PAGE};
+use pqchat_core::confirm::{Path, Sent};
 use pqchat_core::session::Me;
 use pqchat_core::topics::{At, TopicWrite, Vote};
 use pqchat_core::{ChainConf, MemoryStore, PqChat, PqChatConfig, PqChatError};
-use scaas_sdk::app_core::AppCall;
-use scaas_sdk::op::{KeyRef, ReviewField, Source};
+use scaas_sdk::app_core::{AppCall, AppQuote, AppRelay};
+use scaas_sdk::op::{ReviewField, Source};
 use scaas_sdk::pqchat_records::PqEntryRef;
 use scaas_sdk::{ChainProfile, Family, Sdk};
 use std::sync::Arc;
@@ -65,6 +66,18 @@ impl TopicReq {
             TopicReq::Post { .. } => "pqchat prepare-reply",
             TopicReq::Edit { .. } => "pqchat prepare-edit",
             TopicReq::Vote { .. } => "pqchat prepare-vote",
+        }
+    }
+
+    /// The instance's entry the record is sent to (`IPqChat.postEntry`, ...).
+    pub fn item(&self) -> &'static str {
+        match self {
+            TopicReq::Create { .. } => "IPqChat.createTopic",
+            TopicReq::Update { .. } => "IPqChat.updateTopic",
+            TopicReq::Writer { .. } => "IPqChat.setTopicWriter",
+            TopicReq::Post { .. } => "IPqChat.postEntry",
+            TopicReq::Edit { .. } => "IPqChat.editEntry",
+            TopicReq::Vote { .. } => "IPqChat.voteEntry",
         }
     }
 }
@@ -159,15 +172,15 @@ impl Topics {
         })
     }
 
-    /// A write: `pqchat-core`'s record signed and prepared as the SDK's call, and the rows its review adds (the record's id,
-    /// a body as text).
+    /// A write built for its review (`pqchat-core`'s `Prepared`: nothing signed) on `path`, and the rows its review adds (the
+    /// instance, a body as text).
     pub async fn write(
         &self,
         at: &At,
         me: &Me,
         req: TopicReq,
-        payer: &KeyRef,
-    ) -> R<(AppCall, Vec<ReviewField>)> {
+        path: &Path,
+    ) -> R<(TopicWrite, Vec<ReviewField>)> {
         let pq = &self.pq;
         let mut extra = vec![row("instance", &at.instance, Source::Derived)];
         let body = |b: &[u8], extra: &mut Vec<ReviewField>| {
@@ -177,9 +190,9 @@ impl Topics {
                 Source::Derived,
             ));
         };
-        let w: TopicWrite = match &req {
+        let w = match &req {
             TopicReq::Create { name, about } => {
-                pq.create_topic(at, me, nonce()?, name, about, payer).await
+                pq.create_topic(at, me, nonce()?, name, about, path).await
             }
             TopicReq::Update {
                 topic,
@@ -187,14 +200,14 @@ impl Topics {
                 about,
                 open_replies,
             } => {
-                pq.update_topic(at, topic, me, name, about, *open_replies, payer)
+                pq.update_topic(at, topic, me, name, about, *open_replies, path)
                     .await
             }
             TopicReq::Writer {
                 topic,
                 writer,
                 granted,
-            } => pq.set_writer(at, topic, me, writer, *granted, payer).await,
+            } => pq.set_writer(at, topic, me, writer, *granted, path).await,
             TopicReq::Post {
                 topic,
                 parent,
@@ -210,20 +223,48 @@ impl Topics {
                     parent.clone(),
                     entry_ref.clone(),
                     b,
-                    payer,
+                    path,
                 )
                 .await
             }
             TopicReq::Edit { entry, body: b } => {
                 body(b, &mut extra);
-                pq.edit(at, entry, me, nonce()?, b, payer).await
+                pq.edit(at, entry, me, nonce()?, b, path).await
             }
-            TopicReq::Vote { entry, vote } => pq.vote(at, entry, me, *vote, payer).await,
+            TopicReq::Vote { entry, vote } => pq.vote(at, entry, me, *vote, path).await,
         }
         .map_err(c)?;
-        if let Some(id) = &w.id {
-            extra.push(row("record id", id, Source::Derived));
-        }
-        Ok((w.call, extra))
+        Ok((w, extra))
     }
+
+    /// The user's confirm of `w`'s review (CLI-PQC-21): signed now (`PqChat::confirm`), then sent by its path. A relayed
+    /// record goes to the gateways on this confirm (fee 0, no cost to compare); the payer's call is sent on this confirm only
+    /// when its fresh quote is within the reviewed one, else it comes back for a second review. `Err`: nothing signed.
+    pub async fn confirm(&self, w: TopicWrite) -> R<Next> {
+        let k = self.pq.confirm(w).await.map_err(c)?;
+        Ok(match self.pq.dispatch(&k.out).await {
+            Ok(Sent::Relayed(r)) => Next::Relayed(r),
+            Ok(Sent::Call(call)) if k.within_review(&call) => Next::Send(call),
+            Ok(Sent::Call(call)) => Next::Second(
+                call,
+                Box::new(k.reviewed.unwrap_or(AppQuote {
+                    review: vec![],
+                    quote: None,
+                })),
+            ),
+            Err(e) => Next::NotSent(c(e)),
+        })
+    }
+}
+
+/// What a confirmed topic write became.
+pub enum Next {
+    /// relayed: whether a gateway queued it (a queue is no landing), each refusal in the gateway's words, how many unreachable
+    Relayed(AppRelay),
+    /// the payer's call within the reviewed quote: sent on the confirm given
+    Send(Box<AppCall>),
+    /// the payer's call not within it (another payer, a higher cost): its second review, with the quote first reviewed
+    Second(Box<AppCall>, Box<AppQuote>),
+    /// signed, not sent: the dispatch was refused (its code)
+    NotSent(&'static str),
 }

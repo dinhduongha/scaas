@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The App's public topics view (plan T14 part C, spec §5.10, CLI-TUI-31; feature `pqchat`): a UA row's view of the chain's
 //! PqChat instance, opened from its operations list as T9's DEX. Every read is a command the Runner runs over `pqchat-core`;
-//! every write (create and update a topic, set a writer, post, reply, edit, vote) is a form whose prepared call goes through
-//! the review and gate of spec §6 like any operation (`Msg::Prepared`). A vote key opens its form and prepares it at once
-//! when the seed has a payer (the review still gates it). No read, tick or event emits a write. UNAUDITED.
+//! every write (create and update a topic, set a writer, post, reply, edit, vote) is a form whose `pqchat-core` `Prepared`
+//! (nothing signed) goes through the review and gate of spec §6 (`Msg::Prepared`), then `pqchat confirm` (CLI-PQC-21):
+//! relayed by the chain's gateways by default; `p` on the review builds it again for the payer's own transaction, whose call
+//! is sent on the confirm only within the reviewed quote, else after a second review. A vote key opens its form and builds it
+//! at once (the review still gates it). No read, tick or event emits a write. UNAUDITED.
 
 use super::{App, Cmd, Msg};
 use crate::input::secret::Field as Input;
@@ -14,11 +16,13 @@ use crate::vm::ops::Op;
 use crate::vm::seeds::{Dialog, Form, Kind};
 use crate::vm::send;
 use crate::vm::topics::{
-    Answer, Level, Read, TopicOp, Topics, BODY, NOT_READ, REF, REF_NOTE, UA_NOTE, YES_NO,
+    Answer, Level, Read, TopicOp, Topics, BODY, NOT_QUEUED, NOT_READ, REF, REF_NOTE, RELAYED,
+    UA_NOTE, YES_NO,
 };
+use pqchat_core::confirm::Path;
 use pqchat_core::topics::{At, List, Vote};
 use scaas_sdk::account::AccountInfo;
-use scaas_sdk::op::KeyRef;
+use scaas_sdk::op::{KeyRef, SubmitPath};
 use scaas_sdk::pqchat_records::PqEntryRef;
 
 /// A text field's capacity on a topics form (a body is bounded by the transaction only; the field by this).
@@ -221,8 +225,76 @@ impl App {
         if let Some((addr, _)) = f.op.as_ref().and_then(|c| c.payers.first()).cloned() {
             send::set(&mut f, send::PAYER, &addr);
         }
+        // CLI-PQC-21: relayed by default; the payer's transaction only on the user's `p` on the review
+        if let Some(c) = f.op.as_mut() {
+            c.path = SubmitPath::Gateway;
+        }
         self.dialog = Some(Dialog::Form(f));
         vec![]
+    }
+
+    /// `p` on a topic write's review: the other path (relayed, or the payer the form names), the write built again for its
+    /// own review (nothing was signed). No payer on the form: nothing changes.
+    pub(super) fn topics_path(&mut self) -> Vec<Cmd> {
+        let x = self.topics_ctx();
+        let Some(Dialog::Review { seed }) = &self.dialog else {
+            return vec![];
+        };
+        let seed = seed.clone();
+        let Some(f) = self
+            .held
+            .get(&seed)
+            .and_then(|h| h.review.as_ref())
+            .and_then(|r| r.form.as_ref())
+        else {
+            return vec![];
+        };
+        let Kind::Op(Op::Topics(op)) = f.kind else {
+            return vec![];
+        };
+        let Some(ctx) = f.op.as_deref() else {
+            return vec![];
+        };
+        let prev = ctx.path.clone();
+        let next = match &ctx.path {
+            SubmitPath::SelfRelay { .. } => SubmitPath::Gateway,
+            _ => match send::payer(f, ctx) {
+                Ok(Some(payer)) => SubmitPath::SelfRelay { payer },
+                _ => return vec![],
+            },
+        };
+        // the form moved out of the review (a clone of a field never copies its value)
+        let Some(mut f) = self
+            .held
+            .get_mut(&seed)
+            .and_then(|h| h.review.as_mut())
+            .and_then(|r| r.form.take())
+        else {
+            return vec![];
+        };
+        if let Some(c) = f.op.as_mut() {
+            c.path = next;
+        }
+        let c = match topics_cmd(op, &f, &x) {
+            Ok(c) => c,
+            Err(_) => {
+                // put back: the review stays as it was
+                if let Some(r) = self.held.get_mut(&seed).and_then(|h| h.review.as_mut()) {
+                    if let Some(c) = f.op.as_mut() {
+                        c.path = prev;
+                    }
+                    r.form = Some(f);
+                }
+                return vec![];
+            }
+        };
+        if let Some(h) = self.held.get_mut(&seed) {
+            h.review = None;
+        }
+        f.busy = true;
+        f.note = None;
+        self.dialog = Some(Dialog::Form(f));
+        vec![c]
     }
 
     /// A vote key: its form, prepared at once when the payer is prefilled (the review gates it as any write).
@@ -300,10 +372,45 @@ impl App {
         }
     }
 
-    /// A topics result (`Err`: not one; the message given back). Only reads come this way: nothing here emits a write.
+    /// A topics result (`Err`: not one; the message given back). Reads, and a confirmed write's outcome: nothing here emits
+    /// a write.
     pub(super) fn topics_msg(&mut self, m: Msg) -> Result<Vec<Cmd>, Box<Msg>> {
-        let Msg::TopicRead { at, read, r } = m else {
-            return Err(Box::new(m));
+        let (at, read, r) = match m {
+            Msg::TopicRead { at, read, r } => (at, read, r),
+            Msg::TopicRelayed { id, r } => {
+                if self.busy_review(&id) {
+                    self.writes = self.writes.saturating_sub(1);
+                    self.close_review();
+                    if let Some(t) = self.topics_mut() {
+                        t.note = Some(if r.queued { RELAYED } else { NOT_QUEUED });
+                    }
+                }
+                return Ok(vec![]);
+            }
+            // CLI-PQC-21: the payer's fresh call's second review, or signed and not sent
+            Msg::TopicAgain { id, r } => {
+                if !self.busy_review(&id) {
+                    return Ok(vec![]);
+                }
+                self.writes = self.writes.saturating_sub(1);
+                let Some(rv) = self.review_mut() else {
+                    return Ok(vec![]);
+                };
+                return Ok(match r {
+                    Ok(shown) => {
+                        let (seed, path, form) =
+                            (rv.seed.clone(), rv.path.clone(), rv.form.clone());
+                        self.close_review();
+                        self.open_review(&seed, shown, path, form)
+                    }
+                    Err(code) => {
+                        rv.busy = false;
+                        rv.note = Some(crate::vm::review::Note::NothingSent(code));
+                        vec![]
+                    }
+                });
+            }
+            m => return Err(Box::new(m)),
         };
         let Some(t) = self.topics_mut().filter(|t| t.chain == at.chain) else {
             return Ok(vec![]);
@@ -383,11 +490,15 @@ fn entry_ref(f: &Form) -> Result<Option<PqEntryRef>, &'static str> {
     }))
 }
 
-/// The command of a topics write form, with its payer (a native EVM key of the seed).
+/// The command of a topics write form on its path: relayed, unless the user chose the payer's transaction on the review (the
+/// form's path then names the payer, a native EVM key of the seed).
 pub(super) fn topics_cmd(op: TopicOp, f: &Form, x: &Ctx) -> Result<Cmd, &'static str> {
     let seed = f.seed.clone().unwrap_or_default();
     let ctx = f.op.as_deref().ok_or(send::EMPTY)?;
-    let payer = send::payer(f, ctx)?.ok_or(send::PAYER_NOTE)?;
+    let path = match &ctx.path {
+        SubmitPath::SelfRelay { payer } => Path::Payer(payer.clone()),
+        _ => Path::Relayed,
+    };
     let at = x.at.clone().ok_or(NOT_READ)?;
     let key = x.key.clone().ok_or(NOT_READ)?;
     let topic = || x.topic.clone().ok_or(NOT_READ);
@@ -443,6 +554,6 @@ pub(super) fn topics_cmd(op: TopicOp, f: &Form, x: &Ctx) -> Result<Cmd, &'static
         key,
         ua: x.ua.clone(),
         req: Box::new(req),
-        payer,
+        path,
     })
 }

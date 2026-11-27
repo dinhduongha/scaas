@@ -2,23 +2,23 @@ scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
 ┌ Review ──────────────────────────────────────────────────────────────────────┐
 │Every line below is what you sign; read each one.                             │
 │                                                                              │
-│derived  from                                                                 │
-│    0x00000000000000000000000000000000000000a1                                │
-│signed   to                                                                   │
-│    0x5ca00000000000000000000000000000000000c1                                │
-│signed   value                                                                │
-│    0 wei                                                                     │
-│    as signed: 0                                                              │
-│derived  delegated                                                            │
-│    no                                                                        │
-│derived  contract                                                             │
-│    0x5ca00000000000000000000000000000000000c1                                │
-│derived  entry                                                                │
-│    IPqChat.postEntry                                                         │
-│derived  args.e.author                                                        │
+│derived  record                                                               │
+│    PqTopicEntry                                                              │
+│derived  id                                                                   │
+│    xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx        │
+│signed   message.author                                                       │
 │    0xf0a55b694ab3f58dd5ac8f8508dd1d7699c67fbefd731a22df21326126a8c3c7        │
-│derived  args.e.body                                                          │
+│signed   message.body                                                         │
 │    0x68656c6c6f202a2a6d642a2a                                                │
+│signed   message.mediaType                                                    │
+│    text/markdown                                                             │
+│signed   message.nonce                                                        │
+│    xxxxxxxxxxxxxxxxxxxx                                                      │
+│signed   message.parentId                                                     │
+│    0x0000000000000000000000000000000000000000000000000000000000000000        │
+│signed   message.ref.chainUid                                                 │
+│    0x0000000000000000000000000000000000000000000000000000000000000000        │
+│signed   message.ref.contentHash                                              │
 └──────────────────────────────────────────────────────────────────────────────┘
 [confirm]  ↑/k up  ↓/j down  PgUp page up  PgDn/Space page down  p path
 ^Y confirm  Esc back  ? help

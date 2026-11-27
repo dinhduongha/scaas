@@ -42,6 +42,10 @@ pub const APP_PROMPT: &str = "Ctrl-Y: sign, then send or review again.  Esc: bac
 /// A vault write with no gas row: its cost is first shown on the second review.
 pub const UNQUOTED: &str =
     "unquoted: no gas row for this call; its cost is shown on a second review, and nothing is sent before that confirm";
+/// A relayed topic write (CLI-PQC-21): the chain's gateways send it, no quote.
+pub const RELAYED: &str =
+    "relayed: the chain's gateways send this record, fee 0, no transaction from you; p: your payer's own transaction instead";
+pub const RELAY_PROMPT: &str = "Ctrl-Y: sign this record and relay it.  Esc: back, nothing signed.";
 /// The key column of the quote's rows.
 const KEY: usize = 22;
 /// A field's source column.
@@ -230,7 +234,7 @@ pub fn doc(
         quote_rows(r, limits, gateways, look, width, &mut out);
     }
     out.push(Line::from(""));
-    let quoted = r.quote.is_some() || r.order || r.unquoted;
+    let quoted = r.quote.is_some() || r.order || r.unquoted || r.relayed;
     let last = match (r.note, p.opaque, quoted, r.busy) {
         (Some(Note::NothingSigned(c)), ..) => Err(format!("{NOTHING_SIGNED} {}", said(c))),
         (Some(Note::Quote(c)), ..) => Err(format!("no quote: {}; p: another path", said(c))),
@@ -244,6 +248,7 @@ pub fn doc(
     match last {
         Ok(()) if r.resend.is_some() => out.push(Line::styled(RESEND_PROMPT, bold)),
         Ok(()) if r.order => out.push(Line::styled(ORDER_PROMPT, bold)),
+        Ok(()) if r.relayed => out.push(Line::styled(RELAY_PROMPT, bold)),
         Ok(()) if r.app => out.push(Line::styled(APP_PROMPT, bold)),
         Ok(()) => out.push(Line::styled(PROMPT, bold)),
         Err(t) => out.extend(indented(&t, 0, width).into_iter().map(|l| l.style(warn))),
@@ -270,6 +275,7 @@ fn quote_rows(
     };
     out.extend(row("path asked", &v(path), look, width));
     match &r.quote {
+        None if r.relayed => out.extend(indented(RELAYED, 0, width)),
         None if r.unquoted => out.extend(indented(UNQUOTED, 0, width)),
         None => out.push(Line::from(WAITING)),
         Some(q) => {

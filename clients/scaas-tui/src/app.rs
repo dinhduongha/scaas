@@ -234,8 +234,8 @@ pub enum Cmd {
         at: pqchat_core::topics::At,
         read: crate::vm::topics::Read,
     },
-    /// a topic record of the UA `key` (`ua`) signed and prepared (pqchat-core's, the SDK's call), its review next:
-    /// `Msg::Prepared`
+    /// a topic record of the UA `key` (`ua`) built for its review on `path` (pqchat-core's `Prepared`, nothing signed): relayed
+    /// by default, the payer's own transaction when the user chose it on the review (`p`); its review next: `Msg::Prepared`
     #[cfg(feature = "pqchat")]
     TopicWrite {
         seed: String,
@@ -243,7 +243,14 @@ pub enum Cmd {
         key: KeyRef,
         ua: String,
         req: Box<crate::topics::TopicReq>,
-        payer: KeyRef,
+        path: pqchat_core::confirm::Path,
+    },
+    /// the user's confirm of a topic write's review `id` (CLI-PQC-21): signed by `pqchat-core` (`PqChat::confirm`), then
+    /// relayed (`Msg::TopicRelayed`), or the payer's call sent within the reviewed quote (`Msg::Submitted`), else a second
+    /// review (`Msg::TopicAgain`)
+    #[cfg(feature = "pqchat")]
+    TopicConfirm {
+        id: String,
     },
 }
 
@@ -305,6 +312,8 @@ impl Cmd {
             Cmd::TopicRead { read, .. } => read.cli(),
             #[cfg(feature = "pqchat")]
             Cmd::TopicWrite { req, .. } => req.name(),
+            #[cfg(feature = "pqchat")]
+            Cmd::TopicConfirm { .. } => "pqchat confirm",
         }
     }
 
@@ -471,6 +480,19 @@ pub enum Msg {
         read: crate::vm::topics::Read,
         r: R<crate::vm::topics::Answer>,
     },
+    /// a topic write's confirm `id` relayed (signed): whether a gateway queued it, each refusal in the gateway's words
+    #[cfg(feature = "pqchat")]
+    TopicRelayed {
+        id: String,
+        r: scaas_sdk::app_core::AppRelay,
+    },
+    /// a topic write's confirm `id` signed and not sent: the fresh call's second review (CLI-PQC-21), or the code its
+    /// dispatch was refused with
+    #[cfg(feature = "pqchat")]
+    TopicAgain {
+        id: String,
+        r: R<Shown>,
+    },
 }
 
 impl Msg {
@@ -516,6 +538,10 @@ impl Msg {
             Msg::VaultAgain { r, .. } => e(r),
             #[cfg(feature = "pqchat")]
             Msg::TopicRead { r, .. } => e(r),
+            #[cfg(feature = "pqchat")]
+            Msg::TopicAgain { r, .. } => e(r),
+            #[cfg(feature = "pqchat")]
+            Msg::TopicRelayed { .. } => None,
             Msg::Locked | Msg::WordInList(..) | Msg::Seen { .. } => None,
         }
     }
@@ -566,6 +592,10 @@ impl Msg {
             Msg::VaultAgain { .. } => "VaultAgain",
             #[cfg(feature = "pqchat")]
             Msg::TopicRead { .. } => "TopicRead",
+            #[cfg(feature = "pqchat")]
+            Msg::TopicRelayed { .. } => "TopicRelayed",
+            #[cfg(feature = "pqchat")]
+            Msg::TopicAgain { .. } => "TopicAgain",
         }
     }
 }
@@ -1284,6 +1314,7 @@ impl App {
         if matches!(self.accounts.view, View::Topics(_)) {
             return self.act_topics(a);
         }
+
         let page = self.last.as_ref().map_or(1, |(d, _)| d.lines.len().max(1)) as isize;
         let (acc, seeds) = (&mut self.accounts, &self.seeds);
         let by = match a {
@@ -1631,6 +1662,12 @@ impl App {
         }
     }
 
+    /// Whether the open review is `id`'s, its confirm running.
+    #[cfg(feature = "pqchat")]
+    fn busy_review(&self, id: &str) -> bool {
+        self.review().is_some_and(|r| r.busy && r.prepared.id == id)
+    }
+
     fn review_mut(&mut self) -> Option<&mut Review> {
         match &self.dialog {
             Some(Dialog::Review { seed }) => self.held.get_mut(seed)?.review.as_deref_mut(),
@@ -1655,9 +1692,18 @@ impl App {
         {
             r.app = r.prepared.id.starts_with(crate::runner::VAULT_ID);
         }
-        // a trade order has no quote (plan T9): nothing asked
+        // a topic write (CLI-PQC-21): relayed unless the user chose the payer's transaction; a relayed one has no quote
+        #[cfg(feature = "pqchat")]
+        if r.prepared.id.starts_with(crate::runner::TOPIC_ID) {
+            r.app = true;
+            r.relayed = !matches!(r.path, SubmitPath::SelfRelay { .. });
+        }
+        // a trade order has no quote (plan T9), nor a relayed topic record: nothing asked
         #[allow(unused_mut)]
-        let mut c: Vec<Cmd> = (!r.order).then(|| quote(&mut r)).into_iter().collect();
+        let mut c: Vec<Cmd> = (!r.order && !r.relayed)
+            .then(|| quote(&mut r))
+            .into_iter()
+            .collect();
         // plan T10: a router creation's review waits for its CREATE3 preview
         #[cfg(feature = "admin")]
         if let Some(Kind::Op(ops::Op::AdminEntry(i))) = r.form.as_ref().map(|f| f.kind) {
@@ -1694,6 +1740,15 @@ impl App {
                 return vec![];
             }
             Action::Back => return self.back_to_form(None),
+            // a topic write's path (CLI-PQC-21): relayed, or the payer's own transaction; built again for its review
+            #[cfg(feature = "pqchat")]
+            Action::Path
+                if self
+                    .review()
+                    .is_some_and(|r| r.prepared.id.starts_with(crate::runner::TOPIC_ID)) =>
+            {
+                return self.topics_path();
+            }
             _ => {}
         }
         let Some(r) = self.review_mut() else {
@@ -1740,6 +1795,14 @@ impl App {
             let id = r.prepared.id.clone();
             self.writes += 1;
             return vec![Cmd::DexPlace { id }];
+        }
+        // a topic write (CLI-PQC-21): signed now, relayed, or sent only within this review's quote
+        #[cfg(feature = "pqchat")]
+        if r.app && r.prepared.id.starts_with(crate::runner::TOPIC_ID) {
+            r.busy = true;
+            let id = r.prepared.id.clone();
+            self.writes += 1;
+            return vec![Cmd::TopicConfirm { id }];
         }
         // a vault write (CLI-SDK-36): signed now, sent only within this review's quote (the Runner decides by the crate)
         #[cfg(feature = "pqvault")]
@@ -1869,6 +1932,7 @@ impl App {
         if let Some(out) = self.topics_submit() {
             return out;
         }
+
         let pending = self.pending_seed();
         let label = self
             .dialog
@@ -2029,6 +2093,7 @@ impl App {
             Ok(out) => return out,
             Err(m) => *m,
         };
+
         let on = self
             .dialog
             .as_ref()

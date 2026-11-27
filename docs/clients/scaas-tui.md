@@ -290,9 +290,12 @@ and the TUI keeps them local (`clients/scaas-tui/src/vm/`) until the contract ta
   `Level::Entry` (its versions by page); `Paged`: the crate's list, its cursor (`start`), the page read; what was read by id
   (topics, entries, versions, scores with the user's vote, `ref` standings). Roles: an entry's author, depth, version count, its
   posted time and its latest edit's (UTC, ISO 8601, never localised) with an `edited` mark, each version's time (an edit marked), its
-  `ref` standing (`unverified` until `resolve_ref` answers, the fault by name), its score (up and down, never combined), a body as
-  inert text. Actions: `pqchat topic-page` next and previous, replies opened or closed, an entry opened, create and update a topic,
-  set a writer, post, reply, edit, vote up, down, withdraw (each the ordinary review). Flow: reading the instance, a list, a topic,
-  an entry; a level returned to read again.
+  `ref` standing (`unverified` until `resolve_ref` answers, the fault by name, a pinned content's version by number), its score (up
+  and down, never combined), a body as inert text. Actions: `pqchat topic-page` next and previous, replies opened or closed, an
+  entry opened, create and update a topic, set a writer, post, reply, edit, vote up, down, withdraw: each `pqchat-core`'s
+  `Prepared`, reviewed unsigned, signed on `Ctrl-Y` (`pqchat confirm`) and relayed by the chain's gateways by default; `p` on the
+  review chooses the payer's own transaction, sent on that confirm only within the reviewed quote, else after a second review
+  ([CLI-PQC-21](pqchat-core.md#CLI-PQC-21); plan T14 part B1). Flow: reading the instance, a list, a topic, an entry; a level
+  returned to read again.
 - **Errors and palette** (`vm/mod.rs`): `NodeRefusal` (node code by pattern, detail on request, "raw text from the node"); the
   command palette over the screen's actions by CLI-style name; `Public` (the one copyable value: an account id or an op id).

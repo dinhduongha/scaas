@@ -252,32 +252,6 @@ pub enum Next {
     NotSent(&'static str),
 }
 
-/// The second review's rows (CLI-PQV-18): why it is asked and what the first review showed.
-fn second_rows(reviewed: &AppQuote) -> Vec<ReviewField> {
-    let mut v = vec![row(
-        "second review",
-        "the fresh quote is not within the one you confirmed (a higher cost, another payer, or no quote then): \
-         the record is signed, nothing is sent before this confirm",
-        Source::Derived,
-    )];
-    match &reviewed.quote {
-        Some(q) => {
-            v.push(row(
-                "reviewed.payer",
-                q.payer.as_deref().unwrap_or("none"),
-                Source::Derived,
-            ));
-            v.push(row(
-                "reviewed.max cost",
-                &format!("{} wei", q.max_cost),
-                Source::Derived,
-            ));
-        }
-        None => v.push(row("reviewed.quote", "unquoted", Source::Derived)),
-    }
-    v
-}
-
 /// The vaults of this process: the scope, the states read (with the key that unlocks each), the unlocked ones and the
 /// versions each opened.
 pub struct Vaults {
@@ -644,7 +618,7 @@ impl Vaults {
         };
         Ok(match call {
             Ok(call) if within => Next::Send(call),
-            Ok(call) => Next::Second(call, second_rows(&reviewed)),
+            Ok(call) => Next::Second(call, crate::runner::second_rows(&reviewed)),
             Err(e) => Next::NotSent(code(&e)),
         })
     }

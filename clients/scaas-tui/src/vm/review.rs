@@ -89,6 +89,8 @@ pub struct Review {
     pub app: bool,
     /// such a write with no gas row: reviewed unquoted (said in the document), so its send always takes the second review
     pub unquoted: bool,
+    /// a topic write relayed by the chain's gateways (CLI-PQC-21): fee 0, no transaction from the signer, so no quote
+    pub relayed: bool,
 }
 
 impl Review {
@@ -120,6 +122,7 @@ impl Review {
             preview: None,
             app: false,
             unquoted: false,
+            relayed: false,
         }
     }
 
@@ -164,7 +167,7 @@ impl Review {
         }
         let open = uncovered
             && d.prompt
-            && (self.quote.is_some() || self.order || self.unquoted)
+            && (self.quote.is_some() || self.order || self.unquoted || self.relayed)
             && (!self.creation || matches!(self.preview, Some(Ok(_))))
             && !self.prepared.opaque
             && self.all_seen(d.len);
