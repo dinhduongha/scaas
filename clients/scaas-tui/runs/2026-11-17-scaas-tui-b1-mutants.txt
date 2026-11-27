@@ -1,0 +1,4 @@
+# b1 mutants (name | outcome | commit | test | first failure line)
+a paid topic write sent although within_review() is false | killed | 32430c1be | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat --test topics topic_writes_confirmed | panicked at tests/topics.rs:1810:5:
+the payer's path used without the user choosing it | killed | 32430c1be | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat --test topics writes_reviewed | panicked at tests/topics.rs:1655:9:
+2 mutants, 2 killed, 0 survived, 0 not loaded, 0 other failure
