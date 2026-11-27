@@ -12944,6 +12944,35 @@ sessions and the TUI is one of its front-ends.
 post, reply, edit, vote, create / update a topic, writers). Owner ruling 2026-11-26 (chat): the TUI supports TreeKEM mode-1 chat
 sessions in Part B.
 
+Change (controller calls of scaas-tui plan T14 part C; owner: no; status: BUILT on branch `scaas-tui` (`f75335d3a`), UNAUDITED): (a)
+**The feature**: `pqchat-core` holds no Matrix crate (it reaches Matrix through its transport trait), so part C builds under the
+plan's feature `pqchat`, which links `pqchat-core` as it is; `tests/feature_tree.rs` holds `pqchat-core` to that feature and no
+crate named `matrix*` in its tree; part B adds the one Matrix stack to the same feature. (b) **The instance**: the newest PqChat
+instance the chain's factory lists (`pqchat-core`'s `instances`: class 3, version other than 0), else `InstanceUnlisted`; the chains
+`pqchat-core` serves are the EVM chain profiles that have a registry and a factory; no `tui.toml` override (the vault's owner ruling
+of 2026-11-27 names PqVault only). (c) **Where**: a view of a UA row (as the DEX of T9 and the vault of T14a), opened from the
+row's operations list; no tab. (d) **The review of a record**: `pqchat-core` signs a record through the SDK's
+`prepare_pqchat_topic*` entries when it builds it, before the SDK prepares the instance's call; the review of spec §6 is of that
+prepared call (the contract, the entry, every argument of the signed record and its signature) with the payer's transaction
+(value 0), the instance, the record's id and a body as text; nothing leaves the device before the confirm, and a review left drops
+the call. A signed record can be carried by any submitter (relayable); the TUI sends it by the payer's own transaction
+(`submit_native_send`), its quote's fee to a relayer 0, drawn as 0. (e) **The nonce** of a topic, a post, a reply and an edit
+(P36) is the one value the TUI picks: 8 bytes of the OS generator (`getrandom` 0.2, the version `pqchat-core` takes). (f) **Pages**:
+16 ids a page (the crate's `PAGE_MAX` is 64); `]` and `[` the next and previous page by the crate's cursor, offered only where
+one exists; the page keys scroll the view and are offered when the document is longer than the frame (the vault screens too); a
+level returned to is read again, its selection kept by id. (g) **The thread**: a topic's posts; `t` opens or closes the replies of
+the selected entry (their first page; `]` and `[` turn the page that holds the selection); at most 32 levels and 1,024 rows are
+drawn, each id once (an untrusted answer may repeat a row or name it under itself); a deeper reply opens in its entry view. (h)
+**Votes**: `+`, `-` and `0` (up, down, withdraw) open the vote form with the seed's first native EVM payer and prepare it at once;
+the review gates it as any write. (i) **Rights are the contract's**: every write is offered wherever it applies (an update, a
+writer, a post to any topic); the quote refuses what the contract refuses. (j) **An `msig` author** is `MsigAuthorPlanned` by code
+(`pqchat-core`'s); no `msig` row signs in the TUI. (k) **Bodies** are drawn as lossy UTF-8, line by line, each line inert: three
+lines per thread row, up to 400 per version in the entry view; the body field is a text field of 4,096 bytes, a paste may carry
+newlines and never submits. A `ref` is written by its four fields (`0x` hex), all or none. (l) **Not built**: topic goldens and a
+PTY test (no topics hook); topics keep nothing on the device (`pqchat-core`'s store in memory). (m) **The vault list and items
+scroll** (T14a's open item): by line and page, the selection kept by vault id and item id when the listing or the items are read
+again.
+
 ## 43. Clients — chat app core (`pqchat-core`)
 
 The rules are in [clients/pqchat-core.md](clients/pqchat-core.md); the design is the [pqchat-core spec](superpowers/specs/2026-11-17-pqchat-core.md) (Fable's review of 2026-11-17 applied, its §14), the plan its [build plan](superpowers/plans/2026-11-17-pqchat-core.md). The protocol stays normative in [contracts/pqchat.md](contracts/pqchat.md) and the UA-7 spec.
