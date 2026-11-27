@@ -36,14 +36,23 @@ It links the app cores `pqchat-core` and `pqvault-core` (owner 2026-11-24, spec 
 it has chat and vault screens; chat covers sessions of `groupMode` 0 and 1 and the public topics, read and write (owner 2026-11-26,
 [CLI-TUI-31](../decisions.md#CLI-TUI-31)); their own rules hold in the TUI as in any app: every signature and key operation goes
 through the SDK, and no key reaches an app core ([CLI-PQC-03](pqchat-core.md#CLI-PQC-03), [CLI-PQC-04](pqchat-core.md#CLI-PQC-04),
-[CLI-PQV-12](ua-libraries.md#CLI-PQV-12)).
+[CLI-PQV-12](pqvault-core.md#CLI-PQV-12)).
+
+**Chat over Matrix and PqChat** (owner 2026-11-27; SPECIFIED): the TUI chats over plain Matrix too, its list holding Matrix rooms and
+PqChat sessions as two row kinds that never mix ([CLI-PQC-19](../decisions.md#CLI-PQC-19)). Its Matrix client is the crate
+`scaas-matrix` of this repository (PLANNED, [CLI-PQC-20](../decisions.md#CLI-PQC-20)), with Matrix end-to-end encryption, device
+verification and recovery, every secret in a secret field; it replaces the spec's dependency on scaas-app's `app-matrix`. Each user
+profile has its own Matrix: one `scaas-matrix` client per open profile, closed at a profile switch before the other opens.
+
+**The view-model link** (owner 2026-11-27; SPECIFIED): the TUI pins a scaas-app commit of the view-model contract and replays its
+flow fixtures in its tests, with no dependency on scaas-app: [CLI-TUI-19](../decisions.md#CLI-TUI-19).
 
 <a id="CLI-TUI-17"></a>**CLI-TUI-17** — **The build and the process hold the TUI to the SDK's surface** (controller call; BUILT,
 UNAUDITED: `tests/feature_tree.rs`, `start_refuses_feature_bits` in `tests/term.rs` and `tests/pty.rs`, `activity_reread_on_focus`).
 The TUI links `scaas-sdk` as a crate and is its own one Rust library ([CLI-SDK-12](scaas-sdk.md#CLI-SDK-12)). It holds no cryptography,
 transport, signer or byte format: everything it shows comes from an SDK call or event, everything it does is one. Its build enables
 none of the SDK features `native-networks`, `raw-native`, `opaque-calls`, and at start it refuses to run when `Sdk::features()` reports
-any of them. It is not the CLI `scaas` ([CLI-SDK-17](scaas-sdk.md#CLI-SDK-17)): the CLI runs one call per command for scripts and
+any of them. It is not the CLI `scaas` ([CLI-SDK-17](scaas-cli.md#CLI-SDK-17)): the CLI runs one call per command for scripts and
 tests; the TUI is a session that follows events. Both use one data directory under the keystore's lock; the TUI re-reads its activity
 list when that screen gains focus, since another process may change the SDK's state.
 
@@ -147,7 +156,8 @@ draws a fixed banner with the file's digest on every screen and on the review.
 quote** (controller call; BUILT except per-profile caps (the SDK holds one `Limits` per `Sdk`: one `[caps]` table for every profile),
 UNAUDITED: `caps_lower_only`, `quote_shown_whole`, `settings_shown`). The SDK's `Limits` (`max_fee_per_gas`, `max_gas`, `max_cost`) are
 compiled defaults per profile; the TUI's config may lower each, never raise it, and never takes one from an endpoint. The quote shows
-the caps that apply beside the quoted values; above them the SDK refuses (`FeeAboveCap`).
+the caps that apply beside the quoted values; above them the SDK refuses (`FeeAboveCap`). Forward note (SPECIFIED, with user profiles,
+[CLI-UPR-11](scaas-sdk.md#CLI-UPR-11)): the lowered caps live in the profile's settings, not `tui.toml`.
 
 <a id="CLI-TUI-06"></a>**CLI-TUI-06** — **The user may add named endpoints; the TUI discovers none and shows no full URL** (follows
 [ARCH-POS-15](../decisions.md#ARCH-POS-15); the no-discovery narrowing is a proposal, owner may override; BUILT except the health
@@ -160,7 +170,9 @@ remove a pinned endpoint, change a contract or `chain_uid`, or add a token, DEX 
 value, shown on the quote. The TUI finds no endpoint at run time, which narrows ARCH-POS-15's three classes to `named` and `default`.
 An endpoint is shown by its index, label, class and host (userinfo dropped, an IDN as punycode, or the label only), never its full URL
 ([CLI-RPC-11](scaas-rpc.md#CLI-RPC-11)). A credential is named by a file (preferred; refused when group- or world-readable) or an
-environment variable, never written as a value, never stored in the keystore or the SDK's state.
+environment variable, never written as a value, never stored in the keystore or the SDK's state. Forward
+note (SPECIFIED, when user profiles are built: [CLI-UPR-11](scaas-sdk.md#CLI-UPR-11)): the overlay becomes the profile's sealed
+settings, one per user profile, under these rules unchanged.
 
 ## 5. Accessibility
 
@@ -203,7 +215,9 @@ native network. The native send stays out of the build until the SDK reports its
 <a id="CLI-TUI-14"></a>**CLI-TUI-14** — **The clipboard holds public values only, and only when the user turns it on** (owner
 2026-11-24, spec Q-T6; BUILT, UNAUDITED: `secret_never_copied` and the compile-fail test of `vm::Public`; the operation id is copied,
 not the digest, [decisions.md](../decisions.md) §42 under CLI-TUI-14). Off by default. When turned on in the config, a key copies one
-public value (a UA id, an address, an operation's digest) by OSC 52; no other value can be copied.
+public value (a UA id, an address, an operation's digest) by OSC 52; no other value can be copied. Forward note (SPECIFIED, with user profiles,
+[CLI-UPR-16](scaas-sdk.md#CLI-UPR-16)): the opt-in lives in the profile's settings, and a value the TUI copied is cleared when the
+profile locks or switches.
 
 <a id="CLI-TUI-15"></a>**CLI-TUI-15** — **A seed's words are revealed only after the user types `reveal`, with a warning where the
 screen may be recorded** (owner 2026-11-24, spec Q-T7; BUILT except the alternate screen's confirmation on xterm, VTE and GNU `screen`
