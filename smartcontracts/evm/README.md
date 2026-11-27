@@ -45,9 +45,11 @@ FOUNDRY_PROFILE=scaas-testnet forge build
 ```
 
 On a shared machine run heavy jobs under `scripts/capped` (repo root). `lib/` is not committed; the libraries are
-pinned by commit and source checksum in `scripts/evm_libs.sh` (CTR-GEN-01): OpenZeppelin `fda6b85f` (master between
-v5.2.0 and v5.3.0), forge-std `88c8a288`. `../../scripts/evm_libs.sh install` fetches them (CI does), `check` compares
-whatever `lib/` holds (a checkout, a symlink) with the pins; run it before a build that will be deployed.
+packages of the root `vendor/`, pinned by commit, sha256 and tree id in `scripts/vendor.sh` (CTR-GEN-01, ARCH-POS-24):
+OpenZeppelin `fda6b85f` (master between v5.2.0 and v5.3.0), forge-std `88c8a288`. `../../scripts/vendor.sh install`
+fetches them and links `lib/openzeppelin-contracts` and `lib/forge-std` to them (CI does), `check` compares the packages
+and the links with the pins; run it before a build that will be deployed (`scripts/evm_libs.sh install|check` still
+works, a wrapper).
 
 **Size gate** (CTR-TOK-24), as CI runs it — `src/` only, never with the test helpers:
 
@@ -59,7 +61,7 @@ python3 ../../scripts/size_gate.py "$T"/sizes.json size-baseline.json
 
 Limits: token implementations 20,480 B, other contracts 24,576 B (EIP-170), init code 49,152 B (EIP-3860).
 `size-baseline.json` lists the contracts allowed over their limit at a recorded size that may only shrink (owner
-2026-10-11: size work waits for Glamsterdam; test chains such as 7622 allow 65,536 / 131,072 B). Logic in `public` /
+2026-10-11: size work waits for Glamsterdam; test chains such as the SCaaS testnet allow 65,536 / 131,072 B). Logic in `public` /
 `external` library functions (the four PQZ libraries, `ZetherLib`, `WrappedLib`, `GovernanceLib`, …) is a separately deployed contract
 reached by DELEGATECALL and does not count towards a token's size; `internal` library functions are copied into it.
 
