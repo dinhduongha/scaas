@@ -2359,7 +2359,7 @@ impl App {
                     // a vault write with no gas row (CLI-PQV-18): reviewed unquoted, so its send always takes a second review
                     Err("GasUnquoted") if rv.app => {
                         rv.unquoted = true;
-                        rv.redrawn();
+                        rv.void();
                     }
                     Err(code) => rv.note = Some(Said::Quote(code)),
                 }
