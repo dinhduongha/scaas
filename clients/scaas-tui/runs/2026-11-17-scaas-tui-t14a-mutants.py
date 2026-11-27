@@ -24,7 +24,7 @@ TEXT = "clients/scaas-tui/src/ui/text.rs"
 MUTANTS = [
     ("draw a secret field before its reveal",
      [(VM, "            Val::Secret(_) => inert_label(crate::input::secret::PLACEHOLDER),\n",
-       "            Val::Secret(s) => inert_value(s),\n")],
+       "            Val::Secret(s) => s.with(|b| inert_value(&String::from_utf8_lossy(b))),\n")],
      T + "item_secret_fields_hidden"),
     ("keep a revealed field after 30 s",
      [(VM, "            Some((_, Some(at))) if now.saturating_sub(*at) >= REVEAL => self.hide(),\n",
@@ -51,9 +51,10 @@ MUTANTS = [
      [(VM, "        write!(f, \"Item(v{}, {} fields)\", self.version, self.fields.len())\n",
        "        write!(f, \"Item({})\", self.title.text(false))\n")],
      T + "vault_item_not_logged"),
+    # re-anchored in the round of 2026-11-28: the secret table is pqvault-core's; the TUI's forms read it (`typed`)
     ("a login's password not secret",
-     [(VM, "        \"login\" => matches!(name, \"password\" | \"totp\"),\n", "        \"login\" => matches!(name, \"totp\"),\n")],
-     T + "item_secret_fields_hidden"),
+     [(VM, "        pqvault_core::item::class(ty, name, false) == Class::Secret,\n", "        false,\n")],
+     T + "vault_records_reviewed"),
 ]
 
 if __name__ == "__main__":

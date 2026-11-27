@@ -1,5 +1,5 @@
 # t14a mutants (name | outcome | commit | test | first failure line)
-draw a secret field before its reveal | killed | 6a800c05d | ../../scripts/capped cargo test --locked --offline -j2 --features pqvault --test vault item_secret_fields_hidden | panicked at tests/vault.rs:272:9:
+draw a secret field before its reveal | killed | 3bb369907 dirty | ../../scripts/capped cargo test --locked --offline -j2 --features pqvault --test vault item_secret_fields_hidden | panicked at tests/vault.rs:280:9:
 keep a revealed field after 30 s | killed | 6a800c05d | ../../scripts/capped cargo test --locked --offline -j2 --features pqvault --test vault reveal_one_field_30s | panicked at tests/vault.rs:309:5:
 offer copy on an item (of a password) | killed | 6a800c05d | ../../scripts/capped cargo test --locked --offline -j2 --features pqvault --test vault no_copy_of_a_secret | panicked at tests/vault.rs:1438:9:
 show a pending vault's items (the unlock offered) | killed | 6a800c05d | ../../scripts/capped cargo test --locked --offline -j2 --features pqvault --test vault pending_vault_shown_only | panicked at tests/vault.rs:201:5:
@@ -7,5 +7,5 @@ skip the overwrite after a reveal | killed | 6a800c05d | ../../scripts/capped ca
 keep a decrypted item after lock | killed | 6a800c05d | ../../scripts/capped cargo test --locked --offline -j2 --features pqvault --test vault vault_locks_with_seed | panicked at tests/vault.rs:1713:9:
 drop the inert filter from the item view | killed | 6a800c05d | ../../scripts/capped cargo test --locked --offline -j2 --features pqvault --test vault item_text_is_inert | panicked at tests/vault.rs:348:5:
 log a title | killed | 6a800c05d | ../../scripts/capped cargo test --locked --offline -j2 --features pqvault --test vault vault_item_not_logged | panicked at tests/vault.rs:469:9:
-a login's password not secret | killed | 6a800c05d | ../../scripts/capped cargo test --locked --offline -j2 --features pqvault --test vault item_secret_fields_hidden | panicked at tests/vault.rs:272:9:
+a login's password not secret | killed | 3bb369907 dirty | ../../scripts/capped cargo test --locked --offline -j2 --features pqvault --test vault vault_records_reviewed | panicked at tests/vault.rs:1942:9:
 9 mutants, 9 killed, 0 survived, 0 not loaded, 0 other failure

@@ -33,7 +33,7 @@ MUTANTS = [
        "        if self.vault_mut().is_some_and(|v| v.hide()) {\n            vec![Cmd::Overwrite]\n",
        "        if self.vault_mut().is_some_and(|v| v.hide()) {\n            vec![]\n")],
      T + "--features pqvault,dev-profiles,test-hooks --test e2e_vault -- --ignored --nocapture tui_vault_on_anvil",
-     "e2e_vault.rs:494"),
+     "e2e_vault.rs:516"),
 ]
 
 if __name__ == "__main__":
