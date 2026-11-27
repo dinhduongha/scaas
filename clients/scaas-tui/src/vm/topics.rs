@@ -16,8 +16,8 @@ use scaas_sdk::pqchat_records::PqEntryRef;
 use std::collections::{BTreeMap, BTreeSet};
 
 type R<T> = Result<T, &'static str>;
-/// A version's media type and body, or the code its read failed with.
-pub type Version = R<(String, Vec<u8>)>;
+/// A version as `pqchat-core` reads it (media type, body, nonce, posted and edited times), or the code its read failed with.
+pub type Version = R<pqchat_core::topics::Version>;
 
 /// The ids one page asks for (at most the crate's `PAGE_MAX`).
 pub const PAGE: u64 = 16;
@@ -93,8 +93,8 @@ pub enum Answer {
     Page(Page),
     Topic(Topic),
     Entry(Entry),
-    /// a version's media type and body
-    Version(String, Vec<u8>),
+    /// a version: its media type, body, nonce and times
+    Version(pqchat_core::topics::Version),
     Score(Score),
     Ref(RefState),
 }
@@ -723,7 +723,7 @@ impl Topics {
             }
             Read::Version { entry, n } => {
                 let v = r.and_then(|a| match a {
-                    Answer::Version(m, b) => Ok((m, b)),
+                    Answer::Version(v) => Ok(v),
                     _ => Err("Internal"),
                 });
                 self.versions.insert((entry, n), v);

@@ -87,6 +87,7 @@ pub fn conf(profiles: &[ChainProfile]) -> PqChatConfig {
                     chain_uid: p.chain_uid.clone(),
                     registry: p.registry.clone()?,
                     factory: p.factory.clone()?,
+                    tree_gas: None,
                 })
             })
             .collect(),
@@ -142,8 +143,7 @@ impl Topics {
             Read::Topic(id) => Answer::Topic(pq.topic(at, &id).await.map_err(c)?),
             Read::Entry(id) => Answer::Entry(pq.entry(at, &id).await.map_err(c)?),
             Read::Version { entry, n } => {
-                let (m, b) = pq.version_at(at, &entry, n).await.map_err(c)?;
-                Answer::Version(m, b)
+                Answer::Version(pq.version_at(at, &entry, n).await.map_err(c)?)
             }
             Read::Score { entry, ua } => {
                 let (up, down) = pq.score(at, &entry).await.map_err(c)?;

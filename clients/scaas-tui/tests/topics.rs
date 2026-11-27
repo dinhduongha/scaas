@@ -12,7 +12,7 @@ use crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
 use pqchat_core::model::{hex, ZERO32};
 use pqchat_core::net::Net;
 use pqchat_core::session::Me;
-use pqchat_core::topics::{At, Entry, List, Page, RefFault, RefState, Topic, PAGE_MAX};
+use pqchat_core::topics::{At, Entry, List, Page, RefFault, RefState, Topic, Version, PAGE_MAX};
 use pqchat_core::{ChainConf, PqChat, PqChatConfig, PqChatError};
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
@@ -51,6 +51,28 @@ const FACTORY: &str = "0x5ca00000000000000000000000000000000000f1";
 const REGISTRY: &str = "0x5ca00000000000000000000000000000000000a1";
 const PAYER: &str = "0x00000000000000000000000000000000000000a1";
 const KIND: u16 = 0x0131;
+/// The block time an entry was posted (2025-11-28T00:00:00Z); each later version a minute after the one before.
+const POSTED: u64 = 1_764_288_000;
+
+/// When version `n` was edited (0 for the original).
+fn edited(n: u64) -> u64 {
+    if n <= 1 {
+        0
+    } else {
+        POSTED + 60 * (n - 1)
+    }
+}
+
+/// Version `n` of an entry as `pqchat-core` reads it.
+fn ver(n: u64, body: &[u8]) -> Version {
+    Version {
+        media_type: "text/markdown".into(),
+        body: body.to_vec(),
+        nonce: n,
+        posted_at: POSTED,
+        edited_at: edited(n),
+    }
+}
 const REPO: &str = "bench hurt jump file august wise shallow faculty impulse spring exact slush thunder author capable act festival slice deposit sauce coconut afford frown better";
 /// ESC sequences, U+202E, an OSC 52 sequence and a link, in Markdown
 const BAD: &str =
@@ -277,12 +299,16 @@ impl Net for Seam {
                     "ref": {"chainUid": r.chain_uid, "pqchat": r.pqchat, "entryId": r.entry_id,
                         "contentHash": r.content_hash},
                     "mediaType": "text/markdown", "body": hex(e.versions.last().unwrap()),
-                    "sigHash": ZERO32, "versionCount": e.versions.len().to_string()}})
+                    "sigHash": ZERO32, "versionCount": e.versions.len().to_string(),
+                    "postedAt": POSTED.to_string(), "editedAt": edited(e.versions.len() as u64).to_string(),
+                    "nonce": e.versions.len().to_string()}})
             }
             "IPqChat.versionAt" => {
                 let e = &st.entries[&arg(&args, "entryId")];
                 let n: usize = arg(&args, "version").parse().unwrap();
-                json!({"mediaType": "text/markdown", "body": hex(&e.versions[n - 1])})
+                json!({"mediaType": "text/markdown", "body": hex(&e.versions[n - 1]),
+                    "nonce": n.to_string(), "postedAt": POSTED.to_string(),
+                    "editedAt": edited(n as u64).to_string()})
             }
             "IPqChat.scoreOf" => {
                 let (u, d) = st
@@ -384,6 +410,7 @@ async fn world() -> World {
             chain_uid: uid(7),
             registry: REGISTRY.into(),
             factory: FACTORY.into(),
+            tree_gas: None,
         }],
         ..PqChatConfig::default()
     };
@@ -721,6 +748,9 @@ fn entry(eid: &str, tid: &str, body: &[u8], r: Option<PqEntryRef>, versions: u64
         media_type: "text/markdown".into(),
         body: body.to_vec(),
         version_count: versions,
+        posted_at: POSTED,
+        edited_at: edited(versions),
+        nonce: versions,
     }
 }
 
@@ -850,10 +880,7 @@ fn body_is_inert() {
             entry: eid.clone(),
             n: 1,
         },
-        Ok(Answer::Version(
-            "text/markdown".into(),
-            BAD.as_bytes().to_vec(),
-        )),
+        Ok(Answer::Version(ver(1, BAD.as_bytes()))),
     );
     let s = draw_view(&mut t, 100, 40);
     inert(&s);
@@ -1005,10 +1032,106 @@ fn versions_scroll() {
                 entry: eid.clone(),
                 n,
             },
-            Ok(Answer::Version("text/markdown".into(), b.into_bytes())),
+            Ok(Answer::Version(ver(n, b.as_bytes()))),
         );
     }
     scrolls(&mut t, "12", "version text 12");
+}
+
+/// G1 (CTR-CHAT-29): an entry's times drawn in UTC as ISO 8601 (never localised), and an `edited` mark on an edited entry
+/// (its thread row, its entry view with the latest edit's time) and on each version after the original (with that version's
+/// edit time); an entry never edited carries no mark. The formatter against known instants (a leap day, the year 9999).
+#[test]
+fn times_and_edited_marks() {
+    use scaas_tui::ui::topics::utc;
+    for (t, s) in [
+        (0, "1970-01-01T00:00:00Z"),
+        (951_782_400, "2000-02-29T00:00:00Z"),
+        (POSTED, "2025-11-28T00:00:00Z"),
+        (4_102_444_799, "2099-12-31T23:59:59Z"),
+        (253_402_300_799, "9999-12-31T23:59:59Z"),
+    ] {
+        assert_eq!(utc(t), s);
+    }
+    let tid = id(0x70, 1);
+    let (plain, edit) = (id(0xe0, 1), id(0xe0, 2));
+    let mut t = listed(std::slice::from_ref(&tid));
+    t.open();
+    t.set(
+        Read::Page {
+            list: List::Posts(tid.clone()),
+            start: 0,
+        },
+        Ok(page(vec![plain.clone(), edit.clone()])),
+    );
+    t.set(
+        Read::Entry(plain.clone()),
+        Ok(Answer::Entry(entry(
+            &plain,
+            &tid,
+            b"never touched",
+            None,
+            1,
+        ))),
+    );
+    t.set(
+        Read::Entry(edit.clone()),
+        Ok(Answer::Entry(entry(&edit, &tid, b"changed later", None, 2))),
+    );
+    let s = draw_view(&mut t, 100, 40);
+    let rows: Vec<&str> = s.lines().collect();
+    let at = |text: &str| rows.iter().position(|l| l.contains(text)).unwrap();
+    let (p, e) = (at("never touched"), at("changed later"));
+    let head = |i: usize| {
+        rows[..i]
+            .iter()
+            .rev()
+            .find(|l| l.contains("post, depth"))
+            .unwrap()
+    };
+    assert!(!head(p).contains("edited"), "{s}");
+    assert!(head(e).contains("2 versions, edited"), "{s}");
+    assert!(
+        s.contains("posted 2025-11-28T00:00:00Z, edited 2025-11-28T00:01:00Z"),
+        "{s}"
+    );
+    let when = |i: usize| {
+        rows[..i]
+            .iter()
+            .rev()
+            .find(|l| l.contains("posted "))
+            .unwrap()
+    };
+    assert!(
+        when(p).contains("posted 2025-11-28T00:00:00Z") && !when(p).contains("edited"),
+        "{s}"
+    );
+    // the edited entry's view and its versions
+    t.move_by(1);
+    t.open();
+    for n in 1..=2 {
+        t.set(
+            Read::Version {
+                entry: edit.clone(),
+                n,
+            },
+            Ok(Answer::Version(ver(n, format!("text {n}").as_bytes()))),
+        );
+    }
+    let s = draw_view(&mut t, 100, 40);
+    assert!(s.contains("posted  2025-11-28T00:00:00Z"), "{s}");
+    assert!(
+        s.contains("edited  2025-11-28T00:01:00Z (the latest edit)"),
+        "{s}"
+    );
+    assert!(
+        s.contains("version 1 (the original), posted 2025-11-28T00:00:00Z"),
+        "{s}"
+    );
+    assert!(
+        s.contains("version 2 (edited), edited 2025-11-28T00:01:00Z"),
+        "{s}"
+    );
 }
 
 #[test]

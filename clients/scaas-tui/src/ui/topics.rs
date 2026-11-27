@@ -70,7 +70,39 @@ fn page_line(p: &Paged, what: &str) -> Line<'static> {
     }
 }
 
-/// An entry row: the mark, its tree level, its depth and versions, its author, its body's first lines.
+/// A block time (seconds since 1970) in UTC as ISO 8601, never localised: `2026-11-28T09:30:00Z`.
+pub fn utc(secs: u64) -> String {
+    let (days, rem) = (secs / 86_400, secs % 86_400);
+    // days since 1970-01-01 to the civil date (H. Hinnant's `civil_from_days`)
+    let z = days as i64 + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!(
+        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z",
+        rem / 3600,
+        rem % 3600 / 60,
+        rem % 60
+    )
+}
+
+/// An entry's times (CTR-CHAT-29): when it was posted, and the `edited` mark with the latest edit's time once edited.
+fn times(e: &Entry) -> String {
+    let posted = format!("posted {}", utc(e.posted_at));
+    if e.edited_at == 0 {
+        posted
+    } else {
+        format!("{posted}, edited {}", utc(e.edited_at))
+    }
+}
+
+/// An entry row: the mark, its tree level, its depth and versions (and the `edited` mark), its author, its times, its body's
+/// first lines.
 #[allow(clippy::too_many_arguments)]
 fn entry_row(
     doc: &mut Doc,
@@ -90,15 +122,17 @@ fn entry_row(
             let refw = t.ref_state(id).map_or("", ref_word);
             let kind = if is_post(e) { "post" } else { "reply" };
             let head = format!(
-                "{mark}{pad}{kind}, depth {}, {} version{}{}{}",
+                "{mark}{pad}{kind}, depth {}, {} version{}{}{}{}",
                 e.depth,
                 e.version_count,
                 if e.version_count == 1 { "" } else { "s" },
+                if e.edited_at == 0 { "" } else { ", edited" },
                 if refw.is_empty() { "" } else { ", ref " },
                 refw
             );
             doc.push(Line::from(head));
             put(doc, format!("{}by ", " ".repeat(ind)), &e.author, look, w);
+            doc.push(Line::from(format!("{}{}", " ".repeat(ind), times(e))));
             body(doc, ind, &e.body, lines, look, w);
         }
         Some(Err(c)) => {
@@ -339,6 +373,12 @@ fn entry_view(
         put(doc, "  parent  ".into(), &e.parent_id, look, w);
     }
     doc.push(Line::from(format!("  depth   {}", e.depth)));
+    doc.push(Line::from(format!("  posted  {}", utc(e.posted_at))));
+    doc.push(Line::from(if e.edited_at == 0 {
+        "  edited  never".to_string()
+    } else {
+        format!("  edited  {} (the latest edit)", utc(e.edited_at))
+    }));
     put(doc, "  media   ".into(), &e.media_type, look, w);
     match (&e.entry_ref, t.ref_state(id)) {
         (Some(r), Some(s)) => {
@@ -388,15 +428,25 @@ fn entry_view(
         let at = doc.len();
         let k = n.to_string();
         let s = sel.unwrap_or(&first) == k;
+        // version 1 is the original (posted); a later one an edit, marked with its time once read
+        let when = match t.versions.get(&(id.to_string(), n)) {
+            Some(Ok(v)) if n == 1 || v.edited_at == 0 => format!(", posted {}", utc(v.posted_at)),
+            Some(Ok(v)) => format!(", edited {}", utc(v.edited_at)),
+            _ => String::new(),
+        };
         doc.push(Line::from(format!(
-            "{}version {n}{}",
+            "{}version {n}{}{when}",
             if s { "> " } else { "  " },
-            if n == 1 { " (the original)" } else { "" }
+            if n == 1 {
+                " (the original)"
+            } else {
+                " (edited)"
+            }
         )));
         match t.versions.get(&(id.to_string(), n)) {
-            Some(Ok((m, b))) => {
-                put(doc, "      media ".into(), m, look, w);
-                body(doc, 6, b, LINES_MAX, look, w);
+            Some(Ok(v)) => {
+                put(doc, "      media ".into(), &v.media_type, look, w);
+                body(doc, 6, &v.body, LINES_MAX, look, w);
             }
             Some(Err(c)) => doc.push(Line::from(format!("      could not be read: {}", said(c)))),
             None => doc.push(Line::from("      reading...")),
