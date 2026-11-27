@@ -458,7 +458,7 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ),
     (
         "RelayUnavailable",
-        "no gateway of this chain relays topic records: p on the review uses your payer's transaction",
+        "no gateway relays topic records here: p uses your payer's transaction",
     ),
 ];
 
