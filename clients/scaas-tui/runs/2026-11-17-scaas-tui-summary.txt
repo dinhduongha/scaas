@@ -8,5 +8,5 @@ tui-vault | c397c7372 | 0 | 184 passed, 0 failed, 0 ignored (22 binaries)
 tui-clippy | c397c7372 | 0 | -
 tui-pty | c397c7372 | 0 | 12 passed, 0 failed, 0 ignored (1 binaries)
 tui-deny | c397c7372 | 0 | -
-docs | c397c7372 | 0 | -
 mutants-check | c397c7372 | 0 | -
+docs | 60211f0b9 | 0 | -
