@@ -2,9 +2,11 @@
 //! The vault's view models (plan T14 part A, spec §5.10; feature `pqvault`): rows built from `pqvault-core`'s `VaultState`
 //! (public chain data: the vault id, creator, admins, members) and items built from its `ItemVersion`s. No vault logic, no
 //! cryptography: every open, verify and signature is `pqvault-core`'s through the SDK. A pending vault (CLI-PQV-11) offers
-//! accept and decline only, never unlock and never items. An item's secret fields (CLI-PQV-04) are held as `Zeroizing`
-//! strings, drawn as the fixed placeholder until the user's reveal key for that one field, hidden again after
-//! [`REVEAL`]; their `Debug` prints nothing of them. The view is one of an account row's (as T9's DEX), so a lock of the
+//! accept and decline only, never unlock and never items. An item's fields keep `pqvault-core`'s kinds (its one secret
+//! table, CLI-PQV-16): a `Secret` one held as the crate's `Arc<SecretBytes>` (never a `String`), drawn as the fixed
+//! placeholder until the user's reveal key for that one field and hidden again after [`REVEAL`]; a `Plain` one drawn as
+//! inert text; each custom field as it declares itself; an `Opaque` one drawn as such, never decoded. `Debug` prints nothing
+//! of them. The view is one of an account row's (as T9's DEX), so a lock of the
 //! row's seed closes it and forgets every item with it. UNAUDITED.
 
 use super::ops::Op;
@@ -12,18 +14,19 @@ use crate::input::Action;
 use crate::ui::text::{inert_label, inert_name, inert_value, Inert};
 use pqvault_core::content::TYPES;
 use pqvault_core::records::hex;
-use pqvault_core::{ItemVersion, VaultState, B32};
+use pqvault_core::{Class, Field as PvField, ItemVersion, VaultState, B32};
 use scaas_sdk::op::KeyRef;
+use scaas_sdk::SecretBytes;
 use serde_json::Value;
+use std::sync::Arc;
 use std::time::Duration;
-use zeroize::Zeroizing;
 
 /// CLI-PQV-08: drawn on every vault screen.
 pub const UNAUDITED: &str = "PqVault: UNAUDITED, test data only (CLI-PQV-08)";
 /// CLI-PQV-04: a revealed field is hidden again after this long.
 pub const REVEAL: Duration = Duration::from_secs(30);
-/// The fields every item may carry (spec §6.8), drawn as plain text.
-const COMMON: [&str; 4] = ["title", "folder", "tags", "ts"];
+/// An opaque field's text (a field this client does not know, kept byte for byte by `pqvault-core`): never decoded.
+pub const OPAQUE: &str = "(opaque: not supported by this client, kept as read)";
 /// Where the instance came from (owner 2026-11-27, decisions §42 T14a (e)), drawn on every vault screen.
 pub const FROM_CATALOGUE: &str = "from the factory catalogue (class 4)";
 pub const FROM_CONFIG: &str = "from tui.toml, not the factory catalogue";
@@ -161,39 +164,31 @@ pub enum VaultOp {
 /// A field of a vault form: its name and whether it is secret.
 pub type FormField = (&'static str, bool);
 
+/// A form field of an item of type `ty`: secret when `pqvault-core`'s table says so (no table of this crate).
+fn typed(ty: &str, name: &'static str) -> FormField {
+    (
+        name,
+        pqvault_core::item::class(ty, name, false) == Class::Secret,
+    )
+}
+
 pub const PASSPHRASE: &str = "vault passphrase";
 pub const NEW_PASSPHRASE: &str = "new passphrase";
 pub const AGAIN: &str = "again";
 pub const MEMBER: &str = "member";
 const PAYER: FormField = ("payer", false);
 
-/// The fields an edit offers per item type (the spec's named fields; a card's and an identity's are not pinned, so neither is
-/// edited here, and a file or a vault reference is never edited by hand).
-pub fn edit_fields(kind: &str) -> Option<&'static [FormField]> {
-    Some(match kind {
-        "login" => &[
-            ("title", false),
-            ("username", false),
-            ("password", true),
-            ("notes", false),
-            ("totp", true),
-        ],
-        "note" => &[("title", false), ("body", false)],
-        "totp" => &[
-            ("title", false),
-            ("secret", true),
-            ("algorithm", false),
-            ("digits", false),
-            ("period", false),
-        ],
-        "sshKey" => &[
-            ("title", false),
-            ("privateKey", true),
-            ("publicKey", false),
-            ("passphrase", true),
-        ],
+/// The fields an edit offers per item type, each secret as `pqvault-core`'s table types it (a card, an identity, a file or
+/// a vault reference is not edited by hand here).
+pub fn edit_fields(kind: &str) -> Option<Vec<FormField>> {
+    let names: &[&'static str] = match kind {
+        "login" => &["title", "username", "password", "notes", "totp"],
+        "note" => &["title", "body"],
+        "totp" => &["title", "secret", "algorithm", "digits", "period"],
+        "sshKey" => &["title", "privateKey", "publicKey", "passphrase"],
         _ => return None,
-    })
+    };
+    Some(names.iter().map(|n| typed(kind, n)).collect())
 }
 
 impl VaultOp {
@@ -220,14 +215,11 @@ impl VaultOp {
             VaultOp::View => return vec![],
             VaultOp::Unlock => return vec![(PASSPHRASE, true)],
             VaultOp::Accept | VaultOp::Decline | VaultOp::Delete | VaultOp::Leave => vec![],
-            VaultOp::NewLogin => vec![
-                ("title", false),
-                ("username", false),
-                ("password", true),
-                ("notes", false),
-            ],
-            VaultOp::NewNote => vec![("title", false), ("body", false)],
-            VaultOp::Edit => kind.and_then(edit_fields).unwrap_or_default().to_vec(),
+            VaultOp::NewLogin => ["title", "username", "password", "notes"]
+                .map(|n| typed("login", n))
+                .to_vec(),
+            VaultOp::NewNote => ["title", "body"].map(|n| typed("note", n)).to_vec(),
+            VaultOp::Edit => kind.and_then(edit_fields).unwrap_or_default(),
             VaultOp::Share | VaultOp::Remove => vec![(MEMBER, false)],
             VaultOp::Passphrase => vec![(NEW_PASSPHRASE, true), (AGAIN, true)],
         };
@@ -236,29 +228,68 @@ impl VaultOp {
     }
 }
 
-/// One field of an item: its name, and its value (a secret one held apart, never as an `Inert` until revealed).
-#[derive(Clone, PartialEq, Eq)]
+/// One field's value, of `pqvault-core`'s kind: a plain one as inert text (and its text, an edit's prefill), a secret one as
+/// the crate's buffer (never an `Inert` or a `String` until the frame that reveals it), an opaque one never decoded.
+#[derive(Clone)]
 pub enum Val {
-    Plain(Inert),
-    Secret(Zeroizing<String>),
+    Plain(Inert, String),
+    Secret(Arc<SecretBytes>),
+    Opaque,
+}
+
+impl PartialEq for Val {
+    fn eq(&self, o: &Val) -> bool {
+        match (self, o) {
+            (Val::Plain(a, _), Val::Plain(b, _)) => a == b,
+            (Val::Secret(a), Val::Secret(b)) => Arc::ptr_eq(a, b),
+            (Val::Opaque, Val::Opaque) => true,
+            _ => false,
+        }
+    }
+}
+impl Eq for Val {}
+
+impl Val {
+    fn of(f: &PvField) -> Val {
+        match f {
+            PvField::Plain(Value::String(t)) => Val::Plain(inert_value(t), t.clone()),
+            PvField::Plain(v) => {
+                let t = v.to_string();
+                Val::Plain(inert_value(&t), t)
+            }
+            PvField::Secret(b) => Val::Secret(b.clone()),
+            // the custom list is drawn field by field ([`Item::of`]); a value of another shape is kept, never decoded
+            PvField::Custom(_) | PvField::Opaque(_) => Val::Opaque,
+        }
+    }
 }
 
 #[derive(Clone, PartialEq, Eq)]
 pub struct Field {
     pub name: Inert,
-    /// the name as the item has it (an edit form's prefill)
+    /// the name as the item has it (an edit form's prefill; a custom field's `fields.<name>`)
     pub key: String,
     pub value: Val,
-    /// the value as the item has it, for an edit form's prefill (a secret one only through `Val::Secret`)
-    raw: Zeroizing<String>,
 }
 
 impl Field {
     pub fn secret(&self) -> bool {
         matches!(self.value, Val::Secret(_))
     }
-    pub fn raw(&self) -> &str {
-        &self.raw
+    pub fn opaque(&self) -> bool {
+        matches!(self.value, Val::Opaque)
+    }
+    /// An edit form's prefill: each character of the value (a secret one read from its buffer in place; an opaque one none).
+    pub fn prefill(&self, mut push: impl FnMut(char)) {
+        match &self.value {
+            Val::Plain(_, t) => t.chars().for_each(push),
+            Val::Secret(b) => b.with(|x| {
+                if let Ok(t) = std::str::from_utf8(x) {
+                    t.chars().for_each(&mut push);
+                }
+            }),
+            Val::Opaque => {}
+        }
     }
 }
 
@@ -283,26 +314,6 @@ impl std::fmt::Debug for Item {
     }
 }
 
-/// Whether field `name` of an item of type `ty` is secret (CLI-PQV-04): a login's `password` and `totp`, a `totp`'s `secret`,
-/// an `sshKey`'s `privateKey` and `passphrase`, and every field of a `card` and an `identity` beyond the common ones (fail
-/// closed: their fields are not pinned by the spec).
-pub fn is_secret(ty: &str, name: &str) -> bool {
-    match ty {
-        "login" => matches!(name, "password" | "totp"),
-        "totp" => name == "secret",
-        "sshKey" => matches!(name, "privateKey" | "passphrase"),
-        "card" | "identity" => true,
-        _ => false,
-    }
-}
-
-fn text_of(v: &Value) -> String {
-    match v {
-        Value::String(s) => s.clone(),
-        o => o.to_string(),
-    }
-}
-
 impl Item {
     pub fn of(v: &ItemVersion) -> Item {
         let mut it = Item {
@@ -315,34 +326,37 @@ impl Item {
             unreadable: true,
             revealed: None,
         };
-        let Ok(o) = v.value.as_ref().map(|x| x.as_object()) else {
+        let Ok(x) = v.value.as_ref() else {
             return it;
         };
-        let Some(o) = o else { return it };
         it.unreadable = false;
-        let ty = o.get("type").map(text_of).unwrap_or_default();
-        it.kind_text = inert_value(&ty);
-        it.kind = TYPES.iter().copied().find(|t| *t == ty);
-        it.title = inert_value(&o.get("title").map(text_of).unwrap_or_default());
+        it.kind_text = inert_value(&x.ty);
+        it.kind = TYPES.iter().copied().find(|t| *t == x.ty);
+        if let Some(t) = x.plain("title") {
+            it.title = inert_value(t.as_str().map_or(t.to_string(), str::to_string).as_str());
+        }
         // an unknown type is drawn as unsupported: nothing of it beyond its type and title
-        let Some(kind) = it.kind else { return it };
-        for (k, x) in o {
-            if k == "type" {
-                continue;
+        if it.kind.is_none() {
+            return it;
+        }
+        for (k, f) in &x.fields {
+            match f {
+                // each custom field as it declares itself (`pqvault-core` types it plain or secret)
+                PvField::Custom(c) => it.fields.extend(c.iter().map(|y| {
+                    let key = format!("{k}.{}", y.name);
+                    Field {
+                        name: inert_value(&key),
+                        key,
+                        value: Val::of(&y.value),
+                    }
+                })),
+                // the title is drawn once, as the title ([`Item::drawn`] skips it); kept for an edit's prefill
+                f => it.fields.push(Field {
+                    name: inert_value(k),
+                    key: k.clone(),
+                    value: Val::of(f),
+                }),
             }
-            let raw = Zeroizing::new(text_of(x));
-            let value = if is_secret(kind, k) && !COMMON.contains(&k.as_str()) {
-                Val::Secret(raw.clone())
-            } else {
-                Val::Plain(inert_value(&raw))
-            };
-            // the title is drawn once, as the title ([`Item::drawn`] skips it); kept for an edit's prefill
-            it.fields.push(Field {
-                name: inert_value(k),
-                key: k.clone(),
-                value,
-                raw,
-            });
         }
         it
     }
@@ -388,13 +402,16 @@ impl Item {
         }
     }
 
-    /// The text field `i` draws now: the placeholder for a secret one unless it is the revealed one.
+    /// The text field `i` draws now: the placeholder for a secret one unless it is the revealed one; an opaque one's mark.
     pub fn shown(&self, i: usize) -> Option<Inert> {
         let f = self.fields.get(i)?;
         Some(match &f.value {
-            Val::Plain(t) => t.clone(),
-            Val::Secret(s) if self.revealed.is_some_and(|(r, _)| r == i) => inert_value(s),
+            Val::Plain(t, _) => t.clone(),
+            Val::Secret(s) if self.revealed.is_some_and(|(r, _)| r == i) => {
+                s.with(|b| inert_value(&String::from_utf8_lossy(b)))
+            }
             Val::Secret(_) => inert_label(crate::input::secret::PLACEHOLDER),
+            Val::Opaque => inert_label(OPAQUE),
         })
     }
 }

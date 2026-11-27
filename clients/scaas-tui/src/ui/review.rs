@@ -37,6 +37,11 @@ pub const CREATE3: &str = "The creation's addresses (CREATE3 preview)";
 pub const ORDER: &str =
     "No quote: an order is signed for the venue and placed by a gateway of the list; no transaction from you.";
 pub const ORDER_PROMPT: &str = "Ctrl-Y: sign this order and place it.  Esc: back, nothing signed.";
+/// A vault write's review (CLI-SDK-36, CLI-PQV-18): the confirm signs, the send waits for a quote within this one.
+pub const APP_PROMPT: &str = "Ctrl-Y: sign, then send or review again.  Esc: back, nothing signed.";
+/// A vault write with no gas row: its cost is first shown on the second review.
+pub const UNQUOTED: &str =
+    "unquoted: no gas row for this call; its cost is shown on a second review, and nothing is sent before that confirm";
 /// The key column of the quote's rows.
 const KEY: usize = 22;
 /// A field's source column.
@@ -225,7 +230,7 @@ pub fn doc(
         quote_rows(r, limits, gateways, look, width, &mut out);
     }
     out.push(Line::from(""));
-    let quoted = r.quote.is_some() || r.order;
+    let quoted = r.quote.is_some() || r.order || r.unquoted;
     let last = match (r.note, p.opaque, quoted, r.busy) {
         (Some(Note::NothingSigned(c)), ..) => Err(format!("{NOTHING_SIGNED} {}", said(c))),
         (Some(Note::Quote(c)), ..) => Err(format!("no quote: {}; p: another path", said(c))),
@@ -239,6 +244,7 @@ pub fn doc(
     match last {
         Ok(()) if r.resend.is_some() => out.push(Line::styled(RESEND_PROMPT, bold)),
         Ok(()) if r.order => out.push(Line::styled(ORDER_PROMPT, bold)),
+        Ok(()) if r.app => out.push(Line::styled(APP_PROMPT, bold)),
         Ok(()) => out.push(Line::styled(PROMPT, bold)),
         Err(t) => out.extend(indented(&t, 0, width).into_iter().map(|l| l.style(warn))),
     }
@@ -264,6 +270,7 @@ fn quote_rows(
     };
     out.extend(row("path asked", &v(path), look, width));
     match &r.quote {
+        None if r.unquoted => out.extend(indented(UNQUOTED, 0, width)),
         None => out.push(Line::from(WAITING)),
         Some(q) => {
             let path = match q.path {

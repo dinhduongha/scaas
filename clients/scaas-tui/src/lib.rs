@@ -338,6 +338,9 @@ mod hooks {
                     .unwrap_or_default()
                     .into_bytes(),
                 version_count: 1,
+                posted_at: 1_764_288_000,
+                edited_at: 0,
+                nonce: 1,
             }),
             Read::Score { .. } => Answer::Score(Score {
                 up: 0,
@@ -419,8 +422,18 @@ mod hooks {
                             version_count: 1,
                             epoch_id: B32([0x33; 32]),
                             author: B32([0x22; 32]),
-                            value: Ok(serde_json::json!({"type": "login", "title": "mail",
-                                "username": "ann", "password": env("SCAAS_TUI_TEST_VAULT_PW")})),
+                            value: {
+                                use pqvault_core::{Field, Item};
+                                let mut it = Item::new("login");
+                                it.set("title", Field::Plain("mail".into()))
+                                    .set("username", Field::Plain("ann".into()));
+                                Field::secret(env("SCAAS_TUI_TEST_VAULT_PW").as_bytes())
+                                    .map(|pw| {
+                                        it.set("password", pw);
+                                        it
+                                    })
+                                    .map_err(|_| pqvault_core::Error::Shape)
+                            },
                         };
                         Ok(vec![crate::vm::vault::Item::of(&v)])
                     } else {

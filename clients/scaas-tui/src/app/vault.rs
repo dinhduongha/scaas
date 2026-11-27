@@ -15,11 +15,10 @@ use crate::vm::seeds::{Dialog, Form, Kind};
 use crate::vm::send;
 use crate::vm::vault::{Vault, VaultOp, AGAIN, AGAIN_DIFFERS, MEMBER, NEW_PASSPHRASE, UA_NOTE};
 use crate::vm::Public;
-use pqvault_core::B32;
+use pqvault_core::{Field, Item, B32};
 use scaas_sdk::account::AccountInfo;
-use serde_json::{json, Map, Value};
+use serde_json::{json, Value};
 use std::time::Duration;
-use zeroize::Zeroizing;
 
 /// A text field's capacity on a vault form (a note's body, a public key).
 const TEXT: usize = 4096;
@@ -227,7 +226,7 @@ impl App {
         if let (VaultOp::Edit, Some(it)) = (op, item) {
             for x in &mut f.fields {
                 if let Some(src) = it.fields.iter().find(|s| s.key == x.name) {
-                    src.raw().chars().for_each(|c| {
+                    src.prefill(|c| {
                         x.push(c);
                     });
                 }
@@ -329,52 +328,79 @@ impl App {
                 }
                 Ok(out)
             }
+            // CLI-PQV-18: the confirmed write's next review (the fresh quote's, or a merge's), or signed and not sent
+            Msg::VaultAgain { id, r } => {
+                self.writes = self.writes.saturating_sub(1);
+                let Some(rv) = self
+                    .review_mut()
+                    .filter(|rv| rv.busy && rv.prepared.id == id)
+                else {
+                    return Ok(vec![]);
+                };
+                match r {
+                    Ok(shown) => {
+                        let (seed, path, form) =
+                            (rv.seed.clone(), rv.path.clone(), rv.form.clone());
+                        self.close_review();
+                        Ok(self.open_review(&seed, shown, path, form))
+                    }
+                    Err(code) => {
+                        rv.busy = false;
+                        rv.note = Some(crate::vm::review::Note::NothingSent(code));
+                        Ok(vec![])
+                    }
+                }
+            }
             m => Err(Box::new(m)),
         }
     }
 }
 
-/// The text of field `name`, a secret one copied out of its buffer.
-fn value(f: &Form, name: &str) -> Result<Zeroizing<String>, &'static str> {
+/// The text of a plain field `name` (trimmed).
+fn text(f: &Form, name: &str) -> Result<String, &'static str> {
     let x = f
         .fields
         .iter()
         .find(|x| x.name == name)
         .ok_or(send::EMPTY)?;
+    Ok(x.text_value().trim().to_string())
+}
+
+/// A form field as `pqvault-core`'s value: a secret one's bytes moved into the crate's `Field::Secret` (no `String`), an
+/// empty secret one `Plain(null)`, a plain one its text.
+fn field(x: &Input) -> Result<Field, &'static str> {
     if !x.secret {
-        return Ok(Zeroizing::new(x.text_value().trim().to_string()));
+        return Ok(Field::Plain(json!(x.text_value().trim())));
     }
-    let s = x.copy()?;
-    s.0.with(|b| std::str::from_utf8(b).map(|t| Zeroizing::new(t.to_string())))
-        .map_err(|_| send::EMPTY)
+    if x.is_empty() {
+        return Ok(Field::Plain(Value::Null));
+    }
+    Ok(Field::Secret(x.copy()?.0))
 }
 
 fn ua(f: &Form) -> Result<B32, &'static str> {
-    let t = value(f, MEMBER)?;
+    let t = text(f, MEMBER)?;
     let b = pqvault_core::records::unhex(&t, 32).ok_or(UA_NOTE)?;
     Ok(B32(b.try_into().map_err(|_| UA_NOTE)?))
 }
 
-/// An item as the form typed it: the type, the title (needed), each other field typed (empty ones left out).
-fn item_value(f: &Form, ty: &str, extra: &[(&str, &str)]) -> Result<Value, &'static str> {
-    let mut o = Map::new();
-    o.insert("type".into(), json!(ty));
+/// An item as the form typed it: the type, the title (needed), each other field of the kind `pqvault-core`'s table gives it
+/// (empty ones left out).
+fn item_value(f: &Form, ty: &str, extra: &[(&str, &str)]) -> Result<Item, &'static str> {
+    let mut it = Item::new(ty);
     for (k, v) in extra {
-        o.insert((*k).into(), json!(v));
+        it.set(k, Field::Plain(json!(v)));
     }
     for x in &f.fields {
-        if x.name == "payer" {
+        if x.name == "payer" || x.is_empty() {
             continue;
         }
-        let v = value(f, x.name)?;
-        if !v.is_empty() {
-            o.insert(x.name.into(), json!(v.as_str()));
-        }
+        it.set(x.name, field(x)?);
     }
-    if !o.contains_key("title") {
+    if text(f, "title")?.is_empty() {
         return Err(send::EMPTY);
     }
-    Ok(Value::Object(o))
+    Ok(it)
 }
 
 /// The command of a vault form: the unlock, or the write with its payer.
@@ -415,7 +441,7 @@ pub(super) fn vault_cmd(op: VaultOp, f: &mut Form, x: &Ctx) -> Result<Cmd, &'sta
             let mut changes = vec![];
             for x in &f.fields {
                 if x.name != "payer" {
-                    changes.push((x.name.to_string(), value(f, x.name)?));
+                    changes.push((x.name.to_string(), field(x)?));
                 }
             }
             VaultReq::Edit {

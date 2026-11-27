@@ -17,13 +17,16 @@ use pqvault_core::records::{
     hex, item_id, vault_id, Addr, Bytes, MemberKey, Num, Signed, UaSig, VaultCreate, Wrap, B32,
 };
 use pqvault_core::{
-    EpochState, Instance, ItemVersion, Mode, Net, Passphrase, PqVault, VaultInfo, VaultState,
+    content, EpochState, Instance, Item as PvItem, ItemVersion, Mode, Net, Passphrase, PqVault,
+    VaultInfo, VaultState,
 };
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
 use ratatui::Terminal;
 use scaas_sdk::account::AccountInfo;
-use scaas_sdk::app_core::{AppCall, AppCore, AppKey, AppPath, AppSigned, AppWrap, SecretBytes};
+use scaas_sdk::app_core::{
+    AppCall, AppCore, AppKey, AppPath, AppQuote, AppSigned, AppWrap, SecretBytes,
+};
 use scaas_sdk::op::{KeyRef, ReviewField, Source, SubmitPath, SubmitQuote};
 use scaas_sdk::vault::{ImportWords, MemoryStore};
 use scaas_sdk::wallet::NativeQuote;
@@ -124,6 +127,11 @@ fn key(ua: B32, k: u64) -> MemberKey {
     }
 }
 
+/// The item of a test's JSON (its canonical bytes read by `pqvault-core`'s item layer, as a decrypted version is).
+fn as_item(v: &Value) -> PvItem {
+    PvItem::from_canonical(content::canonical(v).unwrap().as_bytes()).unwrap()
+}
+
 fn version(n: u8, v: Value) -> ItemVersion {
     ItemVersion {
         item_id: B32([n; 32]),
@@ -131,7 +139,7 @@ fn version(n: u8, v: Value) -> ItemVersion {
         version_count: 1,
         epoch_id: B32([9; 32]),
         author: B32([0x22; 32]),
-        value: Ok(v),
+        value: Ok(as_item(&v)),
     }
 }
 
@@ -280,6 +288,47 @@ fn item_secret_fields_hidden() {
     assert!(s.contains("ann"), "a login's username is public");
     let s = item_of(&items()[2]);
     assert!(s.contains("ssh-ed25519 pub"), "a public key is public");
+}
+
+/// CLI-PQV-16 (review D-10): each field drawn by the kind `pqvault-core` gives it, with no secret table in the TUI: a
+/// `Secret` (here the custom field that declares itself secret) as the placeholder until its reveal; a `Plain` one (a custom
+/// field that does not, a note's body) as it is; an `Opaque` one (a field this client does not know) as the opaque mark,
+/// never decoded, never revealed. The controls: the secret custom field's canary appears on its reveal, the plain ones at
+/// once.
+#[test]
+fn field_kinds_drawn() {
+    let mut it = Item::of(&version(
+        1,
+        json!({"type": "login", "title": "t", "username": "ann", "zzzUnknown": "cnry-opaque-4Rt",
+            "fields": [{"name": "pin", "secret": true, "value": "cnry-cust-9Wq"},
+                       {"name": "site", "secret": false, "value": "plain-site"}]}),
+    ));
+    let at = |name: &str, it: &Item| {
+        it.fields
+            .iter()
+            .position(|f| f.name.text(false) == name)
+            .unwrap_or_else(|| panic!("{name}"))
+    };
+    let (pin, site, opq) = (
+        at("fields.pin", &it),
+        at("fields.site", &it),
+        at("zzzUnknown", &it),
+    );
+    assert!(it.fields[pin].secret() && !it.fields[site].secret());
+    assert!(it.fields[opq].opaque());
+    let s = item_of(&it);
+    assert!(s.contains("plain-site") && s.contains("ann"), "plain: {s}");
+    assert!(
+        !s.contains("cnry-cust") && !s.contains("cnry-opaque"),
+        "{s}"
+    );
+    assert!(s.contains("(opaque: not supported by this client"), "{s}");
+    assert!(!it.reveal(opq), "an opaque field has no reveal");
+    assert!(it.reveal(pin));
+    let s = item_of(&it);
+    assert!(s.contains("cnry-cust-9Wq"), "the control: revealed");
+    assert!(!s.contains("cnry-opaque"), "never decoded");
+    assert!(!format!("{it:?}").contains("cnry"));
 }
 
 /// CLI-PQV-04, CLI-TUI-16: the reveal key shows that one field; a public field is never "revealed"; the clock starts at the
@@ -486,7 +535,7 @@ fn unsupported_type_shown() {
     });
     assert!(v.ops().is_empty(), "never acted on: {:?}", v.ops());
     assert!(!v.actions().contains(&Action::Reveal));
-    let mut bad = version(2, json!(null));
+    let mut bad = version(2, json!({"type": "note", "title": "x"}));
     bad.value = Err(pqvault_core::Error::Unreadable);
     assert!(item_of(&Item::of(&bad)).contains("cannot be read on this device"));
 }
@@ -515,7 +564,7 @@ fn vault_codes_have_messages() {
         V::Shape,
         V::NotAdmin,
         V::NotMember,
-        V::Conflict(pqvault_core::Merge::Clean(json!({}))),
+        V::Conflict(pqvault_core::Merge::Clean(PvItem::new("note"))),
         V::Sdk(scaas_sdk::SdkError::Argument),
     ] {
         let c = scaas_tui::vault::code(&e);
@@ -581,6 +630,10 @@ struct Chainstate {
     /// signatures asked
     signs: usize,
     catalogue: Vec<Addr>,
+    /// the quote before the signature has no gas row (CLI-SDK-36: `None`)
+    unquoted: bool,
+    /// the fresh call's `max_cost` (wei; `None`: the reviewed one, 100000)
+    fresh: Option<&'static str>,
 }
 
 /// The chain's side: the catalogue, `factoryInfo`, the registry's KEM keys (the repository seed's vault UAs 1 to 3 at key
@@ -778,12 +831,41 @@ impl Net for Seam {
                 to: hex(&contract.0),
                 value: "0".into(),
                 data: "0x00".into(),
-                quote: submit_quote(),
+                quote: submit_quote(st.fresh.unwrap_or(COST)),
                 delegated: false,
             },
         })
     }
+    /// The quote before the signature: the call's review (its record's signature empty), the payer's figures from the gas
+    /// rows (none when `unquoted`); never a signature or a call.
+    async fn quote(
+        &self,
+        _: &str,
+        contract: Addr,
+        sig: &str,
+        args: Value,
+        _: KeyRef,
+        _: KeyRef,
+    ) -> Result<AppQuote, SdkError> {
+        let st = self.st.lock().unwrap();
+        let mut review = vec![
+            field("contract", &hex(&contract.0)),
+            field("entry", &entry_of(sig)),
+        ];
+        if let Some(o) = args.as_object() {
+            for (k, v) in o {
+                review.push(field(&format!("args.{k}"), &v.to_string()));
+            }
+        }
+        Ok(AppQuote {
+            review,
+            quote: (!st.unquoted).then(|| submit_quote(COST)),
+        })
+    }
 }
+
+/// The reviewed quote's `max_cost` (wei).
+const COST: &str = "100000";
 
 fn field(name: &str, value: &str) -> ReviewField {
     ReviewField {
@@ -794,7 +876,7 @@ fn field(name: &str, value: &str) -> ReviewField {
     }
 }
 
-fn submit_quote() -> SubmitQuote {
+fn submit_quote(max_cost: &str) -> SubmitQuote {
     SubmitQuote {
         path: SubmitPath::SelfRelay {
             payer: KeyRef::Native {
@@ -810,7 +892,7 @@ fn submit_quote() -> SubmitQuote {
         gas_from: None,
         max_fee_per_gas: "1".into(),
         max_priority_fee_per_gas: "1".into(),
-        max_cost: "100000".into(),
+        max_cost: max_cost.into(),
         fee_to_relayer: "0".into(),
         gateways: vec![],
         tx_nonce: 0,
@@ -947,11 +1029,20 @@ impl World {
             settings: None,
         };
         let pass = Passphrase::On(sec(PASS.as_bytes()));
-        let (s, wraps) = pv
-            .create_vault(&self.k1, &info, &m, &at(), Mode::Portable, &pass)
+        let p = pv
+            .create_vault(
+                &self.k1,
+                &info,
+                &m,
+                &at(),
+                Mode::Portable,
+                &pass,
+                self.payer.clone(),
+            )
             .await
             .unwrap();
-        let st = state_of(&s, &wraps, self.a);
+        let c = pv.confirm(p).await.unwrap();
+        let st = state_of(&c.signed, &c.wraps, self.a);
         let u = pv
             .unlock(
                 &self.k1,
@@ -961,10 +1052,11 @@ impl World {
             .await
             .unwrap();
         for v in items {
-            let r = pv.create_item(&u, v).await.unwrap();
-            pv.prepare_item(&at(), &r, self.payer.clone())
+            let p = pv
+                .create_item(&u, &as_item(v), self.payer.clone())
                 .await
                 .unwrap();
+            pv.confirm(p).await.unwrap().call.unwrap();
         }
         pv.lock(u);
         self.vaults.keep(&self.k1, st.clone()).await;
@@ -989,10 +1081,11 @@ impl World {
             .into_iter()
             .find(|v| v.item_id == item)
             .unwrap();
-        let e = pv.edit_item(&u, &base, value).await.unwrap();
-        pv.prepare_edit(&at(), &e, self.payer.clone())
+        let p = pv
+            .edit_item(&u, &base, &as_item(value), self.payer.clone())
             .await
             .unwrap();
+        pv.confirm(p).await.unwrap().call.unwrap();
         pv.lock(u);
     }
 
@@ -1040,6 +1133,8 @@ struct D {
     rx: tokio::sync::mpsc::UnboundedReceiver<Msg>,
     /// every command the App emitted
     sent: Vec<Cmd>,
+    /// every result the Runner sent back, by its `Debug` (the variant and a code)
+    got: Vec<String>,
     /// the rows the listing answers (pqvault-core's `recover` is tested there)
     rows: Vec<Row>,
     w: World,
@@ -1071,6 +1166,7 @@ impl D {
             r,
             rx,
             sent: vec![],
+            got: vec![],
             rows: vec![],
             w,
             ms: 0,
@@ -1141,6 +1237,7 @@ impl D {
             if !matches!(m, Msg::Seen { .. }) {
                 pending -= 1;
             }
+            self.got.push(format!("{m:?}"));
             q = self.app.msg(m);
         }
     }
@@ -1253,6 +1350,22 @@ impl D {
         }
         f.focus = f.fields.len() - 1;
         self.key(KeyCode::Enter).await
+    }
+
+    /// The review read whole (one tall frame, again 600 ms later), then `Ctrl-Y` 600 ms after: what it emitted, run to the
+    /// end.
+    async fn confirm(&mut self) -> Vec<Cmd> {
+        self.buffer(120, 400);
+        self.ms += 600;
+        self.buffer(120, 400);
+        self.ms += 600;
+        let y = Event::Key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::CONTROL));
+        let c = self.app.input(&[y], self.now());
+        self.go(c).await
+    }
+
+    fn signs(&self) -> usize {
+        self.w.seam.st.lock().unwrap().signs
     }
 
     /// The review's fields (the prepared value shown).
@@ -1534,9 +1647,10 @@ async fn no_copy_of_a_secret_() {
     }
 }
 
-/// `PqVaultVersion` (another device wrote the item meanwhile): the edit's prepared call is refused, pqvault-core's merge
-/// against the latest is the new version, reviewed with the merge result (the fields both sides changed, every merged field,
-/// secret ones as the placeholder) before anything is sent; no submit.
+/// `PqVaultVersion` (another device wrote the item meanwhile): the edit is reviewed and signed on its confirm; its call is
+/// refused, nothing is sent, and pqvault-core's merge against the latest is built (unsigned) for its own review with the
+/// merge result (the fields both sides changed, every merged field, secret ones as the placeholder); the merge is signed and
+/// called only on that review's confirm.
 async fn save_conflict_merge_() {
     let _h = HEAVY.lock().await;
     let w = world().await;
@@ -1560,6 +1674,13 @@ async fn save_conflict_merge_() {
         "{:?}",
         d.note()
     );
+    let signs = d.signs();
+    let out = d.confirm().await;
+    assert!(
+        out.iter().any(|c| matches!(c, Cmd::VaultConfirm { .. })),
+        "{out:?}"
+    );
+    assert_eq!(d.signs(), signs + 1, "ours signed on its confirm");
     let f = d.review();
     assert!(
         value_of(&f, "merge").unwrap().starts_with("conflict"),
@@ -1575,6 +1696,11 @@ async fn save_conflict_merge_() {
     assert_eq!(value_of(&f, "merged.username"), Some("bob"), "theirs kept");
     assert_eq!(value_of(&f, "merged.password"), Some(PLACEHOLDER));
     assert!(!f.iter().any(|x| x.display.contains("cnry-pw2")));
+    assert_eq!(
+        d.signs(),
+        signs + 1,
+        "the merge not signed before its confirm"
+    );
     let calls = d.w.calls();
     assert_eq!(
         calls.iter().filter(|c| *c == "editItem refused").count(),
@@ -1583,13 +1709,103 @@ async fn save_conflict_merge_() {
     );
     assert_eq!(
         calls.iter().filter(|c| *c == "editItem").count(),
+        1,
+        "theirs only: {calls:?}"
+    );
+    assert!(
+        !d.got.iter().any(|m| m.starts_with("Submitted")),
+        "nothing sent: {:?}",
+        d.got
+    );
+    // the merge's own confirm: signed, called (within its quote: sent)
+    d.confirm().await;
+    assert_eq!(d.signs(), signs + 2);
+    let calls = d.w.calls();
+    assert_eq!(
+        calls.iter().filter(|c| *c == "editItem").count(),
         2,
         "theirs and the merge: {calls:?}"
     );
     assert!(
-        !d.sent.iter().any(|c| matches!(c, Cmd::OpSubmit { .. })),
-        "reviewed first"
+        d.got.iter().any(|m| m.starts_with("Submitted")),
+        "{:?}",
+        d.got
     );
+}
+
+/// CLI-PQV-18: after the confirm, a vault write is sent on that confirm only when the fresh quote is within the reviewed one
+/// (`Confirmed::within_review()`); a fresh `max_cost` above the reviewed one, or a review with no quote, opens a second
+/// review of the fresh call (what changed said, the reviewed figure beside it, its own quote asked) and nothing is sent
+/// before its own confirm (tests/e2e_vault.rs sends one on anvil). The control: the same cost is sent at once, with no
+/// second review.
+async fn sent_only_within_review_() {
+    let _h = HEAVY.lock().await;
+    let w = world().await;
+    let st = w.vault(&[], &[]).await;
+    let mut d = D::new(w).await;
+    for (fresh, unquoted, second) in [
+        (None, false, false),
+        (Some("200000"), false, true),
+        (None, true, true),
+    ] {
+        {
+            let mut s = d.w.seam.st.lock().unwrap();
+            s.fresh = fresh;
+            s.unquoted = unquoted;
+        }
+        d.app.dialog = None;
+        d.app.accounts.view = View::List;
+        d.open_view(vec![Row::of(&st)]).await;
+        d.unlock(PASS).await;
+        d.op_form(VaultOp::NewNote).await;
+        d.submit(&[("title", "n"), ("body", "b")]).await;
+        if unquoted {
+            let doc = d.frame(120, 400);
+            assert!(doc.contains("unquoted: no gas row"), "{doc}");
+        }
+        let (got, sent) = (d.got.len(), d.sent.len());
+        d.confirm().await;
+        let new = &d.got[got..];
+        let ops = d.sent[sent..]
+            .iter()
+            .filter(|c| matches!(c, Cmd::OpSubmit { .. }))
+            .count();
+        let case = format!("fresh {fresh:?}, unquoted {unquoted}: {new:?}");
+        assert!(
+            new.iter().any(|m| m.starts_with("VaultAgain")) == second,
+            "{case}"
+        );
+        assert!(
+            new.iter().any(|m| m.starts_with("Submitted")) != second,
+            "{case}"
+        );
+        assert_eq!(ops, 0, "{case}");
+        if !second {
+            continue;
+        }
+        // the second review: the fresh call's (an ordinary native send), what changed said
+        let rv = d.app.review().expect("a second review");
+        assert!(!rv.app && rv.prepared.id.starts_with("native-"), "{case}");
+        let f = &rv.prepared.fields;
+        assert!(value_of(f, "second review").is_some(), "{case}");
+        match unquoted {
+            true => assert_eq!(value_of(f, "reviewed.quote"), Some("unquoted")),
+            false => assert_eq!(value_of(f, "reviewed.max cost"), Some("100000 wei")),
+        }
+        assert_eq!(
+            value_of(f, "item.title"),
+            Some("n"),
+            "what the write means, again"
+        );
+        // its own quote asked (the native send's: this test's SDK has no chain, so its send is the anvil e2e's)
+        let id = rv.prepared.id.clone();
+        assert!(
+            d.sent
+                .iter()
+                .any(|c| matches!(c, Cmd::OpQuote { id: x, .. } if *x == id)),
+            "{case}"
+        );
+    }
 }
 
 /// Delete is a tombstone version whose review says the bytes stay.
@@ -1706,6 +1922,7 @@ async fn vault_records_reviewed_() {
             false,
         ),
     ];
+    let signs = d.signs();
     for (op, values, entry, on_item) in cases {
         d.app.dialog = None;
         d.app.accounts.view = View::List;
@@ -1735,7 +1952,15 @@ async fn vault_records_reviewed_() {
             "{op:?}: every argument"
         );
         assert!(f.iter().all(|x| x.name != "digest"), "never a digest");
-        assert!(!d.sent.iter().any(|c| matches!(c, Cmd::OpSubmit { .. })));
+        assert!(!d
+            .sent
+            .iter()
+            .any(|c| matches!(c, Cmd::OpSubmit { .. } | Cmd::VaultConfirm { .. })));
+        assert_eq!(
+            d.signs(),
+            signs,
+            "{op:?}: nothing signed before the confirm"
+        );
         assert!(
             !f.iter().any(|x| x.display.contains("cnry-new")),
             "{op:?}: a secret only as the placeholder"
@@ -1871,6 +2096,11 @@ fn no_copy_of_a_secret() {
 #[test]
 fn save_conflict_merge() {
     run(save_conflict_merge_())
+}
+
+#[test]
+fn sent_only_within_review() {
+    run(sent_only_within_review_())
 }
 
 #[test]

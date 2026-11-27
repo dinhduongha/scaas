@@ -84,6 +84,11 @@ pub struct Review {
     /// waits for it; `None` while it is computed
     pub creation: bool,
     pub preview: Option<Result<[String; 3], &'static str>>,
+    /// a vault write (CLI-SDK-36): the confirm signs the record; it is sent on that confirm only within this review's
+    /// quote, else after a second review of the fresh one (CLI-PQV-18)
+    pub app: bool,
+    /// such a write with no gas row: reviewed unquoted (said in the document), so its send always takes the second review
+    pub unquoted: bool,
 }
 
 impl Review {
@@ -113,6 +118,8 @@ impl Review {
             order: false,
             creation: false,
             preview: None,
+            app: false,
+            unquoted: false,
         }
     }
 
@@ -157,7 +164,7 @@ impl Review {
         }
         let open = uncovered
             && d.prompt
-            && (self.quote.is_some() || self.order)
+            && (self.quote.is_some() || self.order || self.unquoted)
             && (!self.creation || matches!(self.preview, Some(Ok(_))))
             && !self.prepared.opaque
             && self.all_seen(d.len);

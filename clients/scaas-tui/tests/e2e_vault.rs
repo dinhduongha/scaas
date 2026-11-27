@@ -189,17 +189,13 @@ async fn create(
         icon: None,
         settings: None,
     };
-    let (s, wraps) = pv
-        .create_vault(key, &info, &[me], at, Mode::Portable, pass)
+    let p = pv
+        .create_vault(key, &info, &[me], at, Mode::Portable, pass, payer.clone())
         .await
         .unwrap();
-    send(
-        sdk,
-        pv.prepare_create(at, &s, &wraps, payer.clone())
-            .await
-            .unwrap(),
-    )
-    .await;
+    let c = pv.confirm(p).await.unwrap();
+    send(sdk, c.call.unwrap()).await;
+    let s = c.signed;
     let vid = pqvault_core::records::vault_id(
         s.record.creator,
         s.record.nonce.0,
@@ -326,8 +322,11 @@ async fn vault_on_anvil() {
         )
         .await;
         let iu = pv.unlock(&k0, idx, &Passphrase::Off).await.unwrap();
-        let r = pv.accept(&iu, &per, true, Some(1)).await.unwrap();
-        send(&sdk, pv.prepare_item(&at, &r, payer.clone()).await.unwrap()).await;
+        let p = pv
+            .accept(&iu, &per, true, Some(1), payer.clone())
+            .await
+            .unwrap();
+        send(&sdk, pv.confirm(p).await.unwrap().call.unwrap()).await;
         println!("STEP 0 the index and personal vaults created, the personal one accepted");
         drop(pv);
         let _ = sdk.vault().lock_all().await;
@@ -391,34 +390,57 @@ async fn vault_on_anvil() {
         Duration::from_secs(120),
         "Every line below is what you sign",
     );
-    // the first pass to the end, the quote in (it empties what was seen), then the second pass from the top
-    let to_end = |p: &mut Pty| {
-        let mut downs = 0;
-        while !key(p, b"\x1b[B")
-            .join("\n")
-            .contains("Ctrl-Y: sign and send")
-        {
-            downs += 1;
-            assert!(downs < 600, "the review never ended: {}", text(p));
+    // a review read: the first pass to its prompt, the quote's answer in (it empties what was seen), then the second pass
+    // from the top; `Ctrl-Y` after 800 ms
+    let read = |p: &mut Pty, prompt: &str, quoted: &[&str]| {
+        let to_end = |p: &mut Pty| {
+            let mut downs = 0;
+            while !key(p, b"\x1b[B").join("\n").contains(prompt) {
+                downs += 1;
+                assert!(downs < 600, "the review never ended: {}", text(p));
+            }
+            downs
+        };
+        let downs = to_end(p);
+        assert!(
+            p.wait_until(Duration::from_secs(60), |b| {
+                let s = rows_of(&screen(b)).join("\n");
+                quoted.iter().any(|q| s.contains(q))
+            }),
+            "no quote: {}",
+            text(p)
+        );
+        for _ in 0..downs + 5 {
+            key(p, b"\x1b[A");
         }
-        downs
+        to_end(p);
+        let doc = text(p);
+        assert!(!doc.contains(pw.as_str()), "the review drew the password");
+        std::thread::sleep(Duration::from_millis(800));
+        p.write(b"\x19");
     };
-    let downs = to_end(&mut p);
+    // the vault write's review (CLI-SDK-36): signed on this confirm, quoted from the gas rows or unquoted
+    read(
+        &mut p,
+        "Ctrl-Y: sign, then send or review again",
+        &["max cost", "unquoted: no gas row"],
+    );
+    // CLI-PQV-18: sent at once within the reviewed quote, else a second review of the fresh one and its own confirm
     assert!(
-        p.wait_until(Duration::from_secs(60), |b| rows_of(&screen(b))
-            .join("\n")
-            .contains("max cost")),
-        "no quote: {}",
+        p.wait_until(Duration::from_secs(120), |b| {
+            let s = rows_of(&screen(b)).join("\n");
+            s.contains("second review") || s.contains("landed")
+        }),
+        "neither sent nor reviewed again: {}",
         text(&p)
     );
-    for _ in 0..downs + 5 {
-        key(&mut p, b"\x1b[A");
+    if rows_of(&screen(&p.bytes()))
+        .join("\n")
+        .contains("second review")
+    {
+        println!("STEP 4 the fresh quote is not within the reviewed one: a second review");
+        read(&mut p, "Ctrl-Y: sign and send", &["max cost"]);
     }
-    to_end(&mut p);
-    let doc = text(&p);
-    assert!(!doc.contains(pw.as_str()), "the review drew the password");
-    std::thread::sleep(Duration::from_millis(800));
-    p.write(b"\x19");
     // the activity screen: a landed row whose op is none of the fixture's
     let landed = |b: &[u8]| {
         let rows = rows_of(&screen(b));

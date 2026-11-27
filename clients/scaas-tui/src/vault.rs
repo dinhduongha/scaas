@@ -3,23 +3,27 @@
 //! `PqVault` scope, the vault states read (public), the vaults unlocked on this device and their opened versions, by vault id,
 //! and turns its calls into view-model rows, items, review fields and codes. No vault logic, no cryptography: P1
 //! (CLI-PQV-06), verification, unlocking, opening, every record, every merge and locking are `pqvault-core`'s through the SDK;
-//! every write is the SDK's prepared call of the app contract (`AppCore::prepare_app_call`), reviewed under §6 and sent by
-//! `Wallet::submit_native_send` after the confirm (the Runner's native path). The passphrase crosses as the secret field's
-//! `Sec` (CLI-TUI-16) and is dropped after the call. An error crosses as its code only (no plaintext, key or passphrase in
-//! any of them). UNAUDITED.
+//! every write is `pqvault-core`'s unsigned record and the SDK's quote of its call ([`Built`], CLI-SDK-36), reviewed under
+//! §6; on the confirm `PqVault::confirm` signs it and prepares the call, which is sent by `Wallet::submit_native_send` only
+//! when `Confirmed::within_review()` holds, else it goes to a second review of the fresh quote (CLI-PQV-18). Items cross as
+//! the crate's redacting `Item` (a secret value an `Arc<SecretBytes>`, never a `String`). The passphrase crosses as the
+//! secret field's `Sec` (CLI-TUI-16) and is dropped after the call. An error crosses as its code only (no plaintext, key or
+//! passphrase in any of them). UNAUDITED.
 
 use crate::input::secret::Sec;
-use crate::vm::vault::{is_secret, At, Item, Row, VaultChain, BYTES_STAY, REMOVE_NEXT};
-use pqvault_core::records::{hex, Addr, Num};
-use pqvault_core::{
-    Error, Instance, ItemVersion, Link, Merge, Passphrase, PqVault, Unlocked, VaultState, B32,
+use crate::vm::vault::{At, Item, Row, VaultChain, BYTES_STAY, REMOVE_NEXT};
+use pqvault_core::records::{
+    hex, Addr, EditRecord, ItemRecord, Num, Record, VaultEpoch, VaultLeave, VaultRemove,
 };
-use scaas_sdk::app_core::AppCall;
-use scaas_sdk::op::{KeyRef, ReviewField, Source};
+use pqvault_core::{
+    Error, Field, Instance, Item as PvItem, ItemVersion, Link, Merge, Passphrase, PqVault,
+    Prepared, Unlocked, VaultState, B32,
+};
+use scaas_sdk::app_core::{AppCall, AppQuote};
+use scaas_sdk::op::{KeyRef, ReviewField, Source, SubmitQuote};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use tokio::sync::Mutex;
-use zeroize::Zeroizing;
 
 /// A `pqvault-core` error by code (`PassphraseWrong`, `SeedNotPqRooted`, ...); an SDK error by the SDK's code.
 pub fn code(e: &Error) -> &'static str {
@@ -69,8 +73,8 @@ struct Created {
     version: Num,
 }
 
-/// A vault write as the form gave it (named fields; a secret value a `Sec` or a `Zeroizing` string), and its payer (a native
-/// EVM key of the seed). Its `Debug` names the kind only.
+/// A vault write as the form gave it (named fields; a secret value a `Sec` or the crate's `Field::Secret`), and its payer
+/// (a native EVM key of the seed). Its `Debug` names the kind only.
 #[derive(Clone, PartialEq, Eq)]
 pub enum VaultReq {
     Accept {
@@ -79,12 +83,13 @@ pub enum VaultReq {
     },
     Item {
         vault: B32,
-        value: Value,
+        value: PvItem,
     },
+    /// each edited field as the form gave it (a secret one `Field::Secret`; an emptied one `Plain(null)`)
     Edit {
         vault: B32,
         item: B32,
-        changes: Vec<(String, Zeroizing<String>)>,
+        changes: Vec<(String, Field)>,
     },
     Delete {
         vault: B32,
@@ -138,25 +143,139 @@ fn row(name: &str, value: &str, source: Source) -> ReviewField {
     }
 }
 
-/// An item's fields as review rows, a secret one as the placeholder (CLI-PQV-04: never shown outside its reveal).
-fn item_rows(prefix: &str, v: &Value) -> Vec<ReviewField> {
-    let ty = v.get("type").and_then(Value::as_str).unwrap_or_default();
-    let Some(o) = v.as_object() else {
-        return vec![];
-    };
-    o.iter()
-        .map(|(k, x)| {
-            let shown = if is_secret(ty, k) && k != "title" {
-                crate::input::secret::PLACEHOLDER.to_string()
-            } else {
-                match x {
-                    Value::String(s) => s.clone(),
-                    o => o.to_string(),
+/// A field as a review row draws it, by the crate's kind: a plain value as its text, a secret as the placeholder
+/// (CLI-PQV-04: never shown outside its reveal), an opaque one never decoded; `None` for the custom list (its own rows).
+fn field_text(f: &Field) -> Option<String> {
+    Some(match f {
+        Field::Plain(Value::String(s)) => s.clone(),
+        Field::Plain(v) => v.to_string(),
+        Field::Secret(_) => crate::input::secret::PLACEHOLDER.to_string(),
+        Field::Opaque(_) => crate::vm::vault::OPAQUE.to_string(),
+        Field::Custom(_) => return None,
+    })
+}
+
+/// An item's fields as review rows (the type first), each drawn by its kind ([`field_text`]); a custom field by its name.
+fn item_rows(prefix: &str, v: &PvItem) -> Vec<ReviewField> {
+    let mut out = vec![row(&format!("{prefix}.type"), &v.ty, Source::Derived)];
+    for (k, f) in &v.fields {
+        match f {
+            Field::Custom(c) => out.extend(c.iter().filter_map(|x| {
+                let t = field_text(&x.value)?;
+                Some(row(
+                    &format!("{prefix}.{k}.{}", x.name),
+                    &t,
+                    Source::Derived,
+                ))
+            })),
+            f => {
+                if let Some(t) = field_text(f) {
+                    out.push(row(&format!("{prefix}.{k}"), &t, Source::Derived));
                 }
-            };
-            row(&format!("{prefix}.{k}"), &shown, Source::Derived)
-        })
-        .collect()
+            }
+        }
+    }
+    out
+}
+
+/// A plain field's text (a JSON text as it is, another value as JSON).
+fn plain_text(f: &Field) -> Option<String> {
+    match f {
+        Field::Plain(Value::String(s)) => Some(s.clone()),
+        Field::Plain(v) => Some(v.to_string()),
+        _ => None,
+    }
+}
+
+/// Whether an edit form's value `new` leaves field `old` as it was: the same value (the crate's comparison), the same text
+/// of a plain one (a number typed back as its digits), or nothing typed where there was nothing.
+fn unchanged(old: Option<&Field>, new: &Field) -> bool {
+    match old {
+        Some(o) => o == new || plain_text(o).is_some_and(|t| plain_text(new) == Some(t)),
+        None => {
+            matches!(new, Field::Plain(Value::Null))
+                || plain_text(new).is_some_and(|t| t.is_empty())
+        }
+    }
+}
+
+/// A write built for its review and not signed (CLI-SDK-36): `pqvault-core`'s record in its `Prepared` ([`Pending`]), the
+/// SDK's review of its call with the signature empty, what the write means (`extra`), the quote from the gas rows (`None`:
+/// unquoted), the chain and the key that signs the record on the confirm.
+pub struct Built {
+    pub pending: Pending,
+    pub review: Vec<ReviewField>,
+    pub extra: Vec<ReviewField>,
+    pub quote: Option<SubmitQuote>,
+    pub chain: String,
+    pub signer: KeyRef,
+}
+
+/// The record of a write, unsigned (dropped: nothing was signed). An edit keeps what its merge needs when another device
+/// wrote first.
+pub enum Pending {
+    Item(Prepared<ItemRecord>),
+    Edit(Prepared<EditRecord>, Box<Redo>),
+    Epoch(Prepared<VaultEpoch>),
+    Remove(Prepared<VaultRemove>),
+    Leave(Prepared<VaultLeave>),
+}
+
+impl std::fmt::Debug for Pending {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Pending")
+    }
+}
+
+/// What `resolve` takes when an edit's call is refused because a newer version landed: the vault, the item, the version
+/// the edit started from (its value), this edit's value and its payer; `merged`: this edit is already the merge's.
+pub struct Redo {
+    vault: B32,
+    item: B32,
+    version: u32,
+    base: PvItem,
+    ours: PvItem,
+    payer: KeyRef,
+    merged: bool,
+}
+
+/// What a confirm led to.
+pub enum Next {
+    /// the fresh quote is within the reviewed one (`Confirmed::within_review()`): sent on the confirm given
+    Send(AppCall),
+    /// it is not (a higher cost, another payer, an unquoted review): the fresh call for a second review and its confirm
+    /// (CLI-PQV-18), with what changed
+    Second(AppCall, Vec<ReviewField>),
+    /// another device wrote a newer version: the merge's edit, built for its own review
+    Merge(Box<Built>),
+    /// signed, not sent: the call was refused (its code)
+    NotSent(&'static str),
+}
+
+/// The second review's rows (CLI-PQV-18): why it is asked and what the first review showed.
+fn second_rows(reviewed: &AppQuote) -> Vec<ReviewField> {
+    let mut v = vec![row(
+        "second review",
+        "the fresh quote is not within the one you confirmed (a higher cost, another payer, or no quote then): \
+         the record is signed, nothing is sent before this confirm",
+        Source::Derived,
+    )];
+    match &reviewed.quote {
+        Some(q) => {
+            v.push(row(
+                "reviewed.payer",
+                q.payer.as_deref().unwrap_or("none"),
+                Source::Derived,
+            ));
+            v.push(row(
+                "reviewed.max cost",
+                &format!("{} wei", q.max_cost),
+                Source::Derived,
+            ));
+        }
+        None => v.push(row("reviewed.quote", "unquoted", Source::Derived)),
+    }
+    v
 }
 
 /// The vaults of this process: the scope, the states read (with the key that unlocks each), the unlocked ones and the
@@ -375,13 +494,9 @@ impl Vaults {
         })
     }
 
-    /// A write prepared: `pqvault-core`'s record (signed by the SDK's PqVault call, nothing sent), then the SDK's prepared call
-    /// of the app contract, paid by `payer`, with what the review shows beyond the call (spec §5.10).
-    pub async fn write(
-        &self,
-        req: VaultReq,
-        payer: KeyRef,
-    ) -> Result<(AppCall, Vec<ReviewField>), &'static str> {
+    /// A write built for its review (CLI-SDK-36): `pqvault-core`'s unsigned record, paid by `payer`, with the SDK's quote of
+    /// its call before the signature and what the review shows beyond the call (spec §5.10). Nothing is signed or sent here.
+    pub async fn write(&self, req: VaultReq, payer: KeyRef) -> Result<Built, &'static str> {
         let pv = &self.pv;
         if let VaultReq::Accept { vault, accept } = &req {
             let s = self.state(*vault).await?;
@@ -389,14 +504,13 @@ impl Vaults {
             let idx = self.index_vault(&seed).await?;
             let open = self.open.lock().await;
             let iu = open.get(&idx).ok_or("Argument")?;
-            let r = pv.accept(iu, &s, *accept, None).await.map_err(c)?;
-            let call = pv.prepare_item(&iu.state.at, &r, payer).await.map_err(c)?;
+            let p = pv.accept(iu, &s, *accept, None, payer).await.map_err(c)?;
             let word = if *accept { "accepted" } else { "declined" };
             let extra = vec![
                 row("vaultRef.vault", &hex(&vault.0), Source::Derived),
                 row("vaultRef.state", word, Source::Derived),
             ];
-            return Ok((call, extra));
+            return Ok(built(iu, quote_of(&p), extra, Pending::Item(p)));
         }
         let vault = match &req {
             VaultReq::Accept { vault, .. }
@@ -416,75 +530,66 @@ impl Vaults {
         Ok(match req {
             VaultReq::Accept { .. } => return Err("Argument"),
             VaultReq::Item { value, .. } => {
-                let r = pv.create_item(u, &value).await.map_err(c)?;
-                let call = pv.prepare_item(&at, &r, payer).await.map_err(c)?;
-                (call, item_rows("item", &value))
+                let p = pv.create_item(u, &value, payer).await.map_err(c)?;
+                built(u, quote_of(&p), item_rows("item", &value), Pending::Item(p))
             }
             VaultReq::Edit { item, changes, .. } => {
                 let base = self.base(vault, item).await?;
                 let before = base.value.as_ref().map_err(|_| "Unreadable")?.clone();
                 let mut value = before.clone();
-                for (k, v) in &changes {
-                    if let Some(o) = value.as_object_mut() {
-                        o.insert(k.clone(), Value::String(v.to_string()));
+                for (k, f) in changes {
+                    if !unchanged(before.fields.get(&k), &f) {
+                        value.set(&k, f);
                     }
                 }
-                let r = pv.edit_item(u, &base, &value).await.map_err(c)?;
-                match pv.prepare_edit(&at, &r, payer.clone()).await {
-                    Ok(call) => (call, item_rows("item", &value)),
-                    // another device wrote a newer version (`PqVaultVersion`): pqvault-core's merge against the latest, its
-                    // result reviewed before the new version
-                    Err(err) => {
-                        let latest = pv.history(u, item).await.map_err(c)?;
-                        if latest.last().is_none_or(|l| l.version <= base.version) {
-                            return Err(code(&err));
-                        }
-                        let (r, m) = pv.resolve(u, &before, &value, item).await.map_err(c)?;
-                        let call = pv.prepare_edit(&at, &r, payer).await.map_err(c)?;
-                        let (merged, both) = match &m {
-                            Merge::Clean(x) => (x.clone(), vec![]),
-                            Merge::Conflict(x, f) => (x.clone(), f.clone()),
-                        };
-                        let mut extra = vec![row(
-                            "merge",
-                            if both.is_empty() {
-                                "clean: a newer version was merged with this edit"
-                            } else {
-                                "conflict: both sides changed the fields below; this edit's values are kept"
-                            },
-                            Source::Derived,
-                        )];
-                        for f in both {
-                            extra.push(row("merge.both changed", &f, Source::Derived));
-                        }
-                        extra.extend(item_rows("merged", &merged));
-                        (call, extra)
-                    }
-                }
+                let p = pv
+                    .edit_item(u, &base, &value, payer.clone())
+                    .await
+                    .map_err(c)?;
+                let rows = item_rows("item", &value);
+                let redo = Redo {
+                    vault,
+                    item,
+                    version: base.version,
+                    base: before,
+                    ours: value,
+                    payer,
+                    merged: false,
+                };
+                built(u, quote_of(&p), rows, Pending::Edit(p, Box::new(redo)))
             }
             VaultReq::Delete { item, .. } => {
                 let base = self.base(vault, item).await?;
-                let r = pv
-                    .edit_item(u, &base, &json!({"type": "deleted"}))
+                let p = pv
+                    .edit_item(u, &base, &PvItem::deleted(), payer.clone())
                     .await
                     .map_err(c)?;
-                let call = pv.prepare_edit(&at, &r, payer).await.map_err(c)?;
-                (call, vec![row("deleted", BYTES_STAY, Source::Derived)])
+                let extra = vec![row("deleted", BYTES_STAY, Source::Derived)];
+                let before = base.value.as_ref().map_err(|_| "Unreadable")?.clone();
+                let redo = Redo {
+                    vault,
+                    item,
+                    version: base.version,
+                    base: before,
+                    ours: PvItem::deleted(),
+                    payer,
+                    merged: false,
+                };
+                built(u, quote_of(&p), extra, Pending::Edit(p, Box::new(redo)))
             }
             VaultReq::Share { member, .. } => {
                 let mk = pv.member_key(&at, member).await.map_err(c)?;
                 let mut m = members;
                 m.push(mk);
-                let (s, wraps, x) = pv
-                    .rekey(u, &m, &admins, None, Link::Prev)
+                let (p, x) = pv
+                    .rekey(u, &m, &admins, None, Link::Prev, payer)
                     .await
                     .map_err(c)?;
-                let call = pv.prepare_rekey(&at, &s, &wraps, payer).await.map_err(c)?;
-                (call, exposure(x.weaker, x.items, x.versions))
+                let extra = exposure(x.weaker, x.items, x.versions);
+                built(u, quote_of(&p), extra, Pending::Epoch(p))
             }
             VaultReq::Remove { member, .. } => {
-                let (s, affected) = pv.remove(u, &[member]).await.map_err(c)?;
-                let call = pv.prepare_remove(&at, &s, payer).await.map_err(c)?;
+                let (p, affected) = pv.remove(u, &[member], payer).await.map_err(c)?;
                 let mut extra = vec![row(
                     "affected items",
                     &affected.len().to_string(),
@@ -498,23 +603,103 @@ impl Vaults {
                     ));
                 }
                 extra.push(row("next", REMOVE_NEXT, Source::Derived));
-                (call, extra)
+                built(u, quote_of(&p), extra, Pending::Remove(p))
             }
             VaultReq::Leave { .. } => {
-                let s = pv.leave(u).await.map_err(c)?;
-                (pv.prepare_leave(&at, &s, payer).await.map_err(c)?, vec![])
+                let p = pv.leave(u, payer).await.map_err(c)?;
+                built(u, quote_of(&p), vec![], Pending::Leave(p))
             }
             VaultReq::Passphrase { pass, .. } => {
-                let p = Passphrase::On(pass.0);
-                let (s, wraps, x) = pv
-                    .rekey(u, &members, &admins, Some(&p), Link::Prev)
+                let pass = Passphrase::On(pass.0);
+                let (p, x) = pv
+                    .rekey(u, &members, &admins, Some(&pass), Link::Prev, payer)
                     .await
                     .map_err(c)?;
-                drop(p);
-                let call = pv.prepare_rekey(&at, &s, &wraps, payer).await.map_err(c)?;
-                (call, exposure(x.weaker, x.items, x.versions))
+                drop(pass);
+                let extra = exposure(x.weaker, x.items, x.versions);
+                built(u, quote_of(&p), extra, Pending::Epoch(p))
             }
         })
+    }
+
+    /// The user's confirm of a write's review: `pqvault-core` signs the record and prepares its call (`PqVault::confirm`);
+    /// the call is to be sent on this confirm only when `Confirmed::within_review()` holds, else it goes to a second review
+    /// (CLI-PQV-18). An edit whose call is refused because another device wrote a newer version is merged (`resolve`) and
+    /// built again for its own review; the signed, unsent record is dropped. `Err`: nothing was signed.
+    pub async fn confirm(&self, p: Pending) -> Result<Next, &'static str> {
+        let (within, call, reviewed) = match p {
+            Pending::Item(p) => self.signed(p).await?,
+            Pending::Epoch(p) => self.signed(p).await?,
+            Pending::Remove(p) => self.signed(p).await?,
+            Pending::Leave(p) => self.signed(p).await?,
+            Pending::Edit(p, redo) => {
+                let out = self.signed(p).await?;
+                if out.1.is_err() && !redo.merged {
+                    if let Some(b) = self.merge(*redo).await? {
+                        return Ok(Next::Merge(Box::new(b)));
+                    }
+                }
+                out
+            }
+        };
+        Ok(match call {
+            Ok(call) if within => Next::Send(call),
+            Ok(call) => Next::Second(call, second_rows(&reviewed)),
+            Err(e) => Next::NotSent(code(&e)),
+        })
+    }
+
+    async fn signed<R: Record>(
+        &self,
+        p: Prepared<R>,
+    ) -> Result<(bool, pqvault_core::Result<AppCall>, AppQuote), &'static str> {
+        let k = self.pv.confirm(p).await.map_err(c)?;
+        Ok((k.within_review(), k.call, k.reviewed))
+    }
+
+    /// An edit refused on chain: when the item's latest version is newer than the one the edit started from, the
+    /// three-way merge against it (`pqvault-core`'s `resolve`) built for its review; else `None` (another refusal).
+    async fn merge(&self, r: Redo) -> Result<Option<Built>, &'static str> {
+        let open = self.open.lock().await;
+        let u = open.get(&r.vault).ok_or("Argument")?;
+        let latest = self.pv.history(u, r.item).await.map_err(c)?;
+        if latest.last().is_none_or(|l| l.version <= r.version) {
+            return Ok(None);
+        }
+        let (p, m) = self
+            .pv
+            .resolve(u, &r.base, &r.ours, r.item, r.payer.clone())
+            .await
+            .map_err(c)?;
+        let (merged, both) = match &m {
+            Merge::Clean(x) => (x, vec![]),
+            Merge::Conflict(x, f) => (x, f.clone()),
+        };
+        let mut extra = vec![row(
+            "merge",
+            if both.is_empty() {
+                "clean: a newer version was merged with this edit"
+            } else {
+                "conflict: both sides changed the fields below; this edit's values are kept"
+            },
+            Source::Derived,
+        )];
+        for f in both {
+            extra.push(row("merge.both changed", &f, Source::Derived));
+        }
+        extra.extend(item_rows("merged", merged));
+        let ours = merged.clone();
+        let redo = Redo {
+            ours,
+            merged: true,
+            ..r
+        };
+        Ok(Some(built(
+            u,
+            quote_of(&p),
+            extra,
+            Pending::Edit(p, Box::new(redo)),
+        )))
     }
 
     async fn state(&self, vault: B32) -> Result<VaultState, &'static str> {
@@ -542,6 +727,25 @@ fn exposure(weaker: bool, items: u64, versions: u64) -> Vec<ReviewField> {
         row("exposure.items", &items.to_string(), Source::Derived),
         row("exposure.versions", &versions.to_string(), Source::Derived),
     ]
+}
+
+/// A write's review parts: the SDK's quote of its call (its review, its figures), `extra`, the vault's chain and signer.
+fn built(u: &Unlocked, q: AppQuote, extra: Vec<ReviewField>, pending: Pending) -> Built {
+    Built {
+        pending,
+        review: q.review,
+        extra,
+        quote: q.quote,
+        chain: u.state.at.chain.clone(),
+        signer: u.account.clone(),
+    }
+}
+
+fn quote_of<R>(p: &Prepared<R>) -> AppQuote {
+    AppQuote {
+        review: p.quote().review.clone(),
+        quote: p.quote().quote.clone(),
+    }
 }
 
 fn seed_of(k: &KeyRef) -> Result<String, &'static str> {

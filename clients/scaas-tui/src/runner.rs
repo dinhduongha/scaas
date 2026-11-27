@@ -35,7 +35,29 @@ enum Kept {
     /// a trade order (plan T9): signed and placed by `dex place`, never quoted or submitted
     #[cfg(feature = "dex")]
     Order(Arc<scaas_sdk::dex::PreparedOrder>),
+    /// a vault write (plan T14 part A, CLI-SDK-36): its unsigned record, signed by `pqvault confirm`, never `op submit`
+    #[cfg(feature = "pqvault")]
+    Vault(Arc<VaultKept>),
 }
+
+/// A vault write kept for its review: its chain and entry, its quote from the gas rows (`None`: unquoted), what it means
+/// (shown again on a second review), and its unsigned record, taken by the one confirm.
+#[cfg(feature = "pqvault")]
+struct VaultKept {
+    chain: String,
+    entry: String,
+    quote: Option<scaas_sdk::op::SubmitQuote>,
+    extra: Vec<ReviewField>,
+    pending: Mutex<Option<crate::vault::Pending>>,
+}
+
+/// A vault write's review id starts with this (the App's gate reads it: `Review::app`).
+pub const VAULT_ID: &str = "vault-";
+
+/// A vault write's review row: what the confirm does (CLI-SDK-36, CLI-PQV-18).
+#[cfg(feature = "pqvault")]
+pub const SIGN_THEN_SEND: &str = "Ctrl-Y signs this record; it is sent on that confirm only when the fresh quote is within \
+the one below (the same payer, a max cost no higher), else after a second review of the fresh quote";
 
 impl Kept {
     fn chain_entry(&self) -> (String, String) {
@@ -45,6 +67,8 @@ impl Kept {
             Kept::Native(q) => (q.chain.clone(), NATIVE_ENTRY.into()),
             #[cfg(feature = "dex")]
             Kept::Order(o) => (o.chain(), crate::vm::dex::ORDER_ENTRY.into()),
+            #[cfg(feature = "pqvault")]
+            Kept::Vault(k) => (k.chain.clone(), k.entry.clone()),
         }
     }
 }
@@ -278,6 +302,51 @@ fn keep_app(m: &Prepareds, call: scaas_sdk::app_core::AppCall, extra: Vec<Review
     shown
 }
 
+/// A vault write built for its review (pqvault-core's unsigned record) kept under a `vault-` id, and what its review shows:
+/// the SDK's review of the call with the signature empty, what the write means, what the confirm does.
+#[cfg(feature = "pqvault")]
+fn keep_vault(m: &Prepareds, b: crate::vault::Built) -> Shown {
+    let entry = b
+        .review
+        .iter()
+        .find(|f| f.name == "entry")
+        .map_or_else(|| NATIVE_ENTRY.to_string(), |f| f.value.clone());
+    let mut fields = b.review;
+    fields.extend(b.extra.iter().cloned());
+    fields.push(app_row("send", SIGN_THEN_SEND, Source::Derived));
+    let shown = Shown {
+        id: format!(
+            "{VAULT_ID}{}",
+            NATIVE.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        ),
+        chain: b.chain.clone(),
+        entry: entry.clone(),
+        fields,
+        signer: b.signer,
+        expires_at: u64::MAX,
+        opaque: false,
+    };
+    let k = VaultKept {
+        chain: b.chain,
+        entry,
+        quote: b.quote,
+        extra: b.extra,
+        pending: Mutex::new(Some(b.pending)),
+    };
+    m.lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(shown.id.clone(), Kept::Vault(Arc::new(k)));
+    shown
+}
+
+/// Every vault write kept for a review dropped (a vault lock: its unsigned records go with it, pqvault-core review B-5).
+#[cfg(feature = "pqvault")]
+fn drop_vault_writes(m: &Prepareds) {
+    m.lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .retain(|_, k| !matches!(k, Kept::Vault(_)));
+}
+
 fn held(m: &Prepareds, id: &str) -> Result<Kept, &'static str> {
     m.lock()
         .unwrap_or_else(PoisonError::into_inner)
@@ -345,6 +414,7 @@ impl Runner {
                 | Cmd::OpSubmit { .. }
                 | Cmd::OpResend { .. }
         ) || self.dex_write(&c)
+            || self.vault_write(&c)
         {
             let n = self.ops.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
             if let Some(f) = std::env::var_os("SCAAS_TUI_TEST_OPS") {
@@ -390,6 +460,7 @@ impl Runner {
                     #[cfg(feature = "pqvault")]
                     if let Some(x) = &vaults {
                         x.lock_all().await;
+                        drop_vault_writes(&prepared);
                     }
                     v.lock_all().await;
                     Msg::Locked
@@ -648,6 +719,9 @@ impl Runner {
                         Ok(Kept::Op(p)) => op.quote(p, path).await.map_err(&mut code),
                         #[cfg(feature = "dex")]
                         Ok(Kept::Order(_)) => Err("Argument"),
+                        // the quote built with the record, before its signature (the review's; none: unquoted)
+                        #[cfg(feature = "pqvault")]
+                        Ok(Kept::Vault(k)) => k.quote.clone().ok_or("GasUnquoted"),
                         Ok(Kept::Registry(wr)) => {
                             acc.quote_registry_write(wr).await.map_err(&mut code)
                         }
@@ -685,6 +759,9 @@ impl Runner {
                                 Kept::Op(p) => op.submit(p, *quote).await,
                                 #[cfg(feature = "dex")]
                                 Kept::Order(_) => Err(SdkError::Argument),
+                                // signed and sent only by `pqvault confirm`
+                                #[cfg(feature = "pqvault")]
+                                Kept::Vault(_) => Err(SdkError::Argument),
                                 Kept::Registry(wr) => acc.submit_registry_write(wr, *quote).await,
                                 // the quote as shown, with the request it was quoted for
                                 Kept::Native(q) => {
@@ -803,19 +880,70 @@ impl Runner {
                 #[cfg(feature = "pqvault")]
                 Cmd::VaultWrite { seed, req, payer } => Msg::Prepared {
                     r: match &vaults {
-                        Some(v) => v
-                            .write(*req, payer)
-                            .await
-                            .map(|(call, extra)| keep_app(&prepared, call, extra)),
+                        Some(v) => v.write(*req, payer).await.map(|b| keep_vault(&prepared, b)),
                         None => Err("AppLabelRefused"),
                     },
                     seed,
                 },
+                // CLI-SDK-36, CLI-PQV-18: signed now; sent on this confirm only within the reviewed quote, else a second review
+                #[cfg(feature = "pqvault")]
+                Cmd::VaultConfirm { id } => {
+                    let k = match held(&prepared, &id) {
+                        Ok(Kept::Vault(k)) => Ok(k),
+                        Ok(_) => Err("Argument"),
+                        Err(c) => Err(c),
+                    };
+                    prepared
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .remove(&id);
+                    let k = k.and_then(|k| {
+                        let p = k
+                            .pending
+                            .lock()
+                            .unwrap_or_else(PoisonError::into_inner)
+                            .take();
+                        p.map(|p| (k, p)).ok_or("PreparedUnknown")
+                    });
+                    let next = match (&vaults, k) {
+                        (Some(v), Ok((k, p))) => v.confirm(p).await.map(|n| (k, n)),
+                        (None, _) => Err("AppLabelRefused"),
+                        (_, Err(c)) => Err(c),
+                    };
+                    use crate::vault::Next;
+                    match next {
+                        // nothing was signed
+                        Err(c) => Msg::Submitted {
+                            id,
+                            chain: String::new(),
+                            entry: String::new(),
+                            r: Err(c),
+                        },
+                        Ok((k, Next::Send(call))) => Msg::Submitted {
+                            r: w.submit_native_send(call.quote).await.map_err(&mut code),
+                            id,
+                            chain: k.chain.clone(),
+                            entry: k.entry.clone(),
+                        },
+                        // what changed first, then the fresh call's review and what the write means
+                        Ok((k, Next::Second(call, why))) => {
+                            let mut shown = keep_app(&prepared, call, k.extra.clone());
+                            shown.fields.splice(0..0, why);
+                            Msg::VaultAgain { id, r: Ok(shown) }
+                        }
+                        Ok((_, Next::Merge(b))) => Msg::VaultAgain {
+                            id,
+                            r: Ok(keep_vault(&prepared, *b)),
+                        },
+                        Ok((_, Next::NotSent(c))) => Msg::VaultAgain { id, r: Err(c) },
+                    }
+                }
                 #[cfg(feature = "pqvault")]
                 Cmd::VaultsLock => {
                     if let Some(v) = &vaults {
                         v.lock_all().await;
                     }
+                    drop_vault_writes(&prepared);
                     Msg::Locked
                 }
                 #[cfg(feature = "pqchat")]
@@ -868,11 +996,23 @@ impl Runner {
         false
     }
 
+    /// Whether `c` is a vault write's confirm (the test hooks count it with the operations: it signs, and may send).
+    #[cfg(feature = "test-hooks")]
+    fn vault_write(&self, c: &Cmd) -> bool {
+        #[cfg(feature = "pqvault")]
+        if matches!(c, Cmd::VaultConfirm { .. }) {
+            return true;
+        }
+        let _ = c;
+        false
+    }
+
     /// Every seed locked (before any exit, at `SIGTSTP`).
     pub async fn lock_all(&self) {
         #[cfg(feature = "pqvault")]
         if let Some(v) = &self.vaults {
             v.lock_all().await;
+            drop_vault_writes(&self.prepared);
         }
         self.sdk.vault().lock_all().await;
     }

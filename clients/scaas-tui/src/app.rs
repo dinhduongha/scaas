@@ -212,12 +212,18 @@ pub enum Cmd {
         vault: pqvault_core::B32,
         pass: Option<Sec>,
     },
-    /// a vault write prepared (pqvault-core's record, the SDK's call), its review next: `Msg::Prepared`
+    /// a vault write built (pqvault-core's unsigned record, the SDK's quote of its call), its review next: `Msg::Prepared`
     #[cfg(feature = "pqvault")]
     VaultWrite {
         seed: String,
         req: Box<crate::vault::VaultReq>,
         payer: KeyRef,
+    },
+    /// the user's confirm of a vault write's review `id`: signed by `pqvault-core` (`PqVault::confirm`), sent only when the
+    /// fresh quote is within the reviewed one (`Msg::Submitted`), else a second review (`Msg::VaultAgain`, CLI-PQV-18)
+    #[cfg(feature = "pqvault")]
+    VaultConfirm {
+        id: String,
     },
     /// every vault locked (a seed's lock; the exit and `SIGTSTP` lock them in `Runner::lock_all`)
     #[cfg(feature = "pqvault")]
@@ -291,6 +297,8 @@ impl Cmd {
             Cmd::VaultOpen { .. } => "pqvault unlock",
             #[cfg(feature = "pqvault")]
             Cmd::VaultWrite { req, .. } => req.name(),
+            #[cfg(feature = "pqvault")]
+            Cmd::VaultConfirm { .. } => "pqvault confirm",
             #[cfg(feature = "pqvault")]
             Cmd::VaultsLock => "pqvault lock-all",
             #[cfg(feature = "pqchat")]
@@ -449,6 +457,13 @@ pub enum Msg {
         vault: pqvault_core::B32,
         r: R<Vec<crate::vm::vault::Item>>,
     },
+    /// a vault write's confirm `id` signed and not sent: the review it opens next (the fresh call's second review, CLI-PQV-18;
+    /// or a merge's edit, built for its own review), or the code the call was refused with (signed, nothing sent)
+    #[cfg(feature = "pqvault")]
+    VaultAgain {
+        id: String,
+        r: R<Shown>,
+    },
     /// plan T14 part C: a public topics read's answer (public chain data; `Debug` names the variant only)
     #[cfg(feature = "pqchat")]
     TopicRead {
@@ -497,6 +512,8 @@ impl Msg {
             Msg::VaultKinds { .. } => None,
             #[cfg(feature = "pqvault")]
             Msg::VaultItems { r, .. } => e(r),
+            #[cfg(feature = "pqvault")]
+            Msg::VaultAgain { r, .. } => e(r),
             #[cfg(feature = "pqchat")]
             Msg::TopicRead { r, .. } => e(r),
             Msg::Locked | Msg::WordInList(..) | Msg::Seen { .. } => None,
@@ -545,6 +562,8 @@ impl Msg {
             Msg::VaultKinds { .. } => "VaultKinds",
             #[cfg(feature = "pqvault")]
             Msg::VaultItems { .. } => "VaultItems",
+            #[cfg(feature = "pqvault")]
+            Msg::VaultAgain { .. } => "VaultAgain",
             #[cfg(feature = "pqchat")]
             Msg::TopicRead { .. } => "TopicRead",
         }
@@ -1632,6 +1651,10 @@ impl App {
         {
             r.order = r.prepared.entry == crate::vm::dex::ORDER_ENTRY;
         }
+        #[cfg(feature = "pqvault")]
+        {
+            r.app = r.prepared.id.starts_with(crate::runner::VAULT_ID);
+        }
         // a trade order has no quote (plan T9): nothing asked
         #[allow(unused_mut)]
         let mut c: Vec<Cmd> = (!r.order).then(|| quote(&mut r)).into_iter().collect();
@@ -1717,6 +1740,14 @@ impl App {
             let id = r.prepared.id.clone();
             self.writes += 1;
             return vec![Cmd::DexPlace { id }];
+        }
+        // a vault write (CLI-SDK-36): signed now, sent only within this review's quote (the Runner decides by the crate)
+        #[cfg(feature = "pqvault")]
+        if r.app {
+            r.busy = true;
+            let id = r.prepared.id.clone();
+            self.writes += 1;
+            return vec![Cmd::VaultConfirm { id }];
         }
         let Some(q) = r.quote.clone() else {
             return vec![];
@@ -2325,6 +2356,11 @@ impl App {
                         return read.into_iter().collect();
                     }
                     Err("PreparedStale") => return self.back_to_form(Some(STALE)),
+                    // a vault write with no gas row (CLI-PQV-18): reviewed unquoted, so its send always takes a second review
+                    Err("GasUnquoted") if rv.app => {
+                        rv.unquoted = true;
+                        rv.redrawn();
+                    }
                     Err(code) => rv.note = Some(Said::Quote(code)),
                 }
                 vec![]
