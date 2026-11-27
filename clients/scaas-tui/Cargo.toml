@@ -107,3 +107,8 @@ required-features = ["test-hooks"]
 [[test]]
 name = "e2e"
 required-features = ["dev-profiles", "test-hooks"]
+
+# the vault's e2e on anvil (ignored by default; gate tui-e2e-vault): PqVault deployed by the contracts' own script
+[[test]]
+name = "e2e_vault"
+required-features = ["pqvault", "dev-profiles", "test-hooks"]

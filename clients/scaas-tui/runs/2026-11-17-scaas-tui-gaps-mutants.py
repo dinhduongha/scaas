@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """scaas-tui's gaps round (after plan T14 parts A and C): one mutant per new check (the SDK plan's runner form:
 clients/scaas-sdk/runs/mutants_lib.py). The page key that never moved a view down (the scroll's empty `keep`); a topic body
-drawn raw (the topics' PTY test's escape and OSC scan); a vault row without its UAs' kinds. Modes `run` and `check`."""
+drawn raw (the topics' PTY test's escape and OSC scan); a vault row without its UAs' kinds; no overwrite when a revealed
+field is hidden (the vault e2e on anvil: needs anvil, forge, cast). Modes `run` and `check`."""
 import sys
 from pathlib import Path
 
@@ -27,6 +28,12 @@ MUTANTS = [
       ("clients/scaas-tui/src/ui/vault.rs", "            doc.push(kind_line(kinds, a));\n", ""),
       ("clients/scaas-tui/src/ui/vault.rs", "            doc.push(kind_line(kinds, m));\n", "")],
      T + "--features pqvault --test vault member_kinds_drawn"),
+    ("no overwrite when a revealed field is hidden (the vault e2e's byte scan)",
+     [("clients/scaas-tui/src/app/vault.rs",
+       "        if self.vault_mut().is_some_and(|v| v.hide()) {\n            vec![Cmd::Overwrite]\n",
+       "        if self.vault_mut().is_some_and(|v| v.hide()) {\n            vec![]\n")],
+     T + "--features pqvault,dev-profiles,test-hooks --test e2e_vault -- --ignored --nocapture tui_vault_on_anvil",
+     "e2e_vault.rs:494"),
 ]
 
 if __name__ == "__main__":

@@ -31,6 +31,7 @@ STEPS=(
     "tui-vault|clients/scaas-tui|$cap cargo test $C --features pqvault && $cap cargo test $C --features pqvault,test-hooks --test pty secret_scan_vault"
     "tui-chat|clients/scaas-tui|$cap cargo test $C --features pqchat && $cap cargo test $C --features pqchat,test-hooks --test pty topics_pty"
     "tui-e2e|clients/scaas-tui|$cap cargo test $C --features dev-profiles,test-hooks --test e2e -- --ignored --nocapture"
+    "tui-e2e-vault|clients/scaas-tui|$cap cargo test $C --features pqvault,dev-profiles,test-hooks --test e2e_vault -- --ignored --nocapture"
     "sdk-test|clients/scaas-sdk|$cap cargo test $C --features $F"
     "docs|.|python3 scripts/docs_check.py check && python3 scripts/test_docs_check.py"
     "mutants-check|.|$MCHECK"
