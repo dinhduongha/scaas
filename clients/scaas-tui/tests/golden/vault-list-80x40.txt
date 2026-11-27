@@ -10,13 +10,17 @@ scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
 │    chain     anvil                                                           │
 │    creator   0x111111111111111111111111111111111111111111111111111111111111  │
 │              1111                                                            │
+│              kind 0x0132                                                     │
 │    admin     0x111111111111111111111111111111111111111111111111111111111111  │
 │              1111                                                            │
+│              kind 0x0132                                                     │
 │    member    0x111111111111111111111111111111111111111111111111111111111111  │
 │              1111                                                            │
+│              kind 0x0132                                                     │
 │              key id 0                                                        │
 │    member    0x222222222222222222222222222222222222222222222222222222222222  │
 │              2222                                                            │
+│              kind not read: UaUnregistered                                   │
 │              key id 3                                                        │
 │    offers    accept, decline                                                 │
 │                                                                              │
@@ -24,16 +28,12 @@ scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
 │    chain     anvil                                                           │
 │    creator   0xfd1b5d6500097f0756ce10d4f4fe6dec39f8f1f0fe76f2b69c828f5f9655  │
 │              c099                                                            │
+│              kind 0x0132                                                     │
 │    admin     0xfd1b5d6500097f0756ce10d4f4fe6dec39f8f1f0fe76f2b69c828f5f9655  │
 │              c099                                                            │
+│              kind 0x0132                                                     │
 │    member    0xfd1b5d6500097f0756ce10d4f4fe6dec39f8f1f0fe76f2b69c828f5f9655  │
 │              c099                                                            │
-│              key id 1                                                        │
-│    offers    unlock                                                          │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
 └──────────────────────────────────────────────────────────────────────────────┘
 [keys]  ↑ up  ↓ down  PgUp page up  PgDn page down  o operations  Esc back
 ^P palette  Tab/→ next screen  S-Tab/← previous screen  ? help  L lock all

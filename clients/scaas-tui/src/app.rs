@@ -199,6 +199,13 @@ pub enum Cmd {
         account: KeyRef,
         at: crate::vm::vault::At,
     },
+    /// the registry's kind of each UA the listed vaults name (creator, admins, members: public chain data), read on the chain
+    /// profile's registry line (`account ua-line`)
+    #[cfg(feature = "pqvault")]
+    VaultKinds {
+        chain: String,
+        uas: Vec<String>,
+    },
     /// a listed vault unlocked with the passphrase typed (`None`: it has none), its items opened
     #[cfg(feature = "pqvault")]
     VaultOpen {
@@ -278,6 +285,8 @@ impl Cmd {
             Cmd::VaultInstance { .. } => "pqvault instance",
             #[cfg(feature = "pqvault")]
             Cmd::VaultList { .. } => "pqvault list",
+            #[cfg(feature = "pqvault")]
+            Cmd::VaultKinds { .. } => "account ua-line",
             #[cfg(feature = "pqvault")]
             Cmd::VaultOpen { .. } => "pqvault unlock",
             #[cfg(feature = "pqvault")]
@@ -428,6 +437,12 @@ pub enum Msg {
         account: KeyRef,
         r: R<Vec<crate::vm::vault::Row>>,
     },
+    /// each UA's registry kind, or the code its read failed with (public chain data)
+    #[cfg(feature = "pqvault")]
+    VaultKinds {
+        chain: String,
+        r: Vec<(String, R<u16>)>,
+    },
     /// a vault unlocked: its items (decrypted: `Debug` names none)
     #[cfg(feature = "pqvault")]
     VaultItems {
@@ -479,6 +494,8 @@ impl Msg {
             #[cfg(feature = "pqvault")]
             Msg::VaultRows { r, .. } => e(r),
             #[cfg(feature = "pqvault")]
+            Msg::VaultKinds { .. } => None,
+            #[cfg(feature = "pqvault")]
             Msg::VaultItems { r, .. } => e(r),
             #[cfg(feature = "pqchat")]
             Msg::TopicRead { r, .. } => e(r),
@@ -524,6 +541,8 @@ impl Msg {
             Msg::VaultAt { .. } => "VaultAt",
             #[cfg(feature = "pqvault")]
             Msg::VaultRows { .. } => "VaultRows",
+            #[cfg(feature = "pqvault")]
+            Msg::VaultKinds { .. } => "VaultKinds",
             #[cfg(feature = "pqvault")]
             Msg::VaultItems { .. } => "VaultItems",
             #[cfg(feature = "pqchat")]

@@ -1816,6 +1816,16 @@ async fn vault_goldens_() {
     let mut d = D::new(w).await;
     d.open_view(vec![Row::of(&synthetic(true)), Row::of(&st)])
         .await;
+    // the UAs' kinds as the registry line gives them (one read refused, by its code)
+    let main = hex(&st.create.creator.0);
+    d.app.msg(Msg::VaultKinds {
+        chain: CHAIN.into(),
+        r: vec![
+            (hex(&[0x11; 32]), Ok(0x0132)),
+            (hex(&[0x22; 32]), Err("UaUnregistered")),
+            (main, Ok(0x0132)),
+        ],
+    });
     let mut frames = vec![("vault-list-80x40", golden::frame(&d.buffer(80, 40)))];
     d.key(KeyCode::Down).await;
     d.unlock(PASS).await;
@@ -1886,4 +1896,61 @@ fn vault_locks_with_seed() {
 #[test]
 fn vault_goldens() {
     run(vault_goldens_())
+}
+
+/// Each UA a vault row names (the creator, the admins, the members) drawn with its registry kind: one `account ua-line` read
+/// of the distinct UAs on the view's chain, through the Runner (here a chain the SDK has no profile for: the read's code
+/// drawn); the kind, or the code of its read, under each UA; "reading" before an answer; an answer for another chain kept
+/// nowhere.
+async fn member_kinds_drawn_() {
+    let _h = HEAVY.lock().await;
+    let w = world().await;
+    let mut d = D::new(w).await;
+    d.open_view(vec![Row::of(&synthetic(true))]).await;
+    let (a, b) = (hex(&[0x11; 32]), hex(&[0x22; 32]));
+    let asked: Vec<(String, Vec<String>)> = d
+        .sent
+        .iter()
+        .filter_map(|c| match c {
+            Cmd::VaultKinds { chain, uas } => Some((chain.clone(), uas.clone())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        asked,
+        [(CHAIN.to_string(), vec![a.clone(), b.clone()])],
+        "one read, each UA once"
+    );
+    let flat = |s: &str| s.replace(['\n', ' ', '│'], "");
+    assert!(
+        flat(&d.frame(80, 60)).contains(&format!("creator{a}kindnotread:")),
+        "the Runner's answer drawn"
+    );
+    let kinds = |chain: &str, r: Vec<(String, Result<u16, &'static str>)>| Msg::VaultKinds {
+        chain: chain.into(),
+        r,
+    };
+    d.app.msg(kinds(
+        CHAIN,
+        vec![(a.clone(), Ok(0x0132)), (b.clone(), Err("UaUnregistered"))],
+    ));
+    d.app.msg(kinds("other", vec![(a.clone(), Ok(0x0101))]));
+    let s = flat(&d.frame(80, 60));
+    for want in [
+        format!("creator{a}kind0x0132"),
+        format!("admin{a}kind0x0132"),
+        format!("member{a}kind0x0132keyid0"),
+        format!("member{b}kindnotread:UaUnregisteredkeyid3"),
+    ] {
+        assert!(s.contains(&want), "{want}: {s}");
+    }
+    assert!(!s.contains("kind0x0101"), "another chain's answer");
+    // before an answer: reading
+    let s = flat(&list_of(&[Row::of(&synthetic(false))], None));
+    assert!(s.contains(&format!("creator{a}kind:reading")), "{s}");
+}
+
+#[test]
+fn member_kinds_drawn() {
+    run(member_kinds_drawn_())
 }

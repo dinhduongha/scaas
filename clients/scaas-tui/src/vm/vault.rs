@@ -106,6 +106,15 @@ impl Row {
         }
     }
 
+    /// Every UA the row names (creator, admins, members) as its `0x` hex text, the key of [`Vault::kinds`].
+    pub fn people(&self) -> Vec<String> {
+        std::iter::once(&self.creator)
+            .chain(&self.admins)
+            .chain(self.members.iter().map(|(m, _)| m))
+            .map(|u| u.text(false).to_string())
+            .collect()
+    }
+
     /// The members as distinct UAs (a UA may hold several keys, CTR-CHAT-24).
     fn member_count(&self) -> usize {
         let mut u: Vec<&str> = self.members.iter().map(|(m, _)| m.text(false)).collect();
@@ -420,6 +429,8 @@ pub struct Vault {
     /// the first line the last frame drew, and whether the view follows the selection (a page key moves the view alone)
     pub top: usize,
     pub follow: bool,
+    /// the registry's kind of each UA the rows name (`account ua-line`), by its `0x` hex text; absent: not read yet
+    pub kinds: std::collections::BTreeMap<String, Result<u16, &'static str>>,
 }
 
 impl Vault {
@@ -437,6 +448,7 @@ impl Vault {
             unlocked: std::collections::BTreeSet::new(),
             top: 0,
             follow: true,
+            kinds: std::collections::BTreeMap::new(),
         }
     }
 

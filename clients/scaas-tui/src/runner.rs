@@ -784,6 +784,15 @@ impl Runner {
                     account,
                 },
                 #[cfg(feature = "pqvault")]
+                Cmd::VaultKinds { chain, uas } => {
+                    let mut r = Vec::with_capacity(uas.len());
+                    for ua in uas {
+                        let k = acc.ua_line(chain.clone(), ua.clone()).await;
+                        r.push((ua, k.map(|l| l.kind).map_err(|e| e.code())));
+                    }
+                    Msg::VaultKinds { chain, r }
+                }
+                #[cfg(feature = "pqvault")]
                 Cmd::VaultOpen { vault, pass } => Msg::VaultItems {
                     r: match &vaults {
                         Some(v) => v.unlock(vault, pass).await,

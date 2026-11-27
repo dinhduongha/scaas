@@ -105,18 +105,33 @@ pub fn draw(f: &mut Frame, area: Rect, v: &Vault, look: Look) -> (Range<usize>, 
         }
         (None, _) => {
             let mut d = lead("Vaults");
-            let keep = list_lines(&mut d, v.rows(), Some(v.sel), look, w);
+            let keep = list_lines(&mut d, v.rows(), Some(v.sel), &v.kinds, look, w);
             (d, keep)
         }
     };
     show(f, area, doc, v.top, follow(keep))
 }
 
-/// The rows' lines; the selected row's lines returned.
+type Kinds = std::collections::BTreeMap<String, Result<u16, &'static str>>;
+
+/// A UA's kind under its line: read, refused by its code, or not read yet.
+fn kind_line(kinds: &Kinds, ua: &crate::ui::text::Inert) -> Line<'static> {
+    Line::from(match kinds.get(ua.text(false)) {
+        Some(Ok(k)) => format!("              kind 0x{k:04x}"),
+        Some(Err(c)) => format!(
+            "              kind not read: {}",
+            crate::ui::text::node_code(c).text(false)
+        ),
+        None => "              kind: reading".to_string(),
+    })
+}
+
+/// The rows' lines (each UA with its kind); the selected row's lines returned.
 fn list_lines(
     doc: &mut Vec<Line<'static>>,
     rows: &[Row],
     sel: Option<usize>,
+    kinds: &Kinds,
     look: Look,
     w: usize,
 ) -> Range<usize> {
@@ -140,11 +155,14 @@ fn list_lines(
         };
         ind("    chain     ", r.chain.text(look.ascii), doc);
         ind("    creator   ", r.creator.text(look.ascii), doc);
+        doc.push(kind_line(kinds, &r.creator));
         for a in &r.admins {
             ind("    admin     ", a.text(look.ascii), doc);
+            doc.push(kind_line(kinds, a));
         }
         for (m, key) in &r.members {
             ind("    member    ", m.text(look.ascii), doc);
+            doc.push(kind_line(kinds, m));
             doc.push(Line::from(format!("              key id {key}")));
         }
         let o: Vec<&str> = offers(r).iter().map(|o| offer_word(*o)).collect();
@@ -168,7 +186,7 @@ pub fn list(
 ) -> Range<usize> {
     let w = usize::from(area.width).saturating_sub(2);
     let mut doc = head(look, "Vaults", at, w);
-    let keep = list_lines(&mut doc, rows, sel, look, w);
+    let keep = list_lines(&mut doc, rows, sel, &Kinds::new(), look, w);
     show(f, area, doc, 0, keep).0
 }
 

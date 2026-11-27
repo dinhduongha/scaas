@@ -275,8 +275,27 @@ impl App {
                 })
             }
             Msg::VaultRows { account, r } => {
-                if let Some(v) = self.vault_mut().filter(|v| v.key == account) {
-                    v.set_rows(r);
+                let Some(v) = self.vault_mut().filter(|v| v.key == account) else {
+                    return Ok(vec![]);
+                };
+                v.set_rows(r);
+                // each UA the rows name, its kind read once per view
+                let mut uas: Vec<String> = v.rows().iter().flat_map(|r| r.people()).collect();
+                uas.retain(|u| !v.kinds.contains_key(u));
+                uas.sort();
+                uas.dedup();
+                Ok(if uas.is_empty() {
+                    vec![]
+                } else {
+                    vec![Cmd::VaultKinds {
+                        chain: v.chain.clone(),
+                        uas,
+                    }]
+                })
+            }
+            Msg::VaultKinds { chain, r } => {
+                if let Some(v) = self.vault_mut().filter(|v| v.chain == chain) {
+                    v.kinds.extend(r);
                 }
                 Ok(vec![])
             }
