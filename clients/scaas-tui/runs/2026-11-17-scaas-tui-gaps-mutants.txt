@@ -2,5 +2,5 @@
 an empty keep pins the view to the top (a page key down moves nothing) | killed | 17d9ed8fe | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat --test topics page_down_moves_the_view | panicked at tests/topics.rs:1822:5:
 a topic body drawn raw | killed | 17d9ed8fe | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,test-hooks --test pty topics_pty | panicked at tests/pty.rs:954:5:
 no kind under a vault row's UA | killed | 17d9ed8fe | ../../scripts/capped cargo test --locked --offline -j2 --features pqvault --test vault member_kinds_drawn | panicked at tests/vault.rs:1925:5:
-no overwrite when a revealed field is hidden (the vault e2e's byte scan) | killed | 6c49907f1 | ../../scripts/capped cargo test --locked --offline -j2 --features pqvault,dev-profiles,test-hooks --test e2e_vault -- --ignored --nocapture tui_vault_on_anvil | panicked at tests/e2e_vault.rs:494:5:
+no overwrite when a revealed field is hidden (the vault e2e's byte scan) | killed | 0b79c9189 | ../../scripts/capped cargo test --locked --offline -j2 --features pqvault,dev-profiles,test-hooks --test e2e_vault -- --ignored --nocapture tui_vault_on_anvil | panicked at tests/e2e_vault.rs:516:5:
 4 mutants, 4 killed, 0 survived, 0 not loaded, 0 other failure

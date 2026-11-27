@@ -1,13 +1,13 @@
 sdk-test | f900e38f7 | 0 | 485 passed, 0 failed, 18 ignored (42 binaries)
-tui-deny | c397c7372 | 0 | -
-tui-test | e6c25f118 | 0 | 332 passed, 0 failed, 0 ignored (42 binaries)
-tui-vault | e6c25f118 | 0 | 185 passed, 0 failed, 0 ignored (22 binaries)
-tui-chat | e6c25f118 | 0 | 180 passed, 0 failed, 0 ignored (22 binaries)
-tui-clippy | e6c25f118 | 0 | -
-tui-pty | e6c25f118 | 0 | 12 passed, 0 failed, 0 ignored (1 binaries)
-tui-e2e | e6c25f118 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries); not run: step 4 (confidential shield and transfer): no Zether or PQZ token in the pay fixture; the SDK's Zether fixture quotes by an app gas figure the TUI does not offer
-tui-e2e-vault | e6c25f118 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
-docs | e6c25f118 | 0 | -
-mutants-check | e6c25f118 | 0 | -
-tui-min | e6c25f118 | 0 | 137 passed, 0 failed, 0 ignored (21 binaries)
-tui-features | e6c25f118 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
+tui-vault | 0b79c9189 | 0 | 187 passed, 0 failed, 0 ignored (22 binaries)
+tui-chat | 0b79c9189 | 0 | 181 passed, 0 failed, 0 ignored (22 binaries)
+tui-test | 0b79c9189 | 0 | 332 passed, 0 failed, 0 ignored (42 binaries)
+tui-min | 0b79c9189 | 0 | 137 passed, 0 failed, 0 ignored (21 binaries)
+tui-clippy | 0b79c9189 | 0 | -
+tui-features | 0b79c9189 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
+tui-pty | 0b79c9189 | 0 | 12 passed, 0 failed, 0 ignored (1 binaries)
+tui-deny | 0b79c9189 | 0 | -
+docs | 0b79c9189 | 0 | -
+mutants-check | 0b79c9189 | 0 | -
+tui-e2e-vault | 0b79c9189 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
+tui-e2e | 0b79c9189 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries); not run: step 4 (confidential shield and transfer): no Zether or PQZ token in the pay fixture; the SDK's Zether fixture quotes by an app gas figure the TUI does not offer
