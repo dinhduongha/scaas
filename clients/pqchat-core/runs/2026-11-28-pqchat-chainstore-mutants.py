@@ -95,7 +95,7 @@ MUTANTS = [
         [
             (
                 CS,
-                "        if !self.info_of(ep)?.stores.contains(e) || !self.prefs(&sid)?.confirmed.contains(e) {",
+                "        if !self.info_of(ep)?.stores.contains(e) || !self.prefs(&sid).await?.confirmed.contains(e) {",
                 "        if !self.info_of(ep)?.stores.contains(e) {",
             )
         ],
