@@ -571,7 +571,8 @@ impl Op {
     /// gateway's operation self-relayed: its gas recomputed from the row's stored signed calldata as `submit` does (owner
     /// 2026-11-19, Q5, G3's rule): never below `quote`'s, above `Limits::max_gas` `SignedGasAboveCap`, above the chain's
     /// per-transaction cap `GasAboveTxCap`, a cost above the caps `FeeAboveCap`, nothing written or sent; a row without the
-    /// signer's kind and unsigned length (written before Q5): `Argument`.
+    /// signer's kind and unsigned length (written before Q5), or neither `signed` nor `sent` (an `imported` one before
+    /// [`Op::follow_imported`]): `Argument`.
     pub async fn resend(&self, op: String, quote: SubmitQuote) -> Result<(), SdkError> {
         let sdk = self.sdk.clone();
         self.sdk

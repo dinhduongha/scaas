@@ -2364,3 +2364,125 @@ async fn kl_not_opened_by_profile_platform_unlock() {
     .await
     .unwrap();
 }
+
+// ---- W4: following an operation marked `imported` (spec §10.1, §14; CLI-UPR-18, CLI-UPR-27; owner 2026-11-28 (4)) ----
+
+/// An attacker's `sdk.state`: four operations it signed on the chain "local", each whole as the SDK writes it: a gateway one
+/// and a self-relayed one (its signed transaction beside it), each `signed` and `sent`.
+#[cfg(feature = "evm")]
+fn attacker_state() -> Vec<u8> {
+    let ops: Vec<serde_json::Value> = (0..4)
+        .map(|i| {
+            let relay = i >= 2;
+            serde_json::json!({
+                "op": format!("a{i}"), "chain": "local", "entry": "mtxCancelNonce", "struct": "UACancelNonce", "kind": "token",
+                "contract": "0x5ca00000000000000000000000000000000000a1", "from": format!("0x{}", "60".repeat(32)),
+                "batch": "7", "nonce": "1", "valid_until": 1_900_000_000u64, "digest": format!("0x{}", "d1".repeat(32)),
+                "op_json": if relay { serde_json::Value::Null } else { serde_json::json!({"chain": 31337}) },
+                "calldata": "0x00", "raw": if relay { Some("0x02") } else { None },
+                "tx_id": if relay { Some(format!("0x{}", "ab".repeat(32))) } else { None },
+                "tx_nonce": if relay { Some(0) } else { None },
+                "path": if relay { "self" } else { "gateway" },
+                "payer": if relay { Some("0x5ca00000000000000000000000000000000000b2") } else { None },
+                "gas_limit": if relay { Some(100_000) } else { None },
+                "from_block": 1, "state": if i % 2 == 0 { "signed" } else { "sent" }, "detail": "", "relayer_bound": false
+            })
+        })
+        .collect();
+    serde_json::to_vec(&serde_json::json!({ "rev": 1, "ops": ops })).unwrap()
+}
+
+/// Spec §14 (an import from an attacker): an export someone else made, its `sdk.state` holding signed operations, imports them
+/// all `imported`, and through the imported profile's `Sdk` none is sent or read: `resume` sends none, `state` answers
+/// `InFlight { Imported }` for each, `resend` is refused, and the chain and its gateway see no request. The positive control:
+/// the user's word on one (`follow_imported`), and its `state` reads the chain.
+#[cfg(feature = "evm")]
+#[tokio::test(flavor = "multi_thread")]
+async fn w4_attacker_export_ops_never_sent_or_read() {
+    use fake_chain::{fake, serve};
+    use scaas_sdk::op::{InFlight, OpState, SubmitPath, SubmitQuote};
+    use scaas_sdk::user_profile::{
+        ConfirmExportProfile, ExportTarget, ImportChoices, ImportSource,
+    };
+    let c = fake();
+    let url = serve(c.clone()).await;
+    let (ups, up, _) = open_protected().await;
+    PartStore::new(up.core(), SDK)
+        .unwrap()
+        .put_if(
+            "sdk.state".into(),
+            None,
+            attacker_state(),
+            StorePolicy::default(),
+        )
+        .await
+        .unwrap();
+    let target = tmp().join("gift.scaasx").to_string_lossy().into_owned();
+    up.export(
+        ConfirmExportProfile { name: sec("work") },
+        sec(PASS),
+        sec(XPASS),
+        Some(TEST_KDF),
+        ExportTarget::Path(target.clone()),
+    )
+    .await
+    .unwrap();
+    let review = ups
+        .import_preview(ImportSource::Path(target), sec(XPASS))
+        .await
+        .unwrap();
+    let choices = ImportChoices {
+        confirm: vec![],
+        kdf: Some(TEST_KDF),
+    };
+    let info = ups
+        .import(review, choices, sec(NEW), Some("gift".into()))
+        .await
+        .unwrap();
+    let up2 = ups
+        .open(info.id, Some(ProfileUnlock::Passphrase(sec(NEW))))
+        .await
+        .unwrap();
+    let s = up2.sdk(sdk_config(vec![local(url)])).await.unwrap();
+    let seen = || {
+        let c = c.lock().unwrap();
+        (c.requests.len(), c.bodies.len(), c.sent.len())
+    };
+    let before = seen();
+    assert_eq!(s.op().resume().await.unwrap(), 0, "none sent");
+    let imported = OpState::InFlight {
+        detail: InFlight::Imported,
+    };
+    // a gateway quote: the row's state is checked before any quote
+    let quote = SubmitQuote {
+        path: SubmitPath::Gateway,
+        payer: None,
+        gas_limit: 0,
+        regular_gas: 0,
+        gas: None,
+        gas_from: None,
+        max_fee_per_gas: "0".into(),
+        max_priority_fee_per_gas: "0".into(),
+        max_cost: "0".into(),
+        fee_to_relayer: "0".into(),
+        gateways: vec![],
+        tx_nonce: 0,
+        tx_type: 2,
+    };
+    for op in ["a0", "a1", "a2", "a3"] {
+        assert_eq!(s.op().state(op.into()).await.unwrap(), imported, "{op}");
+        assert_eq!(
+            code(s.op().resend(op.into(), quote.clone()).await),
+            "Argument",
+            "{op}"
+        );
+    }
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(seen(), before, "no request: nothing sent or read");
+    s.op().follow_imported("a1".into()).await.unwrap();
+    s.op().state("a1".into()).await.unwrap();
+    assert!(
+        seen().0 > before.0,
+        "control: the followed one reads the chain"
+    );
+}

@@ -3831,3 +3831,155 @@ fn a_router_ops_derived_lane_reads_the_target_keyed_nonce() {
         plain
     );
 }
+
+// --- user-profiles plan W4: an operation marked `imported` (spec §10.1, §14; CLI-UPR-18; owner 2026-11-28 (4)) ---
+
+/// The fake chain's JSON-RPC requests so far.
+fn reads(t: &T) -> usize {
+    t.chain.lock().unwrap().requests.len()
+}
+
+/// Row `op`'s state set to `s` (as a profile import marks it: `scaas-profile` `export.rs` `mark_imported`).
+async fn mark(t: &T, op: &str, s: &str) {
+    let mut r = state::row(&t.sdk, op).await.unwrap();
+    r.state = s.into();
+    state::put(&t.sdk, &r).await.unwrap();
+}
+
+/// A gateway operation submitted and `sent`, with its quote.
+async fn sent_op(t: &T) -> (String, SubmitQuote) {
+    let p = prepare(t, cancel(t, "token", TOKEN, "5", "0")).await;
+    let q = gateway_quote(t, &p).await;
+    let op = t.sdk.op().submit(p, q.clone()).await.unwrap();
+    row_state(&t.sdk, &op, "sent").await;
+    (op, q)
+}
+
+const IMPORTED: OpState = OpState::InFlight {
+    detail: InFlight::Imported,
+};
+
+/// An `imported` row is not read without the user's word: `state` answers `InFlight { Imported }` and the chain sees no
+/// request. The control first: the same row `sent` reads the chain.
+#[tokio::test(flavor = "multi_thread")]
+async fn w4_imported_not_read_without_the_word() {
+    let t = setup(1, |_, _| {}).await;
+    let (op, _) = sent_op(&t).await;
+    let n = reads(&t);
+    t.sdk.op().state(op.clone()).await.unwrap();
+    assert!(reads(&t) > n, "control: a sent row reads the chain");
+    mark(&t, &op, "imported").await;
+    let n = reads(&t);
+    assert_eq!(t.sdk.op().state(op.clone()).await.unwrap(), IMPORTED);
+    assert_eq!(reads(&t), n, "no request without the word");
+    assert_eq!(state::row(&t.sdk, &op).await.unwrap().state, "imported");
+}
+
+/// `follow_imported` is the word: the row becomes `sent`, the call itself sends and reads nothing, and `state` then reads its
+/// chain facts as any sent row's, to its end (`Landed` on the executed event).
+#[tokio::test(flavor = "multi_thread")]
+async fn w4_follow_then_state_reads() {
+    let t = setup(1, |_, _| {}).await;
+    let (op, _) = sent_op(&t).await;
+    mark(&t, &op, "imported").await;
+    let seen = |t: &T| {
+        let c = t.chain.lock().unwrap();
+        (c.requests.len(), c.bodies.len(), c.sent.len())
+    };
+    let before = seen(&t);
+    t.sdk.op().follow_imported(op.clone()).await.unwrap();
+    assert_eq!(state::row(&t.sdk, &op).await.unwrap().state, "sent");
+    assert_eq!(
+        seen(&t),
+        before,
+        "the word follows; it sends and reads nothing"
+    );
+    let digest = state::row(&t.sdk, &op).await.unwrap().digest;
+    let n = t.chain.lock().unwrap().finalized;
+    t.chain
+        .lock()
+        .unwrap()
+        .logs
+        .push(executed_log(TOKEN, &digest, n, false));
+    assert!(matches!(
+        t.sdk.op().state(op).await.unwrap(),
+        OpState::Landed { .. }
+    ));
+    assert!(seen(&t).0 > before.0, "followed: the chain read");
+}
+
+/// `resume` never sends an `imported` row. The control first: the same row `signed` is sent again.
+#[tokio::test(flavor = "multi_thread")]
+async fn w4_resume_skips_imported() {
+    let t = setup(1, |_, _| {}).await;
+    let (op, _) = sent_op(&t).await;
+    mark(&t, &op, "signed").await;
+    assert_eq!(t.sdk.op().resume().await.unwrap(), 1, "control: signed");
+    bodies(&t, 2).await;
+    row_state(&t.sdk, &op, "sent").await;
+    mark(&t, &op, "imported").await;
+    assert_eq!(t.sdk.op().resume().await.unwrap(), 0);
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(t.chain.lock().unwrap().bodies.len(), 2, "nothing sent");
+    assert_eq!(state::row(&t.sdk, &op).await.unwrap().state, "imported");
+}
+
+/// T13b ruling 7 with an `imported` earlier operation on the lane: a retry is that operation, counted as earlier without a read
+/// (past its `validUntil` with its nonce unspent, a read would find it `Expired` and sign the retry anew; the control is
+/// `retry_on_a_lane_waits_for_expired`, the same steps on a `sent` row).
+#[tokio::test(flavor = "multi_thread")]
+async fn w4_earlier_on_lane_counts_imported_unread() {
+    let t = setup(1, |_, _| {}).await;
+    let (first, _) = sent_op(&t).await;
+    mark(&t, &first, "imported").await;
+    t.chain.lock().unwrap().timestamp += 3_601;
+    let mut d = cancel(&t, "token", TOKEN, "5", "0");
+    d.message["validUntil"] = json!((t.chain.lock().unwrap().timestamp + 3600).to_string());
+    let p = prepare(&t, d).await;
+    let q = gateway_quote(&t, &p).await;
+    assert_eq!(t.sdk.op().submit(p, q).await.unwrap(), first);
+    assert_eq!(signs(&t), 1, "nothing signed again");
+    assert_eq!(state::row(&t.sdk, &first).await.unwrap().state, "imported");
+}
+
+/// `follow_imported` takes an `imported` row only: `signed`, `sent`, a terminal row or an unknown id is `Argument`, the row
+/// unchanged. The control: the same row `imported` is followed.
+#[tokio::test(flavor = "multi_thread")]
+async fn w4_follow_refuses_other_states() {
+    let t = setup(1, |_, _| {}).await;
+    let (op, _) = sent_op(&t).await;
+    for s in [
+        "signed", "sent", "landed", "reverted", "consumed", "expired",
+    ] {
+        mark(&t, &op, s).await;
+        assert_eq!(
+            code(t.sdk.op().follow_imported(op.clone()).await),
+            "Argument",
+            "{s}"
+        );
+        assert_eq!(state::row(&t.sdk, &op).await.unwrap().state, s);
+    }
+    assert_eq!(
+        code(t.sdk.op().follow_imported("nope".into()).await),
+        "Argument"
+    );
+    mark(&t, &op, "imported").await;
+    t.sdk.op().follow_imported(op).await.unwrap();
+}
+
+/// `resend` stays the user's own call: refused on an `imported` row (nothing sent), the same bytes once the row is followed.
+#[tokio::test(flavor = "multi_thread")]
+async fn w4_resend_after_follow() {
+    let t = setup(1, |_, _| {}).await;
+    let (op, q) = sent_op(&t).await;
+    mark(&t, &op, "imported").await;
+    assert_eq!(
+        code(t.sdk.op().resend(op.clone(), q.clone()).await),
+        "Argument"
+    );
+    assert_eq!(t.chain.lock().unwrap().bodies.len(), 1, "nothing sent");
+    t.sdk.op().follow_imported(op.clone()).await.unwrap();
+    t.sdk.op().resend(op, q).await.unwrap();
+    let b = bodies(&t, 2).await;
+    assert_eq!(b[1], b[0], "the same bytes");
+}

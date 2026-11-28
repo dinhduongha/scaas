@@ -1278,7 +1278,12 @@ impl Wallet {
         self.sdk
             .spawn(async move {
                 let r = state::row(&sdk, &op).await?;
-                if r.terminal() || r.name != "soroban" || ex(&r.extra, "signature").is_null() {
+                // an `imported` op is sent only after the user's word (`Op::follow_imported`, user-profiles spec §10.1)
+                if r.terminal()
+                    || r.state == "imported"
+                    || r.name != "soroban"
+                    || ex(&r.extra, "signature").is_null()
+                {
                     return Err(SdkError::Argument);
                 }
                 let s = |k: &str| ex(&r.extra, k).as_str().map(str::to_string);
@@ -1322,7 +1327,8 @@ impl Wallet {
         self.sdk
             .spawn(async move {
                 let mut r = state::row(&sdk, &op).await?;
-                if r.terminal() {
+                // an `imported` op is not read before the user's word (`Op::follow_imported`, user-profiles spec §10.1)
+                if r.terminal() || r.state == "imported" {
                     return Ok(r.state);
                 }
                 let c = &sdk.chain(&r.chain)?;

@@ -147,6 +147,9 @@ pub enum InFlight {
     /// by this SDK (owner 2026-11-19, ruling A). It is signed and may still land by another relayer until its nonce is spent or
     /// `validUntil` passes; `resend` tries again, a cancel of the lane's nonce ends it.
     SimRefused,
+    /// imported with a profile (user-profiles spec §10.1, CLI-UPR-18): its stored state only, never read on the chain or sent
+    /// until the user's word, `Op::follow_imported`
+    Imported,
 }
 
 /// One subscriber's queue.

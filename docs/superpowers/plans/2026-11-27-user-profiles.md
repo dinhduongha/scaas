@@ -743,13 +743,25 @@ it calls `state`, a read without the user's word, and `state` treats the row as 
 
 **Closes:** owner ruling 2026-11-28 (4); CLI-UPR-18's "followed only on the user's word".
 
-- [ ] Tests first: `w4_imported_not_read_without_the_word` (a fake chain's read counter unchanged), `w4_follow_then_state_reads`,
+- [x] Tests first: `w4_imported_not_read_without_the_word` (a fake chain's read counter unchanged), `w4_follow_then_state_reads`,
       `w4_resume_skips_imported`, `w4_earlier_on_lane_counts_imported_unread`, `w4_follow_refuses_other_states`,
       `w4_resend_after_follow` (positive control).
-- [ ] Mutants (`w4`): `Op::state` reading an `imported` row; `earlier_on_lane` reading it; `follow_imported` accepting a
+- [x] Mutants (`w4`): `Op::state` reading an `imported` row; `earlier_on_lane` reading it; `follow_imported` accepting a
       terminal row.
-- [ ] Gates: `sdk-up`, `sdk-reg`, `sdk-clippy`, `binding`, `bind-gen`, `cli`, `fmt`, `docs`. Depends on: nothing (`op/` only):
+- [x] Gates: `sdk-up`, `sdk-reg`, `sdk-clippy`, `binding`, `bind-gen`, `cli`, `fmt`, `docs`. Depends on: nothing (`op/` only):
       the one task that may run beside W1–W3 when the controller frees a second slot.
+
+**Built (W4):** `Op::follow_imported(op)` (`src/op/follow.rs`), `InFlight::Imported`, `Op::state`'s stored answer for an
+`imported` row; `earlier_on_lane` unchanged (it calls `state`, which no longer reads such a row, and a non-`Expired` answer is
+the earlier operation); the same class in the Soroban calls: `Wallet::soroban_follow` answers `imported` with no read,
+`Wallet::soroban_resend` is `Argument`. Tests: the six above in `src/op/tests.rs`, `w4_imported_soroban_op_not_followed_without_the_word`
+(`tests/soroban_ops.rs`, the fake Soroban RPC now counts its requests), `w4_attacker_export_ops_never_sent_or_read`
+(`tests/user_profile.rs`: an export holding four signed operations, export → import → open → `resume`, `state`, `resend`; then
+`follow_imported` and a read as the control). Mutants w4 (summary rows `W4`). Controller calls: (1) `follow_imported` only
+marks the row (no read, no send, no event; the next `state` reads and reports); (2) the bindings are regenerated once in W7:
+`Op::follow_imported` is Rust-only (`tests/binding.rs` `rust_only`) and in scaas-cli's `EXCLUDED` until W6's `op follow-imported`,
+and `InFlight::Imported` leaves the generated bindings and `ffi/src/frb_generated.rs` stale until W7 (`binding`, `bind-gen` not
+run here); (3) the Soroban guards, outside `op/`, are the same class (AGENTS.md: a fix checks its class everywhere).
 
 ### W5 — The chain-profile rename (spec §15)
 

@@ -812,8 +812,9 @@ file never overwrites an existing profile. Vectors in clientkeys and `ua-rs` bef
 
 <a id="CLI-UPR-18"></a>**CLI-UPR-18** — **The export file holds no id, so an import is always a new profile; it is sealed in pinned
 chunks, bounded, verified before it is parsed, and brings no setting that could weaken the profile** (controller call; BUILT: `scaas-profile` `tests/export.rs`, `tests/settings.rs` `import_filter`, the
-SDK's `g9_every_refusal_row_is_import_open`; the imported operations in flight marked `imported`; SPECIFIED: the call that follows
-one on the user's word, wave 2).
+SDK's `g9_every_refusal_row_is_import_open`; the imported operations in flight marked `imported`; BUILT (plan W4): the call that
+follows one on the user's word, `Op::follow_imported`, before which no call reads or sends it, `w4_*` tests; Rust-only until the
+bindings, W7).
 The file holds the label (name, hidden flag), the keystore and the operation state (operations in flight followed only on the user's
 word), and the settings without credential references; never `keystore.prev`, the PqChat store, caches, locks, the envelope or
 keychain items (owner 2026-11-27 for `keystore.prev`, the PqChat store and credential references). Export needs the name typed and

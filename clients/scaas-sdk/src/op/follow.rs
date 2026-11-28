@@ -45,6 +45,9 @@ fn stored(row: &Row) -> OpState {
         ("expired", _) => OpState::Expired {
             basis: crate::events::Basis::parse(row.basis.as_deref()),
         },
+        ("imported", _) => OpState::InFlight {
+            detail: InFlight::Imported,
+        },
         _ => OpState::InFlight {
             detail: detail_of(&row.detail),
         },
@@ -66,15 +69,34 @@ fn executed_topic(kind: &str) -> B256 {
 type Facts = (Option<(u64, String)>, bool, u64);
 
 impl Op {
+    /// The user's word to follow an operation imported with a profile (user-profiles spec §10.1, §14; CLI-UPR-18; owner
+    /// 2026-11-28): its row, marked `imported` at the import, becomes `sent`, so [`Op::state`] reads its chain facts and
+    /// [`Op::resend`] may send it again at the user's request; this call reads and sends nothing. `Argument`: no such
+    /// operation, or one not `imported`.
+    pub async fn follow_imported(&self, op: String) -> Result<(), SdkError> {
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move {
+                let mut row = state::row(&sdk, &op).await?;
+                if row.state != "imported" {
+                    return Err(SdkError::Argument);
+                }
+                row.state = "sent".into();
+                state::put(&sdk, &row).await
+            })
+            .await
+    }
+
     /// The operation's state now (spec §13.5), its row updated and `Event::OpState` emitted when it changed. A terminal state
-    /// is final: it is not read again. `Argument`: no such operation.
+    /// is final: it is not read again. An `imported` one is not read before [`Op::follow_imported`] (user-profiles spec §10.1):
+    /// `InFlight { Imported }`. `Argument`: no such operation.
     pub async fn state(&self, op: String) -> Result<OpState, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
                 let mut row = state::row(&sdk, &op).await?;
                 let was = stored(&row);
-                if was.is_terminal() {
+                if was.is_terminal() || row.state == "imported" {
                     return Ok(was);
                 }
                 let (profile, _, pool) = evm(&sdk, &row.chain)?;

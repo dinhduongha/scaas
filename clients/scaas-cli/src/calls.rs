@@ -277,6 +277,8 @@ pub const EXCLUDED: &[(&str, &str)] = &[
         "UserProfile::disable_platform_unlock",
         "wave 2: W6's profile commands",
     ),
+    // plan W4: the word to follow an imported operation (Rust-only until W7's bindings)
+    ("Op::follow_imported", "wave 2: W6's `op follow-imported` command"),
     ("UserProfile::settings", "wave 2: the CLI's profile commands"),
     ("UserProfile::set_settings", "wave 2: the CLI's profile commands"),
     ("UserProfile::set_passphrase", "wave 2: the CLI's profile commands"),

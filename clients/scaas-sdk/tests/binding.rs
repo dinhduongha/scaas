@@ -89,6 +89,8 @@ fn exported_async() -> BTreeSet<(String, String)> {
         ("Vault", "unlock_key"),
         ("Vault", "lock_key"),
         ("Vault", "lock_key_separately"),
+        // user-profiles plan W4: the word to follow an imported operation, bound at W7's one regeneration
+        ("Op", "follow_imported"),
     ];
     exported(true)
         .into_iter()

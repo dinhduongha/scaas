@@ -120,6 +120,8 @@ struct Node {
     oldest: u64,
     /// review T26 B-3: the next `getTransaction` answers first, then the transaction lands (its status and spends) behind it
     land_on_status: bool,
+    /// every JSON-RPC request answered (user-profiles plan W4)
+    reads: usize,
 }
 
 impl Node {
@@ -138,6 +140,7 @@ impl Node {
             close_time: NOW,
             oldest: 1,
             land_on_status: false,
+            reads: 0,
         }
     }
 }
@@ -172,6 +175,7 @@ fn source_auth() -> Vec<u8> {
 
 fn answer(n: &mut Node, body: &[u8]) -> (u16, Vec<u8>) {
     let r: Value = serde_json::from_slice(body).unwrap();
+    n.reads += 1;
     let nr = file("native/soroban-tx.json");
     let nid = hexb(nr["networkId"].as_str().unwrap());
     let result = match r["method"].as_str().unwrap() {
@@ -267,6 +271,8 @@ struct T {
     /// the `chain_uid` the gateway announces for its Soroban chain (`GET /v1/gateway`)
     gw_uid: Arc<Mutex<String>>,
     clock: Arc<AtomicU64>,
+    /// the SDK's store (user-profiles plan W4: a row marked as a profile import marks it)
+    store: Arc<MemoryStore>,
 }
 
 fn key(t: &T, index: u32) -> NativeKeyRef {
@@ -387,9 +393,10 @@ async fn setup_class(
     };
     let clock = Arc::new(AtomicU64::new(NOW));
     let c2 = clock.clone();
+    let store = MemoryStore::new();
     let sdk = Sdk::open(SdkConfig {
         profiles: vec![profile],
-        store: MemoryStore::new(),
+        store: store.clone(),
         authenticator: None,
         rp_id: None,
         runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
@@ -429,6 +436,7 @@ async fn setup_class(
         gateway: bodies,
         gw_uid,
         clock,
+        store,
     }
 }
 
@@ -1159,4 +1167,60 @@ async fn a_gateway_of_another_chain_takes_no_op() {
     );
     assert_eq!(code(t.w.soroban_submit(p, q).await), "ProfileMismatch");
     assert!(t.gateway.lock().unwrap().is_empty(), "nothing posted");
+}
+
+/// Row `op` of `sdk.state` marked `imported`, as a profile import marks it (user-profiles spec §10.1; `scaas-profile`
+/// `export.rs` `mark_imported`).
+async fn mark_imported(t: &T, op: &str) {
+    use scaas_sdk::vault::{SecureStore, StorePolicy};
+    let item = t
+        .store
+        .get("sdk.state".into(), String::new())
+        .await
+        .unwrap()
+        .unwrap();
+    let mut v: Value = serde_json::from_slice(&item.bytes).unwrap();
+    v["rev"] = json!(item.rev + 1);
+    for r in v["ops"].as_array_mut().unwrap() {
+        if r["op"] == op {
+            r["state"] = json!("imported");
+        }
+    }
+    t.store
+        .put_if(
+            "sdk.state".into(),
+            Some(item.rev),
+            serde_json::to_vec(&v).unwrap(),
+            StorePolicy::default(),
+        )
+        .await
+        .unwrap();
+}
+
+/// User-profiles plan W4 (spec §10.1, §14; CLI-UPR-18): a Soroban op marked `imported` is not followed or wrapped again without
+/// the user's word: `soroban_follow` answers `imported` with no request and `soroban_resend` is `Argument`; after
+/// `Op::follow_imported` it is followed as a sent row. The controls first: the row `sent` reads, and its resend is built.
+#[cfg(feature = "evm")]
+#[tokio::test(flavor = "multi_thread")]
+async fn w4_imported_soroban_op_not_followed_without_the_word() {
+    let t = setup(None, scaas_rpc::Policy::Failover, None).await;
+    let p = t.w.soroban_prepare(pay(&t)).await.unwrap();
+    let q =
+        t.w.soroban_quote(p.clone(), SorobanPath::Gateway)
+            .await
+            .unwrap();
+    let id = t.w.soroban_submit(p, q).await.unwrap();
+    let reads = |t: &T| t.node.lock().unwrap().reads;
+    let n = reads(&t);
+    assert_eq!(t.w.soroban_follow(id.clone()).await.unwrap(), "sent");
+    assert!(reads(&t) > n, "control: a sent row reads");
+    assert_eq!(code(t.w.soroban_resend(id.clone()).await), "Ok", "control");
+    mark_imported(&t, &id).await;
+    let n = reads(&t);
+    assert_eq!(t.w.soroban_follow(id.clone()).await.unwrap(), "imported");
+    assert_eq!(code(t.w.soroban_resend(id.clone()).await), "Argument");
+    assert_eq!(reads(&t), n, "no request without the word");
+    t.sdk.op().follow_imported(id.clone()).await.unwrap();
+    assert_eq!(t.w.soroban_follow(id).await.unwrap(), "sent");
+    assert!(reads(&t) > n, "followed: the chain read");
 }
