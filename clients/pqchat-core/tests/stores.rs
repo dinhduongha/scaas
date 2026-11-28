@@ -413,7 +413,7 @@ async fn typing_to_the_room_only() {
             .unwrap();
     assert_eq!((rep.message_id, rep.stores.len()), (None, 0));
     let d = w.pq.device().await.unwrap();
-    assert_eq!(w.pq.next_counter(&b.e.id, &d).await.unwrap(), 0);
+    assert_eq!(w.pq.next_counter(&b.e, &d).await.unwrap(), 0);
     assert_eq!(w.net.writes(), 0);
 }
 
@@ -529,10 +529,7 @@ async fn chain_cost_unconfirmed() {
     assert_eq!(code(e), "ChainCostUnconfirmed");
     let d = w.pq.device().await.unwrap();
     assert_eq!(
-        (
-            w.pq.next_counter(&b.e.id, &d).await.unwrap(),
-            w.net.writes()
-        ),
+        (w.pq.next_counter(&b.e, &d).await.unwrap(), w.net.writes()),
         (0, 0)
     );
     w.pq.consent_chain_spend(&s.session_id, true).await.unwrap();
@@ -679,7 +676,7 @@ async fn send_takes_the_content_json_as_a_handle() {
     assert_eq!(w.net.writes(), n, "nothing sent to the chain store");
     assert!(r.0.lock().unwrap().is_empty(), "nothing sent to the room");
     assert_eq!(
-        w.pq.next_counter(&b.e.id, &d).await.unwrap(),
+        w.pq.next_counter(&b.e, &d).await.unwrap(),
         0,
         "no counter taken"
     );
@@ -719,7 +716,7 @@ async fn hcs_listed_refused_before_signing() {
     assert_eq!(code(e), "StoreUnsupported");
     let d = w.pq.device().await.unwrap();
     assert_eq!(
-        w.pq.next_counter(&b.e.id, &d).await.unwrap(),
+        w.pq.next_counter(&b.e, &d).await.unwrap(),
         0,
         "nothing signed"
     );
@@ -783,7 +780,7 @@ async fn store_list_invalid() {
                 .await;
         assert_eq!(code(e), "StoreListInvalid", "{stores:?}");
         let d = w.pq.device().await.unwrap();
-        assert_eq!(w.pq.next_counter(&b.e.id, &d).await.unwrap(), 0);
+        assert_eq!(w.pq.next_counter(&b.e, &d).await.unwrap(), 0);
         assert_eq!(w.net.writes(), 0);
     }
 }
@@ -883,10 +880,7 @@ async fn matrix_detached() {
     assert_eq!(code(e), "MatrixDetached");
     let d = w.pq.device().await.unwrap();
     assert_eq!(
-        (
-            w.pq.next_counter(&b.e.id, &d).await.unwrap(),
-            w.net.writes()
-        ),
+        (w.pq.next_counter(&b.e, &d).await.unwrap(), w.net.writes()),
         (0, 0)
     );
 }
@@ -1259,10 +1253,7 @@ async fn chainstore_cost_unconfirmed() {
     assert_eq!(code(e), "ChainCostUnconfirmed");
     let d = w.pq.device().await.unwrap();
     assert_eq!(
-        (
-            w.pq.next_counter(&b.e.id, &d).await.unwrap(),
-            w.net.writes()
-        ),
+        (w.pq.next_counter(&b.e, &d).await.unwrap(), w.net.writes()),
         (0, 0)
     );
     w.pq.consent_chain_spend(&s.session_id, true).await.unwrap();

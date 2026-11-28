@@ -5,6 +5,7 @@
 //! its own store key and out of backups; the crate holds no key. With user profiles (feature `user-profile`) the store is the
 //! profile's sealed part `pqchat` ([`crate::profile_store::ProfileStore`]; user-profiles spec §7.2): a synchronous face whose
 //! calls [`Items`] runs on a blocking thread, and whose faults carry the profile store's code.
+use crate::model::Epoch;
 use crate::PqChatError;
 use scaas_sdk::SdkError;
 use serde::{de::DeserializeOwned, Serialize};
@@ -28,6 +29,20 @@ pub enum StoreFault {
     VaultFormat,
     ProfileRollback,
     ProfileDamaged,
+    /// the profile part's 65,536 entries reached (user-profiles spec §7.2): by name, never a drop
+    ProfilePartFull,
+}
+
+/// The store name of an item of epoch `e` (user-profiles spec §7.2, CLI-PQC-09): `e/<session>/<epoch number>/<rest>`, so
+/// [`PqChatStore::prune`] removes it with its epoch.
+pub fn epoch_item(e: &Epoch, rest: &str) -> String {
+    format!("e/{}/{}/{rest}", e.session_id, e.epoch)
+}
+
+/// The session and epoch number of an [`epoch_item`] name; `None` for another name.
+fn epoch_of(key: &str) -> Option<(&str, u64)> {
+    let mut it = key.strip_prefix("e/")?.splitn(3, '/');
+    Some((it.next()?, it.next()?.parse().ok()?))
 }
 
 /// The storage interface the app implements.
@@ -37,6 +52,21 @@ pub trait PqChatStore: Send + Sync {
     /// Replaces the item `key` with `value` if its revision is `expected` (0: absent), then its revision is `expected + 1`;
     /// `Ok(false)` when the item's revision is another, nothing written. A fault keeps the old item.
     fn replace(&self, key: &str, expected: u64, value: &[u8]) -> Result<bool, StoreFault>;
+    /// Removes the item `key` if its revision is `expected` (0: absent, nothing removed); `Ok(false)` when it is another. The
+    /// default: `Io` (a store that cannot remove; only a sealed store's drafts are removed, CLI-PQC-18 F5).
+    fn delete(&self, _key: &str, _expected: u64) -> Result<bool, StoreFault> {
+        Err(StoreFault::Io)
+    }
+    /// Removes for good every [`epoch_item`] of `session` whose epoch number is at or below `epoch`, and refuses them from then
+    /// on (a load, a replace, a delete: a fault); the session's watermark only rises (a lower `epoch` changes nothing). The
+    /// default keeps everything: a store with no bound of its own.
+    fn prune(&self, _session: &str, _epoch: u64) -> Result<(), StoreFault> {
+        Ok(())
+    }
+    /// `session`'s watermark of [`PqChatStore::prune`], `None` before its first prune.
+    fn pruned(&self, _session: &str) -> Result<Option<u64>, StoreFault> {
+        Ok(None)
+    }
     /// Whether the items are sealed in the user profile's store (CLI-PQC-18 F5: drafts are kept there only). Default false.
     fn sealed(&self) -> bool {
         false
@@ -52,6 +82,7 @@ pub trait PqChatStore: Send + Sync {
 #[derive(Default)]
 pub struct MemoryStore {
     items: Mutex<HashMap<String, Item>>,
+    pruned: Mutex<HashMap<String, u64>>,
 }
 
 impl MemoryStore {
@@ -68,12 +99,36 @@ impl MemoryStore {
                     .unwrap_or_else(PoisonError::into_inner)
                     .clone(),
             ),
+            pruned: Mutex::new(
+                self.pruned
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .clone(),
+            ),
+        }
+    }
+
+    /// How many items it holds.
+    pub fn count(&self) -> usize {
+        self.items
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .len()
+    }
+
+    /// `Io` for an item of a pruned epoch.
+    fn live(&self, key: &str) -> Result<(), StoreFault> {
+        let pruned = self.pruned.lock().unwrap_or_else(PoisonError::into_inner);
+        match epoch_of(key).is_some_and(|(s, e)| pruned.get(s).is_some_and(|w| e <= *w)) {
+            true => Err(StoreFault::Io),
+            false => Ok(()),
         }
     }
 }
 
 impl PqChatStore for MemoryStore {
     fn load(&self, key: &str) -> Result<Option<Item>, StoreFault> {
+        self.live(key)?;
         Ok(self
             .items
             .lock()
@@ -83,6 +138,7 @@ impl PqChatStore for MemoryStore {
     }
 
     fn replace(&self, key: &str, expected: u64, value: &[u8]) -> Result<bool, StoreFault> {
+        self.live(key)?;
         let mut items = self.items.lock().unwrap_or_else(PoisonError::into_inner);
         let revision = items.get(key).map_or(0, |i| i.revision);
         if revision != expected {
@@ -97,6 +153,37 @@ impl PqChatStore for MemoryStore {
         );
         Ok(true)
     }
+
+    fn delete(&self, key: &str, expected: u64) -> Result<bool, StoreFault> {
+        self.live(key)?;
+        let mut items = self.items.lock().unwrap_or_else(PoisonError::into_inner);
+        if items.get(key).map_or(0, |i| i.revision) != expected {
+            return Ok(false);
+        }
+        items.remove(key);
+        Ok(true)
+    }
+
+    fn prune(&self, session: &str, epoch: u64) -> Result<(), StoreFault> {
+        let mut pruned = self.pruned.lock().unwrap_or_else(PoisonError::into_inner);
+        let w = pruned.entry(session.to_string()).or_insert(epoch);
+        *w = (*w).max(epoch);
+        let w = *w;
+        self.items
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .retain(|k, _| !epoch_of(k).is_some_and(|(s, e)| s == session && e <= w));
+        Ok(())
+    }
+
+    fn pruned(&self, session: &str) -> Result<Option<u64>, StoreFault> {
+        Ok(self
+            .pruned
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(session)
+            .copied())
+    }
 }
 
 /// How often a changed item is read again before `StoreConflict`.
@@ -110,6 +197,7 @@ fn io(f: StoreFault) -> PqChatError {
         StoreFault::VaultFormat => PqChatError::Sdk(SdkError::VaultFormat),
         StoreFault::ProfileRollback => PqChatError::Sdk(SdkError::ProfileRollback),
         StoreFault::ProfileDamaged => PqChatError::Sdk(SdkError::ProfileDamaged),
+        StoreFault::ProfilePartFull => PqChatError::Sdk(SdkError::ProfilePartFull),
     };
     tracing::debug!(code = e.code(), "store");
     e
@@ -172,5 +260,31 @@ impl Items<'_> {
         }
         tracing::debug!(code = "StoreConflict", "store");
         Err(PqChatError::StoreConflict)
+    }
+
+    /// Removes the item `key` (absent: nothing) at the revision read; a changed item is read again, at most [`TRIES`] times
+    /// (`StoreConflict`).
+    pub async fn delete(&self, key: &str) -> Result<(), PqChatError> {
+        for _ in 0..TRIES {
+            let Some(i) = call(self.0, key, |s, k| s.load(k)).await? else {
+                return Ok(());
+            };
+            let r = i.revision;
+            if call(self.0, key, move |s, k| s.delete(k, r)).await? {
+                return Ok(());
+            }
+        }
+        tracing::debug!(code = "StoreConflict", "store");
+        Err(PqChatError::StoreConflict)
+    }
+
+    /// [`PqChatStore::prune`] of `session` at `epoch`.
+    pub async fn prune(&self, session: &str, epoch: u64) -> Result<(), PqChatError> {
+        call(self.0, session, move |s, k| s.prune(k, epoch)).await
+    }
+
+    /// [`PqChatStore::pruned`] of `session`.
+    pub async fn pruned(&self, session: &str) -> Result<Option<u64>, PqChatError> {
+        call(self.0, session, |s, k| s.pruned(k)).await
     }
 }

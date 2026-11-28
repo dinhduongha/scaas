@@ -30,6 +30,24 @@ const DEVICE: &str = "0x00112233445566778899aabbccddeeff";
 /// One app core declares PqChat's label prefix at a time, process-wide (the SDK refuses overlapping live prefixes).
 static ONE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
+/// An epoch record of id `EPOCH` (the own chain's scope).
+fn ep() -> pqchat_core::model::Epoch {
+    let z = pqchat_core::model::ZERO32.to_string();
+    pqchat_core::model::Epoch {
+        id: EPOCH.into(),
+        session_id: EPOCH.into(),
+        author: z.clone(),
+        nonce: 0,
+        epoch: 0,
+        parent: z.clone(),
+        admins: vec![],
+        members: vec![],
+        wrap_hashes: vec![],
+        sealed_info: vec![],
+        sig_hash: z,
+    }
+}
+
 fn sec(s: &str) -> Arc<SecretBytes> {
     Arc::new(SecretBytes::from_zeroizing(Zeroizing::new(s.as_bytes().to_vec())).unwrap())
 }
@@ -138,7 +156,7 @@ async fn concurrent_take_counter_never_reuses_a_position() {
             tokio::spawn(async move {
                 let mut refused = 0u64;
                 loop {
-                    match pq.take_counter(EPOCH, DEVICE).await {
+                    match pq.take_counter(&ep(), DEVICE).await {
                         Ok(n) => return (n, refused),
                         Err(e) if e.code() == "StoreConflict" => refused += 1,
                         Err(e) => panic!("{e}"),
@@ -156,7 +174,7 @@ async fn concurrent_take_counter_never_reuses_a_position() {
     }
     taken.sort();
     assert_eq!(taken, (0..16).collect::<Vec<u64>>(), "refused {refused}");
-    assert_eq!(pq.next_counter(EPOCH, DEVICE).await.unwrap(), 16);
+    assert_eq!(pq.next_counter(&ep(), DEVICE).await.unwrap(), 16);
 }
 
 /// §17 "re-seal writes" (the pqchat-core writer, CLI-UPR-25): a counter taken while `change_passphrase` holds the store write
@@ -167,7 +185,7 @@ async fn writer_through_change_passphrase_waits() {
     let _one = ONE.lock().await;
     let (ups, up, _, id) = sealed().await;
     let pq = chat(&up, store(&up)).await;
-    assert_eq!(pq.take_counter(EPOCH, DEVICE).await.unwrap(), 0);
+    assert_eq!(pq.take_counter(&ep(), DEVICE).await.unwrap(), 0);
     let (reached, at) = std::sync::mpsc::channel();
     let (release, go) = std::sync::mpsc::channel::<()>();
     let mut once = Some((reached, go));
@@ -187,13 +205,13 @@ async fn writer_through_change_passphrase_waits() {
         .await
         .unwrap();
     let p = pq.clone();
-    let writer = tokio::spawn(async move { p.take_counter(EPOCH, DEVICE).await });
+    let writer = tokio::spawn(async move { p.take_counter(&ep(), DEVICE).await });
     tokio::time::sleep(Duration::from_millis(300)).await;
     assert!(!writer.is_finished(), "the writer waits for the re-seal");
     release.send(()).unwrap();
     reseal.await.unwrap().unwrap();
     assert_eq!(writer.await.unwrap().unwrap(), 1);
-    assert_eq!(pq.next_counter(EPOCH, DEVICE).await.unwrap(), 2);
+    assert_eq!(pq.next_counter(&ep(), DEVICE).await.unwrap(), 2);
     drop(pq);
     up.clone().lock().await;
     let up = ups
@@ -201,7 +219,7 @@ async fn writer_through_change_passphrase_waits() {
         .await
         .unwrap();
     let s = store(&up);
-    let at = pqchat_core::chain_state::own_key(EPOCH, DEVICE);
+    let at = pqchat_core::chain_state::own_key(&ep(), DEVICE);
     assert_eq!(Items(&*s).get::<u64>(&at).await.unwrap(), Some(2));
 }
 
@@ -212,11 +230,11 @@ async fn store_fault_carries_profile_locked() {
     let _one = ONE.lock().await;
     let (_ups, up, _, _) = sealed().await;
     let pq = chat(&up, store(&up)).await;
-    assert_eq!(pq.next_counter(EPOCH, DEVICE).await.unwrap(), 0);
+    assert_eq!(pq.next_counter(&ep(), DEVICE).await.unwrap(), 0);
     up.clone().lock().await;
-    let e = pq.next_counter(EPOCH, DEVICE).await.unwrap_err();
+    let e = pq.next_counter(&ep(), DEVICE).await.unwrap_err();
     assert_eq!(e.code(), "ProfileLocked");
-    let e = pq.take_counter(EPOCH, DEVICE).await.unwrap_err();
+    let e = pq.take_counter(&ep(), DEVICE).await.unwrap_err();
     assert_eq!(e.code(), "ProfileLocked");
 }
 
@@ -301,4 +319,102 @@ async fn g1_draft_and_session_keys_not_on_disk() {
             );
         }
     }
+}
+
+/// Base64 (RFC 4648 §4, padded): the item file's `sealed` form.
+fn b64(b: &[u8]) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut s = String::new();
+    for c in b.chunks(3) {
+        let at = |i: usize| u32::from(c.get(i).copied().unwrap_or(0));
+        let n = at(0) << 16 | at(1) << 8 | at(2);
+        for i in 0..4 {
+            s.push(match i <= c.len() {
+                true => char::from(T[(n >> (18 - 6 * i) & 63) as usize]),
+                false => '=',
+            });
+        }
+    }
+    s
+}
+
+/// Part `pqchat`'s manifest sealed again by hand, its own entries kept and filler entries up to 65,536.
+fn fill(up: &UserProfile) {
+    use scaas_sdk::user_profile::{Manifest, ProfilePart, PART_MAX};
+    let c = up.core();
+    let k = c.keys().unwrap();
+    let m = c.manifest(ProfilePart::PqChat).unwrap();
+    let mut items: Vec<(String, u64)> = m.items.into_iter().collect();
+    let n = items.len();
+    items.extend((n..PART_MAX).map(|i| (format!("filler/{i}"), 1)));
+    let rev = m.rev + 1;
+    let pt = Manifest::from_lists(rev, items, vec![])
+        .unwrap()
+        .json("pqchat")
+        .unwrap();
+    let sealed = k.seal_item("profile", "manifest:pqchat", rev, &pt).unwrap();
+    let name = k.item_file("profile", "manifest:pqchat").unwrap();
+    let file = std::fs::read_dir(c.dir())
+        .unwrap()
+        .map(|e| e.unwrap().path().join(&name))
+        .find(|p| p.exists())
+        .expect("the manifest's generation");
+    std::fs::write(
+        file,
+        format!(r#"{{"rev":{rev},"sealed":"{}"}}"#, b64(&sealed)),
+    )
+    .unwrap();
+}
+
+/// Review C-1 = F-1 (user-profiles spec §7.2, CLI-PQC-09; C-2's code for this case): a full part `pqchat` reaches the
+/// caller as `ProfilePartFull` by name (never `StoreIo`), nothing written. Twin: an item the part already lists is written.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_full_part_is_profile_part_full() {
+    let _one = ONE.lock().await;
+    let (_ups, up, _, _) = sealed().await;
+    let pq = chat(&up, store(&up)).await;
+    let reply = Some(EPOCH.to_string());
+    pq.set_draft(EPOCH, None, Some("kept".into()))
+        .await
+        .unwrap();
+    fill(&up);
+    pq.set_draft(EPOCH, None, Some("still".into()))
+        .await
+        .unwrap();
+    let e = pq
+        .set_draft(EPOCH, reply.clone(), Some("one more".into()))
+        .await
+        .unwrap_err();
+    assert_eq!(e.code(), "ProfilePartFull");
+    assert_eq!(
+        pq.draft(EPOCH, reply).await.unwrap(),
+        None,
+        "nothing written"
+    );
+    assert_eq!(
+        pq.draft(EPOCH, None).await.unwrap().as_deref(),
+        Some("still")
+    );
+}
+
+/// Review C-5 (b) (CLI-PQC-18 F5, with C-1): a cleared draft is removed, not kept as an empty item: its name leaves part
+/// `pqchat`'s manifest. Twin: the other draft stays listed.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_cleared_draft_leaves_the_manifest() {
+    use scaas_sdk::user_profile::ProfilePart;
+    let _one = ONE.lock().await;
+    let (_ups, up, _, _) = sealed().await;
+    let pq = chat(&up, store(&up)).await;
+    let reply = Some(EPOCH.to_string());
+    pq.set_draft(EPOCH, None, Some("a".into())).await.unwrap();
+    pq.set_draft(EPOCH, reply.clone(), Some("b".into()))
+        .await
+        .unwrap();
+    pq.set_draft(EPOCH, None, None).await.unwrap();
+    let m = up.core().manifest(ProfilePart::PqChat).unwrap();
+    let zero = pqchat_core::model::ZERO32;
+    assert!(!m.items.contains_key(&format!("draft:{EPOCH}:{zero}")));
+    assert!(m.items.contains_key(&format!("draft:{EPOCH}:{EPOCH}")));
+    assert_eq!(pq.draft(EPOCH, None).await.unwrap(), None);
+    assert_eq!(pq.draft(EPOCH, reply).await.unwrap().as_deref(), Some("b"));
 }

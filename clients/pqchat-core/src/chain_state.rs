@@ -3,15 +3,15 @@
 //! from 0, written to the store **before** the send: a crash between the write and the send skips a counter and never reuses
 //! one. `CounterExhausted` once a chain's next counter is 2^64 − 1 (a rekey gives a new chain).
 use crate::device::{new_id, DeviceItem, DEVICE};
+use crate::model::Epoch;
+use crate::store::epoch_item;
 use crate::{Items, PqChat, PqChatError};
 
-/// The store item of the own chain `(epoch, device)`: the counter its next send takes.
-pub fn own_key(epoch: &str, device: &str) -> String {
-    format!(
-        "own/{}/{}",
-        epoch.to_ascii_lowercase(),
-        device.to_ascii_lowercase()
-    )
+/// The store item of the own chain `(epoch, device)`: the counter its next send takes; an epoch item, pruned with its epoch
+/// (review C-1).
+pub fn own_key(epoch: &Epoch, device: &str) -> String {
+    let rest = format!("own/{}/{}", epoch.id, device.to_ascii_lowercase());
+    epoch_item(epoch, &rest)
 }
 
 impl PqChat {
@@ -35,7 +35,7 @@ impl PqChat {
     }
 
     /// The counter the next send of the own chain `(epoch, device)` takes (a read).
-    pub async fn next_counter(&self, epoch: &str, device: &str) -> Result<u64, PqChatError> {
+    pub async fn next_counter(&self, epoch: &Epoch, device: &str) -> Result<u64, PqChatError> {
         Ok(Items(&*self.store)
             .get::<u64>(&own_key(epoch, device))
             .await?
@@ -45,7 +45,7 @@ impl PqChat {
     /// The own chain's next counter, taken: written as used before it is returned (a send's; public for the store's
     /// concurrency tests, plan W1: a skipped counter is never reused).
     #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
-    pub async fn take_counter(&self, epoch: &str, device: &str) -> Result<u64, PqChatError> {
+    pub async fn take_counter(&self, epoch: &Epoch, device: &str) -> Result<u64, PqChatError> {
         let next = Items(&*self.store)
             .update::<u64, _>(&own_key(epoch, device), |n| {
                 let n = n.unwrap_or(0);

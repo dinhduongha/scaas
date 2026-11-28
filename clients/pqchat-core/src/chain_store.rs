@@ -9,6 +9,7 @@ use crate::message::{OpenEpoch, Outgoing};
 use crate::model::{at, bytes, hex};
 use crate::reads::SessionRef;
 use crate::session::StoreEntry;
+use crate::store::epoch_item;
 use crate::{ChainConf, DropReason, Items, PqChat, PqChatError};
 use scaas_sdk::op::KeyRef;
 use serde_json::json;
@@ -200,12 +201,14 @@ impl PqChat {
         }
         let (c, contract) = self.chain_store(e).await?;
         let hint = self.app.pqchat_hint(ep.k.clone())?;
-        let key = format!(
-            "read/{}/{}/{contract}/{}",
+        // an epoch item (the hint is the epoch key's), pruned with its epoch (review C-1)
+        let pos = format!(
+            "{}/{}/{contract}/{}",
             self.app.chain_pair(&c.chain)?.0,
             c.chain_uid.to_ascii_lowercase(),
             hex(&hint)
         );
+        let key = epoch_item(&ep.epoch, &format!("read/{pos}"));
         let mut offset: u64 = Items(&*self.store).get(&key).await?.unwrap_or(0);
         let v = self
             .net
@@ -262,7 +265,7 @@ impl PqChat {
                     Some(pl) => match self.receive_checked(ep, pl.env).await {
                         Ok(m) => r.shown += usize::from(m.is_ok()),
                         Err(x) => {
-                            let tries = format!("tries/{key}");
+                            let tries = epoch_item(&ep.epoch, &format!("tries/{pos}"));
                             let (at_, n_): (u64, u32) = Items(&*self.store)
                                 .get(&tries)
                                 .await?

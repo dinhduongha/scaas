@@ -12,6 +12,7 @@ use crate::model::{bytes, h, list, num, Epoch, ZERO32};
 use crate::order::{self, Shown};
 use crate::reads::SessionRef;
 use crate::session::Me;
+use crate::store::epoch_item;
 use crate::{Items, PqChat, PqChatError};
 use scaas_sdk::app_core::AppKey;
 use scaas_sdk::pqchat_keys::{PqMessageHeader, PqSealedMessage};
@@ -37,6 +38,13 @@ pub const POST_BUCKET: usize = 1024;
 pub const TAG: usize = 16;
 /// Epochs followed at home in one send before it gives up (`EpochNotFinal`).
 pub const EPOCH_STEPS: usize = 64;
+/// Distinct devices read per (epoch, sender) (review C-1): a record from one more is dropped (`devices`) before any store write.
+pub const DEVICES_MAX: usize = 16;
+/// Epochs kept per session below the newest one put in use (review C-1, CLI-PQC-09): when epoch `n` is put in use, the items
+/// of the session's epochs at or below `n - EPOCHS_KEPT` (seen counters, own counters, read positions) are pruned and their
+/// records dropped (`pruned`).
+// ponytail: a fixed count, not the head's completed ancestors walked; enough for a late send under a parent until its child is final
+pub const EPOCHS_KEPT: u64 = 4;
 
 /// An epoch the user can read: its record at home and its key handle (unwrapped or drawn), on the home chain's chain profile.
 #[derive(Clone)]
@@ -110,8 +118,13 @@ pub fn record_json(r: &PqChatMessage) -> String {
     .to_string()
 }
 
-fn seen_key(epoch: &str, sender: &str, device: &str) -> String {
-    format!("seen/{epoch}/{sender}/{device}")
+fn seen_key(e: &Epoch, sender: &str, device: &str) -> String {
+    epoch_item(e, &format!("seen/{}/{sender}/{device}", e.id))
+}
+
+/// The devices read so far from `sender` in `e` (at most [`DEVICES_MAX`]).
+fn devices_key(e: &Epoch, sender: &str) -> String {
+    epoch_item(e, &format!("devices/{}/{sender}", e.id))
 }
 
 impl PqChat {
@@ -272,7 +285,23 @@ impl PqChat {
         if self.chains().seen_id(sid, &id) {
             return Err(DropReason::Duplicate);
         }
-        let key = seen_key(&ep.epoch.id, &sender, &device);
+        // review C-1: an epoch pruned, then a device past the bound, before any store write
+        let store = Items(&*self.store);
+        let w = store.pruned(sid).await.map_err(|_| DropReason::Counter)?;
+        if w.is_some_and(|w| ep.epoch.epoch <= w) {
+            return Err(DropReason::Pruned);
+        }
+        let dkey = devices_key(&ep.epoch, &sender);
+        let devices: Vec<String> = store
+            .get(&dkey)
+            .await
+            .map_err(|_| DropReason::Counter)?
+            .unwrap_or_default();
+        let new_device = !devices.contains(&device);
+        if new_device && devices.len() >= DEVICES_MAX {
+            return Err(DropReason::Devices);
+        }
+        let key = seen_key(&ep.epoch, &sender, &device);
         let seen: Vec<u64> = Items(&*self.store)
             .get(&key)
             .await
@@ -290,6 +319,23 @@ impl PqChat {
                 .map_err(|_| DropReason::Content)?,
         );
         // counted only once it opened: a record that fails later spends nothing of the scope
+        if new_device {
+            let mut full = false;
+            store
+                .update::<Vec<String>, _>(&dkey, |v| {
+                    let mut v = v.unwrap_or_default();
+                    full = !v.contains(&device) && v.len() >= DEVICES_MAX;
+                    if !full && !v.contains(&device) {
+                        v.push(device.clone());
+                    }
+                    Ok(v)
+                })
+                .await
+                .map_err(|_| DropReason::Counter)?;
+            if full {
+                return Err(DropReason::Devices);
+            }
+        }
         let c = r.counter;
         Items(&*self.store)
             .update::<Vec<u64>, _>(&key, |v| {
@@ -505,6 +551,10 @@ impl PqChat {
                 .map(|(_, e)| e.epoch.admins.clone())
         };
         self.stores_changed(&ep, parent.as_deref()).await;
+        // review C-1: the epochs EPOCHS_KEPT or more below this one pruned (the watermark only rises)
+        if let Some(w) = ep.epoch.epoch.checked_sub(EPOCHS_KEPT) {
+            Items(&*self.store).prune(&sid, w).await?;
+        }
         if parent.is_some() && ep.epoch.epoch > 0 {
             let c = self
                 .net
@@ -759,7 +809,7 @@ impl PqChat {
             return Err(PqChatError::NotMember);
         }
         let device = self.device().await?;
-        let counter = self.take_counter(&ep.epoch.id, &device).await?;
+        let counter = self.take_counter(&ep.epoch, &device).await?;
         let heads = self
             .timelines()
             .get(&sid)

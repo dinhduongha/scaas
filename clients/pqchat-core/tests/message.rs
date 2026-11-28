@@ -22,7 +22,7 @@ use pqchat_core::message::{
 use pqchat_core::model::{hex, Epoch, ZERO32};
 use pqchat_core::order::{self, display_order, Shown};
 use pqchat_core::session::Me;
-use pqchat_core::{DropReason, Items, MemoryStore, PqChat};
+use pqchat_core::{DropReason, Items, MemoryStore, PqChat, PqChatStore};
 use scaas_sdk::app_core::AppKey;
 use scaas_sdk::pqchat_keys::{PqMessageHeader, PqSealedMessage};
 use scaas_sdk::SecretBytes;
@@ -160,8 +160,19 @@ async fn counters_from_zero_per_epoch_and_device() {
             .unwrap();
     assert_eq!((a.sealed.record.counter, b.sealed.record.counter), (0, 1));
     assert_eq!(a.sealed.record.device, d);
-    assert_eq!(w.pq.next_counter(&o.e.id, &d).await.unwrap(), 2);
-    assert_eq!(w.pq.next_counter(&hex(&[0x99; 32]), &d).await.unwrap(), 0);
+    assert_eq!(w.pq.next_counter(&o.e, &d).await.unwrap(), 2);
+    assert_eq!(
+        w.pq.next_counter(
+            &Epoch {
+                id: hex(&[0x99; 32]),
+                ..o.e.clone()
+            },
+            &d
+        )
+        .await
+        .unwrap(),
+        0
+    );
     // b names a as its parent
     assert_eq!(b.sealed.record.parents, vec![a.sealed.message_id.clone()]);
     let (bob, ep) = bob_reads(&w, &o).await;
@@ -198,7 +209,7 @@ async fn counter_taken_before_the_seal() {
         .await
         .is_err());
     assert_eq!(
-        w.pq.next_counter(&o.e.id, &d).await.unwrap(),
+        w.pq.next_counter(&o.e, &d).await.unwrap(),
         2,
         "the counter is spent"
     );
@@ -241,7 +252,7 @@ impl pqchat_core::PqChatStore for NoCounter {
         expected: u64,
         value: &[u8],
     ) -> Result<bool, pqchat_core::StoreFault> {
-        if key.starts_with("own/") {
+        if key.contains("/own/") {
             return Err(pqchat_core::StoreFault::Io);
         }
         self.0.replace(key, expected, value)
@@ -255,7 +266,7 @@ async fn counter_exhausted() {
     let w = world().await;
     let (o, _) = sending(&w).await;
     let d = w.pq.device().await.unwrap();
-    let key = own_key(&o.e.id, &d);
+    let key = own_key(&o.e, &d);
     Items(&*w.store)
         .update::<u64, _>(&key, |_| Ok(5))
         .await
@@ -271,7 +282,7 @@ async fn counter_exhausted() {
         .unwrap();
     let e = w.pq.seal(&o.s, &me(&w.alice), &txt("b"), None).await;
     assert_eq!(e.err().map(|e| e.code()), Some("CounterExhausted"));
-    assert_eq!(w.pq.next_counter(&o.e.id, &d).await.unwrap(), u64::MAX);
+    assert_eq!(w.pq.next_counter(&o.e, &d).await.unwrap(), u64::MAX);
     assert_eq!(w.pq.timeline(&o.e.session_id).len(), 1);
 }
 
@@ -326,8 +337,8 @@ async fn long_chain_fresh_store() {
     assert_eq!(w.net.writes(), 0);
 }
 
-/// A member signing under 500 new device ids at counter 2,000: every message shown, the held positions within their bound
-/// (the least recently used dropped), no key kept beyond them.
+/// A member signing under 500 new device ids at counter 2,000 (16 per epoch, review C-1): every message shown, the held
+/// positions within their bound (the least recently used dropped), no key kept beyond them.
 #[tokio::test(flavor = "multi_thread")]
 async fn five_hundred_devices_keep_positions_bounded() {
     let _one = ONE.lock().await;
@@ -336,10 +347,17 @@ async fn five_hundred_devices_keep_positions_bounded() {
     let (bob, ep) = bob_reads(&w, &o).await;
     let sid = &o.e.session_id;
     for n in 0..500u32 {
+        // 16 devices per (epoch, sender) are read (review C-1): the devices spread over epochs of the same key
+        let mut e = o.e.clone();
+        e.id = format!("0x{:064x}", n / 16 + 1);
+        let ep = OpenEpoch {
+            epoch: e.clone(),
+            ..(*ep).clone()
+        };
         let m = sealed_at(
             &w,
             &w.alice,
-            &o.e,
+            &e,
             &o.k,
             &dev(n + 100),
             2000,
@@ -919,4 +937,77 @@ async fn sender_stops_using_an_epoch_with_a_complete_child() {
     assert_eq!(b.sealed.record.epoch_id, e1.id);
     assert_eq!(b.sealed.record.counter, 0);
     assert_eq!(w.net.writes(), 0);
+}
+
+/// `alice`'s message at `counter` from device `d` in `e` (the flood's).
+async fn flood(w: &World, o: &Opened, e: &Epoch, d: u32, counter: u64) -> Vec<u8> {
+    let b = r#"{"body":"f","type":"text"}"#;
+    sealed_at(w, &w.alice, e, &o.k, &dev(d), counter, b, vec![])
+        .await
+        .env
+}
+
+/// Review C-1 = F-1 (CLI-PQC-07, CLI-PQC-09; user-profiles spec §7.2): a member who sends from a fresh device per message, in
+/// epoch after epoch, keeps the reader's store bounded. Per (epoch, sender) 16 devices are read and the 17th is dropped
+/// (`devices`), nothing written; an epoch `EPOCHS_KEPT` (4) below the newest one in use is pruned: its items are gone and a
+/// late message of it is dropped (`pruned`). Controls: the 16th device reads; a late message of a kept epoch reads.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_device_and_epoch_flood_stays_bounded() {
+    let _one = ONE.lock().await;
+    let w = world().await;
+    let o = opened(&w, &[&w.alice, &w.bob]).await;
+    let store = Arc::new(MemoryStore::new());
+    let bob = PqChat::with_net(w.app.clone(), w.net.clone(), store.clone(), conf());
+    let k = bob
+        .open_epoch(&o.s, &o.e.id, &w.bob.key, &w.bob.ua, None)
+        .await
+        .unwrap()
+        .k;
+    let mut eps = vec![];
+    let mut counts = vec![];
+    for n in 0..12u32 {
+        let mut e = o.e.clone();
+        (e.epoch, e.id, e.parent) = (n.into(), format!("0x{:064x}", n + 1), ZERO32.into());
+        let ep = OpenEpoch {
+            chain: CHAIN.into(),
+            epoch: e.clone(),
+            k: k.clone(),
+        };
+        let ep = bob.use_epoch(&o.s, ep).await.unwrap();
+        // the 17th device writes nothing: the devices item keeps its revision
+        let devices = format!("e/{}/{n}/devices/{}/{}", e.session_id, e.id, w.alice.ua);
+        let rev = || store.load(&devices).unwrap().map(|i| i.revision);
+        for d in 0..17 {
+            let before = rev();
+            let r = bob
+                .receive(&ep, flood(&w, &o, &e, 1000 * n + d, 0).await)
+                .await;
+            match d {
+                16 => {
+                    assert_eq!(r.err().map(|x| x.name()), Some("devices"), "epoch {n}");
+                    assert_eq!(rev(), before, "nothing written");
+                }
+                _ => assert!(r.is_ok(), "epoch {n} device {d}"),
+            }
+        }
+        counts.push(store.count());
+        eps.push((e, ep));
+    }
+    // bounded: from the fifth epoch on, each new epoch prunes one, so the count stops growing
+    assert!(counts[4..].windows(2).all(|c| c[1] <= c[0]), "{counts:?}");
+    assert!(counts[11] < 5 * 20, "{counts:?}");
+    for (i, want) in [(7, Some("pruned")), (0, Some("pruned")), (8, None)] {
+        let (e, ep) = &eps[i];
+        // a device read before, its next counter
+        let r = bob
+            .receive(ep, flood(&w, &o, e, 1000 * i as u32, 1).await)
+            .await;
+        assert_eq!(r.err().map(|x| x.name()), want, "late message of epoch {i}");
+    }
+    let drops: BTreeMap<&str, u64> = bob
+        .dropped(&o.e.session_id)
+        .into_iter()
+        .map(|(d, n)| (d.name(), n))
+        .collect();
+    assert_eq!(drops, BTreeMap::from([("devices", 12), ("pruned", 2)]));
 }

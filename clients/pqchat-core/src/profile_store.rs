@@ -24,6 +24,7 @@ fn fault(e: Error) -> StoreFault {
         Error::VaultFormat | Error::ProfileFormat => StoreFault::VaultFormat,
         Error::ProfileRollback => StoreFault::ProfileRollback,
         Error::ProfileDamaged => StoreFault::ProfileDamaged,
+        Error::ProfilePartFull => StoreFault::ProfilePartFull,
         _ => StoreFault::Io,
     }
 }
@@ -42,6 +43,22 @@ impl PqChatStore for ProfileStore {
             Err(Error::StoreConflict) => Ok(false),
             Err(e) => Err(fault(e)),
         }
+    }
+
+    fn delete(&self, key: &str, expected: u64) -> Result<bool, StoreFault> {
+        match self.0.delete(key, expected) {
+            Ok(()) => Ok(true),
+            Err(Error::StoreConflict) => Ok(false),
+            Err(e) => Err(fault(e)),
+        }
+    }
+
+    fn prune(&self, session: &str, epoch: u64) -> Result<(), StoreFault> {
+        self.0.prune(session, epoch).map_err(fault)
+    }
+
+    fn pruned(&self, session: &str) -> Result<Option<u64>, StoreFault> {
+        self.0.pruned(session).map_err(fault)
     }
 
     fn sealed(&self) -> bool {

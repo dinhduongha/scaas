@@ -400,8 +400,8 @@ impl PqChat {
             .flatten())
     }
 
-    /// Keeps `body` as the draft of a post or reply (see [`PqChat::draft`]); `None` clears it. `Argument` on a store that is
-    /// not sealed.
+    /// Keeps `body` as the draft of a post or reply (see [`PqChat::draft`]); `None` clears it: the item is removed, not kept
+    /// empty (review C-5 (b)). `Argument` on a store that is not sealed.
     // ponytail: the draft's text is a plain `String` (not wiped), as the post's body the user sends from it
     pub async fn set_draft(
         &self,
@@ -410,10 +410,14 @@ impl PqChat {
         body: Option<String>,
     ) -> Result<(), PqChatError> {
         let key = self.draft_item(topic_id, parent.as_deref())?;
-        crate::Items(&*self.store)
-            .update::<Option<String>, _>(&key, |_| Ok(body.clone()))
-            .await?;
-        Ok(())
+        let items = crate::Items(&*self.store);
+        match body {
+            None => items.delete(&key).await,
+            Some(b) => items
+                .update::<Option<String>, _>(&key, |_| Ok(Some(b.clone())))
+                .await
+                .map(drop),
+        }
     }
 
     fn draft_item(&self, topic_id: &str, parent: Option<&str>) -> Result<String, PqChatError> {
