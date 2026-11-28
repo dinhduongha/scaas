@@ -60,7 +60,7 @@ MUTANTS = [
      [(ROOT, "    let m = match std::fs::symlink_metadata(root) {\n", "    let m = match std::fs::metadata(root) {\n")],
      CLI + "root_modes_and_symlink"),
     ("the settings not applied at sdk()",
-     [(UP, "        apply::apply(&settings, &mut chain_profiles, &mut limits)?;\n", "")],
+     [(UP, "            apply::apply(\n                &s,\n                &mut chain_profiles,\n                &mut limits,\n                open.core().protected(),\n            )?;\n", "            let _ = &s;\n")],
      SDK_UP + "e7_settings_applied_at_sdk"),
     ("set-settings without the passphrase the open read",
      [(CALLS, "        let p = cx.profile_pass.clone();\n        prof(cx)?.set_settings(s, p).await?;\n",

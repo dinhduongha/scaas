@@ -28,6 +28,11 @@ CK_T = "cd clients/clientkeys && ../../scripts/capped node --test "
 PQC = "clients/pqchat-core/src/"
 PQC_T = "cd clients/pqchat-core && " + CAP
 PQC_H = PQC_T + "--features test-hooks "
+SDK = "clients/scaas-sdk/src/"
+SDK_T = "cd clients/scaas-sdk && " + CAP
+SDK_UP = SDK_T + "--features user-profile,test-hooks "
+APPLY = SDK + "user_profile/apply.rs"
+UPM = SDK + "user_profile/mod.rs"
 MUTANTS = [
     # group 1, scaas-matrix (D-1 = F-6 = H-3, D-2, D-3, D-7 part 1)
     ("D-1: a transport call not holding the gate",
@@ -270,6 +275,66 @@ MUTANTS = [
     ("A-5 carry-over: hide not taking the name again under its lock",
      [(SP + "hidden.rs", "        if now.name != info.name || now.hidden {\n            return Err(Error::StoreConflict);\n        }\n", "")],
      SP_H + "--test hidden hide_after_a_rename_keeps_the_new_name"),
+    # group 4, scaas-sdk
+    ("H-1: an unprotected profile's settings applied whole",
+     [(APPLY, "    if !protected && weakens {\n        return Err(SdkError::ProfilePassphraseRequired);\n    }\n", "    let _ = (protected, weakens);\n")],
+     SDK_UP + "--lib user_profile::apply::tests::h1_unprotected_applies_only_what_strengthens"),
+    ("B-4: a credential on the first of two endpoints with its label",
+     [(APPLY, "        let (Some(e), None) = (named.next(), named.next()) else {\n", "        let Some(e) = named.next() else {\n")],
+     SDK_UP + "--lib user_profile::apply::tests::b4_credential_label_names_one_endpoint"),
+    ("B-4: a label naming no endpoint selects nothing",
+     [(APPLY, "        let (Some(e), None) = (named.next(), named.next()) else {\n            return Err(SdkError::Argument);\n",
+       "        let (Some(e), None) = (named.next(), named.next()) else {\n            continue;\n")],
+     SDK_UP + "--lib user_profile::apply::tests::b4_credential_label_names_one_endpoint"),
+    ("H-1 call 2: a credential to any http:// endpoint",
+     [(APPLY, "        if !takes_credential(&e.url) {\n            return Err(SdkError::Argument);\n        }\n", "")],
+     SDK_UP + "--lib user_profile::apply::tests::h1_credential_to_http_only_when_local"),
+    ("H-1 call 2: a host starting with localhost is local",
+     [(APPLY, '        ("http", Some("localhost")) => true,\n', '        ("http", Some(h)) if h.starts_with("localhost") => true,\n')],
+     SDK_UP + "--lib user_profile::apply::tests::h1_credential_to_http_only_when_local"),
+    ("F-7: settings add verifier endpoints",
+     [(APPLY, "        for list in [EndpointList::Rpc, EndpointList::Gateways] {\n",
+       "        for list in [EndpointList::Rpc, EndpointList::Gateways, EndpointList::Verifiers] {\n")],
+     SDK_UP + "--lib user_profile::apply::tests::e7_settings_apply_to_chain_profiles"),
+    ("F-7: strict_majority leaves the verifier policy",
+     [(APPLY, "            p.verifier_policy = Policy::StrictMajority;\n", "")],
+     SDK_UP + "--lib user_profile::apply::tests::e7_settings_apply_to_chain_profiles"),
+    ("B-8: a credential path opened whatever its type",
+     [(APPLY, "            if !std::fs::metadata(f).is_ok_and(|m| m.is_file()) {\n                return Err(SdkError::Argument);\n            }\n", "")],
+     SDK_UP + "--lib user_profile::apply::tests::b8_credential_fifo_refused"),
+    ("C-2: pqchat_part on an unprotected profile",
+     [(UPM, "        if !core.protected() {\n            return Err(SdkError::ProfilePassphraseRequired);\n        }\n        Ok(RawPart::new(", "        Ok(RawPart::new(")],
+     SDK_UP + "--test user_profile c2_h2_pqchat_part_refusals"),
+    ("B-5: the authenticator asked before the passphrase is checked",
+     [(UPM, "        run(move || pass.with(|p| open.verify_passphrase(p))).await?;\n", "        drop((open, pass));\n")],
+     SDK_UP + "--test user_profile g6_platform_open_after_enable"),
+    ("D-4: on_lock accepted while a lock runs",
+     [(UPM, "            .as_mut()\n            .ok_or(SdkError::ProfileLocked)?\n", "            .get_or_insert_with(Vec::new)\n")],
+     SDK_UP + "--test user_profile d4_closer_registered_while_locking_is_refused"),
+    ("D-4: delete runs the closers under the sdk mutex",
+     [(UPM, "        self.run_closers().await;\n        if let Some(s) = self.sdk.lock().await.as_ref() {\n            s.close().await;\n        }\n",
+       "        let held = self.sdk.lock().await;\n        self.run_closers().await;\n        if let Some(s) = held.as_ref() {\n            s.close().await;\n        }\n")],
+     SDK_UP + "--test user_profile d4_closer_registered_while_locking_is_refused"),
+    ("D-5: a closer awaited inline, unbounded",
+     [(UPM, "            let task = tokio::spawn(c);\n            let abort = task.abort_handle();\n            if tokio::time::timeout(CLOSER_BOUND, task).await.is_err() {\n                abort.abort();\n            }\n",
+       "            c.await;\n")],
+     SDK_UP + "--test user_profile d5_hanging_or_panicking_closer_still_locks"),
+    ("B-1: a relay fee pays an imported call",
+     [(SDK + "wallet/ops.rs", "                    || paid.state == \"imported\"\n", "")],
+     SDK_T + "--test wallet_ops b1_relay_fee_refuses_an_imported_call"),
+    ("B-2: a followed import self-relayed without its confirm",
+     [(SDK + "op/submit.rs", "                        if row.imported && !named {\n                            return Err(SdkError::ConfirmationMissing);\n                        }\n", "                        let _ = named;\n")],
+     SDK_T + "--lib op::tests::b2_followed_import_not_resigned_without_its_confirm"),
+    ("B-2: follow_imported not keeping the origin",
+     [(SDK + "op/follow.rs", "                row.imported = true;\n", "")],
+     SDK_T + "--lib op::tests::b2_followed_import_not_resigned_without_its_confirm"),
+    ("B-2: the confirm's contract not compared",
+     [(SDK + "op/submit.rs", "                            .is_some_and(|c| c.contract.eq_ignore_ascii_case(&row.contract));\n", "                            .is_some();\n")],
+     SDK_T + "--lib op::tests::b2_followed_import_not_resigned_without_its_confirm"),
+    ("B-7: a retry after a failed scrub write refused",
+     [(SDK + "vault/seeds.rs", "                    let ks = sdk.keystore.update(|_| Ok(())).await?;\n                    sdk.emit(Event::KeystoreChanged { rev: ks.rev });\n                    return Ok(());\n                }\n",
+       "                    return Err(SdkError::Argument);\n                }\n")],
+     SDK_T + "--lib vault::tests::b7_lock_key_separately_retry_finishes_the_scrub"),
 ]
 
 if __name__ == "__main__":

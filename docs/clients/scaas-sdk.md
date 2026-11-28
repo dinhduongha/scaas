@@ -714,6 +714,10 @@ instance lock released), the SDK's `g11_sdk_twice_and_locked`, `g11_no_request_a
 `UserProfile::on_lock` (its closers run before `Sdk::close`, at delete, and at a drop without lock), plan W2,
 `w2_on_lock_closers_run_before_the_stores_close`, `w2_switch_closes_before_the_next_open`; SPECIFIED: the clients' switch, wave 2), on
 desktop and mobile.
+**Change (controller 2026-11-28, review D-4 = F-8 = H-4, D-5; BUILT, `d4_closer_registered_while_locking_is_refused`,
+`d5_hanging_or_panicking_closer_still_locks`):** `lock` and `delete` take the closers once, so `on_lock` from then on is
+`ProfileLocked`; both run them before the `sdk` mutex is taken, each as its own task awaited at most 15 s (aborted past it, a panic
+ending at its join), then `Sdk::close` and the store close run whatever happened.
 
 <a id="CLI-UPR-08"></a>**CLI-UPR-08** — **The profile list shows the user-given names only; a profile may be hidden from it and is
 then opened only by typing its name** (owner 2026-11-27; BUILT: `list`, `open_hidden`, `scaas-profile` `tests/hidden.rs`, the
@@ -855,6 +859,11 @@ mark, idle-lock and clipboard choice only on the user's confirm of each, and alw
 `ProfileImportOpen`, header reasons in the local log, a new profile passphrase and a new PqChat device id. **Change (controller
 2026-11-28, review B-10; BUILT, `scaas-profile` `import_drops_the_cursors`):** the imported `sdk.state` loses its history
 `cursors` (a cursor as written would set where a watch starts; `u64::MAX` silenced it), so every watch starts again.
+**Change (controller 2026-11-28, review B-1, B-2; BUILT, `b1_relay_fee_refuses_an_imported_call`,
+`b2_followed_import_not_resigned_without_its_confirm`):** a relay fee whose paid call is an `imported` operation not yet followed
+is `Argument`; a followed imported operation keeps `imported` in its row, and its self-relay re-sign (the payer's key over the
+import's `contract` and calldata) is `ConfirmationMissing` unless `Op::resend_imported` names that contract
+(`ConfirmImportedResign`, Rust-only until W7); the same-bytes arms of `resend` are unchanged.
 
 <a id="CLI-UPR-19"></a>**CLI-UPR-19** — **The sealed store: AES-256-GCM-SIV with a random nonce per seal, pinned length-framed
 associated data, HMAC file names, one manifest per part with tombstones, and an anchor over generation, manifests and envelope**
@@ -947,6 +956,10 @@ envelope; the seed's sealed backup and device link leave it out and say so; a si
 `lock_key_separately` moves an existing import under its own passphrase and rewrites `keystore.prev` in the same procedure. A
 platform unlock of the profile leaves readable its settings, the keystore's public fields, the operation history, the PqChat and
 Matrix stores and PqVault's cache; no seed, imported key, key-locked key, PqVault item or sealed PqChat history.
+**Change (controller 2026-11-28, review B-7; BUILT, `vault::tests::b7_lock_key_separately_retry_finishes_the_scrub`):** a key
+already key-locked with no plain vault (the second write failed, or a crash between the two) gets the `keystore.prev` scrub write
+alone from `lock_key_separately`, `Ok`; residual stated: until that call, or any later keystore write, `keystore.prev` may still
+hold the plain vault.
 
 <a id="CLI-UPR-25"></a>**CLI-UPR-25** — **A re-seal holds the profile's exclusive store write lock for its whole run; no write is
 lost** (controller call; BUILT: `scaas-profile` `writer_waits_then_busy`, `writer_through_change_waits_and_lands`; SPECIFIED: the
@@ -969,6 +982,14 @@ it, and turning the clipboard opt-in on need the passphrase, checked against the
 that only strengthens, or picks the default chain profile, does not. **Change (owner 2026-11-28; BUILT, `scaas-profile`
 `reverse_of_a_strengthening_weakens`):** the reverse of a strengthening counts as weakening: a chain profile's `strict_majority`
 turned off, a lowered cap raised or removed, per chain profile and global.
+**Change (controller 2026-11-28 call 2, review H-1 = B-4, F-7; BUILT, the SDK's `user_profile::apply`,
+`h1_unprotected_settings_apply_only_what_strengthens`, `apply::tests::{h1_*, b4_*, e7_*}`):** an unprotected profile's settings
+are a plain file anyone who writes the root can plant, so `UserProfile::sdk` applies only what strengthens there (lowered caps,
+`strict_majority`); settings that add an endpoint or name a credential are `ProfilePassphraseRequired` until the profile is
+protected. On any profile a credential's label names exactly one endpoint of its list after the merge (else `Argument`), and an
+`http://` endpoint takes a credential only when local: an IP literal in 127.0.0.0/8 or `::1`, or the literal host `localhost`
+(no DNS lookup decides it); a credential file is a regular file. No verifier endpoint is added from settings (CLI-TUI-06), and
+`strict_majority` sets the verifier policy too.
 
 <a id="CLI-UPR-27"></a>**CLI-UPR-27** — **An import is two calls: a preview of everything in the file, then the import of the user's
 choices** (controller call; BUILT: `scaas-profile` `preview_then_import`, `import_temporary_directory`, the SDK's

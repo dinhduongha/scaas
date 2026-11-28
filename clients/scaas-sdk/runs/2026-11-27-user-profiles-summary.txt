@@ -436,3 +436,13 @@ RV C-2 C-3 F-3 H-2 C-5 C-6 C-7 | pqchat-core chain_ (anvil, --ignored --test-thr
 RV C-2 C-3 F-3 H-2 C-5 C-6 C-7 | format.sh --check rust; docs_check check; paths; test_docs_check | cb9e8bcab | 0 | clean; 0 errors, 8 warnings (old budgets); 0; ok
 RV C-2 C-3 F-3 H-2 C-5 C-6 C-7 | mutants rv (17 new rows; 5 C-1 / C-5(b) rows in touched files re-run), one at a time | cb9e8bcab | 0 | 64 mutants, 64 killed
 RV C-2 C-3 F-3 H-2 C-5 C-6 C-7 | moved anchors re-run alone: t4 "skip the membership check", chainstore "R-7 (a): the pending replay drops a check that could not run"; e2e rows 6, 7 updated, not run (Docker, Synapse) | cb9e8bcab | 0 | killed (t4 11/11, chainstore 51/51)
+RV H-1 B-4 F-7 B-8 G-6(c) C-2 H-2 B-5 H-8 D-4 D-5 B-9 D-7 D-8 B-11 B-1 B-2 B-10 B-7 | 2026-11-17-scaas-sdk-gates.sh --only sdk-test (features F) | fcd82a745 | 0 | 527 passed, 0 failed, 18 ignored (42 binaries)
+RV H-1 B-4 F-7 B-8 G-6(c) C-2 H-2 B-5 H-8 D-4 D-5 B-9 D-7 D-8 B-11 B-1 B-2 B-10 B-7 | gates.sh sdk-clippy, sdk-clippy-default, sdk-wasm, features | fcd82a745 | 0 | clean; clean; ok; 5 passed
+RV H-1 B-4 F-7 B-8 G-6(c) C-2 H-2 B-5 H-8 D-4 D-5 B-9 D-7 D-8 B-11 B-1 B-2 B-10 B-7 | scaas-sdk --features user-profile,test-hooks --test user_profile; --lib user_profile | fcd82a745 | 0 | 47 passed; 7 passed
+RV H-1 B-4 F-7 B-8 G-6(c) C-2 H-2 B-5 H-8 D-4 D-5 B-9 D-7 D-8 B-11 B-1 B-2 B-10 B-7 | scaas-sdk clippy --features user-profile,test-hooks --all-targets -D warnings | fcd82a745 | 0 | clean
+RV H-1 B-4 F-7 B-8 G-6(c) C-2 H-2 B-5 H-8 D-4 D-5 B-9 D-7 D-8 B-11 B-1 B-2 B-10 B-7 | scaas-profile cargo test; --features test-hooks; clippy --all-targets -D warnings default and test-hooks | fcd82a745 | 0 | 52 passed; 132 passed; clean
+RV H-1 B-4 F-7 B-8 G-6(c) C-2 H-2 B-5 H-8 D-4 D-5 B-9 D-7 D-8 B-11 B-1 B-2 B-10 B-7 | scaas-cli cargo test --locked (one_command_per_sdk_call_both_ways with Op::resend_imported's EXCLUDED row) | fcd82a745 | 0 | 33 passed
+RV H-1 B-4 F-7 B-8 G-6(c) C-2 H-2 B-5 H-8 D-4 D-5 B-9 D-7 D-8 B-11 B-1 B-2 B-10 B-7 | format.sh --check rust py; docs_check check; paths; test_docs_check | fcd82a745 | 0 | clean; 0 errors, 8 warnings (old budgets); 0; ok
+RV H-1 B-4 F-7 B-8 G-6(c) C-2 H-2 B-5 H-8 D-4 D-5 B-9 D-7 D-8 B-11 B-1 B-2 B-10 B-7 | mutants rv (18 new rows), one at a time | fcd82a745 | 0 | 82 mutants, 82 killed
+RV H-1 B-4 F-7 B-8 G-6(c) C-2 H-2 B-5 H-8 D-4 D-5 B-9 D-7 D-8 B-11 B-1 B-2 B-10 B-7 | mutants w2 (D-7 (3): 3 new rows; 3 moved anchors), one at a time | fcd82a745 | 0 | 9 mutants, 9 killed
+RV H-1 B-4 F-7 B-8 G-6(c) C-2 H-2 B-5 H-8 D-4 D-5 B-9 D-7 D-8 B-11 B-1 B-2 B-10 B-7 | moved anchors re-run alone: w4 "follow_imported sending instead of following", w6 "the settings not applied at sdk()" | fcd82a745 | 0 | killed (w4 10/10, w6 16/16)

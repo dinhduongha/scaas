@@ -36,7 +36,7 @@ MUTANTS = [
      [(FO, 'if row.state != "imported" {', 'if row.state == "signed" || row.state == "sent" {')],
      LIB + "w4_follow_refuses_other_states"),
     ("follow_imported sending instead of following",
-     [(FO, '                row.state = "sent".into();\n                state::put(&sdk, &row).await\n',
+     [(FO, '                row.state = "sent".into();\n                row.imported = true;\n                state::put(&sdk, &row).await\n',
        "                super::submit::send(&sdk, row).await;\n                Ok(())\n")],
      LIB + "w4_follow_then_state_reads"),
     ("resume sending an imported row",
