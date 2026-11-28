@@ -91,7 +91,7 @@ MUTANTS = [
     ),
     (
         "the chain id of the entry not compared",
-        [(CS, "                .is_ok_and(|i| i.to_string() == chain_id)", "                .is_ok()")],
+        [(CS, "            i.to_string() == chain_id\n", "            true\n")],
         STORES + "chainstore_names_its_chain_id",
     ),
     (
@@ -134,8 +134,13 @@ MUTANTS = [
         STORES + "chainstore_address_pinned",
     ),
     (
-        "E-1 (2): any storedCount taken",
-        [(CS, "            .filter(|n| (offset..=STORED_MAX).contains(n))", "            .filter(|_| true)")],
+        "E-1 (2), R-4: a storedCount above STORED_MAX taken",
+        [(CS, "            .filter(|n| *n <= STORED_MAX)", "            .filter(|_| true)")],
+        STORES + "stored_count_checked",
+    ),
+    (
+        "E-1 (2), R-4: a storedCount below the kept position taken",
+        [(CS, "        if n < offset {\n            return Err(PqChatError::StoreBehind);", "        if false {\n            return Err(PqChatError::StoreBehind);")],
         STORES + "stored_count_checked",
     ),
     (
@@ -150,19 +155,19 @@ MUTANTS = [
     ),
     (
         "A-3: the read position without the chain id",
-        [(CS, "            self.app.chain_id(&c.chain)?,", "            0,")],
+        [(CS, "            self.app.chain_pair(&c.chain)?.0,", "            0,")],
         STORES + "read_position_per_chain",
     ),
     (
         "E-4: an RPC error while verifying dropped as a signature",
-        [(MS, "            Err(e @ scaas_sdk::SdkError::Rpc(_)) => return Err(e.into()),",
+        [(MS, "            Err(e @ scaas_sdk::SdkError::Rpc(_)) if e.code() != \"Revert\" => return Err(e.into()),",
           "            Err(scaas_sdk::SdkError::Rpc(_)) => return Ok(Err(DropReason::Signature)),")],
         STORES + "verification_rpc_error_keeps_the_payload",
     ),
     (
         "E-4: the position advanced past the payload not checked",
-        [(CS, "                            keep(offset)?;\n                            return Err(x);",
-          "                            keep(offset + 1)?;\n                            return Err(x);")],
+        [(CS, "                                keep(offset)?;\n                                r.remaining = n - offset;",
+          "                                keep(offset + 1)?;\n                                r.remaining = n - offset;")],
         STORES + "verification_rpc_error_keeps_the_payload",
     ),
     (
@@ -235,6 +240,94 @@ MUTANTS = [
         "B-2: code above 1 MiB hashed",
         [(AG, "(code.len() <= super::READ_MAX)", "(code.len() <= super::READ_MAX * 2)")],
         SDK + "code_hash_app_is_a_trusted_code_read",
+    ),
+    # ---- the re-check's fixes (fable-recheck.md, STATUS.md), each check's mutant
+    (
+        "R-8: a ChainConf whose chain_uid is not its profile's served",
+        [(CS, "                && u.eq_ignore_ascii_case(&c.chain_uid)\n", "")],
+        STORES + "store_entries_resolve_by_the_chain_pair",
+    ),
+    (
+        "R-8: an entry's chain_uid not compared with the profile's",
+        [(CS, "                && u.eq_ignore_ascii_case(chain_uid)\n", "")],
+        STORES + "store_entries_resolve_by_the_chain_pair",
+    ),
+    (
+        "R-9: chain_pair's chain_uid not the profile's",
+        [(AG, "        Ok((id, c.profile.chain_uid.to_ascii_lowercase()))", "        Ok((id, String::new()))")],
+        SDK + "code_hash_app_is_a_trusted_code_read",
+    ),
+    (
+        "R-1: the acceptance does not confirm the previewed list",
+        [(CO, "            for e in &p.seen.clone() {", "            for e in &Vec::<crate::session::StoreEntry>::new() {")],
+        RECOVERY + "accept_confirms_the_previewed_list",
+    ),
+    (
+        "R-1: the preview keeps no list",
+        [(CO, "        self.set_prefs(&s.session_id, |p| p.seen = info.stores.clone())?;\n", "")],
+        RECOVERY + "accept_confirms_the_previewed_list",
+    ),
+    (
+        "R-10 (a): the first confirmation clears the spend consent",
+        [(ST, "                    p.chain_spend &= !(later && s.on_chain());", "                    p.chain_spend &= !(s.on_chain() || later && false);")],
+        RECOVERY + "first_open_keeps_the_spend_consent",
+    ),
+    (
+        "R-2: membership checked only after the registry read",
+        [(MS, "        if !ep.epoch.has_member(&r.sender.to_ascii_lowercase()) {\n            return Ok(Err(DropReason::Member));\n        }\n", "")],
+        STORES + "a_failing_check_does_not_hold_the_store",
+    ),
+    (
+        "R-2: a revert retried as a check that could not run",
+        [(MS, "            Err(e @ scaas_sdk::SdkError::Rpc(_)) if e.code() != \"Revert\" => return Err(e.into()),",
+          "            Err(e @ scaas_sdk::SdkError::Rpc(_)) => return Err(e.into()),")],
+        STORES + "a_failing_check_does_not_hold_the_store",
+    ),
+    (
+        "R-2: one more read held at a failing payload",
+        [(CS, "                            if t < CHECK_TRIES {", "                            if t <= CHECK_TRIES {")],
+        STORES + "a_failing_check_does_not_hold_the_store",
+    ),
+    (
+        "R-3: a store behind not reported",
+        [(CO, "                            behind.push((i, r.remaining));", "                            let _ = r.remaining;")],
+        RECOVERY + "open_reports_a_store_behind_the_cap",
+    ),
+    (
+        "R-5: a count below the position a forged store",
+        [(CS, "        if n < offset {\n            return Err(PqChatError::StoreBehind);", "        if n < offset {\n            return Err(PqChatError::InstanceUnlisted);")],
+        STORES + "stored_count_checked",
+    ),
+    (
+        "R-5: a short page a forged store",
+        [(CS, "                r.failed = Some(PqChatError::StoreBehind);", "                r.failed = Some(PqChatError::InstanceUnlisted);")],
+        STORES + "stored_count_checked",
+    ),
+    (
+        "R-7 (a): the pending replay drops a check that could not run",
+        [(MS, "                if self.receive_checked(&ep, b).await.is_err() {", "                if { let _ = self.receive(&ep, b).await; false } {")],
+        STORES + "a_kept_envelope_survives_an_rpc_failure",
+    ),
+    (
+        "R-7 (b): a short page loses the shown count",
+        [(CS, "                r.failed = Some(PqChatError::StoreBehind);\n                return Ok(r);", "                return Err(PqChatError::StoreBehind);")],
+        RECOVERY + "open_keeps_the_shown_count_on_a_failure",
+    ),
+    (
+        "R-7 (b): a failing page read loses the shown count",
+        [(CS, "                Err(x) => {\n                    r.remaining = n - offset;\n                    r.failed = Some(x);\n                    return Ok(r);\n                }\n            };",
+          "                Err(x) => return Err(x),\n            };")],
+        RECOVERY + "open_keeps_the_shown_count_on_a_failure",
+    ),
+    (
+        "R-10 (b): a page read at the end of the list",
+        [(CS, "            if offset >= n {\n                break;", "            if offset > n {\n                break;")],
+        STORES + "stored_range_pages_capped",
+    ),
+    (
+        "R-10 (b): the position advanced per page, not per payload",
+        [(CS, "                offset += 1;\n            }\n            keep(offset)?;", "            }\n            offset += page.len() as u64;\n            keep(offset)?;")],
+        STORES + "verification_rpc_error_keeps_the_payload",
     ),
     (
         "C-2: an empty --rpc runs the fresh gate",
