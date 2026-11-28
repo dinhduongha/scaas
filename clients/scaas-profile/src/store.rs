@@ -8,7 +8,8 @@
 //!   `<64 hex>.lock` and `<64 hex>.tmp.<pid>.<n>` (removed at open); any other file is `VaultFormat`.
 //! - Each part's manifest is the item `manifest:<part>` of the reserved part `profile`: every `(name, rev)` and a tombstone
 //!   per deleted name. The stored rev is the tombstone's plus the caller's revision (the plaintext's JSON `rev`, which the
-//!   face shows), so a re-created item is never a false rollback.
+//!   face shows), so a re-created item is never a false rollback. The raw face ([`Core::put_raw`], [`RawPart`]; review E-1)
+//!   takes the revision as a parameter and stores it as is: its part's only writer, with no delete, so no tombstone.
 //! - A write takes the store write lock (at most 120 s, then `ProfileBusy`, nothing written), writes the item (`put_if`), the
 //!   manifest (`put_if` at its read rev, three tries, then `StoreConflict`), then the anchor; a delete writes the tombstone
 //!   first, then removes the file.
@@ -432,16 +433,34 @@ impl Core {
         self.live()?;
         {
             let g = self.cur();
-            let Some(keys) = &g.keys else {
+            if g.keys.is_none() {
                 return self.plain_get(&g, part, name);
-            };
+            }
+        }
+        Ok(self.sealed_get(part, name)?.map(|(pt, _)| {
+            let caller = rev_of(&pt);
+            (pt, caller)
+        }))
+    }
+
+    /// The raw face (review E-1, plan W1): the item `name` of `part` and its stored rev, which is the caller's revision
+    /// ([`Core::put_raw`]), `None` when absent. An unprotected profile holds no raw item: `ProfilePassphraseRequired`.
+    pub fn get_raw(&self, part: ProfilePart, name: &str) -> Result<Option<Item>, Error> {
+        self.live()?;
+        self.sealed_get(part, name)
+    }
+
+    /// A sealed item and its stored rev after the read rules.
+    fn sealed_get(&self, part: ProfilePart, name: &str) -> Result<Option<Item>, Error> {
+        {
+            let g = self.cur();
+            let keys = g.keys.as_ref().ok_or(Error::ProfilePassphraseRequired)?;
             let m = self.read_manifest(&g, keys, part)?.0;
             match self.item(&g, keys, part, name, &m)? {
                 None => return Ok(None),
                 // a rolled-back item reads (spec §7.2: shown, not fatal; the event is reported)
                 Some((rev, pt, rolled)) if rolled || m.items.get(name) == Some(&rev) => {
-                    let caller = rev_of(&pt);
-                    return Ok(Some((pt, caller)));
+                    return Ok(Some((pt, rev)));
                 }
                 Some(_) => {}
             }
@@ -463,8 +482,7 @@ impl Core {
             })?;
             self.write_anchor(&g)?;
         }
-        let caller = rev_of(&pt);
-        Ok(Some((pt, caller)))
+        Ok(Some((pt, rev)))
     }
 
     /// Replaces (or creates) the item only when the caller's revision of it is `prev` (`None`: absent), else
@@ -485,20 +503,63 @@ impl Core {
         let Some(keys) = &g.keys else {
             return self.plain_put(&g, part, name, prev, bytes);
         };
-        let (m, _) = self.read_manifest(&g, keys, part)?;
-        let cur = self.item(&g, keys, part, name, &m)?;
+        self.put_sealed(&g, keys, part, name, bytes, |m, cur| {
+            if cur.map(|(_, pt)| rev_of(pt)) != prev {
+                return Err(Error::StoreConflict);
+            }
+            let base = match cur {
+                Some((rev, pt)) => rev.checked_sub(rev_of(pt)).ok_or(Error::VaultFormat)?,
+                None => m.tombstones.get(name).copied().unwrap_or(0),
+            };
+            base.checked_add(caller).ok_or(Error::Argument)
+        })
+    }
+
+    /// The raw face (review E-1, plan W1): replaces (or creates) the item only when its stored rev is `expected` (0: absent),
+    /// then its stored rev is `expected + 1`, the revision a parameter and never read from `bytes` (pqchat-core's values
+    /// carry none). Else `StoreConflict`, nothing written. Above 16 MiB, or a revision above 2^53, `Argument`; an unprotected
+    /// profile `ProfilePassphraseRequired`. The raw face is its part's only writer and deletes nothing (plan W1: so the part
+    /// holds no tombstone, and the stored rev stays the caller's across a re-seal, which keeps stored revs).
+    pub fn put_raw(
+        &self,
+        part: ProfilePart,
+        name: &str,
+        expected: u64,
+        bytes: &[u8],
+    ) -> Result<(), Error> {
+        if bytes.len() > MAX_BYTES || expected >= REV_MAX {
+            return Err(Error::Argument);
+        }
+        let _w = self.write_lock()?;
+        let g = self.cur();
+        let keys = g.keys.as_ref().ok_or(Error::ProfilePassphraseRequired)?;
+        self.put_sealed(&g, keys, part, name, bytes, |_, cur| {
+            match cur.map_or(0, |(rev, _)| rev) == expected {
+                true => Ok(expected + 1),
+                false => Err(Error::StoreConflict),
+            }
+        })
+    }
+
+    /// A sealed write under the store write lock the caller holds: `rev_for` gives the stored rev from the manifest and the
+    /// item as stored (its rev and plaintext; a rolled-back item is `ProfileRollback` first), then the item, the manifest and
+    /// the anchor are written.
+    fn put_sealed(
+        &self,
+        g: &Gen,
+        keys: &ProfileKeys,
+        part: ProfilePart,
+        name: &str,
+        bytes: &[u8],
+        rev_for: impl FnOnce(&Manifest, Option<(u64, &Plain)>) -> Result<u64, Error>,
+    ) -> Result<(), Error> {
+        let (m, _) = self.read_manifest(g, keys, part)?;
+        let cur = self.item(g, keys, part, name, &m)?;
         // spec §7.2: writes to a rolled-back item are refused until it is accepted
         if cur.as_ref().is_some_and(|(_, _, rolled)| *rolled) {
             return Err(Error::ProfileRollback);
         }
-        if cur.as_ref().map(|(_, pt, _)| rev_of(pt)) != prev {
-            return Err(Error::StoreConflict);
-        }
-        let base = match &cur {
-            Some((rev, pt, _)) => rev.checked_sub(rev_of(pt)).ok_or(Error::VaultFormat)?,
-            None => m.tombstones.get(name).copied().unwrap_or(0),
-        };
-        let rev = base.checked_add(caller).ok_or(Error::Argument)?;
+        let rev = rev_for(&m, cur.as_ref().map(|(r, pt, _)| (*r, pt)))?;
         if !m.items.contains_key(name) && !m.tombstones.contains_key(name) && m.len() >= PART_MAX {
             return Err(Error::ProfilePartFull);
         }
@@ -510,11 +571,11 @@ impl Core {
             cur.map(|(r, _, _)| r),
             &item_json(rev, &sealed)?,
         )?;
-        self.update_manifest(&g, keys, part, |m| {
+        self.update_manifest(g, keys, part, |m| {
             m.tombstones.remove(name);
             m.items.insert(name.to_string(), rev);
         })?;
-        self.write_anchor(&g)
+        self.write_anchor(g)
     }
 
     /// Deletes the item: its tombstone in the manifest first, then the file.
@@ -934,6 +995,34 @@ fn remove(p: &Path) -> Result<(), Error> {
         Ok(()) => Ok(()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(_) => Err(Error::VaultIo),
+    }
+}
+
+/// One part of the store through the raw face ([`Core::get_raw`], [`Core::put_raw`]): what pqchat-core's adapter holds
+/// (plan W1). Its calls are blocking work. No `Debug`.
+#[derive(Clone)]
+pub struct RawPart {
+    core: Arc<Core>,
+    part: ProfilePart,
+}
+
+impl RawPart {
+    pub fn new(core: Arc<Core>, part: ProfilePart) -> RawPart {
+        RawPart { core, part }
+    }
+
+    pub fn part(&self) -> ProfilePart {
+        self.part
+    }
+
+    /// [`Core::get_raw`] in this part.
+    pub fn get(&self, name: &str) -> Result<Option<Item>, Error> {
+        self.core.get_raw(self.part, name)
+    }
+
+    /// [`Core::put_raw`] in this part.
+    pub fn put(&self, name: &str, expected: u64, bytes: &[u8]) -> Result<(), Error> {
+        self.core.put_raw(self.part, name, expected, bytes)
     }
 }
 

@@ -17,7 +17,7 @@ pub use scaas_profile::{
     check_name, keychain_name, name_key, same_name, Anchor, ConfirmDeleteUnreadable,
     ConfirmPurgeTombstones, ConfirmRebuildIndex, Core, CoreOpen, Error, Head, HiddenMatch, Item,
     KdfParams, Manifest, MatrixStore, Plain, ProfileEvent, ProfileInfo as UserProfileInfo,
-    ProfileKeychain, ProfilePart, ProfileSettings, Verdict, WriteGuard, PART_MAX,
+    ProfileKeychain, ProfilePart, ProfileSettings, RawPart, Step, Verdict, WriteGuard, PART_MAX,
 };
 
 use crate::error::SdkError;
@@ -609,13 +609,23 @@ impl UserProfile {
     }
 
     /// The `SecureStore` face of part `part` for an app core (the part `profile` is the manifests' and no `ProfilePart`). The part
-    /// `sdk` is the profile's own `Sdk`'s, reached only through [`UserProfile::sdk`]: `Argument` (review C-6).
+    /// `sdk` is the profile's own `Sdk`'s, reached only through [`UserProfile::sdk`]: `Argument` (review C-6); the part `pqchat`
+    /// is the raw face's alone, [`UserProfile::pqchat_part`]: `Argument` (plan W1).
     pub fn part_store(&self, part: ProfilePart) -> Result<Arc<dyn SecureStore>, SdkError> {
-        if part == ProfilePart::Sdk {
+        if matches!(part, ProfilePart::Sdk | ProfilePart::PqChat) {
             return Err(SdkError::Argument);
         }
         self.open.core().live()?;
         Ok(PartStore::new(self.open.core().clone(), part)?)
+    }
+
+    /// Part `pqchat` through the store's raw face (plan W1, review E-1): pqchat-core's `ProfileStore` is built over it (spec
+    /// §11's `pqchat_store`, which would make the SDK depend on pqchat-core). The part's only writer: its stored rev is
+    /// pqchat-core's revision. Rust-only; its calls are blocking work. `ProfileLocked` after lock (and every call of a handle
+    /// taken before).
+    pub fn pqchat_part(&self) -> Result<RawPart, SdkError> {
+        self.open.core().live()?;
+        Ok(RawPart::new(self.open.core().clone(), ProfilePart::PqChat))
     }
 
     /// Accepts the item `name` of `part` as it is stored after `Event::ProfileRollback` (spec §7.2: it reads, and writes to
@@ -651,6 +661,13 @@ impl UserProfile {
     /// The profile's store core (its call counter, its hooks).
     pub fn core(&self) -> Arc<Core> {
         self.open.core().clone()
+    }
+
+    /// The store's re-seal hook (`OpenProfile::reseal_hook`): `f` runs after each step of the next re-seals, may block there
+    /// (a re-seal holding the store write lock), and `true` stops it as if the process died (plan W1: pqchat-core's writer
+    /// through `change_passphrase`).
+    pub fn reseal_hook(&self, f: Box<dyn FnMut(scaas_profile::Step) -> bool + Send>) {
+        self.open.reseal_hook(f)
     }
 }
 

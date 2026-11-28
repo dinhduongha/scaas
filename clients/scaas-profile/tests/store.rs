@@ -690,3 +690,94 @@ fn anchor_rows() {
         );
     }
 }
+
+/// Wave 2 W1 (review E-1): the raw face keeps the caller's revision as the stored rev (`expected` 0: absent, then +1), never
+/// one read from the bytes; a stale `expected` writes nothing (`StoreConflict`); an unprotected profile holds no raw item.
+/// Positive control: the round trip itself.
+#[test]
+fn raw_round_trip_keeps_the_callers_revision() {
+    let (d, k) = (tmp(), keys());
+    let c = open(&d, &k).unwrap();
+    assert!(c.get_raw(PQCHAT, SESSION).unwrap().is_none());
+    // no JSON `rev` in pqchat-core's values
+    c.put_raw(PQCHAT, SESSION, 0, b"[1,2]").unwrap();
+    let (pt, rev) = c.get_raw(PQCHAT, SESSION).unwrap().unwrap();
+    assert_eq!((pt.as_slice(), rev), (&b"[1,2]"[..], 1));
+    // a JSON `rev` in the bytes is a value like any other: the stored rev is `expected + 1`
+    c.put_raw(PQCHAT, SESSION, 1, br#"{"rev":7}"#).unwrap();
+    assert_eq!(c.get_raw(PQCHAT, SESSION).unwrap().unwrap().1, 2);
+    assert_eq!(c.manifest(PQCHAT).unwrap().items.get(SESSION), Some(&2));
+    // a stale or a future revision: nothing written
+    for stale in [0, 1, 3] {
+        assert_eq!(
+            code(c.put_raw(PQCHAT, SESSION, stale, b"x")),
+            "StoreConflict"
+        );
+    }
+    let (pt, rev) = c.get_raw(PQCHAT, SESSION).unwrap().unwrap();
+    assert_eq!((pt.as_slice(), rev), (&br#"{"rev":7}"#[..], 2));
+    // another instance reads the same revision
+    drop(c);
+    let c = open(&d, &k).unwrap();
+    assert_eq!(c.get_raw(PQCHAT, SESSION).unwrap().unwrap().1, 2);
+    // an unprotected profile (`g0`): no raw item
+    let u = Core::open(CoreOpen {
+        dir: tmp(),
+        id: ID.into(),
+        gen: 0,
+        keys: None,
+        keychain: None,
+        envelope: env1(),
+        migration_pending: false,
+    })
+    .unwrap();
+    assert_eq!(
+        code(u.put_raw(PQCHAT, SESSION, 0, b"x")),
+        "ProfilePassphraseRequired"
+    );
+    assert_eq!(
+        code(u.get_raw(PQCHAT, SESSION)),
+        "ProfilePassphraseRequired"
+    );
+}
+
+/// W1: two writers of one item at the same `expected`: one lands, the other is `StoreConflict`; the manifest lists one rev.
+#[test]
+fn raw_two_writers_one_refused() {
+    let (d, k) = (tmp(), keys());
+    let c = Arc::new(open(&d, &k).unwrap());
+    let go = Arc::new(std::sync::Barrier::new(2));
+    let writers: Vec<_> = ["a", "b"]
+        .into_iter()
+        .map(|v| {
+            let (c, go) = (c.clone(), go.clone());
+            std::thread::spawn(move || {
+                go.wait();
+                code(c.put_raw(PQCHAT, SESSION, 0, v.as_bytes()))
+            })
+        })
+        .collect();
+    let mut got: Vec<_> = writers.into_iter().map(|w| w.join().unwrap()).collect();
+    got.sort();
+    assert_eq!(got, ["StoreConflict", "ok"]);
+    assert_eq!(c.get_raw(PQCHAT, SESSION).unwrap().unwrap().1, 1);
+    let m = c.manifest(PQCHAT).unwrap();
+    assert_eq!((m.items.get(SESSION), m.items.len()), (Some(&1), 1));
+}
+
+/// W1: a `RawPart` reads and writes its own part only; the same name in another part is another item.
+#[test]
+fn raw_part_bound_to_its_part() {
+    let (d, k) = (tmp(), keys());
+    let c = Arc::new(open(&d, &k).unwrap());
+    let p = scaas_profile::RawPart::new(c.clone(), PQCHAT);
+    assert_eq!(p.part(), PQCHAT);
+    p.put(SESSION, 0, b"chat").unwrap();
+    assert_eq!(p.get(SESSION).unwrap().unwrap().0.as_slice(), b"chat");
+    assert_eq!(c.get_raw(PQCHAT, SESSION).unwrap().unwrap().1, 1);
+    assert!(c.get_raw(ProfilePart::PqVault, SESSION).unwrap().is_none());
+    let v = scaas_profile::RawPart::new(c.clone(), ProfilePart::PqVault);
+    v.put(SESSION, 0, b"vault").unwrap();
+    assert_eq!(p.get(SESSION).unwrap().unwrap().0.as_slice(), b"chat");
+    assert_eq!(v.get(SESSION).unwrap().unwrap().0.as_slice(), b"vault");
+}

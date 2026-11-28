@@ -1665,3 +1665,47 @@ async fn hidden_duplicates_through_sdk() {
         .unwrap();
     assert!(o.core().dir().ends_with(&ids[1]));
 }
+
+/// Plan W1: part `pqchat` has one writer, the raw face of `pqchat_part()` (its stored rev is pqchat-core's revision, so no
+/// `SecureStore` face, which writes the JSON-`rev` form, may touch it): `part_store(PqChat)` is `Argument`. The twins: the
+/// raw part round-trips at the caller's revision; `part_store(PqVault)` still opens.
+#[tokio::test(flavor = "multi_thread")]
+async fn w1_part_store_refuses_pqchat() {
+    let (_ups, up, _) = open_protected().await;
+    assert_eq!(
+        code(up.part_store(ProfilePart::PqChat).map(drop)),
+        "Argument"
+    );
+    assert_eq!(code(up.part_store(ProfilePart::PqVault).map(drop)), "Ok");
+    let raw = up.pqchat_part().unwrap();
+    assert_eq!(raw.part(), ProfilePart::PqChat);
+    tokio::task::spawn_blocking(move || {
+        raw.put("own/e/d", 0, b"1").unwrap();
+        assert_eq!(raw.get("own/e/d").unwrap().unwrap().1, 1);
+    })
+    .await
+    .unwrap();
+}
+
+/// Plan W1: after `UserProfile::lock` the raw part is `ProfileLocked`: a new handle and one taken before the lock. The twin:
+/// both work while the profile is open.
+#[tokio::test(flavor = "multi_thread")]
+async fn w1_pqchat_part_after_lock_profile_locked() {
+    let (_ups, up, _) = open_protected().await;
+    let before = up.pqchat_part().unwrap();
+    let b = before.clone();
+    tokio::task::spawn_blocking(move || b.put("k", 0, b"v").unwrap())
+        .await
+        .unwrap();
+    up.clone().lock().await;
+    assert_eq!(code(up.pqchat_part().map(drop)), "ProfileLocked");
+    let got = tokio::task::spawn_blocking(move || {
+        (
+            before.get("k").map(drop).map_err(|e| e.code()),
+            before.put("k", 1, b"w").map_err(|e| e.code()),
+        )
+    })
+    .await
+    .unwrap();
+    assert_eq!(got, (Err("ProfileLocked"), Err("ProfileLocked")));
+}

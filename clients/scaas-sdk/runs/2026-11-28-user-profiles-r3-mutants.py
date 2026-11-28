@@ -55,7 +55,7 @@ MUTANTS = [
      TS + "g9_export_import_through_sdk"),
     # C-6
     ("C-6 part_store hands out the part sdk",
-     [(U, "        if part == ProfilePart::Sdk {\n            return Err(SdkError::Argument);\n        }\n", "")],
+     [(U, "        if matches!(part, ProfilePart::Sdk | ProfilePart::PqChat) {\n            return Err(SdkError::Argument);\n        }\n", "")],
      TS + "c6_part_store_refuses_the_sdk_part"),
     # C-7: the close abort, the secrets gate, PartStore::gate, the unbacked-delete check
     ("C-7 close aborts no task",

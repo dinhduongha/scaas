@@ -255,6 +255,10 @@ pub const EXCLUDED: &[(&str, &str)] = &[
     ("UserProfile::sdk", "wave 2: the CLI's profile commands"),
     ("UserProfile::part_store", "wave 2: the CLI's profile commands"),
     ("UserProfile::matrix_store", "wave 2: the CLI's profile commands"),
+    (
+        "UserProfile::pqchat_part",
+        "Rust-only: pqchat-core's store adapter over the raw face (plan W1)",
+    ),
     ("UserProfile::settings", "wave 2: the CLI's profile commands"),
     ("UserProfile::set_settings", "wave 2: the CLI's profile commands"),
     ("UserProfile::set_passphrase", "wave 2: the CLI's profile commands"),
@@ -269,6 +273,10 @@ pub const EXCLUDED: &[(&str, &str)] = &[
     ("UserProfile::delete", "wave 2: the CLI's profile commands"),
     ("UserProfile::lock", "wave 2: the CLI's profile commands"),
     ("UserProfile::core", "feature test-hooks: debug-build tests only, never a command"),
+    (
+        "UserProfile::reseal_hook",
+        "feature test-hooks: debug-build tests only, never a command",
+    ),
     ("mod::set_sdk_hook", "feature test-hooks: debug-build tests only, never a command"),
     ("mod::open_sets", "feature test-hooks: debug-build tests only, never a command"),
 ];
