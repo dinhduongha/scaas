@@ -783,6 +783,63 @@ reqwest 0.12) moves with the alloy lane to the 0.5.x line reqwest 0.13 requires,
 stark-backup `p3-*` `=0.9.0-rc.1` pins keep a dated exception (backup proof system, not built into any shipped crate),
 reviewed with the next stark-backup change.
 
+<a id="ARCH-POS-31"></a>
+### ARCH-POS-31 — Anonymity pools for PQZ and Zether: the owner's direction for the research spikes
+- old: — · status: current · owner: yes · date: 2026-11-29 · normative: decisions.md#ARCH-POS-31 · superseded-by: —
+
+**Rule.** The answers to the open questions of the PQZ anonymity note (§15) and the Zether anonymity note (§9), both of
+2026-11-28 (direction 1, PQ stealth
+notes delivered into a pool, and direction 3, a pool modelled on Privacy Pools; no ring signatures; association-set
+provider optional and off by default; ragequit always available). PQZ and Zether stay separate designs.
+
+Shared by both pools:
+- **Hidden amounts from the start.** The first spec carries hidden-amount deposits from the confidential balance (PQZ
+  grade (a): op 1 to the pool sink, then `R_NOTE_IN`; Zether Z-a: transfer to the NUMS sink, LegoGroth16 and a Σ link),
+  not public denominations first.
+- **Public-amount deposits are an option, off by default**: fixed denominations only, a list set at token creation; no
+  variable public amounts.
+- **Withdraw authority is the zero-knowledge proof of `nk` alone**, with no UA signature, as a token property fixed at
+  creation; deposit and ragequit stay signed by the depositor UA; the context word binds recipient, amount, relayer and
+  fee.
+- **Pool sink accepted** as new state of a token with the property: a key expanded from a public seed (PQZ) or a NUMS
+  point (Zether), no known secret, never rolled or spent, its credits kept in state; it is not a UA.
+- **Auditor link** (deposit ↔ withdraw, `label` encrypted to the auditor key and proven): a token-creation option, off by
+  default; without it the auditor reads amounts and endpoints only.
+- **Delivery records stay in contract state** (never-lose-ciphertext covers the KEM-wrapped note opening), wrapped to a
+  **separate payment KEM key version** of the recipient UA, not the CTR-UA-32 key used elsewhere.
+- **Regulated kinds 12 / 13 may enable the property** with association mode `CHAIN_DERIVED` mandatory. `FORCE` does not
+  reach value inside the pool (only `nk` or the depositor's ragequit moves it): an accepted risk.
+- **Exclusion under `CHAIN_DERIVED`**: the issuer excludes a label by a governance call (a governance bit, non-zero
+  `ref` as freezes carry); ragequit stays open, a frozen depositor ragequits to its own account, where the value stays
+  frozen.
+- **Tree**: depth 32, the last 30 roots accepted.
+
+PQZ:
+- **Hash: both rows of the note's §5.** An algebraic hash over `F_q` (Poseidon2-type, S-box `x^3`), with its own
+  cryptanalysis study and review before a spec, is the software path; an SIS (Ajtai) hash as a precompile op is the
+  second choice, which a chain enables or disables (on the SCaaS testnet it is switchable).
+- **Chains without the PQZ precompile**: the property may run on an `OFFCHAIN` token; the verifier UA's signed verdict
+  then decides the pool's soundness, and a dishonest verifier can drain the pool (threat T27): an accepted risk.
+- **Hidden withdraw step B** (`R_NOTE_OUT`, ≈ 15–16 M regular gas [estimate]): measure first; split into two
+  transactions only if it does not fit 2^24 with ≈ 1 M headroom.
+
+Zether:
+- **Withdraw proof: PLONK / KZG over BLS12-381** with our own universal multi-party ceremony, open to contributors (sound
+  if one participant is honest, so no dependency on an outside group).
+- **Z-1ofN** (one-out-of-many over a window of recent notes, no setup) is kept as a later research item, a fallback
+  without setup.
+- **A software Zether verify** (≈ 50–130 M gas today [estimate], over 2^24) is a research item for Zether as a whole, so
+  that Zether and its pool can run without EIP-2537 (ARCH-POS-18).
+
+**Status.** Research direction; nothing is built or specified. The next step is the research spikes of each note (PQZ
+§14: the hash and one measured withdraw relation; Zether §8: the ceremony and a measured withdraw), then a spec per
+token family.
+**Why.** The notes' open questions decide the shape of the spikes; asking them before measuring keeps the spikes on one
+design.
+**Cost if wrong.** A spike measures the wrong relation; an accepted risk (`FORCE` outside the pool, an `OFFCHAIN` pool's
+trust in its verifier) turns out unacceptable to an issuer and needs a token-property switch.
+**Source.** Owner answers, 2026-11-29, to the questions of [research/2026-11-28-pqz-anonymity.md](research/2026-11-28-pqz-anonymity.md) §15 and [research/2026-11-28-zether-anonymity.md](research/2026-11-28-zether-anonymity.md) §9.
+
 ## 2. Node — General
 
 ### NODE-GEN-01 — Node holds no subject funds or keys

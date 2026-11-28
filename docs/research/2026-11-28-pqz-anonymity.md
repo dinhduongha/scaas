@@ -396,6 +396,9 @@ A research spike, no product code:
 
 ## 15. Open questions for the owner
 
+**Answered 2026-11-29:** the owner's answers to every question below are recorded in
+[ARCH-POS-31](../decisions.md#ARCH-POS-31); the questions stay as asked.
+
 1. **Hash**: accept a new algebraic hash over `F_q` (with a cryptanalysis study and review), or an SIS hash with a
    precompile op and no software path (§5)?
 2. **Order**: public denominations (c / c′) first and hidden amounts (a) later, or hidden amounts from the start?
