@@ -380,7 +380,9 @@ impl Op {
     /// means nothing was written or sent (a signature made before a failed write never leaves the SDK): `PreparedUnknown`,
     /// `PreparedStale`, `PolicyRefused`, `FeeAboveCap`, `SubmitPathNone`, `ChainProfileMismatch`, a store failure; a self-relay's
     /// gas recomputed from the signed calldata (owner 2026-11-19, G3: never below the quote's, its transaction sent with it)
-    /// above `Limits::max_gas` `SignedGasAboveCap`, above the chain's per-transaction cap `GasAboveTxCap`.
+    /// above `Limits::max_gas` `SignedGasAboveCap`, above the chain's per-transaction cap `GasAboveTxCap`. An earlier operation
+    /// of the same message on the lane answers with its id and nothing is signed or sent, an `imported` one too (review B-10:
+    /// its state stays `InFlight { Imported }` until [`Op::follow_imported`]).
     pub async fn submit(
         &self,
         prepared: Arc<Prepared>,
@@ -526,6 +528,7 @@ impl Op {
                     state: "signed".into(),
                     detail: "Signed".into(),
                     landed: None,
+                    imported: false,
                     relayer_bound: envelope(&prepared.t.message)
                         .and_then(|e| e.get("mode"))
                         .map(dec)
@@ -573,7 +576,30 @@ impl Op {
     /// per-transaction cap `GasAboveTxCap`, a cost above the caps `FeeAboveCap`, nothing written or sent; a row without the
     /// signer's kind and unsigned length (written before Q5), or neither `signed` nor `sent` (an `imported` one before
     /// [`Op::follow_imported`]): `Argument`.
+    /// A followed imported gateway operation self-relayed is `ConfirmationMissing` (review B-2: the payer would sign the
+    /// export author's `contract` and `calldata`): [`Op::resend_imported`].
     pub async fn resend(&self, op: String, quote: SubmitQuote) -> Result<(), SdkError> {
+        self.resend_with(op, quote, None).await
+    }
+
+    /// [`Op::resend`] of a followed imported gateway operation self-relayed by a payer (review B-2): `confirm` names the
+    /// `contract` the payer's transaction calls with the import's calldata, as the client showed it (`ConfirmationMissing`
+    /// for another). Rust-only until plan W7's bindings.
+    pub async fn resend_imported(
+        &self,
+        op: String,
+        quote: SubmitQuote,
+        confirm: ConfirmImportedResign,
+    ) -> Result<(), SdkError> {
+        self.resend_with(op, quote, Some(confirm)).await
+    }
+
+    async fn resend_with(
+        &self,
+        op: String,
+        quote: SubmitQuote,
+        confirm: Option<ConfirmImportedResign>,
+    ) -> Result<(), SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
@@ -590,6 +616,12 @@ impl Op {
                     (SubmitPath::SelfRelay { payer }, _) => {
                         if row.relayer_bound {
                             return Err(SdkError::Argument);
+                        }
+                        let named = confirm
+                            .as_ref()
+                            .is_some_and(|c| c.contract.eq_ignore_ascii_case(&row.contract));
+                        if row.imported && !named {
+                            return Err(SdkError::ConfirmationMissing);
                         }
                         let (_, chain_id, _) = evm(&sdk, &row.chain)?;
                         let to = super::addr20(&row.contract)?;
@@ -652,6 +684,13 @@ impl Op {
             })
             .await
     }
+}
+
+/// [`Op::resend_imported`]'s confirm (review B-2): the contract a followed imported operation's self-relay calls, with the
+/// calldata of the import (its origin "imported"), shown to the user.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConfirmImportedResign {
+    pub contract: String,
 }
 
 /// Runs `f` on as a task of the SDK's runtime, whatever happens to the caller (spec §13.4); on wasm32 a task of the page's event

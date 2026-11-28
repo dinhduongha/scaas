@@ -295,6 +295,10 @@ pub const EXCLUDED: &[(&str, &str)] = &[
         "UserProfile::on_lock",
         "Rust-only: an app's Matrix client closed at lock (plan W2), no CLI client",
     ),
+    (
+        "Op::resend_imported",
+        "review B-2's confirm of a followed import's self-relay; its command with the contract shown is the CLI's part of the row (review group 5)",
+    ),
     ("UserProfile::core", "feature test-hooks: debug-build tests only, never a command"),
     (
         "UserProfile::reseal_hook",

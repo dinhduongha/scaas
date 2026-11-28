@@ -25,6 +25,7 @@ pub(crate) use prepared::flatten;
 pub(crate) use prepared::{domain_name, field, Draft, ExpectFn};
 pub use prepared::{Prepared, ReviewField, Source};
 pub use quote::{SubmitPath, SubmitQuote};
+pub use submit::ConfirmImportedResign;
 
 use crate::{ChainProfile, Sdk, SdkError};
 use alloy::primitives::{Address, Bytes, U256};

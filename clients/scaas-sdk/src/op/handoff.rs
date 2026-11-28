@@ -102,6 +102,7 @@ impl Op {
                     state: "handed_off".into(),
                     detail: "Signed".into(),
                     landed: None,
+                    imported: false,
                     relayer_bound: envelope(&p.t.message)
                         .and_then(|e| e.get("mode"))
                         .map(dec)

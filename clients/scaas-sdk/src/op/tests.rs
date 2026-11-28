@@ -3974,6 +3974,68 @@ async fn w4_follow_refuses_other_states() {
     t.sdk.op().follow_imported(op).await.unwrap();
 }
 
+/// Review B-2: a followed imported gateway operation self-relayed by `resend` would have the payer's key sign a transaction
+/// to the import's own `contract` with its `calldata` (every field the export author's): `ConfirmationMissing`, nothing
+/// signed, written or sent. The control: an operation of this SDK's own self-relays as before.
+#[tokio::test(flavor = "multi_thread")]
+async fn b2_followed_import_not_resigned_without_its_confirm() {
+    let t = setup(1, |_, _| {}).await;
+    let (op, _) = sent_op(&t).await;
+    mark(&t, &op, "imported").await;
+    t.sdk.op().follow_imported(op.clone()).await.unwrap();
+    let p2 = prepare(&t, cancel(&t, "token", TOKEN, "7", "0")).await;
+    let q2 = t
+        .sdk
+        .op()
+        .quote(p2, SubmitPath::SelfRelay { payer: payer(&t) })
+        .await
+        .unwrap();
+    let before = state::row(&t.sdk, &op).await.unwrap();
+    assert_eq!(
+        code(t.sdk.op().resend(op.clone(), q2.clone()).await),
+        "ConfirmationMissing"
+    );
+    let row = state::row(&t.sdk, &op).await.unwrap();
+    assert_eq!((row.path, row.raw), (before.path, None), "nothing signed");
+    assert!(t.chain.lock().unwrap().sent.is_empty(), "nothing sent");
+    let other = super::ConfirmImportedResign {
+        contract: format!("0x{}", "11".repeat(20)),
+    };
+    assert_eq!(
+        code(
+            t.sdk
+                .op()
+                .resend_imported(op.clone(), q2.clone(), other)
+                .await
+        ),
+        "ConfirmationMissing",
+        "another contract named"
+    );
+    assert!(t.chain.lock().unwrap().sent.is_empty(), "nothing sent");
+    let named = super::ConfirmImportedResign {
+        contract: before.contract.to_ascii_uppercase().replace("0X", "0x"),
+    };
+    t.sdk
+        .op()
+        .resend_imported(op.clone(), q2, named)
+        .await
+        .unwrap();
+    assert_eq!(state::row(&t.sdk, &op).await.unwrap().path, "self");
+    sent_txs(&t, 1).await;
+    // the control: the same steps on this SDK's own row
+    let t = setup(1, |_, _| {}).await;
+    let (op, _) = sent_op(&t).await;
+    let p2 = prepare(&t, cancel(&t, "token", TOKEN, "7", "0")).await;
+    let q2 = t
+        .sdk
+        .op()
+        .quote(p2, SubmitPath::SelfRelay { payer: payer(&t) })
+        .await
+        .unwrap();
+    t.sdk.op().resend(op, q2).await.unwrap();
+    sent_txs(&t, 1).await;
+}
+
 /// `resend` stays the user's own call: refused on an `imported` row (nothing sent), the same bytes once the row is followed.
 #[tokio::test(flavor = "multi_thread")]
 async fn w4_resend_after_follow() {

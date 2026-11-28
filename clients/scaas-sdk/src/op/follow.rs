@@ -71,7 +71,8 @@ type Facts = (Option<(u64, String)>, bool, u64);
 impl Op {
     /// The user's word to follow an operation imported with a profile (user-profiles spec §10.1, §14; CLI-UPR-18; owner
     /// 2026-11-28): its row, marked `imported` at the import, becomes `sent`, so [`Op::state`] reads its chain facts and
-    /// [`Op::resend`] may send it again at the user's request; this call reads and sends nothing. `Argument`: no such
+    /// [`Op::resend`] may send it again at the user's request (a self-relay of it only by [`Op::resend_imported`]: the row
+    /// keeps `imported`, review B-2); this call reads and sends nothing. `Argument`: no such
     /// operation, or one not `imported`.
     pub async fn follow_imported(&self, op: String) -> Result<(), SdkError> {
         let sdk = self.sdk.clone();
@@ -82,6 +83,7 @@ impl Op {
                     return Err(SdkError::Argument);
                 }
                 row.state = "sent".into();
+                row.imported = true;
                 state::put(&sdk, &row).await
             })
             .await

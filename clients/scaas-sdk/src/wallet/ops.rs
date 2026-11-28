@@ -944,7 +944,8 @@ impl Wallet {
             .await
     }
 
-    /// `UARelayFee`: a fee bound to the relayed call by its hash; the review lists the call's target and length.
+    /// `UARelayFee`: a fee bound to the relayed call by its hash; the review lists the call's target and length. A call that
+    /// is an `imported` operation not yet followed ([`crate::op::Op::follow_imported`]) is `Argument` (review B-1).
     pub async fn prepare_relay_fee(&self, req: RelayFee) -> Result<Arc<Prepared>, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
@@ -952,7 +953,12 @@ impl Wallet {
                 let token = addr20(&req.token.to_ascii_lowercase())?;
                 let kind = kind_of(&sdk, &req.chain, "UARelayFee", token).await?;
                 let paid = crate::op::state::row(&sdk, &req.call).await?;
-                if paid.chain != req.chain || paid.op_json.is_null() || paid.kind == "native" {
+                // review B-1: an `imported` operation is neither read nor sent before `follow_imported` (CLI-UPR-18)
+                if paid.chain != req.chain
+                    || paid.op_json.is_null()
+                    || paid.kind == "native"
+                    || paid.state == "imported"
+                {
                     return Err(SdkError::Argument);
                 }
                 let call = unhex(&paid.calldata)?;
