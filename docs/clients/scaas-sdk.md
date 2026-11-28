@@ -395,7 +395,11 @@ named JSON (outputs and tuple components by name, integers as decimal strings, b
 (entry 64 KiB, arguments 128 KiB, answer 1 MiB, output types nesting at most 16 levels: `Argument`), as a read that feeds a
 decryption by default (`read_app`; `read_app_plain` for a read that never feeds one, T26 B-17); `read_app_agreed`, the same
 read as an agreed read (CLI-RPC-05) whatever the chain's list policy, an app core's explicit option, also a read that feeds a
-decryption (CTR-CHAT-23 (d), owner 2026-11-23; `src/app_core/agreed.rs`, BUILT on `pqchat-sigs`). `read_app_agreed_named`
+decryption (CTR-CHAT-23 (d), owner 2026-11-23; `src/app_core/agreed.rs`, BUILT on `pqchat-sigs`). `code_hash_app(chain, contract, agreed)` is the keccak-256 of
+a contract's runtime code at the chain profile's final block (scaas-rpc `code_at`, `eth_getCode`), a read that feeds a decryption,
+agreed on the option as `read_app_agreed`: an app core's check of a contract its release data pins by code hash
+(pqchat-core's `PqChatStore`, spec 2026-11-21-avax-polkadot-arweave §5.5 C4; controller call 2026-11-28; BUILT on
+`pqchat-chainstore`, test `tests/app_core.rs` `code_hash_app_is_a_trusted_code_read`). `read_app_agreed_named`
 is that agreed read over the chain's named endpoints only (scaas-rpc `read_at_block_agreed_named`: at least 3 named, else
 `AgreementNeedsThree`), the read the TreeKEM ruling 13 asks for; `read_app_latest` is `read_app` at the latest block instead of
 the final one, for what a sender already landed (C37); both BUILT, UNAUDITED (the TreeKEM T4-T9 review's D-4, D-14). PqChat's key entries
@@ -528,6 +532,14 @@ derived UA the operation names** (owner 2026-11-24; SPECIFIED).
   - when the kind exists in that generation, the UA registers there too, with the same bytes and the same id;
   - when it does not, the user uses another UA or a native address.
 - **Wallets:** a wallet creating a UA registers it in the oldest generation still in use that supports its kind.
+
+**QR payloads** (owner 2026-11-28; SPECIFIED, nothing built): the SDK depends on the format core of `scaas-qr` and offers its
+QR calls (`Qr::receive`, `Qr::pay_request`, `Qr::sign_pay_request`, `Qr::from_hand_off`, `Qr::assemble`, `Qr::review_info`, the
+review from an info part with its unverified rows marked; `Qr::readable_uri` and `Qr::eip681`, the two text exports); a scanned
+`signed-op` is imported by `Op::import_signed` with its checks as built, confidential operations included once the QR crate is
+built (owner 2026-11-28, the blob's JSON cap then 1 MiB, [CLI-QR-05](../decisions.md#CLI-QR-05)), and the confirm is only ever on
+the assembled payload's review. Rules [CLI-QR-01](../decisions.md#CLI-QR-01) to
+[CLI-QR-08](../decisions.md#CLI-QR-08); design in the [QR spec](../superpowers/specs/2026-11-28-qr-payloads.md).
 
 ## 8. Runtime, events, errors
 
