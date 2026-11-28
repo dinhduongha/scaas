@@ -1054,9 +1054,13 @@ async fn kl_lock_key_separately_no_plain_vault_in_keystore_or_prev() {
         .await
         .unwrap();
     assert_eq!(sign_code(&s, &id, 1).await, "KeyLocked");
-    // a plain import is refused, as is a weak key passphrase
+    // review B-7: a key already key-locked (import 0, locked at its import) gets the scrub write alone, `Ok`; an import the
+    // seed does not hold is refused, as is a weak key passphrase
+    v.lock_key_separately(id.clone(), imported(0), secret(KEY_PASS))
+        .await
+        .unwrap();
     assert_eq!(
-        v.lock_key_separately(id.clone(), imported(0), secret(KEY_PASS))
+        v.lock_key_separately(id.clone(), imported(7), secret(KEY_PASS))
             .await
             .unwrap_err()
             .code(),
@@ -1069,6 +1073,83 @@ async fn kl_lock_key_separately_no_plain_vault_in_keystore_or_prev() {
             .code(),
         "VaultPassphraseWeak"
     );
+}
+
+/// A [`MemoryStore`] whose `keystore.prev` write fails once, after `allow` more pass, while armed.
+struct PrevFails {
+    inner: Arc<MemoryStore>,
+    armed: std::sync::atomic::AtomicBool,
+    allow: AtomicUsize,
+}
+
+#[async_trait]
+impl SecureStore for PrevFails {
+    async fn get(&self, name: String, reason: String) -> Result<Option<StoredItem>, StoreError> {
+        self.inner.get(name, reason).await
+    }
+    async fn put_if(
+        &self,
+        name: String,
+        prev: Option<u64>,
+        bytes: Vec<u8>,
+        policy: StorePolicy,
+    ) -> Result<(), StoreError> {
+        if name == PREV && self.armed.load(Ordering::SeqCst) {
+            if self.allow.load(Ordering::SeqCst) == 0 {
+                self.armed.store(false, Ordering::SeqCst);
+                return Err(StoreError::Io);
+            }
+            self.allow.fetch_sub(1, Ordering::SeqCst);
+        }
+        self.inner.put_if(name, prev, bytes, policy).await
+    }
+    async fn delete(&self, name: String) -> Result<(), StoreError> {
+        self.inner.delete(name).await
+    }
+    async fn lock(&self, name: String) -> Result<Arc<StoreLock>, StoreError> {
+        self.inner.lock(name).await
+    }
+}
+
+/// Review B-7: the second write of `lock_key_separately` failing (its `keystore.prev` write refused) returns the error with
+/// the key already key-locked and the plain vault still in `keystore.prev`; the same call again (the seed unlocked) runs the
+/// scrub write alone and returns `Ok`: neither the container nor `keystore.prev` holds the plain vault.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn b7_lock_key_separately_retry_finishes_the_scrub() {
+    let m = MemoryStore::new();
+    let st = Arc::new(PrevFails {
+        inner: m.clone(),
+        armed: Default::default(),
+        allow: AtomicUsize::new(1),
+    });
+    let (s, id) = key_lock_session(st.clone(), None).await;
+    let v = s.vault();
+    st.armed.store(true, Ordering::SeqCst);
+    assert!(v
+        .lock_key_separately(id.clone(), imported(1), secret(KEY_PASS))
+        .await
+        .is_err());
+    let plain_in = |item: &str| {
+        let m = m.clone();
+        let item = item.to_string();
+        let id = id.clone();
+        async move {
+            let b = m.get(item, String::new()).await.unwrap().unwrap().bytes;
+            let ks = Keystore::parse(&b).unwrap();
+            let e = ks.seeds.into_iter().find(|e| e.id == id).unwrap();
+            e.vaults.contains_key("native-import:evm:1")
+        }
+    };
+    assert!(!plain_in(KEYSTORE).await, "the first write landed");
+    assert!(plain_in(PREV).await, "the scrub write failed");
+    v.unlock(id.clone(), Unlock::Passphrase(secret(PASS)))
+        .await
+        .unwrap();
+    v.lock_key_separately(id.clone(), imported(1), secret(KEY_PASS))
+        .await
+        .unwrap();
+    assert!(!plain_in(KEYSTORE).await && !plain_in(PREV).await);
+    assert_eq!(sign_code(&s, &id, 1).await, "KeyLocked");
 }
 
 /// Review B-1 (plan W3): `lock_key_separately` marks a held import and drops the held key at the mark, in the session that

@@ -648,7 +648,9 @@ impl Vault {
     /// sealed as a new `native-import-locked:<network>:<n>` vault under a fresh data key and `key_passphrase` (vault v1's rule,
     /// `VaultPassphraseWeak`), the plain vault dropped and the manifest re-sealed in one write, then the container written a
     /// second time so `keystore.prev` holds no plain vault of the key either; the held key is dropped (review B-1: a signature
-    /// needs [`Vault::unlock_key`] now). A failure after the open wallet marked the key locks the seed. Residual, stated: old
+    /// needs [`Vault::unlock_key`] now). A failure after the open wallet marked the key locks the seed. A key already
+    /// key-locked with no plain vault (the second write failed, or a crash between the two: review B-7) gets the second write
+    /// alone, `Ok`; an import with neither vault `Argument`. Residual, stated: old
     /// disk blocks, an export made before and any copy made elsewhere may keep the plain vault. Rust-only until plan W7.
     pub async fn lock_key_separately(
         &self,
@@ -668,7 +670,13 @@ impl Vault {
                 let plain = format!("native-import:{}:{}", key.network, key.index);
                 let locked = format!("{}{}:{}", super::KEY_LOCKED, key.network, key.index);
                 if !e.vaults.contains_key(&plain) {
-                    return Err(SdkError::Argument);
+                    // review B-7: already key-locked (an earlier call whose second write failed): the scrub write alone
+                    if !e.vaults.contains_key(&locked) {
+                        return Err(SdkError::Argument);
+                    }
+                    let ks = sdk.keystore.update(|_| Ok(())).await?;
+                    sdk.emit(Event::KeystoreChanged { rev: ks.rev });
+                    return Ok(());
                 }
                 sdk.open_on_use(&seed, &plain).await?;
                 let read = (
