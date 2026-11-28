@@ -64,6 +64,11 @@ pub enum Step {
     /// `rename`: before the store write lock (the carry-over of review A-5); `Profiles`' hook (an `OpenProfile` hook may
     /// itself rename)
     Renaming,
+    /// `show`: before the store write lock (the carry-over of review A-5); `Profiles`' hook
+    Showing,
+    /// `hide`: between its read of the profile's name and its read of the envelope (the carry-over of review A-5);
+    /// `Profiles`' hook
+    Hiding,
 }
 
 /// A test hook: called after each step; `true` stops the re-seal there, the files left as they are.

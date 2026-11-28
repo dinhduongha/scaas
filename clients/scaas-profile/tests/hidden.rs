@@ -618,3 +618,63 @@ fn rename_after_a_hide_keeps_it_hidden() {
     assert_eq!(names(&p), ["default"]);
     assert!(envelope(&o).get("name").is_none(), "no hint");
 }
+
+/// What a hook runs once.
+type Then = Arc<Mutex<Option<Box<dyn FnOnce() + Send>>>>;
+
+/// Profiles whose hook runs what the returned slot holds, once, at `step`.
+fn hooked(root: PathBuf, step: Step) -> (Arc<Profiles>, Then) {
+    let then: Then = Arc::default();
+    let t = then.clone();
+    let mut c = ProfilesConfig::new(root);
+    c.hook = Some(Box::new(move |s| {
+        if s == step {
+            if let Some(f) = t.lock().unwrap().take() {
+                f();
+            }
+        }
+        false
+    }));
+    (Arc::new(Profiles::new(c).unwrap()), then)
+}
+
+/// Carry-over of review A-5 (spec §8 "show"): `show` reads the profile's name under the store write lock: a hidden rename
+/// that commits between `show`'s start and its lock (the hook) is not undone (the new name is shown). Control: a show with
+/// nothing between.
+#[test]
+fn show_after_a_rename_keeps_the_new_name() {
+    let _k = kdf_lock();
+    let (_, root) = fresh();
+    let (p, then) = hooked(root, Step::Showing);
+    let o = Arc::new(hidden(&p, "Ina", PASS));
+    p.show(&o).unwrap();
+    assert_eq!(names(&p), ["Ina", "default"], "control");
+    p.hide(&o, PASS).unwrap();
+    let (p2, o2) = (p.clone(), o.clone());
+    *then.lock().unwrap() = Some(Box::new(move || {
+        p2.rename(&o2, b"Ina2", Some(PASS)).unwrap()
+    }));
+    p.show(&o).unwrap();
+    assert_eq!(names(&p), ["Ina2", "default"]);
+    assert_eq!(envelope(&o)["name"], "Ina2");
+}
+
+/// Carry-over of review A-5 (spec §8 "hide"): `hide` takes the profile's name again under the store write lock: a rename
+/// that commits between `hide`'s read of the name and its read of the envelope (the hook) is not undone (`StoreConflict`,
+/// the profile stays visible under the new name). Control: with nothing between, the hide lands.
+#[test]
+fn hide_after_a_rename_keeps_the_new_name() {
+    let _k = kdf_lock();
+    let (_, root) = fresh();
+    let (p, then) = hooked(root, Step::Hiding);
+    let o = Arc::new(visible(&p, "Jo", PASS));
+    p.hide(&o, PASS).unwrap();
+    assert_eq!(names(&p), ["default"], "control");
+    p.show(&o).unwrap();
+    let (p2, o2) = (p.clone(), o.clone());
+    *then.lock().unwrap() = Some(Box::new(move || p2.rename(&o2, b"Jo2", None).unwrap()));
+    assert_eq!(code(p.hide(&o, PASS)), "StoreConflict");
+    assert!(!o.info().hidden);
+    assert_eq!(names(&p), ["Jo2", "default"]);
+    assert_eq!(envelope(&o)["name"], "Jo2");
+}

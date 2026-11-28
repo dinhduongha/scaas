@@ -441,6 +441,7 @@ impl Profiles {
             return Err(Error::Argument);
         }
         self.room(false, true)?;
+        self.died(crate::Step::Hiding)?;
         // the wrap check and the duplicate search before the store write lock (review F-5)
         let (env, bytes) = read_envelope(core.dir(), &info.id)?.ok_or(Error::ProfileFormat)?;
         o.check_pass(&env, passphrase)?;
@@ -453,6 +454,11 @@ impl Profiles {
         )?;
         taken(found, &info.id)?;
         let w = core.write_lock()?;
+        // the name again under the lock (A-5's class): a rename committed since `info` was read is not undone
+        let now = o.info();
+        if now.name != info.name || now.hidden {
+            return Err(Error::StoreConflict);
+        }
         let mut env = unchanged(core, &info.id, &bytes)?;
         // the row first, then the envelope (review A-7): a crash between them leaves no row naming a hidden profile
         self.drop_row(&info.id)?;
@@ -474,8 +480,11 @@ impl Profiles {
     /// drops), then the public name and the label re-sealed visible, one envelope write; the anchor rewritten. No passphrase.
     pub fn show(&self, o: &OpenProfile) -> Result<(), Error> {
         self.mine(o)?;
-        let (core, info) = (o.core(), o.info());
+        let core = o.core();
+        self.died(crate::Step::Showing)?;
         let w = core.write_lock()?;
+        // the name under the lock (A-5's class): a rename committed before it is not undone
+        let info = o.info();
         let (mut env, _) = read_envelope(core.dir(), &info.id)?.ok_or(Error::ProfileFormat)?;
         core.keys().ok_or(Error::ProfilePassphraseRequired)?;
         if !info.hidden {

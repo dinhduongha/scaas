@@ -1238,8 +1238,15 @@ impl Profiles {
     /// Whether the test hook stops a delete or a migration after `step` (as if the process died there: `VaultIo`).
     #[cfg(feature = "test-hooks")]
     pub(crate) fn died(&self, step: crate::Step) -> Result<(), Error> {
-        let mut h = self.hook.lock().unwrap_or_else(PoisonError::into_inner);
-        match h.as_mut().is_some_and(|f| f(step)) {
+        // out of its lock while it runs: a hook may call into these profiles again (its nested steps see no hook)
+        let mut h = self
+            .hook
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        let stop = h.as_mut().is_some_and(|f| f(step));
+        *self.hook.lock().unwrap_or_else(PoisonError::into_inner) = h;
+        match stop {
             true => Err(Error::VaultIo),
             false => Ok(()),
         }
