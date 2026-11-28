@@ -324,7 +324,7 @@ Change (2026-11-12, branch `ua-mtx-fix2-node`, Fable recheck R-6 and recheck 2 P
 | Round | Scope | Reviewers (as run) | Target | Status |
 |---|---|---|---|---|
 | Core review 2026-10-25 | `pqz-core`: part 0 (design) to part 4 (transcript and code) (`pqz-core/research/code-review-2026-10-25/`) | Codex, agy, Claude workflow; Fable on part 0 | `008e196c` | done; the part-0 fixes a + b merged. Files changed since `008e196c` are `UNAUDITED` |
-| Pre-freeze AI audit (was: Contracts audit (EVM)) | the 32 units of [audit/](audit/README.md) on the pre-freeze tag, before the freeze (owner 2026-11-12): EVM contracts, `pqz-core`, the Nethermind precompiles, `ua-rs`, the node, the SDK, the app cores, the bindings, CLI and CI, and the cross-cutting units | Fable, Codex, agy, Claude workflow | `<TAG>` | PLANNED |
+| Pre-freeze AI audit (was: Contracts audit (EVM)) | the 35 units of [audit/](audit/README.md) on the pre-freeze tag, before the freeze (owner 2026-11-12): EVM contracts, `pqz-core`, the Nethermind precompiles, `ua-rs`, the node, the SDK, the app cores, the Matrix client, the user profiles' store, the TUI, the bindings, CLI and CI, and the cross-cutting units | Fable, Codex, agy, Claude workflow | `<TAG>` | PLANNED |
 | `ua-rs-sign` T21 | `clients/ua-rs`, `ua-c` and the bindings, at audit grade | Codex, agy, Claude lenses, Fable | the pushed SHA | PLANNED |
 
 **Why.** Owner 2026-11-02: an AI audit is better than a human one; a label tied to a round and a commit cannot claim more than was reviewed.
@@ -692,6 +692,31 @@ signature beside the Ed25519 one keeps a verifier without `ua-rs` able to check.
 release whose binaries no one can tie to a commit.
 **Source.** Owner ruling 2026-11-27: the recommendations of the owner questions of 2026-11-27 accepted as recommended, A3 (publishing entity, key custody) left open; A2 accept, A4 register once A3, A5 not now, A6 none, A7 upload our own key, A9 AMO then Chrome then Safari, A10 Ed25519 offline plus a UA PQ signature beside it; [app-distribution note](research/2026-11-27-app-distribution.md) §1.2, §3, §5, §7, §8.
 
+<a id="ARCH-POS-29"></a>
+### ARCH-POS-29 — No `fallback()` routing: every callable entry is declared in its contract's ABI; a size split prefers a linked external library
+- old: — · status: current · owner: yes · date: 2026-11-28 · normative: decisions.md#ARCH-POS-29 · superseded-by: —
+
+**Rule.**
+- **No routing `fallback()`.** No contract routes a call by `fallback()`. Every entry a user can call is a function declared
+  in the contract's own ABI, so the contract's verified source lists it (Blockscout shows each one).
+- **A size split prefers an external library.** The library is linked and its address shows on the verified contract. A body
+  module is used only where a library does not fit (for example, code that needs the contract's internal, overridable hooks),
+  and then behind declared forwarders.
+- **What is not routing.** An empty `receive()` that only accepts the native coin (`SmartKeyAccount`, `MandateWallet`,
+  `RescueVault`; TON's `receive()` top-ups); TON's `bounced` handlers; declared forwarders into linked libraries (the
+  `UARegistry` `_lib` / `_libRaw` entries, `ZetherLayer`'s `_lib`).
+**Status.** BUILT for `PqChat` ([CTR-CHAT-32](contracts/pqchat.md#CTR-CHAT-32), branch `pqchat-no-fallback`), UNAUDITED. A
+scan of every EVM source found `PqChat.fallback()` the only routing fallback.
+**Why.** A user, a block explorer and an auditor see every entry in the ABI and every linked library's address; nothing runs
+through an entry the ABI does not name.
+**Cost if wrong.** A declared forwarder costs runtime bytes in the contract, the return encoder of each declared function
+included; a contract near its size line needs a split, which is the owner's call (`PqChat`: owner 2026-11-28).
+**Source.** Owner rulings 2026-11-27 (the three rules above) and 2026-11-27/28 (the library split of `PqChat` approved).
+
+Change (owner: yes, 2026-11-28): the rule stands in `AGENTS.md`, "Smart contracts (EVM)", beside the library-split
+bullet: no `fallback()` routing; every callable entry is declared in the contract's ABI; a size split is a linked external
+library first, a body module only behind declared forwarders.
+
 ## 2. Node — General
 
 ### NODE-GEN-01 — Node holds no subject funds or keys
@@ -798,6 +823,8 @@ Change (2026-11-06, group 3f, controller call C7 in the owner-approved spec `sup
 
 **Why.** One binary with roles by configuration means one release, one test matrix and one operations story.
 **Source.** [research/_USER-DECISIONS.md](research/_USER-DECISIONS.md) line 2014; [research/_USER-DECISIONS.md](research/_USER-DECISIONS.md) line 2154.
+
+Change (controller 2026-11-28; owner: no, owner may override; status: BUILT on branch `node-deps-1128`): the binary's dependency tree has a gate, `cargo deny check` and `cargo audit` in CI job `node`, by `scaas-node/deny.toml` (scaas-rpc's policy) and `scaas-node/.cargo/audit.toml`. Fixed by lockfile updates (each release at least 14 days old): rustls-webpki 0.103.15 → 0.103.17 (RUSTSEC-2026-0382), webpki-roots 1.0.9 → 1.0.12 (RUSTSEC-2026-0381), tokio 1.53.1 → 1.53.3 (RUSTSEC-2026-0386), rustix 1.1.5 → 1.1.6 (RUSTSEC-2026-0486). Accepted, each with its reason and exit in those files: crypto-bigint 0.5.5 (RUSTSEC-2026-0387) through alloy 1.6's k256 0.13, which every alloy release still requires; libsqlite3-sys 0.30.1 (RUSTSEC-2026-0459), local only, until sqlx 0.9.1 (2026-11-18) is 14 days old on 2026-12-02; rsa 0.9.10 (RUSTSEC-2023-0071), in `Cargo.lock` only through sqlx's optional MySQL driver and never built, to be revisited before `store-mysql` is enabled; the unmaintained paste, pin-utils and the dev-only pqcrypto crates. Not flagged by the gate and left as they are: lru 0.16.4 (unsound `LruCache::pop`, fixed in 0.18.2, which needs alloy 2), the lock-only chrono and derivative.
 
 ### NODE-GEN-18 — scaas-node layout: module moves and job seam first
 - old: reorg:Q12 · status: current · owner: yes · date: 2026-10-07 · normative: node/README.md#NODE-GEN-18 · superseded-by: —
@@ -6577,6 +6604,33 @@ Change (2026-11-25, the path-less [delta spec](superpowers/specs/2026-11-25-tree
 **Cost if wrong.** A view only.
 **Source.** owner 2026-11-27; research §1, §8. It replaces the owner's Change of 2026-11-22 under CLI-PQC-08 that left the nonce view for the release after the audit: the view is in this release, before the 8b-6 reset. Status: BUILT on branch `pqchat-g125` (EVM; `pqchat-core` decodes it), UNAUDITED; the digest check in `pqchat-core`'s `resolve_ref` is not built yet (`HashUnchecked` stays).
 
+### CTR-CHAT-32 — `PqChat` has no `fallback`: the 13 tree views are declared in its ABI; the signed-record step is the linked library `PqChatLib`
+- old: — · status: current · owner: yes · date: 2026-11-28 · normative: contracts/pqchat.md#CTR-CHAT-32 · superseded-by: —
+
+**Rule.** Owner 2026-11-27/28 under ARCH-POS-29:
+- **Views and fallback.** `PqChat` implements `IPqChatTreeViews`. Its 13 views are declared in `PqChat`'s ABI and their
+  selectors are unchanged. The two caps are constants in `PqChat`; the 11 others are forwarded by `DELEGATECALL` to the
+  read-only body module `PqChatTreeViews`. `fallback()` is removed.
+- **Why a module for the views.** They read the tree through `PqGroupTree`'s and `PqChatCore`'s internal, overridable hooks,
+  which a library cannot inherit (controller call).
+- **The size split (owner: yes).** Declaring the views alone would make the release 36,022 B, over the plain form's T-1 line
+  of 35,286 B (the release transaction would ask more than 60 M). So the signed-record step of `createSession`, `rekey` and
+  `postMessage` moves into the linked external library `PqChatLib`: the signer's portable signature over the record's
+  typed digest, and `abi.encode(record)`.
+- **How the library is called.** `PqChat` forwards the entry's own calldata under the library selector by `DELEGATECALL`,
+  nothing appended. The library reads the registry from the instance's own code (`ChainEnvCode`), touches no storage and
+  emits nothing. The check order is unchanged: shapes, signature, nonce, store.
+- **The env.** The class env pins the library first (the release's link closure), then the four modules.
+**Why.** ARCH-POS-29: every entry visible in the ABI, and the split in a library whose address a verified source shows.
+**Cost if wrong.** One more `DELEGATECALL` per session, rekey and message write. The library's address is in the release's
+code, so a new library means a new release.
+**Source.** Owner rulings 2026-11-27 (no fallback, the library preferred) and 2026-11-27/28 (the split approved); sizes
+measured 2026-11-28 (contracts/pqchat.md §12). Status: BUILT on branch `pqchat-no-fallback`, UNAUDITED.
+
+Change (owner: yes, 2026-11-28): the library is named `PqChatLib` (`src/pqchat/PqChatLib.sol`), first built as
+`PqChatRecordLib`. The rename moves no bytecode: every contract's runtime and init code and the library's own code are
+unchanged, and so is its CREATE2 address.
+
 ### CTR-PQV-01 — PqVault: PqChat's group rules with at least one member plus a topics-style item model
 - old: — · status: current · owner: yes · date: 2026-11-17 · normative: contracts/pqvault.md#CTR-PQV-01 · superseded-by: —
 
@@ -12116,6 +12170,25 @@ with a test guard (FR-8); every Falcon signature verified under its own key befo
 falcon-rs's keygen cap named `FalconKeygenCap` (FR-9). The gate gains the encoding edges of each accept row (844 rows: 48 accept,
 796 refuse) and the key pairs of 1,000 seeds per degree (FR-5, FR-11), and runs in CI (job `ua-rs-fndsa-wasm`, FR-4). Evidence:
 `clients/runs/2026-11-26-falcon-rs-fixes-summary.txt`.
+
+### CLI-UAL-67 — Every exact `serde_json` pin is `=1.0.154`
+- old: — · status: current · owner: no · date: 2026-11-28 · normative: clients/ua-libraries.md#CLI-UAL-67 · superseded-by: —
+
+**Rule.** (Summary; normative [ua-libraries.md](clients/ua-libraries.md#CLI-UAL-67).) `ua-rs` (feature `json`), `ua-qt`,
+`ua-rs/fuzz`, `ua-rs/tests/fndsa/wasm` and `smartcontracts/evm/script/pqz/wallet` pin `serde_json = "=1.0.154"` (was `=1.0.145`);
+every lock file that resolved 1.0.145 resolves 1.0.154.
+**Status.** BUILT on branch `serde-json-pin`. 1.0.154 writes what 1.0.145 wrote byte for byte except a float with a positive
+exponent (`1e+20` for `1e20`; a differential run over 2,000,000 f64 and f32 values, 2,000,000 parses, integers, 100,000 strings,
+both key orders), and nothing here writes a float through `serde_json`; the vector readers and canonical forms of `ua-rs`, `ua-c`,
+`ua-cxx`, `ua-qt`, `ua-dart-frb`, `scaas-sdk`, `pqvault-core` and `pqchat-core` pass, and `ua-rs`'s `write_wallet_rows` regenerates
+`wallet_state.json` unchanged. Evidence: `clients/runs/2026-11-28-serde-json-pin-summary.txt`.
+**Why.** `scaas-matrix` (matrix-sdk `=0.19.1`) needs `serde_json ^1.0.151`, and `ua-rs`'s exact `=1.0.145` (resolved even with
+feature `json` off) kept every build that links `scaas-sdk` from linking it: `scaas-tui` and scaas-app's `scaas` build. 1.0.154
+(2026-10-11) is the highest release at least 14 days old (1.0.151 2026-07-20, 1.0.152 2026-10-10, 1.0.153 and 1.0.154
+2026-10-11); it formats floats with `zmij` 1.0.23 (MIT, 2026-07-13) in place of `ryu`.
+**Cost if wrong.** A vector or canonical form written by `serde_json` changes bytes, and a signature or digest over it differs
+between clients.
+**Source.** Controller call 2026-11-28 (owner: no; owner may override).
 
 ## 40. Clients — network crate (`scaas-rpc`)
 
