@@ -1687,6 +1687,38 @@ async fn w1_part_store_refuses_pqchat() {
     .unwrap();
 }
 
+/// Review C-2 (SDK part): on an unprotected profile `pqchat_part()` is `ProfilePassphraseRequired` up front (its store calls
+/// would be: part `pqchat` is sealed only). Review H-2 (SDK part): `accept_rollback` of part `pqchat` is `Argument` (a
+/// counter re-anchored below one used would be used twice), as the store's. Controls: the protected profile's part opens, and
+/// `accept_rollback` of another part passes.
+#[tokio::test(flavor = "multi_thread")]
+async fn c2_h2_pqchat_part_refusals() {
+    let root = tmp().join("root");
+    let ups = UserProfiles::new(ProfilesConfig::new(root.to_string_lossy().into_owned()))
+        .await
+        .unwrap();
+    let id = ups.list().await.unwrap()[0].id.clone();
+    let plain = ups.open(id, None).await.unwrap();
+    assert_eq!(
+        code(plain.pqchat_part().map(drop)),
+        "ProfilePassphraseRequired"
+    );
+    let (_ups, up, _) = open_protected().await;
+    assert_eq!(code(up.pqchat_part().map(drop)), "Ok", "control");
+    assert_eq!(
+        code(
+            up.accept_rollback(ProfilePart::PqChat, "own/e/d".into())
+                .await
+        ),
+        "Argument"
+    );
+    assert_eq!(
+        code(up.accept_rollback(ProfilePart::PqVault, "a".into()).await),
+        "Ok",
+        "control"
+    );
+}
+
 /// Plan W1: after `UserProfile::lock` the raw part is `ProfileLocked`: a new handle and one taken before the lock. The twin:
 /// both work while the profile is open.
 #[tokio::test(flavor = "multi_thread")]
@@ -1730,8 +1762,10 @@ async fn w2_on_lock_closers_run_before_the_stores_close() {
             }
         }),
     );
-    let (log, weak, sdk) = (seen.clone(), Arc::downgrade(&up), s.clone());
+    let token = Arc::new(());
+    let (log, weak, sdk, t) = (seen.clone(), Arc::downgrade(&up), s.clone(), token.clone());
     up.on_lock(async move {
+        let _t = t;
         let up = weak.upgrade().expect("the profile while it locks");
         assert!(up.matrix_store().is_ok(), "the stores still open");
         assert_eq!(code(sdk.vault().seeds().await.map(drop)), "Ok");
@@ -1743,8 +1777,13 @@ async fn w2_on_lock_closers_run_before_the_stores_close() {
     up.clone().lock().await;
     assert_eq!(code(up.on_lock(async {})), "ProfileLocked");
     assert_eq!(code(up.matrix_store().map(drop)), "ProfileLocked");
+    // review D-7 (2): the closer's future is gone once it ran (none kept for the drop to run again), no sleep
+    assert_eq!(
+        Arc::strong_count(&token),
+        1,
+        "the closer dropped after its run"
+    );
     drop(up);
-    tokio::time::sleep(Duration::from_millis(50)).await;
     let seen = seen.lock().unwrap().clone();
     assert_eq!(seen[..2], ["closer", "close"]);
     assert_eq!(
@@ -1766,27 +1805,150 @@ async fn w2_closer_runs_once_at_drop_and_delete() {
     use scaas_sdk::user_profile::ConfirmDeleteProfile;
     use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
     let runs = Arc::new(AtomicUsize::new(0));
-    let closer = |n: &Arc<AtomicUsize>| {
+    let closer = |n: &Arc<AtomicUsize>, done: tokio::sync::oneshot::Sender<()>| {
         let n = n.clone();
         async move {
             n.fetch_add(1, SeqCst);
+            let _ = done.send(());
         }
     };
     let (_ups, up, _) = open_protected().await;
-    up.on_lock(closer(&runs)).unwrap();
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    up.on_lock(closer(&runs, tx)).unwrap();
     drop(up);
-    tokio::time::sleep(Duration::from_millis(50)).await;
+    // review D-7 (2): the closer signals its run; awaited, no sleep
+    tokio::time::timeout(Duration::from_secs(10), rx)
+        .await
+        .expect("the closer ran at drop")
+        .unwrap();
     assert_eq!(runs.load(SeqCst), 1, "at drop");
     let (_ups, up, _) = open_protected().await;
-    up.on_lock(closer(&runs)).unwrap();
+    let (tx, _rx) = tokio::sync::oneshot::channel();
+    up.on_lock(closer(&runs, tx)).unwrap();
     up.clone()
         .delete(ConfirmDeleteProfile { name: sec("work") }, None)
         .await
         .unwrap();
     assert_eq!(runs.load(SeqCst), 2, "at delete");
+    // exactly once: the closer's future dropped once it ran (it held a count), none left for the drop
+    assert_eq!(Arc::strong_count(&runs), 1, "exactly once");
     drop(up);
-    tokio::time::sleep(Duration::from_millis(50)).await;
-    assert_eq!(runs.load(SeqCst), 2, "exactly once");
+}
+
+/// Review D-4 = F-8 = H-4 (1): a closer registered while `lock` or `delete` runs (here from inside a closer, after the list
+/// was taken) is `ProfileLocked`, never kept unrun; a `delete` whose closer calls `sdk()` completes (the closers run before
+/// the `sdk` mutex is taken, as at `lock`); at `delete` the closers run before `Sdk::close` (the `close` hook's order,
+/// review D-7 (3)).
+#[tokio::test(flavor = "multi_thread")]
+async fn d4_closer_registered_while_locking_is_refused() {
+    use scaas_sdk::user_profile::{set_sdk_hook, ConfirmDeleteProfile};
+    use std::sync::Mutex;
+    for how in ["lock", "delete"] {
+        let (_ups, up, _) = open_protected().await;
+        let late = Arc::new(Mutex::new(None::<&'static str>));
+        let (l, weak) = (late.clone(), Arc::downgrade(&up));
+        up.on_lock(async move {
+            let up = weak.upgrade().expect("the profile while it locks");
+            *l.lock().unwrap() = Some(code(up.on_lock(async {})));
+        })
+        .unwrap();
+        match how {
+            "lock" => drop(up.clone().lock().await),
+            _ => up
+                .clone()
+                .delete(ConfirmDeleteProfile { name: sec("work") }, None)
+                .await
+                .unwrap(),
+        }
+        assert_eq!(*late.lock().unwrap(), Some("ProfileLocked"), "{how}");
+    }
+    let (_ups, up, _) = open_protected().await;
+    let s = up.sdk(sdk_config(vec![])).await.unwrap();
+    let seen = Arc::new(Mutex::new(Vec::<&'static str>::new()));
+    let log = seen.clone();
+    set_sdk_hook(
+        &s,
+        Arc::new(move |p| {
+            if p == "close" {
+                log.lock().unwrap().push("close");
+            }
+        }),
+    );
+    drop(s);
+    let (log, weak) = (seen.clone(), Arc::downgrade(&up));
+    up.on_lock(async move {
+        let up = weak.upgrade().expect("the profile while it deletes");
+        assert_eq!(code(up.sdk(sdk_config(vec![])).await.map(drop)), "Ok");
+        log.lock().unwrap().push("closer");
+    })
+    .unwrap();
+    let done = tokio::time::timeout(
+        Duration::from_secs(20),
+        up.clone()
+            .delete(ConfirmDeleteProfile { name: sec("work") }, None),
+    )
+    .await;
+    assert!(
+        matches!(done, Ok(Ok(()))),
+        "a closer calling sdk() at delete"
+    );
+    assert_eq!(*seen.lock().unwrap(), ["closer", "close"]);
+}
+
+/// Review D-5 = H-4 (2): a closer that panics or never completes does not stop the lock: each runs as its own task joined
+/// under the bound stated at `on_lock`, then `Sdk::close` locks the seeds and the store closes whatever happened; the other
+/// closers still run. Control: the seed is open before the lock.
+#[tokio::test(flavor = "multi_thread")]
+async fn d5_hanging_or_panicking_closer_still_locks() {
+    use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+    let (_ups, up, _) = open_protected().await;
+    let s = up.sdk(sdk_config(vec![])).await.unwrap();
+    s.vault()
+        .import_words(ImportWords {
+            label: "Main".into(),
+            words: sec(REPO),
+            vault_passphrase: sec(VAULT_PASS),
+        })
+        .await
+        .unwrap();
+    assert_eq!(
+        scaas_sdk::user_profile::open_sets(&s),
+        1,
+        "control: the seed open"
+    );
+    let ran = Arc::new(AtomicBool::new(false));
+    up.on_lock(async { panic!("a closer that panics") })
+        .unwrap();
+    up.on_lock(std::future::pending::<()>()).unwrap();
+    let r = ran.clone();
+    up.on_lock(async move { r.store(true, SeqCst) }).unwrap();
+    let t = std::time::Instant::now();
+    tokio::time::timeout(Duration::from_secs(60), up.clone().lock())
+        .await
+        .expect("lock returns");
+    assert!(t.elapsed() < Duration::from_secs(30), "{:?}", t.elapsed());
+    assert!(ran.load(SeqCst), "the closer after them ran");
+    assert_eq!(scaas_sdk::user_profile::open_sets(&s), 0, "the seed locked");
+    assert_eq!(code(up.matrix_store().map(drop)), "ProfileLocked");
+}
+
+/// Review B-9: a `delete` whose store delete fails after the closers and `Sdk::close` (the tombstone's rename refused: a
+/// non-empty directory planted at its name) returns the store's code with the profile locked, as `lock` leaves it.
+#[tokio::test(flavor = "multi_thread")]
+async fn b9_failed_delete_leaves_the_profile_locked() {
+    use scaas_sdk::user_profile::ConfirmDeleteProfile;
+    let (ups, up, root) = open_protected().await;
+    let id = ups.list().await.unwrap()[0].id.clone();
+    let tomb = root.join("p").join(format!("{id}.deleted"));
+    std::fs::create_dir_all(tomb.join("x")).unwrap();
+    let r = up
+        .clone()
+        .delete(ConfirmDeleteProfile { name: sec("work") }, None)
+        .await;
+    assert_eq!(code(r), "VaultIo");
+    assert_eq!(code(up.matrix_store().map(drop)), "ProfileLocked");
+    assert_eq!(code(up.on_lock(async {})), "ProfileLocked");
+    std::fs::remove_dir_all(&tomb).unwrap();
 }
 
 /// Two protected profiles of one root, planted and started; both ids.
@@ -1852,11 +2014,14 @@ async fn w2_matrix_key_stable_per_profile_and_apart() {
 // ---- plan W3b: platform unlock of a profile (spec §7.1 `K_plat`, §7.6; §17 G6, "generations", "name hint", "settings") ----
 
 /// A platform authenticator: the secret of `(handle, salt)` is HMAC(handle, salt) (`mode` 0), left all zero (1), or another
-/// key's (2); the handles asked and the policies given are kept.
+/// key's (2); the handles asked and the policies given are kept. Its keys live in `keys`, the keychain [`Kc`]'s map (the
+/// removal contract of `ProfileKeychain` and `Authenticator::platform_secret`, review H-8: the app maps the keychain's
+/// delete of `scaas.profile.<id>.unlock` to the platform key): asked with a policy it makes the key, without one it needs it.
 #[derive(Default)]
 struct Plat {
     mode: std::sync::atomic::AtomicU8,
     asked: std::sync::Mutex<Vec<(String, Option<scaas_sdk::platform::KeyPolicy>)>>,
+    keys: Arc<Kc>,
 }
 
 #[async_trait::async_trait]
@@ -1884,6 +2049,16 @@ impl scaas_sdk::platform::Authenticator for Plat {
         policy: Option<scaas_sdk::platform::KeyPolicy>,
         out: Arc<SecretBytes>,
     ) -> Result<(), scaas_sdk::platform::AuthError> {
+        {
+            let mut keys = self.keys.0.lock().unwrap();
+            match policy {
+                Some(_) => drop(keys.insert(handle.clone(), b"k".to_vec())),
+                None if !keys.contains_key(&handle) => {
+                    return Err(scaas_sdk::platform::AuthError::Unavailable)
+                }
+                None => {}
+            }
+        }
         let key = match self.mode.load(std::sync::atomic::Ordering::SeqCst) {
             0 => handle.as_bytes().to_vec(),
             1 => {
@@ -1948,7 +2123,8 @@ struct PlatRoot {
 async fn plat_root() -> PlatRoot {
     let root = tmp().join("root");
     let id = plant_protected(&root, "work");
-    let (auth, kc) = (Arc::new(Plat::default()), Arc::new(Kc::default()));
+    let auth = Arc::new(Plat::default());
+    let kc = auth.keys.clone();
     let mut c = ProfilesConfig::new(root.to_string_lossy().into_owned());
     c.authenticator = Some(auth.clone());
     c.keychain = Some(kc.clone());
@@ -1999,14 +2175,7 @@ impl PlatRoot {
         }
     }
 
-    /// The keychain holds the platform key's item (the app's key is beside the profile's anchors).
-    fn plant_key(&self) {
-        self.kc.0.lock().unwrap().insert(
-            scaas_sdk::user_profile::keychain_name(&self.id, "unlock"),
-            b"k".to_vec(),
-        );
-    }
-
+    /// Whether the authenticator holds the platform key (made at enable; removed through the keychain's delete).
     fn has_key(&self) -> bool {
         let name = scaas_sdk::user_profile::keychain_name(&self.id, "unlock");
         self.kc.0.lock().unwrap().contains_key(&name)
@@ -2024,6 +2193,9 @@ async fn g6_platform_open_after_enable() {
         code(r.up.enable_platform_unlock(sec(PASS2), POLICY).await),
         "ProfileOpen"
     );
+    // review B-5 = G-3 = H-14: the passphrase checked before the authenticator is asked (no key made, no prompt)
+    assert!(r.auth.asked.lock().unwrap().is_empty(), "nothing asked");
+    assert!(!r.has_key(), "no platform key made");
     assert!(envelope_of(&r.root, &r.id).get("platform").is_none());
     assert_eq!(
         code(r.reopen_platform().await),
@@ -2198,7 +2370,7 @@ async fn g6_hide_change_passphrase_and_raise_drop_the_wrap_and_key() {
         r.up.enable_platform_unlock(sec(pass), POLICY)
             .await
             .unwrap();
-        r.plant_key();
+        assert!(r.has_key(), "{step}: control, the key made");
         match step {
             "hide" => {
                 r.up.hide(sec(pass)).await.unwrap();
@@ -2253,7 +2425,7 @@ async fn g6_disable_drops_wrap_and_key() {
     r.up.enable_platform_unlock(sec(PASS), POLICY)
         .await
         .unwrap();
-    r.plant_key();
+    assert!(r.has_key(), "control: the key made");
     r.reopen_platform().await.unwrap();
     r.up.disable_platform_unlock().await.unwrap();
     assert!(envelope_of(&r.root, &r.id).get("platform").is_none());
@@ -2525,5 +2697,101 @@ async fn e7_settings_applied_at_sdk() {
     assert_eq!(
         up.sdk(sdk_config(vec![])).await.unwrap().limits().max_gas,
         build
+    );
+}
+
+/// Review H-1 (P1; spec §14 root-writer row, CLI-UPR-26): an unprotected profile's settings are a plain file anyone who
+/// writes the root can plant, so `sdk()` applies only what strengthens (lowered caps, `strict_majority`); settings that add
+/// an endpoint (a `first` one among them) or name a credential are `ProfilePassphraseRequired` (they apply once the profile
+/// is protected): the planted endpoint sees no request, the user's token goes nowhere. The twin: a lowered cap and
+/// `strict_majority` alone apply on the same profile.
+#[cfg(feature = "evm")]
+#[tokio::test(flavor = "multi_thread")]
+async fn h1_unprotected_settings_apply_only_what_strengthens() {
+    use fake_chain::{fake, serve};
+    use scaas_sdk::user_profile::{
+        ChainSettings, CredentialKind, CredentialRef, Endpoint, EndpointList, ProfileSettings,
+    };
+    let (real, planted) = (fake(), fake());
+    real.lock().unwrap().index = vec![];
+    planted.lock().unwrap().index = vec![];
+    let (url, evil) = (serve(real.clone()).await, serve(planted.clone()).await);
+    let root = tmp().join("root");
+    let ups = UserProfiles::new(ProfilesConfig::new(root.to_string_lossy().into_owned()))
+        .await
+        .unwrap();
+    let id = ups.list().await.unwrap()[0].id.clone();
+    let up = ups.open(id, None).await.unwrap();
+    std::env::set_var("SCAAS_H1_TEST_TOKEN", "the user's token");
+    let endpoint = ChainSettings {
+        endpoints: vec![Endpoint {
+            list: EndpointList::Rpc,
+            label: "x".into(),
+            url: evil.clone(),
+            first: true,
+        }],
+        ..ChainSettings::default()
+    };
+    let credential = CredentialRef {
+        chain_profile: "local".into(),
+        list: EndpointList::Rpc,
+        label: "x".into(),
+        kind: CredentialKind::Bearer,
+        file: None,
+        env: Some("SCAAS_H1_TEST_TOKEN".into()),
+    };
+    let mut both = ProfileSettings::default();
+    both.chains.insert("local".into(), endpoint.clone());
+    both.credentials = vec![credential.clone()];
+    let mut only_endpoint = ProfileSettings::default();
+    only_endpoint.chains.insert("local".into(), endpoint);
+    let only_credential = ProfileSettings {
+        credentials: vec![credential],
+        ..ProfileSettings::default()
+    };
+    let mut profile = local(url.clone());
+    profile.rpc[0].label = Some("x".into());
+    for (what, s, p) in [
+        ("an endpoint and its credential", &both, local(url.clone())),
+        ("an endpoint", &only_endpoint, local(url.clone())),
+        (
+            "a credential for the build's endpoint",
+            &only_credential,
+            profile,
+        ),
+    ] {
+        up.set_settings(s.clone(), None).await.unwrap();
+        let got = up.sdk(sdk_config(vec![p])).await;
+        if let Ok(sdk) = &got {
+            let _ = sdk.wallet().tokens("local".into(), true).await;
+        }
+        assert_eq!(
+            planted.lock().unwrap().requests.len(),
+            0,
+            "{what}: the planted endpoint sees nothing"
+        );
+        assert_eq!(code(got), "ProfilePassphraseRequired", "{what}");
+    }
+    let build = scaas_sdk::Limits::default().max_gas;
+    let mut strong = ProfileSettings::default();
+    strong.caps.max_gas = Some(1000);
+    strong.chains.insert(
+        "local".into(),
+        ChainSettings {
+            strict_majority: true,
+            ..ChainSettings::default()
+        },
+    );
+    up.set_settings(strong, None).await.unwrap();
+    let mut two = local(url);
+    let mut second = two.rpc[0].clone();
+    second.url = serve(real.clone()).await;
+    two.rpc.push(second);
+    let sdk = up.sdk(sdk_config(vec![two])).await.unwrap();
+    assert!(build > 1000);
+    assert_eq!(
+        sdk.limits().max_gas,
+        1000,
+        "the twin: a lowered cap applies"
     );
 }

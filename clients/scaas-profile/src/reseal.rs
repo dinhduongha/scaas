@@ -265,6 +265,19 @@ impl OpenProfile {
         Ok(())
     }
 
+    /// Whether `passphrase` opens this open, protected profile's `pass` wrap (one Argon2id run, nothing written): `ProfileOpen`
+    /// when it does not, `ProfilePassphraseRequired` on an unprotected profile, `ProfileLocked` after lock. A caller's check
+    /// before work the call it precedes would refuse (review B-5: the platform key asked for only after it).
+    pub fn verify_passphrase(&self, passphrase: &[u8]) -> Result<(), Error> {
+        self.core.live()?;
+        if !self.core.protected() {
+            return Err(Error::ProfilePassphraseRequired);
+        }
+        let (env, _) =
+            read_envelope(self.core.dir(), &self.info().id)?.ok_or(Error::ProfileFormat)?;
+        self.check_pass(&env, passphrase)
+    }
+
     /// Whether `passphrase` opens this profile's `pass` wrap in `env` to the held `DEK_p` (one Argon2id run in the heavy
     /// limiter, the bounds first): `ProfileOpen` when it does not.
     pub(crate) fn check_pass(&self, env: &Envelope, passphrase: &[u8]) -> Result<(), Error> {
