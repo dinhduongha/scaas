@@ -635,7 +635,9 @@ CLI-UPR-25, CLI-PQC-09's Change, CLI-PQC-18 (F5).
 **Built (W1):** `81f80d238` (the raw face, `pqchat_part`), `5934d8267` (pqchat-core's adapter, async `Items`, codes, drafts), mutants w1 6/6 (summary rows `W1`). Controller calls: (1) `Core::{get_raw, put_raw}` keep the caller's revision as
 the stored rev (`put_raw(part, name, expected, bytes)` stores at `expected + 1`); no raw delete: pqchat-core's store interface has
 none and it prunes only by writing a shorter value, so open question 2's default holds (the part holds no tombstone, the re-seal
-keeps stored revs); an unprotected profile holds no raw item (`ProfilePassphraseRequired`). (2) `StoreFault` is an enum (`Io`,
+keeps stored revs); an unprotected profile holds no raw item (`ProfilePassphraseRequired`). *Changed by the W1–W6 review
+(controller 2026-11-28 call 3, C-1):* the raw face has a delete with no tombstone and a per-session pruned-epoch watermark
+(`Core::{delete_raw, prune_raw, pruned_raw}`, spec §7.2, CLI-UPR-19); the part still holds no per-item tombstone. (2) `StoreFault` is an enum (`Io`,
 `ProfileLocked`, `VaultFormat`, `ProfileRollback`, `ProfileDamaged`) that reaches the app as the SDK's code of the same name
 (`PqChatError::Sdk(..)`), not four new own codes: one code, one name, spec §8's pass-through rule; the error table is unchanged.
 (3) `Items` runs a store call on `spawn_blocking` through a new `PqChatStore::blocking()` handle (default `None`: in place), since

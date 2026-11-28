@@ -25,6 +25,9 @@ SP_T = "cd clients/scaas-profile && " + CAP
 SP_H = SP_T + "--features test-hooks "
 CK_P = "clients/clientkeys/src/profile.js"
 CK_T = "cd clients/clientkeys && ../../scripts/capped node --test "
+PQC = "clients/pqchat-core/src/"
+PQC_T = "cd clients/pqchat-core && " + CAP
+PQC_H = PQC_T + "--features test-hooks "
 MUTANTS = [
     # group 1, scaas-matrix (D-1 = F-6 = H-3, D-2, D-3, D-7 part 1)
     ("D-1: a transport call not holding the gate",
@@ -164,6 +167,49 @@ MUTANTS = [
     ("A-5 carry-over: rename takes the hidden flag before the lock",
      [(SP + "hidden.rs", "        if o.info().hidden != hidden {\n            return Err(Error::StoreConflict);\n        }\n", "")],
      SP_H + "--test hidden rename_after_a_hide_keeps_it_hidden"),
+    # group C1, part `pqchat` bounded (C-1 = F-1, C-5 (b); controller 2026-11-28 call 3) and the show/hide carry-over of A-5
+    ("C-1: a pruned name read",
+     [(SP + "store.rs", "        if m.pruned_name(name) {\n            return Err(Error::Argument);\n        }\n", "")],
+     SP_T + "--test store pruned_epochs_are_gone_and_refused"),
+    ("C-1: a prune leaving its items listed",
+     [(SP + "store.rs", "            for n in &gone {\n                m.items.remove(n);\n            }\n", "")],
+     SP_T + "--test store pruned_epochs_are_gone_and_refused"),
+    ("C-1: the watermark lowered by a later prune",
+     [(SP + "store.rs", "        if m.pruned.get(session).is_some_and(|w| *w >= epoch) {\n            return Ok(());\n        }\n", "")],
+     SP_T + "--test store pruned_epochs_are_gone_and_refused"),
+    ("C-1: an epoch name out of its form written",
+     [(SP + "store.rs", "        raw_part(part)?;\n        epoch_scope(name)?;\n", "        raw_part(part)?;\n")],
+     SP_T + "--test store pruned_epochs_are_gone_and_refused"),
+    ("C-1: the watermark dropped at a re-seal",
+     [(SP + "store.rs", "                        pruned: m.pruned.clone(),\n", "")],
+     SP_H + "--test reseal pruned_watermark_kept_at_reseal"),
+    ("C-1: a raw delete not comparing its revision",
+     [(SP + "store.rs", "            cur if cur.as_ref().map_or(0, |(rev, _, _)| *rev) != expected => {\n                Err(Error::StoreConflict)\n            }\n", "")],
+     SP_T + "--test store raw_delete_leaves_no_tombstone"),
+    ("C-1: no device bound before the store write",
+     [(PQC + "message.rs", "        if new_device && devices.len() >= DEVICES_MAX {\n            return Err(DropReason::Devices);\n        }\n", "")],
+     PQC_T + "--test message a_device_and_epoch_flood_stays_bounded"),
+    ("C-1: a pruned epoch's record not dropped by name",
+     [(PQC + "message.rs", "        if w.is_some_and(|w| ep.epoch.epoch <= w) {\n            return Err(DropReason::Pruned);\n        }\n", "")],
+     PQC_T + "--test message a_device_and_epoch_flood_stays_bounded"),
+    ("C-1: no prune when an epoch is put in use",
+     [(PQC + "message.rs", "        if let Some(w) = ep.epoch.epoch.checked_sub(EPOCHS_KEPT) {\n            Items(&*self.store).prune(&sid, w).await?;\n        }\n", "")],
+     PQC_T + "--test message a_device_and_epoch_flood_stays_bounded"),
+    ("C-1: a full part as StoreIo",
+     [(PQC + "profile_store.rs", "        Error::ProfilePartFull => StoreFault::ProfilePartFull,\n", "")],
+     PQC_H + "--test profile_store a_full_part_is_profile_part_full"),
+    ("C-5(b): a cleared draft kept as null",
+     [(PQC + "topics.rs", "            None => items.delete(&key).await,\n",
+       "            None => items.update::<Option<String>, _>(&key, |_| Ok(None)).await.map(drop),\n")],
+     PQC_H + "--test profile_store a_cleared_draft_leaves_the_manifest"),
+    ("A-5 carry-over: show reads the name before its lock",
+     [(SP + "hidden.rs", "        let core = o.core();\n        self.died(crate::Step::Showing)?;\n",
+       "        let (core, info) = (o.core(), o.info());\n        self.died(crate::Step::Showing)?;\n"),
+      (SP + "hidden.rs", "        let info = o.info();\n        let (mut env, _) = read_envelope", "        let (mut env, _) = read_envelope")],
+     SP_H + "--test hidden show_after_a_rename_keeps_the_new_name"),
+    ("A-5 carry-over: hide not taking the name again under its lock",
+     [(SP + "hidden.rs", "        if now.name != info.name || now.hidden {\n            return Err(Error::StoreConflict);\n        }\n", "")],
+     SP_H + "--test hidden hide_after_a_rename_keeps_the_new_name"),
 ]
 
 if __name__ == "__main__":

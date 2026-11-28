@@ -321,7 +321,15 @@ shown, without a terminator; integers big-endian at the width shown.
   its own revision (pqchat-core's 0 = absent, then 1), so a re-created item is never a false rollback. **Tombstones are dropped at a
   re-seal**: the new generation's key opens no item of the old one, so nothing deleted can be put back. Bound: at most 65,536 entries
   per part, tombstones included (a write that would pass it is refused, `ProfilePartFull`; pqchat-core prunes what it no longer needs;
-  a re-seal retires the tombstones) and the 16 MiB plain bound.
+  a re-seal retires the tombstones) and the 16 MiB plain bound. **Part `pqchat`** (controller 2026-11-28 call 3, review C-1;
+  BUILT on branch `user-profiles`): its raw face's delete keeps no tombstone (the name leaves the manifest; an old copy of a
+  deleted item put back reads as present, so pqchat-core deletes only a cleared draft); its manifest keeps instead one
+  monotonic **pruned-epoch watermark** per session (`pruned`, `[session, epoch]` pairs, absent when empty, each an entry under
+  the bound): a prune removes every epoch item `e/<session>/<epoch>/<rest>` at or below it in the same manifest write, then its
+  file; those names are refused (`Argument`) on read, write and delete from then on, so a pruned item put back is never read
+  as live; the watermark only rises and a re-seal carries it. Cost per call (stated, not measured; review C-4): a read opens
+  the part's whole manifest once, a write reads it twice and makes three atomic file writes and a keychain write (CLI-UPR-25);
+  the manifest grows linearly with the part (about 1 MiB at 5,000 entries), and pruning bounds what one session keeps.
 - **Writes.** Under the profile's **store write lock** (§7.3): the item (`put_if` as today), then the part's manifest with that item's
   new `rev` (`put_if` at the manifest's read `rev`, three tries, then `StoreConflict`), then the anchor. A delete writes the manifest
   first with the item's tombstone, then removes the file. Cost, stated (arithmetic, not a timing): one item write is three atomic file

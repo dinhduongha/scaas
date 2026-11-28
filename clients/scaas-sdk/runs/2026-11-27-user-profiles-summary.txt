@@ -416,3 +416,14 @@ RV H-8 A-4 A-3 A-5(rename) | mutants rv (7 new rows, each run alone) | 61750f301
 RV H-8 A-4 A-3 A-5(rename) | moved anchors re-run alone: r1 "G-2 an export takes hidden from the hint on disk", r6 "F-2 hide, show and rename keep the old label …", r6 "F-2 the hint repair keeps the old label" | 61750f301 | 0 | killed (r1 44/44, r6 28/28)
 RV H-8 A-4 A-3 A-5(rename) | platform-wrap rows of changed files re-run alone: r2 B-6 x2; rv A-3, A-5, A-9, A-7; w3 "the platform wrap kept at a passphrase change", "the platform key kept at a passphrase change", "the platform key kept at disable" | 61750f301 | 0 | killed (r2 13/13, rv 34/34, w3 12/12)
 RV H-8 A-4 A-3 A-5(rename) | every runner's check (scaas-sdk, pqchat-core, scaas-matrix, runs/) | 61750f301 | 0 | only the 3 r1/r6 rows above stopped loading (updated); other not-loading rows pre-date this group (files untouched)
+RV C-1 F-1 C-5(b) A-5(show,hide) | scaas-profile cargo test; --features test-hooks | 0b4f01662 | 0 | 52 passed; 132 passed
+RV C-1 F-1 C-5(b) A-5(show,hide) | scaas-profile clippy --all-targets -D warnings, default and test-hooks | 0b4f01662 | 0 | clean
+RV C-1 F-1 C-5(b) A-5(show,hide) | pqchat-core cargo test; --features test-hooks --test profile_store; --features vectors --test vectors --test tree_scenarios | 0b4f01662 | 0 | 177 passed, 9 ignored; 8 passed; 32 + 8 passed
+RV C-1 F-1 C-5(b) A-5(show,hide) | pqchat-core clippy --all-targets -D warnings: default, user-profile, test-hooks,vectors; check wasm32; check_reads | 0b4f01662 | 0 | clean; ok; ok
+RV C-1 F-1 C-5(b) A-5(show,hide) | pqchat-core bind script | 0b4f01662 | 0 | 112 Dart classes, 92 symbols, ok
+RV C-1 F-1 C-5(b) A-5(show,hide) | pqchat-core chain_ (anvil, --ignored --test-threads 1) | 0b4f01662 | 0 | 9 passed, no anvil left
+RV C-1 F-1 C-5(b) A-5(show,hide) | SDK --features user-profile,test-hooks --test user_profile; --lib user_profile | 0b4f01662 | 0 | 42 passed; 3 passed
+RV C-1 F-1 C-5(b) A-5(show,hide) | clientkeys npm test; ck-gen (generator to a temp dir, compared with vectors/profile) | 0b4f01662 | 0 | 705 tests, 700 pass, 0 fail; only items.json differs (2 new rows), committed
+RV C-1 F-1 C-5(b) A-5(show,hide) | format.sh --check rust js py; docs_check check; paths; test_docs_check | 0b4f01662 | 0 | clean; 0 errors, 8 warnings (old budgets); 0; ok
+RV C-1 F-1 C-5(b) A-5(show,hide) | mutants rv (13 new rows, each run alone) | 0b4f01662 | 0 | 47 mutants, 47 killed
+RV C-1 F-1 C-5(b) A-5(show,hide) | moved anchors re-run alone: t6 "counter persisted after the send" (take_counter takes &Epoch), up7 "tombstones carried into the new generation" (the re-seal manifest carries pruned); every other runner's check: no other row stopped loading in a touched file | 0b4f01662 | 0 | killed (t6 7/7, up7 7/7)

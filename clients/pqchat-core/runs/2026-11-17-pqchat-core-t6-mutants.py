@@ -11,10 +11,10 @@ OR = "clients/pqchat-core/src/order.rs"
 T = "cd clients/pqchat-core && ../../scripts/capped cargo test --locked --offline -j2 --test message "
 MUTANTS = [
     ("counter persisted after the send",
-     [(MS, "        let counter = self.take_counter(&ep.epoch.id, &device).await?;",
-       "        let counter = self.next_counter(&ep.epoch.id, &device).await?;"),
+     [(MS, "        let counter = self.take_counter(&ep.epoch, &device).await?;",
+       "        let counter = self.next_counter(&ep.epoch, &device).await?;"),
       (MS, "            }\n        };\n        if sealed.record.sender.to_ascii_lowercase() != ua {",
-       "            }\n        };\n        self.take_counter(&ep.epoch.id, &sealed.record.device).await?;\n"
+       "            }\n        };\n        self.take_counter(&ep.epoch, &sealed.record.device).await?;\n"
        "        if sealed.record.sender.to_ascii_lowercase() != ua {")],
      T + "counter_taken_before_the_seal"),
     ("a walk before the signature check",

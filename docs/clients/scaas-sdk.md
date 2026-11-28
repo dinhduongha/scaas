@@ -874,7 +874,15 @@ key and plaintext buffer zeroized at the end of its call; `DEK_p` in a new profi
 `put_if`, `delete` and `accept_rollback` refuse it (`Argument`), the raw face refuses every other part (`Argument`), and a raw
 write over a name with a tombstone is `VaultFormat`; a rolled-back raw item is `ProfileRollback` on read as on write (its
 reader keeps no other copy, so it fails closed), and since `accept_rollback` refuses the part a counter is never re-anchored
-below what was used; the way out is pqchat-core's (a new device id, CTR-CHAT-12).
+below what was used; the way out is pqchat-core's (a new device id, CTR-CHAT-12). **Change (controller 2026-11-28 call 3,
+review C-1 = F-1; BUILT in `scaas-profile`, `raw_delete_leaves_no_tombstone`, `pruned_epochs_are_gone_and_refused`,
+`pruned_watermark_kept_at_reseal`; reopens plan W1 call 1):** the raw face has a delete (`Core::delete_raw`, `RawPart::delete`,
+at the stored rev, else `StoreConflict`) that keeps no tombstone (the name leaves the manifest; an old copy of a deleted item
+put back reads as present, so pqchat-core deletes only a cleared draft), and part `pqchat` keeps instead one monotonic
+**pruned-epoch watermark** per session in its sealed manifest (`pruned`, absent when empty, each an entry under the bound):
+`Core::prune_raw(part, session, epoch)` / `RawPart::prune` removes every epoch item `e/<session>/<epoch>/<rest>` at or below it
+in the same manifest write, then its file, and those names are `Argument` on read, write and delete from then on, so a pruned
+item put back is never read as live; the watermark only rises and a re-seal carries it (`Core::pruned_raw` reads it).
 
 <a id="CLI-UPR-20"></a>**CLI-UPR-20** — **No crash loses a profile: re-seals by a journal written as protected and a new generation,
 generations removed only when lower or journaled, root work under a briefly held root lock, deletes by tombstone** (controller call;
@@ -948,7 +956,11 @@ write; a re-seal takes it from before its journal to its commit, so writers wait
 **Change (controller 2026-11-28, review H-5 = F-9; BUILT, `scaas-profile` `lock_waits_for_a_reseal_in_flight`):** a lock waits
 for the write in flight: it closes the store, takes the store write lock (the same bound, whatever the closed flag), then locks
 the current generation's keys and frees the instance lock, so a re-seal's commit never leaves a new `DEK_p` open in a closed
-store and no second instance opens while it commits.
+store and no second instance opens while it commits. **Cost per raw call (review C-4 = F-1; stated, not measured):** every
+read opens part `pqchat`'s whole manifest once; every write reads it twice, writes the item and the manifest, then the anchor,
+which reads the three parts' manifest files and writes `profile.head` (three atomic file writes, each `fsync`ed) and, where
+there is one, the keychain item. The manifest grows linearly with the part's entries (about 175 B each for a `seen/` name: about
+1 MiB at 5,000 entries); pqchat-core's pruning (CLI-PQC-09) bounds what one session keeps.
 
 <a id="CLI-UPR-26"></a>**CLI-UPR-26** — **A settings change that could weaken the profile needs the profile passphrase typed**
 (controller call; BUILT: `scaas-profile` `weakening_rule`, `set_settings_needs_the_passphrase_to_weaken`, the SDK's
