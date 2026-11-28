@@ -3,7 +3,8 @@
 //! [`PqChatStore`] face over the profile's part `pqchat` (`UserProfile::pqchat_part()`), the store's raw face whose stored
 //! revision is the crate's own (0 absent, then +1). Sealed: every item under the profile's keys, its name an HMAC. Its calls
 //! block (files, AEAD, a re-seal's write lock): [`crate::Items`] runs them on a blocking thread. A fault carries the store's
-//! code (`ProfileLocked` after the profile's lock, never `StoreIo`).
+//! code by name (`ProfileLocked` after the profile's lock, `ProfileBusy`, `ProfilePartFull`, `ProfilePassphraseRequired`,
+//! `Argument`, a rolled-back item's `ProfileRollback` on read as on write; review C-2, F-3), never `StoreIo`.
 use crate::store::{Item, PqChatStore, StoreFault};
 use scaas_sdk::user_profile::{Error, RawPart};
 use std::sync::Arc;
@@ -25,12 +26,16 @@ fn fault(e: Error) -> StoreFault {
         Error::ProfileRollback => StoreFault::ProfileRollback,
         Error::ProfileDamaged => StoreFault::ProfileDamaged,
         Error::ProfilePartFull => StoreFault::ProfilePartFull,
+        Error::ProfileBusy => StoreFault::ProfileBusy,
+        Error::ProfilePassphraseRequired => StoreFault::ProfilePassphraseRequired,
+        Error::Argument => StoreFault::Argument,
         _ => StoreFault::Io,
     }
 }
 
 impl PqChatStore for ProfileStore {
     fn load(&self, key: &str) -> Result<Option<Item>, StoreFault> {
+        // ponytail: the plaintext copied out of the store's `Zeroizing` buffer into a plain `Item.value` (review C-5 (d))
         Ok(self.0.get(key).map_err(fault)?.map(|(pt, revision)| Item {
             revision,
             value: pt.to_vec(),

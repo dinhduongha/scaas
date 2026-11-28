@@ -107,6 +107,38 @@ impl PqChatStore for Faulty {
     }
 }
 
+/// A store whose items with `part` in their name fail `ProfileLocked` while armed: a profile locked part-way through a read
+/// (review C-3).
+#[derive(Default)]
+pub struct Locking {
+    inner: MemoryStore,
+    part: Mutex<Option<&'static str>>,
+}
+
+impl Locking {
+    /// Items whose name contains `part` fail from now on (`None`: none).
+    pub fn arm(&self, part: Option<&'static str>) {
+        *self.part.lock().unwrap() = part;
+    }
+    fn check(&self, key: &str) -> Result<(), StoreFault> {
+        match *self.part.lock().unwrap() {
+            Some(p) if key.contains(p) => Err(StoreFault::ProfileLocked),
+            _ => Ok(()),
+        }
+    }
+}
+
+impl PqChatStore for Locking {
+    fn load(&self, key: &str) -> Result<Option<Item>, StoreFault> {
+        self.check(key)?;
+        self.inner.load(key)
+    }
+    fn replace(&self, key: &str, expected: u64, value: &[u8]) -> Result<bool, StoreFault> {
+        self.check(key)?;
+        self.inner.replace(key, expected, value)
+    }
+}
+
 /// A write prepared, then confirmed at once (the tests whose subject is not the review): its output.
 pub async fn confirmed<W: pqchat_core::confirm::Then>(
     pq: &pqchat_core::PqChat,

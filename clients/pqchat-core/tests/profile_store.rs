@@ -52,7 +52,16 @@ fn sec(s: &str) -> Arc<SecretBytes> {
     Arc::new(SecretBytes::from_zeroizing(Zeroizing::new(s.as_bytes().to_vec())).unwrap())
 }
 
-fn tmp() -> PathBuf {
+/// A temporary directory, removed with everything under it on drop (review C-6).
+struct Tmp(PathBuf);
+
+impl Drop for Tmp {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn tmp() -> Tmp {
     use std::hash::{BuildHasher, RandomState};
     let d = std::env::temp_dir().join(format!(
         "pqchat-profile-{}-{:x}",
@@ -60,12 +69,14 @@ fn tmp() -> PathBuf {
         RandomState::new().hash_one(0u8)
     ));
     std::fs::create_dir_all(&d).unwrap();
-    d
+    Tmp(d)
 }
 
-/// A root with one profile, sealed under `PASS` at the test KDF set and open: `(profiles, profile, root, id)`.
-async fn sealed() -> (Arc<UserProfiles>, Arc<UserProfile>, PathBuf, String) {
-    let root = tmp().join("root");
+/// A root with one profile, sealed under `PASS` at the test KDF set and open: `(profiles, profile, temp dir, id)`; the root
+/// is the temp dir's `root`.
+async fn sealed() -> (Arc<UserProfiles>, Arc<UserProfile>, Tmp, String) {
+    let t = tmp();
+    let root = t.0.join("root");
     let ups = UserProfiles::new(ProfilesConfig::new(root.to_string_lossy().into_owned()))
         .await
         .unwrap();
@@ -74,7 +85,7 @@ async fn sealed() -> (Arc<UserProfiles>, Arc<UserProfile>, PathBuf, String) {
     up.set_passphrase(sec(PASS), Some(KDF), None, None)
         .await
         .unwrap();
-    (ups, up, root, id)
+    (ups, up, t, id)
 }
 
 fn store(up: &UserProfile) -> Arc<dyn PqChatStore> {
@@ -116,7 +127,7 @@ fn files(root: &std::path::Path) -> Vec<(String, Vec<u8>)> {
 /// profile's lock and reopen.
 #[tokio::test(flavor = "multi_thread")]
 async fn profile_store_round_trip() {
-    let (ups, up, _, id) = sealed().await;
+    let (ups, up, _t, id) = sealed().await;
     let s = store(&up);
     assert!(s.sealed() && !MemoryStore::new().sealed());
     assert!(s.load("a").unwrap().is_none());
@@ -148,7 +159,7 @@ async fn profile_store_round_trip() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn concurrent_take_counter_never_reuses_a_position() {
     let _one = ONE.lock().await;
-    let (_ups, up, _, _) = sealed().await;
+    let (_ups, up, _t, _) = sealed().await;
     let pq = chat(&up, store(&up)).await;
     let tasks: Vec<_> = (0..16)
         .map(|_| {
@@ -182,8 +193,21 @@ async fn concurrent_take_counter_never_reuses_a_position() {
 /// backwards; the new passphrase opens it. Positive control: the take before the re-seal.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn writer_through_change_passphrase_waits() {
+    writer_waits().await
+}
+
+/// Review C-6: [`writer_through_change_passphrase_waits`] on a one-thread runtime, so the store's calls must leave the async
+/// thread (`spawn_blocking`): run in place, the writer's wait for the lock stalls the runtime, the probe below never runs
+/// before the writer gives up (`ProfileBusy` after the 5 s wait set here) and the writer is finished when it looks.
+#[tokio::test(flavor = "current_thread")]
+async fn writer_through_change_passphrase_waits_on_one_thread() {
+    writer_waits().await
+}
+
+async fn writer_waits() {
     let _one = ONE.lock().await;
-    let (ups, up, _, id) = sealed().await;
+    let (ups, up, _t, id) = sealed().await;
+    up.core().set_write_wait(Duration::from_secs(5));
     let pq = chat(&up, store(&up)).await;
     assert_eq!(pq.take_counter(&ep(), DEVICE).await.unwrap(), 0);
     let (reached, at) = std::sync::mpsc::channel();
@@ -228,7 +252,7 @@ async fn writer_through_change_passphrase_waits() {
 #[tokio::test(flavor = "multi_thread")]
 async fn store_fault_carries_profile_locked() {
     let _one = ONE.lock().await;
-    let (_ups, up, _, _) = sealed().await;
+    let (_ups, up, _t, _) = sealed().await;
     let pq = chat(&up, store(&up)).await;
     assert_eq!(pq.next_counter(&ep(), DEVICE).await.unwrap(), 0);
     up.clone().lock().await;
@@ -243,7 +267,7 @@ async fn store_fault_carries_profile_locked() {
 #[tokio::test(flavor = "multi_thread")]
 async fn draft_sealed_round_trip_and_refused_on_memory_store() {
     let _one = ONE.lock().await;
-    let (_ups, up, _, _) = sealed().await;
+    let (_ups, up, _t, _) = sealed().await;
     let pq = chat(&up, store(&up)).await;
     let reply = Some(EPOCH.to_string());
     assert_eq!(pq.draft(EPOCH, None).await.unwrap(), None);
@@ -285,7 +309,8 @@ async fn draft_sealed_round_trip_and_refused_on_memory_store() {
 #[tokio::test(flavor = "multi_thread")]
 async fn g1_draft_and_session_keys_not_on_disk() {
     let _one = ONE.lock().await;
-    let (_ups, up, root, _) = sealed().await;
+    let (_ups, up, t, _) = sealed().await;
+    let root = t.0.join("root");
     let s = store(&up);
     let ua = "0x5ca0000000000000000000000000000000000ab1";
     let room = "!AbCdEf:matrix.org";
@@ -371,7 +396,7 @@ fn fill(up: &UserProfile) {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_full_part_is_profile_part_full() {
     let _one = ONE.lock().await;
-    let (_ups, up, _, _) = sealed().await;
+    let (_ups, up, _t, _) = sealed().await;
     let pq = chat(&up, store(&up)).await;
     let reply = Some(EPOCH.to_string());
     pq.set_draft(EPOCH, None, Some("kept".into()))
@@ -403,7 +428,7 @@ async fn a_full_part_is_profile_part_full() {
 async fn a_cleared_draft_leaves_the_manifest() {
     use scaas_sdk::user_profile::ProfilePart;
     let _one = ONE.lock().await;
-    let (_ups, up, _, _) = sealed().await;
+    let (_ups, up, _t, _) = sealed().await;
     let pq = chat(&up, store(&up)).await;
     let reply = Some(EPOCH.to_string());
     pq.set_draft(EPOCH, None, Some("a".into())).await.unwrap();
@@ -417,4 +442,171 @@ async fn a_cleared_draft_leaves_the_manifest() {
     assert!(m.items.contains_key(&format!("draft:{EPOCH}:{EPOCH}")));
     assert_eq!(pq.draft(EPOCH, None).await.unwrap(), None);
     assert_eq!(pq.draft(EPOCH, reply).await.unwrap().as_deref(), Some("b"));
+}
+
+/// The file of part `pqchat`'s item `name` in the profile's current generation.
+fn item_path(up: &UserProfile, name: &str) -> PathBuf {
+    let c = up.core();
+    let f = c.keys().unwrap().item_file("pqchat", name).unwrap();
+    std::fs::read_dir(c.dir())
+        .unwrap()
+        .map(|e| e.unwrap().path().join(&f))
+        .find(|p| p.exists())
+        .expect("the item's generation")
+}
+
+/// Review C-2 = F-2 (a–c) (O21, CLI-UPR-22, CLI-UPR-25, user-profiles spec §7.3 step 1): the store's codes reach a pqchat-core
+/// caller by name, never `StoreIo`: a writer held past its wait is `ProfileBusy` and writes nothing, a value above 16 MiB is
+/// `Argument`, an unprotected profile's part is `ProfilePassphraseRequired`. Twins: the same writer once the lock is free,
+/// a value at the bound's side, the sealed profile's part.
+#[tokio::test(flavor = "multi_thread")]
+async fn store_codes_pass_by_name() {
+    let _one = ONE.lock().await;
+    let (ups, up, _t, _) = sealed().await;
+    let s = store(&up);
+    let it = Items(&*s);
+    up.core().set_write_wait(Duration::from_millis(200));
+    let held = up.core().write_lock().unwrap();
+    let e = it.update::<u64, _>("busy", |_| Ok(1)).await.unwrap_err();
+    assert_eq!(e.code(), "ProfileBusy");
+    drop(held);
+    assert_eq!(
+        it.get::<u64>("busy").await.unwrap(),
+        None,
+        "nothing written"
+    );
+    it.update::<u64, _>("busy", |_| Ok(1)).await.unwrap();
+    let big = "x".repeat(16 << 20);
+    let e = it
+        .update::<String, _>("big", |_| Ok(big.clone()))
+        .await
+        .unwrap_err();
+    assert_eq!(e.code(), "Argument");
+    it.update::<String, _>("big", |_| Ok("x".repeat(1 << 10)))
+        .await
+        .unwrap();
+    let id = ups.create("plain".into()).await.unwrap().id;
+    let plain = ups.open(id, None).await.unwrap();
+    use scaas_sdk::user_profile::{ProfilePart, RawPart};
+    let p = ProfileStore::new(RawPart::new(plain.core(), ProfilePart::PqChat));
+    let e = Items(&p).get::<u64>("busy").await.unwrap_err();
+    assert_eq!(e.code(), "ProfilePassphraseRequired");
+    assert_eq!(it.get::<u64>("busy").await.unwrap(), Some(1));
+}
+
+/// Review C-6 and F-3 (user-profiles spec §7.2, §14 root-writer row, CLI-PQC-09): the profile store's damage codes reach
+/// pqchat-core by name: an item file that does not open is `VaultFormat`, a listed item removed is `ProfileDamaged`, an older
+/// item file put back is `ProfileRollback` on read (`known`: a declined session never reads as accepted again) and on write.
+/// Twin each time: an untouched item reads.
+#[tokio::test(flavor = "multi_thread")]
+async fn store_damage_codes_pass_by_name() {
+    let _one = ONE.lock().await;
+    let (_ups, up, _t, _) = sealed().await;
+    let s = store(&up);
+    let pq = chat(&up, s.clone()).await;
+    for k in ["twin", "junk", "gone"] {
+        assert!(s.replace(k, 0, b"1").unwrap());
+    }
+    assert!(s.replace("sessions", 0, b"{}").unwrap());
+    let old = std::fs::read(item_path(&up, "sessions")).unwrap();
+    assert!(s.replace("sessions", 1, b"{}").unwrap());
+    assert!(pq.known().await.unwrap().is_empty(), "control");
+    std::fs::write(item_path(&up, "junk"), b"{}").unwrap();
+    std::fs::remove_file(item_path(&up, "gone")).unwrap();
+    std::fs::write(item_path(&up, "sessions"), &old).unwrap();
+    let it = Items(&*s);
+    assert_eq!(
+        it.get::<u64>("junk").await.unwrap_err().code(),
+        "VaultFormat"
+    );
+    assert_eq!(
+        it.get::<u64>("gone").await.unwrap_err().code(),
+        "ProfileDamaged"
+    );
+    assert_eq!(pq.known().await.unwrap_err().code(), "ProfileRollback");
+    let e = it
+        .update::<serde_json::Value, _>("sessions", |_| Ok(serde_json::json!({})))
+        .await
+        .unwrap_err();
+    assert_eq!(e.code(), "ProfileRollback");
+    assert_eq!(it.get::<u64>("twin").await.unwrap(), Some(1));
+}
+
+/// Review H-2 = F-4 (CLI-PQC-09: a counter is never used twice; CLI-UPR-25): an older own-chain counter item put back is
+/// `ProfileRollback` on read and on take, `accept_rollback` of part `pqchat` is refused (`Argument`), and no counter is
+/// handed out after it: never one below the next it used. Control: the takes before.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rolled_back_counter_is_never_taken_again() {
+    use scaas_sdk::user_profile::ProfilePart;
+    let _one = ONE.lock().await;
+    let (_ups, up, _t, _) = sealed().await;
+    let pq = chat(&up, store(&up)).await;
+    let at = pqchat_core::chain_state::own_key(&ep(), DEVICE);
+    assert_eq!(pq.take_counter(&ep(), DEVICE).await.unwrap(), 0);
+    let old = std::fs::read(item_path(&up, &at)).unwrap();
+    assert_eq!(pq.take_counter(&ep(), DEVICE).await.unwrap(), 1);
+    std::fs::write(item_path(&up, &at), &old).unwrap();
+    assert_eq!(
+        pq.next_counter(&ep(), DEVICE).await.unwrap_err().code(),
+        "ProfileRollback"
+    );
+    assert_eq!(
+        pq.take_counter(&ep(), DEVICE).await.unwrap_err().code(),
+        "ProfileRollback"
+    );
+    let e = up
+        .accept_rollback(ProfilePart::PqChat, at.clone())
+        .await
+        .unwrap_err();
+    assert_eq!(e.code(), "Argument");
+    assert_eq!(
+        pq.take_counter(&ep(), DEVICE).await.unwrap_err().code(),
+        "ProfileRollback"
+    );
+}
+
+/// Review C-5 (a), (c) (CLI-PQC-18 F5, explicit parameters): a draft's topic id and parent are `0x` and 64 hex digits and its
+/// body at most `BODY_MAX` bytes, else `Argument` with nothing written (part `pqchat`'s manifest unchanged); a draft read with
+/// such an id is `Argument` too. Twins: an id in upper case, a body of `BODY_MAX` bytes.
+#[tokio::test(flavor = "multi_thread")]
+async fn draft_ids_and_body_bounded() {
+    use pqchat_core::content::BODY_MAX;
+    use scaas_sdk::user_profile::ProfilePart;
+    let _one = ONE.lock().await;
+    let (_ups, up, _t, _) = sealed().await;
+    let pq = chat(&up, store(&up)).await;
+    let listed = || up.core().manifest(ProfilePart::PqChat).unwrap().items.len();
+    let before = listed();
+    let long = format!("0x{}", "a".repeat(1 << 20));
+    let bad = [
+        "0x12".to_string(),
+        EPOCH[2..].to_string(),
+        format!("0x{}", "g".repeat(64)),
+        format!("{EPOCH}00"),
+        long,
+    ];
+    for b in &bad {
+        let e = pq.set_draft(b, None, Some("x".into())).await.unwrap_err();
+        assert_eq!(e.code(), "Argument", "topic {}", &b[..b.len().min(70)]);
+        let e = pq
+            .set_draft(EPOCH, Some(b.clone()), Some("x".into()))
+            .await
+            .unwrap_err();
+        assert_eq!(e.code(), "Argument", "parent {}", &b[..b.len().min(70)]);
+        assert_eq!(pq.draft(b, None).await.unwrap_err().code(), "Argument");
+    }
+    let e = pq
+        .set_draft(EPOCH, None, Some("é".repeat(BODY_MAX / 2 + 1)))
+        .await
+        .unwrap_err();
+    assert_eq!(e.code(), "Argument");
+    assert_eq!(listed(), before, "nothing written");
+    let upper = EPOCH.to_uppercase().replace("0X", "0x");
+    pq.set_draft(&upper, None, Some("a".repeat(BODY_MAX)))
+        .await
+        .unwrap();
+    assert_eq!(
+        pq.draft(EPOCH, None).await.unwrap().map(|b| b.len()),
+        Some(BODY_MAX)
+    );
 }

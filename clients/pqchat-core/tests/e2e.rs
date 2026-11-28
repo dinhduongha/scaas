@@ -289,7 +289,7 @@ async fn run() {
     // mutant 7's fixture: one record on two stores (the chain store and postMessage; the room has no peer, see T11's call)
     let posted = pb.posted(&w.l.home, 0, &eb1).await;
     assert_eq!(
-        posted.err(),
+        posted.err().and_then(|e| e.dropped()),
         Some(DropReason::Duplicate),
         "mutant 7: duplicate"
     );

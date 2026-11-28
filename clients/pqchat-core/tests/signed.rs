@@ -335,7 +335,12 @@ async fn a_posted_message_counts_by_its_kept_signature() {
         k: w.app.pqchat_epoch_key(&w.seed).unwrap(),
     };
     // past the signature: a later check refuses it (the epoch key here is not the vector's), never `signature`
-    let past = w.pq.posted(HOME, 0, &ep).await.err().unwrap();
+    let past =
+        w.pq.posted(HOME, 0, &ep)
+            .await
+            .err()
+            .and_then(|e| e.dropped())
+            .unwrap();
     assert!(
         !matches!(past, DropReason::Signature | DropReason::Unsigned),
         "{past:?}"
@@ -349,12 +354,21 @@ async fn a_posted_message_counts_by_its_kept_signature() {
         json!({"sig": r["leave"]["uaSig"]}),
     );
     assert_eq!(
-        w.pq.posted(HOME, 0, &ep).await.err().unwrap(),
+        w.pq.posted(HOME, 0, &ep)
+            .await
+            .err()
+            .and_then(|e| e.dropped())
+            .unwrap(),
         DropReason::Signature
     );
     serve(&w.net, &r, 0);
     assert_eq!(
-        required(&w, true).posted(HOME, 0, &ep).await.err().unwrap(),
+        required(&w, true)
+            .posted(HOME, 0, &ep)
+            .await
+            .err()
+            .and_then(|e| e.dropped())
+            .unwrap(),
         DropReason::Unsigned
     );
 }

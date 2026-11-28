@@ -182,7 +182,10 @@ async fn counters_from_zero_per_epoch_and_device() {
     assert_eq!(t.iter().map(body).collect::<Vec<_>>(), ["one", "two"]);
     // alice's own copy from a store: a duplicate, nothing shown twice
     assert_eq!(
-        w.pq.receive(&ep, a.sealed.env.clone()).await.err(),
+        w.pq.receive(&ep, a.sealed.env.clone())
+            .await
+            .err()
+            .and_then(|e| e.dropped()),
         Some(DropReason::Duplicate)
     );
     assert_eq!(w.pq.timeline(&o.e.session_id).len(), 2);
@@ -315,7 +318,10 @@ async fn long_chain_fresh_store() {
     )
     .await;
     assert_eq!(
-        bob.receive(&ep, far.env).await.err(),
+        bob.receive(&ep, far.env)
+            .await
+            .err()
+            .and_then(|e| e.dropped()),
         Some(DropReason::TooFar)
     );
     let edge = sealed_at(
@@ -397,7 +403,10 @@ async fn walk_only_after_signature_and_membership() {
     .await;
     register(&w.chain, &w.carol, &w.bob);
     assert_eq!(
-        bob.receive(&ep, c.env.clone()).await.err(),
+        bob.receive(&ep, c.env.clone())
+            .await
+            .err()
+            .and_then(|e| e.dropped()),
         Some(DropReason::Signature)
     );
     assert_eq!(bob.held_positions(sid), 0);
@@ -408,7 +417,10 @@ async fn walk_only_after_signature_and_membership() {
         ..(*ep).clone()
     };
     assert_eq!(
-        bob.receive(&ep2, c.env.clone()).await.err(),
+        bob.receive(&ep2, c.env.clone())
+            .await
+            .err()
+            .and_then(|e| e.dropped()),
         Some(DropReason::Member)
     );
     assert_eq!(bob.held_positions(sid), 0);
@@ -984,7 +996,11 @@ async fn a_device_and_epoch_flood_stays_bounded() {
                 .await;
             match d {
                 16 => {
-                    assert_eq!(r.err().map(|x| x.name()), Some("devices"), "epoch {n}");
+                    assert_eq!(
+                        r.err().and_then(|x| x.dropped()).map(|x| x.name()),
+                        Some("devices"),
+                        "epoch {n}"
+                    );
                     assert_eq!(rev(), before, "nothing written");
                 }
                 _ => assert!(r.is_ok(), "epoch {n} device {d}"),
@@ -1002,7 +1018,11 @@ async fn a_device_and_epoch_flood_stays_bounded() {
         let r = bob
             .receive(ep, flood(&w, &o, e, 1000 * i as u32, 1).await)
             .await;
-        assert_eq!(r.err().map(|x| x.name()), want, "late message of epoch {i}");
+        assert_eq!(
+            r.err().and_then(|x| x.dropped()).map(|x| x.name()),
+            want,
+            "late message of epoch {i}"
+        );
     }
     let drops: BTreeMap<&str, u64> = bob
         .dropped(&o.e.session_id)
@@ -1010,4 +1030,47 @@ async fn a_device_and_epoch_flood_stays_bounded() {
         .map(|(d, n)| (d.name(), n))
         .collect();
     assert_eq!(drops, BTreeMap::from([("devices", 12), ("pruned", 2)]));
+}
+
+/// Review C-3 = F-2 (d) (CLI-PQC-07: drop what fails, not what could not be checked; CLI-PQC-10): a store fault while the
+/// envelopes kept for an epoch are read (the profile locked part-way: its `seen/` items refused) is the read's failure by
+/// name: `receive` and `use_epoch` fail `ProfileLocked`, every kept envelope stays kept, nothing is counted as a drop.
+/// Control: the same `use_epoch` once the store answers shows both.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_store_fault_keeps_the_kept_envelopes() {
+    let _one = ONE.lock().await;
+    let w = world().await;
+    let o = opened(&w, &[&w.alice, &w.bob]).await;
+    let sid = &o.e.session_id;
+    let store = Arc::new(common::Locking::default());
+    let pq = PqChat::with_net(w.app.clone(), w.net.clone(), store.clone(), conf());
+    let hint = w.app.pqchat_hint(o.k.clone()).unwrap();
+    let mut env = vec![];
+    for (c, t) in [(0, "a"), (1, "b")] {
+        let content = format!(r#"{{"body":"{t}","type":"text"}}"#);
+        let m = sealed_at(&w, &w.alice, &o.e, &o.k, DEVICE, c, &content, vec![]).await;
+        assert_eq!(
+            pq.incoming(sid, &hint, m.env.clone()).await.unwrap(),
+            Incoming::Buffered
+        );
+        env.push(m.env);
+    }
+    store.arm(Some("/seen/"));
+    // an envelope the app hands in: the store's code, no drop
+    match pq.receive(&ep_of(&o.e, &o.k), env[0].clone()).await {
+        Err(pqchat_core::message::Unread::Store(e)) => assert_eq!(e.code(), "ProfileLocked"),
+        r => panic!("{:?}", r.err()),
+    }
+    let e = pq.use_epoch(&o.s, ep_of(&o.e, &o.k)).await.err().unwrap();
+    assert_eq!(e.code(), "ProfileLocked");
+    assert_eq!(pq.pending(sid).await.unwrap(), 2, "kept");
+    assert!(pq.dropped(sid).is_empty(), "{:?}", pq.dropped(sid));
+    assert!(pq.timeline(sid).is_empty());
+    store.arm(None);
+    pq.use_epoch(&o.s, ep_of(&o.e, &o.k)).await.unwrap();
+    assert_eq!(pq.pending(sid).await.unwrap(), 0);
+    let mut shown = pq.timeline(sid).iter().map(body).collect::<Vec<_>>();
+    shown.sort();
+    assert_eq!(shown, ["a", "b"]);
+    assert!(pq.dropped(sid).is_empty());
 }

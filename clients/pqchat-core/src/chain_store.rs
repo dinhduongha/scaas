@@ -188,7 +188,8 @@ impl PqChat {
     /// time and at most [`READ_PAGES`] pages, from the kept position (by chain id, `chain_uid`, contract and hint); each payload
     /// checked (CLI-PQC-07), one that does not decode or names another hint dropped (`decode`). An RPC failure while checking a
     /// payload's signature stops the read at that payload (the position kept there); the [`CHECK_TRIES`]th read failing at the
-    /// same payload drops it (`signature`) and goes on. Only a store of `ep`'s list the user confirmed (`StoreUnconfirmed`).
+    /// same payload drops it (`signature`) and goes on. A store fault while checking a payload stops the read there by the
+    /// store's code, the position kept, nothing counted and no try spent (review C-3). Only a store of `ep`'s list the user confirmed (`StoreUnconfirmed`).
     pub(crate) async fn read_store(
         &self,
         ep: &OpenEpoch,
@@ -264,6 +265,16 @@ impl PqChat {
                 match env {
                     Some(pl) => match self.receive_checked(ep, pl.env).await {
                         Ok(m) => r.shown += usize::from(m.is_ok()),
+                        // review C-3: a store fault stops the read at this payload by its code, the position kept there,
+                        // nothing counted and no try spent
+                        Err(x) if !crate::message::unchecked(&x) => {
+                            Items(&*self.store)
+                                .update::<u64, _>(&key, |_| Ok(offset))
+                                .await?;
+                            r.remaining = n - offset;
+                            r.failed = Some(x);
+                            return Ok(r);
+                        }
                         Err(x) => {
                             let tries = epoch_item(&ep.epoch, &format!("tries/{pos}"));
                             let (at_, n_): (u64, u32) = Items(&*self.store)

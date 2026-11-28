@@ -1946,3 +1946,67 @@ async fn chain_entries_by_identity() {
         assert_eq!(*d, Delivery::Failed("InstanceUnlisted"), "entry {i}");
     }
 }
+
+/// Review C-3 = F-2 (d) (CLI-PQC-07, CLI-PQC-09): a store fault while a chain store's payload is checked (the profile locked
+/// part-way: its `seen/` items refused) stops the read there by name (`ProfileLocked`): the kept position stays at that
+/// payload, nothing is counted as a drop (no `counter`) and no try is spent (past `CHECK_TRIES` reads it is still not dropped
+/// as `signature`). Control: the next read, the store answering, shows both from offset 0.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_store_fault_keeps_the_chain_store_position() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let b = signed_epoch(
+        &w,
+        &w.alice,
+        None,
+        1,
+        &[&w.alice, &w.bob],
+        vec![chain(HOME)],
+    )
+    .await;
+    let s = sref(&b.e);
+    let store = Arc::new(common::Locking::default());
+    let bob = PqChat::with_net(w.app.clone(), w.net.clone(), store.clone(), conf());
+    let ep = bob
+        .open_epoch(&s, &b.e.id, &w.bob.key, &w.bob.ua, None)
+        .await
+        .unwrap();
+    let ep = bob.use_epoch(&s, ep).await.unwrap();
+    bob.confirm_stores(&ep).await.unwrap();
+    bob.accept(&s, false).await.unwrap();
+    let hint = w.app.pqchat_hint(b.k.clone()).unwrap();
+    let mut p = vec![];
+    for c in 0..2u64 {
+        let m = sealed(&w, &w.alice, &b.e, &b.k, c, r#"{"body":"m","type":"text"}"#).await;
+        p.push(hex(&m.payload));
+    }
+    w.net.answer(
+        HOME,
+        "IPqChat.storedRange",
+        json!({"hint": hex(&hint), "offset": "0", "limit": "16"}),
+        json!({ "0": p }),
+    );
+    let st = entry(&chain(HOME));
+    store.arm(Some("/seen/"));
+    for _ in 0..pqchat_core::chain_store::CHECK_TRIES {
+        assert_eq!(code(bob.read_chain_store(&ep, &st).await), "ProfileLocked");
+    }
+    assert!(
+        bob.dropped(&s.session_id).is_empty(),
+        "{:?}",
+        bob.dropped(&s.session_id)
+    );
+    store.arm(None);
+    assert_eq!(bob.read_chain_store(&ep, &st).await.unwrap(), 2);
+    assert!(bob.dropped(&s.session_id).is_empty());
+    let offs: Vec<String> = w
+        .net
+        .reads
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|r| r.1 == "IPqChat.storedRange")
+        .map(|r| r.2["offset"].as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(offs, ["0"; 4], "the position kept at the payload");
+}

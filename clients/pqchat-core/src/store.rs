@@ -16,11 +16,13 @@ use std::sync::{Arc, Mutex, PoisonError};
 #[derive(Clone, PartialEq, Eq)]
 pub struct Item {
     pub revision: u64,
+    // ponytail: a plain `Vec` (not wiped), so a draft's plaintext copied out of the profile store's `Zeroizing` buffer
+    // stays until freed (review C-5 (d), user-profiles spec §7.2); `Zeroizing<Vec<u8>>` here if the store keeps more plaintext
     pub value: Vec<u8>,
 }
 
-/// The app's storage failed: the profile store's code (user-profiles spec §7.2: after a profile lock `ProfileLocked`, not
-/// `StoreIo`), else `Io`. It carries nothing else: no key, no path, no text of the app's.
+/// The app's storage failed: the profile store's code by its own name (user-profiles spec §7.2, O21: after a profile lock
+/// `ProfileLocked`, not `StoreIo`; review C-2), else `Io`. It carries nothing else: no key, no path, no text of the app's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StoreFault {
     /// any other failure: `StoreIo`
@@ -31,6 +33,12 @@ pub enum StoreFault {
     ProfileDamaged,
     /// the profile part's 65,536 entries reached (user-profiles spec §7.2): by name, never a drop
     ProfilePartFull,
+    /// the store write lock held past the writer's wait (user-profiles spec §7.3 step 1): nothing written, the caller retries
+    ProfileBusy,
+    /// an unprotected profile, which holds no part `pqchat` (user-profiles spec §7.1): a passphrase first
+    ProfilePassphraseRequired,
+    /// a value above the store's 16 MiB, or a name out of its form
+    Argument,
 }
 
 /// The store name of an item of epoch `e` (user-profiles spec §7.2, CLI-PQC-09): `e/<session>/<epoch number>/<rest>`, so
@@ -72,7 +80,11 @@ pub trait PqChatStore: Send + Sync {
         false
     }
     /// A shared handle of this store when its calls block (file I/O, a lock wait): [`Items`] runs them on the runtime's
-    /// blocking threads through it (feature `user-profile`). `None` (the default): called in place.
+    /// blocking threads through it (feature `user-profile`). `None` (the default): called in place. Only inside a Tokio
+    /// runtime: a call polled outside one (a binding's own executor) runs in place even with a handle, and can block the
+    /// caller's thread up to the profile store's 120 s write-lock wait (review C-7; the SDK's runtime handle instead is W7's).
+    /// A caller future dropped while its call runs does not cancel the write: a counter it takes is then skipped, never used
+    /// twice.
     fn blocking(&self) -> Option<Arc<dyn PqChatStore>> {
         None
     }
@@ -198,6 +210,11 @@ fn io(f: StoreFault) -> PqChatError {
         StoreFault::ProfileRollback => PqChatError::Sdk(SdkError::ProfileRollback),
         StoreFault::ProfileDamaged => PqChatError::Sdk(SdkError::ProfileDamaged),
         StoreFault::ProfilePartFull => PqChatError::Sdk(SdkError::ProfilePartFull),
+        StoreFault::ProfileBusy => PqChatError::Sdk(SdkError::ProfileBusy),
+        StoreFault::ProfilePassphraseRequired => {
+            PqChatError::Sdk(SdkError::ProfilePassphraseRequired)
+        }
+        StoreFault::Argument => PqChatError::Sdk(SdkError::Argument),
     };
     tracing::debug!(code = e.code(), "store");
     e

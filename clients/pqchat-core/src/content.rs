@@ -84,7 +84,7 @@ fn need(o: &Obj, k: &str, lo: usize, hi: usize) -> Result<String, ()> {
 }
 
 /// A 32-byte id: lower-case `0x` hex.
-fn id_ok(s: &str) -> bool {
+pub(crate) fn id_ok(s: &str) -> bool {
     s.len() == 66
         && s.starts_with("0x")
         && s.bytes()

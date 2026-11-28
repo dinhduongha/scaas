@@ -12,6 +12,7 @@
 //! author: `MsigAuthorPlanned`.
 //! Nothing here is encrypted; bodies are public, untrusted Markdown (rendered by the front-end, P46).
 use crate::confirm::{Path, Prepared, RecordWrite};
+use crate::content::BODY_MAX;
 use crate::model::{self, at, ZERO32};
 use crate::net::Unsigned;
 use crate::session::{seed_of, Me};
@@ -32,13 +33,20 @@ pub const FOLD_DEFAULT: u64 = 5;
 /// The most ids one `entryRows` call takes (`PqChat.ENTRY_ROWS_MAX`, CTR-CHAT-30).
 pub const ROWS_MAX: usize = 64;
 
-/// The store item of a draft (CLI-PQC-18 F5): a reply to `parent`'s in `topic_id`, or a post's (`parent` `None`).
-fn draft_key(topic_id: &str, parent: Option<&str>) -> String {
-    format!(
+/// The store item of a draft (CLI-PQC-18 F5): a reply to `parent`'s in `topic_id`, or a post's (`parent` `None`). Each id
+/// `0x` and 64 hex digits (any case), else `Argument` (review C-5 (a): a name in the part's manifest, as the chain's `bytes32`).
+fn draft_key(topic_id: &str, parent: Option<&str>) -> Result<String, PqChatError> {
+    let id = |s: &str| {
+        let s = s.to_ascii_lowercase();
+        crate::content::id_ok(&s)
+            .then_some(s)
+            .ok_or(PqChatError::Sdk(scaas_sdk::SdkError::Argument))
+    };
+    Ok(format!(
         "draft:{}:{}",
-        topic_id.to_ascii_lowercase(),
-        parent.map_or(ZERO32.to_string(), str::to_ascii_lowercase)
-    )
+        id(topic_id)?,
+        id(parent.unwrap_or(ZERO32))?
+    ))
 }
 
 /// The review line of every topic record (review E-2): once signed it may land whenever a relayer or anyone sends it, until
@@ -401,8 +409,10 @@ impl PqChat {
     }
 
     /// Keeps `body` as the draft of a post or reply (see [`PqChat::draft`]); `None` clears it: the item is removed, not kept
-    /// empty (review C-5 (b)). `Argument` on a store that is not sealed.
-    // ponytail: the draft's text is a plain `String` (not wiped), as the post's body the user sends from it
+    /// empty (review C-5 (b)). `Argument` on a store that is not sealed, and for a body above [`BODY_MAX`] bytes (review C-5
+    /// (c)), nothing written.
+    // ponytail: the draft's text is a plain `String` (not wiped), as the post's body the user sends from it; so are its copies
+    // on the way out of the store (`Item.value`, `ProfileStore::load`'s `to_vec`; review C-5 (d), user-profiles spec §7.2)
     pub async fn set_draft(
         &self,
         topic_id: &str,
@@ -410,6 +420,9 @@ impl PqChat {
         body: Option<String>,
     ) -> Result<(), PqChatError> {
         let key = self.draft_item(topic_id, parent.as_deref())?;
+        if body.as_ref().is_some_and(|b| b.len() > BODY_MAX) {
+            return Err(PqChatError::Sdk(scaas_sdk::SdkError::Argument));
+        }
         let items = crate::Items(&*self.store);
         match body {
             None => items.delete(&key).await,
@@ -422,7 +435,7 @@ impl PqChat {
 
     fn draft_item(&self, topic_id: &str, parent: Option<&str>) -> Result<String, PqChatError> {
         match self.store.sealed() {
-            true => Ok(draft_key(topic_id, parent)),
+            true => draft_key(topic_id, parent),
             false => Err(PqChatError::Sdk(scaas_sdk::SdkError::Argument)),
         }
     }
