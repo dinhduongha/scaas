@@ -13,10 +13,10 @@ T = "cd clients/pqchat-core && ../../scripts/capped cargo test --locked --offlin
 C = T + "--test check "
 MUTANTS = [
     ("skip the envelope check",
-     [(MS, '                if e.code() == "Aead" {\n                    DropReason::Envelope', '                if false {\n                    DropReason::Envelope')],
+     [(MS, '            Err(e) if e.code() == "Aead" =>', '            Err(e) if false && e.code() == "Aead" =>')],
      C + "envelope_a_flipped_byte"),
     ("skip V1",
-     [(MS, "        if !ok {\n            return Err(DropReason::Signature);\n        }\n", "        let _ = ok;\n")],
+     [(MS, "            _ => return Ok(Err(DropReason::Signature)),\n", "            _ => {}\n")],
      C + "signature_of_another_key"),
     ("skip the membership check",
      [(MS, "        if !ep.epoch.has_member(&sender) {\n            return Err(DropReason::Member);\n        }\n", "")],
