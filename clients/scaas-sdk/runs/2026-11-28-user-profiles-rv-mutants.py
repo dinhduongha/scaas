@@ -17,6 +17,12 @@ MTX = "clients/scaas-matrix/src/lib.rs"
 MTX_TR = "clients/scaas-matrix/src/transport.rs"
 CAP = "CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 "
 MTX_PROF = "cd clients/scaas-matrix && " + CAP + "--features testing --test profile "
+UA = "clients/ua-rs/src/wallet/store.rs"
+UA_P = "clients/ua-rs/src/wallet/profile.rs"
+UA_T = "cd clients/ua-rs && " + CAP + "--features app-core,user-profile,test-hooks,vectors "
+SP = "clients/scaas-profile/src/"
+SP_T = "cd clients/scaas-profile && " + CAP
+SP_H = SP_T + "--features test-hooks "
 MUTANTS = [
     # group 1, scaas-matrix (D-1 = F-6 = H-3, D-2, D-3, D-7 part 1)
     ("D-1: a transport call not holding the gate",
@@ -53,6 +59,81 @@ MUTANTS = [
      [(MTX, "    let f = o\n        .open(dir.join(\"lock\"))\n",
        "    let _ = std::fs::write(dir.with_extension(\"shared\"), b\"x\");\n    let f = o\n        .open(dir.join(\"lock\"))\n")],
      MTX_PROF + "two_profiles_two_stores_no_shared_file"),
+    # group 2a, ua-rs (A-1 = G-1, A-3)
+    ("A-1: a forgotten import's slot still reads",
+     [(UA, "    fn get(&self, s: Slot) -> Result<&[u8]> {\n        #[cfg(feature = \"wallet\")]\n        if self.revoked.contains(&s) {\n"
+       "            return Err(Error::KeyRevoked);\n        }\n",
+       "    fn get(&self, s: Slot) -> Result<&[u8]> {\n")],
+     UA_T + "--test wallet_vault forget_import_revokes_a_handle_taken_before"),
+    ("A-1: forget_import revokes nothing",
+     [(UA, "            self.revoked.insert(s);\n", "")],
+     UA_T + "--test wallet_vault forget_import_revokes_a_handle_taken_before"),
+    ("A-3: a platform secret of any length",
+     [(UA_P, "        if secret.len() != 32 || secret.iter().fold(0u8, |a, b| a | b) == 0 {\n",
+       "        if secret.iter().fold(0u8, |a, b| a | b) == 0 {\n")],
+     UA_T + "--test profile platform_rows"),
+    # group 2a, scaas-profile
+    ("A-6: put_if takes part pqchat",
+     [(SP + "store.rs", "        if part == ProfilePart::PqChat || bytes.len() > MAX_BYTES || caller == u64::MAX {\n",
+       "        if bytes.len() > MAX_BYTES || caller == u64::MAX {\n")],
+     SP_T + "--test store raw_face_one_part_one_face"),
+    ("A-6: delete takes part pqchat",
+     [(SP + "store.rs", "    pub fn delete(&self, part: ProfilePart, name: &str) -> Result<(), Error> {\n"
+       "        if part == ProfilePart::PqChat {\n            return Err(Error::Argument);\n        }\n",
+       "    pub fn delete(&self, part: ProfilePart, name: &str) -> Result<(), Error> {\n")],
+     SP_T + "--test store raw_face_one_part_one_face"),
+    ("A-6: the raw face takes any part",
+     [(SP + "store.rs", "        ProfilePart::PqChat => Ok(()),\n        _ => Err(Error::Argument),\n", "        _ => Ok(()),\n")],
+     SP_T + "--test store raw_face_one_part_one_face"),
+    ("A-6: a raw write over a tombstone",
+     [(SP + "store.rs", "            if m.tombstones.contains_key(name) {\n                return Err(Error::VaultFormat);\n            }\n", "")],
+     SP_T + "--test store raw_face_one_part_one_face"),
+    ("F-3: a rolled-back raw item reads",
+     [(SP + "store.rs", "            Some((_, _, true)) => Err(Error::ProfileRollback),\n", "")],
+     SP_T + "--test store raw_old_item_put_back_fails_closed"),
+    ("H-2: accept_rollback takes part pqchat",
+     [(SP + "store.rs", "    pub fn accept_rollback(&self, part: ProfilePart, name: &str) -> Result<(), Error> {\n"
+       "        if part == ProfilePart::PqChat {\n            return Err(Error::Argument);\n        }\n",
+       "    pub fn accept_rollback(&self, part: ProfilePart, name: &str) -> Result<(), Error> {\n")],
+     SP_T + "--test store raw_old_item_put_back_fails_closed"),
+    ("A-9: put_raw without the write lock",
+     [(SP + "store.rs", "        let _w = self.write_lock()?;\n        let g = self.cur();\n"
+       "        let keys = g.keys.as_ref().ok_or(Error::ProfilePassphraseRequired)?;\n        self.put_sealed(",
+       "        let g = self.cur();\n"
+       "        let keys = g.keys.as_ref().ok_or(Error::ProfilePassphraseRequired)?;\n        self.put_sealed(")],
+     SP_H + "--test store raw_writer_inside_another_waits_for_the_lock"),
+    ("H-5: release without the store write lock",
+     [(SP + "profile.rs", "        let _w = self.core.wait_lock();\n", "")],
+     SP_H + "--test reseal lock_waits_for_a_reseal_in_flight"),
+    ("A-2: hide sets hidden after the keychain delete",
+     [(SP + "hidden.rs", "        o.set_hidden(true);\n        if let Some(kc) = &self.keychain {\n"
+       "            kc.delete(&keychain_name(&info.id, \"unlock\"))?;\n        }\n        drop(w);\n",
+       "        if let Some(kc) = &self.keychain {\n"
+       "            kc.delete(&keychain_name(&info.id, \"unlock\"))?;\n        }\n        drop(w);\n        o.set_hidden(true);\n")],
+     SP_H + "--test hidden hide_with_a_failing_keychain_delete_is_hidden"),
+    ("A-5: disable_platform reads info before the lock",
+     [(SP + "platform.rs", "        let core = self.core();\n        core.live()?;\n        self.died(crate::Step::PlatformLocking);\n"
+       "        let w = core.write_lock()?;\n        // the name and the flag under the lock: a rename committed before it stays (review A-5)\n"
+       "        let info = self.info();\n",
+       "        let (core, info) = (self.core(), self.info());\n        core.live()?;\n"
+       "        self.died(crate::Step::PlatformLocking);\n        let w = core.write_lock()?;\n")],
+     SP_H + "--test hidden platform_after_a_rename_keeps_the_new_name"),
+    ("A-9: enable_platform without the passphrase check",
+     [(SP + "platform.rs", "        self.check_pass(&env, passphrase)?;\n", "        let _ = (&env, passphrase);\n")],
+     SP_T + "--test profiles platform_enable_and_disable"),
+    ("A-7: no removal of the unlock item at open",
+     [(SP + "profile.rs", "            if env.platform.is_none() {\n                let _ = kc.delete(&keychain_name(&env.id, \"unlock\"));\n            }\n", "")],
+     SP_H + "--test reseal platform_key_left_by_a_reseal_is_removed_at_open"),
+    ("H-10: a trailing slash passes the symlink check",
+     [(SP + "profile.rs", "    let root = &root.components().collect::<PathBuf>();\n", "")],
+     SP_T + "--test profiles g12_root_modes_and_symlink"),
+    ("H-11: matrix/ kept whatever it is",
+     [(SP + "profile.rs", "            Ok(m) if m.is_dir() => Ok(MatrixStore { dir, key }),\n            _ => Err(Error::ProfileFormat),\n",
+       "            _ => Ok(MatrixStore { dir, key }),\n")],
+     SP_H + "--test profiles matrix_dir_planted_is_refused"),
+    ("B-10: the import keeps the cursors",
+     [(SP + "export.rs", "    if let Ordered::Object(f) = &mut v {\n        f.retain(|(k, _)| k != \"cursors\");\n    }\n", "")],
+     SP_H + "--test export import_drops_the_cursors"),
 ]
 
 if __name__ == "__main__":
