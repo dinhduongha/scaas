@@ -14547,6 +14547,8 @@ file-level terms). Source: owner ruling 2026-11-27, relayed by the controller.
 
 Change (controller 2026-11-27, Fable's review of `c414f6eaa` applied; owner: no, owner may override; status: BUILT on branch `scaas-matrix`, UNAUDITED): `close` also ends the update queue and takes the client from the transport's handle, which then fails and holds neither the client nor the lock; `wipe(dir)` deletes a directory's stores under the lock (A-2, A-6, D-4, E-3, F-3).
 
+Change (controller 2026-11-28, user-profiles W1–W6 review D-1 = F-6 = H-3, D-2; owner: no, owner may override; status: BUILT on branch `user-profiles`, UNAUDITED): `close` releases the lock only once the store is closed: it waits for every call in flight (a read side of a gate each call holds; `close` takes the write side), for matrix-sdk's setup task (at most 5 s), closes the stores by `Client::pause`, drops the client and, where `/proc/self/fd` lists open files, waits until none under the store is open (at most 5 s); stores still open then keep the lock until the last handle goes. `restore` closes its probe store on every path. `logout` and a failed login's cleanup delete the stores after that close only, and a failed deletion is returned (`MatrixStore`) in place of being dropped.
+
 ### CLI-MTX-03 — The Matrix store key comes from the caller and stays in memory
 - old: — · status: current · owner: no · date: 2026-11-27 · normative: clients/scaas-matrix.md#CLI-MTX-03 · superseded-by: —
 
@@ -14557,6 +14559,8 @@ Change (controller 2026-11-27, Fable's review of `c414f6eaa` applied; owner: no,
 **Source.** Controller call 2026-11-27 (`scaas-matrix` round; owner may override); [spec](superpowers/specs/2026-11-27-scaas-matrix.md) §4.
 
 Change (controller 2026-11-27, Fable's review of `c414f6eaa` applied; owner: no, owner may override; status: BUILT on branch `scaas-matrix`, UNAUDITED): the key reaches matrix-sdk's stores, where HKDF-SHA256 makes it the key that wraps each database's own store cipher (values encrypted, keys hashed, layout and sizes not hidden), and the crate's record cipher; `StoreKey::from_bytes` wipes the caller's copy (F-7, F-10).
+
+Change (controller 2026-11-28, user-profiles W1–W6 review D-3; owner: no, owner may override; status: BUILT on branch `user-profiles`, UNAUDITED): `close` drops matrix-sdk's client (the stores' ciphers, the Olm account) and the crate's record cipher before it returns, matrix-sdk's setup task awaited first. What may outlive it is named: a setup task still waiting for the homeserver after 5 s keeps a client handle (Olm account, closed stores' ciphers) until its request ends, at most the 90 s request timeout; without `/proc/self/fd`, a database's last connection closes on a blocking thread just after `close`.
 
 ### CLI-MTX-04 — The Matrix session is kept in the encrypted store; the homeserver URL is `https`
 - old: — · status: current · owner: no · date: 2026-11-27 · normative: clients/scaas-matrix.md#CLI-MTX-04 · superseded-by: —

@@ -39,18 +39,27 @@ Status: **BUILT** (`src/lib.rs`; tests `tests/profile.rs`, the e2e's restore ste
 
 <a id="CLI-MTX-02"></a>**CLI-MTX-02** — **One client per profile directory** (controller call 2026-11-27, under CLI-PQC-20). A client
 opens a profile's Matrix directory under an exclusive OS file lock (`<dir>/lock`); a second open of that directory, in any process,
-is refused (`MatrixProfileBusy`) while the first is open. `close` stops the sync loop, ends the update queue, drops the client and
-its stores and releases the lock before it returns; a transport handle kept past it fails and holds neither. `wipe(dir)` deletes a
-directory's stores under the same lock. The order of a profile switch (close, then open the next) is the profile layer's (CLI-UPR-07); the crate
+is refused (`MatrixProfileBusy`) while the first is open. `close` stops the sync loop and ends the update queue; waits for every
+call in flight (each call holds the client for its length; a later one fails `MatrixSession`); waits for matrix-sdk's own
+setup task (at most 5 s); closes the stores (matrix-sdk's `Client::pause`: store calls in flight finish first, later ones
+fail); drops the client; and, where the OS lists a process's open files (`/proc/self/fd`: Linux, Android), waits until no file
+under the store is open (at most 5 s: matrix-sdk-sqlite closes its connections on blocking threads). Only then does it release
+the lock; stores still open after that bound keep the lock until the client's last handle goes (fail closed). A transport
+handle kept past it fails and holds neither. `wipe(dir)` deletes a directory's stores under the same lock; `logout` and a
+failed login's cleanup delete them only after such a close, and a store they cannot delete is their error (`MatrixStore`). The order of a profile switch (close, then open the next) is the profile layer's (CLI-UPR-07); the crate
 allows clients of different profiles side by side.
 
 <a id="CLI-MTX-03"></a>**CLI-MTX-03** — **The store key comes from the caller and stays in memory** (controller call 2026-11-27,
 under CLI-UPR-29). The caller passes the 32-byte key from the profile's sealed item (its copy wiped by `StoreKey::from_bytes`); the crate
 gives it to every SQLite store matrix-sdk opens (state, crypto, event cache, media), where HKDF-SHA256 turns it into the key that
 wraps each database's own store cipher (values encrypted, keys hashed; layout, sizes and some timestamps not hidden), and to its
-own record cipher; it drops its own zeroized copy once they are open (the stores keep their ciphers until `close`), and never writes it to a file,
+own record cipher; it drops its own zeroized copy once they are open (the stores keep their ciphers until `close`, which drops
+them with the client, the Olm account and the record cipher; the ciphers zeroise their keys on drop), and never writes it to a file,
 the OS secret storage, a log, an error or a `Debug` output. The crate makes no key. A wrong key opens nothing (`MatrixStore`); no key
-runs the client on memory stores, persisting nothing.
+runs the client on memory stores, persisting nothing. What may outlive `close`: matrix-sdk's setup task, when it still waits for
+the homeserver after 5 s, keeps a client handle, and with it the Olm account and the closed stores' ciphers in memory, until
+its request ends (at most the 90 s request timeout; its store calls fail); on a system without `/proc/self/fd` a database's
+last connection closes on a blocking thread just after `close` returns.
 
 <a id="CLI-MTX-04"></a>**CLI-MTX-04** — **The session lives in the encrypted store; the homeserver is `https`** (controller call
 2026-11-27). After a password login one record (homeserver URL, user id, device id, access token) is sealed by the crate's record
