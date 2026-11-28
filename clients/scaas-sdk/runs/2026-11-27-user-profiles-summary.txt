@@ -282,3 +282,13 @@ W3 | docs (docs_check check; test_docs_check; paths) | bffd53a64 | 0 | 0 errors,
 W3 | mutants w3 (run one at a time) | bffd53a64 | 0 | 12 mutants, 12 killed, 0 survived, 0 not loaded, 0 other failure (one row's text first did not compile, fixed to `SdkError::from(e)` and re-run)
 W3 | stale mutant rows on the files W3 touched in ua-rs, re-run | bffd53a64 | 0 | r2 B-1, B-4; up3 reseal skip, backup payload: all 4 killed; other stale-by-file rows (SDK vault, user_profile, scaas-profile) left for the round end
 W3 | binding, bind-gen | - | - | not run: the bindings are W7's (no exported type changed; the six new calls Rust-only, tests/binding.rs rust_only); `--test binding` needs the pqz set generated in this tree
+W4 | sdk-up (UPF --test user_profile; UPF --lib user_profile) | 9e728ad83 | 0 | 41 / 41 (40 + w4_attacker_export_ops_never_sent_or_read); 1 / 1
+W4 | op suites (--lib op::; --lib; --test wallet_ops --test handoff --test history; --features soroban --test soroban_ops --test soroban) | 9e728ad83 | 0 | op:: 108 / 108 (102 + 6 w4_), --lib 158 / 158, wallet_ops 11, handoff 8, history 9, soroban_ops 17 / 17 (16 + 1 w4_), soroban 5
+W4 | sdk-reg (--test vault --test keystore_vectors; --lib vault) | 9e728ad83 | 0 | vault 28 / 28, keystore_vectors 2 / 2, --lib vault 26 / 26
+W4 | sdk-clippy (--all-targets: UPF, default, --features soroban; --lib --no-default-features --features wallet,soroban; -D warnings) | 9e728ad83 | 0 | 4 cells, 0 warnings
+W4 | cli (scaas-cli: cargo test; clippy --all-targets --features dev-profiles -D warnings) | 9e728ad83 | 0 | main 11, cli 11 (one_command_per_sdk_call_both_ways: Op::follow_imported EXCLUDED), e2e 0; 0 clippy warnings
+W4 | features (check_test_features; SDK --test feature_tree) | 9e728ad83 | 0 | 74 manifests, 0 findings; feature_tree 5 / 5
+W4 | fmt (format.sh --check rust toml) | 9e728ad83 | 0 | every part ok
+W4 | docs (docs_check check; test_docs_check; paths) | 9e728ad83 | 0 | 0 errors, 8 warnings (old budgets), 16 notes; ok; 0 machine paths
+W4 | mutants w4 (run one at a time) | 9e728ad83 | 0 | 10 mutants, 10 killed, 0 survived, 0 not loaded, 0 other failure
+W4 | binding, bind-gen | - | - | not run: the bindings are W7's; InFlight::Imported (an exported enum) leaves the generated bindings and ffi/src/frb_generated.rs stale until W7's regeneration; Op::follow_imported Rust-only (tests/binding.rs rust_only)
