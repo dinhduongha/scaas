@@ -391,3 +391,17 @@ RV D-1 D-2 D-3 D-6 D-7(1) D-10 | scaas-matrix clippy --all-targets --features te
 RV D-1 D-2 D-3 D-6 D-7(1) D-10 | docs_check check; format rust, py | 213c735b7 | 0 | 0 errors, 8 warnings (old budgets); clean
 RV D-1 D-2 D-3 D-7(1) | mutants rv, each run alone | f32683dbc | 0 | 9 mutants, 9 killed (record rv 9/9)
 RV D-1 D-2 D-3 | mutants r1 rows whose anchors moved (close keeps the client for the transport; records stored in the clear; a login over an existing store), each run alone | f32683dbc | 0 | 3 killed (record r1 37/37)
+RV A-1 A-3 A-9(c) | ua-rs cargo test --features app-core,user-profile,test-hooks,vectors --test profile --test app_core | 4aac557bf | 0 | profile 22, app_core 21
+RV A-1 A-3 A-9(c) | ua-rs cargo test --test wallet_vault --test wallet_custody --test retained_key --test wallet_import_ua --test wallet_link | 4aac557bf | 0 | 34, 13, 2, 8, 5
+RV A-1 A-3 A-9(c) | ua-rs clippy --all-targets -D warnings: default; user-profile,test-hooks,vectors; --no-default-features user-profile; --no-default-features key-handles | 4aac557bf | 0 | clean (4 cells)
+RV A-1 A-3 A-9(c) | key-handles-nm.py | 4aac557bf | 0 | ok (user-profile 7544 symbols, 0 signing)
+RV A-2 A-3 A-5 A-6 A-7 A-8 A-9 B-10 F-3 H-2 H-5 H-10 H-11 | scaas-profile cargo test; --features test-hooks | af9aef25c | 0 | 50; 123
+RV A-2 A-3 A-5 A-6 A-7 A-8 A-9 B-10 F-3 H-2 H-5 H-10 H-11 | scaas-profile clippy --all-targets -D warnings, default and test-hooks | af9aef25c | 0 | clean
+RV A-2 A-3 A-5 A-6 A-7 A-8 A-9 B-10 F-3 H-2 H-5 H-10 H-11 | SDK --features user-profile,test-hooks --test user_profile; --lib user_profile | af9aef25c | 0 | 42; 3
+RV A-8 | scaas-matrix cargo test --features testing; clippy --all-targets --features testing (boxed StoreKey, reverted by 1ca6cdf76: lib.rs identical to 5ac95265a) | af9aef25c | 0 | lib 14, deps 1, profile 15, e2e 1 ignored; clean
+RV F-3 A-6 | pqchat-core --features test-hooks --test profile_store | af9aef25c | 0 | 6
+RV group 2a | docs_check check; paths; test_docs_check; format.sh --check rust py | af9aef25c | 0 | 0 errors, 8 warnings (old budgets); 0; ok; clean
+RV group 2a | mutants rv (18 new rows, each named; 4 D-1 rows re-run after lib.rs moved and moved back) | 1ca6cdf76 | 0 | 27 mutants, 27 killed (18 group-2a rows recorded at af9aef25c, marked dirty: the runner file itself was uncommitted then)
+RV A-8 | mutant rv "D-1: close not waiting for the store's files" with scaas-matrix StoreKey boxed | af9aef25c | 1 | survived twice; killed at the array form (1ca6cdf76): controller
+RV A-3 | mutant r2 "B-6 an all-zero platform secret accepted" (anchor moved to k_platform's length check), run alone | 0169afbd4 | 0 | killed (record r2 13/13)
+RV group 2a | every runner's check (scaas-sdk, pqchat-core, scaas-matrix, runs/) | 0169afbd4 | 0 | only r2 "B-6 an all-zero platform secret accepted" stopped loading (fixed above); other not-loading rows pre-date this group (files untouched)
