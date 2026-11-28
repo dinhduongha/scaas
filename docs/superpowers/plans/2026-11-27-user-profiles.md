@@ -5,7 +5,7 @@
 
 **Status (2026-11-28):** wave 1 DONE (UP0 to UP12 and KH, branch `user-profiles`; closing gates green at `f9a599996`, UP11;
 every task's mutants killed, 61/61 across 11 runners); Fable's code review of wave 1 at `74d7eab01` and its fix round R1 to R6
-DONE (2026-11-28, "Code review 2026-11-28" below); wave 2 PLANNED. Spec:
+DONE (2026-11-28, "Code review 2026-11-28" below); wave 2 PLANNED ("Wave 2 tasks" below, W1 to W8). Spec:
 [`2026-11-27-user-profiles.md`](../specs/2026-11-27-user-profiles.md) (SPECIFIED, a frame; Fable reviewed it in three rounds, every
 finding applied, spec §19). Rules: [clients/scaas-sdk.md](../../clients/scaas-sdk.md) §12, CLI-UPR-01 to CLI-UPR-32, recorded in
 [decisions.md](../../decisions.md) §41. Owner rulings O1 to O15 and Q-UP1 to Q-UP11 (spec §1, §16) are fixed and not reopened here.
@@ -571,3 +571,287 @@ are in the review's status table (main checkout `scratchpad/`, not committed); e
 **Left for the round's end:** the full matrix on the final tree; stale mutant rows on files R6 did not touch (up5 8, up6 2, up7 1,
 up8 1, up9 1) and five rows that no longer load since R1 (up6 2, up9 1, up10 2), each re-run or its text updated; at the next
 merge of `dev`, the new `UserProfiles` / `UserProfile` calls in `scaas-cli`'s `EXCLUDED` (`one_command_per_sdk_call_both_ways`).
+
+## Wave 2 tasks
+
+**Order** (the controller's, 2026-11-28): W1 → W2 → **report** → W3 → W4 → W5 → W6 → W7 → W8 → the wave-2 review → closing
+gates. Branch `user-profiles` from `a37d9ace5` (= `dev`). The global constraints above hold, with the brief's wave-2 changes:
+at most two capped jobs from this stream only where a task says so, else one; Docker only for W8, always `--memory 1g`. Each
+task: its suites at the default set, its mutants (runner `…-<task>-mutants.py`, e.g. `…-w1-mutants.py`), every pin it moves
+(old → new), its rows in the summary. Every task keeps `scaas-cli`'s `one_command_per_sdk_call_both_ways` and `bind-gen --check`
+green: a new SDK call gets a command or an `EXCLUDED` row with its reason, a changed exported type regenerated bindings.
+
+**Gate additions** (beside the table above):
+
+| Step | Command (from `W`) |
+|---|---|
+| `pqc` | `cd clients/pqchat-core && $cap cargo test C && $cap cargo test C --features user-profile --test profile_store && $cap cargo clippy C --all-targets --features user-profile -- -D warnings && $cap cargo check C --target wasm32-unknown-unknown && $cap cargo test C --test deps` |
+| `pqc-bind` | `bash clients/pqchat-core/runs/2026-11-17-pqchat-core-bind.sh` |
+| `mtx` | `cd clients/scaas-matrix && $cap cargo test C --features testing && $cap cargo clippy C --all-targets --features testing -- -D warnings` |
+| `cli` | `cd clients/scaas-cli && $cap cargo test C --features test-hooks && $cap cargo clippy C --all-targets --features test-hooks -- -D warnings` |
+| `binding` | `cd clients/scaas-sdk && $cap cargo test C --test binding` |
+| `bind-<lang>` | the SDK gate runner's steps (`clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gates.sh`: `bind-cpp`, `bind-cs` (then `dotnet build-server shutdown`), `bind-python`, `bind-kotlin`, `bind-swift`, `bind-java`, `bind-go`, `bind-dart`) |
+| `rename` | `python3 scripts/chain_profile_rename_check.py` (W5: spec §15's gate, the exemption list read as paths and patterns) |
+| `sol-same` | AGENTS.md's format-only check: `forge build src` before and after, every runtime and init bytecode byte-identical, the size gate |
+| `pqc-e2e-p`, `mtx-e2e` | W8's ignored tests (Docker `--memory 1g`, anvil): commands in W8 |
+
+### W1 — pqchat-core and pqvault-core store adapters; the explicit-revision `put_if`; F5 drafts
+
+**Files:** `clients/scaas-profile/src/store.rs` (`Core::get_raw(part, name) -> Option<(bytes, rev)>`, `put_raw(part, name,
+expected, bytes)`: the revision a parameter, never read from the bytes; the JSON-`rev` form stays the `SecureStore` face's rule,
+review E-1) and a part-bound handle `RawPart { core, part }` (`lib.rs` export); `tests/store.rs`. SDK `src/user_profile/mod.rs`:
+`UserProfile::pqchat_part() -> RawPart` (part `pqchat` only), `part_store(PqChat)` = `Argument` (as C-6 for `sdk`: the raw face
+is the part's only writer, so the part holds no tombstone and its stored rev is pqchat-core's revision); `tests/user_profile.rs`;
+`scaas-cli` `EXCLUDED` (`UserProfile::pqchat_part`, Rust-only). `clients/pqchat-core`: `Cargo.toml` (feature `user-profile =
+["scaas-sdk/user-profile"]`, off on wasm32; `scripts/check_test_features.py` row if needed), `src/store.rs` (`StoreFault` carries a
+code: `ProfileLocked`, `VaultFormat`, `ProfileRollback`, `ProfileDamaged`, `Io`; `Items::get` / `update` `async`, the store call on
+`spawn_blocking`; `PqChatStore::sealed()` default `false`), `src/profile_store.rs` (new: `ProfileStore` over `RawPart`,
+`sealed() = true`), `src/error.rs` (the four codes), the 47 `Items(…)` sites in 10 files gaining `.await` (spec §7.2 counted 33 in
+9 at `9f2ee89b7`; `tree.rs` came since; sync callers such as `chain_state::take_counter` become `async`), `src/topics.rs` (drafts:
+`PqChat::{draft, set_draft}` per (topic, parent), item `draft:<topic>:<parent>`, cleared by writing `null`; refused `Argument` on a
+store that is not sealed: CLI-PQC-18 (F5)), `tests/profile_store.rs` (new, `required-features = ["user-profile"]`), the frb binding
+(`pqc-bind`). pqvault-core: no code (it has no store or cache, spec §7.2: its cache is the app's, through `part_store(PqVault)`,
+built).
+
+**Closes:** §17 "re-seal writes" (the pqchat-core writer), G11 (pqchat-core's `StoreFault` code); review E-1; CLI-UPR-22,
+CLI-UPR-25, CLI-PQC-09's Change, CLI-PQC-18 (F5).
+
+- [ ] Tests first: `scaas-profile` `raw_round_trip_keeps_the_callers_revision` (positive control), `raw_two_writers_one_refused`
+      (two threads `put_raw(n, 0, …)`: one `Ok`, one `StoreConflict`, the manifest lists one rev), `raw_part_bound_to_its_part`;
+      SDK `w1_part_store_refuses_pqchat`, `w1_pqchat_part_after_lock_profile_locked`; pqchat-core `profile_store_round_trip`,
+      `concurrent_take_counter_never_reuses_a_position` (16 tasks take the own chain's counter through the profile face: 16
+      distinct counters, so no chain key position is used twice; refusals counted), `writer_through_change_passphrase_waits`
+      (present after the commit, the counter never backwards), `store_fault_carries_profile_locked` (after `UserProfile::lock`
+      a PqChat call is `ProfileLocked`, not `StoreIo`), `draft_sealed_round_trip_and_refused_on_memory_store`,
+      `g1_draft_and_session_keys_not_on_disk` (topic id, UA and room id in no file name or plain byte).
+- [ ] Mutants (`w1`): `put_raw` not comparing `expected`; `put_raw` reading the rev from the bytes; `StoreFault`'s code collapsed
+      to `StoreIo`; a draft accepted on an unsealed store; `part_store(PqChat)` allowed.
+- [ ] Gates: `prof`, `sdk-up`, `sdk-clippy`, `pqc`, `pqc-bind`, `cli`, `features`, `fmt`, `docs`. Depends on: nothing.
+      Commits `user-profiles W1: explicit-revision put and the pqchat-core store adapter`, `… W1: mutants`.
+
+### W2 — The per-profile Matrix store key; one client per open profile; `UserProfile::lock` in the bindings
+
+`scaas-matrix` already takes `(dir, StoreKey)` (CLI-MTX-02, CLI-MTX-03) and cannot depend on the SDK or `scaas-profile`
+(CLI-MTX-01): what changes is the caller's side. **Files:** `clients/scaas-profile/src/profile.rs` (`MatrixStore.key` as
+`Zeroizing<[u8; 32]>`, so `StoreKey::from_bytes(&mut key)` takes it with no length check), SDK `src/user_profile/mod.rs`
+(`UserProfile::on_lock(closer)`: async closers run first in `lock`, before `Sdk::close`, and at drop; `matrix_store` after lock
+`ProfileLocked`), `tests/user_profile.rs`; `clients/scaas-matrix/tests/profile.rs` (two profiles' keys and directories);
+the bindings: `UserProfiles::{new, list, open}` and `UserProfile::{sdk, lock}` bound (`src/binding.rs`, `tests/binding.rs`
+`MODULES`, regenerated), `Sdk::close` staying Rust-only; scaas-cli `EXCLUDED` (`on_lock`).
+
+**Closes:** CLI-UPR-29's "one client per open profile, closed at lock and switch" (the profile layer's part); CLI-UPR-07's
+"the Matrix client closed at lock"; the controller call of 2026-11-27 (the bindings get `UserProfile::lock`).
+
+- [ ] Tests first: SDK `w2_on_lock_closers_run_before_the_stores_close` (the closer sees `matrix_store()` still open; after lock
+      `ProfileLocked`; positive: no closer, lock as before), `w2_switch_closes_before_the_next_open` (profile A's closer done
+      before B's `open` returns), `w2_matrix_key_stable_per_profile_and_apart` (two profiles: two keys, two directories, each key
+      stable across lock and reopen); scaas-matrix `two_profiles_two_stores_no_shared_file` (B's key opens nothing of A's,
+      `MatrixStore`); `binding` (the five calls with blocking twins).
+- [ ] Mutants (`w2`): the closers not run at lock; the closers run after `Sdk::close` and the store close; one `matrix/`
+      directory for every profile.
+- [ ] Gates: `prof`, `sdk-up`, `sdk-clippy`, `mtx`, `binding`, `bind-gen`, `bind-python` (one smoke row: open, lock, open again),
+      `cli`, `fmt`, `docs`. Depends on: W1 (same files).
+
+**Report after W2** (to the controller, for TUI T15): `UserProfile::matrix_store() -> MatrixStore { dir, key }` replaces
+`scaas-tui`'s `matrix_store_key_temporary` (`StoreKey::from_bytes(&mut ms.key)`; the TUI's per-UA directories under `ms.dir`,
+one client at a time, all under the profile's one key: the TUI stream's call); `UserProfile::on_lock` registers the client's
+`close`; `PqChat::new(sdk, Arc::new(ProfileStore::new(up.pqchat_part()?)), conf)` replaces the TUI's `MemoryStore`; drafts by
+`PqChat::{draft, set_draft}`. The commits and the API diff in the report.
+
+### W3 — The SDK's key-lock calls; platform unlock on the SDK side
+
+R6 (`f44ae1201`) built the skips: the eager unlock (`vault/unlock.rs`) and `rewrite_vaults` (`vault/prf.rs`: the passphrase
+re-wrap, PRF enable and disable) leave a `native-import-locked:` vault as stored; the same-DEK re-seal callers in `seeds.rs`
+re-seal `manifest` only. Left: **Files:** `clients/scaas-sdk/src/vault/{seeds.rs,unlock.rs,keystore.rs}` (`ImportKey.key_passphrase:
+Option<Arc<SecretBytes>>` sealing `native-import-locked:<network>:<n>` by `seal_label_vault` with a pin envelope only;
+`Vault::{unlock_key, lock_key, lock_key_separately}`; `unlock_key` with `Unlock::Passkey` / `Platform` `Argument`), `src/op/mod.rs`
+(a key-locked import not held `KeyLocked`), `clients/ua-rs/src/wallet/manifest.rs` (`Wallet::forget_import(network, n)`: one held
+import dropped from the arena; `lock_key` and B-1's reverse order use it), `clients/ua-rs/tests/wallet_vault.rs`;
+`clients/scaas-profile/src/{envelope.rs,profile.rs}` (`OpenProfile::{enable_platform, disable_platform}`, `Profiles::open_platform(id,
+secret)`: the `platform` wrap of pinned format 4 under `K_plat`; the keychain key `scaas.profile.<id>.unlock` deleted at disable),
+SDK `src/user_profile/mod.rs` (`UserProfile::{enable_platform_unlock(passphrase, policy), disable_platform_unlock}`,
+`ProfileUnlock::Platform` through `ProfilesConfig.authenticator`'s `platform_secret`; policy without `biometry_current_set` or
+`invalidated_by_enrollment` `Argument`; hidden `Argument`; an all-zero secret `AuthenticatorRefused`), the bindings (`ImportKey`
+changed, three `Vault` calls; regenerated), scaas-cli `EXCLUDED` (the three calls, until W6). The backup and device-link counts: the
+SDK has no backup or link call today, so nothing is wired; `Wallet::backup_left_out` stays the source and CLI-UPR-24 says so.
+
+**Closes:** §17 "key lock" (the SDK calls), G6 (enable, disable, policy), "generations" (a passphrase change drops the platform
+wrap), "name hint" (platform open after `rename`), "settings" (the platform-unlock-only case); review B-1's reverse order; CLI-UPR-23,
+CLI-UPR-24, CLI-UPR-05's platform part.
+
+- [ ] Tests first (SDK `tests/user_profile.rs` and `src/vault/tests.rs`): `kl_import_with_key_passphrase_is_pin_only`,
+      `kl_not_opened_by_seed_unlock` (passphrase, passkey, platform, and the profile's platform unlock), `kl_sign_locked_is_key_locked`,
+      `kl_unlock_key_opens_and_lock_key_drops`, `kl_unlock_key_refuses_passkey_and_platform`, `kl_seed_change_leaves_locked_vault_identical`
+      (R6's test extended), `kl_lock_key_separately_no_plain_vault_in_keystore_or_prev`, `kl_lock_key_separately_drops_the_held_key`
+      (B-1: the plain vault opened before the mark), `kl_container_locked_with_prf_is_vault_format` (the keystore vector row);
+      `g6_platform_open_after_enable`, `g6_other_profile_wrap_wrong_and_zero_secret_refused`, `g6_policy_checks`,
+      `g6_enable_on_hidden_argument`, `g6_hide_change_passphrase_and_raise_drop_the_wrap_and_key`, `g6_disable_drops_wrap_and_key`,
+      `name_hint_platform_open_after_rename`, `settings_platform_unlock_cannot_weaken`; positive controls: the same key without a
+      lock opens with the seed; the enabled wrap opens its own profile.
+- [ ] Mutants (`w3`): the key vault sealed with the seed's PRF envelope; `keystore.prev` not rewritten by `lock_key_separately`;
+      the held key kept at the mark; `unlock_key` accepting `Unlock::Platform`; the policy check removed; the platform wrap kept at
+      a passphrase change.
+- [ ] Gates: `ua-vault`, `ua-clippy`, `ua-profile`, `kh-nm`, `prof`, `sdk-up`, `sdk-reg`, `sdk-clippy`, `binding`, `bind-gen`, `cli`,
+      `fmt`, `docs`. Depends on: W2 (same files).
+
+### W4 — Following an operation marked `imported`
+
+**Files:** `clients/scaas-sdk/src/op/{follow.rs,submit.rs,state.rs}`, `src/events.rs` (`InFlight::Imported`), `op/tests.rs`,
+`tests/user_profile.rs`, the bindings (regenerated), scaas-cli `src/calls.rs` (`op follow-imported`). `Op::follow_imported(op)`, on
+the user's word: an `imported` row becomes `sent` (`imported` overwrote its old state at the import, `export.rs` `mark_imported`),
+so `Op::state` reads its chain facts and `resend` stays the user's own call; `resume` never sends it. Until then `Op::state` of an
+`imported` row returns `InFlight { Imported }` with no read, and `earlier_on_lane` counts it as earlier without reading it (today
+it calls `state`, a read without the user's word, and `state` treats the row as in flight). Another state: `Argument`.
+
+**Closes:** owner ruling 2026-11-28 (4); CLI-UPR-18's "followed only on the user's word".
+
+- [ ] Tests first: `w4_imported_not_read_without_the_word` (a fake chain's read counter unchanged), `w4_follow_then_state_reads`,
+      `w4_resume_skips_imported`, `w4_earlier_on_lane_counts_imported_unread`, `w4_follow_refuses_other_states`,
+      `w4_resend_after_follow` (positive control).
+- [ ] Mutants (`w4`): `Op::state` reading an `imported` row; `earlier_on_lane` reading it; `follow_imported` accepting a
+      terminal row.
+- [ ] Gates: `sdk-up`, `sdk-reg`, `sdk-clippy`, `binding`, `bind-gen`, `cli`, `fmt`, `docs`. Depends on: nothing (`op/` only):
+      the one task that may run beside W1–W3 when the controller frees a second slot.
+
+### W5 — The chain-profile rename (spec §15)
+
+**Files:** exactly spec §15's table and list, one commit (no on-chain byte, EIP-712 domain or node API change): `SdkConfig.profiles`
+/ `BindingConfig.profiles` / the JS config → `chain_profiles`; `ProfileMismatch` → `ChainProfileMismatch`; `Chain.profile` and
+locals → `chain_profile(s)`; `dev-profiles` → `dev-chain-profiles` (both Cargo manifests, CI lines, `check_test_features.py`); the
+`evm_profiles` tests → `evm_chain_profiles`; `--profiles` → `--chain-profiles`; `ProfilesPinned` / `ProfilesRefused` →
+`ChainProfiles…`; the CLI's names and `chain-profiles/release.json`; `scaas-rpc` prose and its probe's `--chain-profile`; the 18
+`src/chains/<key>/profile.json` → `chain-profile.json` and their scripts; the run scripts; Solidity comments (`sol-same`); root
+docs and the `architecture.md` anchor; clientkeys `evm.js`, `ua-rs` `policy.rs`; `vectors/ua/sign.json` regenerated by its
+generator; the t22 mutant runner's patterns; the TUI's names; docs prose. New `scripts/chain_profile_rename_check.py` (the gate,
+with a test `scripts/test_chain_profile_rename_check.py`). Every binding regenerated.
+
+**Blocker:** spec §15 counts the TUI as "docs only; no code yet", but the `scaas-tui` crate now has code that names them
+(`Cargo.toml`'s `dev-profiles` feature, `src/lib.rs`, `src/profiles.rs`, its gate and mutant scripts). The plan's wave-2 start
+condition holds here: W5 runs only after the TUI branch lands on `dev` and `dev` is merged into `user-profiles`, so the one commit
+covers the TUI too; else a later merge breaks the TUI's build on an unknown feature.
+
+**Closes:** CLI-UPR-01, Q-UP8; spec §15.
+
+- [ ] Tests first: the gate's test (a planted `dev-profiles` in a covered path fails; an exempt path, Cargo's `[profile.*]` and
+      the node's `chain_profile` field pass), red on today's tree with its count.
+- [ ] Mutants (`w5`): the exemption list ignored; one covered path left out of the scan.
+- [ ] Gates: `rename` (zero at the commit), `sol-same`, `ck`, `ua-vault`, `sdk-reg`, `sdk-clippy`, the SDK's `--test evm_chain_profiles`,
+      `scaas-rpc` tests, `cli` (and its `dev-chain-profiles` cell), `binding`, `bind-gen`, `features`, `forkcheck` script tests,
+      the TUI's tests, `fmt`, `docs`, `ci_changes`. Depends on: the TUI branch on `dev`; before W6 (spec §13: `--chain-profiles` and
+      `--profile` never sit one letter apart).
+
+### W6 — The CLI's profile commands
+
+**Files:** `clients/scaas-cli/{Cargo.toml (scaas-sdk `user-profile`; feature `test-hooks`), src/main.rs (globals `--profile`,
+`--profile-name-fd`, `--profile-hidden`, `--profile-passphrase-fd`, `--new-profile-passphrase-fd`, `--key-passphrase-fd`,
+`--export-passphrase-fd`; `--overlay` withdrawn), src/config.rs (the root per spec §5, `--data-dir` overriding it; `legacy` and
+`legacy_overlay` from today's paths; `write_last: false`), src/calls.rs (the group `profile`: one command per `UserProfiles` /
+`UserProfile` call; the `vault` key-lock commands of W3; `EXCLUDED` reduced to `new`, `open`, `sdk`, `events`, `part_store`,
+`matrix_store`, `pqchat_part`, `on_lock`, `lock`, test hooks, each with its reason), tests/cli.rs}`; docs/clients/scaas-cli.md
+(§2, §4, §5), the spec §13. Every command but `list`, `create`, `create-hidden`, `import-preview`, `import`, `rebuild-index`,
+`purge-tombstones` opens one profile: `--profile <name>`, else `--profile-name-fd`, else "default", never `last`; a name with no
+visible profile `ProfileUnknown` before any prompt; `profile: <name>` or `profile: hidden` on stderr; an unprotected profile said
+so. **Settings' chain-profile meaning** (review E-7): the CLI's overlay function (credentials, lowered caps) moves into the
+profile's `settings`, so `UserProfile::sdk` applies them to the chain profiles it opens; built here as W6's first step (SDK
+`src/user_profile/mod.rs`, `sdk-up` tests), unless the controller gives it its own task.
+
+**Closes:** §17 G12 (the CLI's flags and descriptors), "lock" (the CLI command beside an app's open), G3 (the client's
+announcement), "anchor" (the CLI and a keychain client taking turns: a test keychain here; macOS itself needs a runner, recorded);
+CLI-UPR-16 (the CLI), CLI-SDK-17 (one command per call), CLI-CMD-01 (`ProfileUnknown` in its code list); review E-7. The Windows row
+of G12 stays recorded (no runner).
+
+- [ ] Tests first (`tests/cli.rs`): `cli_never_follows_last`, `profile_unknown_without_a_prompt`, `one_descriptor_per_secret`
+      (`change-passphrase` reads two descriptors; one descriptor named for two secrets refused), `list_create_import_rebuild_open_no_profile`
+      (while another process holds "default"), `command_beside_an_open_of_another_profile`, `profile_line_on_stderr`,
+      `hidden_by_descriptors`, `set_settings_weakening_asks_the_passphrase`, `migration_from_the_data_dir`, `write_last_never`,
+      `unprotected_announced`, `anchor_turns_with_a_keychain_client`, `one_command_per_sdk_call_both_ways` (unchanged rule, new rows);
+      SDK `e7_settings_apply_to_chain_profiles`.
+- [ ] Mutants (`w6`): the CLI following `last`; one descriptor read for two secrets; `write_last` true; `ProfileUnknown` answered
+      by a passphrase prompt; the settings not applied at `sdk()`.
+- [ ] Gates: `cli`, `sdk-up`, `sdk-clippy`, `features`, `fmt`, `docs`. Depends on: W3, W4, W5.
+
+### W7 — The bindings of the profile API
+
+**Files:** `clients/scaas-sdk/src/{binding.rs,user_profile/mod.rs}` (uniffi derives, the frb surface), `ffi/Cargo.toml` (feature
+`user-profile`), `tests/binding.rs` (`MODULES` gains `UserProfiles`, `UserProfile`; the Rust-only list), the generated bindings
+(`…-gen.sh`), every smoke test (`bindings/cpp/smoke.cpp`, `cs/SmokeTests.cs`, `python/test_smoke.py`, `kotlin/Smoke.kt`,
+`swift/main.swift`, `java/Smoke.java`, `go/smoke`, `dart/test/`). Bound: `UserProfiles` and `UserProfile` (objects, every call with
+its blocking twin), `ProfilesConfig` with `ProfileKeychain` as a foreign trait (synchronous), `UserProfileInfo`, `ProfileUnlock`,
+`KdfParams`, `ProfileSettings` and its records, `ImportSource`, `ImportReview` (object), `ImportChoices`, `DeletePreview`,
+`MigratedSeeds`, `HiddenMatch`, the confirm markers, `ExportTarget`, `ProfileEvent` (E-8: `UserProfiles::events()` as a list call).
+Rust-only (listed): `part_store`, `pqchat_part` (app cores in Rust), `matrix_store` (the store key never crosses a language
+boundary: matrix-sdk runs in Rust), `on_lock`, `Sdk::close`, the test hooks. No JS binding: the browser store is PLANNED (§7.2).
+
+**Closes:** the plan's wave-2 item "the bindings of the `user_profile` surface"; review E-8 (the binding's decision recorded).
+
+- [ ] Tests first: `binding` (every call bound with its twin; the Rust-only list exact); each smoke test: a temporary root, `new`,
+      `list` shows "default", `create`, `open`, `sdk`, `lock`, `open` again, `ProfileUnknown`/`ProfileInUse` by code; Python also one
+      `set_passphrase` at the default KDF (no `test-hooks` in a binding).
+- [ ] Mutants (`w7`, Python smoke command): `ProfileUnlock::Platform` mapped to `Passphrase` in the adapter; the bound `lock` not
+      closing the `Sdk`.
+- [ ] Gates: `binding`, `bind-gen`, every `bind-<lang>`, `features`, `sdk-clippy`, `fmt`, `docs`. Depends on: W2, W3, W4, W6 (the
+      surface final). Two capped jobs here only on the controller's word (two languages side by side).
+
+### W8 — The two-instance PqChat e2e and the per-profile Matrix e2e
+
+**Files:** `clients/pqchat-core/tests/e2e.rs` (`e2e_two_instances_two_profiles`: the test binary runs instance B as a child
+process, each instance opening its own profile of one root through `UserProfiles` and `ProfileStore`, a PqChat 1:1 session over
+the harness's Synapse and anvil), `tests/e2e/harness.rs`; `clients/scaas-matrix/tests/e2e.rs` (`matrix_per_profile_against_synapse`),
+`Cargo.toml` (dev-dependency `scaas-sdk` with `user-profile`: dev graph only, CLI-MTX-01's `tests/deps.rs` checks the normal
+graph); the runners' e2e mutants. Synapse in Docker as the harness starts it (`--memory 1g --cpus 1`).
+
+**Closes:** §17 "end-to-end" and "Matrix per profile"; CLI-UPR-06's two-instance test, CLI-UPR-29.
+
+- [ ] Tests first: two instances: a message each way, B's open of A's profile `ProfileInUse`, A's counter never reused after a
+      lock and reopen; Matrix: two profiles, two logins, two device ids, two stores under two keys, no file or key of one read by
+      the other, a switch closes the first client (its directory lock free) before the second opens; positive control: one
+      profile's session survives its lock and reopen.
+- [ ] Mutants (`w8`): one `matrix/` store shared by two profiles; the store key outside the profile's sealed store (made anew per
+      open); the client left open at a switch (the `on_lock` closer dropped).
+- [ ] Gates: `pqc-e2e-p` (`cd clients/pqchat-core && $cap cargo test C --features vectors,user-profile --test e2e -- --ignored
+      --test-threads 1 e2e_two_instances`), `mtx-e2e` (`cd clients/scaas-matrix && $cap cargo test C --test e2e -- --ignored
+      --test-threads 1`), the existing `pqc-e2e`, `pqc`, `mtx`, `fmt`, `docs`. Depends on: W1, W2, W6 (none of its code: the root
+      paths). No container left after a run.
+
+### Wave 2 review
+
+- [ ] Fable, skill `scaas-review` (docs/review.md §5: the 13 dimensions), on the tree after W8; report dir
+      `scratchpad/user-profiles-wave2-review-<YYYYMMDD-HHMM>/` in the main checkout. Areas per layer touched: `scaas-profile` (raw
+      writes, platform envelope), `ua-rs` (`forget_import`), the SDK (key lock, platform unlock, imported operations, `on_lock`,
+      settings applied, the rename), pqchat-core (adapter, async `Items`, drafts, `StoreFault` codes), `scaas-matrix` and the e2e,
+      `scaas-cli`, the bindings; cross-layer (the store's writers across a re-seal, lock and switch order, the Matrix key's path);
+      cryptography (`K_plat` wrap, the key-locked vault's pin-only seal, no PRF envelope on it); adversarial (a planted platform
+      wrap, a crafted import's operations, a second instance, a key-locked key reached by any unlock). Verdicts and a fix round
+      (tasks `R2-<n>`) as the wave-1 review's; nothing lands before it closes.
+
+### Closing gates (wave 2)
+
+- [ ] On the final tree, once (owner 2026-11-18): every step of both gate tables, `pqc-e2e`, `pqc-e2e-p`, `mtx-e2e`, every
+      `bind-<lang>`, `rename`, `sol-same` (W5 touches Solidity comments only: the format-only rule, no forge suite), every task's
+      mutants `check` with stale rows re-run; rows into the summary. Then docs: status tags (BUILT where code and tests exist), the
+      decisions §41 statuses and Changes (spec §11 `pqchat_part` for the sketch's `pqchat_store`, spec §13's command names, scaas-cli
+      §4's descriptor rule), the spec's status line.
+
+**Parallel:** sequential by default (the TUI stream holds up to two capped slots). On the controller's word only: W4 beside one
+of W1–W3; W8's harness code written (not built) beside W7; W7's languages two at a time.
+
+**Open points found while planning** (each task's default above; the controller rules):
+1. Spec §11's `UserProfile::pqchat_store() -> Arc<dyn PqChatStore>` would make the SDK depend on pqchat-core, which depends on
+   the SDK: a cycle. Default: the SDK gives `pqchat_part()` (`scaas_profile::RawPart`) and pqchat-core builds `ProfileStore` over it.
+2. The caller's revision of a raw item cannot be told from its stored rev once a tombstone is gone. Default: the raw face is part
+   `pqchat`'s only writer (`part_store(PqChat)` refused) and has no delete, so that part holds no tombstone.
+3. F5 drafts do not exist in pqchat-core (no draft code anywhere; the TUI drops drafts at lock, CLI-TUI-16). Default: W1's
+   `draft` / `set_draft`, refused on an unsealed store.
+4. pqvault-core has no store: nothing to adapt; its part is the built `part_store(PqVault)`.
+5. `scaas-matrix` cannot close itself at a profile lock (CLI-MTX-01): default `UserProfile::on_lock`; scaas-app's default build
+   (the crate alone) closes its client before `OpenProfile::lock`.
+6. `ua-rs` has no call that drops one held import: W3 adds `Wallet::forget_import`.
+7. W2's binding of `lock` binds part of the surface early and regenerates twice; it can move into W7 (one regeneration).
+8. W5 waits for the TUI branch on `dev` (above).
+9. W6: the test rule (a command ends with its call's name) gives `profile set-passphrase`, `change-passphrase`,
+   `enable-platform-unlock`, `disable-platform-unlock`, `settings`, `set-settings` (`--file` for an import), not spec §13's
+   `passphrase`, `platform-unlock`, `settings (show | set | import)`; scaas-cli.md §4 (BUILT) reads "two secrets on one descriptor
+   in turn", spec §13 "never one descriptor for two secrets". Default: the test's names and §13's descriptor rule, both docs changed.
+10. W6 withdraws `--overlay`, which needs E-7 (else the CLI loses its credentials and lowered caps): folded into W6 by default.
+11. Not in W1–W8, still wave 2: E-9 (`keystore.head` in a keychain), E-12 (mobile compile cells), TUI T15 (the TUI stream),
+    scaas-app's pickers (its repository).
