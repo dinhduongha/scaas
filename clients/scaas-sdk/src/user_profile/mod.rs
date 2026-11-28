@@ -378,6 +378,7 @@ impl UserProfiles {
             sdk: tokio::sync::Mutex::new(None),
             authenticator: self.authenticator.clone(),
             limits: self.limits.clone(),
+            closers: std::sync::Mutex::new(vec![]),
         })
     }
 
@@ -398,6 +399,27 @@ pub struct UserProfile {
     sdk: tokio::sync::Mutex<Option<Arc<Sdk>>>,
     authenticator: Option<Arc<dyn Authenticator>>,
     limits: Limits,
+    closers: std::sync::Mutex<Vec<Closer>>,
+}
+
+/// What [`UserProfile::on_lock`] keeps: a future run once at lock.
+type Closer = std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>>;
+
+fn closers(m: &std::sync::Mutex<Vec<Closer>>) -> std::sync::MutexGuard<'_, Vec<Closer>> {
+    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+impl Drop for UserProfile {
+    /// Dropped without `lock` (review C-4: its `Sdk` may keep the store open): the closers left spawned on the caller's
+    /// runtime.
+    fn drop(&mut self) {
+        let all = std::mem::take(&mut *closers(&self.closers));
+        if let Ok(h) = tokio::runtime::Handle::try_current() {
+            for c in all {
+                h.spawn(c);
+            }
+        }
+    }
 }
 
 impl UserProfile {
@@ -550,6 +572,7 @@ impl UserProfile {
         if !typed {
             return Err(SdkError::ConfirmationMissing);
         }
+        self.run_closers().await;
         if let Some(s) = held.as_ref() {
             s.close().await;
         }
@@ -636,15 +659,42 @@ impl UserProfile {
         run(move || core.accept_rollback(part, &name)).await
     }
 
-    /// The Matrix store's directory and key (CLI-UPR-29).
+    /// The Matrix store's directory `p/<id>/matrix/` and its 32-byte key, a sealed item of part `sdk` made once (CLI-UPR-29,
+    /// spec §5, §7.2): every call gives the same key until the profile is deleted, across lock, reopen and re-seal. The one key
+    /// that leaves the arena: hand it to `scaas_matrix::StoreKey::from_bytes(&mut store.key)`, which wipes this copy; one
+    /// Matrix client per open profile, its `close` registered by [`UserProfile::on_lock`]. `ProfileLocked` after lock,
+    /// `ProfilePassphraseRequired` on an unprotected profile.
     pub fn matrix_store(&self) -> Result<MatrixStore, SdkError> {
         Ok(self.open.matrix_store()?)
     }
 
-    /// Locks the profile (spec §10 "lock"): `Sdk::close` (its closed flag first, then every seed and hidden set locked: review
+    /// Registers `closer`, run once when this profile locks (plan W2; spec §10 "lock" and "switch", CLI-UPR-29, CLI-PQC-20):
+    /// at [`UserProfile::lock`] and [`UserProfile::delete`] the closers run in order, awaited, before `Sdk::close` and the
+    /// stores close (so the profile's Matrix client, registered here with its `close`, is closed first, while
+    /// `matrix_store()` still answers); at a drop without `lock` (review C-4) they are spawned on the caller's Tokio runtime
+    /// (none without one). A closer must not wait on this profile's `sdk()` or `lock()`. Rust-only. `ProfileLocked` after lock.
+    pub fn on_lock(
+        &self,
+        closer: impl std::future::Future<Output = ()> + Send + 'static,
+    ) -> Result<(), SdkError> {
+        self.open.core().live()?;
+        closers(&self.closers).push(Box::pin(closer));
+        Ok(())
+    }
+
+    /// Every registered closer, run once (taken out first, so none runs twice).
+    async fn run_closers(&self) {
+        let all = std::mem::take(&mut *closers(&self.closers));
+        for c in all {
+            c.await;
+        }
+    }
+
+    /// Locks the profile (spec §10 "lock"): the closers of [`UserProfile::on_lock`] first (the Matrix client), then `Sdk::close` (its closed flag first, then every seed and hidden set locked: review
     /// C-1), then the stores closed, the arena destroyed and the instance lock released. Returns the abandoned hidden
     /// operations. Again: nothing more.
     pub async fn lock(self: Arc<Self>) -> Vec<String> {
+        self.run_closers().await;
         let held = self.sdk.lock().await;
         let mut out = vec![];
         if let Some(s) = held.as_ref() {

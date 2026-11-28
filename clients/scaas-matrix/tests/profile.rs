@@ -255,3 +255,60 @@ async fn login_refuses_plain_http_off_loopback() {
     assert!(!d.join("store").exists());
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// CLI-UPR-29, CLI-PQC-20 (plan W2): two user profiles, two directories and two store keys (each profile's `matrix_store()`):
+/// both clients open at once, each with its own session and device; neither key opens the other's store; no file of one
+/// directory is in the other.
+#[tokio::test(flavor = "multi_thread")]
+async fn two_profiles_two_stores_no_shared_file() {
+    const KEY_B: [u8; 32] = [0x6b; 32];
+    let a = seeded("two-a").await;
+    let b = dir("two-b");
+    std::fs::create_dir_all(&b).unwrap();
+    testing::seed_session(
+        &b,
+        &mut KEY_B.clone(),
+        HS,
+        "@bob-profile-test:localhost",
+        "DEVICEB",
+        "syt_b",
+    )
+    .await
+    .unwrap();
+    let key_b = || StoreKey::from_bytes(&mut KEY_B.clone());
+    let ca = MatrixClient::restore(&a, key(), SHOWN).await.unwrap();
+    let cb = MatrixClient::restore(&b, key_b(), SHOWN).await.unwrap();
+    assert_eq!(ca.device_id().as_deref(), Some("DEVICEA"));
+    assert_eq!(cb.device_id().as_deref(), Some("DEVICEB"));
+    assert_eq!(cb.user_id().as_deref(), Some("@bob-profile-test:localhost"));
+    ca.close().await;
+    cb.close().await;
+    assert_eq!(
+        err(MatrixClient::restore(&a, key_b(), SHOWN).await),
+        MatrixError::MatrixStore
+    );
+    assert_eq!(
+        err(MatrixClient::restore(&b, key(), SHOWN).await),
+        MatrixError::MatrixStore
+    );
+    let files = |d: &Path| -> Vec<PathBuf> {
+        let mut out = vec![];
+        let mut stack = vec![d.to_path_buf()];
+        while let Some(p) = stack.pop() {
+            for e in std::fs::read_dir(&p).unwrap().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    stack.push(p);
+                } else {
+                    out.push(std::fs::canonicalize(&p).unwrap());
+                }
+            }
+        }
+        out
+    };
+    let (fa, fb) = (files(&a), files(&b));
+    assert!(!fa.is_empty() && !fb.is_empty());
+    assert!(fa.iter().all(|f| !fb.contains(f) && !f.starts_with(&b)));
+    std::fs::remove_dir_all(&a).unwrap();
+    std::fs::remove_dir_all(&b).unwrap();
+}

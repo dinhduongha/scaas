@@ -1063,10 +1063,11 @@ pub(crate) struct OpenLabel {
 }
 
 /// The profile's Matrix store (spec §5, §7.2; CLI-UPR-29): its directory `p/<id>/matrix/` and its store key, the one key that
-/// leaves the arena (matrix-rust-sdk needs its bytes). No `Debug`.
+/// leaves the arena (matrix-rust-sdk needs its bytes): `scaas_matrix::StoreKey::from_bytes(&mut store.key)` takes it and wipes
+/// this copy. No `Debug`.
 pub struct MatrixStore {
     pub dir: PathBuf,
-    pub key: Zeroizing<Vec<u8>>,
+    pub key: Zeroizing<[u8; 32]>,
 }
 
 /// An open profile: its store core, its arena and its instance lock, until [`OpenProfile::lock`] or drop. No `Debug`.
@@ -1132,13 +1133,14 @@ impl OpenProfile {
                     .strip_prefix(HEAD)
                     .and_then(|r| r.strip_suffix(TAIL))
                     .ok_or(Error::VaultFormat)?;
-                let mut key = Zeroizing::new(vec![0u8; 32]);
+                let mut key = Zeroizing::new([0u8; 32]);
                 match B64.decode_slice(b64, &mut key[..]) {
                     Ok(32) => return self.matrix_dir(key),
                     _ => return Err(Error::VaultFormat),
                 }
             }
-            let key = random_vec(32)?;
+            let mut key = Zeroizing::new([0u8; 32]);
+            key.copy_from_slice(&random_vec(32)?);
             let b64 = Zeroizing::new(B64.encode(&key[..]));
             let pt = Zeroizing::new([HEAD, b64.as_bytes(), TAIL].concat());
             match self.core.put_if(ProfilePart::Sdk, MATRIX_KEY, None, &pt) {
@@ -1150,7 +1152,7 @@ impl OpenProfile {
         Err(Error::StoreConflict)
     }
 
-    fn matrix_dir(&self, key: Zeroizing<Vec<u8>>) -> Result<MatrixStore, Error> {
+    fn matrix_dir(&self, key: Zeroizing<[u8; 32]>) -> Result<MatrixStore, Error> {
         let dir = self.core.dir().join("matrix");
         mkdir(&dir)?;
         Ok(MatrixStore { dir, key })

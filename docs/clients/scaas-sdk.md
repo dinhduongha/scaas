@@ -694,7 +694,9 @@ so two-person chat is tested on one machine.
 <a id="CLI-UPR-07"></a>**CLI-UPR-07** — **Switching locks the current profile, forgetting its secrets exactly as a seed lock does
 (CLI-SDK-06), then opens the other** (owner 2026-11-27; BUILT: the lock, `UserProfile::lock` (`lock_all`, `Sdk::close`, the arena wiped, the
 instance lock released), the SDK's `g11_sdk_twice_and_locked`, `g11_no_request_after_lock`,
-`g11_lock_revokes_hidden_set_of_a_locked_seed`; SPECIFIED: the clients' switch and the Matrix client closed at lock, wave 2), on
+`g11_lock_revokes_hidden_set_of_a_locked_seed`; the Matrix client closed at lock and switch on the profile layer's side,
+`UserProfile::on_lock` (its closers run before `Sdk::close`, at delete, and at a drop without lock), plan W2,
+`w2_on_lock_closers_run_before_the_stores_close`, `w2_switch_closes_before_the_next_open`; SPECIFIED: the clients' switch, wave 2), on
 desktop and mobile.
 
 <a id="CLI-UPR-08"></a>**CLI-UPR-08** — **The profile list shows the user-given names only; a profile may be hidden from it and is
@@ -919,8 +921,10 @@ and the anchor's, or a write by a client that could not reach this anchor) moves
 hash at the same revision, is `ProfileRollback`. Every client writes the anchor file; a client with a keychain also writes the
 keychain item, and both are compared by this rule, so the CLI and the desktop app taking turns raise no event.
 
-**The Matrix store key** (owner 2026-11-27; BUILT: the sealed item, `matrix_store()`, `scaas-profile`
-`matrix_store_key_per_profile`; SPECIFIED: one `scaas-matrix` client per profile, closed at lock and switch, wave 2): a sealed item of the profile that owns the Matrix client, not an OS
+**The Matrix store key** (owner 2026-11-27; BUILT: the sealed item, `matrix_store()` (`MatrixStore { dir, key }`, the key a
+`Zeroizing<[u8; 32]>` for `StoreKey::from_bytes`), `scaas-profile` `matrix_store_key_per_profile`, the SDK's
+`w2_matrix_key_stable_per_profile_and_apart` (across reopen and re-seal), `scaas-matrix` `two_profiles_two_stores_no_shared_file`;
+the client closed at lock and switch by `UserProfile::on_lock`, plan W2; SPECIFIED: the clients registering it, wave 2): a sealed item of the profile that owns the Matrix client, not an OS
 secret-storage item; `scaas-matrix` holds it until the profile locks: [CLI-UPR-29](../decisions.md#CLI-UPR-29). Each profile has its
 own Matrix (logins, session, store, keys, device id), one `scaas-matrix` client per open profile, closed at a switch before the
 other opens ([CLI-PQC-20](../decisions.md#CLI-PQC-20)).

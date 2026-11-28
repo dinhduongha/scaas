@@ -697,6 +697,7 @@ impl UserProfile {
     pub fn part_store(&self, part: ProfilePart) -> Result<Arc<dyn SecureStore>, SdkError>;   // pqvault
     pub fn pqchat_store(&self) -> Result<Arc<dyn PqChatStore>, SdkError>;                   // the synchronous face (§7.2)
     pub fn matrix_store(&self) -> Result<MatrixStore, SdkError>;                            // its directory and its store key (the one key that crosses)
+    pub fn on_lock(&self, closer: impl Future<Output = ()> + Send + 'static) -> Result<(), SdkError>;  // the Matrix client's close, run first at lock (plan W2)
     pub async fn settings(&self) -> Result<ProfileSettings, SdkError>;
     pub async fn set_settings(&self, s: ProfileSettings, passphrase: Option<Arc<SecretBytes>>) -> Result<(), SdkError>;  // §7.7
     pub async fn set_passphrase(&self, p: Arc<SecretBytes>, kdf: Option<KdfParams>, keep: SettingsChoices) -> Result<(), SdkError>;

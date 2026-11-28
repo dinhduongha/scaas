@@ -1709,3 +1709,142 @@ async fn w1_pqchat_part_after_lock_profile_locked() {
     .unwrap();
     assert_eq!(got, (Err("ProfileLocked"), Err("ProfileLocked")));
 }
+
+/// Plan W2 (spec §10 "lock", CLI-UPR-29, CLI-PQC-20): a closer registered by `on_lock` runs exactly once at `lock`, before
+/// `Sdk::close` (the order seen through the `close` hook) and while the stores still answer (`matrix_store()` and a vault call
+/// inside the closer); a second `lock` and the drop run it again never; after lock `on_lock` and `matrix_store()` are
+/// `ProfileLocked`. The twin: a profile without a closer locks as before.
+#[tokio::test(flavor = "multi_thread")]
+async fn w2_on_lock_closers_run_before_the_stores_close() {
+    use scaas_sdk::user_profile::set_sdk_hook;
+    use std::sync::Mutex;
+    let (_ups, up, _) = open_protected().await;
+    let s = up.sdk(sdk_config(vec![])).await.unwrap();
+    let seen = Arc::new(Mutex::new(Vec::<&'static str>::new()));
+    let log = seen.clone();
+    set_sdk_hook(
+        &s,
+        Arc::new(move |p| {
+            if p == "close" {
+                log.lock().unwrap().push("close");
+            }
+        }),
+    );
+    let (log, weak, sdk) = (seen.clone(), Arc::downgrade(&up), s.clone());
+    up.on_lock(async move {
+        let up = weak.upgrade().expect("the profile while it locks");
+        assert!(up.matrix_store().is_ok(), "the stores still open");
+        assert_eq!(code(sdk.vault().seeds().await.map(drop)), "Ok");
+        log.lock().unwrap().push("closer");
+    })
+    .unwrap();
+    up.clone().lock().await;
+    assert_eq!(*seen.lock().unwrap(), ["closer", "close"]);
+    up.clone().lock().await;
+    assert_eq!(code(up.on_lock(async {})), "ProfileLocked");
+    assert_eq!(code(up.matrix_store().map(drop)), "ProfileLocked");
+    drop(up);
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    let seen = seen.lock().unwrap().clone();
+    assert_eq!(seen[..2], ["closer", "close"]);
+    assert_eq!(
+        seen.iter().filter(|p| **p == "closer").count(),
+        1,
+        "exactly once"
+    );
+    // the twin: no closer
+    let (_ups, up, _) = open_protected().await;
+    let s = up.sdk(sdk_config(vec![])).await.unwrap();
+    up.clone().lock().await;
+    assert_eq!(code(s.vault().seeds().await), "ProfileLocked");
+}
+
+/// Plan W2 (review C-4's path; spec §10 "delete"): a profile dropped without `lock` runs its closer once (on the caller's
+/// runtime), and so does a delete, which locks the profile; each closer runs exactly once.
+#[tokio::test(flavor = "multi_thread")]
+async fn w2_closer_runs_once_at_drop_and_delete() {
+    use scaas_sdk::user_profile::ConfirmDeleteProfile;
+    use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+    let runs = Arc::new(AtomicUsize::new(0));
+    let closer = |n: &Arc<AtomicUsize>| {
+        let n = n.clone();
+        async move {
+            n.fetch_add(1, SeqCst);
+        }
+    };
+    let (_ups, up, _) = open_protected().await;
+    up.on_lock(closer(&runs)).unwrap();
+    drop(up);
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert_eq!(runs.load(SeqCst), 1, "at drop");
+    let (_ups, up, _) = open_protected().await;
+    up.on_lock(closer(&runs)).unwrap();
+    up.clone()
+        .delete(ConfirmDeleteProfile { name: sec("work") }, None)
+        .await
+        .unwrap();
+    assert_eq!(runs.load(SeqCst), 2, "at delete");
+    drop(up);
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert_eq!(runs.load(SeqCst), 2, "exactly once");
+}
+
+/// Two protected profiles of one root, planted and started; both ids.
+async fn two_protected() -> (Arc<UserProfiles>, String, String, PathBuf) {
+    let root = tmp().join("root");
+    let (a, b) = (plant_protected(&root, "a"), plant_protected(&root, "b"));
+    let ups = UserProfiles::new(ProfilesConfig::new(root.to_string_lossy().into_owned()))
+        .await
+        .unwrap();
+    (ups, a, b, root)
+}
+
+/// Plan W2 (spec §10 "switch", CLI-PQC-20): a switch is `lock` then `open` of the other; profile A's closer is done before
+/// B's open returns (the closer's Matrix client is closed first), and B is opened with nothing of A's registered.
+#[tokio::test(flavor = "multi_thread")]
+async fn w2_switch_closes_before_the_next_open() {
+    use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+    let (ups, a, b, _) = two_protected().await;
+    let pass = || Some(ProfileUnlock::Passphrase(sec(PASS)));
+    let ua = ups.open(a, pass()).await.unwrap();
+    let done = Arc::new(AtomicBool::new(false));
+    let d = done.clone();
+    ua.on_lock(async move {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        d.store(true, SeqCst);
+    })
+    .unwrap();
+    ua.clone().lock().await;
+    let ub = ups.open(b, pass()).await.unwrap();
+    assert!(done.load(SeqCst), "A's client closed before B opened");
+    ub.lock().await;
+}
+
+/// Plan W2 (CLI-UPR-29's wave-1 part, spec §5, §7.2): two profiles have two Matrix store keys and two `matrix/` directories,
+/// each under its own profile; a second `matrix_store()` gives the same key (a sealed item made once); the key holds across
+/// lock and reopen and across a re-seal (`change_passphrase`: an item of part `sdk`, re-sealed with the rest).
+#[tokio::test(flavor = "multi_thread")]
+async fn w2_matrix_key_stable_per_profile_and_apart() {
+    let (ups, a, b, root) = two_protected().await;
+    let open = |id: &String, p: &str| ups.open(id.clone(), Some(ProfileUnlock::Passphrase(sec(p))));
+    let (ua, ub) = (open(&a, PASS).await.unwrap(), open(&b, PASS).await.unwrap());
+    let (ma, mb) = (ua.matrix_store().unwrap(), ub.matrix_store().unwrap());
+    let (ka, kb): ([u8; 32], [u8; 32]) = (*ma.key, *mb.key);
+    assert_ne!(ka, kb);
+    assert_ne!(ma.dir, mb.dir);
+    assert_eq!(ma.dir, root.join("p").join(&a).join("matrix"));
+    assert_eq!(mb.dir, root.join("p").join(&b).join("matrix"));
+    assert!(ma.dir.is_dir() && mb.dir.is_dir());
+    assert_eq!(*ua.matrix_store().unwrap().key, ka, "made once");
+    ua.clone().lock().await;
+    let ua = open(&a, PASS).await.unwrap();
+    assert_eq!(*ua.matrix_store().unwrap().key, ka, "across reopen");
+    ua.change_passphrase(sec(PASS), sec(PASS2), Some(TEST_KDF))
+        .await
+        .unwrap();
+    assert_eq!(*ua.matrix_store().unwrap().key, ka, "across the re-seal");
+    ua.clone().lock().await;
+    let ua = open(&a, PASS2).await.unwrap();
+    assert_eq!(*ua.matrix_store().unwrap().key, ka, "reopened after it");
+    assert_eq!(*ub.matrix_store().unwrap().key, kb);
+}

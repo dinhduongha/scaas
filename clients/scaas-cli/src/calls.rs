@@ -259,6 +259,10 @@ pub const EXCLUDED: &[(&str, &str)] = &[
         "UserProfile::pqchat_part",
         "Rust-only: pqchat-core's store adapter over the raw face (plan W1)",
     ),
+    (
+        "UserProfile::on_lock",
+        "Rust-only: an app's Matrix client closed at lock (plan W2), no CLI client",
+    ),
     ("UserProfile::settings", "wave 2: the CLI's profile commands"),
     ("UserProfile::set_settings", "wave 2: the CLI's profile commands"),
     ("UserProfile::set_passphrase", "wave 2: the CLI's profile commands"),
