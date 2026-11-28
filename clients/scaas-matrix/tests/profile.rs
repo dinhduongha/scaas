@@ -414,7 +414,8 @@ async fn close_leaves_no_store_file_in_use() {
     let (hs, _held) = fake_server(Duration::from_millis(200), "/joined_rooms");
     let d = seeded_at("in-use", &hs).await;
     let store = d.join("store");
-    for _ in 0..5 {
+    // 40 rounds: matrix-sdk-sqlite's last close on a blocking thread is a narrow window
+    for _ in 0..40 {
         let c = MatrixClient::restore(&d, key(), SHOWN).await.unwrap();
         // positive control: an open client's files are seen
         assert!(!in_use(&store).is_empty());
