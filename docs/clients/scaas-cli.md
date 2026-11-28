@@ -13,7 +13,7 @@ in decisions.md. UNAUDITED.
 2. [Commands](#2-commands)
 3. [Output, errors and exit codes](#3-output-errors-and-exit-codes)
 4. [Secrets](#4-secrets)
-5. [Chain profiles, overlay and data directory](#5-chain-profiles-overlay-and-data-directory)
+5. [Chain profiles, user profiles and the profile root](#5-chain-profiles-user-profiles-and-the-profile-root)
 6. [Features](#6-features)
 7. [Tests](#7-tests)
 8. [Not built](#8-not-built)
@@ -25,8 +25,9 @@ for the SDK: `clients/scaas-cli`, tests `clients/scaas-cli/tests/cli.rs`, `tests
 calls in decisions.md, CLI-SDK-17; PLANNED for the app cores, owner 2026-11-27, §8). One subcommand per SDK call or app-core call, named
 flags, JSON or a table; it shows the review and the quote and asks before submitting. Passphrases, words and keys come from the
 terminal without echo or from a file descriptor, never from the command line or the environment; nothing secret is printed except a
-new seed's one reveal. It shares its data directory with the TUI and the app under the keystore's lock, holds no logic of its own and
-serves as the reference client of the SDK's end-to-end tests. Its chain profiles are pinned (owner 2026-11-17): compiled in or digest-pinned in a release build; a chain profile file only in a development build that says so on every run; an overlay may add a credential by file and lower caps, never change a `chain_uid`, a contract or an RPC list; a release build compiles in the chain profiles of the chains
+new seed's one reveal. Every command runs inside one user profile of the root it shares with the TUI and the app
+([CLI-UPR-16](scaas-sdk.md#CLI-UPR-16); §5), holds no logic of its own and
+serves as the reference client of the SDK's end-to-end tests. Its chain profiles are pinned (owner 2026-11-17): compiled in or digest-pinned in a release build; a chain profile file only in a development build that says so on every run; a profile's settings may add a credential by file and lower caps, never change a `chain_uid`, a contract or an RPC list (the overlay of the same rule is withdrawn into them, plan W6); a release build compiles in the chain profiles of the chains
 [chain-support.md](../networks/chain-support.md) marks for release (owner 2026-11-27). It links the app cores `pqvault-core` and
 `pqchat-core`, each behind its own feature, and `scaas-matrix` for PqChat's Matrix transport (owner 2026-11-27); every app-core
 write is signed only after the confirm ([CLI-SDK-36](../decisions.md#CLI-SDK-36)). It shares its call and action names with
@@ -40,22 +41,34 @@ command, or one per line in a session. Where the CLI sits among the client crate
 **BUILT.** `scaas [options] <group> <call> [--flag value…]`. The group is the SDK module (`sdk`, `vault`, `account`, `wallet`,
 `confidential`, `dex`, `admin`, `op`, `app-core`) or the SDK type a call belongs to (`prepared`, `registry-write`,
 `prepared-order`, `seed-backup`, `keystore`, `ua-line`, `signed-op-blob`, `registration-blob`, `subscription`, `subject-key`,
-`msig-structure`, `op-state`, `gas-table`); the call is the SDK call's name with `-` for `_` (`Wallet::prepare_pay` is `wallet
-prepare-pay`). As at the branch point `66a39524c` there are 335 commands; `scaas commands` (no data directory needed) lists
+`msig-structure`, `op-state`, `gas-table`, `import-review`), and `profile` for the calls of `UserProfiles` and `UserProfile`; the
+call is the SDK call's name with `-` for `_` (`Wallet::prepare_pay` is `wallet prepare-pay`, `UserProfile::set_passphrase` is
+`profile set-passphrase`, owner 2026-11-28). As at plan W6 there are 378 commands; `scaas commands` (no data directory needed) lists
 each one with its SDK call, its flags, its secret descriptors and its confirm class, and the SDK calls without a command with
 their reason. One table in `src/calls.rs` produces the dispatch, that list and the flags.
 
 - **Flags.** A request struct's fields, flattened, or one flag per parameter; `--a.b x` sets a nested field; a repeated flag is
   a list; a value in `{…}` or `[…]` is JSON; other values are read as the SDK field's type asks (number, bool, text, `0x` hex
   bytes). `-` and `_` are the same in a flag's name. An unknown flag is refused.
-- **Options** before the group: `--data-dir <dir>`, `--overlay <file>`, `--chain-profiles <file>` (a `dev-chain-profiles` build only),
-  `--unlock <seed>` (repeatable) with `--passphrase-fd <n>`, `--app <file>` (the `AppDesc` JSON of the `app-core` group),
+- **Options** before the group: `--data-dir <dir>` (the profile root, §5), `--profile <name>`, `--profile-hidden`,
+  `--profile-hidden-match <match>`, a secret's descriptor `--<name>-fd <n>` (`--profile-passphrase-fd`, `--profile-name-fd`,
+  `--passphrase-fd`, …; §4), `--chain-profiles <file>` (a `dev-chain-profiles` build only),
+  `--unlock <seed>` with `--passphrase-fd <n>`, `--app <file>` (the `AppDesc` JSON of the `app-core` group),
   `--path <SubmitPath>` (a name or JSON; default `Auto` without a payer), `--json`, `--yes`, `--as <name>` (a session).
+  `--overlay` is withdrawn (`UnknownFlag`): `profile set-settings --file` replaces it.
+- **The `profile` group** (BUILT, plan W6; spec [2026-11-27-user-profiles.md](../superpowers/specs/2026-11-27-user-profiles.md)
+  §13, owner 2026-11-28 on its names): `list`, `create`, `create-hidden`, `hidden-matches`, `delete-locked`, `rebuild-index`,
+  `purge-tombstones`, `import-preview`, `import`, `migrated-seeds`, `set-passphrase`, `change-passphrase`, `hide`, `show`,
+  `rename`, `enable-platform-unlock`, `disable-platform-unlock`, `delete-preview`, `delete`, `settings`, `set-settings`, `export`,
+  `accept-rollback`; `import-review name | hidden | settings` over a session's review. `list`, `create`, `create-hidden`,
+  `hidden-matches`, `delete-locked`, `rebuild-index`, `purge-tombstones`, `import-preview`, `import` and `import-review` open no
+  profile; every other command (of every group) opens one. The key lock: `vault import-key-locked`, `unlock-key`, `lock-key`,
+  `lock-key-separately`; `op follow-imported` follows an imported operation.
 - **Confirm classes.** `op` (130 commands): the call returns an operation object (a prepared operation, registry writes, a
   DEX order, a native send quote); the command quotes it, prints the review and the quote, asks, submits and waits up to 30 s
-  for the send's state. `sign` (39 commands): the command signs with a held key or submits (submits and resends, hand-offs,
+  for the send's state. `sign` (42 commands): the command signs with a held key or submits (submits and resends, hand-offs,
   `msig` member signatures, BLS parts, consents, the rescue vault, app and PqChat records, DEX place and cancel-all, seed
-  removal) and asks before the SDK call. None (166 commands): no signature, no submit. The answer is `y` or `yes`; anything
+  removal) and asks before the SDK call. None (206 commands): no signature, no submit. The answer is `y` or `yes`; anything
   else is `NotConfirmed`, nothing signed or sent. `--yes` answers for a script, never for a seed's reveal (§4).
 - **Sessions.** `scaas [options] session` reads one command per line from stdin, each a JSON array of words; `["--as", "p",
   …]` names what the line returns (a prepared operation, registry writes, an order, a quote, an app key, a subscription, a seed
@@ -95,21 +108,27 @@ retyped field unless the minor moved with it.
 `main`; tests `tests/cli.rs` `one_command_per_sdk_call_both_ways` (exit 2), `json_output_has_named_fields` (the named code)).
 A refusal prints `error: <Code> <detail>` on stderr, or with `--json` `{"error": "<Code>", "detail": "<detail>"}`; nothing of it
 goes to stdout. `<Code>` is the SDK's stable code (`SdkError::code`) or one of the CLI's own: `Argument`, `UnknownCommand`,
-`UnknownFlag`, `NotConfirmed`, `NoTerminal`, `SecretUnreadable`, `OutputTooLarge`, `ChainProfilesPinned`, `ChainProfilesRefused`,
-`DataDirMissing`, `DataDirUnusable`, `AppMissing`, `Internal`. The detail of a CLI code names a flag, a file or a count, at
+`UnknownFlag`, `NotConfirmed`, `NoTerminal`, `SecretUnreadable`, `SecretFdReused`, `OutputTooLarge`, `ChainProfilesPinned`,
+`ChainProfilesRefused`, `DataDirMissing`, `AppMissing`, `Internal`; the profile's refusals are the SDK's (`ProfileUnknown`,
+`ProfileInUse`, `ProfileOpen`, `ProfileRootUnsafe`, …; plan W6). The detail of a CLI code names a flag, a file or a count, at
 most 64 characters, escaped as table output; an SDK refusal prints no detail, so no secret or remote text reaches the
 terminal. Exit codes: 0 success; 1 a refusal; 2 an unknown command or flag; 70 the runtime cannot start.
 
 ## 4. Secrets
 
-**BUILT.** A secret (a passphrase, a seed's words, a key, a signature, a backup's answers) comes only from `--<name>-fd <n>`,
-read from `/dev/fd/<n>` (`0` is stdin in one command; two secrets on one descriptor are read in turn), or from the terminal
-without echo. No flag takes a secret's value and no secret is read from the environment. One line, at most 4,096 bytes; a key
-or a signature is `0x` + hex. `--unlock <seed>` unlocks with `--passphrase-fd` (or the terminal) before the command. A new
+**BUILT.** A secret (a passphrase, a seed's words, a key, a signature, a backup's answers, a hidden profile's name) comes only
+from `--<name>-fd <n>`, before or after the command, read from `/dev/fd/<n>` (`0` is stdin in one command), or from the terminal
+without echo. **One descriptor per secret** (owner 2026-11-28, [CLI-UPR-16](scaas-sdk.md#CLI-UPR-16)): a descriptor this process
+read once is never read for another secret, in one command or a session (`SecretFdReused`, nothing read). The profile's:
+`--profile-passphrase-fd` (read once at the open, also the old passphrase of `change-passphrase`), `--new-profile-passphrase-fd`,
+`--profile-name-fd`; a seed's: `--passphrase-fd` (`--unlock`), `--vault-passphrase-fd` and its call's own names; a key lock's
+`--key-passphrase-fd`; an export's `--export-passphrase-fd`. No flag takes a secret's value and no secret is read from the
+environment. One line, at most 4,096 bytes; a key or a signature is `0x` + hex. `--unlock <seed>` unlocks with
+`--passphrase-fd` (or the terminal) before the command. A new
 seed's words are shown once, after the typed word `reveal`, never on `--yes`; without an answer they stay hidden. No secret is
 printed otherwise: an app key is a handle that is never readable, and `vault signature-from-compact` reports only validity.
 
-## 5. Chain profiles, overlay and data directory
+## 5. Chain profiles, user profiles and the profile root
 
 **BUILT** except the digest-pinned chain profile file.
 
@@ -122,13 +141,22 @@ printed otherwise: an app key is a handle that is never readable, and `vault sig
 - **A release's chain profiles** (SPECIFIED; owner 2026-11-27). A release build compiles in the chain profiles of the chains
   [chain-support.md](../networks/chain-support.md) marks for release. Gap: `chain-profiles/release.json` holds no chain profile, and
   chain-support.md marks no chain for release yet.
-- **Overlay.** `--overlay <file>`, else `$XDG_CONFIG_HOME/scaas/overlay.json` when present: JSON, unknown fields refused, at
-  most 64 KiB. It may only lower `limits` and add `credentials` per endpoint label, by a file (refused when group- or
-  world-readable) or an environment variable's name, never a value; it has no field for a `chain_uid`, a contract or an
-  endpoint list.
-- **Data directory.** `--data-dir`, else `$XDG_DATA_HOME/scaas` (`~/.local/share/scaas`): the SDK's `FileStore`, under the
-  keystore's lock, shared with `scaas-tui` and the app. None found is `DataDirMissing`; one the store cannot use,
-  `DataDirUnusable`.
+- **Settings, not an overlay** (plan W6, review E-7). The overlay is withdrawn (`--overlay` is `UnknownFlag`): its rules hold for
+  the profile's settings (`profile settings`, `profile set-settings --file <file>`, the settings JSON, at most 64 KiB, unknown
+  fields refused): named endpoints, `first` marks, a strengthened policy, lowered caps, and credentials per endpoint label by a
+  file (refused when group- or world-readable) or an environment variable's name, never a value; no field for a `chain_uid`, a
+  contract or an endpoint list's removal. A weakening change takes the profile passphrase (spec §7.7). The profile's `Sdk`
+  opens with them applied (`UserProfile::sdk`).
+- **The profile root** (spec §5, §12). `--data-dir`, else the platform's root (Linux and BSD `$XDG_DATA_HOME/scaas`, else
+  `~/.local/share/scaas`; macOS `~/Library/Application Support/scaas`; Windows `%APPDATA%\scaas`), shared with `scaas-tui` and
+  the app; none found is `DataDirMissing`. A symlink, another user's directory, or a wider directory holding neither
+  `profiles.json` nor `p/` is `ProfileRootUnsafe`; a root holding them is tightened to `0700`. Today's data directory
+  (`--data-dir`, else `$XDG_DATA_HOME/scaas`) and its `overlay.json` are migrated into "default" once; its vault is refused
+  until `profile set-passphrase --migrated <n>` seals it (`profile migrated-seeds` shows the seeds).
+- **Which profile** (CLI-UPR-16). `--profile <name>`, else `--profile-name-fd`, else "default"; never `last`, which the CLI never
+  writes either; a name no visible profile has is `ProfileUnknown` before any prompt; `--profile-hidden` by name and passphrase.
+  The profile is named on stderr (`profile: <name>`, `profile: hidden`, and when it is unprotected); one instance per profile
+  (`ProfileInUse`), locked at the command's end.
 
 ## 6. Features
 
@@ -148,15 +176,16 @@ so passkey and platform unlock have nothing to answer them.
 `tests/cli.rs` holds the command table equal to the SDK's public calls both ways, every command's confirm class against the
 rule on its SDK call's name, every `sign` command reaching its confirm (answered `n`, nothing sent), review and quote before a
 submit, no secret flag and no secret from the environment, the one reveal, sessions, named JSON fields and error codes, pinned
-chain profiles and the shared data directory; unit tests hold the output bound, the escaping, the secret line bound, the overlay and
-the chain profiles' parse. `tests/e2e.rs` `cli_pay_on_anvil` (ignored by default; gate step `cli-e2e`, local anvil) runs a `mtxPay`
+chain profiles; unit tests hold the output bound, the escaping, the secret line bound, and the chain
+profiles' parse; plan W6's profile tests (G12 of the user-profiles spec §17: `last` never followed nor written, `ProfileUnknown`
+before a prompt, one descriptor per secret, the commands that open no profile, one instance beside another profile, the
+stderr line and the unprotected note, a hidden profile by descriptors, settings applied, the migration from `--data-dir`, the
+root's modes and a symlinked root, the anchor taking turns with a keychain client). `tests/e2e.rs` `cli_pay_on_anvil` (ignored by default; gate step `cli-e2e`, local anvil) runs a `mtxPay`
 through the binary: reviewed, refused on `n`, submitted on `y`, followed to `Landed`, and again in a session. The full list
 and what is not covered: the spec's §7.
 
 ## 8. Not built
 
-- **User profiles** (PLANNED): the `profile` commands over the SDK's `UserProfiles`
-  ([CLI-UPR-01](scaas-sdk.md#CLI-UPR-01)), one per call as any other; the spec's §6.
 - **`SignReview`** (PLANNED, after the pre-freeze tag): the confirm prints the SDK's `SignReview`
   ([CLI-SDK-35](../decisions.md#CLI-SDK-35)) instead of today's review rows.
 - **The digest-pinned chain profile file** (SPECIFIED, unbuilt until a packager asks, §5) and **release chain profiles** (SPECIFIED, §5:

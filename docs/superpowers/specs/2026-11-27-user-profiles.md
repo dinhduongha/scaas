@@ -55,6 +55,8 @@ ARCH-POS-15. Order of sources: AGENTS.md "Which source wins".
 | O21 | 2026-11-28 | `ProfileBusy` and `ProfilePartFull` become `StoreError` codes: the store face passes them through by name (they were `Unavailable`), `vault::io` maps each to the `SdkError` of the same name, a foreign or wasm store names them, and every SDK caller sees them (§7.2 "Errors"). | CLI-UPR-22 |
 | O22 | 2026-11-28 | The migration's `migration: pending` is cleared at `set_passphrase`'s commit (the re-seal's new envelope carries none), not as a step of the move: an unprotected `g0` accepts the moved keystore only under `migration: pending`, so the flag stays until the seal (§12's step order fixed to the code). | CLI-UPR-11 |
 | O23 | 2026-11-28 | A root another user owns is refused (`ProfileRootUnsafe`): on Unix its owner is compared with the process's uid without `unsafe`, read from `/proc/self`'s owner on Linux where it exists, else from a probe file the process creates in the root (`O_CREAT | O_EXCL`, mode `0600`) and removes (§5, review Q5). | CLI-UPR-11 |
+| O24 | 2026-11-28 | The CLI's profile commands follow its built naming rule, one command per SDK call named after the call (`profile set-passphrase`, `change-passphrase`, `enable-platform-unlock`, `disable-platform-unlock`, `settings`, `set-settings` with `--file`, …), not the names this spec first gave (`passphrase`, `platform-unlock`, `settings (show \| set \| import)`); §13 lists the built names. | CLI-UPR-16 |
+| O25 | 2026-11-28 | One descriptor per secret, as CLI-UPR-16 states: a descriptor is never read for two secrets (refused, nothing read), replacing the CLI page's earlier "two secrets on one descriptor are read in turn" (scaas-cli.md §4 changed to match). | CLI-UPR-16 |
 
 Standing rules applied: secrets never leave the SDK and every KDF, AEAD and MAC runs in `ua-rs` (CLI-SDK-01, CLI-SDK-02); fail closed
 with named errors; no decryption oracle (ARCH-POS-13); every RPC consumer takes a list of nodes (ARCH-POS-15); the node is open and
@@ -771,7 +773,7 @@ Every chain is test-only, so **a one-time move into "default" is enough**; no ol
   `set_passphrase` takes `ConfirmMigratedSeeds { seeds }` with that count; without it, or with another count,
   `ConfirmationMissing`, nothing written.
 
-## 13. Per-client notes (CLI-UPR-16; SPECIFIED)
+## 13. Per-client notes (CLI-UPR-16; SPECIFIED; the CLI BUILT in wave 2, W6)
 
 - **scaas-app desktop.** A start screen lists the visible names (`last` preselected) and always offers "Open another profile" (name
   and passphrase, the name field masked). A menu Profile → Lock, Switch, Rename, Hide / Show, Change passphrase, Settings, Export,
@@ -784,25 +786,44 @@ Every chain is test-only, so **a one-time move into "default" is enough**; no ol
   without echo (CLI-TUI-16's means); with neither, a picker, else the one profile. An action `profile` (lock and switch) on every
   screen; the status line shows the visible name or "Hidden profile". The idle lock locks the seeds, not the profile (Q-UP6). At lock
   and switch the TUI clears an OSC 52 clipboard value it set.
-- **CLI `scaas`.**
-  - **Which profile:** `--profile <name>`, or `--profile-name-fd <fd>` (a visible profile chosen without argv), else the profile named
-    "default"; a name with no visible profile is **`ProfileUnknown`**, never a passphrase prompt. **The CLI never follows `last`** (the
-    apps' choice), and it prints the profile it uses on stderr on every command (`profile: <name>`, or `profile: hidden`).
+- **CLI `scaas`** (BUILT in wave 2, plan W6; `clients/scaas-cli`, tests `tests/cli.rs`; UNAUDITED).
+  - **The root:** `--data-dir <dir>`, else the platform's root of §5 (on Linux and BSD `$XDG_DATA_HOME/scaas`, else
+    `~/.local/share/scaas`); today's data directory (§12's source, `--data-dir` included) and its `overlay.json` are migrated into
+    "default" once. The CLI opens with `write_last` false.
+  - **Which profile:** `--profile <name>`, else `--profile-name-fd <fd>` (a visible profile chosen without argv), else the profile
+    named "default"; a name with no visible profile is **`ProfileUnknown`**, never a passphrase prompt; two visible profiles with
+    the name are `ProfileNameTaken`, none picked. **The CLI never follows `last`** (the apps' choice), and it prints the profile it
+    uses on stderr on every command that opens one (`profile: <name>`, or `profile: hidden`), and says when it is unprotected.
     `--profile-hidden` reads the name and the passphrase from the terminal without echo or from `--profile-name-fd` and
-    `--profile-passphrase-fd`.
-  - **One descriptor per secret:** `--profile-passphrase-fd` (the profile's, the old one for a change), `--new-profile-passphrase-fd`
-    (the new one of a change, and of `set_passphrase`), `--passphrase-fd` (a seed's vault passphrase, as today), `--key-passphrase-fd`
-    (a key lock), `--export-passphrase-fd` (an export file); never the command line or the environment; one descriptor is never read
-    for two secrets.
-  - **Commands:** `scaas profile list | create | create-hidden | rename | hide | show | passphrase | platform-unlock | settings (show |
-    set | import <file>) | export <file> | import <file> | delete | rebuild-index`. `list`, `create`, `create-hidden`, `import` and
-    `rebuild-index` **open no profile** (and so never meet `ProfileInUse` for "default"). `settings import <file>` replaces the
-    withdrawn `--overlay <file>`, applies CLI-TUI-06 and §7.7 (a weakening change asks the profile passphrase).
-  - Each command that opens a profile is one instance (`ProfileInUse` while the TUI or the app has it open).
+    `--profile-passphrase-fd`; when two hidden profiles match, `profile hidden-matches` lists them and
+    `--profile-hidden-match <match>` opens the one chosen.
+  - **One descriptor per secret** (owner 2026-11-28, decisions CLI-UPR-16's Change of that date): `--profile-passphrase-fd` (the
+    profile's, the old one for a change), `--new-profile-passphrase-fd` (the new one of a change, of `set-passphrase`, of a new
+    hidden profile and of an import), `--passphrase-fd` (a seed's vault passphrase, as today, with the seed's own descriptor names
+    such as `--vault-passphrase-fd`), `--key-passphrase-fd` (a key lock), `--export-passphrase-fd` (an export file), and for the
+    names a hidden profile makes secret `--profile-name-fd`, `--new-name-fd`, `--confirm-name-fd`; never the command line or the
+    environment. **One descriptor is never read for two secrets:** a descriptor this process read once is refused for any further
+    secret (`SecretFdReused`, nothing read), in one command and in a session. The profile passphrase is read once, at the open, and
+    serves every call of that command that takes it.
+  - **Commands** (owner 2026-11-28, decisions CLI-UPR-16's Change of that date: the CLI's built rule, one command per SDK call
+    named after it): `scaas profile list | create | create-hidden | hidden-matches | delete-locked | rebuild-index |
+    purge-tombstones | import-preview | import | migrated-seeds | set-passphrase | change-passphrase | hide | show | rename |
+    enable-platform-unlock | disable-platform-unlock | delete-preview | delete | settings | set-settings | export |
+    accept-rollback`, and `import-review name | hidden | settings` over a review a session holds. `list`, `create`, `create-hidden`,
+    `hidden-matches`, `delete-locked`, `rebuild-index`, `purge-tombstones`, `import-preview`, `import` and the `import-review`
+    commands **open no profile** (and so never meet `ProfileInUse` for "default"). `set-settings --file <file>` replaces the
+    withdrawn `--overlay <file>`: the file is the profile's settings JSON, and §7.7 applies (a weakening change takes the profile
+    passphrase the open read); the profile's `Sdk` opens with them applied (endpoints, `first` marks, a strengthened policy,
+    lowered caps, credential references under CLI-TUI-06; review E-7). `import-preview` keeps its review as an object
+    (`scaas session`, `--as`) that `import` takes by name. The key lock's commands are `vault import-key-locked`, `unlock-key`,
+    `lock-key`, `lock-key-separately`; an imported operation is followed by `op follow-imported`.
+  - Each command that opens a profile is one instance (`ProfileInUse` while the TUI or the app has it open) and locks it at its
+    end (a session at its end).
   - **Stated limits:** `--profile <name>` is visible in process listings to every local user, and `--profile-hidden` there tells that
     this user has a hidden profile (`--profile-name-fd` avoids the first); the `profile: <name>` line on stderr lands in CI and job
-    logs.
-  - **The chain-profile rename (§15) lands first**, so `--profiles <file>` and `--profile <name>` never sit one letter apart.
+    logs. The CLI configures no authenticator: `enable-platform-unlock` is `AuthenticatorRefused` there.
+  - **The chain-profile rename (§15) landed first** (W5), so `--chain-profiles <file>` and `--profile <name>` never sit one letter
+    apart.
 - **Browser (wasm), PLANNED.** One IndexedDB database per profile named by its id, the index in its own database, Web Locks, the same
   formats and parameters up to 256 MiB, and an async store core of its own: the synchronous core and pqchat-core's synchronous face
   do not carry there (§7.2).
