@@ -34,6 +34,8 @@ use scaas_ua::wallet::SecretBytes;
 use std::sync::Arc;
 use zeroize::Zeroizing;
 
+mod apply;
+
 /// What [`UserProfiles::new`] takes (spec §11).
 pub struct ProfilesConfig {
     /// the profile root, a directory on every platform (on mobile the app's private directory)
@@ -469,13 +471,18 @@ impl UserProfile {
         if let Some(s) = held.as_ref() {
             return Ok(s.clone());
         }
+        // review E-7: the profile's settings applied to the chain profiles and the limits
+        let open = self.open.clone();
+        let settings = run(move || open.settings()).await?;
+        let (mut chain_profiles, mut limits) = (config.chain_profiles, self.limits.clone());
+        apply::apply(&settings, &mut chain_profiles, &mut limits)?;
         let s = Sdk::open(SdkConfig {
-            chain_profiles: config.chain_profiles,
+            chain_profiles,
             store: PartStore::new(self.open.core().clone(), ProfilePart::Sdk)?,
             authenticator: self.authenticator.clone(),
             rp_id: config.rp_id,
             runtime: config.runtime,
-            limits: self.limits.clone(),
+            limits,
             clock: config.clock,
             gas_tables: config.gas_tables,
         })
@@ -668,8 +675,8 @@ impl UserProfile {
     }
 
     /// Replaces the settings (spec §7.7): on a protected profile a change that could weaken it needs `passphrase`, typed
-    /// (`Argument` without it, `ProfileOpen` when wrong); a change that only strengthens needs none. Applying them to the
-    /// chain profiles is the CLI's and the TUI's (wave 2).
+    /// (`Argument` without it, `ProfileOpen` when wrong); a change that only strengthens needs none. [`UserProfile::sdk`]
+    /// applies them to the chain profiles and limits its `Sdk` opens with (review E-7); an open `Sdk` keeps those it opened with.
     pub async fn set_settings(
         &self,
         s: ProfileSettings,

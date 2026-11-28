@@ -2486,3 +2486,44 @@ async fn w4_attacker_export_ops_never_sent_or_read() {
         "control: the followed one reads the chain"
     );
 }
+
+/// Review E-7 (plan W6): `sdk()` opens its `Sdk` with the profile's settings applied (the rules' own test: the lib's
+/// `user_profile::apply`): the lowered caps reach `Sdk::limits`; a credential reference that cannot be read keeps the `Sdk` from
+/// opening (`Argument`). Control: the same profile with no settings opens at the build's limits.
+#[cfg(feature = "evm")]
+#[tokio::test(flavor = "multi_thread")]
+async fn e7_settings_applied_at_sdk() {
+    use scaas_sdk::user_profile::{CredentialKind, CredentialRef, EndpointList, ProfileSettings};
+    let (ups, up, _) = open_protected().await;
+    let build = scaas_sdk::Limits::default().max_gas;
+    let mut s = ProfileSettings::default();
+    s.caps.max_gas = Some(1000);
+    s.credentials = vec![CredentialRef {
+        chain_profile: "local".into(),
+        list: EndpointList::Rpc,
+        label: "a".into(),
+        kind: CredentialKind::Bearer,
+        file: None,
+        env: Some("SCAAS_E7_SDK_UNSET".into()),
+    }];
+    // a credential reference of a chain profile this `Sdk` does not hold selects nothing; held, it must be readable
+    up.set_settings(s.clone(), Some(sec(PASS))).await.unwrap();
+    let sdk = up.sdk(sdk_config(vec![])).await.unwrap();
+    assert_eq!(sdk.limits().max_gas, 1000);
+    let id = ups.list().await.unwrap()[0].id.clone();
+    up.lock().await;
+    let up = ups
+        .open(id, Some(ProfileUnlock::Passphrase(sec(PASS))))
+        .await
+        .unwrap();
+    let mut profile = local("http://127.0.0.1:9".into());
+    profile.rpc[0].label = Some("a".into());
+    assert_eq!(code(up.sdk(sdk_config(vec![profile])).await), "Argument");
+    up.set_settings(ProfileSettings::default(), Some(sec(PASS)))
+        .await
+        .unwrap();
+    assert_eq!(
+        up.sdk(sdk_config(vec![])).await.unwrap().limits().max_gas,
+        build
+    );
+}
