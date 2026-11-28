@@ -782,7 +782,7 @@ impl Profiles {
                 let mut e = env.clone();
                 e.name = None;
                 e.rev = e.rev.checked_add(1).ok_or(Error::ProfileFormat)?;
-                let sealed = crate::hidden::seal_label(keys, id, e.rev, &label.name, true);
+                let sealed = crate::hidden::seal_label(keys, id, e.rev, &label.name, true, None);
                 keys.lock();
                 e.label = Some(sealed?);
                 file::write(&dir, &dir.join(envelope::FILE), &e.json()?)?;
@@ -813,8 +813,9 @@ impl Profiles {
         env.name = Some(name.into());
         env.rev = env.rev.checked_add(1).ok_or(Error::ProfileFormat)?;
         if let Some(keys) = opened.core.keys() {
+            let platform = env.platform.as_ref().map(|p| p.id.as_str());
             env.label = Some(crate::hidden::seal_label(
-                &keys, &env.id, env.rev, name, false,
+                &keys, &env.id, env.rev, name, false, platform,
             )?);
         }
         let b = env.json()?;
@@ -1015,7 +1016,8 @@ enum Wrap<'a> {
 /// The sealed label of a protected envelope at its `rev`: `{name, hidden}`, the name as stored. A label whose tag fails at the
 /// envelope's id and rev (the wrap opened, so `DEK_p` is right) is `ProfileRollback` (owner 2026-11-28, review F-2: an older
 /// envelope written back with its rev raised; a label damaged in place reads the same); anything else (not base64, a
-/// plaintext of no label form, a hidden label beside a platform wrap) `ProfileFormat`.
+/// plaintext of no label form, a hidden label beside a platform wrap, a `platform` that is not the envelope's `platform.id`:
+/// a wrap put back after a disable, or one the label does not name, controller 2026-11-28, review H-8) `ProfileFormat`.
 pub(crate) fn open_label(keys: &ProfileKeys, env: &Envelope) -> Result<OpenLabel, Error> {
     let sealed = B64
         .decode(env.label.as_deref().unwrap_or_default())
@@ -1030,6 +1032,7 @@ pub(crate) fn open_label(keys: &ProfileKeys, env: &Envelope) -> Result<OpenLabel
     let name = Zeroizing::new(l.name);
     if check_name(&name).ok().as_deref() != Some(name.as_str())
         || (l.hidden && env.platform.is_some())
+        || l.platform.as_deref() != env.platform.as_ref().map(|p| p.id.as_str())
     {
         return Err(Error::ProfileFormat);
     }

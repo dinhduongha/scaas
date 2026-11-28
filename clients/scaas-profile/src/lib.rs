@@ -144,6 +144,12 @@ impl std::error::Error for Error {}
 
 /// The app's keychain (spec §11): small items only (at most 2,560 bytes), named by the store (`scaas.profile.<id>.<what>`): the
 /// anchors, the `protected` marker, the unlock key. Synchronous, as the core that calls it; a failure is `VaultIo`.
+///
+/// The platform key's removal (spec §7.6, CLI-UPR-23; review B-6, G-2): `disable_platform`, `hide()` and a re-seal call
+/// `delete("scaas.profile.<id>.unlock")`; an app whose authenticator keeps the platform key under that name removes the key
+/// there (the store has no other call that reaches it). With no keychain configured nothing removes the key; what holds then
+/// is the label's: a wrap put back after a disable opens nothing (controller 2026-11-28, review H-8), and a re-seal's new
+/// `DEK_p` is under no old wrap. A whole older envelope written back with its file anchor is spec §14's root writer.
 pub trait ProfileKeychain: Send + Sync {
     fn get(&self, name: &str) -> Result<Option<Vec<u8>>, Error>;
     fn put(&self, name: &str, bytes: &[u8]) -> Result<(), Error>;

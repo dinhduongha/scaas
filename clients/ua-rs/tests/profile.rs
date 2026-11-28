@@ -152,14 +152,35 @@ fn platform_rows() {
     for r in rows(&e, "platform") {
         let k = with_dek(&a32(&r["dek"]));
         let pubj = b(&r["public_json"]);
+        // controller 2026-11-28 (review H-8): the wrap's 16-byte id in its AD
+        let wid = unhex(&r["wrap_id"]);
+        assert_eq!(wid.len(), 16);
         let (k_plat, wrap) = k
-            .vectors_wrap_platform(&unhex(&r["secret"]), pubj, &a12(&r["nonce"]))
+            .vectors_wrap_platform(&unhex(&r["secret"]), &wid, pubj, &a12(&r["nonce"]))
             .unwrap();
         assert_eq!(k_plat, unhex(&r["k_plat"]));
         assert_eq!(wrap, unhex(&r["wrap"]));
         let o = ProfileKeys::new();
-        o.open_platform(&unhex(&r["secret"]), pubj, &wrap).unwrap();
+        o.open_platform(&unhex(&r["secret"]), &wid, pubj, &wrap)
+            .unwrap();
         assert_eq!(o.vectors_reveal().unwrap()[0], unhex(&r["dek"]));
+        // a wrap id of another length is `Argument`, on both sides; another id of 16 bytes fails the tag
+        for w in [&wid[..15], &[&wid[..], &[0]].concat()[..]] {
+            assert_eq!(
+                k.wrap_platform(&unhex(&r["secret"]), w, pubj),
+                Err(Error::Argument)
+            );
+            assert_eq!(
+                ProfileKeys::new().open_platform(&unhex(&r["secret"]), w, pubj, &wrap),
+                Err(Error::Argument)
+            );
+        }
+        let mut other_id = wid.clone();
+        other_id[0] ^= 1;
+        assert_eq!(
+            ProfileKeys::new().open_platform(&unhex(&r["secret"]), &other_id, pubj, &wrap),
+            Err(Error::Aead)
+        );
         // an app that left the lent buffer zero (or gave none) is refused, on both sides; so is a secret that is not
         // 32 bytes (review A-3: `K_plat` has no KDF behind it, a 1-byte secret opens offline)
         let s = unhex(&r["secret"]);
@@ -171,16 +192,16 @@ fn platform_rows() {
             s[..31].to_vec(),
             [&s[..], &[1]].concat(),
         ] {
-            assert_eq!(k.wrap_platform(&bad, pubj), Err(Error::Argument));
+            assert_eq!(k.wrap_platform(&bad, &wid, pubj), Err(Error::Argument));
             assert_eq!(
-                ProfileKeys::new().open_platform(&bad, pubj, &wrap),
+                ProfileKeys::new().open_platform(&bad, &wid, pubj, &wrap),
                 Err(Error::Argument)
             );
         }
         let mut other = unhex(&r["secret"]);
         other[0] ^= 1;
         assert_eq!(
-            ProfileKeys::new().open_platform(&other, pubj, &wrap),
+            ProfileKeys::new().open_platform(&other, &wid, pubj, &wrap),
             Err(Error::Aead)
         );
     }
@@ -282,12 +303,15 @@ fn envelope_file_rows() {
         if let Some(n) = f.get("name") {
             assert_eq!(label["name"], *n);
         }
+        // review H-8: the label names the envelope's platform wrap, and only it
+        assert_eq!(label.get("platform"), f.get("platform").map(|pl| &pl["id"]));
         if let Some(pl) = f.get("platform") {
             let row = &rows(&e, "platform")[0];
             assert_eq!(row["k_plat"], r["k_plat"]);
             let o = ProfileKeys::new();
             o.open_platform(
                 &unhex(&row["secret"]),
+                &unb64(&pl["id"]),
                 b(&r["public_json"]),
                 &unb64(&pl["wrap"]),
             )
@@ -331,13 +355,14 @@ fn wrap_refusal_rows() {
                 .find(|x| x["k_plat"] == r["kek"])
                 .unwrap();
             let secret = unhex(&pl["secret"]);
+            let (wid, cwid) = (unhex(&r["wrap_id"]), unhex(&r["control_wrap_id"]));
             let k = ProfileKeys::new();
             assert_eq!(
-                k.open_platform(&secret, bad, &wrap),
+                k.open_platform(&secret, &wid, bad, &wrap),
                 Err(Error::Aead),
                 "{case}"
             );
-            k.open_platform(&secret, good, &wrap).unwrap();
+            k.open_platform(&secret, &cwid, good, &wrap).unwrap();
             assert_eq!(k.vectors_reveal().unwrap()[0], unhex(&r["dek"]), "{case}");
         }
     }
@@ -888,8 +913,8 @@ fn lock_wipes_the_arena() {
         k.wrap_pass(pass, &salt, p, pubj).map(drop),
         k.open_pass(pass, &salt, p, pubj, &wrap),
         k.check_pass(pass, &salt, p, pubj, &wrap),
-        k.wrap_platform(&[1u8; 32], pubj).map(drop),
-        k.open_platform(&[1u8; 32], pubj, &wrap),
+        k.wrap_platform(&[1u8; 32], &[1u8; 16], pubj).map(drop),
+        k.open_platform(&[1u8; 32], &[1u8; 16], pubj, &wrap),
     ];
     assert_eq!(locked, [Err(Error::WalletLocked); 11]);
     assert_eq!(ProfileKeys::kdf_runs(), runs, "a KDF ran after lock()");

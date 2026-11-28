@@ -7,7 +7,7 @@
 //! (passphrase), salt; m, t, 4), "scaas.profile.wrap.v1")`, `K_plat = HKDF(platform secret, "scaas.profile.platform.v1")`,
 //! `K_label` / `K_item` / `K_name` = `HKDF(DEK_p, "scaas.profile.{label,item,item-name}.v1")`, `K_x = HKDF(Argon2id(…),
 //! "scaas.profile-export.v1")`. AEAD AES-256-GCM-SIV, every value `nonce ‖ ct ‖ tag` with a random nonce (`seal_key` for the
-//! wraps, AD `"scaas/ua/v1/keywrap" ‖ 0x01 ‖ lp(domain) ‖ public JSON`), the export's chunks excepted (nonce `prefix ‖ be32(i) ‖
+//! wraps, AD `"scaas/ua/v1/keywrap" ‖ 0x01 ‖ lp(domain) ‖ public JSON`, the platform wrap's id between them), the export's chunks excepted (nonce `prefix ‖ be32(i) ‖
 //! last`, `ct ‖ tag`). Every Argon2id run checks the bounds first (`Argument`, before any run) and maps argon2's
 //! `OutOfMemory` to `KdfOutOfMemory`. Byte formats: clientkeys `src/profile.js`, `smartcontracts/vectors/profile/`. UNAUDITED.
 use super::aead::{aead_open, aead_seal, hkdf_sha256, hmac_sha256, Alg};
@@ -52,6 +52,16 @@ fn lp(x: &[u8]) -> Result<Vec<u8>> {
 
 fn wrap_ad(domain: &[u8], public: &[u8]) -> Result<Vec<u8>> {
     Ok([lp(domain)?, public.to_vec()].concat())
+}
+
+/// The platform wrap's AD: `lp("scaas.profile.platform") ‖ wrap_id ‖ public`, `wrap_id` the wrap's 16 random bytes, also named
+/// by the sealed label (controller 2026-11-28, review H-8: a wrap put back after a disable no longer matches it); another
+/// length `Argument`.
+fn platform_ad(wrap_id: &[u8], public: &[u8]) -> Result<Vec<u8>> {
+    if wrap_id.len() != 16 {
+        return Err(Error::Argument);
+    }
+    Ok([lp(WRAP_PLATFORM)?, wrap_id.to_vec(), public.to_vec()].concat())
 }
 
 /// `lp("scaas.profile.label") ‖ be16(1) ‖ lp(id) ‖ be64(rev)`, `rev` the envelope's (owner 2026-11-28, review F-2).
@@ -318,21 +328,26 @@ impl ProfileKeys {
     }
 
     /// `platform.wrap`: the held `DEK_p` under `K_plat` of the platform secret (all zero or not 32 bytes: `Argument`), AD
-    /// `lp("scaas.profile.platform") ‖ public`.
-    pub fn wrap_platform(&self, secret: &[u8], public: &[u8]) -> Result<Vec<u8>> {
+    /// `lp("scaas.profile.platform") ‖ wrap_id ‖ public`, `wrap_id` the wrap's `platform.id` (16 bytes, else `Argument`).
+    pub fn wrap_platform(&self, secret: &[u8], wrap_id: &[u8], public: &[u8]) -> Result<Vec<u8>> {
         self.with(|_| Ok(()))?;
+        let ad = platform_ad(wrap_id, public)?;
         let kp = self.k_platform(secret)?;
-        self.with(|k| {
-            self.keys
-                .seal_key(&kp, &k.dek, &wrap_ad(WRAP_PLATFORM, public)?)
-        })
+        self.with(|k| self.keys.seal_key(&kp, &k.dek, &ad))
     }
 
-    /// Opens `platform.wrap` and holds its `DEK_p`: `Aead` when it does not open.
-    pub fn open_platform(&self, secret: &[u8], public: &[u8], wrap: &[u8]) -> Result<()> {
+    /// Opens `platform.wrap` of id `wrap_id` and holds its `DEK_p`: `Aead` when it does not open (another secret, id or
+    /// public JSON).
+    pub fn open_platform(
+        &self,
+        secret: &[u8],
+        wrap_id: &[u8],
+        public: &[u8],
+        wrap: &[u8],
+    ) -> Result<()> {
         self.empty()?;
+        let ad = platform_ad(wrap_id, public)?;
         let kp = self.k_platform(secret)?;
-        let ad = wrap_ad(WRAP_PLATFORM, public)?;
         self.hold(self.keys.open_key(&kp, wrap, KeyUsage::Derive, &ad)?)
     }
 
@@ -458,11 +473,12 @@ impl ProfileKeys {
     pub fn vectors_wrap_platform(
         &self,
         secret: &[u8],
+        wrap_id: &[u8],
         public: &[u8],
         nonce: &[u8; 12],
     ) -> Result<(Vec<u8>, Vec<u8>)> {
         let kp = self.k_platform(secret)?;
-        let ad = wrap_ad(WRAP_PLATFORM, public)?;
+        let ad = platform_ad(wrap_id, public)?;
         let w = self.with(|k| self.keys.vectors_seal_key(&kp, &k.dek, nonce, &ad))?;
         Ok((self.keys.vectors_reveal(&kp)?, w))
     }

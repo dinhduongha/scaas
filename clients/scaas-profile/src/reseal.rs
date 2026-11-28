@@ -61,6 +61,9 @@ pub enum Step {
     /// platform unlock (`enable_platform`, `disable_platform`): before the store write lock (review A-5); the hook's answer
     /// is not used
     PlatformLocking,
+    /// `rename`: before the store write lock (the carry-over of review A-5); `Profiles`' hook (an `OpenProfile` hook may
+    /// itself rename)
+    Renaming,
 }
 
 /// A test hook: called after each step; `true` stops the re-seal there, the files left as they are.
@@ -199,6 +202,7 @@ impl OpenProfile {
             next.rev,
             &info.name,
             info.hidden,
+            None,
         )?);
         let wrap = {
             let _heavy = self.heavy.acquire();

@@ -203,7 +203,9 @@ const PLAT = (() => {
   const salt = rnd("platform/salt");
   const k = p.kPlat(secret);
   const nonce = rnd("platform/nonce", 12);
-  const wrap = p.sealWrap(k, nonce, fromHex(ASCII.dek), p.WRAP_PLATFORM, ASCII.public_json);
+  // controller 2026-11-28 (review H-8): the wrap's id, in its AD and named by the label
+  const wid = rnd("platform/id", 16);
+  const wrap = p.sealWrap(k, nonce, fromHex(ASCII.dek), p.WRAP_PLATFORM, ASCII.public_json, wid);
   return {
     case: "platform wrap of the test-set ASCII profile",
     id: ASCII.id,
@@ -211,11 +213,12 @@ const PLAT = (() => {
     kdf: ASCII.kdf,
     secret: hex(secret),
     salt: hex(salt),
+    wrap_id: hex(wid),
     k_plat: hex(k),
     dek: ASCII.dek,
     nonce: hex(nonce),
     public_json: ASCII.public_json,
-    ad: hex(p.wrapAd(p.WRAP_PLATFORM, ASCII.public_json)),
+    ad: hex(p.wrapAd(p.WRAP_PLATFORM, ASCII.public_json, wid)),
     wrap: hex(wrap),
   };
 })();
@@ -224,14 +227,15 @@ const SUB = PROFILES.map((r) => {
   return { case: r.case, dek: r.dek, k_label: hex(k.label), k_item: hex(k.item), k_name: hex(k.name) };
 });
 // each label at the rev of the envelope file that holds it (ENV_VISIBLE 3, ENV_DEFAULT 2, ENV_HIDDEN 5): owner 2026-11-28
+// the visible one names its envelope's platform wrap (controller 2026-11-28, review H-8)
 const LABELS = [
-  ["visible", ASCII, 3, "Alice", false],
+  ["visible", ASCII, 3, "Alice", false, p.b64(fromHex(PLAT.wrap_id))],
   ["visible, Vietnamese", PROFILES[0], 2, "Gia đình", false],
   ["hidden", NFD, 5, "Work", true],
-].map(([c, prof, rev, name, hidden]) => {
+].map(([c, prof, rev, name, hidden, platform]) => {
   const kLabel = p.subKeys(fromHex(prof.dek)).label;
   const nonce = rnd(`label/${c}/nonce`, 12);
-  const sealed = p.sealLabel(kLabel, nonce, prof.id, rev, name, hidden);
+  const sealed = p.sealLabel(kLabel, nonce, prof.id, rev, name, hidden, platform);
   return {
     case: c,
     id: prof.id,
@@ -240,7 +244,8 @@ const LABELS = [
     k_label: hex(kLabel),
     label_name: name,
     hidden,
-    plaintext: p.labelJson(name, hidden),
+    ...(platform === undefined ? {} : { platform }),
+    plaintext: p.labelJson(name, hidden, platform),
     nonce: hex(nonce),
     ad: hex(p.labelAd(prof.id, rev)),
     sealed: hex(sealed),
@@ -255,7 +260,7 @@ const ENV_VISIBLE = p.envelopeJson({
   name: "Alice",
   kdf: ASCII.kdf,
   pass: ASCII.pass_b64,
-  platform: { salt: p.b64(fromHex(PLAT.salt)), wrap: p.b64(fromHex(PLAT.wrap)) },
+  platform: { id: p.b64(fromHex(PLAT.wrap_id)), salt: p.b64(fromHex(PLAT.salt)), wrap: p.b64(fromHex(PLAT.wrap)) },
   label: LABELS[0].sealed_b64,
 });
 const ENV_HIDDEN = p.envelopeJson({
@@ -319,12 +324,15 @@ must(ENV_MIGRATION.includes('"gen":0,"migration":"pending","name":"default"'), "
     ["t changed", p.WRAP_PASS, { ...asciiEnv, kdf: { ...ASCII.kdf, t: ASCII.kdf.t + 1 } }],
     ["pass wrap moved to another id", p.WRAP_PASS, { ...asciiEnv, id: idOf("refusal/other-id") }],
     ["platform wrap moved to another id", p.WRAP_PLATFORM, { ...asciiEnv, id: idOf("refusal/other-id") }],
-  ].map(([c, domain, env]) => {
+    // review H-8: a wrap under another wrap id (an old wrap given the id the label names) fails its AD
+    ["platform wrap under another wrap id", p.WRAP_PLATFORM, asciiEnv, rnd("refusal/other-wrap-id", 16)],
+  ].map(([c, domain, env, otherWid]) => {
     const plat = domain === p.WRAP_PLATFORM;
     const pub = p.publicJson(env);
     const kek = fromHex(plat ? PLAT.k_plat : ASCII.kek_pass);
     const wrap = fromHex(plat ? PLAT.wrap : ASCII.pass);
-    const e = refused(() => p.openWrap(kek, wrap, domain, pub));
+    const wid = plat ? (otherWid ?? fromHex(PLAT.wrap_id)) : undefined;
+    const e = refused(() => p.openWrap(kek, wrap, domain, pub, wid));
     must(e === "Aead", c);
     return {
       case: c,
@@ -334,10 +342,31 @@ must(ENV_MIGRATION.includes('"gen":0,"migration":"pending","name":"default"'), "
       dek: ASCII.dek,
       public_json: pub,
       control_public_json: ASCII.public_json,
-      ad: hex(p.wrapAd(domain, pub)),
+      ...(plat ? { wrap_id: hex(wid), control_wrap_id: PLAT.wrap_id } : {}),
+      ad: hex(p.wrapAd(domain, pub, wid)),
       error: e,
     };
   });
+  // review A-4 = G-4: `platform` checked at parse (ProfileFormat), each beside the protected visible file (its control)
+  const vis = JSON.parse(ENV_VISIBLE);
+  const pf = (over) => p.envelopeJson({ ...vis, platform: { ...vis.platform, ...over } });
+  const platformRefusals = [
+    ["platform salt of 31 bytes", pf({ salt: p.b64(rnd("refusal/platform-salt", 31)) })],
+    ["platform salt of 33 bytes", pf({ salt: p.b64(rnd("refusal/platform-salt", 33)) })],
+    ["platform wrap of 59 bytes", pf({ wrap: p.b64(rnd("refusal/platform-wrap", 59)) })],
+    ["platform wrap of 61 bytes", pf({ wrap: p.b64(rnd("refusal/platform-wrap", 61)) })],
+    ["platform id of 15 bytes", pf({ id: p.b64(rnd("refusal/platform-id", 15)) })],
+    [
+      "platform without an id",
+      p.envelopeJson({ ...vis, platform: { salt: vis.platform.salt, wrap: vis.platform.wrap } }),
+    ],
+    ["platform on an envelope without a name", p.envelopeJson({ ...vis, name: undefined })],
+  ].map(([c, file]) => {
+    const e = refused(() => p.checkPlatform(JSON.parse(file)));
+    must(e === "ProfileFormat", c);
+    return { case: c, file, control_file: ENV_VISIBLE, error: e };
+  });
+  must(refused(() => p.checkPlatform(vis)) === null, "platform refusals' control");
   const hinted = p.envelopeJson({ ...JSON.parse(ENV_VISIBLE), name: "Mallory" });
   const nameHint = [
     {
@@ -379,9 +408,12 @@ must(ENV_MIGRATION.includes('"gen":0,"migration":"pending","name":"default"'), "
       'HKDF-SHA256(salt empty, info "scaas.profile.wrap.v1"), the public JSON, the wrap AD = "scaas/ua/v1/keywrap" ‖ 0x01 ‖ ' +
       'lp("scaas.profile.wrap") ‖ public JSON, pass = nonce ‖ AES-256-GCM-SIV(KEK_pass, nonce, DEK_p, AD), 60 bytes); one ' +
       "row at the default set 64 MiB / 3 / 4, the others at the test set; the platform wrap (K_plat from the platform " +
-      "secret, domain scaas.profile.platform); sub_keys K_label, K_item, K_name; labels (AD lp(scaas.profile.label) ‖ " +
-      "be16(1) ‖ lp(id) ‖ be64(rev), rev the envelope's that holds it); whole envelope files (one protected at the default set; one with migration pending); " +
-      "wrap_refusals (Aead, each beside its control); name_hint (opens). kdf_sets: the default and the test set.",
+      "secret, exactly 32 bytes; AD lp(scaas.profile.platform) ‖ wrap_id (16 bytes, platform.id) ‖ public JSON); sub_keys " +
+      "K_label, K_item, K_name; labels (AD lp(scaas.profile.label) ‖ be16(1) ‖ lp(id) ‖ be64(rev), rev the envelope's that " +
+      "holds it; plaintext {name, hidden} and platform = platform.id while the envelope holds a platform wrap); whole " +
+      "envelope files (one protected at the default set; one with migration pending); wrap_refusals (Aead, each beside its " +
+      "control); platform_refusals (ProfileFormat at parse: salt not 32 bytes, wrap not 60, id not 16, a platform on an " +
+      "envelope without a name; control_file parses); name_hint (opens). kdf_sets: the default and the test set.",
     {
       kdf_sets: { default: p.KDF_DEFAULT, test: p.KDF_TEST },
       kdf_bounds: kdfBounds,
@@ -391,6 +423,7 @@ must(ENV_MIGRATION.includes('"gen":0,"migration":"pending","name":"default"'), "
       labels: LABELS,
       files,
       wrap_refusals: wrapRefusals,
+      platform_refusals: platformRefusals,
       name_hint: nameHint,
     },
   );

@@ -311,7 +311,8 @@ fn parse_payload(pl: &[u8]) -> Result<ImportReview, Refusal> {
     let label = r.field(4)?;
     let l: Label = serde_json::from_slice(label).map_err(|_| no("label"))?;
     let name = Zeroizing::new(l.name);
-    let canonical = label_json(&name, l.hidden);
+    // an export's label never names a platform wrap (review H-8): `platform` there is not canonical
+    let canonical = label_json(&name, l.hidden, None);
     let ok =
         canonical.is_ok_and(|c| c[..] == *label) && check_name(&name).is_ok_and(|n| n == *name);
     if !ok {
@@ -537,7 +538,7 @@ impl OpenProfile {
         let (argon, salt) = k.check(self.kdf_max_kib)?;
         let (env, _) = read_envelope(self.core.dir(), &info.id)?.ok_or(Error::ProfileFormat)?;
         self.check_pass(&env, profile_pass)?;
-        let label = label_json(&info.name, info.hidden)?;
+        let label = label_json(&info.name, info.hidden, None)?;
         let mut s = self.settings()?;
         s.credentials.clear();
         let mut items = Vec::new();
@@ -630,7 +631,7 @@ impl Profiles {
         let keys = Arc::new(ProfileKeys::new());
         let built = (|| {
             keys.create_dek().map_err(kdf_code)?;
-            env.label = Some(seal_label(&keys, &id, env.rev, &name, hidden)?);
+            env.label = Some(seal_label(&keys, &id, env.rev, &name, hidden, None)?);
             let wrap = {
                 let _h = self.heavy.acquire();
                 keys.wrap_pass(passphrase, &salt, argon, &env.public_json()?)

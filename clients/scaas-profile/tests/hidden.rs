@@ -451,3 +451,170 @@ fn platform_after_a_rename_keeps_the_new_name() {
         )
     });
 }
+
+/// The envelope file's text of profile `id` under `root`, and its `,"platform":{…}` part (empty without one).
+fn platform_text(root: &Path, id: &str) -> (PathBuf, String, String) {
+    let f = root.join("p").join(id).join("profile.envelope");
+    let t = std::fs::read_to_string(&f).unwrap();
+    let pl = match (t.find(r#","platform":"#), t.find(r#","label":"#)) {
+        (Some(a), Some(b)) => t[a..b].to_string(),
+        _ => String::new(),
+    };
+    (f, t, pl)
+}
+
+/// `old` (a `,"platform":{…}` part) put back into the envelope file `f` in place of its own, and the file anchor removed
+/// with it (an anchor file and what it covers written back together, spec §14: no keychain).
+fn put_back(f: &Path, old: &str) {
+    let t = std::fs::read_to_string(f).unwrap();
+    let t = match (t.find(r#","platform":"#), t.find(r#","label":"#)) {
+        (Some(a), Some(b)) => format!("{}{old}{}", &t[..a], &t[b..]),
+        (None, Some(b)) => format!("{}{old}{}", &t[..b], &t[b..]),
+        _ => panic!("no label"),
+    };
+    std::fs::write(f, t).unwrap();
+    let _ = std::fs::remove_file(f.with_file_name("profile.head"));
+}
+
+/// Review H-8 = G-2 = B-6 (controller 2026-11-28 call 1, owner: no; spec §7.1, §7.6): with no keychain nothing removes the
+/// platform key, so the label names the wrap it allows (`platform`, the wrap's id, also in the wrap's AD) and
+/// `disable_platform` takes it out. An old `platform` put back after a disable is refused (`ProfileFormat`, by the platform
+/// secret and by the passphrase); after a new enable, the old wrap is refused, and so is the old wrap under the new id (its
+/// AD names the old one). Positive controls: the enabled wrap opens; the passphrase opens once the put-back is gone.
+#[test]
+fn platform_wrap_put_back_after_disable_is_refused() {
+    let _k = kdf_lock();
+    let (p, root) = fresh();
+    let o = visible(&p, "Vera", PASS);
+    let id = o.info().id;
+    let (salt, secret) = ([1u8; 32], [2u8; 32]);
+    o.enable_platform(PASS, &salt, &secret).unwrap();
+    o.lock();
+    let (f, _, old) = platform_text(&root, &id);
+    assert!(!old.is_empty());
+    let o = p.open_platform(&id, &secret).unwrap();
+    assert_eq!(o.info().name, "Vera", "control: the enabled wrap opens");
+    o.disable_platform().unwrap();
+    o.lock();
+    let (_, clean, _) = platform_text(&root, &id);
+    put_back(&f, &old);
+    assert_eq!(code(p.open_platform(&id, &secret)), "ProfileFormat");
+    assert_eq!(code(p.open(&id, Some(PASS))), "ProfileFormat");
+    std::fs::write(&f, &clean).unwrap();
+    let o = p.open(&id, Some(PASS)).unwrap();
+    o.enable_platform(PASS, &[3; 32], &[4; 32]).unwrap();
+    o.lock();
+    let (_, _, new) = platform_text(&root, &id);
+    put_back(&f, &old);
+    assert_eq!(code(p.open_platform(&id, &secret)), "ProfileFormat");
+    // the old wrap and salt under the new wrap's id: the label matches, the wrap's AD does not
+    let wid = |pl: &str| {
+        serde_json::from_str::<Value>(&pl[r#","platform":"#.len()..]).unwrap()["id"].clone()
+    };
+    let relabeled = old.replace(wid(&old).as_str().unwrap(), wid(&new).as_str().unwrap());
+    put_back(&f, &relabeled);
+    assert_eq!(code(p.open_platform(&id, &secret)), "ProfileOpen");
+    put_back(&f, &new);
+    assert_eq!(p.open_platform(&id, &[4; 32]).unwrap().info().name, "Vera");
+}
+
+/// Review H-8 (spec §7.1 the label re-sealed at every envelope write): on a visible profile with platform unlock, `rename`
+/// keeps the wrap and the label's `platform` (the platform secret still opens it, under the new name); `hide()` drops both,
+/// and after `show()` the profile has no platform wrap until it is enabled again, which then opens it.
+#[test]
+fn platform_survives_a_rename_not_a_hide() {
+    let _k = kdf_lock();
+    let (p, _root) = fresh();
+    let o = visible(&p, "Rhea", PASS);
+    let id = o.info().id;
+    o.enable_platform(PASS, &[1; 32], &[2; 32]).unwrap();
+    p.rename(&o, b"Rhea2", None).unwrap();
+    o.lock();
+    let o = p.open_platform(&id, &[2; 32]).unwrap();
+    assert_eq!(o.info().name, "Rhea2");
+    p.hide(&o, PASS).unwrap();
+    assert!(envelope(&o).get("platform").is_none());
+    p.show(&o).unwrap();
+    o.lock();
+    assert_eq!(code(p.open_platform(&id, &[2; 32])), "ProfileOpen");
+    let o = p.open(&id, Some(PASS)).unwrap();
+    o.enable_platform(PASS, &[1; 32], &[2; 32]).unwrap();
+    o.lock();
+    assert_eq!(p.open_platform(&id, &[2; 32]).unwrap().info().name, "Rhea2");
+}
+
+/// Review A-4 = G-4 (+ H-14's salt half; spec §7.1, AGENTS bound decode): `platform` is checked at parse: a salt that is not
+/// 32 bytes, a wrap that is not 60, a wrap id that is not 16, or a `platform` on an envelope without a name (hidden) is
+/// `ProfileFormat` (`platform_salt` and the opens), so no salt of another length reaches the app. Control: the file as
+/// written gives its 32-byte salt.
+#[test]
+fn platform_checked_at_parse() {
+    let _k = kdf_lock();
+    let (p, root) = fresh();
+    let o = visible(&p, "Ivo", PASS);
+    let id = o.info().id;
+    o.enable_platform(PASS, &[1; 32], &[2; 32]).unwrap();
+    o.lock();
+    let (f, good, pl) = platform_text(&root, &id);
+    assert_eq!(p.platform_salt(&id).unwrap(), Some(vec![1; 32]), "control");
+    let v: Value = serde_json::from_str(&pl[r#","platform":"#.len()..]).unwrap();
+    let b64 = |n: usize| {
+        use base64::Engine;
+        base64::engine::general_purpose::STANDARD.encode(vec![7u8; n])
+    };
+    let field = |k: &str| v[k].as_str().unwrap().to_string();
+    for (k, n) in [
+        ("salt", 31),
+        ("salt", 33),
+        ("wrap", 59),
+        ("wrap", 61),
+        ("id", 15),
+        ("id", 17),
+    ] {
+        std::fs::write(&f, good.replace(&field(k), &b64(n))).unwrap();
+        assert_eq!(code(p.platform_salt(&id)), "ProfileFormat", "{k} {n}");
+        assert_eq!(
+            code(p.open_platform(&id, &[2; 32])),
+            "ProfileFormat",
+            "{k} {n}"
+        );
+    }
+    let name = r#""name":"Ivo","#;
+    assert!(good.contains(name));
+    std::fs::write(&f, good.replace(name, "")).unwrap();
+    assert_eq!(code(p.platform_salt(&id)), "ProfileFormat", "no name");
+    std::fs::write(&f, &good).unwrap();
+    assert_eq!(p.open_platform(&id, &[2; 32]).unwrap().info().name, "Ivo");
+}
+
+/// Carry-over of review A-5 (spec §8, §10 "rename"): `rename` takes the hidden flag under the store write lock: a `hide()`
+/// that commits between `rename`'s start and its lock (the hook) is not undone (`StoreConflict`, the profile stays hidden:
+/// no row, no hint). Control: with no hide between, the rename lands.
+#[test]
+fn rename_after_a_hide_keeps_it_hidden() {
+    type Then = Arc<Mutex<Option<Box<dyn FnOnce() + Send>>>>;
+    let _k = kdf_lock();
+    let (_, root) = fresh();
+    // `Profiles`' hook runs what `then` holds, once, at `Step::Renaming`
+    let then: Then = Arc::default();
+    let t = then.clone();
+    let mut c = ProfilesConfig::new(root);
+    c.hook = Some(Box::new(move |s| {
+        if s == Step::Renaming {
+            if let Some(f) = t.lock().unwrap().take() {
+                f();
+            }
+        }
+        false
+    }));
+    let p = Arc::new(Profiles::new(c).unwrap());
+    let o = Arc::new(visible(&p, "Hal", PASS));
+    p.rename(&o, b"Hal2", None).unwrap();
+    assert_eq!(names(&p), ["Hal2", "default"], "control");
+    let (p2, o2) = (p.clone(), o.clone());
+    *then.lock().unwrap() = Some(Box::new(move || p2.hide(&o2, PASS).unwrap()));
+    assert_eq!(code(p.rename(&o, b"Hal3", None)), "StoreConflict");
+    assert!(o.info().hidden);
+    assert_eq!(names(&p), ["default"]);
+    assert!(envelope(&o).get("name").is_none(), "no hint");
+}
