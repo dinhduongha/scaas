@@ -399,7 +399,11 @@ decryption (CTR-CHAT-23 (d), owner 2026-11-23; `src/app_core/agreed.rs`, BUILT o
 a contract's runtime code at the chain profile's final block (scaas-rpc `code_at`, `eth_getCode`), a read that feeds a decryption,
 agreed on the option as `read_app_agreed`: an app core's check of a contract its release data pins by code hash
 (pqchat-core's `PqChatStore`, spec 2026-11-21-avax-polkadot-arweave §5.5 C4; controller call 2026-11-28; BUILT on
-`pqchat-chainstore`, test `tests/app_core.rs` `code_hash_app_is_a_trusted_code_read`). `read_app_agreed_named`
+`pqchat-chainstore`, test `tests/app_core.rs` `code_hash_app_is_a_trusted_code_read`, which also holds the read to the final
+block's hash with the head past it and refuses code above the app reads' 1 MiB answer bound, `Argument`). `chain_pair(chain)` is
+the chain profile's `(chain id, chain_uid)`, the pair its node list checks every endpoint against (CLI-RPC-03), read from the
+chain profile alone (`ChainUnknown` for no such chain profile), so an app core names a chain by it without a copy of its own
+(pqchat-core's `chain` and `chainstore` entries; review chainstore D-1, R-8, R-9, BUILT on `chainstore-fixes`, the same test). `read_app_agreed_named`
 is that agreed read over the chain's named endpoints only (scaas-rpc `read_at_block_agreed_named`: at least 3 named, else
 `AgreementNeedsThree`), the read the TreeKEM ruling 13 asks for; `read_app_latest` is `read_app` at the latest block instead of
 the final one, for what a sender already landed (C37); both BUILT, UNAUDITED (the TreeKEM T4-T9 review's D-4, D-14). PqChat's key entries

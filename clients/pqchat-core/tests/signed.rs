@@ -407,6 +407,14 @@ async fn agreed_reads_cover_the_control_plane_only() {
         .read(CHAIN, REGISTRY, "IUARegistry.checkedOf", c)
         .await
         .is_ok());
+    // a `PqChatStore`'s identity reads (review A-6, D-6): its interface and its code hash agreed as the instance reads
+    assert!(agreed_item("PqChatStore.supportsInterface"));
+    assert_eq!(
+        net().code_hash(CHAIN, HOME).await.unwrap(),
+        common::net::NO_CODE
+    );
+    let e = AgreedNet(net()).code_hash(CHAIN, HOME).await.unwrap_err();
+    assert_eq!(e.code(), "Argument");
 }
 
 /// CLI-PQC-15: under `require_signed_records` a session is not created on a `none` home (`HomeUnsigned`, nothing prepared); the

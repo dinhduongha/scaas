@@ -18,9 +18,9 @@ MUTANTS = [
        "        if sealed.record.sender.to_ascii_lowercase() != ua {")],
      T + "counter_taken_before_the_seal"),
     ("a walk before the signature check",
-     [(MS, "        let ok = self\n            .app\n            .verify_pqchat_record(",
+     [(MS, "        match self\n            .app\n            .verify_pqchat_record(",
        "        let _ = self.position(ep, &r.sender.to_ascii_lowercase(), &r.device.to_ascii_lowercase(), r.counter);\n"
-       "        let ok = self\n            .app\n            .verify_pqchat_record(")],
+       "        match self\n            .app\n            .verify_pqchat_record(")],
      T + "walk_only_after_signature_and_membership"),
     ("the walk bound off by a factor",
      [(MS, "pub const WALK_MAX: u64 = 1 << 20;", "pub const WALK_MAX: u64 = 1 << 19;")],

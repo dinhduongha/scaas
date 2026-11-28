@@ -71,20 +71,45 @@ controller calls, CLI-PQC-02's Change in [decisions](../decisions.md)): a sessio
 (`StoreUnsupported`). `PqChatStore` has `PqChat`'s store selectors, event and error, so the crate writes and reads it by the
 path of a `chain` store at the store's own address: `storeMessage(1, hint, env)` (anyone writes, unsigned), `storedRange(hint,
 offset, 16)` paged from the kept position (trusted reads, [ARCH-POS-15](../decisions.md#ARCH-POS-15)), each payload checked
-as any message (CLI-PQC-07). No factory lists it, so before each use the crate checks the contract itself: the entry resolves
-only to a chain the app serves whose `chain_uid` **and** chain id (`ChainConf.chain_id`) it names (C-Chain and Fuji share
-`chain_uid`); the runtime code hash at the address (`eth_getCode` at the final block, a trusted read through the SDK's
-`code_hash_app`, agreed under `agreed_reads`) equals the one the chain's release data pins (`ChainConf.chainstore_code_hash`,
-`release-data/PqChatStore.json` `runtimeCodeHash`: spec 2026-11-21-avax-polkadot-arweave §5.5, C4); and the address answers
-`supportsInterface(type(IPqChatStore).interfaceId = 0xf33ad180)` true by a trusted read. A chain without the id or the pin
-serves no `chainstore` entry; any check failing is `InstanceUnlisted`, nothing written or read there. Every rule of a `chain`
-store holds: its gas only under the session's spend consent (`ChainCostUnconfirmed`), a store the user has not confirmed neither
-written nor read (`StoreUnconfirmed`), the same envelope to every store of the list (CLI-PQC-06). Its blob is at most 24,576 B
-(`env` ≤ 24,416 B); the largest envelope the crate sends (a 16,000-B text in the 16,384-B bucket) fits it, a test. BUILT
-(`src/chain_store.rs`, `src/session.rs`, `src/stores.rs`, the SDK's `AppCore::code_hash_app`; tests `tests/stores.rs`
-`chainstore_*`, on anvil `tests/chain_chainstore.rs`, the store deployed by
-`smartcontracts/evm/script/deploy_pqchatstore.py local --rpc`, its pin equal to the forge build and the chain's code),
-UNAUDITED.
+as any message (CLI-PQC-07). No factory lists it, so before each use the crate checks the contract itself:
+the entry resolves only to a chain the app serves whose `chain_uid` **and** chain id it names (C-Chain and Fuji share
+`chain_uid`), the pair being the SDK chain profile's (`AppCore::chain_pair`, read from the chain profile: the pair the chain profile's node list
+checks every endpoint against, CLI-RPC-03; the crate keeps no copy of the id, and a `ChainConf` whose `chain_uid` is not its
+chain profile's serves nothing: review chainstore R-8), the same pair a `chain` entry and the test-store warning resolve by
+(UA-7 §4.2 O3 (a)); the address is the one the chain's release data pins (`ChainConf.chainstore_address`, compared before any
+read: CREATE2 from the deterministic deployer with salt 0 binds the init code, so the store's state started empty, and is
+one address on every chain of the build; this holds only where the release data's address is the deployer's CREATE2 of its
+`initCodeHash`, which the deploy script checks (`CHATSTORE_RELEASE`): any other address a chain states is trusted on its
+release data's word, bounded by the count checks and the page cap below: review chainstore R-6); the runtime code hash at the address (`eth_getCode` at the final block, a trusted
+read through the SDK's `code_hash_app`, agreed under `agreed_reads`) equals the one the release data pins
+(`ChainConf.chainstore_code_hash`, `release-data/PqChatStore.json` `runtimeCodeHash`: spec 2026-11-21-avax-polkadot-arweave
+§5.5, C4); and the address answers `supportsInterface(type(IPqChatStore).interfaceId = 0xf33ad180)` true by a trusted read
+(agreed under `agreed_reads` too). A chain without the chain profile's id, the address pin or the code pin serves no `chainstore`
+entry; any check failing is `InstanceUnlisted`, nothing written or read there. **Where the pins come from:** an embedder sets
+`chainstore_code_hash` and `chainstore_address` per chain from that chain's `release-data/PqChatStore.json`
+(`runtimeCodeHash`, `address`; one value of each for every chain of one build, the node's `CHATSTORE_CODE_HASH` and
+`CHATSTORE_ADDRESS` read the same file); absent, the chain serves no `chainstore`. A read takes `storedCount(hint)` first:
+a count above 2^40 (more gas than any chain has run) is no store's (`InstanceUnlisted`); a count below the kept position, or a
+page shorter than the count promises, is an endpoint behind the one read before (`StoreBehind`, the position kept, retried
+at the next read: review chainstore R-5); it then pages at most 64 pages per read from the position kept by chain id,
+`chain_uid`, contract and hint, and the next read resumes there; an open reports a store it read only in part, by index with
+the payloads left (`Opened.behind`: the page cap, or a failure after some pages, whose messages are counted in
+`Opened.shown`: review chainstore R-3, R-7). Every rule of a `chain` store holds: its gas only under the session's
+spend consent (`ChainCostUnconfirmed`), a store the user has not confirmed neither written nor read (`StoreUnconfirmed`), the
+same envelope to every store of the list (CLI-PQC-06). Its blob is at most 24,576 B (`env` ≤ 24,416 B, the smallest bound of
+spec §5.5): an envelope above it is refused for that store (`ContentTooLarge`, nothing prepared), the other stores of the
+send written; the largest envelope of this build fits it (a sender is a member and holds a KEM key, so the largest signature
+is `mldsa87`'s; `slhdsa128s` holds no KEM key), a test. `chainId` is read as a JSON number or a decimal string and written as the string; a string that is not the
+canonical decimal names no chain; chain entries are distinct by what they resolve to (kind, chain id, `chain_uid` and
+`contract` in any case), else `StoreListInvalid`. BUILT (`src/chain_store.rs`, `src/session.rs`, `src/stores.rs`,
+`src/consent.rs`, the SDK's `AppCore::code_hash_app` and `AppCore::chain_pair`; tests `tests/stores.rs` `chainstore_*`,
+`store_entries_resolve_by_the_chain_pair`, `read_position_per_chain`, `stored_count_checked`, `stored_range_pages_capped`,
+`verification_rpc_error_keeps_the_payload`, `a_failing_check_does_not_hold_the_store`, `a_kept_envelope_survives_an_rpc_failure`,
+`chain_entries_by_identity`, `tests/recovery.rs` `open_skips_an_unservable_chain_store`, `accept_confirms_the_previewed_list`,
+`first_open_keeps_the_spend_consent`, `open_reports_a_store_behind_the_cap`, `open_keeps_the_shown_count_on_a_failure`,
+`open_retries_a_check_that_could_not_run`, `open_reads_a_store_beside_a_failing_one`, on anvil
+`tests/chain_chainstore.rs`, the store deployed by `smartcontracts/evm/script/deploy_pqchatstore.py local --rpc` (twice: the
+rerun sends nothing), its pin equal to the forge build and the chain's code; review fixes on `chainstore-fixes`), UNAUDITED.
 
 ## 2. Secrets and signing
 
@@ -183,7 +208,12 @@ creation or acceptance (`ChainCostUnconfirmed` otherwise); `receipt` is off by d
 `postMessage` happens only by the user's choice (D2), above the 1,024-B bucket only after the user confirms the cost (UA-7 §6.5).
 **A store list changed by a rekey** (any member may author one, UA-7 P10): a store the user has not seen is neither joined nor read
 until the user confirms it, the session stays readable from the stores already confirmed, the change shows its author, and a change
-by a non-admin is flagged. The crate creates sessions only with stores it implements, at least one message store.
+by a non-admin is flagged. The acceptance confirms the list the user saw: the one `preview` last showed while the session was
+pending (review chainstore R-1); accepted without a preview, the session's first open on the device confirms its list then.
+A later epoch's new store waits for the user's confirmation, and confirming a chain store the session did not list before clears the
+spend consent, asked again with the new figure (review chainstore E-3; controller call 2026-11-28). An open reads every chain
+store it can and skips one it cannot (unserved, unconfirmed, an RPC failure), naming it by index and code (`Opened.skipped`);
+the room and the other stores are read (review chainstore A-1). The crate creates sessions only with stores it implements, at least one message store.
 
 <a id="CLI-PQC-07"></a>**CLI-PQC-07** — **Every record read is checked before it is shown or used; a record that fails is dropped
 silently, and nothing sent depends on whether anything opened or checked** (UA-7 P25, P49, P12; [ARCH-POS-13](../decisions.md#ARCH-POS-13)
@@ -192,7 +222,13 @@ as amended on 2026-11-13; BUILT).
 - **A message from a store** counts only when its envelope opens, its record decodes within bounds, its portable signature verifies
   against the sender's registry record, the sender is a member of a complete epoch as the home instance orders it, its counter is
   fresh in its scope `(epochId, sender, device)`, its `messageId` is new (P19), and its content unpads and is canonical (re-serialised
-  and compared byte for byte, in `ua-rs`).
+  and compared byte for byte, in `ua-rs`). A signature that could not be checked (an RPC failure of the registry read) is not a
+  failed one: a chain-store read stops at that payload, keeps its position there and fails as a read, nothing counted, the next
+  read checks it again (review chainstore E-4; an envelope the app hands to `receive` still counts it as `signature`); the third
+  read failing at the same payload drops it (`signature`) and reads on, so no payload holds a store for ever (`CHECK_TRIES`); an
+  envelope kept for an epoch not yet in use whose check could not run is kept again. A revert of the registry read is the
+  registry's answer, a failed check (`signature`); the sender's membership is checked before the registry read, so only a
+  member's record is ever read there (review chainstore R-2, R-7).
 - **A posted message read from state** (`messageAt`) counts only from a listed instance, read under CLI-PQC-13's trust, with the
   sender's membership checked again at the home; on an `sstore2` instance its kept signature must verify first
   ([CLI-PQC-15](#CLI-PQC-15)); on a `none` one it counts on the contract's check.

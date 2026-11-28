@@ -36,6 +36,8 @@ pub struct FakeNet {
     pub relayed: Mutex<Vec<(String, String, Value)>>,
     /// contract → its runtime code hash (`code_hash`); another address answers the empty code's
     pub codes: Mutex<HashMap<String, String>>,
+    /// `code_hash` fails as the SDK's RPC failure (no trusted endpoint)
+    pub code_down: AtomicBool,
 }
 
 /// keccak-256 of the empty code: an address without code.
@@ -79,7 +81,24 @@ impl FakeNet {
     pub fn new() -> Self {
         Self::default()
     }
+    /// `(contract, item, args)` answered `out`. A `storedRange` page answered at `offset` raises the hint's `storedCount` to
+    /// `offset` + its length (the store as its pages show it; a test answers `storedCount` itself afterwards to differ).
     pub fn answer(&self, contract: &str, item: &str, args: Value, out: Value) {
+        if item == "IPqChat.storedRange" {
+            let n = args["offset"].as_str().unwrap().parse::<u64>().unwrap()
+                + out["0"].as_array().unwrap().len() as u64;
+            let k = (
+                contract.to_ascii_lowercase(),
+                "IPqChat.storedCount".to_string(),
+                serde_json::json!({"hint": args["hint"]}).to_string(),
+            );
+            let mut a = self.answers.lock().unwrap();
+            let old = a
+                .get(&k)
+                .and_then(|v| v["0"].as_str()?.parse::<u64>().ok())
+                .unwrap_or(0);
+            a.insert(k, serde_json::json!({"0": n.max(old).to_string()}));
+        }
         self.answers.lock().unwrap().insert(
             (contract.to_ascii_lowercase(), item.into(), args.to_string()),
             out,
@@ -168,6 +187,11 @@ impl Net for FakeNet {
             .lock()
             .unwrap()
             .push((c.clone(), "code".into(), Value::Null));
+        if self.code_down.load(Ordering::SeqCst) {
+            return Err(PqChatError::Sdk(scaas_sdk::SdkError::Rpc(
+                scaas_rpc::RpcError::NoTrustedEndpoint,
+            )));
+        }
         Ok(self
             .codes
             .lock()

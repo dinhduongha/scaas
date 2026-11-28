@@ -43,7 +43,8 @@ command, or one per line in a session. Where the CLI sits among the client crate
 `prepared-order`, `seed-backup`, `keystore`, `ua-line`, `signed-op-blob`, `registration-blob`, `subscription`, `subject-key`,
 `msig-structure`, `op-state`, `gas-table`, `import-review`), and `profile` for the calls of `UserProfiles` and `UserProfile`; the
 call is the SDK call's name with `-` for `_` (`Wallet::prepare_pay` is `wallet prepare-pay`, `UserProfile::set_passphrase` is
-`profile set-passphrase`, owner 2026-11-28). As at plan W6 there are 378 commands; `scaas commands` (no data directory needed) lists
+`profile set-passphrase`, owner 2026-11-28). As at plan W6 with dev `c301e18fb` merged (`app-core chain-pair`) there are 379
+commands; `scaas commands` (no data directory needed) lists
 each one with its SDK call, its flags, its secret descriptors and its confirm class, and the SDK calls without a command with
 their reason. One table in `src/calls.rs` produces the dispatch, that list and the flags.
 

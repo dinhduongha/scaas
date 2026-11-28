@@ -273,12 +273,16 @@ pub struct SdkNet {
 }
 
 /// CLI-PQC-16 (`PqChatConfig.agreed_reads`): [`SdkNet`] with every trusted `IPqChat` and `IPqChatTreeViews` read (the control
-/// plane at an instance) an agreed read, the SDK's `read_app_agreed`; every other read and every write as [`SdkNet`]'s.
+/// plane at an instance) and a `PqChatStore`'s identity reads an agreed read, the SDK's `read_app_agreed`; every other read and
+/// every write as [`SdkNet`]'s.
 pub struct AgreedNet(pub SdkNet);
 
-/// Whether [`AgreedNet`] reads `item` agreed: a trusted read of an instance (CLI-PQC-16), its tree views included.
+/// Whether [`AgreedNet`] reads `item` agreed: a trusted read of an instance (CLI-PQC-16), its tree views included, or of a
+/// `PqChatStore` (its `supportsInterface`, beside the agreed code hash).
 pub fn agreed_item(item: &str) -> bool {
-    (item.starts_with("IPqChat.") || item.starts_with("IPqChatTreeViews."))
+    ["IPqChat.", "IPqChatTreeViews.", "PqChatStore."]
+        .iter()
+        .any(|p| item.starts_with(p))
         && matches!(trust(item), Ok(Trusted))
 }
 

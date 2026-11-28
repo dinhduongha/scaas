@@ -13,14 +13,16 @@ T = "cd clients/pqchat-core && ../../scripts/capped cargo test --locked --offlin
 C = T + "--test check "
 MUTANTS = [
     ("skip the envelope check",
-     [(MS, '                if e.code() == "Aead" {\n                    DropReason::Envelope', '                if false {\n                    DropReason::Envelope')],
+     [(MS, '            Err(e) if e.code() == "Aead" =>', '            Err(e) if false && e.code() == "Aead" =>')],
      C + "envelope_a_flipped_byte"),
     ("skip V1",
-     [(MS, "        if !ok {\n            return Err(DropReason::Signature);\n        }\n", "        let _ = ok;\n")],
+     [(MS, "            _ => return Ok(Err(DropReason::Signature)),\n", "            _ => {}\n")],
      C + "signature_of_another_key"),
+    # the home's membership check after the signature (a posted record reaches it; a stored one is dropped before the
+    # registry read since chainstore R-2, whose own mutant is in 2026-11-28-pqchat-chainstore-mutants.py)
     ("skip the membership check",
      [(MS, "        if !ep.epoch.has_member(&sender) {\n            return Err(DropReason::Member);\n        }\n", "")],
-     C + "member_a_sender_outside_the_epoch"),
+     C + "posted_message_from_a_listed_instance"),
     ("read membership from the replica",
      [(RD, "        let (home, home_kept) = self.checked_at(s, &s.home, epoch_id, true).await?;",
        "        let (mut home, home_kept) = self.checked_at(s, &s.home, epoch_id, true).await?;"),

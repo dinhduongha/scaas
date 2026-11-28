@@ -34,7 +34,9 @@ chain id, nonce and fees given explicitly from the majority's reads, the signed 
       deploy again (done, no send), probe; books in a temp dir
   python3 -I script/deploy_pqchatstore.py local --out <forge out> --rpc <url>
       the same three steps on a running local anvil at amsterdam (a client's chain test, e.g. pqchat-core's), the key
-      `local-pqchatstore-testnet` with no chain-profile file (forkcheck: amsterdam, nothing to check), its first account signing
+      `local-pqchatstore-testnet` with no chain-profile file (forkcheck: amsterdam, nothing to check), its first account signing;
+      the pinned code already there (a rerun on the same chain) is done with no send; an empty <url> is refused (the usage),
+      a node that answers no account CHATSTORE_SEND
   python3 -I script/deploy_pqchatstore.py cases     prints the cases NET-EVM-18 (4) runs at the chain's fork on the
       amsterdam artifact's bytes (generated here at each deploy, never a file edited by hand)
 <forge out>: `forge build src/pqchat/PqChatStore.sol test/forkcheck --extra-output evm.legacyAssembly --out <dir>`.
@@ -443,16 +445,19 @@ def probe(
 def local(out, say=print, url=None):
     """The gate on a fresh cancun anvil, or (`url`) on a running local amsterdam anvil the caller started and stops."""
     cancun = {"evmFork": "cancun", "codeSizeLimit": 24576, "initCodeSizeLimit": 49152}
-    key = "local-pqchatstore-testnet" if url else "local-testnet"
+    key = "local-pqchatstore-testnet" if url is not None else "local-testnet"
     with (
         tempfile.TemporaryDirectory() as t,
-        _running(url) if url else f.Anvil("cancun", cancun["codeSizeLimit"]) as rpc,
+        _running(url) if url is not None else f.Anvil("cancun", cancun["codeSizeLimit"]) as rpc,
     ):
-        if not url:
+        if url is None:
             os.makedirs(os.path.join(t, "src/chains/local-testnet"))
             with open(os.path.join(t, "src/chains/local-testnet/chain-profile.json"), "w") as fh:
                 json.dump(cancun, fh)
-        frm = rpc("eth_accounts", [])["result"][0]
+        try:
+            frm = rpc("eth_accounts", [])["result"][0]
+        except f.BAD_ANSWER:
+            raise StoreError("CHATSTORE_SEND: the node answered no account to sign with (eth_accounts)") from None
         sign = cast_signer(rpc.url, ["--ethsign", "--from", frm])
         o = {
             "out": out,
@@ -464,7 +469,10 @@ def local(out, say=print, url=None):
         }
         first = deploy([rpc], sign, **o)
         if not first["tx"]:
-            raise StoreError("CHATSTORE_SEND: a fresh chain had code at the pinned address")
+            # the caller's running chain may hold the store already (a rerun); the script's own fresh anvil may not
+            if url is None:
+                raise StoreError("CHATSTORE_SEND: a fresh chain had code at the pinned address")
+            say("the pinned code already there: no send")
         if deploy([rpc], sign, **o)["tx"] is not None:
             raise StoreError("CHATSTORE_SEND: a second deploy sent")
         say("deploy again: done, no send")
@@ -593,7 +601,7 @@ def main(argv):
             return 0
         say = lambda s: print(f"[chatstore] {s}", flush=True)  # noqa: E731
         if argv[:1] == ["local"] and argv[1:2] == ["--out"] and len(argv) in (3, 5):
-            if len(argv) == 5 and argv[3] != "--rpc":
+            if len(argv) == 5 and (argv[3] != "--rpc" or not argv[4]):
                 sys.exit(__doc__)
             n = local(os.path.abspath(argv[2]), say, argv[4] if len(argv) == 5 else None)
             print(f"ok {n}/{n}")

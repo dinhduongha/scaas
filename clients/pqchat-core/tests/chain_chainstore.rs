@@ -176,6 +176,8 @@ async fn chain_chainstore_over_matrix_and_pqchatstore() {
     let (l, m) = local(&[(0, true), (1, true)]).await;
     let (alice, bob) = (m[0].clone(), m[1].clone());
     let (store, built) = deploy_store(&l.rpc);
+    // a rerun on the same chain: the pinned code already there is done, no send (review C-5)
+    assert_eq!(deploy_store(&l.rpc).0, store, "the script's rerun");
     // C4's pin: the release data's runtime code hash (the chain's conf) is the forge build's (`bytecode_hash = none`) and the
     // code at the store's address
     let code = cast(&["code", "--rpc-url", &l.rpc, &store]);
@@ -260,6 +262,7 @@ async fn chain_chainstore_over_matrix_and_pqchatstore() {
     pb.accept(&s, false).await.unwrap();
     let ob = pb.open_session(&s, &bob).await.unwrap();
     assert_eq!((ob.shown, ob.room), (1, RoomUse::Bound));
+    assert!(ob.skipped.is_empty(), "{:?}", ob.skipped);
     assert_eq!(
         pb.dropped(&s.session_id),
         BTreeMap::from([(DropReason::Duplicate, 1)])

@@ -42,12 +42,14 @@ pub enum StoreEntry {
     },
     #[serde(rename_all = "camelCase")]
     Chain {
+        #[serde(deserialize_with = "decimal")]
         chain_id: String,
         chain_uid: String,
         contract: String,
     },
     #[serde(rename_all = "camelCase")]
     Chainstore {
+        #[serde(deserialize_with = "decimal")]
         chain_id: String,
         chain_uid: String,
         contract: String,
@@ -62,7 +64,44 @@ pub enum StoreEntry {
     Libp2p,
 }
 
+/// A store entry's `chainId` (UA-7 §4.2, spec 2026-11-21 §5.5: `<decimal u64>`) read as a JSON number or a decimal string;
+/// written as the string. A string that is not the canonical decimal names no chain (the entry is not served).
+fn decimal<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    #[derive(serde::Deserialize)]
+    #[serde(untagged)]
+    enum Id {
+        Text(String),
+        Number(u64),
+    }
+    Ok(match <Id as serde::Deserialize>::deserialize(d)? {
+        Id::Text(t) => t,
+        Id::Number(n) => n.to_string(),
+    })
+}
+
 impl StoreEntry {
+    /// The identity of a chain entry (UA-7 §4.2: distinct by `(chainId, chainUid, contract)`), as it resolves: its kind, its
+    /// chain id (a JSON number read as its decimal), `chain_uid` and `contract` in lower case.
+    fn chain_identity(&self) -> Option<(bool, String, String, String)> {
+        match self {
+            StoreEntry::Chain {
+                chain_id,
+                chain_uid,
+                contract,
+            }
+            | StoreEntry::Chainstore {
+                chain_id,
+                chain_uid,
+                contract,
+            } => Some((
+                matches!(self, StoreEntry::Chainstore { .. }),
+                chain_id.clone(),
+                chain_uid.to_ascii_lowercase(),
+                contract.to_ascii_lowercase(),
+            )),
+            _ => None,
+        }
+    }
     /// A store that holds messages (`libp2p` signals calls only).
     pub fn holds_messages(&self) -> bool {
         !matches!(self, StoreEntry::Libp2p)
@@ -95,7 +134,7 @@ pub struct Info {
 }
 
 /// UA-7 §4.2's list rules (`StoreListInvalid`): at least one message store; at most one Matrix, HCS, Waku and `libp2p`
-/// entry; chain entries distinct; the Matrix map only with a Matrix store. Then every kind implemented (`StoreUnsupported`).
+/// entry; chain entries distinct by their identity (not their spelling); the Matrix map only with a Matrix store. Then every kind implemented (`StoreUnsupported`).
 pub fn check_stores(i: &Info) -> Result<(), PqChatError> {
     let count = |f: fn(&StoreEntry) -> bool| i.stores.iter().filter(|s| f(s)).count();
     let matrix = count(|s| matches!(s, StoreEntry::Matrix { .. }));
@@ -105,7 +144,11 @@ pub fn check_stores(i: &Info) -> Result<(), PqChatError> {
         count(|s| matches!(s, StoreEntry::Waku { .. })),
         count(|s| matches!(s, StoreEntry::Libp2p)),
     ];
-    let mut chains: Vec<&StoreEntry> = i.stores.iter().filter(|s| s.on_chain()).collect();
+    let mut chains: Vec<_> = i
+        .stores
+        .iter()
+        .filter_map(StoreEntry::chain_identity)
+        .collect();
     let n = chains.len();
     chains.sort();
     chains.dedup();

@@ -167,6 +167,8 @@ contract PqChatStoreTest is Test {
             IPqChat.storeMessage.selector ^ IPqChat.storedCount.selector ^ IPqChat.storedAt.selector
                 ^ IPqChat.storedRange.selector
         );
+        // the literal the clients ask (pqchat-core `IPQCHATSTORE_ID`; review C-1)
+        assertEq(id, bytes4(0xf33ad180));
         assertTrue(s.supportsInterface(0x01ffc9a7), "ERC-165");
         assertTrue(s.supportsInterface(id), "IPqChatStore");
         assertFalse(s.supportsInterface(0xffffffff));
