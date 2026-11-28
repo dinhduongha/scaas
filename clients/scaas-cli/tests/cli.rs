@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Plan T22: the CLI `scaas` (CLI-SDK-17) as a process: one command per SDK call both ways, no secret flag, no secret from the
-//! environment, named JSON output, the one reveal, a data directory shared with a second SDK under the keystore's lock, pinned
-//! chain profiles; in a `dev-chain-profiles` build the review and the quote before anything is submitted, against the SDK tests' fake
-//! chain and gateway (local only).
+//! environment, named JSON output, the one reveal, pinned chain profiles; in a `dev-chain-profiles` build the review and the quote
+//! before anything is submitted, against the SDK tests' fake chain and gateway (local only). Plan W6 (CLI-UPR-16, spec §13,
+//! §17 G12): every command inside one user profile of the root (`--data-dir`), never `last`; one descriptor per secret; the
+//! commands that open no profile; the root's modes; the migration of today's data directory.
 #![allow(
     clippy::unwrap_used,
     clippy::indexing_slicing,
@@ -16,7 +17,10 @@ use std::io::Write;
 use std::process::{Command, Output, Stdio};
 
 const BIN: &str = env!("CARGO_BIN_EXE_scaas");
+const WORDS: &str = "bench hurt jump file august wise shallow faculty impulse spring exact slush thunder author capable act festival slice deposit sauce coconut afford frown better";
 const PASS: &str = "river-otter-7 ünï";
+/// The profile passphrase every [`run`] offers on descriptor 3 (`--profile-passphrase-fd 3` reads it).
+const PPASS: &str = "a profile passphrase, typed 7";
 
 /// A fresh data directory under the system's temp dir (removed by the test).
 fn data_dir(tag: &str) -> std::path::PathBuf {
@@ -25,20 +29,60 @@ fn data_dir(tag: &str) -> std::path::PathBuf {
     d
 }
 
-/// Runs `scaas <args>` with `stdin`, no terminal, no inherited `SCAAS_*` variable.
+/// Runs `scaas <args>` with `stdin`, no terminal, and [`PPASS`] on descriptor 3.
 fn run(args: &[&str], stdin: &str, env: &[(&str, &str)]) -> Output {
-    let mut c = Command::new(BIN);
-    c.args(args)
+    run_fds(args, stdin, env, &[PPASS])
+}
+
+/// Runs `scaas <args>` with `stdin`, no terminal, `fds` on descriptors 3, 4, … (one line each), and `XDG_DATA_HOME` and
+/// `XDG_CONFIG_HOME` fresh (no run reaches the user's own root or overlay; `env` may set them).
+fn run_fds(args: &[&str], stdin: &str, env: &[(&str, &str)], fds: &[&str]) -> Output {
+    static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let t = std::env::temp_dir().join(format!("scaas-cli-run-{}-{n}", std::process::id()));
+    std::fs::create_dir_all(&t).unwrap();
+    let mut redirect = String::new();
+    let mut c = Command::new("sh");
+    for (i, text) in fds.iter().enumerate() {
+        let f = t.join(format!("fd{}", i + 3));
+        std::fs::write(&f, format!("{text}\n")).unwrap();
+        redirect.push_str(&format!(" {}<\"$SCAAS_TEST_FD{}\"", i + 3, i + 3));
+        c.env(format!("SCAAS_TEST_FD{}", i + 3), &f);
+    }
+    c.arg("-c")
+        .arg(format!("exec \"$0\" \"$@\"{redirect}"))
+        .arg(BIN)
+        .args(args)
+        .env("XDG_DATA_HOME", t.join("data"))
+        .env("XDG_CONFIG_HOME", t.join("config"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    c.env_remove("XDG_CONFIG_HOME");
     for (k, v) in env {
         c.env(k, v);
     }
     let mut p = c.spawn().unwrap();
     p.stdin.take().unwrap().write_all(stdin.as_bytes()).unwrap();
-    p.wait_with_output().unwrap()
+    let o = p.wait_with_output().unwrap();
+    let _ = std::fs::remove_dir_all(&t);
+    o
+}
+
+/// The root `dd` with its "default" protected under [`PPASS`] (`profile set-passphrase`, the default KDF).
+fn protect(dd: &str) {
+    let o = run(
+        &[
+            "--data-dir",
+            dd,
+            "profile",
+            "set-passphrase",
+            "--new-profile-passphrase-fd",
+            "3",
+        ],
+        "",
+        &[],
+    );
+    assert!(o.status.success(), "{}", err(&o));
 }
 
 fn out(o: &Output) -> String {
@@ -246,10 +290,13 @@ fn no_secret_flag_exists() {
     );
     assert!(!o.status.success());
     assert!(err(&o).contains("Argument"), "{}", err(&o));
+    protect(dd);
     let o = run(
         &[
             "--data-dir",
             dd,
+            "--profile-passphrase-fd",
+            "3",
             "vault",
             "generate",
             "--label",
@@ -298,13 +345,28 @@ fn secret_never_from_environment() {
 fn json_output_has_named_fields() {
     let d = data_dir("json");
     let dd = d.to_str().unwrap();
-    let o = run(&["--json", "--data-dir", dd, "sdk", "api-version"], "", &[]);
+    protect(dd);
+    let o = run(
+        &[
+            "--json",
+            "--data-dir",
+            dd,
+            "--profile-passphrase-fd",
+            "3",
+            "sdk",
+            "api-version",
+        ],
+        "",
+        &[],
+    );
     assert_eq!(lines(&o), vec![serde_json::json!({"api_version": 1})]);
     let o = run(
         &[
             "--json",
             "--data-dir",
             dd,
+            "--profile-passphrase-fd",
+            "3",
             "keystore",
             "is-uuid4",
             "--s",
@@ -319,6 +381,8 @@ fn json_output_has_named_fields() {
             "--json",
             "--data-dir",
             dd,
+            "--profile-passphrase-fd",
+            "3",
             "vault",
             "generate",
             "--label",
@@ -338,7 +402,18 @@ fn json_output_has_named_fields() {
     );
     assert_eq!(l[1], serde_json::json!({"backup": "closed"}));
     // the table form names each row
-    let o = run(&["--data-dir", dd, "sdk", "api-version"], "", &[]);
+    let o = run(
+        &[
+            "--data-dir",
+            dd,
+            "--profile-passphrase-fd",
+            "3",
+            "sdk",
+            "api-version",
+        ],
+        "",
+        &[],
+    );
     assert_eq!(out(&o), "api_version: 1\n");
     // and an error is a named code on stderr
     let o = run(
@@ -346,6 +421,8 @@ fn json_output_has_named_fields() {
             "--json",
             "--data-dir",
             dd,
+            "--profile-passphrase-fd",
+            "3",
             "vault",
             "seed",
             "--seed",
@@ -363,11 +440,14 @@ fn json_output_has_named_fields() {
 fn generate_reveals_once() {
     let d = data_dir("reveal");
     let dd = d.to_str().unwrap();
+    protect(dd);
     let o = run(
         &[
             "--json",
             "--data-dir",
             dd,
+            "--profile-passphrase-fd",
+            "3",
             "vault",
             "generate",
             "--label",
@@ -390,6 +470,8 @@ fn generate_reveals_once() {
             "--yes",
             "--data-dir",
             dd,
+            "--profile-passphrase-fd",
+            "3",
             "vault",
             "generate",
             "--label",
@@ -454,11 +536,14 @@ fn session_passes_objects_by_name() {
 fn remove_asks_first() {
     let d = data_dir("remove");
     let dd = d.to_str().unwrap();
+    protect(dd);
     let o = run(
         &[
             "--json",
             "--data-dir",
             dd,
+            "--profile-passphrase-fd",
+            "3",
             "vault",
             "generate",
             "--label",
@@ -476,6 +561,8 @@ fn remove_asks_first() {
                 "--json",
                 "--data-dir",
                 dd,
+                "--profile-passphrase-fd",
+                "3",
                 "vault",
                 "remove",
                 "--seed",
@@ -495,7 +582,15 @@ fn remove_asks_first() {
     );
     let seeds = |dd: &str| {
         lines(&run(
-            &["--json", "--data-dir", dd, "vault", "seeds"],
+            &[
+                "--json",
+                "--data-dir",
+                dd,
+                "--profile-passphrase-fd",
+                "3",
+                "vault",
+                "seeds",
+            ],
             "",
             &[],
         ))[0]
@@ -510,9 +605,530 @@ fn remove_asks_first() {
     std::fs::remove_dir_all(&d).unwrap();
 }
 
+// ---- plan W6: user profiles (CLI-UPR-16, spec §13, §17 G12) ----
+
+fn sec(s: &str) -> std::sync::Arc<scaas_ua::wallet::SecretBytes> {
+    std::sync::Arc::new(
+        scaas_ua::wallet::SecretBytes::from_zeroizing(zeroize::Zeroizing::new(
+            s.as_bytes().to_vec(),
+        ))
+        .unwrap(),
+    )
+}
+
+/// The profiles of root `r` as an app opens them (`write_last` true, its default).
+async fn app_profiles(r: &str) -> std::sync::Arc<scaas_sdk::user_profile::UserProfiles> {
+    use scaas_sdk::user_profile::{ProfilesConfig, UserProfiles};
+    UserProfiles::new(ProfilesConfig::new(r.to_string()))
+        .await
+        .unwrap()
+}
+
+/// The id of the visible profile `name`.
+async fn id_of(ups: &scaas_sdk::user_profile::UserProfiles, name: &str) -> String {
+    ups.list()
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|i| i.name == name)
+        .unwrap()
+        .id
+}
+
+/// The stderr line naming the profile a command used.
+fn profile_line(o: &Output) -> String {
+    err(o)
+        .lines()
+        .find(|l| l.starts_with("profile: "))
+        .unwrap_or_default()
+        .to_string()
+}
+
+/// The CLI never follows `last` (spec §13): an app opened "work" last, the CLI without `--profile` uses "default" and says so;
+/// `--profile work` names "work" (positive control).
 #[test]
-fn cli_and_sdk_share_a_directory() {
-    let d = data_dir("share");
+fn cli_never_follows_last() {
+    let d = data_dir("last");
+    let dd = d.to_str().unwrap();
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    rt.block_on(async {
+        let ups = app_profiles(dd).await;
+        ups.create("work".into()).await.unwrap();
+        let id = id_of(&ups, "work").await;
+        ups.open(id.clone(), None).await.unwrap().lock().await;
+        let ix = std::fs::read_to_string(d.join("profiles.json")).unwrap();
+        assert!(ix.contains(&format!(r#""last":"{id}""#)), "{ix}");
+    });
+    let o = run(&["--data-dir", dd, "sdk", "api-version"], "", &[]);
+    assert!(o.status.success(), "{}", err(&o));
+    assert!(
+        profile_line(&o).starts_with("profile: default"),
+        "{}",
+        err(&o)
+    );
+    let o = run(
+        &["--data-dir", dd, "--profile", "work", "sdk", "api-version"],
+        "",
+        &[],
+    );
+    assert!(profile_line(&o).starts_with("profile: work"), "{}", err(&o));
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// The CLI opens with `write_last` false (review E-5): after it opened "work", the index's `last` is still the one an app
+/// wrote ("default"). Control: an app's open of "work" writes it.
+#[test]
+fn write_last_never() {
+    let d = data_dir("wlast");
+    let dd = d.to_str().unwrap();
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let (def, work) = rt.block_on(async {
+        let ups = app_profiles(dd).await;
+        ups.create("work".into()).await.unwrap();
+        let def = id_of(&ups, "default").await;
+        ups.open(def.clone(), None).await.unwrap().lock().await;
+        (def, id_of(&ups, "work").await)
+    });
+    let last = || std::fs::read_to_string(d.join("profiles.json")).unwrap();
+    let o = run(
+        &["--data-dir", dd, "--profile", "work", "sdk", "api-version"],
+        "",
+        &[],
+    );
+    assert!(o.status.success(), "{}", err(&o));
+    assert!(last().contains(&format!(r#""last":"{def}""#)), "{}", last());
+    rt.block_on(async {
+        let ups = app_profiles(dd).await;
+        ups.open(work.clone(), None).await.unwrap().lock().await;
+    });
+    assert!(
+        last().contains(&format!(r#""last":"{work}""#)),
+        "{}",
+        last()
+    );
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// A `--profile` name with no visible profile is `ProfileUnknown` before any prompt (no terminal here: a prompt would be
+/// `NoTerminal`), for a protected root too. Control: `--profile default` opens with its passphrase.
+#[test]
+fn profile_unknown_without_a_prompt() {
+    let d = data_dir("unknown");
+    let dd = d.to_str().unwrap();
+    protect(dd);
+    for extra in [&[][..], &["--profile-passphrase-fd", "3"][..]] {
+        let mut a = vec!["--data-dir", dd, "--profile", "nope"];
+        a.extend(extra);
+        a.extend(["sdk", "api-version"]);
+        let o = run(&a, "", &[]);
+        assert!(!o.status.success());
+        assert!(err(&o).contains("ProfileUnknown"), "{}", err(&o));
+        assert!(
+            !err(&o).contains("NoTerminal") && profile_line(&o).is_empty(),
+            "{}",
+            err(&o)
+        );
+    }
+    let o = run(
+        &[
+            "--data-dir",
+            dd,
+            "--profile",
+            "default",
+            "--profile-passphrase-fd",
+            "3",
+            "sdk",
+            "api-version",
+        ],
+        "",
+        &[],
+    );
+    assert!(o.status.success(), "{}", err(&o));
+    // without its descriptor the protected profile asks the terminal: the prompt comes after the name is known
+    let o = run(
+        &[
+            "--data-dir",
+            dd,
+            "--profile",
+            "default",
+            "sdk",
+            "api-version",
+        ],
+        "",
+        &[],
+    );
+    assert!(err(&o).contains("NoTerminal"), "{}", err(&o));
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// One descriptor per secret (owner 2026-11-28, CLI-UPR-16): `change-passphrase` reads the profile passphrase and the new one
+/// from two descriptors; one descriptor named for two secrets is `SecretFdReused`, nothing changed (the old passphrase still
+/// opens). Control: two descriptors change it (the old one no longer opens, the new one does).
+#[test]
+fn one_descriptor_per_secret() {
+    let d = data_dir("fds");
+    let dd = d.to_str().unwrap();
+    protect(dd);
+    const NEW: &str = "the new profile passphrase 8";
+    let change = |new_fd: &str| {
+        run_fds(
+            &[
+                "--data-dir",
+                dd,
+                "--profile-passphrase-fd",
+                "3",
+                "profile",
+                "change-passphrase",
+                "--new-profile-passphrase-fd",
+                new_fd,
+            ],
+            "",
+            &[],
+            &[PPASS, NEW],
+        )
+    };
+    let o = change("3");
+    assert!(err(&o).contains("SecretFdReused"), "{}", err(&o));
+    let opens = |pass: &str| {
+        run_fds(
+            &[
+                "--data-dir",
+                dd,
+                "--profile-passphrase-fd",
+                "3",
+                "sdk",
+                "api-version",
+            ],
+            "",
+            &[],
+            &[pass],
+        )
+        .status
+        .success()
+    };
+    assert!(opens(PPASS) && !opens(NEW));
+    // a command's two secrets on one descriptor: refused the same way, before the SDK call
+    let o = run(
+        &[
+            "--data-dir",
+            dd,
+            "--profile-passphrase-fd",
+            "3",
+            "vault",
+            "import-words",
+            "--label",
+            "m",
+            "--words-fd",
+            "0",
+            "--vault-passphrase-fd",
+            "0",
+        ],
+        &format!("{}\n{PASS}\n", WORDS),
+        &[],
+    );
+    assert!(err(&o).contains("SecretFdReused"), "{}", err(&o));
+    let o = change("4");
+    assert!(o.status.success(), "{}", err(&o));
+    assert!(!opens(PPASS) && opens(NEW));
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// `list`, `create`, `import-preview`, `import`, `rebuild-index` open no profile (spec §13): each runs while an app holds
+/// "default" open, never `ProfileInUse`. Control: a command that opens "default" meets `ProfileInUse`.
+#[test]
+fn list_create_import_rebuild_open_no_profile() {
+    let d = data_dir("noprof");
+    let dd = d.to_str().unwrap().to_string();
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    rt.block_on(async {
+        let ups = app_profiles(&dd).await;
+        let held = ups.open(id_of(&ups, "default").await, None).await.unwrap();
+        let dd2 = dd.clone();
+        // an export file that does not open: the import's own refusal, not the instance's
+        let junk = std::env::temp_dir().join(format!("scaas-cli-junk-{}", std::process::id()));
+        std::fs::write(&junk, b"not an export").unwrap();
+        let jp = junk.to_str().unwrap().to_string();
+        let outs = tokio::task::spawn_blocking(move || {
+            let r = |a: &[&str]| {
+                let mut v = vec!["--json", "--data-dir", &dd2];
+                v.extend(a);
+                run(&v, "", &[])
+            };
+            vec![
+                r(&["sdk", "api-version"]),
+                r(&["profile", "list"]),
+                r(&["profile", "create", "--name", "second"]),
+                r(&["profile", "rebuild-index"]),
+                r(&[
+                    "profile",
+                    "import-preview",
+                    "--path",
+                    &jp,
+                    "--export-passphrase-fd",
+                    "3",
+                ]),
+                r(&[
+                    "profile",
+                    "import",
+                    "--review",
+                    "r",
+                    "--new-profile-passphrase-fd",
+                    "3",
+                ]),
+            ]
+        })
+        .await
+        .unwrap();
+        assert!(err(&outs[0]).contains("ProfileInUse"), "{}", err(&outs[0]));
+        for o in &outs[1..4] {
+            assert!(o.status.success(), "{}", err(o));
+        }
+        assert!(
+            err(&outs[4]).contains("ProfileImportOpen"),
+            "{}",
+            err(&outs[4])
+        );
+        assert!(
+            err(&outs[5]).contains("no object named"),
+            "{}",
+            err(&outs[5])
+        );
+        for o in &outs[1..] {
+            assert!(
+                !err(o).contains("ProfileInUse") && profile_line(o).is_empty(),
+                "{}",
+                err(o)
+            );
+        }
+        let _ = std::fs::remove_file(&junk);
+        let names: BTreeSet<String> = lines(&outs[1])[0]["profiles"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p["name"].as_str().unwrap().into())
+            .collect();
+        assert_eq!(names, BTreeSet::from(["default".to_string()]));
+        held.lock().await;
+    });
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// One instance per profile (spec §9, §13): while an app holds "work", a command on "work" is `ProfileInUse`, a command on
+/// another profile runs beside it, and the app's open of a third profile is not refused by the command's start.
+#[test]
+fn command_beside_an_open_of_another_profile() {
+    let d = data_dir("beside");
+    let dd = d.to_str().unwrap().to_string();
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    rt.block_on(async {
+        let ups = app_profiles(&dd).await;
+        ups.create("work".into()).await.unwrap();
+        ups.create("third".into()).await.unwrap();
+        let held = ups.open(id_of(&ups, "work").await, None).await.unwrap();
+        let dd2 = dd.clone();
+        let (a, b) = tokio::task::spawn_blocking(move || {
+            let r = |p: &str| {
+                run(
+                    &["--data-dir", &dd2, "--profile", p, "sdk", "api-version"],
+                    "",
+                    &[],
+                )
+            };
+            (r("work"), r("default"))
+        })
+        .await
+        .unwrap();
+        assert!(err(&a).contains("ProfileInUse"), "{}", err(&a));
+        assert!(b.status.success(), "{}", err(&b));
+        ups.open(id_of(&ups, "third").await, None)
+            .await
+            .unwrap()
+            .lock()
+            .await;
+        held.lock().await;
+    });
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// The profile a command uses is named on stderr (spec §13), and an unprotected one is said so (G3); after
+/// `set-passphrase` the line names it without that note. Nothing of it reaches stdout.
+#[test]
+fn unprotected_announced() {
+    let d = data_dir("announce");
+    let dd = d.to_str().unwrap();
+    let o = run(&["--json", "--data-dir", dd, "sdk", "api-version"], "", &[]);
+    assert_eq!(
+        profile_line(&o),
+        "profile: default (unprotected: no passphrase protects it)"
+    );
+    assert!(!out(&o).contains("profile"), "{}", out(&o));
+    protect(dd);
+    let o = run(
+        &[
+            "--json",
+            "--data-dir",
+            dd,
+            "--profile-passphrase-fd",
+            "3",
+            "sdk",
+            "api-version",
+        ],
+        "",
+        &[],
+    );
+    assert_eq!(profile_line(&o), "profile: default");
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// `--profile-hidden` reads the name and the passphrase from descriptors (spec §13): `profile: hidden` on stderr, the name
+/// never printed nor listed. Control: a wrong passphrase is `ProfileOpen`.
+#[test]
+fn hidden_by_descriptors() {
+    let d = data_dir("hidden");
+    let dd = d.to_str().unwrap();
+    const NAME: &str = "a hidden one";
+    let o = run_fds(
+        &[
+            "--data-dir",
+            dd,
+            "profile",
+            "create-hidden",
+            "--profile-name-fd",
+            "4",
+            "--new-profile-passphrase-fd",
+            "3",
+        ],
+        "",
+        &[],
+        &[PPASS, NAME],
+    );
+    assert!(o.status.success(), "{}", err(&o));
+    let open = |pass: &str| {
+        run_fds(
+            &[
+                "--json",
+                "--data-dir",
+                dd,
+                "--profile-hidden",
+                "--profile-name-fd",
+                "4",
+                "--profile-passphrase-fd",
+                "3",
+                "profile",
+                "settings",
+            ],
+            "",
+            &[],
+            &[pass, NAME],
+        )
+    };
+    let o = open(PPASS);
+    assert!(o.status.success(), "{}", err(&o));
+    assert_eq!(profile_line(&o), "profile: hidden");
+    assert!(!err(&o).contains(NAME) && !out(&o).contains(NAME));
+    let o = open("not the passphrase at all");
+    assert!(err(&o).contains("ProfileOpen"), "{}", err(&o));
+    let o = run(&["--json", "--data-dir", dd, "profile", "list"], "", &[]);
+    assert!(!out(&o).contains(NAME), "{}", out(&o));
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// `profile set-settings --file` replaces the withdrawn `--overlay` (spec §13): a weakening change (an added endpoint) and a
+/// lowered cap land with the passphrase the open read (spec §7.7), and the profile's `Sdk` opens with them applied (review
+/// E-7: `sdk limits`). A field the settings do not hold (a `chain_uid`) is refused; a cap above the build's changes nothing.
+#[test]
+fn set_settings_weakening_asks_the_passphrase() {
+    let d = data_dir("settings");
+    let dd = d.join("root");
+    let dd = dd.to_str().unwrap();
+    protect(dd);
+    let f = d.join("settings.json");
+    let set = |text: &str| {
+        std::fs::write(&f, text).unwrap();
+        run(
+            &[
+                "--json",
+                "--data-dir",
+                dd,
+                "--profile-passphrase-fd",
+                "3",
+                "profile",
+                "set-settings",
+                "--file",
+                f.to_str().unwrap(),
+            ],
+            "",
+            &[],
+        )
+    };
+    let limits = || {
+        lines(&run(
+            &[
+                "--json",
+                "--data-dir",
+                dd,
+                "--profile-passphrase-fd",
+                "3",
+                "sdk",
+                "limits",
+            ],
+            "",
+            &[],
+        ))[0]
+            .clone()
+    };
+    let build = limits()["max_gas"].as_u64().unwrap();
+    let o = set(
+        r#"{"chains":{"local":{"endpoints":[{"list":"rpc","label":"mine","url":"https://rpc.example"}]}},"caps":{"max_gas":1000}}"#,
+    );
+    assert!(o.status.success(), "{}", err(&o));
+    assert_eq!(limits()["max_gas"], 1000);
+    let shown = lines(&run(
+        &[
+            "--json",
+            "--data-dir",
+            dd,
+            "--profile-passphrase-fd",
+            "3",
+            "profile",
+            "settings",
+        ],
+        "",
+        &[],
+    ))[0]
+        .clone();
+    assert_eq!(
+        shown["chains"]["local"]["endpoints"][0]["label"], "mine",
+        "{shown}"
+    );
+    let o = set(r#"{"chain_uid":"0x00"}"#);
+    assert!(err(&o).contains("VaultFormat"), "{}", err(&o));
+    let o = set(&format!(r#"{{"caps":{{"max_gas":{}}}}}"#, build + 1));
+    assert!(o.status.success(), "{}", err(&o));
+    assert_eq!(limits()["max_gas"], build);
+    // `--overlay` is withdrawn
+    let o = run(
+        &[
+            "--data-dir",
+            dd,
+            "--overlay",
+            f.to_str().unwrap(),
+            "sdk",
+            "limits",
+        ],
+        "",
+        &[],
+    );
+    assert!(err(&o).contains("UnknownFlag"), "{}", err(&o));
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// The migration reads `--data-dir` (spec §12): today's store (an SDK over a `FileStore` there) moves into "default", whose
+/// vault is refused until `set-passphrase` seals it with the seeds' count confirmed (`migrated-seeds`); then the seed is there.
+/// Control of the confirm: without `--migrated` it is `ConfirmationMissing`.
+#[test]
+fn migration_from_the_data_dir() {
+    let d = data_dir("migrate");
     let dd = d.to_str().unwrap().to_string();
     let rt = tokio::runtime::Runtime::new().unwrap();
     rt.block_on(async {
@@ -529,77 +1145,296 @@ fn cli_and_sdk_share_a_directory() {
         })
         .await
         .unwrap();
-        let sec = |s: &str| {
-            std::sync::Arc::new(
-                scaas_ua::wallet::SecretBytes::from_zeroizing(zeroize::Zeroizing::new(
-                    s.as_bytes().to_vec(),
-                ))
-                .unwrap(),
-            )
-        };
-        let a = sdk
-            .vault()
+        sdk.vault()
             .generate(scaas_sdk::vault::Generate {
-                label: "sdk".into(),
+                label: "old".into(),
                 vault_passphrase: sec(PASS),
             })
             .await
-            .unwrap()
-            .info
-            .id;
-        // the CLI writes while this SDK holds the directory
-        let dd2 = dd.clone();
-        let o = tokio::task::spawn_blocking(move || {
-            run(
-                &[
-                    "--json",
-                    "--data-dir",
-                    &dd2,
-                    "vault",
-                    "generate",
-                    "--label",
-                    "cli",
-                    "--vault-passphrase-fd",
-                    "0",
-                ],
-                &format!("{PASS}\nno\n"),
-                &[],
-            )
-        })
-        .await
-        .unwrap();
-        assert!(o.status.success(), "{}", err(&o));
-        let b = lines(&o)[0]["seed"]["id"].as_str().unwrap().to_string();
-        // then the SDK writes again
-        sdk.vault().rename(a.clone(), "sdk2".into()).await.unwrap();
-        let seeds = sdk.vault().seeds().await.unwrap();
-        let labels: BTreeSet<_> = seeds
-            .iter()
-            .map(|s| (s.id.clone(), s.label.clone()))
-            .collect();
-        assert_eq!(
-            labels,
-            BTreeSet::from([
-                (a.clone(), "sdk2".to_string()),
-                (b.clone(), "cli".to_string())
-            ])
-        );
-        // and the CLI reads both changes
-        let dd3 = dd.clone();
-        let o = tokio::task::spawn_blocking(move || {
-            run(&["--json", "--data-dir", &dd3, "vault", "seeds"], "", &[])
-        })
-        .await
-        .unwrap();
-        let l = lines(&o);
-        let got: BTreeSet<_> = l[0]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|s| s["label"].as_str().unwrap().to_string())
-            .collect();
-        assert_eq!(got, BTreeSet::from(["sdk2".to_string(), "cli".to_string()]));
+            .unwrap();
     });
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o700)).unwrap();
+    }
+    let o = run(
+        &["--json", "--data-dir", &dd, "profile", "migrated-seeds"],
+        "",
+        &[],
+    );
+    assert!(o.status.success(), "{}", err(&o));
+    assert_eq!(
+        lines(&o)[0],
+        serde_json::json!({"migrated": {"seeds": 1, "labels": ["old"]}})
+    );
+    let o = run(&["--json", "--data-dir", &dd, "vault", "seeds"], "", &[]);
+    assert!(err(&o).contains("ProfilePassphraseRequired"), "{}", err(&o));
+    let o = run(
+        &[
+            "--data-dir",
+            &dd,
+            "profile",
+            "set-passphrase",
+            "--new-profile-passphrase-fd",
+            "3",
+        ],
+        "",
+        &[],
+    );
+    assert!(err(&o).contains("ConfirmationMissing"), "{}", err(&o));
+    let o = run(
+        &[
+            "--data-dir",
+            &dd,
+            "profile",
+            "set-passphrase",
+            "--new-profile-passphrase-fd",
+            "3",
+            "--migrated",
+            "1",
+        ],
+        "",
+        &[],
+    );
+    assert!(o.status.success(), "{}", err(&o));
+    let o = run(
+        &[
+            "--json",
+            "--data-dir",
+            &dd,
+            "--profile-passphrase-fd",
+            "3",
+            "vault",
+            "seeds",
+        ],
+        "",
+        &[],
+    );
+    assert_eq!(lines(&o)[0][0]["label"], "old", "{}", err(&o));
+    assert!(!d.join("keystore").exists(), "moved, not copied");
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// The root's modes (spec §5): an existing root at 0755 holding `p/` is tightened to 0700; a wider directory holding neither
+/// `profiles.json` nor `p/` is `ProfileRootUnsafe`, its mode untouched; a symlink as the root is `ProfileRootUnsafe`. Control:
+/// the symlink's target given itself opens.
+#[cfg(unix)]
+#[test]
+fn root_modes_and_symlink() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = data_dir("modes");
+    let mode = |p: &std::path::Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+    let api = |r: &std::path::Path| {
+        run(
+            &["--data-dir", r.to_str().unwrap(), "sdk", "api-version"],
+            "",
+            &[],
+        )
+    };
+    let held = d.join("held");
+    std::fs::create_dir_all(held.join("p")).unwrap();
+    std::fs::set_permissions(&held, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let o = api(&held);
+    assert!(o.status.success(), "{}", err(&o));
+    assert_eq!(mode(&held), 0o700);
+    let foreign = d.join("foreign");
+    std::fs::create_dir_all(&foreign).unwrap();
+    std::fs::write(foreign.join("notes.txt"), "x").unwrap();
+    std::fs::set_permissions(&foreign, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let o = api(&foreign);
+    assert!(err(&o).contains("ProfileRootUnsafe"), "{}", err(&o));
+    assert_eq!(mode(&foreign), 0o755);
+    let link = d.join("link");
+    std::os::unix::fs::symlink(&held, &link).unwrap();
+    let o = api(&link);
+    assert!(err(&o).contains("ProfileRootUnsafe"), "{}", err(&o));
+    assert!(api(&held).status.success());
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// A keychain item store for [`anchor_turns_with_a_keychain_client`].
+#[derive(Default)]
+struct Keychain(std::sync::Mutex<std::collections::HashMap<String, Vec<u8>>>);
+
+impl scaas_sdk::user_profile::ProfileKeychain for Keychain {
+    fn get(&self, name: &str) -> Result<Option<Vec<u8>>, scaas_sdk::user_profile::Error> {
+        Ok(self.0.lock().unwrap().get(name).cloned())
+    }
+    fn put(&self, name: &str, bytes: &[u8]) -> Result<(), scaas_sdk::user_profile::Error> {
+        self.0.lock().unwrap().insert(name.into(), bytes.to_vec());
+        Ok(())
+    }
+    fn delete(&self, name: &str) -> Result<(), scaas_sdk::user_profile::Error> {
+        self.0.lock().unwrap().remove(name);
+        Ok(())
+    }
+}
+
+/// The anchor (spec §17 "anchor"): the CLI (the file anchor) and a keychain client taking turns on one profile, each writing,
+/// open with no event (`ProfileRollback` none) and see each other's writes. (macOS's keychain itself needs a runner: a test
+/// keychain here.)
+#[test]
+fn anchor_turns_with_a_keychain_client() {
+    use scaas_sdk::user_profile::{ProfileSettings, ProfileUnlock, ProfilesConfig, UserProfiles};
+    let d = data_dir("anchor");
+    let dd = d.to_str().unwrap().to_string();
+    protect(&dd);
+    let kc = std::sync::Arc::new(Keychain::default());
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let app = |max_gas: u64| {
+        let (dd, kc) = (dd.clone(), kc.clone());
+        rt.block_on(async move {
+            let mut c = ProfilesConfig::new(dd);
+            c.keychain = Some(kc);
+            let ups = UserProfiles::new(c).await.unwrap();
+            let up = ups
+                .open(
+                    id_of(&ups, "default").await,
+                    Some(ProfileUnlock::Passphrase(sec(PPASS))),
+                )
+                .await
+                .unwrap();
+            let seen = up.settings().await.unwrap().caps.max_gas;
+            let mut s = ProfileSettings::default();
+            s.caps.max_gas = Some(max_gas);
+            up.set_settings(s, Some(sec(PPASS))).await.unwrap();
+            up.lock().await;
+            assert!(!ups.events().contains(&scaas_sdk::Event::ProfileRollback));
+            seen
+        })
+    };
+    let cli = |text: &str| {
+        let f = d.with_extension("settings.json");
+        std::fs::write(&f, text).unwrap();
+        let o = run(
+            &[
+                "--json",
+                "--data-dir",
+                &dd,
+                "--profile-passphrase-fd",
+                "3",
+                "profile",
+                "set-settings",
+                "--file",
+                f.to_str().unwrap(),
+            ],
+            "",
+            &[],
+        );
+        assert!(
+            o.status.success() && !err(&o).contains("ProfileRollback"),
+            "{}",
+            err(&o)
+        );
+        let o = run(
+            &[
+                "--json",
+                "--data-dir",
+                &dd,
+                "--profile-passphrase-fd",
+                "3",
+                "profile",
+                "settings",
+            ],
+            "",
+            &[],
+        );
+        lines(&o)[0]["caps"]["max_gas"].as_u64()
+    };
+    assert_eq!(app(900), None);
+    assert_eq!(cli(r#"{"caps":{"max_gas":800}}"#), Some(800));
+    assert_eq!(app(700), Some(800));
+    assert_eq!(cli(r#"{"caps":{"max_gas":600}}"#), Some(600));
+    assert_eq!(app(500), Some(600));
+    let _ = std::fs::remove_file(d.with_extension("settings.json"));
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// Two visible profiles with the name asked for (an envelope renamed on disk) are `ProfileNameTaken`: none is picked
+/// silently. Control: with the planted copy gone, the name opens its profile.
+#[test]
+fn two_profiles_one_name_refused() {
+    let d = data_dir("twin");
+    let dd = d.to_str().unwrap();
+    for n in ["alice", "bob"] {
+        assert!(run(
+            &["--data-dir", dd, "profile", "create", "--name", n],
+            "",
+            &[]
+        )
+        .status
+        .success());
+    }
+    let bob = std::fs::read_dir(d.join("p"))
+        .unwrap()
+        .map(|e| e.unwrap().path().join("profile.envelope"))
+        .find(|f| std::fs::read_to_string(f).is_ok_and(|t| t.contains(r#""name":"bob""#)))
+        .unwrap();
+    let t = std::fs::read_to_string(&bob).unwrap();
+    std::fs::write(&bob, t.replace(r#""name":"bob""#, r#""name":"Alice""#)).unwrap();
+    std::fs::remove_file(d.join("profiles.json")).unwrap();
+    let o = run(
+        &["--data-dir", dd, "--profile", "alice", "sdk", "api-version"],
+        "",
+        &[],
+    );
+    assert!(err(&o).contains("ProfileNameTaken"), "{}", err(&o));
+    std::fs::remove_dir_all(bob.parent().unwrap()).unwrap();
+    let o = run(
+        &["--data-dir", dd, "--profile", "alice", "sdk", "api-version"],
+        "",
+        &[],
+    );
+    assert!(o.status.success(), "{}", err(&o));
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// `delete-locked` deletes a visible profile without opening it, its name typed again, only with the user's word that its data
+/// is lost (`--unreadable true`): without it `ConfirmationMissing`, the profile kept. Control: with it, gone.
+#[test]
+fn delete_locked_needs_the_word() {
+    let d = data_dir("dellocked");
+    let dd = d.to_str().unwrap();
+    assert!(run(
+        &["--data-dir", dd, "profile", "create", "--name", "gone"],
+        "",
+        &[]
+    )
+    .status
+    .success());
+    let del = |word: &str| {
+        run_fds(
+            &[
+                "--data-dir",
+                dd,
+                "--profile",
+                "gone",
+                "profile",
+                "delete-locked",
+                "--unreadable",
+                word,
+                "--confirm-name-fd",
+                "3",
+            ],
+            "",
+            &[],
+            &["gone"],
+        )
+    };
+    let listed = || {
+        out(&run(
+            &["--json", "--data-dir", dd, "profile", "list"],
+            "",
+            &[],
+        ))
+        .contains("gone")
+    };
+    assert!(err(&del("false")).contains("ConfirmationMissing"));
+    assert!(listed());
+    let o = del("true");
+    assert!(o.status.success(), "{}", err(&o));
+    assert!(!listed());
     std::fs::remove_dir_all(&d).unwrap();
 }
 
@@ -608,7 +1443,8 @@ const CHAIN_PROFILE: &str = r#"{"chain_profiles":[{"key":"local","family":"Evm",
 #[test]
 fn profiles_pinned() {
     let d = data_dir("pinned");
-    let dd = d.to_str().unwrap();
+    let root = d.join("root");
+    let dd = root.to_str().unwrap();
     std::fs::create_dir_all(&d).unwrap();
     let pf = d.join("chain_profiles.json");
     std::fs::write(&pf, CHAIN_PROFILE).unwrap();
@@ -638,34 +1474,7 @@ fn profiles_pinned() {
         let o = run(&["--data-dir", dd, "sdk", "api-version"], "", &[]);
         assert!(o.status.success() && !err(&o).contains("DEVELOPMENT"));
     }
-    // an overlay: a lower cap accepted, a raised one, a chain_uid, a contract or an endpoint list refused
-    let ov = d.join("overlay.json");
-    for (text, ok) in [
-        (r#"{"limits":{"max_gas":1000}}"#, true),
-        (r#"{"limits":{"max_gas":999999999999}}"#, false),
-        (r#"{"chain_uid":"0x00"}"#, false),
-        (r#"{"registry":"0x00"}"#, false),
-        (r#"{"rpc":[{"url":"http://127.0.0.1:1"}]}"#, false),
-    ] {
-        std::fs::write(&ov, text).unwrap();
-        let o = run(
-            &[
-                "--json",
-                "--data-dir",
-                dd,
-                "--overlay",
-                ov.to_str().unwrap(),
-                "sdk",
-                "limits",
-            ],
-            "",
-            &[],
-        );
-        assert_eq!(o.status.success(), ok, "{text}: {}", err(&o));
-        if ok {
-            assert_eq!(lines(&o)[0]["max_gas"], 1000);
-        }
-    }
+    // the withdrawn overlay's rules hold for the profile's settings (`set_settings_weakening_asks_the_passphrase`)
     std::fs::remove_dir_all(&d).unwrap();
 }
 
@@ -695,7 +1504,8 @@ fn review_and_quote_before_submit() {
         .unwrap()
         .as_secs();
     let dir = data_dir("review");
-    let dd = dir.to_str().unwrap().to_string();
+    let dd = dir.join("root").to_str().unwrap().to_string();
+    let private = v["key"]["private"].as_str().unwrap().to_string();
     let rt = tokio::runtime::Runtime::new().unwrap();
     rt.block_on(async {
         let chain = fake();
@@ -716,21 +1526,26 @@ fn review_and_quote_before_submit() {
         std::fs::write(&pf, chain_profile.to_string()).unwrap();
         // the seed and the vector key, written by the CLI itself
         let pfs = pf.to_str().unwrap().to_string();
-        let base = vec!["--json".to_string(), "--data-dir".into(), dd.clone(), "--chain-profiles".into(), pfs];
+        protect(&dd);
+        let base = vec!["--json".to_string(), "--data-dir".into(), dd.clone(), "--chain-profiles".into(), pfs,
+            "--profile-passphrase-fd".into(), "3".into()];
+        // one descriptor per secret: 3 the profile's, 4 and 5 a seed's vault passphrase, 6 the imported key
+        let fds = [PPASS.to_string(), PASS.into(), PASS.into(), private.clone()];
         let cli = move |extra: Vec<String>, stdin: String| {
             let mut a = base.clone();
             a.extend(extra);
+            let fds = fds.clone();
             tokio::task::spawn_blocking(move || {
                 let a: Vec<&str> = a.iter().map(String::as_str).collect();
-                run(&a, &stdin, &[])
+                let fds: Vec<&str> = fds.iter().map(String::as_str).collect();
+                run_fds(&a, &stdin, &[], &fds)
             })
         };
         let s = |x: &[&str]| x.iter().map(|w| w.to_string()).collect::<Vec<_>>();
-        let o = cli(s(&["vault", "import-words", "--label", "m", "--words-fd", "0", "--vault-passphrase-fd", "0"]), format!("{WORDS}\n{PASS}\n")).await.unwrap();
+        let o = cli(s(&["vault", "import-words", "--label", "m", "--words-fd", "0", "--vault-passphrase-fd", "4"]), format!("{WORDS}\n")).await.unwrap();
         assert!(o.status.success(), "{}", err(&o));
         let seed = lines(&o)[0]["id"].as_str().unwrap().to_string();
-        let private = v["key"]["private"].as_str().unwrap();
-        let o = cli(s(&["--unlock", &seed, "--passphrase-fd", "0", "vault", "import-key", "--seed", &seed, "--network", "evm", "--secret-fd", "0", "--vault-passphrase-fd", "0"]), format!("{PASS}\n{private}\n{PASS}\n")).await.unwrap();
+        let o = cli(s(&["--unlock", &seed, "--passphrase-fd", "4", "vault", "import-key", "--seed", &seed, "--network", "evm", "--secret-fd", "6", "--vault-passphrase-fd", "5"]), String::new()).await.unwrap();
         assert!(o.status.success(), "{}", err(&o));
         let index = lines(&o)[0]["index"].as_u64().unwrap();
         let signer = json!({"Imported": {"seed": seed, "network": "evm", "index": index}}).to_string();
@@ -1049,19 +1864,22 @@ fn as_flags(v: &Value) -> Vec<String> {
 }
 
 /// `scaas <args> session` without a controlling terminal (`setsid`): a confirm asked in a session reads the terminal only,
-/// so here it refuses by name; the passphrase on descriptor 3 from `pass_file`.
+/// so here it refuses by name; [`PPASS`] on descriptor 3, the passphrase on descriptor 4 from `pass_file`.
 #[cfg(feature = "dev-chain-profiles")]
 fn run_session(args: &[String], lines: &[Value], pass_file: &str) -> Output {
+    let ppass = format!("{pass_file}.profile");
+    std::fs::write(&ppass, format!("{PPASS}\n")).unwrap();
     let mut c = Command::new("setsid");
     c.arg("-w")
         .arg("sh")
         .arg("-c")
-        .arg("exec \"$0\" \"$@\" 3<\"$SCAAS_TEST_PASS_FILE\"")
+        .arg("exec \"$0\" \"$@\" 3<\"$SCAAS_TEST_PPASS_FILE\" 4<\"$SCAAS_TEST_PASS_FILE\"")
         .arg(BIN)
         .args(args)
         .arg("session")
         .env("SCAAS_TEST_PASS_FILE", pass_file)
-        .env_remove("XDG_CONFIG_HOME")
+        .env("SCAAS_TEST_PPASS_FILE", &ppass)
+        .env("XDG_CONFIG_HOME", format!("{pass_file}.config"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -1118,8 +1936,9 @@ fn every_signing_command_asks_first() {
         .collect();
     let ua = format!("0x{ua}");
     let dir = data_dir("confirm");
-    let dd = dir.to_str().unwrap().to_string();
+    let dd = dir.join("root").to_str().unwrap().to_string();
     std::fs::create_dir_all(&dir).unwrap();
+    protect(&dd);
     let rt = tokio::runtime::Runtime::new().unwrap();
     rt.block_on(async {
         let chain = fake();
@@ -1195,7 +2014,11 @@ fn every_signing_command_asks_first() {
         let pass_file = dir.join("pass");
         std::fs::write(&pass_file, format!("{PASS}\n")).unwrap();
         let base = vec!["--json".to_string(), "--data-dir".into(), dd.clone(), "--chain-profiles".into(),
-            pf.to_str().unwrap().to_string(), "--app".into(), app.to_str().unwrap().to_string()];
+            pf.to_str().unwrap().to_string(), "--app".into(), app.to_str().unwrap().to_string(),
+            "--profile-passphrase-fd".into(), "3".into()];
+        // one descriptor per secret: 3 the profile's, 4 and 5 a seed's vault passphrase, 6 the imported key
+        let private = v["key"]["private"].as_str().unwrap().to_string();
+        let fds = [PPASS.to_string(), PASS.into(), PASS.into(), private];
         let one = {
             let base = base.clone();
             move |mut extra: Vec<String>, stdin: String| {
@@ -1206,18 +2029,19 @@ fn every_signing_command_asks_first() {
                     extra.drain(..2);
                 }
                 a.extend(extra);
+                let fds = fds.clone();
                 tokio::task::spawn_blocking(move || {
                     let a: Vec<&str> = a.iter().map(String::as_str).collect();
-                    run(&a, &stdin, &[])
+                    let fds: Vec<&str> = fds.iter().map(String::as_str).collect();
+                    run_fds(&a, &stdin, &[], &fds)
                 })
             }
         };
         let s = |x: &[&str]| x.iter().map(|w| w.to_string()).collect::<Vec<_>>();
-        let o = one(s(&["vault", "import-words", "--label", "m", "--words-fd", "0", "--vault-passphrase-fd", "0"]), format!("{WORDS}\n{PASS}\n")).await.unwrap();
+        let o = one(s(&["vault", "import-words", "--label", "m", "--words-fd", "0", "--vault-passphrase-fd", "4"]), format!("{WORDS}\n")).await.unwrap();
         assert!(o.status.success(), "{}", err(&o));
         let seed = lines(&o)[0]["id"].as_str().unwrap().to_string();
-        let private = v["key"]["private"].as_str().unwrap();
-        let o = one(s(&["--unlock", &seed, "--passphrase-fd", "0", "vault", "import-key", "--seed", &seed, "--network", "evm", "--secret-fd", "0", "--vault-passphrase-fd", "0"]), format!("{PASS}\n{private}\n{PASS}\n")).await.unwrap();
+        let o = one(s(&["--unlock", &seed, "--passphrase-fd", "4", "vault", "import-key", "--seed", &seed, "--network", "evm", "--secret-fd", "6", "--vault-passphrase-fd", "5"]), String::new()).await.unwrap();
         assert!(o.status.success(), "{}", err(&o));
         let index = lines(&o)[0]["index"].as_u64().unwrap();
         let signer = json!({"Imported": {"seed": seed, "network": "evm", "index": index}});
@@ -1369,7 +2193,7 @@ fn every_signing_command_asks_first() {
                     if cmd.starts_with("app-core pqchat-prepare-") {
                         a[6] = pqchat_app.clone();
                     }
-                    a.extend(s(&["--unlock", &seed, "--passphrase-fd", "3"]));
+                    a.extend(s(&["--unlock", &seed, "--passphrase-fd", "4"]));
                     let mut l = pre.clone();
                     l.push(last);
                     let (a, pf) = (a, pass_file.to_str().unwrap().to_string());

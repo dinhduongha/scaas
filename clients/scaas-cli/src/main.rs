@@ -2,8 +2,10 @@
 //! `scaas`: the command line over `scaas-sdk` (CLI-SDK-17; spec §20; plan T22). One command per SDK call
 //! (`scaas <group> <call> --flag value…`, the call's own name with `-` for `_`), named flags read into the SDK's own types, JSON
 //! (`--json`) or a table out. Operations print the review and the quote and ask before anything is submitted; secrets come
-//! only from a file descriptor (`--<name>-fd N`) or the terminal without echo, never from argv or the environment. One data
-//! directory under the keystore's lock, shared with the TUI and the app. No logic of its own. UNAUDITED.
+//! only from a file descriptor (`--<name>-fd N`, one descriptor per secret) or the terminal without echo, never from argv or
+//! the environment. Every command runs inside one user profile of the root it shares with the TUI and the app (CLI-UPR-16:
+//! `--profile`, `--profile-name-fd` or `--profile-hidden`, else "default", never `last`; one instance per profile). No logic of
+//! its own. UNAUDITED.
 //!
 //! `scaas [options] <group> <call> [--flag value…]`; `scaas [options] session` reads one command per line from stdin, each a
 //! JSON array of words, so objects an SDK call returns (a prepared operation, a quote, an app key) are named (`--as`) and
@@ -21,11 +23,15 @@ mod config;
 mod flex;
 
 use scaas_sdk::op::{Prepared, ReviewField, SubmitPath, SubmitQuote};
+use scaas_sdk::user_profile::{
+    same_name, HiddenMatch, ProfileSdkConfig, ProfileUnlock, UserProfile, UserProfileInfo,
+    UserProfiles,
+};
 use scaas_sdk::{Sdk, SdkError};
 use scaas_ua::wallet::SecretBytes;
 use serde_json::{json, Value};
 use std::any::Any;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, Write};
 use std::sync::{Arc, Mutex, PoisonError};
 use zeroize::Zeroizing;
@@ -75,11 +81,17 @@ impl From<flex::Error> for Fail {
 pub struct Globals {
     pub data_dir: Option<String>,
     pub chain_profiles: Option<String>,
-    pub overlay: Option<String>,
     pub json: bool,
     pub yes: bool,
     pub unlock: Vec<String>,
-    pub passphrase_fd: Option<String>,
+    /// the secrets' descriptors given before the command (`--<name>-fd N`: `--passphrase-fd`, `--profile-passphrase-fd`, …)
+    pub fds: Vec<(String, String)>,
+    /// the visible profile by name (`--profile`)
+    pub profile: Option<String>,
+    /// `--profile-hidden`: a hidden profile by its name and passphrase
+    pub profile_hidden: bool,
+    /// `--profile-hidden-match <match>`: the hidden profile chosen among `profile hidden-matches`
+    pub hidden_match: Option<String>,
     pub app: Option<String>,
     pub path: Option<String>,
     pub name: Option<String>,
@@ -162,19 +174,30 @@ impl<'de, T: Clone + Send + Sync + 'static> serde::Deserialize<'de> for H<T> {
 
 /// The input the CLI reads lines from: stdin for one command, the terminal in a session (stdin carries the commands).
 pub struct Cx {
-    pub sdk: Arc<Sdk>,
+    /// the open profile's `Sdk`; none for a command of [`calls::NO_PROFILE`]
+    sdk: Option<Arc<Sdk>>,
     /// the SDK's events since the start: an operation's send result arrives here, never as `submit`'s error
-    events: Arc<scaas_sdk::Subscription>,
+    events: Option<Arc<scaas_sdk::Subscription>>,
+    pub profiles: Arc<UserProfiles>,
+    pub profile: Option<Arc<UserProfile>>,
+    /// the profile passphrase the open read, the one value of `profile-passphrase` for every call that takes it
+    pub profile_pass: Option<Arc<SecretBytes>>,
     pub g: Globals,
     app: Option<Arc<scaas_sdk::app_core::AppCore>>,
     session: bool,
     stdin: std::io::StdinLock<'static>,
     fds: Vec<(String, String)>,
-    /// descriptors opened by number, so two secrets on one descriptor are read in turn
-    open_fds: HashMap<String, std::io::BufReader<std::fs::File>>,
+    /// the descriptors read in this process: one descriptor per secret (CLI-UPR-16), so a second read is refused
+    read_fds: HashSet<String>,
 }
 
 impl Cx {
+    pub fn sdk(&self) -> Result<Arc<Sdk>, Fail> {
+        self.sdk
+            .clone()
+            .ok_or_else(|| Fail::cli("Internal", "no profile open"))
+    }
+
     /// The app core of `--app <file>` (an `AppDesc` as JSON).
     pub fn app(&mut self) -> Result<Arc<scaas_sdk::app_core::AppCore>, Fail> {
         if let Some(a) = &self.app {
@@ -187,43 +210,48 @@ impl Cx {
             .ok_or_else(|| Fail::cli("AppMissing", "--app <file>"))?;
         let desc: scaas_sdk::app_core::AppDesc =
             serde_json::from_str(&config::read_bounded(&file)?)?;
-        let a = scaas_sdk::app_core::AppCore::new(self.sdk.clone(), desc)?;
+        let a = scaas_sdk::app_core::AppCore::new(self.sdk()?, desc)?;
         self.app = Some(a.clone());
         Ok(a)
     }
 
-    /// Secret `name` (`--<name>-fd N`, else the terminal without echo); never argv, never the environment.
+    /// Secret `name` (`--<name>-fd N` after or before the command, else the terminal without echo); never argv, never the
+    /// environment. One descriptor per secret (CLI-UPR-16, owner 2026-11-28): a descriptor this process read once is never
+    /// read again (`SecretFdReused`, nothing read). The profile passphrase is read once, at the profile's open.
     pub fn secret(&mut self, name: &str) -> Result<Arc<SecretBytes>, Fail> {
+        if let Some(p) = self
+            .profile_pass
+            .as_ref()
+            .filter(|_| name == "profile-passphrase")
+        {
+            return Ok(p.clone());
+        }
         let fd = self
             .fds
             .iter()
+            .chain(&self.g.fds)
             .find(|(n, _)| n == name)
-            .map(|(_, fd)| fd.clone())
-            .or_else(|| {
-                (name == "passphrase")
-                    .then(|| self.g.passphrase_fd.clone())
-                    .flatten()
-            });
+            .map(|(_, fd)| fd.clone());
+        if let Some(fd) = &fd {
+            if fd.is_empty() || !fd.bytes().all(|b| b.is_ascii_digit()) {
+                return Err(Fail::cli(
+                    "Argument",
+                    format!("--{name}-fd takes a descriptor number"),
+                ));
+            }
+            if !self.read_fds.insert(fd.clone()) {
+                return Err(Fail::cli("SecretFdReused", format!("descriptor {fd}")));
+            }
+        }
         let mut line = Zeroizing::new(String::new());
         match fd {
             Some(fd) if fd == "0" && !self.session => {
                 read_line(&mut self.stdin, &mut line)?;
             }
             Some(fd) => {
-                if fd.is_empty() || !fd.bytes().all(|b| b.is_ascii_digit()) {
-                    return Err(Fail::cli(
-                        "Argument",
-                        format!("--{name}-fd takes a descriptor number"),
-                    ));
-                }
-                if !self.open_fds.contains_key(&fd) {
-                    let f = std::fs::File::open(format!("/dev/fd/{fd}"))
-                        .map_err(|_| Fail::cli("SecretUnreadable", format!("descriptor {fd}")))?;
-                    self.open_fds.insert(fd.clone(), std::io::BufReader::new(f));
-                }
-                if let Some(r) = self.open_fds.get_mut(&fd) {
-                    read_line(r, &mut line)?;
-                }
+                let f = std::fs::File::open(format!("/dev/fd/{fd}"))
+                    .map_err(|_| Fail::cli("SecretUnreadable", format!("descriptor {fd}")))?;
+                read_line(&mut std::io::BufReader::new(f), &mut line)?;
             }
             None => {
                 let p = rpassword::prompt_password(format!("{name}: ")).map_err(|_| {
@@ -293,8 +321,11 @@ impl Cx {
     /// resume` or the next start).
     pub async fn sent(&self, op: String) -> Out {
         let end = std::time::Instant::now() + std::time::Duration::from_millis(SEND_WAIT_MS);
-        while let Some(left) = end.checked_duration_since(std::time::Instant::now()) {
-            match self.events.next(left.as_millis() as u64).await {
+        while let (Some(left), Some(events)) = (
+            end.checked_duration_since(std::time::Instant::now()),
+            &self.events,
+        ) {
+            match events.next(left.as_millis() as u64).await {
                 Some(scaas_sdk::Event::OpState { op: o, state }) if o == op => {
                     return Out::Json(json!({"op": op, "state": state}))
                 }
@@ -446,17 +477,17 @@ async fn finish(cx: &mut Cx, call: &str, out: Out) -> Result<Value, Fail> {
     match (out, cx.session) {
         (Out::Json(v), _) => Ok(v),
         (Out::Prepared(p), false) => {
-            let quote = cx.sdk.op().quote(p.clone(), cx.path()?).await?;
+            let quote = cx.sdk()?.op().quote(p.clone(), cx.path()?).await?;
             cx.confirm_op(&p, &quote)?;
-            let op = cx.sdk.op().submit(p, quote).await?;
+            let op = cx.sdk()?.op().submit(p, quote).await?;
             Ok(out_json(cx.sent(op).await))
         }
         (Out::Writes(ws), false) => {
             let mut ops = vec![];
             for w in ws {
-                let quote = cx.sdk.account().quote_registry_write(w.clone()).await?;
+                let quote = cx.sdk()?.account().quote_registry_write(w.clone()).await?;
                 cx.confirm(json!({"review": review(&w.review()), "quote": quote, "write": w.id(), "chain": w.chain(), "entry": w.entry(), "ua": w.ua()}))?;
-                let op = cx.sdk.account().submit_registry_write(w, quote).await?;
+                let op = cx.sdk()?.account().submit_registry_write(w, quote).await?;
                 ops.push(out_json(cx.sent(op).await));
             }
             Ok(json!({"ops": ops}))
@@ -465,11 +496,11 @@ async fn finish(cx: &mut Cx, call: &str, out: Out) -> Result<Value, Fail> {
             cx.confirm(
                 json!({"review": review(&o.review()), "order": o.id(), "chain": o.chain()}),
             )?;
-            Ok(json!({"placed": cx.sdk.dex().place(o).await?}))
+            Ok(json!({"placed": cx.sdk()?.dex().place(o).await?}))
         }
         (Out::Native(q), false) => {
             cx.confirm(json!({"quote": q}))?;
-            Ok(json!({"tx": cx.sdk.wallet().submit_native_send(*q).await?}))
+            Ok(json!({"tx": cx.sdk()?.wallet().submit_native_send(*q).await?}))
         }
         (Out::Seed(s), session) => {
             let info = serde_json::to_value(&s.info).unwrap_or(Value::Null);
@@ -573,9 +604,15 @@ fn globals(args: &[String]) -> Result<(Globals, Vec<String>), Fail> {
         match opt {
             "data-dir" => g.data_dir = Some(val()?),
             "chain-profiles" => g.chain_profiles = Some(val()?),
-            "overlay" => g.overlay = Some(val()?),
             "unlock" => g.unlock.push(val()?),
-            "passphrase-fd" => g.passphrase_fd = Some(val()?),
+            "profile" => g.profile = Some(val()?),
+            "profile-hidden" => g.profile_hidden = true,
+            "profile-hidden-match" => g.hidden_match = Some(val()?),
+            o if o.ends_with("-fd") && o.len() > 3 => {
+                let v = val()?;
+                g.fds
+                    .push((o.strip_suffix("-fd").unwrap_or(o).to_string(), v));
+            }
             "app" => g.app = Some(val()?),
             "path" => g.path = Some(val()?),
             "as" => g.name = Some(val()?),
@@ -597,6 +634,93 @@ fn commands() -> Value {
     json!({"commands": list, "excluded": calls::EXCLUDED.iter().map(|(s, why)| json!({"sdk": s, "why": why})).collect::<Vec<_>>()})
 }
 
+/// The visible profile the options name (spec §13): `--profile <name>`, else the name on `--profile-name-fd`, else "default";
+/// never `last`. A name no visible profile has is `ProfileUnknown`, before any prompt; two visible profiles with it (a planted
+/// envelope) `ProfileNameTaken`, so none is picked silently.
+pub async fn visible(cx: &mut Cx) -> Result<UserProfileInfo, Fail> {
+    let name = match (
+        &cx.g.profile,
+        cx.g.fds.iter().any(|(n, _)| n == "profile-name"),
+    ) {
+        (Some(n), _) => n.clone(),
+        (None, true) => cx
+            .secret("profile-name")?
+            .with(|b| String::from_utf8_lossy(b).into_owned()),
+        (None, false) => "default".into(),
+    };
+    let mut found = cx
+        .profiles
+        .list()
+        .await?
+        .into_iter()
+        .filter(|i| same_name(&i.name, &name));
+    match (found.next(), found.next()) {
+        (Some(i), None) => Ok(i),
+        (None, _) => Err(SdkError::ProfileUnknown.into()),
+        (Some(_), Some(_)) => Err(SdkError::ProfileNameTaken.into()),
+    }
+}
+
+/// `--profile-hidden-match`'s JSON (`profile hidden-matches` prints them).
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Match {
+    index: u32,
+    created_ms: u64,
+}
+
+/// Opens the profile the options name, says which on stderr (`profile: <name>`, `profile: hidden`, and that an unprotected
+/// one has no passphrase), and its `Sdk` with the chain profiles (CLI-UPR-16, spec §13).
+async fn open_profile(cx: &mut Cx) -> Result<(), Fail> {
+    let up = if cx.g.profile_hidden {
+        eprintln!("profile: hidden");
+        let name = cx.secret("profile-name")?;
+        let pass = cx.secret("profile-passphrase")?;
+        cx.profile_pass = Some(pass.clone());
+        match cx.g.hidden_match.clone() {
+            Some(m) => {
+                let m: Match = serde_json::from_str(&m)?;
+                let choice = HiddenMatch {
+                    index: m.index,
+                    created_ms: m.created_ms,
+                };
+                cx.profiles.open_hidden_match(name, pass, choice).await?
+            }
+            None => cx.profiles.open_hidden(name, pass).await?,
+        }
+    } else {
+        let info = visible(cx).await?;
+        let note = if info.protected {
+            ""
+        } else {
+            " (unprotected: no passphrase protects it)"
+        };
+        eprintln!("profile: {}{note}", plain(&info.name));
+        let unlock = match info.protected {
+            true => {
+                let p = cx.secret("profile-passphrase")?;
+                cx.profile_pass = Some(p.clone());
+                Some(ProfileUnlock::Passphrase(p))
+            }
+            false => None,
+        };
+        cx.profiles.open(info.id, unlock).await?
+    };
+    let sdk = up
+        .sdk(ProfileSdkConfig {
+            chain_profiles: config::chain_profiles(&cx.g)?,
+            rp_id: None,
+            runtime: scaas_sdk::RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
+            clock: None,
+            gas_tables: vec![],
+        })
+        .await?;
+    cx.events = Some(sdk.subscribe());
+    cx.sdk = Some(sdk);
+    cx.profile = Some(up);
+    Ok(())
+}
+
 async fn main_inner(args: Vec<String>) -> Result<(), Fail> {
     let (g, rest) = globals(&args)?;
     config::banner(&g);
@@ -604,27 +728,51 @@ async fn main_inner(args: Vec<String>) -> Result<(), Fail> {
         return print_out(&g, &commands());
     }
     let session = rest.first().map(String::as_str) == Some("session");
-    let sdk = config::open(&g).await?;
-    let events = sdk.subscribe();
+    // the chain profiles checked before the root is touched
+    config::chain_profiles(&g)?;
+    let profiles = config::profiles(&g).await?;
     let mut cx = Cx {
-        sdk,
-        events,
+        sdk: None,
+        events: None,
+        profiles,
+        profile: None,
+        profile_pass: None,
         g,
         app: None,
         session,
         stdin: std::io::stdin().lock(),
         fds: vec![],
-        open_fds: HashMap::new(),
+        read_fds: HashSet::new(),
     };
+    let cmd = rest.get(..2).map(|w| w.join(" ")).unwrap_or_default();
+    let opened = session || !calls::NO_PROFILE.contains(&cmd.as_str());
+    if opened {
+        open_profile(&mut cx).await?;
+    }
+    // the start's and the open's events (a legacy store beside profiles, a rollback, a changed hint): no id, no name
+    for e in cx.profiles.events() {
+        eprintln!("profile event: {e:?}");
+    }
+    let r = run_all(&mut cx, &rest).await;
+    if let Some(p) = cx.profile.take() {
+        cx.sdk = None;
+        p.lock().await;
+    }
+    r
+}
+
+/// The command, or a session's commands, inside the open profile.
+async fn run_all(cx: &mut Cx, rest: &[String]) -> Result<(), Fail> {
+    let session = cx.session;
     for seed in cx.g.unlock.clone() {
         let p = cx.secret("passphrase")?;
-        cx.sdk
+        cx.sdk()?
             .vault()
             .unlock(seed, scaas_sdk::vault::Unlock::Passphrase(p))
             .await?;
     }
     if !session {
-        let v = run_one(&mut cx, &rest).await?;
+        let v = run_one(cx, rest).await?;
         return print_out(&cx.g, &v);
     }
     let mut line = String::new();
@@ -650,7 +798,7 @@ async fn main_inner(args: Vec<String>) -> Result<(), Fail> {
             _ => (None, words),
         };
         cx.g.name = name;
-        let v = run_one(&mut cx, &words).await?;
+        let v = run_one(cx, &words).await?;
         print_out(&cx.g, &v)?;
     }
 }

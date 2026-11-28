@@ -23,11 +23,21 @@ use std::process::{Command, Output, Stdio};
 
 const BIN: &str = env!("CARGO_BIN_EXE_scaas");
 const PASS: &str = "river-otter-7 ünï";
+/// The profile's passphrase (plan W6: every command runs inside the root's "default", protected first).
+const PPASS: &str = "a profile passphrase, typed 7";
 
+/// `scaas <args>` with the profile passphrase on descriptor 3 and the seed's vault passphrase on descriptor 4 (one descriptor
+/// per secret, CLI-UPR-16), from files beside the root.
 fn run(args: &[String], stdin: &str) -> Output {
-    let mut p = Command::new(BIN)
+    let dir = std::env::temp_dir().join(format!("scaas-cli-e2e-{}", std::process::id()));
+    let mut p = Command::new("sh")
+        .arg("-c")
+        .arg("exec \"$0\" \"$@\" 3<\"$SCAAS_TEST_PPASS_FILE\" 4<\"$SCAAS_TEST_PASS_FILE\"")
+        .arg(BIN)
         .args(args)
-        .env_remove("XDG_CONFIG_HOME")
+        .env("SCAAS_TEST_PPASS_FILE", dir.join("ppass"))
+        .env("SCAAS_TEST_PASS_FILE", dir.join("pass"))
+        .env("XDG_CONFIG_HOME", dir.join("config"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -76,19 +86,38 @@ async fn cli_pay_on_anvil() {
     let uid = cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]);
     // the SDK e2e's chain profile: Depth(0) (anvil mines a block per transaction), the measured mtxPay row (no native-key row in
     // the table yet)
+    // and the chain's transaction row (its per-byte calldata gas), which every quote reads since T26 B2-1 (the SDK e2e's
+    // `with_tx`)
     let gas = scaas_sdk::GasRows {
-        base: vec![scaas_sdk::GasBase {
-            entry: "mtxPay".into(),
-            kind: "token".into(),
-            fresh: true,
-            gas: 400_000,
-            per_byte: None,
-            save: None,
-            fee_extra: None,
-            ua_extra: None,
-            per_item: None,
-            regular: None,
-        }],
+        base: vec![
+            scaas_sdk::GasBase {
+                entry: "mtxPay".into(),
+                kind: "token".into(),
+                fresh: true,
+                gas: 400_000,
+                per_byte: None,
+                save: None,
+                fee_extra: None,
+                ua_extra: None,
+                per_item: None,
+                regular: None,
+            },
+            scaas_sdk::GasBase {
+                entry: "transaction".into(),
+                kind: "evm".into(),
+                fresh: false,
+                gas: 21_000,
+                per_byte: Some(scaas_sdk::GasPerByte {
+                    input: "calldata".into(),
+                    gas: 64,
+                }),
+                save: None,
+                fee_extra: None,
+                ua_extra: None,
+                per_item: None,
+                regular: None,
+            },
+        ],
         verify: vec![scaas_sdk::GasVerify {
             line: Default::default(),
             signer: 0,
@@ -107,10 +136,28 @@ async fn cli_pay_on_anvil() {
     std::fs::create_dir_all(&dir).unwrap();
     let pf = dir.join("chain_profiles.json");
     std::fs::write(&pf, chain_profile.to_string()).unwrap();
+    std::fs::write(dir.join("ppass"), format!("{PPASS}\n")).unwrap();
+    std::fs::write(dir.join("pass"), format!("{PASS}\n")).unwrap();
+    let root = dir.join("root");
+    let o = run(
+        &[
+            "--data-dir",
+            root.to_str().unwrap(),
+            "profile",
+            "set-passphrase",
+            "--new-profile-passphrase-fd",
+            "3",
+        ]
+        .map(String::from),
+        "",
+    );
+    assert!(o.status.success(), "{}", err(&o));
     let base: Vec<String> = [
         "--json",
         "--data-dir",
-        dir.to_str().unwrap(),
+        root.to_str().unwrap(),
+        "--profile-passphrase-fd",
+        "3",
         "--chain-profiles",
         pf.to_str().unwrap(),
     ]
@@ -130,9 +177,9 @@ async fn cli_pay_on_anvil() {
             "--words-fd",
             "0",
             "--vault-passphrase-fd",
-            "0",
+            "4",
         ],
-        format!("{REPO}\n{PASS}\n"),
+        format!("{REPO}\n"),
     )
     .await
     .unwrap();
@@ -283,8 +330,6 @@ async fn cli_pay_on_anvil() {
     ]
     .map(|l| format!("{l}\n"))
     .concat();
-    let pass = dir.join("pass");
-    std::fs::write(&pass, format!("{PASS}\n")).unwrap();
     let mut a = base.clone();
     a.extend(
         [
@@ -292,34 +337,14 @@ async fn cli_pay_on_anvil() {
             "--unlock",
             &seed,
             "--passphrase-fd",
-            "3",
+            "4",
             "session",
         ]
         .map(String::from),
     );
-    let p = pass.to_str().unwrap().to_string();
-    let o = tokio::task::spawn_blocking(move || {
-        let mut c = Command::new("sh")
-            .arg("-c")
-            .arg("exec \"$0\" \"$@\" 3<\"$SCAAS_TEST_PASS_FILE\"")
-            .arg(BIN)
-            .args(&a)
-            .env("SCAAS_TEST_PASS_FILE", p)
-            .env_remove("XDG_CONFIG_HOME")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap();
-        c.stdin
-            .take()
-            .unwrap()
-            .write_all(session.as_bytes())
-            .unwrap();
-        c.wait_with_output().unwrap()
-    })
-    .await
-    .unwrap();
+    let o = tokio::task::spawn_blocking(move || run(&a, &session))
+        .await
+        .unwrap();
     assert!(o.status.success(), "{}", err(&o));
     let l = lines(&o);
     assert_eq!(l[0]["handle"], "p", "{}", l[0]);

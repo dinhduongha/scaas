@@ -45,6 +45,8 @@ scaas-sdk = { path = "../scaas-sdk", default-features = false, features = [
   "soroban",
   "sui",
   "ton",
+  # the user profiles (CLI-UPR-16; plan W6): every command runs inside one profile of the root
+  "user-profile",
 ] }
 # plan T42: every family, as the SDK features above
 scaas-ua = { path = "../ua-rs", default-features = false, features = [
