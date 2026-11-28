@@ -160,8 +160,17 @@ fn platform_rows() {
         let o = ProfileKeys::new();
         o.open_platform(&unhex(&r["secret"]), pubj, &wrap).unwrap();
         assert_eq!(o.vectors_reveal().unwrap()[0], unhex(&r["dek"]));
-        // an app that left the lent buffer zero (or gave none) is refused, on both sides
-        for bad in [vec![0u8; 32], vec![]] {
+        // an app that left the lent buffer zero (or gave none) is refused, on both sides; so is a secret that is not
+        // 32 bytes (review A-3: `K_plat` has no KDF behind it, a 1-byte secret opens offline)
+        let s = unhex(&r["secret"]);
+        assert_eq!(s.len(), 32, "the vector's secret");
+        for bad in [
+            vec![0u8; 32],
+            vec![],
+            vec![1u8],
+            s[..31].to_vec(),
+            [&s[..], &[1]].concat(),
+        ] {
             assert_eq!(k.wrap_platform(&bad, pubj), Err(Error::Argument));
             assert_eq!(
                 ProfileKeys::new().open_platform(&bad, pubj, &wrap),

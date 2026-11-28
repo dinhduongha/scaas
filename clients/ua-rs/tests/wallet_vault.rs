@@ -5,9 +5,9 @@
 //! Every pin envelope runs scrypt (N = 2^15 … 2^17, 128 MiB at 2^17). UNAUDITED.
 use scaas_ua::keccak256;
 use scaas_ua::wallet::{
-    check_passphrase, AllowRollback, ContainerExpect, Error, ExpectedSender, ImportEntry,
-    KemKeyPair, Manifest, Network, PrfEnvelope, Recipient, RecipientId, SealedContainer, Unlock,
-    Vault, Wallet, PURPOSE_BACKUP,
+    check_passphrase, AllowRawDigest, AllowRollback, ContainerExpect, Error, ExpectedSender,
+    ImportEntry, KemKeyPair, Manifest, Network, PrfEnvelope, Recipient, RecipientId,
+    SealedContainer, Unlock, Vault, Wallet, PURPOSE_BACKUP,
 };
 use serde_json::Value;
 
@@ -1481,6 +1481,51 @@ fn forget_import_drops_one_held_import() {
     assert_eq!(code(w.imported_key(Network::Evm, 1)), "ok");
     w.lock();
     assert_eq!(code(w.forget_import(Network::Evm, 1)), "WalletLocked");
+}
+
+/// Review A-1 = G-1 (CLI-UPR-24, spec §7.4): a handle taken before `forget_import` is refused `KeyRevoked`, never signs under
+/// the wiped (all-zero) secret: an ed25519 import (whose zero seed is a valid key), its imported UA, and the EVM twin. The
+/// positive twins: each handle signs before the drop, and a later import of the same bytes gives a handle that signs.
+#[test]
+fn forget_import_revokes_a_handle_taken_before() {
+    let digest = [7u8; 32];
+    for (net, kind) in [(Network::Solana, 0x0102), (Network::Evm, 0x0108)] {
+        let w = wallet("twelve_words");
+        let k = w.import_native_key(net, &[5; 32]).unwrap();
+        let ua = w.imported_ua_key(net, 0, kind).unwrap();
+        assert_eq!(
+            code(k.sign_digest(&digest, AllowRawDigest)),
+            "ok",
+            "{net:?}: control"
+        );
+        assert_eq!(
+            code(ua.sign_ua(&scaas_ua::purpose_tag("metatx").unwrap(), &digest)),
+            "ok",
+            "{net:?}: control"
+        );
+        w.forget_import(net, 0).unwrap();
+        assert_eq!(
+            code(k.sign_digest(&digest, AllowRawDigest)),
+            "KeyRevoked",
+            "{net:?}"
+        );
+        assert_eq!(
+            code(ua.sign_ua(&scaas_ua::purpose_tag("metatx").unwrap(), &digest)),
+            "KeyRevoked",
+            "{net:?}: UA"
+        );
+        let again = w.import_native_key(net, &[5; 32]).unwrap();
+        assert_eq!(
+            code(again.sign_digest(&digest, AllowRawDigest)),
+            "ok",
+            "{net:?}: again"
+        );
+        assert_eq!(
+            code(k.sign_digest(&digest, AllowRawDigest)),
+            "KeyRevoked",
+            "{net:?}: old"
+        );
+    }
 }
 
 /// Review B-1's reverse order (plan W3, CLI-UPR-24): a plain vault opened before any manifest holds the key; a later manifest

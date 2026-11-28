@@ -249,8 +249,9 @@ impl ProfileKeys {
     }
 
     fn k_platform(&self, secret: &[u8]) -> Result<KeyHandle> {
-        // an app that left the lent buffer zero (or gave none) has no secret (spec §7.6)
-        if secret.iter().fold(0u8, |a, b| a | b) == 0 {
+        // an app that left the lent buffer zero (or gave none) has no secret (spec §7.6); `K_plat` has no KDF behind it, so
+        // the secret is the platform key's 32-byte output, never shorter (review A-3)
+        if secret.len() != 32 || secret.iter().fold(0u8, |a, b| a | b) == 0 {
             return Err(Error::Argument);
         }
         let k = hkdf_sha256(secret, &[], INFO_PLATFORM, 32)?;
@@ -316,7 +317,7 @@ impl ProfileKeys {
         }
     }
 
-    /// `platform.wrap`: the held `DEK_p` under `K_plat` of the platform secret (all zero or empty: `Argument`), AD
+    /// `platform.wrap`: the held `DEK_p` under `K_plat` of the platform secret (all zero or not 32 bytes: `Argument`), AD
     /// `lp("scaas.profile.platform") ‖ public`.
     pub fn wrap_platform(&self, secret: &[u8], public: &[u8]) -> Result<Vec<u8>> {
         self.with(|_| Ok(()))?;
