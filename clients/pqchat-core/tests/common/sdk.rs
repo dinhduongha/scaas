@@ -283,6 +283,8 @@ pub fn conf() -> PqChatConfig {
 
 pub async fn world() -> World {
     let chain = fake();
+    // block 0's hash is the tests' `chain_uid` (the `ChainConf` and the store entries name `[7; 32]`; review R-8)
+    chain.lock().unwrap().genesis = hex(&[7; 32]);
     let url = serve(chain.clone()).await;
     let genesis = chain.lock().unwrap().genesis.clone();
     let (sdk, seed) = sdk_on(vec![named(url)], genesis).await;

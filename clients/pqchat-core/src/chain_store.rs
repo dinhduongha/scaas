@@ -35,14 +35,15 @@ pub const IPQCHATSTORE_ID: &str = "0xf33ad180";
 
 impl PqChat {
     /// Whether `c` is the chain an entry names by `(chainId, chainUid)` (UA-7 §4.2 O3 (a), NET-ALL-25: C-Chain and Fuji share
-    /// `chain_uid`): its `chain_uid`, and its SDK profile's chain id (the one the profile's endpoints are checked against,
-    /// CLI-RPC-03) in decimal. A chain without a profile names no entry.
+    /// `chain_uid`): its SDK profile's pair (the one the profile's endpoints are checked against, CLI-RPC-03), the chain id in
+    /// decimal, equal to the entry's, and `c.chain_uid` equal to the profile's (a mis-set copy serves nothing). A chain without a
+    /// profile names no entry.
     pub(crate) fn serves(&self, c: &ChainConf, chain_id: &str, chain_uid: &str) -> bool {
-        c.chain_uid.eq_ignore_ascii_case(chain_uid)
-            && self
-                .app
-                .chain_id(&c.chain)
-                .is_ok_and(|i| i.to_string() == chain_id)
+        self.app.chain_pair(&c.chain).is_ok_and(|(i, u)| {
+            i.to_string() == chain_id
+                && u.eq_ignore_ascii_case(chain_uid)
+                && u.eq_ignore_ascii_case(&c.chain_uid)
+        })
     }
 
     /// The chain store `e` as this app serves it: its chain and contract. The entry resolves only to a served chain of its
@@ -172,7 +173,7 @@ impl PqChat {
         let hint = self.app.pqchat_hint(ep.k.clone())?;
         let key = format!(
             "read/{}/{}/{contract}/{}",
-            self.app.chain_id(&c.chain)?,
+            self.app.chain_pair(&c.chain)?.0,
             c.chain_uid.to_ascii_lowercase(),
             hex(&hint)
         );

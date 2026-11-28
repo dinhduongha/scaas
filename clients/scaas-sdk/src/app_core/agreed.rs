@@ -102,9 +102,13 @@ impl AppCore {
         Ok(format!("0x{}", alloy::hex::encode(hash)))
     }
 
-    /// The EIP-155 chain id of `chain`'s profile: the id the chain's node list checks every endpoint against (CLI-RPC-03), so
-    /// an app core names a chain by it without keeping a copy (pqchat-core's `chainstore` and `chain` entries).
-    pub fn chain_id(&self, chain: &str) -> Result<u64, SdkError> {
-        Ok(crate::op::evm(&self.sdk, chain)?.1)
+    /// The pair `(chain id, chain_uid)` of `chain`'s profile, the one its node list checks every endpoint against (CLI-RPC-03:
+    /// `eth_chainId` and block 0), read from the profile alone (no node list needed), so an app core names a chain by it
+    /// without keeping a copy (pqchat-core's `chainstore` and `chain` entries). `ChainUnknown` for no such profile;
+    /// `Argument` for a profile without an EVM chain id.
+    pub fn chain_pair(&self, chain: &str) -> Result<(u64, String), SdkError> {
+        let c = self.sdk.chain(chain)?;
+        let id = c.profile.chain_id.ok_or(SdkError::Argument)?;
+        Ok((id, c.profile.chain_uid.to_ascii_lowercase()))
     }
 }

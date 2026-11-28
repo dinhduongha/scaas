@@ -421,9 +421,10 @@ async fn code_hash_app_is_a_trusted_code_read() {
         hash(a.clone(), APP_CONTRACT, false).await.unwrap(),
         keccak_hex(&vec![0x60; 1 << 20])
     );
-    // the profile's chain id, the one its endpoints are checked against (CLI-RPC-03); no such profile: `ChainUnknown`
-    assert_eq!(a.chain_id("local").unwrap(), CHAIN_ID);
-    assert!(a.chain_id("nowhere").is_err());
+    // the profile's pair, the one its endpoints are checked against (CLI-RPC-03); no such profile: `ChainUnknown`
+    let uid = chain.lock().unwrap().genesis.clone();
+    assert_eq!(a.chain_pair("local").unwrap(), (CHAIN_ID, uid));
+    assert_eq!(code(a.chain_pair("nowhere")), "ChainUnknown");
 }
 
 /// T26 A-5: an app record is prepared (its review and digest, nothing signed) and signed apart; the review is the SDK's from

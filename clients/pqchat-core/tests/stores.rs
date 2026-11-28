@@ -893,7 +893,7 @@ async fn test_chain_store_warned() {
     let mut c = conf();
     c.chains.push(ChainConf {
         chain: TESTNET.into(),
-        chain_uid: hex(&[0x5e; 32]),
+        chain_uid: hex(&[7; 32]),
         chainstore_code_hash: None,
         chainstore_address: None,
         registry: REGISTRY.into(),
@@ -906,7 +906,8 @@ async fn test_chain_store_warned() {
         Arc::new(MemoryStore::new()),
         c,
     );
-    let test = json!({"kind": "chain", "chainId": "43113", "chainUid": hex(&[0x5e; 32]), "contract": HOME});
+    let test =
+        json!({"kind": "chain", "chainId": "43113", "chainUid": hex(&[7; 32]), "contract": HOME});
     let info: pqchat_core::session::Info =
         serde_json::from_value(json!({"stores": [chain(HOME), test], "name": "", "topic": ""}))
             .unwrap();
@@ -1380,7 +1381,8 @@ fn two_ids(w: &World) -> Arc<PqChat> {
 /// Reviews A-4, A-5, D-1, A-9 (a), (b): a `chain` or `chainstore` entry resolves by its `(chainId, chainUid)` pair, the chain id
 /// the SDK profile's (no second copy): two served chains of one `chain_uid`, the first of another id, still serve the 31337
 /// entry; a `chain` entry naming a chain id no served chain has is not written (its `chain_uid` alone no longer serves it); a
-/// served chain without a profile serves no entry; and only the entry of the test chain's id is warned as a test store.
+/// served chain without a profile, or whose `chain_uid` is not its profile's (R-8: neither an entry naming that copy nor one
+/// naming the profile's own pair), serves no entry; and only the entry of the test chain's id is warned as a test store.
 #[tokio::test(flavor = "multi_thread")]
 async fn store_entries_resolve_by_the_chain_pair() {
     let _one = ONE.lock().await;
@@ -1411,6 +1413,10 @@ async fn store_entries_resolve_by_the_chain_pair() {
     x.chain = "nowhere".into();
     x.chain_uid = hex(&[9; 32]);
     c.chains.push(x);
+    // review R-8: a `ChainConf` whose `chain_uid` is not its profile's (a mis-set copy) serves nothing either
+    let mut y = c.chains[0].clone();
+    y.chain_uid = hex(&[9; 32]);
+    c.chains.push(y);
     let pq = PqChat::with_net(
         w.app.clone(),
         w.net.clone(),
@@ -1425,6 +1431,21 @@ async fn store_entries_resolve_by_the_chain_pair() {
         .unwrap();
     assert!(sent(&rep.stores[0].1), "{rep:?}");
     assert_eq!(rep.stores[1].1, Delivery::Failed("InstanceUnlisted"));
+    // review R-8: the profile's only `ChainConf` with a mis-set `chain_uid`: the profile's own pair is not served through it
+    let mut c = conf();
+    c.chains[0].chain_uid = hex(&[9; 32]);
+    let pq = PqChat::with_net(
+        w.app.clone(),
+        w.net.clone(),
+        Arc::new(MemoryStore::new()),
+        c,
+    );
+    let (_, s) = alice_sends_on(&w, &pq, vec![chainstore(STORE)]).await;
+    let rep = pq
+        .send_content(&s, &me(&w.alice), &txt("x"), None, &opts(&w))
+        .await
+        .unwrap();
+    assert_eq!(rep.stores[0].1, Delivery::Failed("InstanceUnlisted"));
 }
 
 /// Reviews A-3, D-2, E-5: the kept read position names the chain: the store at one address on two chains of one `chain_uid`
