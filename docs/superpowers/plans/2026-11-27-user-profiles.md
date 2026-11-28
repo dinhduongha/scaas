@@ -668,6 +668,14 @@ the bindings: `UserProfiles::{new, list, open}` and `UserProfile::{sdk, lock}` b
 - [ ] Gates: `prof`, `sdk-up`, `sdk-clippy`, `mtx`, `binding`, `bind-gen`, `bind-python` (one smoke row: open, lock, open again),
       `cli`, `fmt`, `docs`. Depends on: W1 (same files).
 
+**Built (W2):** `fd3808b3d` (the key as `Zeroizing<[u8; 32]>`, `UserProfile::on_lock`, the tests), mutants w2 6/6 (summary rows
+`W2`). Controller calls: (1) a closer is a future (`impl Future<Output = ()> + Send + 'static`), run once: first in `lock` and
+in `delete`, awaited in order before the `Sdk` mutex, `Sdk::close` and the store close; at a drop without `lock` spawned on the
+caller's Tokio runtime (none without one); `ProfileLocked` after lock; a closer must not wait on that profile's `sdk()` or
+`lock()`. (2) scaas-matrix takes no dev-dependency on scaas-profile (CLI-MTX-01): its `two_profiles_two_stores_no_shared_file`
+takes two keys; the profile side is the SDK's `w2_matrix_key_stable_per_profile_and_apart`. (3) The bindings (`UserProfiles::{new,
+list, open}`, `UserProfile::{sdk, lock}`, the `binding` test, `bind-python`'s smoke row) moved to W7: one regeneration.
+
 **Report after W2** (to the controller, for TUI T15): `UserProfile::matrix_store() -> MatrixStore { dir, key }` replaces
 `scaas-tui`'s `matrix_store_key_temporary` (`StoreKey::from_bytes(&mut ms.key)`; the TUI's per-UA directories under `ms.dir`,
 one client at a time, all under the profile's one key: the TUI stream's call); `UserProfile::on_lock` registers the client's

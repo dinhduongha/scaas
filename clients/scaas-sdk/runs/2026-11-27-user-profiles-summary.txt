@@ -256,3 +256,13 @@ W1 | fmt (format.sh --check rust toml py yaml) | 5934d8267 | 0 | 26 parts ok
 W1 | docs (docs_check check; test_docs_check; paths) | 5934d8267 | 0 | 0 errors, 8 warnings (old budgets), 16 notes; ok; 0 machine paths
 W1 | mutants w1 (run one at a time) | 5934d8267 | 0 | 6 mutants, 6 killed, 0 survived, 0 not loaded, 0 other failure
 W1 | mutant rows whose text W1 moved (same intent: `.await`, rustfmt's layout, the C-6 check), re-run | 5934d8267 | 0 | r3 C-6; pqchat-core t2 1, t5 1, t6 2, t8 1, t9 3, confirm 1, treekem-t6 1 (its runner rewrites its record with the run's rows only: record kept as committed): all killed; e2e "14 the pending gate removed (join)" text updated, not re-run (Synapse e2e, W8)
+W2 | prof (scaas-profile: cargo test; --features test-hooks; clippy --all-targets both -D warnings) | fd3808b3d | 0 | 46 / 46, test-hooks 111 / 111; 0 warnings
+W2 | sdk-up (UPF --test user_profile; UPF --lib user_profile) | fd3808b3d | 0 | 31 / 31 (27 + 4 w2_*); 1 / 1
+W2 | sdk-clippy (UPF and default, --all-targets -D warnings) | fd3808b3d | 0 | 0 warnings
+W2 | mtx (scaas-matrix: cargo test --features testing; clippy --all-targets --features testing -D warnings; pqchat-transport clippy, as its CI job) | fd3808b3d | 0 | lib 14, deps 1, profile 9 / 9 (8 + two_profiles_two_stores_no_shared_file), e2e 1 ignored; 0 warnings
+W2 | cli (scaas-cli: cargo test; clippy --all-targets --features dev-profiles -D warnings) | fd3808b3d | 0 | main 11, cli 11 (one_command_per_sdk_call_both_ways among them, `UserProfile::on_lock` EXCLUDED), e2e 0; 0 clippy warnings
+W2 | features (check_test_features; SDK --test feature_tree) | fd3808b3d | 0 | 74 manifests, 0 findings; feature_tree 5 / 5
+W2 | fmt (format.sh --check rust toml py yaml) | fd3808b3d | 0 | 26 parts ok
+W2 | docs (docs_check check; test_docs_check; paths) | fd3808b3d | 0 | 0 errors, 8 warnings (old budgets), 16 notes; ok; 0 machine paths
+W2 | mutants w2 (run one at a time) | fd3808b3d | 0 | 6 mutants, 6 killed, 0 survived, 0 not loaded, 0 other failure
+W2 | binding, bind-gen, bind-python | - | - | not run: the binding of UserProfiles::{new, list, open} and UserProfile::{sdk, lock} moved to W7 (controller 2026-11-28); no exported type changed
