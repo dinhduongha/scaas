@@ -337,3 +337,18 @@ MERGE2 | fmt (format.sh --check, every part) | 00135379a | 0 | 38 parts ok
 MERGE2 | docs (check; test_docs_check; paths) | 00135379a | 0 | 0 errors, 8 warnings (old budgets), 16 notes; ok; 0
 MERGE2 | mutants check (user-profiles runners 21; pqchat-core runners 19) | 943f0ed82 | 0 | every row loads (chainstore "an unconfirmed store read" text moved: 7878d902b); no user-profiles row on a file the merge changed
 MERGE2 | mutants re-run: pqchat-core rows on files the merge changed (chainstore 9, t4 1, t5 7, t7 6, t8 1, sigs 5, confirm 7, t12 6) | 7878d902b, 943f0ed82 | 0 | 42 killed; confirm "a creation accepts ..." not loaded first (set_consent async since W1), fixed 943f0ed82, killed; e2e 2 rows (Synapse) left for W8
+W6 | sdk-up (user-profile,test-hooks: --test user_profile; --lib user_profile) + sdk-clippy (user-profile,test-hooks; default) | a785d8726 | 0 | 42; 3; clippy clean (E-7, red first: e7_settings_apply_to_chain_profiles on a no-op apply)
+W6 | cli (cargo test --locked; --features dev-chain-profiles; clippy --all-targets --features dev-chain-profiles; cli-e2e) | 9d3f3f06b | 0 | 9 + 24; 9 + 26 + 1 ignored (one_command_per_sdk_call_both_ways green); clean (default cell: its pre-existing dead test helpers, TODO 2e0b0); cli_pay_on_anvil 1, no anvil left
+W6 | features (check_test_features; feature_tree) | 9d3f3f06b | 0 | 74 manifests, 0 findings; 5
+W6 | split of the wip commit c7f5e4d1f (same tree) | 47d631e42 (docs), 03e474421 (runner) | 0 | tree equal to c7f5e4d1f's
+MERGE3 | merge origin/dev c301e18fb (chainstore-fixes; 10 textual conflicts) | 2249a32c6 | 0 | W1 async kept on dev's code (36 + 5 test calls awaited, 2 src sites); rename: 26 dev hits fixed; 6 chainstore + 1 t10b mutant anchors moved, all load
+MERGE3 | check --all-targets (pqchat-core default, user-profile; scaas-sdk default, user-profile,test-hooks; scaas-cli default, dev-chain-profiles) | 2249a32c6 | 0 | clean (CLI default cell: pre-existing dead test helpers)
+MERGE3 | pqchat-core cargo test --locked; --features test-hooks --test profile_store | 2249a32c6 | 0 | 176 passed, 0 failed, 9 ignored; 6
+MERGE3 | sdk --features app-core --test app_core (chain_pair) | 2249a32c6 | 0 | 16
+MERGE3 | cli --features dev-chain-profiles | 2249a32c6 | 0 | 9 + 26 + 1 ignored (one_command_per_sdk_call_both_ways green with app-core chain-pair: 379 commands)
+MERGE3 | mutants check (every runner in clients/pqchat-core/runs, clients/scaas-sdk/runs, runs/) | 2249a32c6 | 0 | no row newly fails to load; 24 rows that did not load before the merge still do not (other plans' runners, e.g. treekem t10b R2-D-3 / R2-C-5, pathless p7 x3)
+MERGE3 | locks; deny / audit | 2249a32c6 | - | no lock of this branch changed (scaas-pqz-verifier's is dev's verbatim): not run (owner rule for this merge)
+W6 | rename (chain_profile_rename_check.py; self-test) | 636606db5 | 0 | 180 W6 hits on 03e474421 (CLI user-profile forms), 0 after the exemptions; self-test 6 / 6
+W6 | fmt (format.sh --check, every part) | 636606db5 | 0 | 38 parts ok (sol with forge 1.8.5 on PATH)
+W6 | docs (check; test_docs_check; paths) | 636606db5 | 0 | 0 errors, 8 warnings (old budgets), 16 notes; ok; 0
+W6 | mutants w6 (each run alone) | 636606db5 | 0 | 16 mutants, 16 killed, 0 survived, 0 not loaded, 0 other failure

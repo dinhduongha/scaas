@@ -819,15 +819,23 @@ announcement), "anchor" (the CLI and a keychain client taking turns: a test keyc
 CLI-UPR-16 (the CLI), CLI-SDK-17 (one command per call), CLI-CMD-01 (`ProfileUnknown` in its code list); review E-7. The Windows row
 of G12 stays recorded (no runner).
 
-- [ ] Tests first (`tests/cli.rs`): `cli_never_follows_last`, `profile_unknown_without_a_prompt`, `one_descriptor_per_secret`
+- [x] Tests first (`tests/cli.rs`): `cli_never_follows_last`, `profile_unknown_without_a_prompt`, `one_descriptor_per_secret`
       (`change-passphrase` reads two descriptors; one descriptor named for two secrets refused), `list_create_import_rebuild_open_no_profile`
       (while another process holds "default"), `command_beside_an_open_of_another_profile`, `profile_line_on_stderr`,
       `hidden_by_descriptors`, `set_settings_weakening_asks_the_passphrase`, `migration_from_the_data_dir`, `write_last_never`,
       `unprotected_announced`, `anchor_turns_with_a_keychain_client`, `one_command_per_sdk_call_both_ways` (unchanged rule, new rows);
       SDK `e7_settings_apply_to_chain_profiles`.
-- [ ] Mutants (`w6`): the CLI following `last`; one descriptor read for two secrets; `write_last` true; `ProfileUnknown` answered
+- [x] Mutants (`w6`): the CLI following `last`; one descriptor read for two secrets; `write_last` true; `ProfileUnknown` answered
       by a passphrase prompt; the settings not applied at `sdk()`.
-- [ ] Gates: `cli`, `sdk-up`, `sdk-clippy`, `features`, `fmt`, `docs`. Depends on: W3, W4, W5.
+- [x] Gates: `cli`, `sdk-up`, `sdk-clippy`, `features`, `fmt`, `docs`. Depends on: W3, W4, W5.
+
+**Built (W6):** the settings applied at `UserProfile::sdk` (`clients/scaas-sdk/src/user_profile/apply.rs`, review E-7) and the
+CLI's profile commands (one command per `UserProfiles` / `UserProfile` call, the group `profile`; 379 commands with dev
+`c301e18fb` merged), summary rows `W6`. The planned `profile_line_on_stderr` is covered by `unprotected_announced` and the
+`profile_line` checks of the other tests; the SDK test is `e7_settings_applied_at_sdk` (with the unit tests
+`user_profile::apply::tests::e7_settings_apply_to_chain_profiles` and `e7_credential_refusals`); added beside the plan:
+`root_modes_and_symlink`, `two_profiles_one_name_refused`, `delete_locked_needs_the_word`. Mutants `w6`: 16, all killed (the
+plan's five and eleven more). The rename gate exempts the CLI's profile forms (`636606db5`).
 
 ### W7 — The bindings of the profile API
 
