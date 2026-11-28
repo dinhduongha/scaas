@@ -312,3 +312,28 @@ W5 | docs (check; test_docs_check; paths; facts; consumer) | 9898ca6db | 0 | 0 e
 W5 | fixups (ruff format of the gate; t15, t26 B2-14 texts after rustfmt; t26 B-7 via chain_where) | 41432f19f, 13a0b89f4 | 0 | format.sh --check py ok; gate 0 hits, self-test 6 / 6; every touched runner loads
 W5 | mutants w5 (the gate against its self-test) | 13a0b89f4 dirty (other runners' records only) | 0 | 5 mutants, 5 killed, 0 survived, 0 not loaded, 0 other failure
 W5 | mutants re-run: the 55 rows whose texts, commands or expects the rename moved (20 runners) | 9898ca6db to 13a0b89f4 | 0 | 54 killed; 1 not loaded: avax t12-owner "rpc: the pinned-reads refusal dropped" (its old text occurs 3 times in scaas-rpc src/evm.rs since b03e200d8, before W5); 13 rows "dirty" (the summary and the gate's format in the tree, not files their tests read)
+MERGE2 | merge origin/dev a07a15915 (3 textual conflicts: decisions.md (49), tests/arweave.rs core(), deploy_pqchatstore.py local()) | 00135379a | 0 | 13 calls of dev's tests awaited (W1 async), 16 rename hits fixed
+MERGE2 | rename (chain_profile_rename_check.py; its self-test) | 00135379a | 0 | 16 hits on the merged tree before the fix, 0 after; self-test 6 / 6
+MERGE2 | pqc-test (pqchat-core cargo test --locked) | 00135379a | 0 | 181 passed, 0 failed, 9 ignored (stores 20, topics 22, session 20, signed 17, message 17, ...)
+MERGE2 | pqc vectors + tree_scenarios (--features vectors) | 00135379a | 0 | vectors 8, tree_scenarios 32
+MERGE2 | pqc profile_store (--features test-hooks) | 00135379a | 0 | 6 / 6
+MERGE2 | pqc clippy (--all-targets: default; test-hooks; test-hooks,vectors; -D warnings) | 00135379a | 0 | 3 cells, 0 warnings
+MERGE2 | pqc wasm32 (cargo check --target wasm32-unknown-unknown) | 00135379a | 0 | builds
+MERGE2 | pqc-reads (check_reads.py); pqchat_tree_rows --check | 00135379a | 0 | reads 61 (50 trusted), writes 19, 0 refused; equal
+MERGE2 | pqc-chain (anvil: -- --ignored --test-threads 1 chain_) | 00135379a | 0 | 9 / 9 incl. chain_chainstore_over_matrix_and_pqchatstore; no anvil of this run left
+MERGE2 | pqc-bind (2026-11-17-pqchat-core-bind.sh) | 00135379a | 0 | 112 Dart classes, 92 symbols, 0 refused
+MERGE2 | pqvault (cargo test; --features vectors --test vectors; clippy default + vectors) | 00135379a | 0 | lib 24, core 8, devices 6, exits 3, e2e 6 ignored; vectors 5; clippy clean
+MERGE2 | sdk touched (--features F: --lib, arweave, app_core, app_core_vault_records, evm_chain_profiles) | 00135379a | 0 | 187, 13, 16, 6, 5
+MERGE2 | sdk vectors (--features V: app_core_vault_rows, arweave, pqchat_keys) | 00135379a | 0 | 5, 13, 18
+MERGE2 | sdk-up (user-profile,test-hooks: --test user_profile; --lib user_profile) | 00135379a | 0 | 41; 1
+MERGE2 | sdk-clippy (--all-targets: V; default; user-profile,test-hooks) | 00135379a | 0 | 3 cells, 0 warnings
+MERGE2 | cli (cargo test; --features dev-chain-profiles; clippy --features dev-chain-profiles) | 00135379a | 0 | 11 + 11 (one_command_per_sdk_call_both_ways green: app-core code-hash-app from dev); 11 + 13 (1 ignored e2e); clean
+MERGE2 | prof (scaas-profile: test + clippy, default and test-hooks) | 00135379a | 0 | 46; 112; clippy clean
+MERGE2 | ua-rs (--features app-core,user-profile,test-hooks,vectors --test profile; kh-nm) | 00135379a | 0 | 21 / 21; wallet 7686 signing (control), user-profile 0, ok
+MERGE2 | bind-gen (gen.sh --check, every part) | 00135379a | 0 | no drift, no test-only entry
+MERGE2 | deny + audit, offline (cargo deny --offline --locked check -D index-failure; cargo audit --no-fetch) | 00135379a | 0 | scaas-rpc, scaas-node, scaas-pqz-verifier, pqchat-core, scaas-sdk: deny ok, audit ok; ua-c, ua-dart-frb/rust, zether-prover by ua-rs/deny.toml (CI's form): deny ok, audit ok with its ignores
+MERGE2 | features (check_test_features) | 00135379a | 0 | 74 manifests, 0 findings, controls found
+MERGE2 | fmt (format.sh --check, every part) | 00135379a | 0 | 38 parts ok
+MERGE2 | docs (check; test_docs_check; paths) | 00135379a | 0 | 0 errors, 8 warnings (old budgets), 16 notes; ok; 0
+MERGE2 | mutants check (user-profiles runners 21; pqchat-core runners 19) | 943f0ed82 | 0 | every row loads (chainstore "an unconfirmed store read" text moved: 7878d902b); no user-profiles row on a file the merge changed
+MERGE2 | mutants re-run: pqchat-core rows on files the merge changed (chainstore 9, t4 1, t5 7, t7 6, t8 1, sigs 5, confirm 7, t12 6) | 7878d902b, 943f0ed82 | 0 | 42 killed; confirm "a creation accepts ..." not loaded first (set_consent async since W1), fixed 943f0ed82, killed; e2e 2 rows (Synapse) left for W8
