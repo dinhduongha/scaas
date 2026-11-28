@@ -31,9 +31,9 @@ use scaas_sdk::{Limits, OpState};
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
-#[cfg(feature = "matrix")]
+#[cfg(feature = "pqchat")]
 mod chat;
-#[cfg(feature = "matrix")]
+#[cfg(feature = "pqchat")]
 pub use chat::MatrixLogin;
 #[cfg(feature = "pqchat")]
 mod topics;
@@ -258,7 +258,7 @@ pub enum Cmd {
     },
     /// plan T14 part B1: the process's Matrix client opened for the UA row `account` (`ua`) of `seed`: its stored session,
     /// else (`login` given) a password login; then `pqchat-core` attached and told of its bound rooms (`Msg::MatrixOpened`)
-    #[cfg(feature = "matrix")]
+    #[cfg(feature = "pqchat")]
     MatrixOpen {
         seed: String,
         account: KeyRef,
@@ -266,43 +266,43 @@ pub enum Cmd {
         login: Option<Box<MatrixLogin>>,
     },
     /// the pending PqChat sessions' preview, then the Matrix rooms (`RoomFilter::Matrix`)
-    #[cfg(feature = "matrix")]
+    #[cfg(feature = "pqchat")]
     MatrixRooms,
     /// a page of a Matrix room's timeline (`before`: the page before that token)
-    #[cfg(feature = "matrix")]
+    #[cfg(feature = "pqchat")]
     MatrixMessages {
         room: String,
         before: Option<String>,
     },
     /// the read position at `event` (a private receipt unless the user turned public ones on)
-    #[cfg(feature = "matrix")]
+    #[cfg(feature = "pqchat")]
     MatrixMarkRead {
         room: String,
         event: String,
     },
     /// a text sent in a Matrix room (`Debug`: the name only)
-    #[cfg(feature = "matrix")]
+    #[cfg(feature = "pqchat")]
     MatrixSend {
         room: String,
         text: String,
     },
-    #[cfg(feature = "matrix")]
+    #[cfg(feature = "pqchat")]
     MatrixAccept {
         room: String,
     },
     /// the recovery key typed: the device's secret storage opened
-    #[cfg(feature = "matrix")]
+    #[cfg(feature = "pqchat")]
     MatrixRecover {
         key: Sec,
     },
     /// a verification step (`op` one of the SAS actions; `View` reads the step and the emoji only)
-    #[cfg(feature = "matrix")]
+    #[cfg(feature = "pqchat")]
     MatrixSas {
         flow: scaas_matrix::Flow,
         op: crate::vm::chat::ChatOp,
     },
     /// the Matrix client closed (`pqchat-core` detached first)
-    #[cfg(feature = "matrix")]
+    #[cfg(feature = "pqchat")]
     MatrixClose,
 }
 
@@ -366,25 +366,25 @@ impl Cmd {
             Cmd::TopicWrite { req, .. } => req.name(),
             #[cfg(feature = "pqchat")]
             Cmd::TopicConfirm { .. } => "pqchat confirm",
-            #[cfg(feature = "matrix")]
+            #[cfg(feature = "pqchat")]
             Cmd::MatrixOpen { login: None, .. } => "matrix open",
-            #[cfg(feature = "matrix")]
+            #[cfg(feature = "pqchat")]
             Cmd::MatrixOpen { .. } => "matrix login",
-            #[cfg(feature = "matrix")]
+            #[cfg(feature = "pqchat")]
             Cmd::MatrixRooms => "matrix rooms",
-            #[cfg(feature = "matrix")]
+            #[cfg(feature = "pqchat")]
             Cmd::MatrixMessages { .. } => "matrix messages",
-            #[cfg(feature = "matrix")]
+            #[cfg(feature = "pqchat")]
             Cmd::MatrixMarkRead { .. } => "matrix mark-read",
-            #[cfg(feature = "matrix")]
+            #[cfg(feature = "pqchat")]
             Cmd::MatrixSend { .. } => "matrix send",
-            #[cfg(feature = "matrix")]
+            #[cfg(feature = "pqchat")]
             Cmd::MatrixAccept { .. } => "matrix accept",
-            #[cfg(feature = "matrix")]
+            #[cfg(feature = "pqchat")]
             Cmd::MatrixRecover { .. } => "matrix recover",
-            #[cfg(feature = "matrix")]
+            #[cfg(feature = "pqchat")]
             Cmd::MatrixSas { .. } => "matrix verify",
-            #[cfg(feature = "matrix")]
+            #[cfg(feature = "pqchat")]
             Cmd::MatrixClose => "matrix close",
         }
     }
@@ -566,38 +566,38 @@ pub enum Msg {
         r: R<Shown>,
     },
     /// plan T14 part B1: the Matrix client opened for `seed`'s row (its user, the bound PqChat rooms), or why not
-    #[cfg(feature = "matrix")]
+    #[cfg(feature = "pqchat")]
     MatrixOpened {
         seed: String,
         r: R<crate::matrix::Opened>,
     },
     /// the pending PqChat sessions' preview and the Matrix rooms
-    #[cfg(feature = "matrix")]
+    #[cfg(feature = "pqchat")]
     MatrixRooms {
         r: R<(Vec<crate::vm::chat::Pending>, Vec<scaas_matrix::RoomRow>)>,
     },
     /// a page of a room's timeline (bodies: `Debug` names the variant only), and the token of the page before
-    #[cfg(feature = "matrix")]
+    #[cfg(feature = "pqchat")]
     MatrixPage {
         room: String,
         r: R<(Vec<scaas_matrix::TimelineItem>, Option<String>)>,
     },
     /// a send, an invite accepted, a read position, the recovery key: done or its code
-    #[cfg(feature = "matrix")]
+    #[cfg(feature = "pqchat")]
     MatrixDone {
         op: crate::vm::chat::ChatOp,
         r: R<()>,
     },
     /// a verification's step and its emoji (once both sides hold them)
-    #[cfg(feature = "matrix")]
+    #[cfg(feature = "pqchat")]
     MatrixSas {
         flow: scaas_matrix::Flow,
-        r: R<(scaas_matrix::Step, Option<Vec<(String, String)>>)>,
+        r: R<crate::vm::chat::SasRead>,
     },
     /// what the client's sync reported (a body inside: `Debug` names the variant only)
-    #[cfg(feature = "matrix")]
+    #[cfg(feature = "pqchat")]
     MatrixUpdate(Box<scaas_matrix::Update>),
-    #[cfg(feature = "matrix")]
+    #[cfg(feature = "pqchat")]
     MatrixClosed,
 }
 
@@ -648,17 +648,17 @@ impl Msg {
             Msg::TopicAgain { r, .. } => e(r),
             #[cfg(feature = "pqchat")]
             Msg::TopicRelayed { .. } => None,
-            #[cfg(feature = "matrix")]
+            #[cfg(feature = "pqchat")]
             Msg::MatrixOpened { r, .. } => e(r),
-            #[cfg(feature = "matrix")]
+            #[cfg(feature = "pqchat")]
             Msg::MatrixRooms { r } => e(r),
-            #[cfg(feature = "matrix")]
+            #[cfg(feature = "pqchat")]
             Msg::MatrixPage { r, .. } => e(r),
-            #[cfg(feature = "matrix")]
+            #[cfg(feature = "pqchat")]
             Msg::MatrixDone { r, .. } => e(r),
-            #[cfg(feature = "matrix")]
+            #[cfg(feature = "pqchat")]
             Msg::MatrixSas { r, .. } => e(r),
-            #[cfg(feature = "matrix")]
+            #[cfg(feature = "pqchat")]
             Msg::MatrixUpdate(_) | Msg::MatrixClosed => None,
             Msg::Locked | Msg::WordInList(..) | Msg::Seen { .. } => None,
         }
@@ -714,19 +714,19 @@ impl Msg {
             Msg::TopicRelayed { .. } => "TopicRelayed",
             #[cfg(feature = "pqchat")]
             Msg::TopicAgain { .. } => "TopicAgain",
-            #[cfg(feature = "matrix")]
+            #[cfg(feature = "pqchat")]
             Msg::MatrixOpened { .. } => "MatrixOpened",
-            #[cfg(feature = "matrix")]
+            #[cfg(feature = "pqchat")]
             Msg::MatrixRooms { .. } => "MatrixRooms",
-            #[cfg(feature = "matrix")]
+            #[cfg(feature = "pqchat")]
             Msg::MatrixPage { .. } => "MatrixPage",
-            #[cfg(feature = "matrix")]
+            #[cfg(feature = "pqchat")]
             Msg::MatrixDone { .. } => "MatrixDone",
-            #[cfg(feature = "matrix")]
+            #[cfg(feature = "pqchat")]
             Msg::MatrixSas { .. } => "MatrixSas",
-            #[cfg(feature = "matrix")]
+            #[cfg(feature = "pqchat")]
             Msg::MatrixUpdate(_) => "MatrixUpdate",
-            #[cfg(feature = "matrix")]
+            #[cfg(feature = "pqchat")]
             Msg::MatrixClosed => "MatrixClosed",
         }
     }
@@ -827,7 +827,7 @@ pub struct App {
     #[cfg(feature = "pqvault")]
     vaults_open: bool,
     /// plan T14 part B1: the seed whose UA row opened the Matrix client (its store key is that seed's): its lock closes it
-    #[cfg(feature = "matrix")]
+    #[cfg(feature = "pqchat")]
     pub matrix_seed: Option<String>,
 }
 
@@ -984,7 +984,7 @@ impl App {
                     View::Vault(_) => return self.vault_public(),
                     #[cfg(feature = "pqchat")]
                     View::Topics(_) => return None,
-                    #[cfg(feature = "matrix")]
+                    #[cfg(feature = "pqchat")]
                     View::Chat(_) => return None,
                 };
                 Some(Public::account(&self.accounts.row(&self.seeds, &id)?.info))
@@ -1451,7 +1451,7 @@ impl App {
         if matches!(self.accounts.view, View::Topics(_)) {
             return self.act_topics(a);
         }
-        #[cfg(feature = "matrix")]
+        #[cfg(feature = "pqchat")]
         if matches!(self.accounts.view, View::Chat(_)) {
             return self.act_chat(a);
         }
@@ -1695,7 +1695,7 @@ impl App {
                     };
                 }
                 // plan T14 part B1: the chat entry opens the row's view; the view's own operations their forms or actions
-                #[cfg(feature = "matrix")]
+                #[cfg(feature = "pqchat")]
                 if let Some(ops::Op::Chat(c)) = op {
                     self.dialog = None;
                     return match c {
@@ -2083,7 +2083,7 @@ impl App {
             return out;
         }
         // plan T14 part B1: a chat form (the login, the recovery key, a message)
-        #[cfg(feature = "matrix")]
+        #[cfg(feature = "pqchat")]
         if let Some(out) = self.chat_submit() {
             return out;
         }
@@ -2227,7 +2227,7 @@ impl App {
         #[allow(unused_mut)]
         let mut out = vec![Cmd::Overwrite, Cmd::VaultLockAll];
         // plan T14 part B1: the Matrix client closed with every seed
-        #[cfg(feature = "matrix")]
+        #[cfg(feature = "pqchat")]
         out.extend(self.chat_forget(None));
         out
     }
@@ -2253,7 +2253,7 @@ impl App {
             Ok(out) => return out,
             Err(m) => *m,
         };
-        #[cfg(feature = "matrix")]
+        #[cfg(feature = "pqchat")]
         let m = match self.chat_msg(m) {
             Ok(out) => return out,
             Err(m) => *m,
@@ -2769,7 +2769,7 @@ impl App {
         #[cfg(not(feature = "pqvault"))]
         let mut out = vec![];
         // plan T14 part B1: the Matrix client opened with this seed's store key closed
-        #[cfg(feature = "matrix")]
+        #[cfg(feature = "pqchat")]
         out.extend(self.chat_forget(Some(seed)));
         self.accounts.forget(seed);
         self.seeds.hidden.retain(|h| h.seed != seed);
@@ -2899,7 +2899,7 @@ impl App {
                 View::Vault(v) => v.top = d.lines.start,
                 #[cfg(feature = "pqchat")]
                 View::Topics(t) => t.set_top(d.lines.start),
-                #[cfg(feature = "matrix")]
+                #[cfg(feature = "pqchat")]
                 View::Chat(c) => c.top = d.lines.start,
             }
         }
@@ -3037,7 +3037,7 @@ impl App {
                 d.len = len;
                 lines
             }
-            #[cfg(feature = "matrix")]
+            #[cfg(feature = "pqchat")]
             (Screen::Accounts, _) if matches!(self.accounts.view, View::Chat(_)) => {
                 let View::Chat(c) = &self.accounts.view else {
                     return d;

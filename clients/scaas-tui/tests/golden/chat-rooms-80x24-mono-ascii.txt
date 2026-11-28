@@ -1,0 +1,25 @@
+scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
++ Accounts --------------------------------------------------------------------+
+|Chat: Matrix rooms (classical encryption) and PqChat sessions, apart (UNAUDITE|
+|  Matrix: signed in as @alice:hs.example                                      |
+|  PqChat rooms bound to sessions: 0 (never listed as Matrix rooms)            |
+|                                                                              |
+|PqChat sessions pending (accept or decline)                                   |
+|> session 0x5e55                                                              |
+|    from 0xf0a55b694ab3f58dd5ac8f8508dd1d7699c67fbefd731a22df21326126a8c3c7   |
+|Matrix invites                                                                |
+|  an invite                                                                   |
+|    invited                                                                   |
+|Matrix rooms                                                                  |
+|  general                                                                     |
+|    encrypted, 2 unread                                                       |
+|                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
++------------------------------------------------------------------------------+
+[keys]  Up up  Down down  Enter open  o operations  Esc back  ^P palette
+Tab/Right next screen  S-Tab/Left previous screen  ? help  L lock all  q quit
+-- styles

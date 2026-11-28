@@ -1,0 +1,25 @@
+scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
++ Accounts --------------------------------------------------------------------+
+|Chat: Matrix rooms (classical encryption) and PqChat sessions, apart (UNAUDITE|
+|  Matrix: signed in as @alice:hs.example                                      |
+|  PqChat rooms bound to sessions: 0 (never listed as Matrix rooms)            |
+|                                                                              |
+|Matrix room                                                                   |
+|  general                                                                     |
+|  Enter: older messages   o: write a message                                  |
+|2025-11-28T00:00:00Z encrypted                                                |
+|  from @bob:hs.example                                                        |
+|    hello                                                                     |
+|2025-11-28T00:00:00Z encrypted                                                |
+|  from @bob:hs.example                                                        |
+|    two                                                                       |
+|    lines                                                                     |
+|                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
++------------------------------------------------------------------------------+
+[keys]  Up up  Down down  Enter open  o operations  Esc back  ^P palette
+Tab/Right next screen  S-Tab/Left previous screen  ? help  L lock all  q quit
+-- styles

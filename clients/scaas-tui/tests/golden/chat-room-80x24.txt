@@ -1,0 +1,40 @@
+scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
+┌ Accounts ────────────────────────────────────────────────────────────────────┐
+│Chat: Matrix rooms (classical encryption) and PqChat sessions, apart (UNAUDITE│
+│  Matrix: signed in as @alice:hs.example                                      │
+│  PqChat rooms bound to sessions: 0 (never listed as Matrix rooms)            │
+│                                                                              │
+│Matrix room                                                                   │
+│  general                                                                     │
+│  Enter: older messages   o: write a message                                  │
+│2025-11-28T00:00:00Z encrypted                                                │
+│  from @bob:hs.example                                                        │
+│    hello                                                                     │
+│2025-11-28T00:00:00Z encrypted                                                │
+│  from @bob:hs.example                                                        │
+│    two                                                                       │
+│    lines                                                                     │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+[keys]  ↑ up  ↓ down  Enter open  o operations  Esc back  ^P palette
+Tab/→ next screen  S-Tab/← previous screen  ? help  L lock all  q quit
+-- styles
+ 0   0..10  Reset Reset BOLD
+ 0  17..27  Cyan Reset BOLD
+ 2   1..79  Reset Reset BOLD
+ 6   1..12  Reset Reset BOLD
+22   8..9   Cyan Reset NONE
+22  14..15  Cyan Reset NONE
+22  22..27  Cyan Reset NONE
+22  34..35  Cyan Reset NONE
+22  48..51  Cyan Reset NONE
+22  58..60  Cyan Reset NONE
+23   0..5   Cyan Reset NONE
+23  19..26  Cyan Reset NONE
+23  44..45  Cyan Reset NONE
+23  52..53  Cyan Reset NONE
+23  64..65  Cyan Reset NONE

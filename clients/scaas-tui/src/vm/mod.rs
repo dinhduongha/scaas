@@ -7,7 +7,7 @@ pub mod activity;
 pub mod admin;
 pub mod backup;
 pub mod balances;
-#[cfg(feature = "matrix")]
+#[cfg(feature = "pqchat")]
 pub mod chat;
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub mod confidential;

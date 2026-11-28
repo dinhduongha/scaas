@@ -63,7 +63,7 @@ pub fn draw(f: &mut Frame, area: Rect, vm: &Accounts, seeds: &Seeds, look: Look)
         View::Vault(_) => 0..0,
         #[cfg(feature = "pqchat")]
         View::Topics(_) => 0..0,
-        #[cfg(feature = "matrix")]
+        #[cfg(feature = "pqchat")]
         View::Chat(_) => 0..0,
     }
 }

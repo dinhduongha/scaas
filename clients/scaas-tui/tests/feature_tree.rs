@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The build holds the TUI to the SDK's surface (plan T1; CLI-TUI-17, spec §3): `cargo tree -e features` of the default build
 //! has none of the SDK features `native-networks`, `raw-native`, `opaque-calls`, `vectors`, no Trust Wallet Core, no app core
-//! and no `matrix-sdk`, and one PQZ set; `pqvault-core` appears only under `pqvault`, `pqchat-core` only under `pqchat` (plan
-//! T14 part C: with no Matrix crate of any name in that build: the crate reaches Matrix through a transport trait). The
-//! control: a scratch manifest that adds `raw-native` is refused by the same check.
+//! and no `matrix-sdk`, and one PQZ set; `pqvault-core` appears only under `pqvault`; `pqchat-core` and the one Matrix stack
+//! (`scaas-matrix` over one `matrix-sdk`, plan T14 part B1, CLI-TUI-01, owner G6) only under `pqchat`, never `scaas-app`'s.
+//! The control: a scratch manifest that adds `raw-native` is refused by the same check.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 use std::path::{Path, PathBuf};
@@ -117,23 +117,41 @@ fn feature_tree() {
     let vault = tree(&m, &["pqvault"]);
     assert!(has_crate(&vault, "pqvault-core"));
     assert_eq!(refused(&vault), Vec::<String>::new());
-    // pqchat-core only under `pqchat`: nothing else refused, no Matrix crate of any name
+    // pqchat-core and the one Matrix stack only under `pqchat`: nothing else refused, one matrix-sdk version, under
+    // scaas-matrix, no crate of scaas-app
     let chat = tree(&m, &["pqchat"]);
     assert!(has_crate(&chat, "pqchat-core"));
+    assert!(has_crate(&chat, "scaas-matrix"));
     let bad: Vec<String> = refused(&chat)
         .into_iter()
-        .filter(|l| !l.starts_with("pqchat-core"))
+        .filter(|l| !l.starts_with("pqchat-core") && !l.starts_with("matrix-sdk "))
         .collect();
     assert_eq!(bad, Vec::<String>::new());
+    let mut sdks: Vec<&str> = chat
+        .lines()
+        .filter(|l| l.split_whitespace().next() == Some("matrix-sdk"))
+        .filter_map(|l| l.split_whitespace().nth(1))
+        .collect();
+    sdks.sort();
+    sdks.dedup();
+    assert_eq!(sdks.len(), 1, "one matrix-sdk: {sdks:?}");
     assert!(
         !chat.lines().any(|l| l
             .split_whitespace()
             .next()
-            .is_some_and(|n| n.starts_with("matrix"))),
-        "no Matrix crate under pqchat"
+            .is_some_and(|n| n.starts_with("app-matrix") || n.starts_with("scaas-app"))),
+        "no scaas-app crate"
     );
+    let matrix = |t: &str| {
+        t.lines().any(|l| {
+            l.split_whitespace()
+                .next()
+                .is_some_and(|n| n.starts_with("matrix") || n == "scaas-matrix")
+        })
+    };
     for t in [&default, &min, &vault] {
         assert!(!has_crate(t, "pqchat-core"));
+        assert!(!matrix(t), "no Matrix crate outside pqchat");
     }
     // the control: a scratch manifest adding `raw-native` fails the same check
     let d = tempfile::tempdir().unwrap();

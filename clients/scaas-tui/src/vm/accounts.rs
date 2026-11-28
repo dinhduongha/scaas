@@ -130,7 +130,7 @@ pub enum View {
     #[cfg(feature = "pqchat")]
     Topics(Box<super::topics::Topics>),
     /// the chat of a UA row (plan T14 part B1): Matrix rooms and PqChat sessions apart
-    #[cfg(feature = "matrix")]
+    #[cfg(feature = "pqchat")]
     Chat(Box<super::chat::Chat>),
 }
 
@@ -320,7 +320,7 @@ impl Accounts {
             View::Vault(v) => v.seed == seed,
             #[cfg(feature = "pqchat")]
             View::Topics(t) => t.seed == seed,
-            #[cfg(feature = "matrix")]
+            #[cfg(feature = "pqchat")]
             View::Chat(c) => c.seed == seed,
             View::List => false,
         };
@@ -358,7 +358,7 @@ impl Accounts {
             View::Vault(v) => return v.actions(),
             #[cfg(feature = "pqchat")]
             View::Topics(t) => return t.actions(),
-            #[cfg(feature = "matrix")]
+            #[cfg(feature = "pqchat")]
             View::Chat(c) => return c.actions(),
             // plan T8: Enter reads a balance (a form), `o` its family's operations
             #[cfg(any(feature = "zether", feature = "pqz"))]

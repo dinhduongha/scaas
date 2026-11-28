@@ -15,7 +15,7 @@ pub mod config;
 pub mod idle;
 pub mod input;
 pub mod log;
-#[cfg(feature = "matrix")]
+#[cfg(feature = "pqchat")]
 pub mod matrix;
 pub mod profiles;
 pub mod runner;
@@ -722,7 +722,7 @@ async fn session(
     data: std::path::PathBuf,
 ) -> Result<ExitCode, Refused> {
     // plan T14 part B1: each UA's Matrix profile directory under the data directory (the store-key function's temporary home)
-    #[cfg(not(feature = "matrix"))]
+    #[cfg(not(feature = "pqchat"))]
     let _ = data;
     use tokio::signal::unix::{signal, SignalKind};
     use tokio::sync::mpsc::unbounded_channel;
@@ -745,7 +745,7 @@ async fn session(
         Ok(t) => runner.with_topics(std::sync::Arc::new(t)),
         Err(_) => runner,
     };
-    #[cfg(feature = "matrix")]
+    #[cfg(feature = "pqchat")]
     let runner = match matrix::Matrix::new(&sdk, data.join("tui-matrix")) {
         Ok(m) => runner.with_matrix(std::sync::Arc::new(m)),
         Err(_) => runner,

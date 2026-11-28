@@ -1,0 +1,42 @@
+scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
+┌ Accounts ────────────────────────────────────────────────────────────────────┐
+│                                                                              │
+│Device verification (SAS)                                                     │
+│  from @alice:hs.example                                                      │
+│  device OTHERDEV                                                             │
+│  compare the emoji below with the other device                               │
+│  1. 🐶   Dog                                                                  │
+│  2. 🔑   Key                                                                  │
+│  3. 🌂   Umbrella                                                             │
+│  o: they match / they do not match / cancel                                  │
+│                                                                              │
+│PqChat sessions pending (accept or decline)                                   │
+│  session 0x5e55                                                              │
+│    from 0xf0a55b694ab3f58dd5ac8f8508dd1d7699c67fbefd731a22df21326126a8c3c7   │
+│Matrix invites                                                                │
+│  an invite                                                                   │
+│    invited                                                                   │
+│Matrix rooms                                                                  │
+│> general                                                                     │
+│    encrypted, 2 unread                                                       │
+└──────────────────────────────────────────────────────────────────────────────┘
+[keys]  ↑ up  ↓ down  Enter open  o operations  Esc back  ^P palette
+Tab/→ next screen  S-Tab/← previous screen  ? help  L lock all  q quit
+-- styles
+ 0   0..10  Reset Reset BOLD
+ 0  17..27  Cyan Reset BOLD
+ 3   1..26  Reset Reset BOLD
+12   1..44  Reset Reset BOLD
+15   1..15  Reset Reset BOLD
+18   1..13  Reset Reset BOLD
+22   8..9   Cyan Reset NONE
+22  14..15  Cyan Reset NONE
+22  22..27  Cyan Reset NONE
+22  34..35  Cyan Reset NONE
+22  48..51  Cyan Reset NONE
+22  58..60  Cyan Reset NONE
+23   0..5   Cyan Reset NONE
+23  19..26  Cyan Reset NONE
+23  44..45  Cyan Reset NONE
+23  52..53  Cyan Reset NONE
+23  64..65  Cyan Reset NONE

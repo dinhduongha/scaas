@@ -144,7 +144,7 @@ pub struct Runner {
     #[cfg(feature = "pqchat")]
     topics: Option<Arc<crate::topics::Topics>>,
     /// plan T14 part B1: the process's one Matrix client (`None`: not set)
-    #[cfg(feature = "matrix")]
+    #[cfg(feature = "pqchat")]
     matrix: Option<Arc<crate::matrix::Matrix>>,
     /// the test hooks' count of operation commands run (prepare, submit)
     #[cfg(feature = "test-hooks")]
@@ -478,7 +478,7 @@ impl Runner {
             vaults,
             #[cfg(feature = "pqchat")]
             topics: None,
-            #[cfg(feature = "matrix")]
+            #[cfg(feature = "pqchat")]
             matrix: None,
             sdk,
             tx,
@@ -542,9 +542,9 @@ impl Runner {
         let vaults = self.vaults.clone();
         #[cfg(feature = "pqchat")]
         let topics = self.topics.clone();
-        #[cfg(feature = "matrix")]
+        #[cfg(feature = "pqchat")]
         let matrix = self.matrix.clone();
-        #[cfg(feature = "matrix")]
+        #[cfg(feature = "pqchat")]
         let mtx = self.tx.clone();
         // a read's endpoint failures name endpoints of this chain's RPC list
         let chain = match &c {
@@ -1096,7 +1096,7 @@ impl Runner {
                     seed,
                 },
                 // plan T14 part B1: the Matrix client's calls (each the crate's; an error crosses as its code)
-                #[cfg(feature = "matrix")]
+                #[cfg(feature = "pqchat")]
                 Cmd::MatrixOpen {
                     seed,
                     account,
@@ -1117,7 +1117,7 @@ impl Runner {
                     };
                     Msg::MatrixOpened { seed, r }
                 }
-                #[cfg(feature = "matrix")]
+                #[cfg(feature = "pqchat")]
                 Cmd::MatrixRooms => Msg::MatrixRooms {
                     r: match &matrix {
                         Some(m) => match (m.pending_preview().await, m.rooms().await) {
@@ -1127,7 +1127,7 @@ impl Runner {
                         None => Err("MatrixUnavailable"),
                     },
                 },
-                #[cfg(feature = "matrix")]
+                #[cfg(feature = "pqchat")]
                 Cmd::MatrixMessages { room, before } => Msg::MatrixPage {
                     r: match crate::matrix::client(&matrix) {
                         Ok(c) => c
@@ -1139,7 +1139,7 @@ impl Runner {
                     },
                     room,
                 },
-                #[cfg(feature = "matrix")]
+                #[cfg(feature = "pqchat")]
                 Cmd::MatrixMarkRead { room, event } => Msg::MatrixDone {
                     op: crate::vm::chat::ChatOp::View,
                     r: match crate::matrix::client(&matrix) {
@@ -1147,7 +1147,7 @@ impl Runner {
                         Err(e) => Err(e),
                     },
                 },
-                #[cfg(feature = "matrix")]
+                #[cfg(feature = "pqchat")]
                 Cmd::MatrixSend { room, text } => Msg::MatrixDone {
                     op: crate::vm::chat::ChatOp::Compose,
                     r: match crate::matrix::client(&matrix) {
@@ -1159,7 +1159,7 @@ impl Runner {
                         Err(e) => Err(e),
                     },
                 },
-                #[cfg(feature = "matrix")]
+                #[cfg(feature = "pqchat")]
                 Cmd::MatrixAccept { room } => Msg::MatrixDone {
                     op: crate::vm::chat::ChatOp::AcceptInvite,
                     r: match crate::matrix::client(&matrix) {
@@ -1167,7 +1167,7 @@ impl Runner {
                         Err(e) => Err(e),
                     },
                 },
-                #[cfg(feature = "matrix")]
+                #[cfg(feature = "pqchat")]
                 Cmd::MatrixRecover { key } => Msg::MatrixDone {
                     op: crate::vm::chat::ChatOp::Recover,
                     r: match crate::matrix::client(&matrix) {
@@ -1180,7 +1180,7 @@ impl Runner {
                         Err(e) => Err(e),
                     },
                 },
-                #[cfg(feature = "matrix")]
+                #[cfg(feature = "pqchat")]
                 Cmd::MatrixSas { flow, op } => Msg::MatrixSas {
                     r: match crate::matrix::client(&matrix) {
                         Ok(c) => crate::matrix::sas(&c, &flow, op).await,
@@ -1188,7 +1188,7 @@ impl Runner {
                     },
                     flow,
                 },
-                #[cfg(feature = "matrix")]
+                #[cfg(feature = "pqchat")]
                 Cmd::MatrixClose => {
                     if let Some(m) = &matrix {
                         let pq = topics.as_ref().map(|t| t.pq.clone());
@@ -1287,7 +1287,7 @@ impl Runner {
 
     /// Every seed locked (before any exit, at `SIGTSTP`); the Matrix client closed (`pqchat-core` detached first).
     pub async fn lock_all(&self) {
-        #[cfg(feature = "matrix")]
+        #[cfg(feature = "pqchat")]
         if let Some(m) = &self.matrix {
             let pq = self.topics.as_ref().map(|t| t.pq.clone());
             m.close(pq.as_deref()).await;
@@ -1320,7 +1320,7 @@ impl Runner {
     }
 
     /// This Runner with the Matrix client holder (lib.rs, over the data directory; a test's, over a temporary one).
-    #[cfg(feature = "matrix")]
+    #[cfg(feature = "pqchat")]
     pub fn with_matrix(mut self, m: Arc<crate::matrix::Matrix>) -> Runner {
         self.matrix = Some(m);
         self

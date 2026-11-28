@@ -152,6 +152,9 @@ pub struct Room {
     pub note: Option<&'static str>,
 }
 
+/// A verification's step and its emoji (`(symbol, name)`, once both sides hold them), as the crate reports them.
+pub type SasRead = (Step, Option<Vec<(String, String)>>);
+
 /// A device verification (SAS) in progress: the flow, the other device, its step, the emoji once both sides hold them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Sas {

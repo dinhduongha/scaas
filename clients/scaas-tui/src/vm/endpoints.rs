@@ -79,13 +79,15 @@ pub fn tolerance(policy: Policy, n: usize) -> String {
             let need = n / 2 + 1;
             let mut s =
                 format!("strict_majority, n = {n}: a read stands on {need} equal answers; ");
-            s += &match n.div_ceil(2).saturating_sub(1) {
+            // `push_str`, not `+=`: another `AddAssign` impl for `String` in the graph (matrix-sdk's) defeats the coercion
+            s.push_str(&match n.div_ceil(2).saturating_sub(1) {
                 0 if n == 2 => {
-                    "detects one liar, tolerates no failure (tolerating one needs n >= 3)".into()
+                    "detects one liar, tolerates no failure (tolerating one needs n >= 3)"
+                        .to_string()
                 }
                 0 => "tolerates no failure".to_string(),
                 t => format!("tolerates {t} endpoint(s) failing or lying"),
-            };
+            });
             if n >= 4 && n.is_multiple_of(2) {
                 s += "; an even n adds nothing over n - 1";
             }

@@ -1,0 +1,847 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The chat view over the Matrix client (plan T14 part B1; spec §5.10; CLI-TUI-31, CLI-TUI-05, CLI-TUI-16; owner rulings
+//! 2026-11-27 G1-G7): the App with fixed data (the crate's rows, pages and verification steps as `Msg`s, no server), and the
+//! Runner over a real `scaas-matrix` client opened offline from a sealed session (`testing::seed_session` through the test
+//! hook, feature `test-hooks`). What needs a homeserver (a login, a room's real timeline, a SAS with another device) is plan
+//! B3's Synapse e2e. Only in a build with `pqchat`.
+#![cfg(feature = "pqchat")]
+#![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
+
+#[path = "support/golden.rs"]
+mod golden;
+
+use crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
+use ratatui::backend::TestBackend;
+use ratatui::buffer::Buffer;
+use ratatui::Terminal;
+use scaas_matrix::{Flow, ItemKind, RoomKind, RoomRow, Step, TimelineItem, Trust, Update};
+use scaas_sdk::account::AccountInfo;
+use scaas_sdk::vault::SeedInfo;
+use scaas_tui::app::{App, Cmd, Msg};
+use scaas_tui::config::Keymap;
+use scaas_tui::input::Mode;
+use scaas_tui::ui::Look;
+use scaas_tui::vm::accounts::{Chain, View};
+use scaas_tui::vm::chat::{offers, ChatOp, Client, Pending, Row};
+use scaas_tui::vm::ops::Op;
+use scaas_tui::vm::seeds::Dialog;
+use std::time::{Duration, Instant};
+
+const LOOK: Look = Look {
+    colour: false,
+    ascii: false,
+};
+const COLOUR: Look = Look {
+    colour: true,
+    ascii: false,
+};
+const MONO_ASCII: Look = Look {
+    colour: false,
+    ascii: true,
+};
+const SEED: &str = "seed-1";
+const UA: &str = "0xf0a55b694ab3f58dd5ac8f8508dd1d7699c67fbefd731a22df21326126a8c3c7";
+const PASS_1: &str = "Q";
+const PASS_40: &str = "pw-canary-Zq81-pw-canary-Zq81-pw-canary-";
+const RECOVERY: &str = "EsTa 1234 rc-canary-Kp4 abcd efgh ijkl mnop";
+/// ESC sequences, U+202E, an OSC 52 sequence and a link, in Markdown and HTML
+const BAD: &str =
+    "# head **bold** <b>x</b> a\u{202e}b \u{1b}[2J\u{1b}]52;c;Zm9v\u{7} [x](https://x.example)";
+
+fn press(c: KeyCode) -> Event {
+    Event::Key(KeyEvent::new(c, KeyModifiers::NONE))
+}
+
+fn text(b: &Buffer) -> String {
+    let mut s = String::new();
+    for y in 0..b.area.height {
+        for x in 0..b.area.width {
+            s.push_str(b[(x, y)].symbol());
+        }
+        s.push('\n');
+    }
+    s
+}
+
+fn seed() -> SeedInfo {
+    SeedInfo {
+        id: SEED.into(),
+        label: "full".into(),
+        words: 24,
+        origin: "imported".into(),
+        class: "pq".into(),
+        warnings: vec![],
+        backup: "confirmed".into(),
+        unlocked: true,
+        verified: true,
+    }
+}
+
+fn account() -> AccountInfo {
+    AccountInfo {
+        id: "main".into(),
+        seed: SEED.into(),
+        name: "main".into(),
+        shape: "ua".into(),
+        kind: Some(0x0131),
+        account: Some(0),
+        index: Some(0),
+        network: None,
+        id_text: UA.into(),
+        verified: true,
+        delegated: false,
+    }
+}
+
+fn room(id: &str, name: &str, invited: bool) -> RoomRow {
+    RoomRow {
+        room_id: id.into(),
+        name: name.into(),
+        invited,
+        encrypted: true,
+        direct: false,
+        unread: 2,
+        last_ts: Some(1_764_288_000_000),
+        room_kind: RoomKind::Matrix,
+    }
+}
+
+fn item(id: &str, body: &str) -> TimelineItem {
+    TimelineItem {
+        event_id: id.into(),
+        sender: "@bob:hs.example".into(),
+        sender_device: Some("BOBDEV".into()),
+        ts: 1_764_288_000_000,
+        kind: ItemKind::Text(body.into()),
+        encrypted: true,
+        verification: Trust::Verified,
+    }
+}
+
+/// The App on the accounts screen of one unlocked seed with a UA row.
+struct A {
+    app: App,
+    ms: u64,
+    t0: Instant,
+    sent: Vec<Cmd>,
+}
+
+impl A {
+    fn new() -> A {
+        let mut app = App::new(vec![], LOOK, Keymap::Basic);
+        app.alt_confirmed = true;
+        app.accounts.chains = vec![Chain {
+            key: "local".into(),
+            index: false,
+        }];
+        app.accounts.chain = Some("local".into());
+        app.msg(Msg::Seeds(Ok(vec![seed()])));
+        let mut a = A {
+            app,
+            ms: 0,
+            t0: Instant::now(),
+            sent: vec![],
+        };
+        a.key(KeyCode::Tab);
+        a.app.msg(Msg::Accounts {
+            seed: SEED.into(),
+            chain: None,
+            r: Ok(vec![account()]),
+        });
+        a
+    }
+
+    fn now(&self) -> Instant {
+        self.t0 + Duration::from_millis(self.ms)
+    }
+
+    fn input(&mut self, batch: &[Event]) -> Vec<Cmd> {
+        self.ms += 10;
+        let c = self.app.input(batch, self.now());
+        self.sent.extend(c.iter().cloned());
+        c
+    }
+
+    fn key(&mut self, c: KeyCode) -> Vec<Cmd> {
+        self.input(&[press(c)])
+    }
+
+    fn typed(&mut self, s: &str) {
+        for ch in s.chars() {
+            self.key(KeyCode::Char(ch));
+        }
+    }
+
+    fn msg(&mut self, m: Msg) -> Vec<Cmd> {
+        let c = self.app.msg(m);
+        self.sent.extend(c.iter().cloned());
+        c
+    }
+
+    fn frame(&mut self, w: u16, h: u16) -> String {
+        let mut t = Terminal::new(TestBackend::new(w, h)).unwrap();
+        let mut d = None;
+        t.draw(|f| d = Some(self.app.render(f))).unwrap();
+        self.app.frame_done(d.unwrap(), self.now());
+        text(t.backend().buffer())
+    }
+
+    fn golden_frame(&mut self, look: Look, w: u16, h: u16) -> String {
+        self.app.look = look;
+        let mut t = Terminal::new(TestBackend::new(w, h)).unwrap();
+        let mut d = None;
+        t.draw(|f| d = Some(self.app.render(f))).unwrap();
+        self.app.frame_done(d.unwrap(), self.now());
+        self.app.look = LOOK;
+        golden::frame(t.backend().buffer())
+    }
+
+    /// The chat view of the UA row, its stored session asked for.
+    fn open(&mut self) -> Vec<Cmd> {
+        self.app.dialog = Some(Dialog::Ops {
+            seed: SEED.into(),
+            account: "main".into(),
+            chain: "local".into(),
+            ops: vec![Op::Chat(ChatOp::View)],
+            sel: 0,
+        });
+        self.key(KeyCode::Enter)
+    }
+
+    /// Opened and signed in, its rows given (`pending` first, then the Matrix rooms).
+    fn rooms(&mut self, pending: Vec<Pending>, rooms: Vec<RoomRow>) {
+        self.open();
+        self.msg(Msg::MatrixOpened {
+            seed: SEED.into(),
+            r: Ok(scaas_tui::matrix::Opened {
+                user: "@alice:hs.example".into(),
+                bound: 0,
+            }),
+        });
+        self.msg(Msg::MatrixRooms {
+            r: Ok((pending, rooms)),
+        });
+    }
+
+    fn chat(&self) -> &scaas_tui::vm::chat::Chat {
+        match &self.app.accounts.view {
+            View::Chat(c) => c,
+            v => panic!("not the chat view: {v:?}"),
+        }
+    }
+
+    /// `o`, then `op` chosen from the list.
+    fn op(&mut self, op: ChatOp) -> Vec<Cmd> {
+        self.key(KeyCode::Char('o'));
+        let Some(Dialog::Ops { ops, .. }) = &self.app.dialog else {
+            panic!("no operations list: {:?}", self.app.dialog)
+        };
+        let at = ops
+            .iter()
+            .position(|o| *o == Op::Chat(op))
+            .unwrap_or_else(|| panic!("{op:?} not offered: {ops:?}"));
+        for _ in 0..at {
+            self.key(KeyCode::Down);
+        }
+        self.key(KeyCode::Enter)
+    }
+
+    fn offered(&mut self) -> Vec<ChatOp> {
+        self.key(KeyCode::Char('o'));
+        let ops = match &self.app.dialog {
+            Some(Dialog::Ops { ops, .. }) => ops
+                .iter()
+                .filter_map(|o| match o {
+                    Op::Chat(c) => Some(*c),
+                    _ => None,
+                })
+                .collect(),
+            _ => vec![],
+        };
+        self.key(KeyCode::Esc);
+        ops
+    }
+
+    /// The open form's field `name` focused.
+    fn focus(&mut self, name: &str) {
+        let Some(Dialog::Form(f)) = &mut self.app.dialog else {
+            panic!("no form")
+        };
+        f.focus = f.fields.iter().position(|x| x.name == name).unwrap();
+    }
+}
+
+#[derive(Default)]
+struct Scan {
+    osc: usize,
+}
+impl vte::Perform for Scan {
+    fn osc_dispatch(&mut self, _: &[&[u8]], _: bool) {
+        self.osc += 1;
+    }
+    fn hook(&mut self, _: &vte::Params, _: &[u8], _: bool, _: char) {
+        self.osc += 1;
+    }
+}
+
+fn osc(bytes: &[u8]) -> usize {
+    let mut p = vte::Parser::new();
+    let mut scan = Scan::default();
+    p.advance(&mut scan, bytes);
+    scan.osc
+}
+
+fn names(c: &[Cmd]) -> Vec<&'static str> {
+    c.iter().map(Cmd::name).collect()
+}
+
+fn logged(c: &[Cmd]) -> String {
+    c.iter().map(|c| format!("cmd {c:?}\n")).collect()
+}
+
+/// The chat entry on a UA row opens the view and asks for the stored session (no login asked first); without one the login
+/// is offered, and only the login.
+#[test]
+fn open_asks_the_stored_session() {
+    let mut a = A::new();
+    let c = a.open();
+    assert_eq!(names(&c), ["matrix open"]);
+    assert!(matches!(&c[0], Cmd::MatrixOpen { login: None, .. }));
+    assert_eq!(a.chat().client, Client::Opening);
+    a.msg(Msg::MatrixOpened {
+        seed: SEED.into(),
+        r: Err("MatrixStore"),
+    });
+    assert_eq!(a.chat().client, Client::SignedOut(Some("MatrixStore")));
+    assert_eq!(a.offered(), [ChatOp::Login]);
+    // the control: open, the rooms read next
+    let c = a.msg(Msg::MatrixOpened {
+        seed: SEED.into(),
+        r: Ok(scaas_tui::matrix::Opened {
+            user: "@alice:hs.example".into(),
+            bound: 3,
+        }),
+    });
+    assert_eq!(names(&c), ["matrix rooms"]);
+    assert!(a
+        .frame(100, 30)
+        .contains("PqChat rooms bound to sessions: 3"));
+}
+
+/// CLI-TUI-16: the login's password is a secret field: the frame is the same after one character and after forty, the
+/// password in no frame and in no `--log` line (the commands' and results' `Debug`); one login per Enter.
+#[test]
+fn login_password_never_drawn() {
+    let mut a = A::new();
+    a.open();
+    a.msg(Msg::MatrixOpened {
+        seed: SEED.into(),
+        r: Err("MatrixSession"),
+    });
+    a.op(ChatOp::Login);
+    assert_eq!(a.app.mode(), Mode::Field);
+    a.focus("homeserver");
+    a.typed("https://hs.example");
+    a.focus("user");
+    a.typed("alice");
+    a.focus("password");
+    a.typed(PASS_1);
+    let one = a.frame(100, 30);
+    a.typed(&PASS_40[1..]);
+    let forty = a.frame(100, 30);
+    assert_eq!(
+        one, forty,
+        "the secret field's frame never changes with its input"
+    );
+    assert!(!forty.contains("canary") && !forty.contains(PASS_1.repeat(2).as_str()));
+    // the control: the plain fields are drawn
+    assert!(forty.contains("alice"), "{forty}");
+    let c = a.key(KeyCode::Enter);
+    assert_eq!(names(&c), ["matrix login"]);
+    let log = logged(&c);
+    assert!(!log.contains("canary") && !log.contains("alice"), "{log}");
+    assert_eq!(
+        names(&a.key(KeyCode::Enter)),
+        Vec::<&str>::new(),
+        "busy: one login"
+    );
+    // refused: the code on the form, the password field emptied (taken), nothing in the log line
+    let m = Msg::MatrixOpened {
+        seed: SEED.into(),
+        r: Err("MatrixLogin"),
+    };
+    assert!(!format!("msg {m:?}").contains("canary"));
+    a.msg(m);
+    let s = a.frame(100, 30);
+    assert!(s.contains("MatrixLogin") && !s.contains("canary"), "{s}");
+}
+
+/// CLI-TUI-16: the recovery key is typed into a secret field, never drawn and in no log line; its command carries it as a
+/// secret (`Sec`).
+#[test]
+fn recovery_key_never_drawn() {
+    let mut a = A::new();
+    a.rooms(vec![], vec![room("!r:hs", "general", false)]);
+    a.op(ChatOp::Recover);
+    a.typed(&RECOVERY[..1]);
+    let one = a.frame(100, 30);
+    a.typed(&RECOVERY[1..]);
+    let all = a.frame(100, 30);
+    assert_eq!(one, all);
+    assert!(!all.contains("rc-canary") && !all.contains("EsTa"), "{all}");
+    let c = a.key(KeyCode::Enter);
+    assert_eq!(names(&c), ["matrix recover"]);
+    assert!(!logged(&c).contains("canary"));
+    a.msg(Msg::MatrixDone {
+        op: ChatOp::Recover,
+        r: Ok(()),
+    });
+    let s = a.frame(100, 30);
+    assert!(s.contains(scaas_tui::vm::chat::RECOVERED) && !s.contains("canary"));
+}
+
+/// G1: the two row kinds never mix: a Matrix room is offered Matrix actions only, a PqChat session PqChat actions only, on
+/// the model and on the operations list the App opens; the pending PqChat sessions are listed before the Matrix invites.
+#[test]
+fn row_kinds_never_mixed() {
+    let p = Row::PqChat(Pending {
+        session: "0x5e55".into(),
+        from: UA.into(),
+    });
+    for r in [
+        Row::Matrix(room("!a:hs", "a", false)),
+        Row::Matrix(room("!b:hs", "b", true)),
+    ] {
+        let o = offers(&r);
+        assert!(!o.is_empty() && o.iter().all(|x| !x.pqchat()), "{o:?}");
+    }
+    let o = offers(&p);
+    assert!(!o.is_empty() && o.iter().all(|x| !x.matrix_room()), "{o:?}");
+    let mut a = A::new();
+    a.rooms(
+        vec![Pending {
+            session: "0x5e55".into(),
+            from: UA.into(),
+        }],
+        vec![
+            room("!j:hs", "joined room", false),
+            room("!i:hs", "invite room", true),
+        ],
+    );
+    let rows: Vec<String> = match &a.chat().rows {
+        Some(Ok(r)) => r
+            .iter()
+            .map(|r| match r {
+                Row::PqChat(p) => format!("pq {}", p.session),
+                Row::Matrix(m) => format!("mx {}", m.name),
+            })
+            .collect(),
+        _ => panic!(),
+    };
+    assert_eq!(rows, ["pq 0x5e55", "mx invite room", "mx joined room"]);
+    let s = a.frame(100, 40);
+    // the line that starts with `t` (inside the frame's border)
+    let at = |t: &str| {
+        s.lines()
+            .position(|l| l.trim_start_matches(['│', '|', ' ']).starts_with(t))
+            .unwrap_or_else(|| panic!("{t}: {s}"))
+    };
+    assert!(at("PqChat sessions pending") < at("Matrix invites"));
+    assert!(at("Matrix invites") < at("Matrix rooms"));
+    // the App's lists, row by row
+    let pq = a.offered();
+    assert!(
+        pq.iter().any(|o| o.pqchat()) && !pq.iter().any(|o| o.matrix_room()),
+        "{pq:?}"
+    );
+    a.key(KeyCode::Down);
+    let inv = a.offered();
+    assert!(
+        inv.contains(&ChatOp::AcceptInvite) && !inv.iter().any(|o| o.pqchat()),
+        "{inv:?}"
+    );
+    a.key(KeyCode::Down);
+    let j = a.offered();
+    assert!(
+        j.contains(&ChatOp::Compose) && !j.iter().any(|o| o.pqchat()),
+        "{j:?}"
+    );
+    // with no pending session the line still comes first
+    let mut b = A::new();
+    b.rooms(vec![], vec![room("!i:hs", "invite room", true)]);
+    let s = b.frame(100, 40);
+    let line = |t: &str| s.lines().position(|l| l.contains(t)).unwrap();
+    assert!(line("no pending PqChat session") < line("Matrix invites"));
+}
+
+/// CLI-TUI-05: a room's name, a sender and a body holding ESC sequences, U+202E, an OSC 52 sequence, HTML, Markdown and a link
+/// are drawn escaped (no control byte, no `://`, the escapes drawn, the markup as its text); the frame's bytes hold no OSC.
+#[test]
+fn room_body_inert() {
+    let mut a = A::new();
+    a.rooms(vec![], vec![room("!r:hs", BAD, false)]);
+    let c = a.key(KeyCode::Enter);
+    assert_eq!(names(&c), ["matrix messages"]);
+    let mut it = item("$e1", BAD);
+    it.sender = format!("@m{BAD}:hs");
+    let c = a.msg(Msg::MatrixPage {
+        room: "!r:hs".into(),
+        r: Ok((vec![it], None)),
+    });
+    // the newest item's read position (a private receipt by the crate's default)
+    assert_eq!(names(&c), ["matrix mark-read"]);
+    let s = a.frame(120, 40);
+    assert!(
+        !s.contains('\u{202e}') && !s.contains('\u{1b}') && !s.contains('\u{7}'),
+        "{s}"
+    );
+    assert!(!s.contains("://"), "no link: {s}");
+    assert!(s.contains("202E") || s.contains("202e"), "{s}");
+    assert!(
+        s.contains("# head **bold** <b>x</b>"),
+        "markup as text: {s}"
+    );
+    let mut bytes: Vec<u8> = vec![];
+    {
+        let backend = ratatui::backend::CrosstermBackend::new(&mut bytes);
+        let mut term = Terminal::with_options(
+            backend,
+            ratatui::TerminalOptions {
+                viewport: ratatui::Viewport::Fixed(ratatui::layout::Rect::new(0, 0, 120, 40)),
+            },
+        )
+        .unwrap();
+        term.draw(|f| {
+            scaas_tui::ui::chat::draw(f, f.area(), a.chat(), LOOK);
+        })
+        .unwrap();
+    }
+    assert_eq!(osc(&bytes), 0, "no OSC in the frame's bytes");
+    assert_eq!(
+        osc(BAD.as_bytes()),
+        1,
+        "the control: the raw text holds one"
+    );
+}
+
+/// The message is a compose field: the footer names the mode, a paste (newlines in it) is text and never sends, one send per
+/// Enter on the field, none while it runs, none in a burst.
+#[test]
+fn compose_is_a_field() {
+    let mut a = A::new();
+    a.rooms(vec![], vec![room("!r:hs", "general", false)]);
+    a.op(ChatOp::Compose);
+    assert_eq!(a.app.mode(), Mode::Field);
+    assert!(a.frame(100, 30).contains("[field]"));
+    a.typed("q?L");
+    let c = a.input(&[Event::Paste("\none\ntwo\n".into())]);
+    assert!(names(&c).is_empty(), "a paste never sends");
+    // a burst never sends
+    let mut burst: Vec<Event> = (0..9).map(|_| press(KeyCode::Left)).collect();
+    burst.push(press(KeyCode::Enter));
+    assert!(names(&a.input(&burst)).is_empty(), "a burst never sends");
+    let c = a.key(KeyCode::Enter);
+    assert_eq!(names(&c), ["matrix send"]);
+    match &c[0] {
+        Cmd::MatrixSend { room, text } => {
+            assert_eq!(room, "!r:hs");
+            assert_eq!(text, "q?L\none\ntwo\n");
+        }
+        c => panic!("{c:?}"),
+    }
+    assert!(!logged(&c).contains("q?L"), "no body in a log line");
+    assert!(names(&a.key(KeyCode::Enter)).is_empty(), "busy: one send");
+    a.msg(Msg::MatrixDone {
+        op: ChatOp::Compose,
+        r: Ok(()),
+    });
+    assert!(a.app.dialog.is_none(), "closed after the send");
+}
+
+/// The device verification (SAS): a request from the other device shows its step and offers accept or cancel; once both
+/// sides hold the emoji the App reads them, draws them, and offers match, mismatch, cancel; each action is the crate's call.
+#[test]
+fn sas_screens() {
+    let mut a = A::new();
+    a.rooms(vec![], vec![]);
+    let flow = Flow {
+        user: "@alice:hs.example".into(),
+        flow_id: "f-1".into(),
+    };
+    a.msg(Msg::MatrixUpdate(Box::new(Update::VerificationRequest {
+        flow: flow.clone(),
+        device: "OTHERDEV".into(),
+    })));
+    let s = a.frame(100, 30);
+    assert!(
+        s.contains("Device verification (SAS)") && s.contains("OTHERDEV"),
+        "{s}"
+    );
+    assert_eq!(a.offered(), [ChatOp::SasAccept, ChatOp::SasCancel]);
+    let c = a.op(ChatOp::SasAccept);
+    assert!(
+        matches!(
+            &c[..],
+            [Cmd::MatrixSas {
+                op: ChatOp::SasAccept,
+                ..
+            }]
+        ),
+        "{c:?}"
+    );
+    let c = a.msg(Msg::MatrixUpdate(Box::new(Update::Verification {
+        flow: flow.clone(),
+        step: Step::SasEmoji,
+    })));
+    assert!(
+        matches!(
+            &c[..],
+            [Cmd::MatrixSas {
+                op: ChatOp::View,
+                ..
+            }]
+        ),
+        "the emoji read: {c:?}"
+    );
+    let emoji: Vec<(String, String)> = [("🐶", "Dog"), ("🔑", "Key"), ("🌂", "Umbrella")]
+        .iter()
+        .map(|(a, b)| (a.to_string(), b.to_string()))
+        .collect();
+    a.msg(Msg::MatrixSas {
+        flow: flow.clone(),
+        r: Ok((Step::SasEmoji, Some(emoji))),
+    });
+    let s = a.frame(100, 30);
+    assert!(s.contains("Dog") && s.contains("Umbrella"), "{s}");
+    assert_eq!(
+        a.offered(),
+        [ChatOp::SasMatch, ChatOp::SasMismatch, ChatOp::SasCancel]
+    );
+    let c = a.op(ChatOp::SasMatch);
+    assert!(matches!(
+        &c[..],
+        [Cmd::MatrixSas {
+            op: ChatOp::SasMatch,
+            ..
+        }]
+    ));
+    a.msg(Msg::MatrixSas {
+        flow,
+        r: Ok((Step::Verified, None)),
+    });
+    assert!(a.frame(100, 30).contains("verified"));
+}
+
+/// G7, CLI-TUI-16: the Matrix client opened with a seed's store key is closed at that seed's lock and at every lock; another
+/// seed's lock leaves it.
+#[test]
+fn client_closed_at_lock() {
+    let mut a = A::new();
+    a.rooms(vec![], vec![room("!r:hs", "general", false)]);
+    let c = a.app.event(&scaas_sdk::Event::SeedLocked {
+        seed: "other".into(),
+    });
+    assert!(!names(&c).contains(&"matrix close"), "another seed's lock");
+    let c = a
+        .app
+        .event(&scaas_sdk::Event::SeedLocked { seed: SEED.into() });
+    assert!(names(&c).contains(&"matrix close"), "{c:?}");
+    assert_eq!(a.app.accounts.view, View::List);
+    // the lock of every seed (`L`)
+    let mut b = A::new();
+    b.rooms(vec![], vec![]);
+    b.key(KeyCode::Tab);
+    let c = b.key(KeyCode::Char('L'));
+    assert!(names(&c).contains(&"matrix close"), "{:?}", names(&c));
+}
+
+/// The chat screens' goldens (CLI-TUI-07, spec §14): the login form (a password typed: the placeholder), the rooms list
+/// (a pending session, an invite, a room), a room's timeline, a verification with its emoji; each also in mono ASCII.
+#[test]
+fn chat_goldens() {
+    let mut frames: Vec<(String, String)> = vec![];
+    let mut shot = |a: &mut A, name: &str| {
+        frames.push((format!("{name}-80x24"), a.golden_frame(COLOUR, 80, 24)));
+        frames.push((
+            format!("{name}-80x24-mono-ascii"),
+            a.golden_frame(MONO_ASCII, 80, 24),
+        ));
+    };
+    let mut a = A::new();
+    a.open();
+    a.msg(Msg::MatrixOpened {
+        seed: SEED.into(),
+        r: Err("MatrixSession"),
+    });
+    a.op(ChatOp::Login);
+    a.focus("homeserver");
+    a.typed("https://hs.example");
+    a.focus("user");
+    a.typed("alice");
+    a.focus("password");
+    a.typed(PASS_40);
+    shot(&mut a, "chat-login");
+    let mut a = A::new();
+    a.rooms(
+        vec![Pending {
+            session: "0x5e55".into(),
+            from: UA.into(),
+        }],
+        vec![
+            room("!j:hs", "general", false),
+            room("!i:hs", "an invite", true),
+        ],
+    );
+    shot(&mut a, "chat-rooms");
+    a.key(KeyCode::Down);
+    a.key(KeyCode::Down);
+    a.key(KeyCode::Enter);
+    a.msg(Msg::MatrixPage {
+        room: "!j:hs".into(),
+        r: Ok((
+            vec![item("$1", "hello"), item("$2", "two\nlines")],
+            Some("t0".into()),
+        )),
+    });
+    shot(&mut a, "chat-room");
+    let flow = Flow {
+        user: "@alice:hs.example".into(),
+        flow_id: "f-1".into(),
+    };
+    a.key(KeyCode::Esc);
+    a.msg(Msg::MatrixUpdate(Box::new(Update::VerificationRequest {
+        flow: flow.clone(),
+        device: "OTHERDEV".into(),
+    })));
+    let emoji: Vec<(String, String)> = [("🐶", "Dog"), ("🔑", "Key"), ("🌂", "Umbrella")]
+        .iter()
+        .map(|(a, b)| (a.to_string(), b.to_string()))
+        .collect();
+    a.msg(Msg::MatrixSas {
+        flow,
+        r: Ok((Step::SasEmoji, Some(emoji))),
+    });
+    shot(&mut a, "chat-sas");
+    let errs: Vec<String> = frames
+        .iter()
+        .filter_map(|(n, f)| golden::check(n, f).err())
+        .collect();
+    assert!(errs.is_empty(), "{}", errs.join("\n"));
+    for (_, f) in &frames {
+        assert!(!f.contains("canary"));
+    }
+}
+
+/// The Runner over a real `scaas-matrix` client opened offline from a sealed session (feature `test-hooks`): the TUI's
+/// defaults are the crate's (private receipts, no typing notice; presence offline is the crate's sync setting); the open
+/// attaches `pqchat-core` before it asks `tell_bound_rooms` (an unattached ask fails `MatrixDetached`); the client is
+/// closed at the Runner's lock (the profile directory free again). Plan B3's Synapse e2e covers a login and the sync.
+#[cfg(feature = "test-hooks")]
+const REPO: &str = "bench hurt jump file august wise shallow faculty impulse spring exact slush thunder author capable act festival slice deposit sauce coconut afford frown better";
+
+/// The Runner over a real `scaas-matrix` client opened offline from a sealed session (`Matrix::seed_session_for_test`,
+/// feature `test-hooks`): the open attaches `pqchat-core` before it asks `tell_bound_rooms` (an unattached ask fails
+/// `MatrixDetached`); the TUI's defaults are the crate's (private receipts, no typing notice; presence offline is the
+/// crate's sync setting) and it turns none on; the client is closed at the Runner's lock (the profile directory free again:
+/// another open of it is not `MatrixProfileBusy`). A login and a real sync are plan B3's Synapse e2e.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn runner_opens_and_closes_the_client() {
+    use scaas_sdk::app_core::SecretBytes;
+    use scaas_sdk::op::KeyRef;
+    use scaas_sdk::{Limits, RuntimeChoice, Sdk, SdkConfig};
+    use std::sync::Arc;
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .thread_stack_size(8 << 20)
+        .enable_all()
+        .build()
+        .unwrap();
+    rt.block_on(async {
+        let sdk = Sdk::open(SdkConfig {
+            profiles: vec![],
+            store: scaas_sdk::vault::MemoryStore::new(),
+            authenticator: None,
+            rp_id: None,
+            runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
+            limits: Limits::default(),
+            clock: None,
+            gas_tables: vec![],
+        })
+        .await
+        .unwrap();
+        let sec = |b: &[u8]| {
+            Arc::new(SecretBytes::from_zeroizing(zeroize::Zeroizing::new(b.to_vec())).unwrap())
+        };
+        let seed = sdk
+            .vault()
+            .import_words(scaas_sdk::vault::ImportWords {
+                label: "full".into(),
+                words: sec(REPO.as_bytes()),
+                vault_passphrase: sec(b"river-otter-7 canary"),
+            })
+            .await
+            .unwrap()
+            .id;
+        let key = KeyRef::Ua {
+            seed: seed.clone(),
+            kind: 0x0131,
+            account: 0,
+            index: 0,
+        };
+        let data = tempfile::tempdir().unwrap();
+        let m =
+            Arc::new(scaas_tui::matrix::Matrix::new(&sdk, data.path().join("tui-matrix")).unwrap());
+        m.seed_session_for_test(
+            &key,
+            UA,
+            "http://127.0.0.1:9/",
+            "@alice:localhost",
+            "DEVA",
+            "syt_tok",
+        )
+        .await
+        .unwrap();
+        let topics = scaas_tui::topics::Topics::new(&sdk, scaas_tui::topics::conf(&[])).unwrap();
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let r = scaas_tui::runner::Runner::new(sdk.clone(), tx)
+            .with_topics(Arc::new(topics))
+            .with_matrix(m.clone());
+        r.run(Cmd::MatrixOpen {
+            seed,
+            account: key,
+            ua: UA.into(),
+            login: None,
+        });
+        let opened = loop {
+            match tokio::time::timeout(Duration::from_secs(60), rx.recv())
+                .await
+                .unwrap()
+                .unwrap()
+            {
+                Msg::MatrixOpened { r, .. } => break r,
+                _ => continue,
+            }
+        };
+        let o = opened.unwrap();
+        assert_eq!(
+            (o.user.as_str(), o.bound),
+            ("@alice:localhost", 0),
+            "attached, then told"
+        );
+        let c = m.client().unwrap();
+        assert_eq!(
+            c.settings(),
+            scaas_matrix::Settings::default(),
+            "the crate's defaults kept"
+        );
+        assert!(!c.settings().public_receipts && !c.settings().typing);
+        drop(c);
+        // the Runner's lock (exit, SIGTSTP) closes it: the directory free again
+        r.lock_all().await;
+        assert!(!m.is_open());
+        assert!(
+            scaas_matrix::MatrixClient::wipe(&m.dir(UA)).is_ok(),
+            "the profile directory's lock is free"
+        );
+    });
+}

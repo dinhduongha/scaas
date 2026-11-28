@@ -34,17 +34,14 @@ admin = ["scaas-sdk/admin"]
 dev-profiles = ["scaas-sdk/dev-profiles"]
 # spec §5.10 (O8): the vault screens over `pqvault-core` (plan T14 part A)
 pqvault = ["dep:pqvault-core"]
-# spec §5.10 (O9): the public topics over `pqchat-core` (plan T14 part C); `pqchat-core` reaches Matrix through a transport
-# trait only (no Matrix crate in its graph, tests/feature_tree.rs): part B adds the one Matrix stack here
-pqchat = ["dep:pqchat-core", "dep:getrandom"]
-# plan T14 part B1 (WIP): the Matrix client screens over `scaas-matrix` (owner G6). NOT BUILT: `scaas-matrix`'s matrix-sdk
-# =0.19.1 needs serde_json ^1.0.151 and ua-rs pins serde_json =1.0.145 (clients/ua-rs/Cargo.toml), so one lockfile cannot
-# hold both; even an optional entry breaks resolution. The dependency line below stays commented out until branch
-# `serde-json-pin` lands on dev; out of `default` and of every gate build until then.
-matrix = ["pqchat"]
+# spec §5.10 (O9): the public topics over `pqchat-core` (plan T14 part C) and the chat (part B): the one Matrix stack is
+# `scaas-matrix` (owner G6: this repository's crate, never scaas-app's), only under this feature (CLI-TUI-01,
+# tests/feature_tree.rs)
+pqchat = ["dep:pqchat-core", "dep:getrandom", "dep:scaas-matrix"]
 # the PTY tests' injected faults (a panic on the UI thread or a worker, a fake `Internal`, extra feature bits), read from the
-# environment only in a build with this feature; never default, never in a release
-test-hooks = []
+# environment only in a build with this feature; never default, never in a release (with `pqchat`: scaas-matrix's offline
+# session seeding, `testing::seed_session`)
+test-hooks = ["scaas-matrix?/testing"]
 
 [dependencies]
 # CLI-TUI-17: never `native-networks`, `raw-native`, `opaque-calls` or `vectors` (tests/feature_tree.rs)
@@ -60,8 +57,8 @@ scaas-sdk = { path = "../scaas-sdk", default-features = false, features = [
 scaas-rpc = { path = "../scaas-rpc", default-features = false }
 pqvault-core = { path = "../pqvault-core", optional = true }
 pqchat-core = { path = "../pqchat-core", optional = true }
-# plan T14 part B1 (WIP, see feature `matrix`): uncomment with `matrix = ["pqchat", "dep:scaas-matrix"]` once the pin moves
-# scaas-matrix = { path = "../scaas-matrix", optional = true }
+# plan T14 part B1: the Matrix client (CLI-MTX-01..12); its matrix-sdk stack enters the graph only under `pqchat`
+scaas-matrix = { path = "../scaas-matrix", optional = true }
 # a topic's and an entry's nonce (P36): 8 bytes of the OS generator, the version `pqchat-core` takes (not a key)
 getrandom = { version = "0.2", optional = true }
 ratatui = { version = "=0.30.2", default-features = false, features = ["crossterm"] }
@@ -111,6 +108,10 @@ name = "pty"
 required-features = ["test-hooks"]
 
 # plan T11: the e2e on anvil (ignored by default; gate tui-e2e): the profile from a file, the PTY harness's input marks
+[[test]]
+name = "chat"
+required-features = ["pqchat"]
+
 [[test]]
 name = "e2e"
 required-features = ["dev-profiles", "test-hooks"]

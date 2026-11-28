@@ -1,0 +1,25 @@
+scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
++ Accounts --------------------------------------------------------------------+
+|Sign in to Matrix: full                                                       |
+|The homeserver (https), the Matrix user and its password. Nothing is signed.  |
+|account  0xf0a55b694ab3f58dd5ac8f8508dd1d7699c67fbefd731a22df21326126a8c3c7   |
+|chain    local                                                                |
+|  homeserver     https:/ /hs.example                                          |
+|  user           alice                                                        |
+|> password       (secret)                                                     |
+|                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
+|                                                                              |
++------------------------------------------------------------------------------+
+[field]  Esc back  Tab next field  S-Tab previous field  Enter open  Bksp delete
+-- styles

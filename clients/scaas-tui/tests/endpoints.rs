@@ -260,7 +260,7 @@ fn no_full_url_drawn() {
     for (w, h) in [(80, 24), (120, 40)] {
         a.endpoints.top = 0;
         for f in frames(&mut a, w, h) {
-            all += &f;
+            all.push_str(&f);
         }
     }
     for want in ["xn--bcher-kva.example", "mine", "provider", "127.0.0.1"] {

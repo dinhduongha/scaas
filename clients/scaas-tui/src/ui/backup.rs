@@ -224,6 +224,19 @@ fn intro(kind: Kind) -> &'static [&'static str] {
         ],
         #[cfg(feature = "pqz")]
         Kind::Op(Op::PqzBalance) => &[BALANCE],
+        // plan T14 part B1: the chat's forms sign nothing (the Matrix login, the recovery key, a message)
+        #[cfg(feature = "pqchat")]
+        Kind::Op(Op::Chat(crate::vm::chat::ChatOp::Login)) => {
+            &["The homeserver (https), the Matrix user and its password. Nothing is signed."]
+        }
+        #[cfg(feature = "pqchat")]
+        Kind::Op(Op::Chat(crate::vm::chat::ChatOp::Recover)) => &[
+            "The Matrix recovery key: it opens this device's secret storage. It is never shown.",
+        ],
+        #[cfg(feature = "pqchat")]
+        Kind::Op(Op::Chat(_)) => {
+            &["A text to the Matrix room (classical encryption). Nothing is signed."]
+        }
         Kind::Op(_) => {
             &["Path: empty (auto), gateway or self-relay. Nothing is signed before Ctrl-Y."]
         }

@@ -1,0 +1,25 @@
+scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
++ Accounts --------------------------------------------------------------------+
+|                                                                              |
+|Device verification (SAS)                                                     |
+|  from @alice:hs.example                                                      |
+|  device OTHERDEV                                                             |
+|  compare the emoji below with the other device                               |
+|  1. Dog                                                                      |
+|  2. Key                                                                      |
+|  3. Umbrella                                                                 |
+|  o: they match / they do not match / cancel                                  |
+|                                                                              |
+|PqChat sessions pending (accept or decline)                                   |
+|  session 0x5e55                                                              |
+|    from 0xf0a55b694ab3f58dd5ac8f8508dd1d7699c67fbefd731a22df21326126a8c3c7   |
+|Matrix invites                                                                |
+|  an invite                                                                   |
+|    invited                                                                   |
+|Matrix rooms                                                                  |
+|> general                                                                     |
+|    encrypted, 2 unread                                                       |
++------------------------------------------------------------------------------+
+[keys]  Up up  Down down  Enter open  o operations  Esc back  ^P palette
+Tab/Right next screen  S-Tab/Left previous screen  ? help  L lock all  q quit
+-- styles

@@ -57,6 +57,12 @@ fn lk<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 /// with the seed unlocked. T15 replaces this one function with the user profile's sealed item (CLI-UPR, CLI-MTX-03); nothing
 /// else in the TUI knows where the key comes from.
 pub fn matrix_store_key_temporary(core: &AppCore, account: &KeyRef, dir: &Path) -> R<StoreKey> {
+    let mut raw = store_key_raw(core, account, dir)?;
+    Ok(StoreKey::from_bytes(&mut raw))
+}
+
+/// The temporary store key's 32 bytes (read from its sealed item, or made and sealed on the first open).
+fn store_key_raw(core: &AppCore, account: &KeyRef, dir: &Path) -> R<zeroize::Zeroizing<[u8; 32]>> {
     let KeyRef::Ua { seed, .. } = account else {
         return Err("Argument");
     };
@@ -87,7 +93,7 @@ pub fn matrix_store_key_temporary(core: &AppCore, account: &KeyRef, dir: &Path) 
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             let fresh = zeroize::Zeroizing::new(core.random_bytes(seed, 32).map_err(sdk)?);
             if fresh.len() != 32 {
-                return Err("Internal");
+                return Err("MatrixStore");
             }
             raw.copy_from_slice(&fresh);
             let ct = core
@@ -97,7 +103,7 @@ pub fn matrix_store_key_temporary(core: &AppCore, account: &KeyRef, dir: &Path) 
         }
         Err(_) => return Err("MatrixStore"),
     }
-    Ok(StoreKey::from_bytes(&mut raw))
+    Ok(raw)
 }
 
 /// `bytes` written to `file` (mode 0600 in a 0700 directory), whole or not at all.
@@ -254,7 +260,7 @@ pub async fn sas(
     m: &MatrixClient,
     flow: &scaas_matrix::Flow,
     op: crate::vm::chat::ChatOp,
-) -> R<(scaas_matrix::Step, Option<Vec<(String, String)>>)> {
+) -> R<crate::vm::chat::SasRead> {
     use crate::vm::chat::ChatOp as O;
     match op {
         O::SasAccept => m.accept(flow).await,
@@ -268,4 +274,25 @@ pub async fn sas(
     let step = m.step(flow).await.map_err(c)?;
     let emoji = m.sas_emoji(flow).await.map_err(c)?;
     Ok((step, emoji))
+}
+
+/// Test hook (feature `test-hooks`, never a release): a sealed session written into `ua`'s profile directory as a password
+/// login seals it (`scaas-matrix`'s `testing::seed_session`), under this TUI's store key, so a test opens a client offline.
+#[cfg(feature = "test-hooks")]
+impl Matrix {
+    pub async fn seed_session_for_test(
+        &self,
+        account: &KeyRef,
+        ua: &str,
+        homeserver: &str,
+        user: &str,
+        device: &str,
+        token: &str,
+    ) -> R<()> {
+        let dir = self.dir(ua);
+        let mut raw = store_key_raw(&self.core, account, &dir)?;
+        scaas_matrix::testing::seed_session(&dir, &mut raw, homeserver, user, device, token)
+            .await
+            .map_err(c)
+    }
 }

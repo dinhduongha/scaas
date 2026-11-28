@@ -97,7 +97,7 @@ pub enum Op {
     #[cfg(feature = "pqchat")]
     Topics(super::topics::TopicOp),
     /// plan T14 part B1 (`super::chat`): the chat view of a UA row (`View`), and the view's own forms and actions
-    #[cfg(feature = "matrix")]
+    #[cfg(feature = "pqchat")]
     Chat(super::chat::ChatOp),
 }
 
@@ -212,7 +212,7 @@ impl Op {
             // a topic write is the instance's call (`AppCore::prepare_app_call`) carrying a signed record, no entry row
             #[cfg(feature = "pqchat")]
             Op::Topics(_) => return None,
-            #[cfg(feature = "matrix")]
+            #[cfg(feature = "pqchat")]
             Op::Chat(_) => return None,
             // the SDK's choice by the order's `from`: `CancelUAOrder` (a 32-byte id) or `CancelDexOrder` (an address)
             #[cfg(feature = "dex")]
@@ -334,7 +334,7 @@ impl Op {
             Op::Vault(v) => v.title(),
             #[cfg(feature = "pqchat")]
             Op::Topics(t) => t.title(),
-            #[cfg(feature = "matrix")]
+            #[cfg(feature = "pqchat")]
             Op::Chat(c) => c.title(),
         }
     }
@@ -455,7 +455,7 @@ impl Op {
             // the topics view builds its forms (`super::topics::TopicOp::fields`)
             #[cfg(feature = "pqchat")]
             Op::Topics(_) => (&[], false),
-            #[cfg(feature = "matrix")]
+            #[cfg(feature = "pqchat")]
             Op::Chat(_) => (&[], false),
         };
         let mut v = head.to_vec();
@@ -495,7 +495,7 @@ impl Op {
             #[cfg(feature = "pqchat")]
             Op::Topics(t) => t == super::topics::TopicOp::View && matches!(k, KeyRef::Ua { .. }),
             // plan T14 part B1: the chat of a UA row (its PqChat sessions' author; the Matrix client's store key's seed)
-            #[cfg(feature = "matrix")]
+            #[cfg(feature = "pqchat")]
             Op::Chat(c) => c == super::chat::ChatOp::View && matches!(k, KeyRef::Ua { .. }),
             _ => true,
         }
@@ -515,7 +515,7 @@ pub fn offered(r: &AccountInfo) -> Vec<Op> {
     let all = all.chain([Op::Vault(super::vault::VaultOp::View)]);
     #[cfg(feature = "pqchat")]
     let all = all.chain([Op::Topics(super::topics::TopicOp::View)]);
-    #[cfg(feature = "matrix")]
+    #[cfg(feature = "pqchat")]
     let all = all.chain([Op::Chat(super::chat::ChatOp::View)]);
     all.filter(|o| o.offered_for(r)).collect()
 }
@@ -648,7 +648,7 @@ pub fn request(op: Op, f: &Form) -> Result<(Req, SubmitPath), &'static str> {
         Op::Vault(_) => return Err(EMPTY),
         #[cfg(feature = "pqchat")]
         Op::Topics(_) => return Err(EMPTY),
-        #[cfg(feature = "matrix")]
+        #[cfg(feature = "pqchat")]
         Op::Chat(_) => return Err(EMPTY),
         Op::Burn => plain!(Burn, Burn, TOKEN { amount: s(AMOUNT)? }),
         Op::Wrap => plain!(Wrap, Wrap, TOKEN { amount: s(AMOUNT)? }),

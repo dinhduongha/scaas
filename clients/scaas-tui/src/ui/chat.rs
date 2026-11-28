@@ -67,12 +67,20 @@ fn sas(doc: &mut Doc, s: &Sas, look: Look, w: usize, bold: Style) {
     if let Some(e) = &s.emoji {
         for (i, (sym, name)) in e.iter().enumerate() {
             // the crate's emoji table: a symbol and its name; the ASCII look draws the name only
-            let shown = if look.ascii {
-                name.clone()
+            // the crate's SAS table: a symbol (drawn as a label: a symbol of width 1 or 2 is kept) and its name; the ASCII
+            // look draws the name only
+            let sym = crate::ui::text::inert_label(sym);
+            let line = if look.ascii {
+                format!("  {}. {}", i + 1, inert_value(name).text(true))
             } else {
-                format!("{sym}  {name}")
+                format!(
+                    "  {}. {}  {}",
+                    i + 1,
+                    sym.text(false),
+                    inert_value(name).text(false)
+                )
             };
-            put(doc, format!("  {}. ", i + 1), &shown, look, w);
+            doc.push(Line::from(line));
         }
         doc.push(Line::from("  o: they match / they do not match / cancel"));
     } else {
@@ -188,14 +196,14 @@ pub fn draw(f: &mut Frame, area: Rect, c: &Chat, look: Look) -> (Range<usize>, u
                             if !std::mem::replace(&mut inv, true) {
                                 doc.push(Line::styled("Matrix invites", bold));
                             }
-                            put(&mut doc, format!("{mark}"), &m.name, look, w);
+                            put(&mut doc, mark.to_string(), &m.name, look, w);
                             doc.push(Line::from("    invited"));
                         }
                         Row::Matrix(m) => {
                             if !std::mem::replace(&mut joined, true) {
                                 doc.push(Line::styled("Matrix rooms", bold));
                             }
-                            put(&mut doc, format!("{mark}"), &m.name, look, w);
+                            put(&mut doc, mark.to_string(), &m.name, look, w);
                             doc.push(Line::from(format!(
                                 "    {}{}, {} unread",
                                 if m.encrypted {
