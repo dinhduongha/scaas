@@ -292,3 +292,23 @@ W4 | fmt (format.sh --check rust toml) | 9e728ad83 | 0 | every part ok
 W4 | docs (docs_check check; test_docs_check; paths) | 9e728ad83 | 0 | 0 errors, 8 warnings (old budgets), 16 notes; ok; 0 machine paths
 W4 | mutants w4 (run one at a time) | 9e728ad83 | 0 | 10 mutants, 10 killed, 0 survived, 0 not loaded, 0 other failure
 W4 | binding, bind-gen | - | - | not run: the bindings are W7's; InFlight::Imported (an exported enum) leaves the generated bindings and ffi/src/frb_generated.rs stale until W7's regeneration; Op::follow_imported Rust-only (tests/binding.rs rust_only)
+W5 | rename (chain_profile_rename_check.py; its self-test) | 9898ca6db | 0 | 3,338 hits on b91951a29 (1,694 hand-written, 1,644 generated), 0 at 9898ca6db; self-test 6 / 6
+W5 | sdk-test (cargo test --features <gates.sh F>) | 9898ca6db | 0 | 42 binaries, 522 passed, 0 failed, 18 ignored (lib 187; evm_chain_profiles 5)
+W5 | sdk-up (user-profile,test-hooks: --test user_profile; --lib user_profile) | 9898ca6db | 0 | 41; 1
+W5 | sdk-clippy (V; default; user-profile,test-hooks) | 9898ca6db | 0 | three cells clean
+W5 | rpc (--all-features --test evm_chain_profiles; --all-features; clippy) | 9898ca6db | 0 | 5; 237; clean
+W5 | cli (cargo test; --features dev-chain-profiles; clippy --features dev-chain-profiles) | 9898ca6db | 0 | 11 + 11; 11 + 13 (1 ignored e2e); clean (the default cell's clippy has dead test helpers, as at b91951a29; CI runs the dev cell only)
+W5 | pqc (clippy user-profile; clippy test-hooks,vectors; --features vectors --test vectors) | 9898ca6db | 0 | clean; clean; 8
+W5 | pqvault (clippy vectors; vectors, core, devices, exits) | 9898ca6db | 0 | clean; 8, 5, 3, 4
+W5 | ua-rs (--features vectors --test wallet_typed --test wallet_external: sign.json's rows) | 9898ca6db | 0 | 6; 31
+W5 | ck (npm test) and the sign.json generator (scripts/ua-wallet-vectors.mjs) | 9898ca6db | 0 | 705 tests, 700 pass, 0 fail, 5 skipped; regenerated: only sign.json's two row ids moved
+W5 | binding (sdk-uniffi: --test binding; --lib binding::tests), ffi cargo check, bind-python | 9898ca6db | 0 | 4; 2; builds; 5
+W5 | bind-gen (gen.sh in place, then --check) | 9898ca6db | 0 | no drift, no test-only entry (the regeneration carries W3's and W4's drift: InFlight::Imported everywhere; Dart Op::follow_imported, Vault import_key_locked / unlock_key / lock_key / lock_key_separately)
+W5 | sol-same (forge build src before / after; size gate) | 9898ca6db | 0 | 326 artifacts, runtime and init byte-identical; size gate 0 errors, 185 contracts
+W5 | forkcheck and deploy script tests (smartcontracts/evm/script/test_*.py; scaas-rpc runs/test_evm_probes.py) | 9898ca6db | 0 | forkcheck 19, deploy_pqchatstore 18, tx_gas_cap 7, deploybook ok, pq_verifiers ok; probes 16
+W5 | features (check_test_features) | 9898ca6db | 0 | 74 manifests, 0 findings, controls found
+W5 | fmt (format.sh --check, every part) | 9898ca6db | 0 | 38 parts ok
+W5 | docs (check; test_docs_check; paths; facts; consumer) | 9898ca6db | 0 | 0 errors, 8 warnings (old budgets), 16 notes; ok; 0; 0 misses; 0
+W5 | fixups (ruff format of the gate; t15, t26 B2-14 texts after rustfmt; t26 B-7 via chain_where) | 41432f19f, 13a0b89f4 | 0 | format.sh --check py ok; gate 0 hits, self-test 6 / 6; every touched runner loads
+W5 | mutants w5 (the gate against its self-test) | 13a0b89f4 dirty (other runners' records only) | 0 | 5 mutants, 5 killed, 0 survived, 0 not loaded, 0 other failure
+W5 | mutants re-run: the 55 rows whose texts, commands or expects the rename moved (20 runners) | 9898ca6db to 13a0b89f4 | 0 | 54 killed; 1 not loaded: avax t12-owner "rpc: the pinned-reads refusal dropped" (its old text occurs 3 times in scaas-rpc src/evm.rs since b03e200d8, before W5); 13 rows "dirty" (the summary and the gate's format in the tree, not files their tests read)
