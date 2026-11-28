@@ -1,5 +1,5 @@
 # t8 mutants (name | outcome | commit | test | first failure line)
-process events of any room | killed | ae197bbd4 | ../../scripts/capped cargo test --locked --offline -j2 --test matrix_fake events_of_an_unbound_room_ignored | panicked at tests/matrix_fake.rs:182:5:
+process events of any room | killed | 5934d8267 | ../../scripts/capped cargo test --locked --offline -j2 --test matrix_fake events_of_an_unbound_room_ignored | panicked at tests/matrix_fake.rs:241:5:
 use a room joined before | killed | ae197bbd4 | ../../scripts/capped cargo test --locked --offline -j2 --test matrix_fake room_joined_before_not_used | panicked at tests/matrix_fake.rs:210:5:
 invite an unbound id | killed | ae197bbd4 | ../../scripts/capped cargo test --locked --offline -j2 --test matrix_fake invites_only_bound_ids_once_complete | panicked at tests/matrix_fake.rs:376:5:
 trust a power level for a removal | killed | ae197bbd4 | ../../scripts/capped cargo test --locked --offline -j2 --test matrix_fake removal_by_a_parent_admin_only | panicked at tests/matrix_fake.rs:425:9:

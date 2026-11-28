@@ -629,7 +629,7 @@ CLI-UPR-25, CLI-PQC-09's Change, CLI-PQC-18 (F5).
 - [ ] Gates: `prof`, `sdk-up`, `sdk-clippy`, `pqc`, `pqc-bind`, `cli`, `features`, `fmt`, `docs`. Depends on: nothing.
       Commits `user-profiles W1: explicit-revision put and the pqchat-core store adapter`, `… W1: mutants`.
 
-**Built (W1):** commits in the summary's `W1` rows. Controller calls: (1) `Core::{get_raw, put_raw}` keep the caller's revision as
+**Built (W1):** `81f80d238` (the raw face, `pqchat_part`), `5934d8267` (pqchat-core's adapter, async `Items`, codes, drafts), mutants w1 6/6 (summary rows `W1`). Controller calls: (1) `Core::{get_raw, put_raw}` keep the caller's revision as
 the stored rev (`put_raw(part, name, expected, bytes)` stores at `expected + 1`); no raw delete: pqchat-core's store interface has
 none and it prunes only by writing a shorter value, so open question 2's default holds (the part holds no tombstone, the re-seal
 keeps stored revs); an unprotected profile holds no raw item (`ProfilePassphraseRequired`). (2) `StoreFault` is an enum (`Io`,
