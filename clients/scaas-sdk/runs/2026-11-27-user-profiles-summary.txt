@@ -352,3 +352,36 @@ W6 | rename (chain_profile_rename_check.py; self-test) | 636606db5 | 0 | 180 W6 
 W6 | fmt (format.sh --check, every part) | 636606db5 | 0 | 38 parts ok (sol with forge 1.8.5 on PATH)
 W6 | docs (check; test_docs_check; paths) | 636606db5 | 0 | 0 errors, 8 warnings (old budgets), 16 notes; ok; 0
 W6 | mutants w6 (each run alone) | 636606db5 | 0 | 16 mutants, 16 killed, 0 survived, 0 not loaded, 0 other failure
+W1-6 | closing gates of W1-W6 (controller 2026-11-28: every crate W1-W6 touched, on the W6 head; runner scratchpad w16-gates.sh, logs runs/2026-11-28-user-profiles-w16-<step>.log; SDK steps by 2026-11-17-scaas-sdk-gates.sh --only) | 7763350a4 | - | rows below
+W1-6 | prof (scaas-profile: test default, test-hooks; clippy both --all-targets -D warnings; cargo deny --offline --locked check; cargo audit --no-fetch) | 7763350a4 | 0 | 46; 112; 0 warnings; advisories ok, bans ok, licenses ok, sources ok; audit ok
+W1-6 | ua-profile (--features app-core,user-profile,test-hooks,vectors --test profile --test app_core) | 7763350a4 | 0 | 43 passed (2 binaries)
+W1-6 | ua-clippy (--all-targets -D warnings: default; user-profile,test-hooks,vectors; --no-default-features user-profile; --no-default-features key-handles) | 7763350a4 | 0 | 4 cells, 0 warnings
+W1-6 | ua-vault (wallet_vault, wallet_custody, retained_key, wallet_import_ua, wallet_link; W3's forget_import tests among them) | 7763350a4 | 0 | 61 passed (5 binaries)
+W1-6 | ua-test (cargo test default; --features vectors --test wallet_typed --test wallet_external) | 7763350a4 | 0 | 681 passed, 0 failed, 4 ignored (68 binaries)
+W1-6 | kh-nm | 7763350a4 | 0 | user-profile 7546 symbols, 0 signing; wallet 24538 symbols, 7686 signing (control); ok
+W1-6 | sdk-up (UPF --test user_profile; --lib user_profile) | 7763350a4 | 0 | 45 passed (2 binaries)
+W1-6 | sdk-reg (--test vault --test keystore_vectors --test passkey; --lib vault) | 7763350a4 | 0 | 67 passed (4 binaries)
+W1-6 | sdk-clippy UPF (--all-targets -D warnings) | 7763350a4 | 0 | 0 warnings
+W1-6 | sdk-test (gates.sh: cargo test --features F) | 7763350a4 | 0 | 524 passed, 0 failed, 18 ignored (42 binaries)
+W1-6 | sdk-clippy (gates.sh: F), sdk-clippy-default, sdk-wasm (wasm32 check) | 7763350a4 | 0 | 0 warnings; 0 warnings; builds
+W1-6 | sdk-uniffi (gates.sh), ffi (clippy + test), bind-gen --check (drift only, no regeneration) | 7763350a4 | 0 | 21 passed (4 binaries); 1 passed; no drift
+W1-6 | features (check_test_features; --test feature_tree) | 7763350a4 | 0 | 0 findings; 5 passed
+W1-6 | rpc-test (--all-features), rpc-clippy (W5 touched scaas-rpc) | 7763350a4 | 0 | 237 passed, 0 failed, 10 ignored (23 binaries); 0 warnings
+W1-6 | ck-test (clientkeys npm test; W5 touched evm.js) | 7763350a4 | 0 | node: 701 pass, 0 fail, 4 skipped
+W1-6 | pqc (--features vectors --test vectors --test tree_scenarios; --test deps; clippy default, user-profile, test-hooks,vectors; wasm32 check; check_reads.py; pqchat_tree_rows --check) | 7763350a4 | 0 | 42 passed (3 binaries); clippy 3 cells clean; wasm32 builds; reads ok; rows equal
+W1-6 | pqc test (cargo test; --features test-hooks --test profile_store) | 2249a32c6 (clients/ unchanged to 7763350a4: git diff empty) | 0 | 176 passed, 0 failed, 9 ignored; 6
+W1-6 | pqc-chain (anvil: -- --ignored --test-threads 1 chain_) | 7763350a4 | 0 | 9 passed; first run red on the environment (anvil not on PATH: ~/.foundry/bin added), green after; no anvil left
+W1-6 | pqc-bind (2026-11-17-pqchat-core-bind.sh) | 7763350a4 | 0 | 112 Dart classes; 6 holding types, 6 calls, 3 send entries, 0 refused; 92 generated symbols
+W1-6 | pqc-deny (pqchat-core: lock changed by W1; cargo deny --offline --locked check; cargo audit --no-fetch) | 7763350a4 | 0 | advisories ok, bans ok, licenses ok, sources ok; audit ok (5 allowed warnings)
+W1-6 | pqv (pqvault-core: cargo test; --features vectors --test vectors; clippy default + vectors) | 7763350a4 | 0 | 46 passed, 0 failed, 6 ignored (7 binaries; the anvil e2e stays local, W1-W6 renamed words only there); 0 warnings
+W1-6 | mtx (scaas-matrix: cargo test --features testing; clippy --features testing; pqchat-transport clippy) | 7763350a4 | 0 | 24 passed, 1 ignored (the Synapse e2e: W2 changed only tests/profile.rs, not run); 0 warnings. FLAKY: 2 of 3 runs red (tests/profile.rs one_client_per_profile_directory: remove_dir_all DirectoryNotEmpty after close; two_profiles_two_stores_no_shared_file: a file gone during the walk after close), 9 later runs green (5 --test profile, 3 full, 1 runner); open point, no change
+W1-6 | cli (scaas-cli: cargo test default; clippy --all-targets --features dev-chain-profiles -D warnings) | 7763350a4 | 0 | 33 passed (3 binaries); 0 warnings
+W1-6 | cli dev-chain-profiles cell (cargo test --features dev-chain-profiles) | 2249a32c6 (clients/ unchanged to 7763350a4) | 0 | 9 + 26 + 1 ignored
+W1-6 | cli-e2e (gates.sh: --features dev-chain-profiles --test e2e -- --ignored, anvil) | 7763350a4 | 0 | 1 passed; no anvil left
+W1-6 | cli audit (scaas-cli: lock changed by W6, scaas-profile added; no deny.toml there; cargo audit --no-fetch --ignore RUSTSEC-2026-0387) | 7763350a4 | 0 | ok; without the ignore 1 vulnerability: crypto-bigint 0.5.5 RUSTSEC-2026-0387, already in dev's scaas-cli lock (frost / alloy path, accepted for the SDK by CLI-UAL-51's Change)
+W1-6 | evm-scripts (test_forkcheck.py; test_deploy_pqchatstore.py; W5 renamed their chain-profile words) | 7763350a4 | 0 | 19 / 19 each
+W1-6 | rename (chain_profile_rename_check.py; self-test) | 7763350a4 | 0 | 0 hits; 6 / 6
+W1-6 | fmt (format.sh --check, every part; tools from the main checkout's scratchpad/tools/bin, forge on PATH) | 7763350a4 | 0 | 38 parts ok (first run red on the environment: tools not on PATH)
+W1-6 | docs (check; test_docs_check; paths) | 7763350a4 | 0 | 0 errors, 8 warnings (old budgets), 16 notes; ok; 0
+W1-6 | mutants: wave-2 rows stale by file (w1 2, w2 6, w3 4, w4 10, w5 5), each run alone | 7763350a4 | 0 | 27 killed; records w1 6/6, w2 6/6, w3 12/12, w4 10/10, w5 5/5, w6 16/16: 55 mutants, 55 killed, 0 stale
+W1-6 | mutants not re-run | - | - | wave-1 runners: 93 rows stale by file after wave 2 (up5 7, up6 9, up7 7, up8 6, up9 2, up4 1, up10 1, r1 30, r3 12, r6 18), all load; other plans' runners: no row newly fails to load (MERGE3)
