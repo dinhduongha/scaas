@@ -84,10 +84,11 @@ impl AppCore {
             alloy::primitives::Address::from(crate::op::addr20(&contract.to_ascii_lowercase())?);
         let (profile, _, pool) = crate::op::evm(&self.sdk, &chain)?;
         let pool = &pool;
+        // code above an app read's bound (1 MiB, as `read_app`'s answer) is no contract's: refused, never hashed
         let call = |at| async move {
             pool.code_at(&at, to)
                 .await
-                .map(|code| scaas_ua::keccak256(&code))
+                .map(|code| (code.len() <= super::READ_MAX).then(|| scaas_ua::keccak256(&code)))
         };
         let choice = crate::op::final_block(&profile);
         let purpose = Purpose::FeedsDecryption;
@@ -96,7 +97,14 @@ impl AppCore {
         } else {
             pool.read_at_block(choice, purpose, call).await?
         }
-        .value;
+        .value
+        .ok_or(SdkError::Argument)?;
         Ok(format!("0x{}", alloy::hex::encode(hash)))
+    }
+
+    /// The EIP-155 chain id of `chain`'s profile: the id the chain's node list checks every endpoint against (CLI-RPC-03), so
+    /// an app core names a chain by it without keeping a copy (pqchat-core's `chainstore` and `chain` entries).
+    pub fn chain_id(&self, chain: &str) -> Result<u64, SdkError> {
+        Ok(crate::op::evm(&self.sdk, chain)?.1)
     }
 }

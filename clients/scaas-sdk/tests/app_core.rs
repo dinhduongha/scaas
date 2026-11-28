@@ -373,7 +373,57 @@ async fn code_hash_app_is_a_trusted_code_read() {
         .unwrap(),
         keccak_hex(&[])
     );
-    assert_eq!(code(hash(a, APP_CONTRACT, true).await), "Argument");
+    assert_eq!(code(hash(a.clone(), APP_CONTRACT, true).await), "Argument");
+    // C4's final block (review B-1): with the head past it, the code is read at the final block's hash, never the head's
+    let blocks = |ch: &Fake| -> Vec<String> {
+        let ch = ch.lock().unwrap();
+        ch.requests
+            .iter()
+            .flat_map(
+                |r| match serde_json::from_str::<serde_json::Value>(r).unwrap() {
+                    serde_json::Value::Array(v) => v,
+                    v => vec![v],
+                },
+            )
+            .filter(|r| r["method"] == "eth_getCode")
+            .map(|r| {
+                let b = &r["params"][1];
+                b["blockHash"].as_str().or(b.as_str()).unwrap().to_string()
+            })
+            .collect()
+    };
+    let fin = {
+        let mut ch = chain.lock().unwrap();
+        ch.head = ch.finalized + 4;
+        ch.requests.clear();
+        ch.finalized
+    };
+    hash(a.clone(), APP_CONTRACT, false).await.unwrap();
+    assert_eq!(
+        blocks(&chain),
+        [fake_chain::hash_of(fin)],
+        "the final block's hash"
+    );
+    // review B-2: code above an app read's bound (1 MiB) is refused, not hashed; the control at the bound answers
+    let big = |n: usize| format!("0x{}", "60".repeat(n));
+    chain
+        .lock()
+        .unwrap()
+        .code
+        .insert(APP_CONTRACT.into(), big((1 << 20) + 1));
+    assert_eq!(code(hash(a.clone(), APP_CONTRACT, false).await), "Argument");
+    chain
+        .lock()
+        .unwrap()
+        .code
+        .insert(APP_CONTRACT.into(), big(1 << 20));
+    assert_eq!(
+        hash(a.clone(), APP_CONTRACT, false).await.unwrap(),
+        keccak_hex(&vec![0x60; 1 << 20])
+    );
+    // the profile's chain id, the one its endpoints are checked against (CLI-RPC-03); no such profile: `ChainUnknown`
+    assert_eq!(a.chain_id("local").unwrap(), CHAIN_ID);
+    assert!(a.chain_id("nowhere").is_err());
 }
 
 /// T26 A-5: an app record is prepared (its review and digest, nothing signed) and signed apart; the review is the SDK's from
