@@ -37,6 +37,12 @@ pub const HOME: &str = "0x5ca00000000000000000000000000000000000c1";
 pub const REPLICA: &str = "0x5ca00000000000000000000000000000000000c2";
 pub const UNLISTED: &str = "0x5ca00000000000000000000000000000000000c3";
 pub const CHAIN: &str = "local";
+/// A second profile of the SDK on the same fake chain, a test chain of another chain id (C-Chain and Fuji share `chain_uid`,
+/// so a store entry names its chain by the pair, UA-7 §4.2 O3 (a)); no `ChainConf` serves it unless a test lists it.
+pub const TESTNET: &str = "fuji-testnet";
+pub const TESTNET_ID: u64 = 43113;
+/// the `PqChatStore` address the tests' chain pins (an app takes it from the release data)
+pub const STORE: &str = "0x5ca00000000000000000000000000000000000d1";
 /// the `PqChatStore` runtime code hash the tests' chain pins (an app takes it from the release data)
 pub const STORE_CODE: &str = "0xc0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0de";
 pub const KIND: u16 = 0x0131;
@@ -96,8 +102,11 @@ pub fn discovered(url: String) -> EndpointConfig {
 
 /// The SDK over `rpc` (the fake chains' URLs), the repository mnemonic imported; its seed id.
 pub async fn sdk_on(rpc: Vec<EndpointConfig>, genesis: String) -> (Arc<Sdk>, String) {
+    let mut testnet = profile(rpc.clone(), genesis.clone());
+    testnet.key = TESTNET.into();
+    testnet.chain_id = Some(TESTNET_ID);
     let s = Sdk::open(SdkConfig {
-        profiles: vec![profile(rpc, genesis)],
+        profiles: vec![profile(rpc, genesis), testnet],
         store: Vaults::new(),
         authenticator: None,
         rp_id: None,
@@ -209,15 +218,20 @@ pub struct Acc {
 }
 
 pub fn acc(seed: &str, account: u32) -> Acc {
+    acc_of(seed, account, KIND)
+}
+
+/// [`acc`] of the UA key kind `kind`.
+pub fn acc_of(seed: &str, account: u32, kind: u16) -> Acc {
     let wl = Wallet::from_mnemonic(REPO, "").unwrap();
-    let k = wl.ua_key(KIND, account, 0).unwrap();
+    let k = wl.ua_key(kind, account, 0).unwrap();
     let id = k.ua().unwrap();
     Acc {
         ua: hex(&id),
         id,
         key: KeyRef::Ua {
             seed: seed.into(),
-            kind: KIND,
+            kind,
             account,
             index: 0,
         },
@@ -228,10 +242,10 @@ pub fn acc(seed: &str, account: u32) -> Acc {
 /// `a` registered on the fake registry with its own key data (`with` another UA's: a signature of another key).
 pub fn register(c: &Fake, a: &Acc, with: &Acc) {
     let wl = Wallet::from_mnemonic(REPO, "").unwrap();
-    let KeyRef::Ua { account, .. } = with.key else {
+    let KeyRef::Ua { account, kind, .. } = with.key else {
         panic!()
     };
-    let k = wl.ua_key(KIND, account, 0).unwrap();
+    let k = wl.ua_key(kind, account, 0).unwrap();
     let scaas_ua::wallet::KeyRef::Ua { kind, key_data, .. } = k.key_ref() else {
         panic!()
     };
@@ -257,8 +271,8 @@ pub fn conf() -> PqChatConfig {
         chains: vec![ChainConf {
             chain: CHAIN.into(),
             chain_uid: hex(&[7; 32]),
-            chain_id: Some(31337),
             chainstore_code_hash: Some(STORE_CODE.into()),
+            chainstore_address: Some(STORE.into()),
             registry: REGISTRY.into(),
             factory: FACTORY.into(),
             tree_gas: None,

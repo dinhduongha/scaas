@@ -173,14 +173,16 @@ fn sec(s: &str) -> Arc<SecretBytes> {
 
 /// `PqChatStore`'s runtime code hash as its release data pins it (`smartcontracts/evm/release-data/PqChatStore.json`).
 pub fn store_code_hash() -> String {
+    release("runtimeCodeHash")
+}
+
+/// The field `k` of `release-data/PqChatStore.json`, lower case.
+pub fn release(k: &str) -> String {
     let rel: serde_json::Value = serde_json::from_str(
         &std::fs::read_to_string(format!("{}/release-data/PqChatStore.json", sc())).unwrap(),
     )
     .unwrap();
-    rel["runtimeCodeHash"]
-        .as_str()
-        .unwrap()
-        .to_ascii_lowercase()
+    rel[k].as_str().unwrap().to_ascii_lowercase()
 }
 
 /// A deployed local chain with the SDK over it: anvil, or (the path-less delta P8, P8b) a node the runner started and
@@ -204,9 +206,9 @@ impl Local {
             chains: vec![ChainConf {
                 chain: CHAIN.into(),
                 chain_uid: self.uid.clone(),
-                chain_id: Some(31337),
-                // the release data's `PqChatStore` runtime code hash (spec 2026-11-21 §5.5, C4)
+                // the release data's `PqChatStore` runtime code hash and address (spec 2026-11-21 §5.5, C4)
                 chainstore_code_hash: Some(store_code_hash()),
+                chainstore_address: Some(release("address")),
                 registry: self.registry.clone(),
                 factory: self.factory.clone(),
                 // the chain's TreeKEM gas rows, the release data an app ships (the path-less delta P8: on a node that

@@ -51,6 +51,9 @@ pub struct Opened {
     pub room: crate::matrix::RoomUse,
     /// messages shown from the chain stores and the room's history
     pub shown: usize,
+    /// the chain stores not read this time, each by its index in the epoch's list with its code (unserved, unconfirmed, an RPC
+    /// failure: CLI-PQC-06, the session readable from the others); read again at the next open
+    pub skipped: Vec<(u32, String)>,
 }
 
 const KNOWN: &str = "sessions";
@@ -184,9 +187,11 @@ impl PqChat {
         })
     }
 
-    /// An accepted session put to use on this device: its latest epoch at home opened for `me` and in use, the stores it
-    /// lists confirmed (accepting them), its room joined (an attached client) and the latest messages read from its chain
-    /// stores (`storedRange`) and the room's history.
+    /// An accepted session put to use on this device: its latest epoch at home opened for `me` and in use; on the session's
+    /// first open here the stores it lists confirmed (the acceptance: a later epoch's new store waits for
+    /// [`PqChat::confirm_stores`], CLI-PQC-06); its room joined (an attached client) and the latest messages read from its
+    /// chain stores (`storedRange`) and the room's history. A chain store that cannot be read is skipped with its code
+    /// ([`Opened::skipped`]), the others and the room read.
     pub async fn open_session(&self, s: &SessionRef, me: &Me) -> Result<Opened, PqChatError> {
         self.require_accepted(&s.session_id)?;
         let latest = self.latest_epoch(s).await?;
@@ -195,11 +200,18 @@ impl PqChat {
             .await
             .map_err(drop_err)?;
         let ep = self.use_epoch(s, ep).await?;
-        self.confirm_stores(&ep)?;
+        if self.prefs(&s.session_id)?.confirmed.is_empty() {
+            self.confirm_stores(&ep)?;
+        }
         let info = self.info_of(&ep)?;
-        let mut shown = 0;
-        for e in info.stores.iter().filter(|e| e.on_chain()) {
-            shown += self.read_chain_store(&ep, e).await?;
+        let (mut shown, mut skipped) = (0, vec![]);
+        for (i, e) in (0u32..).zip(&info.stores) {
+            if e.on_chain() {
+                match self.read_chain_store(&ep, e).await {
+                    Ok(n) => shown += n,
+                    Err(x) => skipped.push((i, x.code().to_string())),
+                }
+            }
         }
         let mut room = crate::matrix::RoomUse::None;
         if self.matrix().is_some() {
@@ -212,6 +224,7 @@ impl PqChat {
             epoch: ep,
             room,
             shown,
+            skipped,
         })
     }
 }

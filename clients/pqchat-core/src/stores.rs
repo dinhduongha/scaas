@@ -104,12 +104,16 @@ impl PqChat {
         self.set_prefs(session, |p| p.receipts = Some(on))
     }
 
-    /// Every store `ep`'s list names, confirmed by the user: written to and read from from now on.
+    /// Every store `ep`'s list names, confirmed by the user: written to and read from from now on. A chain store added to a
+    /// session that had stores confirmed already (a rekey's) clears the spend consent: asked again with the new figure
+    /// (CLI-PQC-06).
     pub fn confirm_stores(&self, ep: &OpenEpoch) -> Result<(), PqChatError> {
         let stores = self.info_of(ep)?.stores;
         self.set_prefs(&ep.epoch.session_id, |p| {
+            let later = !p.confirmed.is_empty();
             for s in &stores {
                 if !p.confirmed.contains(s) {
+                    p.chain_spend &= !(later && s.on_chain());
                     p.confirmed.push(s.clone());
                 }
             }
@@ -141,9 +145,18 @@ impl PqChat {
         info.stores
             .iter()
             .filter(|e| match e {
-                StoreEntry::Chain { chain_uid, .. } | StoreEntry::Chainstore { chain_uid, .. } => {
+                StoreEntry::Chain {
+                    chain_id,
+                    chain_uid,
+                    ..
+                }
+                | StoreEntry::Chainstore {
+                    chain_id,
+                    chain_uid,
+                    ..
+                } => {
                     self.conf.chains.iter().any(|c| {
-                        c.chain_uid.eq_ignore_ascii_case(chain_uid) && c.chain.ends_with("-testnet")
+                        self.serves(c, chain_id, chain_uid) && c.chain.ends_with("-testnet")
                     })
                 }
                 _ => false,
@@ -343,7 +356,7 @@ impl PqChat {
                 Ok(String::new())
             }
             StoreEntry::Chain { .. } | StoreEntry::Chainstore { .. } => {
-                self.store_message(e, out, payer).await
+                self.deliver_chain(e, out, payer).await
             }
             _ => Err(PqChatError::StoreUnsupported),
         }

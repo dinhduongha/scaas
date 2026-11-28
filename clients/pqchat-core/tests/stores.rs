@@ -73,9 +73,6 @@ fn chain(contract: &str) -> Value {
     json!({"kind": "chain", "chainId": "31337", "chainUid": hex(&[7; 32]), "contract": contract})
 }
 
-/// A `PqChatStore` (CTR-CHAT-22) at `contract`.
-const STORE: &str = "0x5ca00000000000000000000000000000000000d1";
-
 /// `type(IPqChatStore).interfaceId`: its four selectors XORed (PqChatStore.t.sol `test_erc165`).
 const STORE_ID: &str = "0xf33ad180";
 
@@ -321,10 +318,15 @@ async fn ready() -> World {
 
 /// Alice's session (alice, bob) over `stores`, in use on her crate, its stores confirmed and their spend consented.
 async fn alice_sends(w: &World, stores: Vec<Value>) -> (Built, SessionRef) {
+    alice_sends_on(w, &w.pq, stores).await
+}
+
+/// [`alice_sends`] on the crate `pq` (its own configuration) over the world's port.
+async fn alice_sends_on(w: &World, pq: &PqChat, stores: Vec<Value>) -> (Built, SessionRef) {
     let b = signed_epoch(w, &w.alice, None, 1, &[&w.alice, &w.bob], stores).await;
     let s = sref(&b.e);
-    let ep =
-        w.pq.use_epoch(
+    let ep = pq
+        .use_epoch(
             &s,
             OpenEpoch {
                 chain: CHAIN.into(),
@@ -334,13 +336,13 @@ async fn alice_sends(w: &World, stores: Vec<Value>) -> (Built, SessionRef) {
         )
         .await
         .unwrap();
-    w.pq.confirm_stores(&ep).unwrap();
+    pq.confirm_stores(&ep).unwrap();
     // accepted with the spend consent (CLI-PQC-08)
-    w.pq.accept(&s, true).unwrap();
+    pq.accept(&s, true).unwrap();
     // its room (if listed) joined through the session and bound (CLI-PQC-05), then the client detached again
-    w.pq.attach_matrix(Arc::new(Room::default()));
-    w.pq.join_room(&ep).await.unwrap();
-    w.pq.detach_matrix();
+    pq.attach_matrix(Arc::new(Room::default()));
+    pq.join_room(&ep).await.unwrap();
+    pq.detach_matrix();
     (b, s)
 }
 
@@ -503,7 +505,7 @@ async fn stored_range_paged_sixteen() {
         w.pq.dropped(&s.session_id),
         BTreeMap::from([(DropReason::Member, 1), (DropReason::Decode, 1)])
     );
-    // the kept position: the next read starts past the end, and its page is empty
+    // the kept position: the next read starts at the end `storedCount` names, and reads no page
     assert_eq!(w.pq.read_chain_store(&ep, &st).await.unwrap(), 0);
     let offs: Vec<String> = w
         .net
@@ -514,7 +516,7 @@ async fn stored_range_paged_sixteen() {
         .filter(|r| r.1 == "IPqChat.storedRange")
         .map(|r| r.2["offset"].as_str().unwrap().to_string())
         .collect();
-    assert_eq!(offs, ["0", "16", "18"]);
+    assert_eq!(offs, ["0", "16"]);
     assert_eq!(w.net.writes(), 0);
 }
 
@@ -829,7 +831,13 @@ async fn rekey_by_a_member_adds_an_unconfirmed_store() {
         "StoreUnconfirmed"
     );
     assert_eq!(w.net.reads_of("IPqChat.storedRange"), 0);
+    // confirmed, the new chain store asks the spend consent again (E-3): refused before anything is signed, then sent
     w.pq.confirm_stores(&ep1).unwrap();
+    let e =
+        w.pq.send_content(&s, &me(&w.alice), &txt("y"), None, &opts(&w))
+            .await;
+    assert_eq!(code(e), "ChainCostUnconfirmed");
+    w.pq.consent_chain_spend(&s.session_id, true).unwrap();
     let rep =
         w.pq.send_content(&s, &me(&w.alice), &txt("y"), None, &opts(&w))
             .await
@@ -884,10 +892,10 @@ async fn test_chain_store_warned() {
     let w = ready().await;
     let mut c = conf();
     c.chains.push(ChainConf {
-        chain: "sepolia-testnet".into(),
+        chain: TESTNET.into(),
         chain_uid: hex(&[0x5e; 32]),
-        chain_id: Some(11155111),
         chainstore_code_hash: None,
+        chainstore_address: None,
         registry: REGISTRY.into(),
         factory: FACTORY.into(),
         tree_gas: None,
@@ -898,7 +906,7 @@ async fn test_chain_store_warned() {
         Arc::new(MemoryStore::new()),
         c,
     );
-    let test = json!({"kind": "chain", "chainId": "11155111", "chainUid": hex(&[0x5e; 32]), "contract": HOME});
+    let test = json!({"kind": "chain", "chainId": "43113", "chainUid": hex(&[0x5e; 32]), "contract": HOME});
     let info: pqchat_core::session::Info =
         serde_json::from_value(json!({"stores": [chain(HOME), test], "name": "", "topic": ""}))
             .unwrap();
@@ -1142,24 +1150,48 @@ async fn chainstore_written_and_read() {
     assert!(len <= 24_416, "{len}");
 }
 
-/// A `chainstore` address that does not answer `supportsInterface(IPqChatStore)` true is neither written nor read
-/// (`InstanceUnlisted`); the same session's store that does is (the positive control).
+/// A `chainstore` contract that does not answer `supportsInterface(IPqChatStore)` true is neither written nor read
+/// (`InstanceUnlisted`); the same store answering true is (the positive control, first).
 #[tokio::test(flavor = "multi_thread")]
 async fn chainstore_identity_checked() {
     let _one = ONE.lock().await;
     let w = ready().await;
     store_at(&w, STORE, true);
-    store_at(&w, UNLISTED, false);
+    let (b, s) = alice_sends(&w, vec![chainstore(STORE)]).await;
+    let rep =
+        w.pq.send_content(&s, &me(&w.alice), &txt("x"), None, &opts(&w))
+            .await
+            .unwrap();
+    assert!(sent(&rep.stores[0].1), "{rep:?}");
+    store_at(&w, STORE, false);
+    let rep =
+        w.pq.send_content(&s, &me(&w.alice), &txt("x"), None, &opts(&w))
+            .await
+            .unwrap();
+    assert_eq!(rep.stores[0].1, Delivery::Failed("InstanceUnlisted"));
+    assert_eq!(stored(&w).len(), 1);
+    let (bob, ep) = bob_reads(&w, &s, &b, true).await;
+    let e = bob.read_chain_store(&ep, &entry(&chainstore(STORE))).await;
+    assert_eq!(code(e), "InstanceUnlisted");
+    assert_eq!(w.net.reads_of("IPqChat.storedRange"), 0);
+}
+
+/// Review E-1 (3): a `chainstore` entry names the address the release data pins (CREATE2 binds the init code, so the store's
+/// state started empty): another address with the pinned code that claims the interface (a constructor could have written
+/// its lists) is neither written nor read, not even its code read; the pinned address beside it is written.
+#[tokio::test(flavor = "multi_thread")]
+async fn chainstore_address_pinned() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    store_at(&w, STORE, true);
+    store_at(&w, UNLISTED, true);
     let (b, s) = alice_sends(&w, vec![chainstore(STORE), chainstore(UNLISTED)]).await;
     let rep =
         w.pq.send_content(&s, &me(&w.alice), &txt("x"), None, &opts(&w))
             .await
             .unwrap();
     assert!(sent(&rep.stores[0].1), "{rep:?}");
-    assert!(
-        matches!(&rep.stores[1].1, Delivery::Failed(c) if *c == "InstanceUnlisted"),
-        "{rep:?}"
-    );
+    assert_eq!(rep.stores[1].1, Delivery::Failed("InstanceUnlisted"));
     assert_eq!(
         stored(&w).iter().map(|x| x.0.as_str()).collect::<Vec<_>>(),
         [STORE]
@@ -1169,7 +1201,15 @@ async fn chainstore_identity_checked() {
         .read_chain_store(&ep, &entry(&chainstore(UNLISTED)))
         .await;
     assert_eq!(code(e), "InstanceUnlisted");
-    assert_eq!(w.net.reads_of("IPqChat.storedRange"), 0);
+    let at_other = w
+        .net
+        .reads
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|r| r.0 == UNLISTED)
+        .count();
+    assert_eq!(at_other, 0, "nothing read at the other address");
 }
 
 /// A `chainstore` entry names its chain by `chainId` too (C-Chain and Fuji share `chainUid`): an entry whose chain id the app's
@@ -1259,67 +1299,455 @@ async fn chainstore_unconfirmed_neither_read_nor_written() {
     );
     bob.confirm_stores(&ep).unwrap();
     assert_eq!(bob.read_chain_store(&ep, &st).await.unwrap(), 0);
-    assert_eq!(w.net.reads_of("IPqChat.storedRange"), 1);
+    assert_eq!(w.net.reads_of("IPqChat.storedCount"), 1);
 }
 
 /// Spec 2026-11-21 §5.5 (C4): a `chainstore` contract is trusted only when its runtime code hash (a trusted read) equals the
-/// one the chain pins: other code that claims the interface is neither written nor read (`InstanceUnlisted`, its interface not
-/// even asked), and a chain that pins no hash serves no `chainstore` entry; the pinned store beside them is written.
+/// one the chain pins: the store's address with other code that claims the interface is neither written nor read
+/// (`InstanceUnlisted`, its interface not even asked), and a chain that pins no hash serves no `chainstore` entry; the pinned
+/// code at that address is written first (the positive control).
 #[tokio::test(flavor = "multi_thread")]
 async fn chainstore_code_hash_pinned() {
     let _one = ONE.lock().await;
     let w = ready().await;
     store_at(&w, STORE, true);
-    store_at(&w, UNLISTED, true);
-    w.net.code(UNLISTED, &hex(&[0xbd; 32]));
-    let (b, s) = alice_sends(&w, vec![chainstore(STORE), chainstore(UNLISTED)]).await;
+    let (b, s) = alice_sends(&w, vec![chainstore(STORE)]).await;
     let rep =
         w.pq.send_content(&s, &me(&w.alice), &txt("x"), None, &opts(&w))
             .await
             .unwrap();
     assert!(sent(&rep.stores[0].1), "{rep:?}");
-    assert!(
-        matches!(&rep.stores[1].1, Delivery::Failed(c) if *c == "InstanceUnlisted"),
-        "{rep:?}"
-    );
+    w.net.code(STORE, &hex(&[0xbd; 32]));
+    let rep =
+        w.pq.send_content(&s, &me(&w.alice), &txt("x"), None, &opts(&w))
+            .await
+            .unwrap();
+    assert_eq!(rep.stores[0].1, Delivery::Failed("InstanceUnlisted"));
+    assert_eq!(stored(&w).len(), 1);
     assert_eq!(
-        stored(&w).iter().map(|x| x.0.as_str()).collect::<Vec<_>>(),
-        [STORE]
+        w.net.reads_of("PqChatStore.supportsInterface"),
+        1,
+        "the other code's interface not asked"
     );
-    let asked: Vec<_> = w
-        .net
-        .reads
-        .lock()
-        .unwrap()
-        .iter()
-        .filter(|x| x.1 == "PqChatStore.supportsInterface")
-        .map(|x| x.0.clone())
-        .collect();
-    assert_eq!(asked, [STORE], "the other code's interface not asked");
     let (bob, ep) = bob_reads(&w, &s, &b, true).await;
-    let e = bob
-        .read_chain_store(&ep, &entry(&chainstore(UNLISTED)))
-        .await;
+    let e = bob.read_chain_store(&ep, &entry(&chainstore(STORE))).await;
     assert_eq!(code(e), "InstanceUnlisted");
-    // a chain that pins no `PqChatStore` hash: the pinned code there is not trusted either
+    w.net.code(STORE, STORE_CODE);
+    // a chain that pins no `PqChatStore` hash, or no address: the pinned code there is not trusted either
+    for no_pin in [true, false] {
+        let mut c = conf();
+        if no_pin {
+            c.chains[0].chainstore_code_hash = None;
+        } else {
+            c.chains[0].chainstore_address = None;
+        }
+        let carol = PqChat::with_net(
+            w.app.clone(),
+            w.net.clone(),
+            Arc::new(MemoryStore::new()),
+            c,
+        );
+        let ep = carol
+            .open_epoch(&s, &b.e.id, &w.bob.key, &w.bob.ua, None)
+            .await
+            .unwrap();
+        let ep = carol.use_epoch(&s, ep).await.unwrap();
+        carol.confirm_stores(&ep).unwrap();
+        carol.accept(&s, false).unwrap();
+        let e = carol
+            .read_chain_store(&ep, &entry(&chainstore(STORE)))
+            .await;
+        assert_eq!(code(e), "InstanceUnlisted", "no pin {no_pin}");
+    }
+    assert_eq!(w.net.reads_of("IPqChat.storedRange"), 0);
+}
+
+/// The crate over the world's port serving the test profile (`fuji-testnet`, chain id 43113) first and then `local` (31337),
+/// both of one `chain_uid` with the store pinned (C-Chain and Fuji share `chain_uid`).
+fn two_ids(w: &World) -> Arc<PqChat> {
     let mut c = conf();
-    c.chains[0].chainstore_code_hash = None;
-    let carol = PqChat::with_net(
+    let mut t = c.chains[0].clone();
+    t.chain = TESTNET.into();
+    c.chains.insert(0, t);
+    PqChat::with_net(
+        w.app.clone(),
+        w.net.clone(),
+        Arc::new(MemoryStore::new()),
+        c,
+    )
+}
+
+/// Reviews A-4, A-5, D-1, A-9 (a), (b): a `chain` or `chainstore` entry resolves by its `(chainId, chainUid)` pair, the chain id
+/// the SDK profile's (no second copy): two served chains of one `chain_uid`, the first of another id, still serve the 31337
+/// entry; a `chain` entry naming a chain id no served chain has is not written (its `chain_uid` alone no longer serves it); a
+/// served chain without a profile serves no entry; and only the entry of the test chain's id is warned as a test store.
+#[tokio::test(flavor = "multi_thread")]
+async fn store_entries_resolve_by_the_chain_pair() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    store_at(&w, STORE, true);
+    let pq = two_ids(&w);
+    let fuji_home =
+        json!({"kind": "chain", "chainId": "43114", "chainUid": hex(&[7; 32]), "contract": HOME});
+    let (_, s) = alice_sends_on(&w, &pq, vec![chainstore(STORE), chain(HOME), fuji_home]).await;
+    let rep = pq
+        .send_content(&s, &me(&w.alice), &txt("x"), None, &opts(&w))
+        .await
+        .unwrap();
+    assert!(sent(&rep.stores[0].1) && sent(&rep.stores[1].1), "{rep:?}");
+    assert_eq!(rep.stores[2].1, Delivery::Failed("InstanceUnlisted"));
+    // only the entry of the test chain's id is a test store, though both chains share its `chain_uid`
+    let info: pqchat_core::session::Info = serde_json::from_value(
+        json!({"stores": [chainstore(STORE), chainstore_on("43113", STORE)], "name": "", "topic": ""}),
+    )
+    .unwrap();
+    assert_eq!(
+        pq.test_chain_stores(&info),
+        [entry(&chainstore_on("43113", STORE))]
+    );
+    // a served chain the SDK has no profile of names no entry, whatever its `chain_uid`
+    let mut c = conf();
+    let mut x = c.chains[0].clone();
+    x.chain = "nowhere".into();
+    x.chain_uid = hex(&[9; 32]);
+    c.chains.push(x);
+    let pq = PqChat::with_net(
         w.app.clone(),
         w.net.clone(),
         Arc::new(MemoryStore::new()),
         c,
     );
-    let ep = carol
+    let none = json!({"kind": "chainstore", "chainId": "31337", "chainUid": hex(&[9; 32]), "contract": STORE});
+    let (_, s) = alice_sends_on(&w, &pq, vec![chainstore(STORE), none]).await;
+    let rep = pq
+        .send_content(&s, &me(&w.alice), &txt("x"), None, &opts(&w))
+        .await
+        .unwrap();
+    assert!(sent(&rep.stores[0].1), "{rep:?}");
+    assert_eq!(rep.stores[1].1, Delivery::Failed("InstanceUnlisted"));
+}
+
+/// Reviews A-3, D-2, E-5: the kept read position names the chain: the store at one address on two chains of one `chain_uid`
+/// (C-Chain and Fuji) is read from its own start on each.
+#[tokio::test(flavor = "multi_thread")]
+async fn read_position_per_chain() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    store_at(&w, STORE, true);
+    let (b, s) = alice_sends(&w, vec![chainstore(STORE), chainstore_on("43113", STORE)]).await;
+    let bob = two_ids(&w);
+    let ep = bob
         .open_epoch(&s, &b.e.id, &w.bob.key, &w.bob.ua, None)
         .await
         .unwrap();
-    let ep = carol.use_epoch(&s, ep).await.unwrap();
-    carol.confirm_stores(&ep).unwrap();
-    carol.accept(&s, false).unwrap();
-    let e = carol
-        .read_chain_store(&ep, &entry(&chainstore(STORE)))
-        .await;
-    assert_eq!(code(e), "InstanceUnlisted");
-    assert_eq!(w.net.reads_of("IPqChat.storedRange"), 0);
+    let ep = bob.use_epoch(&s, ep).await.unwrap();
+    bob.confirm_stores(&ep).unwrap();
+    bob.accept(&s, false).unwrap();
+    let hint = w.app.pqchat_hint(b.k.clone()).unwrap();
+    let m = sealed(
+        &w,
+        &w.alice,
+        &b.e,
+        &b.k,
+        0,
+        r#"{"body":"one","type":"text"}"#,
+    )
+    .await;
+    w.net.answer(
+        STORE,
+        "IPqChat.storedRange",
+        json!({"hint": hex(&hint), "offset": "0", "limit": "16"}),
+        json!({"0": [hex(&m.payload)]}),
+    );
+    for e in [chainstore(STORE), chainstore_on("43113", STORE)] {
+        bob.read_chain_store(&ep, &entry(&e)).await.unwrap();
+    }
+    let offs: Vec<String> = w
+        .net
+        .reads
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|r| r.1 == "IPqChat.storedRange")
+        .map(|r| r.2["offset"].as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(offs, ["0", "0"], "each chain from its own start");
+}
+
+/// Review E-1 (2): `storedCount` read first, held to what a store can be: a count above `STORED_MAX` (a list no gas paid for),
+/// a page shorter than the count promises, a count below the kept position (a list never shrinks): the store refused
+/// (`InstanceUnlisted`), nothing paged after it; the honest count beside them read (the positive control, first).
+#[tokio::test(flavor = "multi_thread")]
+async fn stored_count_checked() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let (b, s) = alice_sends(&w, vec![chain(HOME)]).await;
+    let (bob, ep) = bob_reads(&w, &s, &b, true).await;
+    let st = entry(&chain(HOME));
+    let hint = w.app.pqchat_hint(b.k.clone()).unwrap();
+    let m = sealed(
+        &w,
+        &w.alice,
+        &b.e,
+        &b.k,
+        0,
+        r#"{"body":"one","type":"text"}"#,
+    )
+    .await;
+    let count = |n: u64| {
+        w.net.answer(
+            HOME,
+            "IPqChat.storedCount",
+            json!({"hint": hex(&hint)}),
+            json!({"0": n.to_string()}),
+        )
+    };
+    w.net.answer(
+        HOME,
+        "IPqChat.storedRange",
+        json!({"hint": hex(&hint), "offset": "0", "limit": "16"}),
+        json!({"0": [hex(&m.payload)]}),
+    );
+    assert_eq!(bob.read_chain_store(&ep, &st).await.unwrap(), 1);
+    let pages = || w.net.reads_of("IPqChat.storedRange");
+    // a count no store can hold; a page short of the count; a count below the kept position (1)
+    for (n, why) in [
+        ((1 << 40) + 1, "above STORED_MAX"),
+        (3, "a short page"),
+        (0, "below the position"),
+    ] {
+        let before = pages();
+        w.net.answer(
+            HOME,
+            "IPqChat.storedRange",
+            json!({"hint": hex(&hint), "offset": "1", "limit": "16"}),
+            json!({"0": []}),
+        );
+        count(n);
+        assert_eq!(
+            code(bob.read_chain_store(&ep, &st).await),
+            "InstanceUnlisted",
+            "{why}"
+        );
+        assert!(pages() <= before + 1, "{why}");
+    }
+}
+
+/// Review E-1 (1): one read pages at most `READ_PAGES` pages (bounded work), keeps its position, and the next read resumes
+/// there.
+#[tokio::test(flavor = "multi_thread")]
+async fn stored_range_pages_capped() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let (b, s) = alice_sends(&w, vec![chain(HOME)]).await;
+    let (bob, ep) = bob_reads(&w, &s, &b, true).await;
+    let hint = w.app.pqchat_hint(b.k.clone()).unwrap();
+    let junk = vec![empty_payload(&hint); 16];
+    let cap = pqchat_core::chain_store::READ_PAGES as u64;
+    for p in 0..=cap {
+        w.net.answer(
+            HOME,
+            "IPqChat.storedRange",
+            json!({"hint": hex(&hint), "offset": (p * 16).to_string(), "limit": "16"}),
+            json!({"0": junk}),
+        );
+    }
+    let st = entry(&chain(HOME));
+    assert_eq!(bob.read_chain_store(&ep, &st).await.unwrap(), 0);
+    assert_eq!(w.net.reads_of("IPqChat.storedRange") as u64, cap);
+    assert_eq!(bob.read_chain_store(&ep, &st).await.unwrap(), 0);
+    let last: Vec<String> = w
+        .net
+        .reads
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|r| r.1 == "IPqChat.storedRange")
+        .map(|r| r.2["offset"].as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(
+        last[cap as usize],
+        (cap * 16).to_string(),
+        "resumed at the kept position"
+    );
+    assert_eq!(last.len() as u64, cap + 1);
+}
+
+/// Review E-4: an RPC failure while checking a stored payload's signature (the registry read) is the read's failure, not a
+/// `signature` drop: the position stays at the payload and the next read shows it.
+#[tokio::test(flavor = "multi_thread")]
+async fn verification_rpc_error_keeps_the_payload() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let (b, s) = alice_sends(&w, vec![chain(HOME)]).await;
+    let (bob, ep) = bob_reads(&w, &s, &b, true).await;
+    let hint = w.app.pqchat_hint(b.k.clone()).unwrap();
+    let m = sealed(
+        &w,
+        &w.alice,
+        &b.e,
+        &b.k,
+        0,
+        r#"{"body":"later","type":"text"}"#,
+    )
+    .await;
+    w.net.answer(
+        HOME,
+        "IPqChat.storedRange",
+        json!({"hint": hex(&hint), "offset": "0", "limit": "16"}),
+        json!({"0": [hex(&m.payload)]}),
+    );
+    let st = entry(&chain(HOME));
+    w.chain.lock().unwrap().sim_down = true;
+    let e = bob.read_chain_store(&ep, &st).await;
+    w.chain.lock().unwrap().sim_down = false;
+    assert_ne!(code(e), "Ok");
+    assert!(
+        bob.dropped(&s.session_id).is_empty(),
+        "{:?}",
+        bob.dropped(&s.session_id)
+    );
+    assert_eq!(bob.read_chain_store(&ep, &st).await.unwrap(), 1);
+}
+
+/// Review A-2 (spec 2026-11-21 §5.5's smallest bound, `env` at most 24,416 B for a `chainstore`): a member holds a KEM key, so
+/// the largest signature a sender of this build makes is `mldsa87`'s (`slhdsa128s` holds no KEM key: `KemHolder`, it is never a
+/// member); its largest text (the 16,384-B bucket) fits the bound and goes to both stores. The crate refuses a larger
+/// envelope for the `chainstore` alone (`ContentTooLarge`), a guard no envelope of this build reaches.
+#[tokio::test(flavor = "multi_thread")]
+async fn chainstore_envelope_bound() {
+    let _one = ONE.lock().await;
+    let wl = scaas_ua::wallet::Wallet::from_mnemonic(REPO, "").unwrap();
+    let slh = wl.ua_key(0x0133, 3, 0).unwrap().kem_key(1).err();
+    assert_eq!(slh.map(|e| e.code()), Some("KemHolder"));
+    let mut w = ready().await;
+    let big = acc_of(&w.seed, 3, 0x0134);
+    register(&w.chain, &big, &big);
+    not_msig(&w.net, &big.ua);
+    w.alice = big;
+    store_at(&w, STORE, true);
+    let (_, s) = alice_sends(&w, vec![chain(HOME), chainstore(STORE)]).await;
+    let rep =
+        w.pq.send_content(
+            &s,
+            &me(&w.alice),
+            &txt(&"a".repeat(BODY_MAX)),
+            None,
+            &opts(&w),
+        )
+        .await
+        .unwrap();
+    assert!(rep.stores.iter().all(|(_, d)| sent(d)), "{rep:?}");
+    let st = stored(&w);
+    assert_eq!(st[0].1, st[1].1, "the same bytes to both");
+    let len = unhex(st[1].1["env"].as_str().unwrap()).unwrap().len();
+    println!("[A-2] mldsa87, the 16,384-B bucket: env {len} B");
+    assert!(len <= pqchat_core::chain_store::ENV_MAX, "{len}");
+}
+
+/// A port over the fake without `code_hash` (the trait's default).
+struct NoCode(Arc<common::net::FakeNet>);
+
+#[async_trait]
+impl pqchat_core::net::Net for NoCode {
+    async fn read(
+        &self,
+        chain: &str,
+        contract: &str,
+        item: &'static str,
+        args: Value,
+    ) -> Result<Value, PqChatError> {
+        self.0.read(chain, contract, item, args).await
+    }
+    async fn prepare(
+        &self,
+        chain: &str,
+        contract: &str,
+        item: &'static str,
+        args: Value,
+        payer: &KeyRef,
+    ) -> Result<scaas_sdk::app_core::AppCall, PqChatError> {
+        self.0.prepare(chain, contract, item, args, payer).await
+    }
+    async fn submit(&self, call: scaas_sdk::app_core::AppCall) -> Result<String, PqChatError> {
+        self.0.submit(call).await
+    }
+}
+
+/// Review A-9 (c): the identity check's own failure is surfaced by its code, never taken for an answer: an RPC failure of the
+/// code read is that store's failure by the SDK's code (not `InstanceUnlisted`), and a port without the code read answers
+/// `Internal`; nothing is prepared at the store either way, the store written once the read answers (the positive control).
+#[tokio::test(flavor = "multi_thread")]
+async fn chainstore_check_failure_surfaced() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    store_at(&w, STORE, true);
+    let (_, s) = alice_sends(&w, vec![chainstore(STORE)]).await;
+    w.net.code_down.store(true, Ordering::SeqCst);
+    let rep =
+        w.pq.send_content(&s, &me(&w.alice), &txt("x"), None, &opts(&w))
+            .await
+            .unwrap();
+    assert_eq!(rep.stores[0].1, Delivery::Failed("NoTrustedEndpoint"));
+    w.net.code_down.store(false, Ordering::SeqCst);
+    let pq = PqChat::with_net(
+        w.app.clone(),
+        Arc::new(NoCode(w.net.clone())),
+        Arc::new(MemoryStore::new()),
+        conf(),
+    );
+    let (_, s2) = alice_sends_on(&w, &pq, vec![chainstore(STORE)]).await;
+    let rep = pq
+        .send_content(&s2, &me(&w.alice), &txt("x"), None, &opts(&w))
+        .await
+        .unwrap();
+    assert_eq!(rep.stores[0].1, Delivery::Failed("Internal"));
+    assert!(stored(&w).is_empty());
+    let rep =
+        w.pq.send_content(&s, &me(&w.alice), &txt("x"), None, &opts(&w))
+            .await
+            .unwrap();
+    assert!(sent(&rep.stores[0].1), "{rep:?}");
+}
+
+/// Reviews A-8, E-6, D-7, A-9 (g): chain entries are distinct by what they resolve to, not their spelling (the contract or
+/// `chainUid` in another case, `chainId` as a JSON number: `StoreListInvalid`); `chainId` is read as a JSON number or a decimal
+/// string (the number form served); a non-canonical decimal (`"031337"`, `"0x7a69"`, `" 31337"`) names no chain.
+#[tokio::test(flavor = "multi_thread")]
+async fn chain_entries_by_identity() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    store_at(&w, STORE, true);
+    let upper = json!({"kind": "chainstore", "chainId": "31337", "chainUid": hex(&[7; 32]).to_ascii_uppercase().replace("0X", "0x"), "contract": STORE.to_ascii_uppercase().replace("0X", "0x")});
+    let number = json!({"kind": "chainstore", "chainId": 31337, "chainUid": hex(&[7; 32]), "contract": STORE});
+    for twin in [upper, number.clone()] {
+        let i: pqchat_core::session::Info = serde_json::from_value(
+            json!({"stores": [chainstore(STORE), twin], "name": "", "topic": ""}),
+        )
+        .unwrap();
+        assert_eq!(
+            code(pqchat_core::session::check_stores(&i)),
+            "StoreListInvalid"
+        );
+    }
+    assert_eq!(
+        entry(&number),
+        entry(&chainstore(STORE)),
+        "the number form read as its decimal"
+    );
+    let bad: Vec<Value> = ["031337", "0x7a69", " 31337"]
+        .iter()
+        .map(|id| chainstore_on(id, STORE))
+        .collect();
+    let mut stores = vec![number];
+    stores.extend(bad);
+    let (_, s) = alice_sends(&w, stores).await;
+    let rep =
+        w.pq.send_content(&s, &me(&w.alice), &txt("x"), None, &opts(&w))
+            .await
+            .unwrap();
+    assert!(sent(&rep.stores[0].1), "{rep:?}");
+    for (i, d) in &rep.stores[1..] {
+        assert_eq!(*d, Delivery::Failed("InstanceUnlisted"), "entry {i}");
+    }
 }

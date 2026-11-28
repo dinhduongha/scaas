@@ -115,32 +115,50 @@ fn seen_key(epoch: &str, sender: &str, device: &str) -> String {
 }
 
 impl PqChat {
-    /// An envelope of `ep` read from a store: the checked message, or the reason it was dropped (counted).
+    /// An envelope of `ep` read from a store: the checked message, or the reason it was dropped (counted). An RPC error while
+    /// verifying its signature counts as `signature` here (the caller holds the envelope); a store read keeps its position
+    /// instead ([`PqChat::read_chain_store`]).
     pub async fn receive(&self, ep: &OpenEpoch, env: Vec<u8>) -> Result<Received, DropReason> {
-        let r = self.receive_inner(ep, env).await;
+        let sid = ep.epoch.session_id.clone();
+        self.receive_checked(ep, env).await.unwrap_or_else(|_| {
+            self.drops.add(&sid, DropReason::Signature);
+            Err(DropReason::Signature)
+        })
+    }
+
+    /// [`PqChat::receive`] with an RPC error while verifying the record's signature apart (CLI-PQC-07: drop what fails, not
+    /// what could not be checked): `Err`, nothing counted, the caller reads it again.
+    pub(crate) async fn receive_checked(
+        &self,
+        ep: &OpenEpoch,
+        env: Vec<u8>,
+    ) -> Result<Result<Received, DropReason>, PqChatError> {
+        let r = self.receive_inner(ep, env).await?;
         if let Err(d) = &r {
             self.drops.add(&ep.epoch.session_id, *d);
         }
-        r
+        Ok(r)
     }
 
-    async fn receive_inner(&self, ep: &OpenEpoch, env: Vec<u8>) -> Result<Received, DropReason> {
+    async fn receive_inner(
+        &self,
+        ep: &OpenEpoch,
+        env: Vec<u8>,
+    ) -> Result<Result<Received, DropReason>, PqChatError> {
         let (sid, eid) = (&ep.epoch.session_id, &ep.epoch.id);
-        let inner = self
+        let inner = match self
             .app
             .pqchat_open_envelope(ep.k.clone(), sid.clone(), eid.clone(), env)
-            .map_err(|e| {
-                if e.code() == "Aead" {
-                    DropReason::Envelope
-                } else {
-                    DropReason::Decode
-                }
-            })?;
+        {
+            Ok(i) => i,
+            Err(e) if e.code() == "Aead" => return Ok(Err(DropReason::Envelope)),
+            Err(_) => return Ok(Err(DropReason::Decode)),
+        };
         let r = inner.record;
         if r.session_id.to_ascii_lowercase() != *sid || r.epoch_id.to_ascii_lowercase() != *eid {
-            return Err(DropReason::Envelope);
+            return Ok(Err(DropReason::Envelope));
         }
-        let ok = self
+        match self
             .app
             .verify_pqchat_record(
                 ep.chain.clone(),
@@ -150,11 +168,12 @@ impl PqChat {
                 inner.sig,
             )
             .await
-            .unwrap_or(false);
-        if !ok {
-            return Err(DropReason::Signature);
+        {
+            Ok(true) => {}
+            Err(e @ scaas_sdk::SdkError::Rpc(_)) => return Err(e.into()),
+            _ => return Ok(Err(DropReason::Signature)),
         }
-        self.accept_record(ep, r).await
+        Ok(self.accept_record(ep, r).await)
     }
 
     /// A message posted at `instance` (`messageAt(sessionId, index)`, a trusted read), only from a listed instance: on an

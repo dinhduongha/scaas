@@ -390,6 +390,100 @@ async fn accepted_reads_the_stores_and_the_room() {
     assert_eq!(c.calls_of("join"), [room]);
 }
 
+/// Reviews A-1, D-3, E-2 (CLI-PQC-06: the session stays readable from the stores it can read): a `chainstore` entry this app
+/// cannot serve (a chain id no served chain has) is skipped with its code, the room joined and its history read.
+#[tokio::test(flavor = "multi_thread")]
+async fn open_skips_an_unservable_chain_store() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let server = Server::new();
+    let room = server.ordinary(ALICE, &[], false);
+    server
+        .rooms
+        .lock()
+        .unwrap()
+        .get_mut(&room)
+        .unwrap()
+        .invited
+        .insert(BOB.into());
+    let other =
+        json!({"kind": "chainstore", "chainId": "1", "chainUid": hex(&[7; 32]), "contract": STORE});
+    let s = found_one(&w, vec![room_entry(&room), other]).await;
+    for c in 1..3 {
+        server.post_as(
+            &room,
+            ALICE,
+            serde_json::from_slice(&ev(&w, &w.alice, &s, c).await.content).unwrap(),
+        );
+    }
+    let bob = device(&w, Arc::new(MemoryStore::new()));
+    bob.attach_matrix(Client::new(&server, BOB));
+    bob.sessions(&me(&w.bob)).await.unwrap();
+    let sr = sref(&s.e);
+    bob.accept(&sr, true).unwrap();
+    let o = bob.open_session(&sr, &me(&w.bob)).await.unwrap();
+    assert_eq!((o.room, o.shown), (RoomUse::Bound, 2));
+    assert_eq!(o.skipped, [(1, "InstanceUnlisted".to_string())]);
+}
+
+/// Review E-3 (CLI-PQC-06: a store the user has not seen is neither joined nor read until the user confirms it): a member's
+/// rekey adding a chain store is not confirmed by the next open: that store is skipped as `StoreUnconfirmed`, nothing read
+/// there; the store confirmed at the first open is read (the control).
+#[tokio::test(flavor = "multi_thread")]
+async fn open_does_not_confirm_a_rekeyed_store() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let s0 = found_one(&w, vec![chain_entry(HOME)]).await;
+    // `k`'s hint holds nothing at `contract`
+    let empty = |contract: &str, k: &Arc<scaas_sdk::app_core::AppKey>| {
+        let hint = w.app.pqchat_hint(k.clone()).unwrap();
+        w.net.answer(
+            contract,
+            "IPqChat.storedRange",
+            json!({"hint": hex(&hint), "offset": "0", "limit": "16"}),
+            json!({"0": []}),
+        );
+    };
+    empty(HOME, &s0.k);
+    let bob = device(&w, Arc::new(MemoryStore::new()));
+    bob.sessions(&me(&w.bob)).await.unwrap();
+    let sr = sref(&s0.e);
+    bob.accept(&sr, true).unwrap();
+    assert!(bob
+        .open_session(&sr, &me(&w.bob))
+        .await
+        .unwrap()
+        .skipped
+        .is_empty());
+    // bob's own rekey adding REPLICA (a member, not an admin)
+    let s1 = signed(
+        &w,
+        &w.bob,
+        Some(&s0.e),
+        2,
+        &[&w.alice, &w.bob],
+        &[&w.alice],
+        info(vec![chain_entry(HOME), chain_entry(REPLICA)], &[]),
+    )
+    .await;
+    child(&w.net, HOME, &s0.e.id, &s1.e.id);
+    at_home(&w, &s0.e, 2, &s1.e.id);
+    empty(HOME, &s1.k);
+    empty(REPLICA, &s1.k);
+    let o = bob.open_session(&sr, &me(&w.bob)).await.unwrap();
+    assert_eq!(o.epoch.epoch.id, s1.e.id);
+    assert_eq!(o.skipped, [(1, "StoreUnconfirmed".to_string())]);
+    let at_replica = w
+        .net
+        .reads
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|r| r.0 == REPLICA && r.1.starts_with("IPqChat.stored"))
+        .count();
+    assert_eq!(at_replica, 0, "nothing read at the unconfirmed store");
+}
+
 /// A session the UA left is declined on recovery (K11), never accepted; one it is still in is pending.
 #[tokio::test(flavor = "multi_thread")]
 async fn left_session_declined() {

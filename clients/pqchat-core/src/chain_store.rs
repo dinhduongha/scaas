@@ -16,45 +16,64 @@ use serde_json::json;
 /// `storedRange`'s page (the contract's `STORED_RANGE_MAX`).
 pub const PAGE: usize = 16;
 
+/// The most `storedRange` pages one [`PqChat::read_chain_store`] reads (bounded work per read; the kept position resumes at the
+/// next read).
+pub const READ_PAGES: usize = 64;
+
+/// The most entries a hint's list can hold: each costs its writer at least a `CREATE` and a new storage slot (above 50,000
+/// gas), so 2^40 of them is more gas than any chain has run; a count above it (or below the kept position: a list never
+/// shrinks) is no store's.
+pub const STORED_MAX: u64 = 1 << 40;
+
+/// The largest `env` a `PqChatStore` takes (CTR-CHAT-22: a blob of at most 24,576 B, so `env` at most 24,416 B): the
+/// smallest-bound rule of spec 2026-11-21 §5.5 for a `chainstore` entry.
+pub const ENV_MAX: usize = 24_416;
+
 /// `type(IPqChatStore).interfaceId`: `storeMessage`, `storedCount`, `storedAt` and `storedRange`'s selectors XORed (the forge
 /// pin `PqChatStore.t.sol` `test_erc165`).
 pub const IPQCHATSTORE_ID: &str = "0xf33ad180";
 
 impl PqChat {
-    /// The chain store `e` as this app serves it: its chain and contract. A `chain` entry's instance is listed by that chain's
-    /// factory (a trusted read); a `chainstore` entry resolves only to a served chain whose `chain_uid` and chain id it names
-    /// (C-Chain and Fuji share `chain_uid`), its contract a `PqChatStore` ([`PqChat::is_chat_store`]). `InstanceUnlisted`
-    /// otherwise, nothing read there.
+    /// Whether `c` is the chain an entry names by `(chainId, chainUid)` (UA-7 §4.2 O3 (a), NET-ALL-25: C-Chain and Fuji share
+    /// `chain_uid`): its `chain_uid`, and its SDK profile's chain id (the one the profile's endpoints are checked against,
+    /// CLI-RPC-03) in decimal. A chain without a profile names no entry.
+    pub(crate) fn serves(&self, c: &ChainConf, chain_id: &str, chain_uid: &str) -> bool {
+        c.chain_uid.eq_ignore_ascii_case(chain_uid)
+            && self
+                .app
+                .chain_id(&c.chain)
+                .is_ok_and(|i| i.to_string() == chain_id)
+    }
+
+    /// The chain store `e` as this app serves it: its chain and contract. The entry resolves only to a served chain of its
+    /// `(chainId, chainUid)` ([`PqChat::serves`]); a `chain` entry's instance is listed by that chain's factory (a trusted
+    /// read), a `chainstore` entry's contract is a `PqChatStore` ([`PqChat::is_chat_store`]). `InstanceUnlisted` otherwise,
+    /// nothing read there.
     async fn chain_store(&self, e: &StoreEntry) -> Result<(ChainConf, String), PqChatError> {
-        let (chain_uid, contract, chainstore) = match e {
+        let (chain_id, chain_uid, contract, store) = match e {
             StoreEntry::Chain {
+                chain_id,
                 chain_uid,
                 contract,
-                ..
-            } => (chain_uid, contract, None),
+            } => (chain_id, chain_uid, contract, false),
             StoreEntry::Chainstore {
                 chain_id,
                 chain_uid,
                 contract,
-            } => (chain_uid, contract, Some(chain_id)),
+            } => (chain_id, chain_uid, contract, true),
             _ => return Err(PqChatError::StoreUnsupported),
         };
-        // a `chainstore` entry's chain id in decimal, as the served chain states it
-        let id_of = |c: &ChainConf, id: &String| c.chain_id.is_some_and(|i| i.to_string() == *id);
         let c = self
             .conf
             .chains
             .iter()
-            .find(|c| {
-                c.chain_uid.eq_ignore_ascii_case(chain_uid)
-                    && chainstore.is_none_or(|id| id_of(c, id))
-            })
+            .find(|c| self.serves(c, chain_id, chain_uid))
             .ok_or(PqChatError::InstanceUnlisted)?
             .clone();
         let contract = contract.to_ascii_lowercase();
-        let known = match chainstore {
-            None => self.listed(&c.chain, &contract).await?,
-            Some(_) => self.is_chat_store(&c, &contract).await?,
+        let known = match store {
+            false => self.listed(&c.chain, &contract).await?,
+            true => self.is_chat_store(&c, &contract).await?,
         };
         if !known {
             return Err(PqChatError::InstanceUnlisted);
@@ -62,17 +81,24 @@ impl PqChat {
         Ok((c, contract))
     }
 
-    /// Whether `contract` on `c` is a `PqChatStore`: its runtime code hash equals the one `c`'s release data pins (spec
-    /// 2026-11-21 §5.5 C4; none pinned: no store) and it answers `supportsInterface(IPqChatStore)` true, both trusted reads.
-    /// An address without code has the empty code's hash.
+    /// Whether `contract` on `c` is a `PqChatStore`: the address `c`'s release data pins (compared before any read: CREATE2
+    /// binds the init code, so its storage started empty), its runtime code hash the one pinned there (spec 2026-11-21 §5.5 C4)
+    /// and its `supportsInterface(IPqChatStore)` true, both trusted reads. Either pin absent: no store. An address without code
+    /// has the empty code's hash.
     pub(crate) async fn is_chat_store(
         &self,
         c: &ChainConf,
         contract: &str,
     ) -> Result<bool, PqChatError> {
-        let Some(pin) = c.chainstore_code_hash.as_deref() else {
+        let (Some(pin), Some(addr)) = (
+            c.chainstore_code_hash.as_deref(),
+            c.chainstore_address.as_deref(),
+        ) else {
             return Ok(false);
         };
+        if !contract.eq_ignore_ascii_case(addr) {
+            return Ok(false);
+        }
         let code = self.net.code_hash(&c.chain, contract).await?;
         if !code.eq_ignore_ascii_case(pin) {
             return Ok(false);
@@ -126,10 +152,12 @@ impl PqChat {
         self.net.submit(call).await
     }
 
-    /// The envelopes of `ep` stored in the chain store `e` since the last read: paged by `storedRange`, [`PAGE`] at a time,
-    /// from the kept position to an empty or short page; each checked (CLI-PQC-07), a payload that does not decode or names
-    /// another hint dropped (`decode`). How many were shown. Only a store of `ep`'s list the user confirmed
-    /// (`StoreUnconfirmed`).
+    /// The envelopes of `ep` stored in the chain store `e` since the last read: `storedCount` (a count above [`STORED_MAX`] or
+    /// below the kept position, or a page shorter than it promises: `InstanceUnlisted`), then `storedRange` paged, [`PAGE`] at a
+    /// time and at most [`READ_PAGES`] pages, from the kept position (by chain id, `chain_uid`, contract and hint); each checked
+    /// (CLI-PQC-07), a payload that does not decode or names another hint dropped (`decode`). How many were shown. An RPC error
+    /// while checking a payload's signature is this read's failure, not a drop: the position stays at that payload. Only a
+    /// store of `ep`'s list the user confirmed (`StoreUnconfirmed`).
     pub async fn read_chain_store(
         &self,
         ep: &OpenEpoch,
@@ -143,13 +171,32 @@ impl PqChat {
         let (c, contract) = self.chain_store(e).await?;
         let hint = self.app.pqchat_hint(ep.k.clone())?;
         let key = format!(
-            "read/{}/{contract}/{}",
+            "read/{}/{}/{contract}/{}",
+            self.app.chain_id(&c.chain)?,
             c.chain_uid.to_ascii_lowercase(),
             hex(&hint)
         );
+        let keep = |o: u64| Items(&*self.store).update::<u64, _>(&key, |_| Ok(o));
         let mut offset: u64 = Items(&*self.store).get(&key)?.unwrap_or(0);
+        let v = self
+            .net
+            .read(
+                &c.chain,
+                &contract,
+                "IPqChat.storedCount",
+                json!({"hint": hex(&hint)}),
+            )
+            .await?;
+        let n: u64 = at(&v, "0")
+            .as_str()
+            .and_then(|x| x.parse().ok())
+            .filter(|n| (offset..=STORED_MAX).contains(n))
+            .ok_or(PqChatError::InstanceUnlisted)?;
         let mut shown = 0;
-        loop {
+        for _ in 0..READ_PAGES {
+            if offset >= n {
+                break;
+            }
             let a = json!({"hint": hex(&hint), "offset": offset.to_string(), "limit": PAGE.to_string()});
             let v = self
                 .net
@@ -159,21 +206,43 @@ impl PqChat {
             if page.len() > PAGE {
                 return Err(PqChatError::Internal);
             }
+            // the list only grows: a page shorter than the count promises is no store's
+            if (page.len() as u64) < (n - offset).min(PAGE as u64) {
+                return Err(PqChatError::InstanceUnlisted);
+            }
             for p in page {
                 let env = bytes(p)
                     .ok()
                     .and_then(|b| self.app.pqchat_decode_payload(b).ok())
                     .filter(|pl| pl.hint == hint);
                 match env {
-                    Some(pl) => shown += usize::from(self.receive(ep, pl.env).await.is_ok()),
+                    Some(pl) => match self.receive_checked(ep, pl.env).await {
+                        Ok(r) => shown += usize::from(r.is_ok()),
+                        Err(x) => {
+                            keep(offset)?;
+                            return Err(x);
+                        }
+                    },
                     None => self.drops.add(&sid, DropReason::Decode),
                 }
+                offset += 1;
             }
-            offset += page.len() as u64;
-            Items(&*self.store).update::<u64, _>(&key, |_| Ok(offset))?;
-            if page.len() < PAGE {
-                return Ok(shown);
-            }
+            keep(offset)?;
         }
+        Ok(shown)
+    }
+
+    /// `out` delivered to the chain store `e`: a `chainstore` envelope above [`ENV_MAX`] refused for that store
+    /// (`ContentTooLarge`, nothing prepared: spec 2026-11-21 §5.5's smallest bound), else [`PqChat::store_message`].
+    pub(crate) async fn deliver_chain(
+        &self,
+        e: &StoreEntry,
+        out: &Outgoing,
+        payer: &KeyRef,
+    ) -> Result<String, PqChatError> {
+        if matches!(e, StoreEntry::Chainstore { .. }) && out.sealed.env.len() > ENV_MAX {
+            return Err(PqChatError::ContentTooLarge);
+        }
+        self.store_message(e, out, payer).await
     }
 }
