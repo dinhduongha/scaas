@@ -652,7 +652,7 @@ MUTANTS = [
     ),
     (
         "B2-14: an unreadable index token ends the list",
-        [(TOK, "                        Err(e) if n >= listed && !matches!(e, SdkError::ChainProfileMismatch) => out", "                        Err(e) if false && n >= listed && !matches!(e, SdkError::ChainProfileMismatch) => out")],
+        [(TOK, "                        Err(e) if n >= listed && !matches!(e, SdkError::ChainProfileMismatch) => {", "                        Err(e) if false && n >= listed && !matches!(e, SdkError::ChainProfileMismatch) => {")],
         T + " --test wallet",
     ),
     (
