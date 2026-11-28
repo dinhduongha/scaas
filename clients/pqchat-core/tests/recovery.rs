@@ -24,6 +24,7 @@ use pqchat_core::matrix::{self, MatrixIn, RoomEvent, RoomUse, LOCKED_MAX};
 use pqchat_core::model::{hex, Epoch};
 use pqchat_core::net::{Net, SdkNet};
 use pqchat_core::session::StoreEntry;
+use pqchat_core::stores::Delivery;
 use pqchat_core::{Event, MemoryStore, PqChat};
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -482,6 +483,75 @@ async fn open_does_not_confirm_a_rekeyed_store() {
         .filter(|r| r.0 == REPLICA && r.1.starts_with("IPqChat.stored"))
         .count();
     assert_eq!(at_replica, 0, "nothing read at the unconfirmed store");
+}
+
+/// `k`'s hint holds nothing at `contract`.
+fn nothing_at(w: &World, contract: &str, k: &Arc<scaas_sdk::app_core::AppKey>) {
+    let hint = w.app.pqchat_hint(k.clone()).unwrap();
+    w.net.answer(
+        contract,
+        "IPqChat.storedRange",
+        json!({"hint": hex(&hint), "offset": "0", "limit": "16"}),
+        json!({"0": []}),
+    );
+}
+
+/// Review R-1 (CLI-PQC-06: the acceptance confirms the list the user saw): bob previews the session at epoch 0 (one chain
+/// store), a member's rekey adds REPLICA before bob accepts; the first open reads the previewed store and skips REPLICA
+/// (`StoreUnconfirmed`), and a send writes the previewed store only (REPLICA `Unconfirmed`).
+#[tokio::test(flavor = "multi_thread")]
+async fn accept_confirms_the_previewed_list() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let s0 = found_one(&w, vec![chain_entry(HOME)]).await;
+    let bob = device(&w, Arc::new(MemoryStore::new()));
+    bob.sessions(&me(&w.bob)).await.unwrap();
+    let sr = sref(&s0.e);
+    assert_eq!(bob.preview(&sr, &me(&w.bob)).await.unwrap().chain_stores, 1);
+    let s1 = signed(
+        &w,
+        &w.alice,
+        Some(&s0.e),
+        2,
+        &[&w.alice, &w.bob],
+        &[&w.alice],
+        info(vec![chain_entry(HOME), chain_entry(REPLICA)], &[]),
+    )
+    .await;
+    child(&w.net, HOME, &s0.e.id, &s1.e.id);
+    at_home(&w, &s0.e, 2, &s1.e.id);
+    nothing_at(&w, HOME, &s1.k);
+    nothing_at(&w, REPLICA, &s1.k);
+    bob.accept(&sr, true).unwrap();
+    let o = bob.open_session(&sr, &me(&w.bob)).await.unwrap();
+    assert_eq!(o.epoch.epoch.id, s1.e.id);
+    assert_eq!(o.skipped, [(1, "StoreUnconfirmed".to_string())]);
+    let rep = bob
+        .send_content(&sr, &me(&w.bob), &txt("x"), None, &opts(&w))
+        .await
+        .unwrap();
+    assert!(matches!(rep.stores[0], (0, Delivery::Sent(_))), "{:?}", rep.stores);
+    assert_eq!(rep.stores[1], (1, Delivery::Unconfirmed));
+}
+
+/// Reviews E-3, R-10 (a): accepted without a preview, the first open confirms the list with the spend consent given at the
+/// acceptance kept (only a later confirmation adding a chain store asks again): a send writes the chain store.
+#[tokio::test(flavor = "multi_thread")]
+async fn first_open_keeps_the_spend_consent() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let s = found_one(&w, vec![chain_entry(HOME)]).await;
+    nothing_at(&w, HOME, &s.k);
+    let bob = device(&w, Arc::new(MemoryStore::new()));
+    bob.sessions(&me(&w.bob)).await.unwrap();
+    let sr = sref(&s.e);
+    bob.accept(&sr, true).unwrap();
+    assert!(bob.open_session(&sr, &me(&w.bob)).await.unwrap().skipped.is_empty());
+    let rep = bob
+        .send_content(&sr, &me(&w.bob), &txt("x"), None, &opts(&w))
+        .await
+        .unwrap();
+    assert!(matches!(rep.stores[..], [(0, Delivery::Sent(_))]), "{:?}", rep.stores);
 }
 
 /// A session the UA left is declined on recovery (K11), never accepted; one it is still in is pending.

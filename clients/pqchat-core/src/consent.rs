@@ -118,9 +118,18 @@ impl PqChat {
     }
 
     /// The user's acceptance of `s` on this device, with the chain-store spend consent (local; the reads follow in
-    /// [`PqChat::open_session`]).
+    /// [`PqChat::open_session`]): the store list of the epoch last shown by [`PqChat::preview`] is confirmed with it, so a
+    /// later epoch's new store waits for the user's confirmation (CLI-PQC-06). Accepted without a preview, the list of the
+    /// latest epoch at the first open is confirmed.
     pub fn accept(&self, s: &SessionRef, chain_spend: bool) -> Result<(), PqChatError> {
         self.set_consent(s, Consent::Accepted, true)?;
+        self.set_prefs(&s.session_id, |p| {
+            for e in &p.seen.clone() {
+                if !p.confirmed.contains(e) {
+                    p.confirmed.push(e.clone());
+                }
+            }
+        })?;
         self.consent_chain_spend(&s.session_id, chain_spend)
     }
 
@@ -146,7 +155,7 @@ impl PqChat {
 
     /// A pending session as the user looks at it: its latest epoch at home opened locally for `me` (the own wrap, then
     /// `sealedInfo`), its room handed to the transport to hold the invite unanswered (`MatrixRoom` when the transport refuses
-    /// it). No store read, no join, no write.
+    /// it). No store read, no join, no write; the store list shown is kept on the device for the acceptance.
     pub async fn preview(&self, s: &SessionRef, me: &Me) -> Result<Preview, PqChatError> {
         let latest = self.latest_epoch(s).await?;
         let ep = self
@@ -155,6 +164,8 @@ impl PqChat {
             .map_err(drop_err)?;
         let handle = self.info(&ep)?;
         let info = crate::stores::read_info(&handle)?;
+        // what an acceptance confirms (CLI-PQC-06: the list the user saw, not a later epoch's)
+        self.set_prefs(&s.session_id, |p| p.seen = info.stores.clone())?;
         if let (Some(room), Some(t)) = (room_of(&info.stores), self.matrix()) {
             // a room the transport refuses to hold (scaas-matrix: one the account already uses as a Matrix room) is not
             // this session's: the preview fails closed

@@ -23,6 +23,9 @@ pub(crate) struct Prefs {
     pub chain_spend: bool,
     /// `None`: on unless a chain store is listed
     pub receipts: Option<bool>,
+    /// the store list the user last previewed while the session was pending: what an acceptance confirms (CLI-PQC-06)
+    #[serde(default)]
+    pub seen: Vec<StoreEntry>,
 }
 
 /// How one message goes on chain: the payer of its chain writes, and the user's choices for it.
@@ -85,7 +88,11 @@ impl PqChat {
             .unwrap_or_default())
     }
 
-    fn set_prefs(&self, session: &str, f: impl Fn(&mut Prefs)) -> Result<(), PqChatError> {
+    pub(crate) fn set_prefs(
+        &self,
+        session: &str,
+        f: impl Fn(&mut Prefs),
+    ) -> Result<(), PqChatError> {
         Items(&*self.store).update::<Prefs, _>(&prefs_key(session), |p| {
             let mut p = p.unwrap_or_default();
             f(&mut p);
