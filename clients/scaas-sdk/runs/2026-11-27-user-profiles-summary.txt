@@ -385,3 +385,9 @@ W1-6 | fmt (format.sh --check, every part; tools from the main checkout's scratc
 W1-6 | docs (check; test_docs_check; paths) | 7763350a4 | 0 | 0 errors, 8 warnings (old budgets), 16 notes; ok; 0
 W1-6 | mutants: wave-2 rows stale by file (w1 2, w2 6, w3 4, w4 10, w5 5), each run alone | 7763350a4 | 0 | 27 killed; records w1 6/6, w2 6/6, w3 12/12, w4 10/10, w5 5/5, w6 16/16: 55 mutants, 55 killed, 0 stale
 W1-6 | mutants not re-run | - | - | wave-1 runners: 93 rows stale by file after wave 2 (up5 7, up6 9, up7 7, up8 6, up9 2, up4 1, up10 1, r1 30, r3 12, r6 18), all load; other plans' runners: no row newly fails to load (MERGE3)
+RV D-1 D-2 D-3 D-6 D-7(1) D-10 | scaas-matrix cargo test --locked --offline -j2 --features testing, 4 full runs | f32683dbc | 0 | lib 14, deps 1, profile 15, e2e 1 ignored, each run
+RV D-1 D-2 D-3 D-6 D-7(1) D-10 | scaas-matrix formerly flaky tests (one_client_per_profile_directory, two_profiles_two_stores_no_shared_file, close_*, logout_*) repeated | 213c735b7 | 0 | 20 of 20 runs green
+RV D-1 D-2 D-3 D-6 D-7(1) D-10 | scaas-matrix clippy --all-targets --features testing -D warnings; --lib default; pqchat-transport clippy --all-targets | 213c735b7 | 0 | clean
+RV D-1 D-2 D-3 D-6 D-7(1) D-10 | docs_check check; format rust, py | 213c735b7 | 0 | 0 errors, 8 warnings (old budgets); clean
+RV D-1 D-2 D-3 D-7(1) | mutants rv, each run alone | f32683dbc | 0 | 9 mutants, 9 killed (record rv 9/9)
+RV D-1 D-2 D-3 | mutants r1 rows whose anchors moved (close keeps the client for the transport; records stored in the clear; a login over an existing store), each run alone | f32683dbc | 0 | 3 killed (record r1 37/37)
