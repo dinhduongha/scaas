@@ -23,6 +23,8 @@ UA_T = "cd clients/ua-rs && " + CAP + "--features app-core,user-profile,test-hoo
 SP = "clients/scaas-profile/src/"
 SP_T = "cd clients/scaas-profile && " + CAP
 SP_H = SP_T + "--features test-hooks "
+CK_P = "clients/clientkeys/src/profile.js"
+CK_T = "cd clients/clientkeys && ../../scripts/capped node --test "
 MUTANTS = [
     # group 1, scaas-matrix (D-1 = F-6 = H-3, D-2, D-3, D-7 part 1)
     ("D-1: a transport call not holding the gate",
@@ -134,6 +136,34 @@ MUTANTS = [
     ("B-10: the import keeps the cursors",
      [(SP + "export.rs", "    if let Ordered::Object(f) = &mut v {\n        f.retain(|(k, _)| k != \"cursors\");\n    }\n", "")],
      SP_H + "--test export import_drops_the_cursors"),
+    # group 2b, the platform wrap format (H-8 = G-2 = B-6, A-4 = G-4, A-3 clientkeys, the rename carry-over of A-5)
+    ("H-8: an open not comparing the label's platform with the envelope's",
+     [(SP + "profile.rs", "        || l.platform.as_deref() != env.platform.as_ref().map(|p| p.id.as_str())\n", "")],
+     SP_H + "--test hidden platform_wrap_put_back_after_disable_is_refused"),
+    ("H-8: an envelope write not naming its platform wrap in the label",
+     [(SP + "hidden.rs", "        let platform = env.platform.as_ref().map(|p| p.id.as_str());\n"
+       "        env.label = Some(seal_label(&keys, &env.id, env.rev, name, hidden, platform)?);\n",
+       "        env.label = Some(seal_label(&keys, &env.id, env.rev, name, hidden, None)?);\n")],
+     SP_H + "--test hidden platform_survives_a_rename_not_a_hide"),
+    ("H-8: the wrap id outside the platform wrap's AD",
+     [(UA_P, "    Ok([lp(WRAP_PLATFORM)?, wrap_id.to_vec(), public.to_vec()].concat())\n",
+       "    Ok([lp(WRAP_PLATFORM)?, public.to_vec()].concat())\n")],
+     UA_T + "--test profile platform_rows"),
+    ("A-4: platform lengths not checked at parse",
+     [(SP + "envelope.rs", "                        .is_none_or(|p| e.name.is_some() && p.ok())\n",
+       "                        .is_none_or(|_| e.name.is_some())\n")],
+     SP_H + "--test hidden platform_checked_at_parse"),
+    ("A-4: a platform accepted on an envelope without a name",
+     [(SP + "envelope.rs", "                        .is_none_or(|p| e.name.is_some() && p.ok())\n",
+       "                        .is_none_or(|p| p.ok())\n")],
+     SP_H + "--test hidden platform_checked_at_parse"),
+    ("A-3: clientkeys kPlat without the length check",
+     [(CK_P, "  if (secret.length !== 32 || secret.every((x) => x === 0)) throw new ProfileError(\"Argument\");\n",
+       "  if (secret.every((x) => x === 0)) throw new ProfileError(\"Argument\");\n")],
+     CK_T + "test/profile.test.js"),
+    ("A-5 carry-over: rename takes the hidden flag before the lock",
+     [(SP + "hidden.rs", "        if o.info().hidden != hidden {\n            return Err(Error::StoreConflict);\n        }\n", "")],
+     SP_H + "--test hidden rename_after_a_hide_keeps_it_hidden"),
 ]
 
 if __name__ == "__main__":

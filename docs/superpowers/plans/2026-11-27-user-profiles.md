@@ -108,9 +108,12 @@ These fill only what spec §7 and §10.1 leave open; everything the spec pins st
    `K_label`, `K_item`, `K_x` are `Data` handles; `K_name` is a `Derive` handle whose HMAC output is public (the file name).
    HKDF salt is empty for every key of spec §7.1.
 4. **Wraps** (`pass`, `platform.wrap`): `seal_key` output, `nonce ‖ ct ‖ tag` (60 bytes), AD = `"scaas/ua/v1/keywrap" ‖ 0x01 ‖
-   lp("scaas.profile.wrap" | "scaas.profile.platform") ‖ public JSON`, public JSON =
+   lp("scaas.profile.wrap") ‖ public JSON` for `pass`, `"scaas/ua/v1/keywrap" ‖ 0x01 ‖ lp("scaas.profile.platform") ‖ wrap_id ‖
+   public JSON` for `platform.wrap`, `wrap_id` the 16 bytes of `platform.id` (controller 2026-11-28, review H-8); the envelope's
+   `platform` = `{"id":"<b64 16>","salt":"<b64 32>","wrap":"<b64 60>"}`; public JSON =
    `{"format":"scaas.profile","v":1,"id":"<id>","state":"protected","gen":N,"kdf":{"alg":"argon2id","v":1,"m":M,"t":T,"p":4,"salt":"<b64>"}}`.
-5. **Label** plaintext: `{"name":"<NFC>","hidden":false|true}`; sealed `nonce ‖ ct ‖ tag`, AD spec §7.1:
+5. **Label** plaintext: `{"name":"<NFC>","hidden":false|true}`, then `,"platform":"<platform.id>"` while the envelope holds a
+   platform wrap (controller 2026-11-28, review H-8; an export's label never has it); sealed `nonce ‖ ct ‖ tag`, AD spec §7.1:
    `lp("scaas.profile.label") ‖ be16(1) ‖ lp(id) ‖ be64(rev)`, `rev` the holding envelope's, its 8 bytes last (owner
    2026-11-28, review F-2; task R6); re-sealed at every envelope write.
 6. **Item on disk**: `{"rev":N,"sealed":"<b64 of nonce ‖ ct ‖ tag>"}`; AD and file name spec §7.2; `N` = the item's stored rev.

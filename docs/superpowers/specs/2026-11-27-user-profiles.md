@@ -245,8 +245,8 @@ drop, never written in clear, never across the FFI). `profile.envelope` is canon
 | `name` | a visible profile's name (NFC), in clear: a hint, outside the wraps' associated data, checked against `label` after unlock; absent on a hidden profile |
 | `kdf` | protected: `{alg: "argon2id", v: 1, m, t, p: 4, salt: <16 random bytes, base64>}`, memory in KiB, the bounds of §7.5 |
 | `pass` | protected: `DEK_p` wrapped under `KEK_pass` (below) |
-| `platform` | optional, never on a hidden profile: `{salt: <32 random bytes>, wrap}`, `DEK_p` wrapped under `K_plat` |
-| `label` | protected: `{name, hidden}` sealed under `K_label` |
+| `platform` | optional, never on a hidden profile: `{id: <16 random bytes>, salt: <32 random bytes>, wrap}`, `DEK_p` wrapped under `K_plat`, `id` fresh at each enable; checked at parse (a salt not 32 bytes, a wrap not 60, an id not 16, or a `platform` on an envelope without `name`: `ProfileFormat`, review A-4) |
+| `label` | protected: `{name, hidden}`, and `platform: <platform.id>` while the envelope holds a platform wrap (controller 2026-11-28, review H-8), sealed under `K_label` |
 
 **Keys, each separated by its HKDF-SHA256 label** (distinct from each other and from PqVault's `P_k`, which is a bare Argon2id output):
 
@@ -270,11 +270,17 @@ would give the authentication key. Every sealed value is `nonce ‖ ciphertext �
 shown, without a terminator; integers big-endian at the width shown.
 
 - `pass` and `platform.wrap` are `ua-rs` `seal_key` wraps of `DEK_p` and keep its prefix (`"scaas/ua/v1/keywrap" ‖ u8(usage)`,
-  `appkey.rs`), followed by the caller's AD: `lp("scaas.profile.wrap")` (or `lp("scaas.profile.platform")`) ‖ the canonical JSON
-  object of **exactly** the public fields `format`, `v`, `id`, `state`, `gen` and `kdf`, in that order, with no other field (not
-  `rev`, not `name`). A changed state, generation, parameter or salt fails the wrap; clientkeys produces the same bytes. So `rename`,
-  `hide()` and `show()` re-seal only `label` under `DEK_p` and never touch the wraps: they need no passphrase and no biometric, and no
-  key outlives its call (`hide()` still drops the platform wrap, §7.6).
+  `appkey.rs`), followed by the caller's AD: `lp("scaas.profile.wrap")` (or `lp("scaas.profile.platform") ‖ platform.id`, its 16
+  bytes) ‖ the canonical JSON object of **exactly** the public fields `format`, `v`, `id`, `state`, `gen` and `kdf`, in that
+  order, with no other field (not `rev`, not `name`). A changed state, generation, parameter or salt fails the wrap, and a
+  platform wrap under another `platform.id`; clientkeys produces the same bytes. So `rename`, `hide()` and `show()` re-seal only
+  `label` under `DEK_p` and never touch the wraps: they need no passphrase and no biometric, and no key outlives its call
+  (`hide()` still drops the platform wrap, §7.6).
+- the label names the platform wrap it allows (controller 2026-11-28, review H-8): every envelope write seals the label with
+  `platform` = the envelope's `platform.id` (absent without a wrap). At open, by the passphrase or by the platform secret, a
+  label whose `platform` is not the envelope's `platform.id` (a `platform` object put back after a disable, or one the label
+  does not name) is `ProfileFormat`, nothing written. A disable's envelope write drops the id from the label, so an old wrap
+  put back opens nothing even where nothing removed the platform key (§7.6).
 - `label`: AD = `lp("scaas.profile.label") ‖ be16(1) ‖ lp(id) ‖ be64(rev)`, `rev` the envelope's own (owner O16, 2026-11-28):
   the domain, the profile-format version, the id, then the revision of the envelope that holds the label, last. Every envelope
   write (rename, `hide()`, `show()`, a re-seal's commit, a hint removed or repaired, anything that raises `rev`) re-seals the
@@ -472,8 +478,14 @@ only after the commit.
   secret is refused if the app left the lent buffer all zero (`prf.rs`'s `written` check, `AuthenticatorRefused`). Off by default, per
   profile and per device. The text at enable says: "every fingerprint or face enrolled in this OS account opens this profile on this
   device" (O11). An enrollment change invalidates the key; the passphrase remains. Desktop Linux has passphrase only.
-  `disable_platform_unlock`, a passphrase change and a parameter raise drop the wrap and the key. **Platform unlock never reaches a
-  hidden profile**: `enable_platform_unlock` on a hidden profile is `Argument`, and `hide()` drops an existing platform wrap and its
+  `disable_platform_unlock`, a passphrase change and a parameter raise drop the wrap and the key. **The key's removal**
+  (review B-6, G-2): the store drops the key through `ProfileKeychain::delete("scaas.profile.<id>.unlock")`, so an app whose
+  authenticator holds the platform key under that name removes it there; with an authenticator and no `ProfileKeychain`
+  nothing removes the key (the app may delete it itself). Either way `disable_platform_unlock` guarantees that no wrap made
+  before it opens the profile again: the label no longer names its `platform.id` (§7.1), so a wrap put back is `ProfileFormat`
+  whether or not the key survives; a passphrase change or a parameter raise gives a new `DEK_p` that no old wrap holds. Not
+  covered without a keychain: a whole older envelope written back with its file anchor (§14, the root writer). **Platform
+  unlock never reaches a hidden profile**: `enable_platform_unlock` on a hidden profile is `Argument`, and `hide()` drops an existing platform wrap and its
   key in the same envelope write.
 
 ### 7.7 Settings changes (CLI-UPR-26)

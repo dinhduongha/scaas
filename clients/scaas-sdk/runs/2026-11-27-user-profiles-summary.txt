@@ -405,3 +405,14 @@ RV group 2a | mutants rv (18 new rows, each named; 4 D-1 rows re-run after lib.r
 RV A-8 | mutant rv "D-1: close not waiting for the store's files" with scaas-matrix StoreKey boxed | af9aef25c | 1 | survived twice; killed at the array form (1ca6cdf76): controller
 RV A-3 | mutant r2 "B-6 an all-zero platform secret accepted" (anchor moved to k_platform's length check), run alone | 0169afbd4 | 0 | killed (record r2 13/13)
 RV group 2a | every runner's check (scaas-sdk, pqchat-core, scaas-matrix, runs/) | 0169afbd4 | 0 | only r2 "B-6 an all-zero platform secret accepted" stopped loading (fixed above); other not-loading rows pre-date this group (files untouched)
+RV H-8 A-4 A-3 A-5(rename) | scaas-profile cargo test, default and --features test-hooks | 61750f301 | 0 | 50 passed; 127 passed
+RV H-8 A-4 A-3 A-5(rename) | scaas-profile clippy --all-targets -D warnings, default and test-hooks | 61750f301 | 0 | clean
+RV H-8 A-4 A-3 A-5(rename) | ua-rs --features app-core,user-profile,test-hooks,vectors --test profile --test app_core | 61750f301 | 0 | 22 passed; 21 passed
+RV H-8 A-4 A-3 A-5(rename) | ua-rs clippy, four cells (default; user-profile,test-hooks,vectors; nd user-profile; nd key-handles); kh-nm | 61750f301 | 0 | clean; ok
+RV H-8 A-4 A-3 A-5(rename) | clientkeys npm test; ck-gen (generator to a temp dir, diff -r vectors/profile) | 61750f301 | 0 | 705 tests, 700 pass, 0 fail; identical
+RV H-8 A-4 A-3 A-5(rename) | SDK --features user-profile,test-hooks --test user_profile; --lib user_profile; clippy --all-targets | 61750f301 | 0 | 42 passed; 3 passed; clean
+RV H-8 A-4 A-3 A-5(rename) | format.sh --check rust js py; docs_check check; paths; test_docs_check | 61750f301 | 0 | clean; 0 errors, 8 warnings (old budgets); 0; ok
+RV H-8 A-4 A-3 A-5(rename) | mutants rv (7 new rows, each run alone) | 61750f301 | 0 | 34 mutants, 34 killed
+RV H-8 A-4 A-3 A-5(rename) | moved anchors re-run alone: r1 "G-2 an export takes hidden from the hint on disk", r6 "F-2 hide, show and rename keep the old label …", r6 "F-2 the hint repair keeps the old label" | 61750f301 | 0 | killed (r1 44/44, r6 28/28)
+RV H-8 A-4 A-3 A-5(rename) | platform-wrap rows of changed files re-run alone: r2 B-6 x2; rv A-3, A-5, A-9, A-7; w3 "the platform wrap kept at a passphrase change", "the platform key kept at a passphrase change", "the platform key kept at disable" | 61750f301 | 0 | killed (r2 13/13, rv 34/34, w3 12/12)
+RV H-8 A-4 A-3 A-5(rename) | every runner's check (scaas-sdk, pqchat-core, scaas-matrix, runs/) | 61750f301 | 0 | only the 3 r1/r6 rows above stopped loading (updated); other not-loading rows pre-date this group (files untouched)

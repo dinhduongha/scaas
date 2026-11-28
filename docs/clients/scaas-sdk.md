@@ -776,7 +776,13 @@ at its new revision; an older envelope written back with its revision raised ope
 `platform_rows`, `scaas-profile` `platform_enable_and_disable`, `platform_key_left_by_a_reseal_is_removed_at_open`):** the
 platform secret is exactly 32 bytes (the platform key's output; another length `Argument`, as an all-zero one), and a protected
 open of an envelope with no `platform` wrap removes the keychain item `scaas.profile.<id>.unlock` best-effort (a delete that
-failed at a re-seal or a `hide()` leaves no item for good).
+failed at a re-seal or a `hide()` leaves no item for good). **Change (controller 2026-11-28, review H-8, A-4; BUILT, vectors
+first: `envelope.json` `platform`, `labels`, `wrap_refusals`, `platform_refusals`; `scaas-profile`
+`platform_wrap_put_back_after_disable_is_refused`, `platform_checked_at_parse`, `platform_survives_a_rename_not_a_hide`):** the
+envelope's `platform` is `{id, salt, wrap}`, `id` 16 random bytes fresh at each enable and in the platform wrap's associated data
+after its domain; the sealed label names that id (`platform`) at every envelope write, and an open whose label does not name
+the envelope's `platform.id` is `ProfileFormat`, so a wrap put back after `disable_platform_unlock` opens nothing; a `platform`
+with a salt not 32 bytes, a wrap not 60, an id not 16, or on an envelope without a name is `ProfileFormat` at parse.
 
 <a id="CLI-UPR-13"></a>**CLI-UPR-13** — **At most 16 hidden profiles, created without ever being listed, never two with one name and
 passphrase, found by a bounded search over the envelopes with no early stop and one error; hidden from the list, not deniable on
@@ -906,7 +912,12 @@ secret key may carry its own passphrase, never opened by platform unlock** (owne
 ([CLI-UPR-24](#CLI-UPR-24)), Rust-only until the bindings (plan W7); the key-lock vault label BUILT in `ua-rs` and clientkeys). Everyone enrolled on the
 OS account opens a profile whose platform unlock is on. The user may lock each secret item with its own passphrase, optional per
 item: every seed (its own vault passphrase) and every imported native secret key; that passphrase is only typed, never opened by
-platform or biometric unlock.
+platform or biometric unlock. **Change (controller 2026-11-28, review B-6, G-2, H-8; BUILT):** the platform key's removal is
+the keychain's: `disable_platform_unlock`, `hide()` and a re-seal delete `scaas.profile.<id>.unlock` through `ProfileKeychain`,
+and an app whose `Authenticator` keeps the platform key under that name removes the key there. With an authenticator and no
+`ProfileKeychain` nothing removes the key; `disable_platform_unlock` still guarantees that no wrap made before it opens the
+profile again (the label no longer names its id, [CLI-UPR-12](#CLI-UPR-12)), whether or not the key survives. Not covered
+without a keychain: a whole older envelope written back with its file anchor (spec §14).
 
 <a id="CLI-UPR-24"></a>**CLI-UPR-24** — **The key lock: an imported key under its own passphrase, opened only by typing it, untouched
 by every seed-wide operation; what a platform unlock leaves readable is stated** (controller call; BUILT in `ua-rs` and clientkeys: the label, the `prf`
