@@ -46,14 +46,9 @@ MUTANTS = [
         [(C, 'eprintln!("DEVELOPMENT BUILD (dev-chain-profiles): chain profiles from a file, sha256 {d}")', "let _ = d;")],
         D + "profiles_pinned",
     ),
-    ("an overlay may raise a decimal cap", [(C, "(Ok(b), Ok(x)) if x <= b => Ok(Some(a.clone())),", "(Ok(_), Ok(_)) => Ok(Some(a.clone())),")], U + "config::tests::overlay_lowers_caps_and_adds_credentials_only"),
-    ("an overlay may raise max_gas", [(C, "if g > build.max_gas {", "if g > u64::MAX - 1 {")], U + "config::tests::overlay_lowers_caps_and_adds_credentials_only"),
-    (
-        "an overlay's unknown fields ignored (a chain_uid, a contract, an endpoint list)",
-        [(C, "#[derive(Deserialize, Default)]\n#[serde(deny_unknown_fields)]\nstruct Overlay {", "#[derive(Deserialize, Default)]\nstruct Overlay {")],
-        U + "config::tests::overlay_lowers_caps_and_adds_credentials_only",
-    ),
-    ("a credential file readable by others", [(C, "if m.permissions().mode() & 0o077 != 0 {", "if m.permissions().mode() & 0o007 != 0 {")], U + "config::tests::credential_file_readable_by_others_refused"),
+    # plan W6 (2026-11-28): the overlay is withdrawn into the profile's settings, applied by the SDK; these four rows' rules
+    # (a raised decimal cap, a raised max_gas, unknown fields, a credential file readable by others) are the rows of
+    # 2026-11-28-user-profiles-w6-mutants.py
     ("output unbounded", [(M, "if text.len() > OUTPUT_MAX {", "if text.len() > usize::MAX - 1 {")], U + "tests::output_bounded"),
     ("a secret line unbounded", [(M, "if n == 0 || n > SECRET_MAX {", "if n == 0 {")], U + "tests::secret_line_bounded"),
     ("the table draws outside text raw", [(M, "if c == ' ' || c.is_ascii_graphic() {", "if c == ' ' || !c.is_control() || true {")], U + "tests::table_escapes_what_a_terminal_acts_on"),
