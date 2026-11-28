@@ -473,21 +473,47 @@ must(ENV_MIGRATION.includes('"gen":0,"migration":"pending","name":"default"'), "
       ],
       [["tab:\t", 1]],
     ],
-  ].map(([c, part, rev, items, tombstones]) => ({
+    // controller 2026-11-28 call 3: part pqchat's per-session pruned-epoch watermarks
+    [
+      "pqchat with pruned-epoch watermarks",
+      "pqchat",
+      12,
+      [[`e/${UA}/5/seen/${UA}`, 2]],
+      [],
+      [
+        [UA, 4],
+        ["0x0b", 0],
+      ],
+    ],
+  ].map(([c, part, rev, items, tombstones, pruned = []]) => ({
     case: c,
     part,
     rev,
     items,
     tombstones,
-    json: p.manifestJson(part, rev, items, tombstones),
+    ...(pruned.length ? { pruned } : {}),
+    json: p.manifestJson(part, rev, items, tombstones, pruned),
   }));
   must(JSON.parse(manifests[4].json).items[3][0] === "Ａ", "UTF-8 sort");
   must(
     manifests[5].json.includes('["note:\\"quoted\\"",1],["path:a\\\\b",2]],"tombstones":[["tab:\\t",1]]'),
     "escapes",
   );
+  must(manifests[6].json.endsWith(`"tombstones":[],"pruned":[["0x0b",0],["${UA}",4]]}`), "pruned last, sorted");
+  must(!manifests[0].json.includes("pruned"), "no pruned field without a watermark");
   const manifestRefusals = [
     ["a name in both lists", "sdk", 3, [["keystore", 2]], [["keystore", 1]]],
+    [
+      "a session twice in pruned",
+      "pqchat",
+      3,
+      [],
+      [],
+      [
+        ["0x0b", 1],
+        ["0x0b", 2],
+      ],
+    ],
     [
       "a name twice in items",
       "sdk",
@@ -498,13 +524,14 @@ must(ENV_MIGRATION.includes('"gen":0,"migration":"pending","name":"default"'), "
       ],
       [],
     ],
-  ].map(([c, part, rev, items, tombstones]) => ({
+  ].map(([c, part, rev, items, tombstones, pruned = []]) => ({
     case: c,
     part,
     rev,
     items,
     tombstones,
-    error: refused(() => p.manifestJson(part, rev, items, tombstones)),
+    ...(pruned.length ? { pruned } : {}),
+    error: refused(() => p.manifestJson(part, rev, items, tombstones, pruned)),
   }));
   must(
     manifestRefusals.every((r) => r.error === "ProfileFormat"),

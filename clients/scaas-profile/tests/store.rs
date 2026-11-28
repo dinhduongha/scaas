@@ -600,6 +600,11 @@ fn list(v: &Value) -> Vec<(String, u64)> {
     serde_json::from_value(v.clone()).unwrap()
 }
 
+/// A row's pruned-epoch watermarks (absent: none).
+fn pruned(r: &Value) -> Vec<(String, u64)> {
+    r.get("pruned").map(list).unwrap_or_default()
+}
+
 /// Pinned format 7: every manifest row serialises to its bytes and parses back; the refusals (`ProfileFormat`, `VaultFormat`
 /// at the store) refused.
 #[test]
@@ -609,7 +614,9 @@ fn manifest_rows() {
     assert!(ok.len() >= 5);
     for r in ok {
         let (part, rev) = (r["part"].as_str().unwrap(), r["rev"].as_u64().unwrap());
-        let m = Manifest::from_lists(rev, list(&r["items"]), list(&r["tombstones"])).unwrap();
+        let m = Manifest::from_lists(rev, list(&r["items"]), list(&r["tombstones"]))
+            .and_then(|m| m.with_pruned(pruned(r)))
+            .unwrap();
         let json = r["json"].as_str().unwrap();
         assert_eq!(
             String::from_utf8(m.json(part).unwrap().to_vec()).unwrap(),
@@ -636,7 +643,8 @@ fn manifest_rows() {
             r["rev"].as_u64().unwrap(),
             list(&r["items"]),
             list(&r["tombstones"]),
-        );
+        )
+        .and_then(|m| m.with_pruned(pruned(r)));
         assert_eq!(code(m), "ProfileFormat", "{}", r["case"]);
     }
 }
@@ -912,4 +920,129 @@ fn raw_writer_inside_another_waits_for_the_lock() {
     assert_eq!(*got.lock().unwrap(), Some("ProfileBusy"));
     let (pt, rev) = c.get_raw(PQCHAT, SESSION).unwrap().unwrap();
     assert_eq!((&pt[..], rev), (&b"a"[..], 1));
+}
+
+/// Review C-1 = F-1 (controller 2026-11-28 call 3; spec §7.2, CLI-UPR-19): the raw face's delete removes an item at its
+/// stored rev (else `StoreConflict`, nothing removed) and leaves no tombstone (part `pqchat` holds none): the name leaves the
+/// manifest and its file goes; a name written again starts at 1. An absent item at 0: nothing. Another part: `Argument`.
+#[test]
+fn raw_delete_leaves_no_tombstone() {
+    let (d, k) = (tmp(), keys());
+    let c = Arc::new(open(&d, &k).unwrap());
+    let p = scaas_profile::RawPart::new(c.clone(), PQCHAT);
+    p.put("draft:a", 0, b"one").unwrap();
+    p.put("draft:a", 1, b"two").unwrap();
+    p.put("draft:b", 0, b"twin").unwrap();
+    for stale in [0, 1, 3] {
+        assert_eq!(code(p.delete("draft:a", stale)), "StoreConflict");
+    }
+    assert_eq!(
+        &p.get("draft:a").unwrap().unwrap().0[..],
+        b"two",
+        "nothing removed"
+    );
+    p.delete("draft:a", 2).unwrap();
+    assert!(p.get("draft:a").unwrap().is_none());
+    let m = c.manifest(PQCHAT).unwrap();
+    assert_eq!(names(&m.items), ["draft:b"]);
+    assert!(m.tombstones.is_empty());
+    assert!(!file_of(&d, &k, "pqchat", "draft:a").exists());
+    p.delete("draft:a", 0).unwrap();
+    p.put("draft:a", 0, b"again").unwrap();
+    assert_eq!(p.get("draft:a").unwrap().unwrap().1, 1);
+    assert_eq!(code(c.delete_raw(SDK, "settings", 0)), "Argument");
+    assert_eq!(&p.get("draft:b").unwrap().unwrap().0[..], b"twin");
+}
+
+/// Review C-1 = F-1 (controller 2026-11-28 call 3; spec §7.2, CLI-UPR-19): part `pqchat`'s per-session pruned-epoch
+/// watermark. `prune(session, epoch)` removes every item `e/<session>/<n>/…` with `n` at or below `epoch` (manifest entry and
+/// file), keeps the watermark in the sealed manifest, and refuses those names from then on (`Argument` on read, write and
+/// delete): an old file of a pruned item put back is refused, never read as live. The watermark only rises, is one entry per
+/// session, survives a reopen, and frees a full part. Twins: a later epoch, another session and a plain name stay; a name of
+/// the form badly written is `Argument`.
+#[test]
+fn pruned_epochs_are_gone_and_refused() {
+    let (d, k) = (tmp(), keys());
+    let c = Arc::new(open(&d, &k).unwrap());
+    let p = scaas_profile::RawPart::new(c.clone(), PQCHAT);
+    let s = "0xab";
+    for n in [
+        "e/0xab/1/seen",
+        "e/0xab/2/seen",
+        "e/0xab/3/seen",
+        "e/0xcd/1/seen",
+        "plain",
+    ] {
+        p.put(n, 0, b"x").unwrap();
+    }
+    let old = std::fs::read(file_of(&d, &k, "pqchat", "e/0xab/2/seen")).unwrap();
+    assert_eq!(p.pruned(s).unwrap(), None);
+    p.prune(s, 2).unwrap();
+    assert_eq!(p.pruned(s).unwrap(), Some(2));
+    let m = c.manifest(PQCHAT).unwrap();
+    assert_eq!(names(&m.items), ["e/0xab/3/seen", "e/0xcd/1/seen", "plain"]);
+    assert_eq!(names(&m.pruned), [s]);
+    assert!(!file_of(&d, &k, "pqchat", "e/0xab/1/seen").exists());
+    for n in ["e/0xab/1/seen", "e/0xab/2/seen", "e/0xab/2/other"] {
+        assert_eq!(code(p.get(n)), "Argument", "{n}");
+        assert_eq!(code(p.put(n, 0, b"y")), "Argument", "{n}");
+        assert_eq!(code(p.delete(n, 0)), "Argument", "{n}");
+    }
+    // an old copy put back: refused, never live
+    std::fs::write(file_of(&d, &k, "pqchat", "e/0xab/2/seen"), &old).unwrap();
+    assert_eq!(code(p.get("e/0xab/2/seen")), "Argument");
+    assert_eq!(code(p.put("e/0xab/2/seen", 1, b"y")), "Argument");
+    // only rises; a later epoch and the twins stay
+    p.prune(s, 1).unwrap();
+    assert_eq!(p.pruned(s).unwrap(), Some(2));
+    p.put("e/0xab/3/seen", 1, b"z").unwrap();
+    for n in ["e/0xcd/1/seen", "plain"] {
+        assert_eq!(&p.get(n).unwrap().unwrap().0[..], b"x", "{n}");
+    }
+    for bad in [
+        "e/0xab/02/x",
+        "e/0xab/x/y",
+        "e/0xab/3",
+        "e//3/x",
+        "e/0xab/9007199254740992/x",
+    ] {
+        assert_eq!(code(p.put(bad, 0, b"x")), "Argument", "{bad}");
+    }
+    for (bad, n) in [("", 1), ("a/b", 1), (s, 1 << 53)] {
+        assert_eq!(code(p.prune(bad, n)), "Argument", "{bad}");
+    }
+    assert_eq!(code(c.prune_raw(SDK, s, 1)), "Argument");
+    drop((p, c));
+    let c = Arc::new(open(&d, &k).unwrap());
+    let p = scaas_profile::RawPart::new(c.clone(), PQCHAT);
+    assert_eq!(p.pruned(s).unwrap(), Some(2), "kept across a reopen");
+    assert_eq!(code(p.get("e/0xab/2/seen")), "Argument");
+    // a full part freed by a prune: 65,536 entries sealed in place by hand, epoch items of one session
+    let mut m = c.manifest(PQCHAT).unwrap();
+    let mut i = 0;
+    while m.items.len() + m.pruned.len() < scaas_profile::PART_MAX {
+        m.items.insert(format!("e/0xef/{}/f{i}", i % 8), 1);
+        i += 1;
+    }
+    m.rev += 1;
+    let sealed = k
+        .seal_item(
+            "profile",
+            "manifest:pqchat",
+            m.rev,
+            &m.json("pqchat").unwrap(),
+        )
+        .unwrap();
+    std::fs::write(
+        manifest_file(&d, &k, "pqchat"),
+        format!(
+            r#"{{"rev":{},"sealed":"{}"}}"#,
+            m.rev,
+            base64::engine::general_purpose::STANDARD.encode(sealed)
+        ),
+    )
+    .unwrap();
+    assert_eq!(code(p.put("one-more", 0, b"x")), "ProfilePartFull");
+    p.prune("0xef", 3).unwrap();
+    p.put("one-more", 0, b"x").unwrap();
 }

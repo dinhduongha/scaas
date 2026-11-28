@@ -256,6 +256,29 @@
         ]
       ],
       "json": "{\"format\":\"scaas.profile-manifest\",\"v\":1,\"part\":\"pqvault\",\"rev\":3,\"items\":[[\"note:\\\"quoted\\\"\",1],[\"path:a\\\\b\",2]],\"tombstones\":[[\"tab:\\t\",1]]}"
+    },
+    {
+      "case": "pqchat with pruned-epoch watermarks",
+      "part": "pqchat",
+      "rev": 12,
+      "items": [
+        [
+          "e/0x1b10fe0ecad6db2b08f128756e79939f5b6139551516e48fcc1cdde88b8be4d1/5/seen/0x1b10fe0ecad6db2b08f128756e79939f5b6139551516e48fcc1cdde88b8be4d1",
+          2
+        ]
+      ],
+      "tombstones": [],
+      "pruned": [
+        [
+          "0x1b10fe0ecad6db2b08f128756e79939f5b6139551516e48fcc1cdde88b8be4d1",
+          4
+        ],
+        [
+          "0x0b",
+          0
+        ]
+      ],
+      "json": "{\"format\":\"scaas.profile-manifest\",\"v\":1,\"part\":\"pqchat\",\"rev\":12,\"items\":[[\"e/0x1b10fe0ecad6db2b08f128756e79939f5b6139551516e48fcc1cdde88b8be4d1/5/seen/0x1b10fe0ecad6db2b08f128756e79939f5b6139551516e48fcc1cdde88b8be4d1\",2]],\"tombstones\":[],\"pruned\":[[\"0x0b\",0],[\"0x1b10fe0ecad6db2b08f128756e79939f5b6139551516e48fcc1cdde88b8be4d1\",4]]}"
     }
   ],
   "manifest_refusals": [
@@ -273,6 +296,24 @@
         [
           "keystore",
           1
+        ]
+      ],
+      "error": "ProfileFormat"
+    },
+    {
+      "case": "a session twice in pruned",
+      "part": "pqchat",
+      "rev": 3,
+      "items": [],
+      "tombstones": [],
+      "pruned": [
+        [
+          "0x0b",
+          1
+        ],
+        [
+          "0x0b",
+          2
         ]
       ],
       "error": "ProfileFormat"

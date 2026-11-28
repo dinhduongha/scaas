@@ -243,20 +243,25 @@ export function itemJson(rev, sealed) {
   return JSON.stringify({ rev, sealed: b64(sealed) });
 }
 /** The plaintext of the item `manifest:<part>` of part `profile` (pinned format 7): each list sorted by the name's UTF-8 bytes,
- *  a name at most once in both lists (`ProfileFormat`), at most 65,536 entries (`ProfilePartFull`). */
-export function manifestJson(part, rev, items, tombstones) {
+ *  a name at most once in both lists (`ProfileFormat`), at most 65,536 entries (`ProfilePartFull`). `pruned` (part `pqchat`,
+ *  controller 2026-11-28 call 3): each session's pruned-epoch watermark `[session, epoch]`, a session at most once
+ *  (`ProfileFormat`), each an entry; the field is absent when the list is empty. */
+export function manifestJson(part, rev, items, tombstones, pruned = []) {
   const names = [...items, ...tombstones].map(([n]) => n);
   if (new Set(names).size !== names.length) throw new ProfileError("ProfileFormat", "manifest");
-  if (names.length > 65536) throw new ProfileError("ProfilePartFull");
+  if (new Set(pruned.map(([s]) => s)).size !== pruned.length) throw new ProfileError("ProfileFormat", "manifest");
+  if (names.length + pruned.length > 65536) throw new ProfileError("ProfilePartFull");
   const sorted = (l) => [...l].sort((a, c) => cmpUtf8(a[0], c[0])).map(([n, r]) => [n, r]);
-  return JSON.stringify({
+  const m = {
     format: MANIFEST_FORMAT,
     v: 1,
     part,
     rev,
     items: sorted(items),
     tombstones: sorted(tombstones),
-  });
+  };
+  if (pruned.length) m.pruned = sorted(pruned);
+  return JSON.stringify(m);
 }
 /** The first 16 bytes of SHA-256 of a file, lower-case hex (the anchor's `sha256`). */
 export const digest16 = (file) => bytesToHex(sha256(file).subarray(0, 16));

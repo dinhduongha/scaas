@@ -326,10 +326,11 @@ test("items: another name, part or rev fails the tag; two seals differ", () => {
 });
 
 test("items: manifests (tombstones, a re-created item above its tombstone) and their refusals", () => {
-  for (const r of ITEMS.manifests) assert.equal(p.manifestJson(r.part, r.rev, r.items, r.tombstones), r.json, r.case);
+  for (const r of ITEMS.manifests)
+    assert.equal(p.manifestJson(r.part, r.rev, r.items, r.tombstones, r.pruned), r.json, r.case);
   for (const r of ITEMS.manifest_refusals)
     assert.equal(
-      code(() => p.manifestJson(r.part, r.rev, r.items, r.tombstones)),
+      code(() => p.manifestJson(r.part, r.rev, r.items, r.tombstones, r.pruned)),
       r.error,
       r.case,
     );

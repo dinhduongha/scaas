@@ -512,3 +512,28 @@ fn platform_key_left_by_a_reseal_is_removed_at_open() {
     assert!(kc.get(&unlock).unwrap().is_none(), "removed at the open");
     assert!(o.info().protected);
 }
+
+/// Review C-1 = F-1 (controller 2026-11-28 call 3; spec §7.2): part `pqchat`'s pruned-epoch watermark is carried by a re-seal
+/// (it only rises), so a pruned epoch's names stay refused in the new generation. Twin: a kept epoch's item is carried.
+#[test]
+fn pruned_watermark_kept_at_reseal() {
+    let _k = kdf_lock();
+    let (_p, _id, o, _dir) = protected();
+    o.core()
+        .put_raw(PQCHAT, "e/0xab/1/seen", 0, b"old")
+        .unwrap();
+    o.core()
+        .put_raw(PQCHAT, "e/0xab/2/seen", 0, b"kept")
+        .unwrap();
+    o.core().prune_raw(PQCHAT, "0xab", 1).unwrap();
+    o.change_passphrase(PASS, PASS2, Some(TEST)).unwrap();
+    let c = o.core();
+    assert_eq!(c.pruned_raw(PQCHAT, "0xab").unwrap(), Some(1));
+    let e = c.put_raw(PQCHAT, "e/0xab/1/seen", 0, b"x").unwrap_err();
+    assert_eq!(e.code(), "Argument");
+    assert_eq!(
+        &c.get_raw(PQCHAT, "e/0xab/2/seen").unwrap().unwrap().0[..],
+        b"kept"
+    );
+    whole(&o);
+}
