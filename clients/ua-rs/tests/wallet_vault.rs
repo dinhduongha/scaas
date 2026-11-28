@@ -1459,6 +1459,57 @@ fn key_lock_mark_kept_against_an_older_manifest() {
     assert!(n.manifest().key_locked.is_empty(), "the positive twin");
 }
 
+/// Plan W3 (`Vault::lock_key`): `forget_import` drops one held import from the arena (its key and its vault's DEK), listed
+/// as before; the other import stays held; the key-locked vault opens it again by its passphrase. An unlisted import is
+/// `Argument`, a locked wallet `WalletLocked`.
+#[test]
+fn forget_import_drops_one_held_import() {
+    let (w, v) = key_locked();
+    let m = w.manifest();
+    w.forget_import(Network::Evm, 1).unwrap();
+    assert_eq!(code(w.imported_key(Network::Evm, 1)), "Argument");
+    assert!(!w.label_open(LOCKED), "its DEK dropped");
+    assert_eq!(w.manifest(), m, "still listed and marked");
+    assert_eq!(
+        code(w.imported_key(Network::Evm, 0)),
+        "ok",
+        "the positive twin: the other import held"
+    );
+    assert_eq!(code(w.forget_import(Network::Evm, 5)), "Argument");
+    w.open_label_vault(&v, Unlock::VaultPassphrase(KEY_PASS))
+        .unwrap();
+    assert_eq!(code(w.imported_key(Network::Evm, 1)), "ok");
+    w.lock();
+    assert_eq!(code(w.forget_import(Network::Evm, 1)), "WalletLocked");
+}
+
+/// Review B-1's reverse order (plan W3, CLI-UPR-24): a plain vault opened before any manifest holds the key; a later manifest
+/// that marks the import key-locked is taken and drops the held key (so no session keeps a key-locked key opened by the
+/// seed's passphrase). The positive twin: a manifest that does not mark it leaves the key held.
+#[test]
+fn key_lock_reverse_order_drops_the_held_key() {
+    let w = wallet("twelve_words");
+    w.ua_key(0x0102, 0, 0).unwrap();
+    w.import_native_key(Network::Evm, &[3; 32]).unwrap();
+    w.import_native_key(Network::Evm, &[4; 32]).unwrap();
+    let plain = w
+        .seal_label_vault("native-import:evm:1", PASS_SEED, None)
+        .unwrap();
+    let before = w.seal_label_vault("manifest", PASS_SEED, None).unwrap();
+    w.seal_label_vault(LOCKED, KEY_PASS, None).unwrap();
+    let after = w.seal_label_vault("manifest", PASS_SEED, None).unwrap();
+    for (m, held) in [(&after, false), (&before, true)] {
+        let o = wallet("twelve_words");
+        o.open_label_vault(&plain, Unlock::VaultPassphrase(PASS_SEED))
+            .unwrap();
+        assert_eq!(code(o.imported_key(Network::Evm, 1)), "ok", "control");
+        o.open_label_vault(m, Unlock::VaultPassphrase(PASS_SEED))
+            .unwrap();
+        assert_eq!(o.imported_key(Network::Evm, 1).is_ok(), held, "{held}");
+        assert_eq!(o.label_open("native-import:evm:1"), held, "{held}: DEK");
+    }
+}
+
 /// The backup and the device link leave a key-locked key out (held or not, its imported UA too) and `backup_left_out` says
 /// how many; the positive twin: the same key as a plain import travels in both.
 #[test]

@@ -191,7 +191,13 @@ pub(crate) fn key(sdk: &Sdk, r: &KeyRef) -> Result<Key, SdkError> {
         } => {
             let n = Network::from_name(network).ok_or(SdkError::Argument)?;
             let s = sdk.open_seed(seed)?;
-            let k = s.wallet.imported_key(n, *index)?;
+            // user-profiles spec §7.4: a key-locked import not opened by its passphrase signs nothing
+            let k = s.wallet.imported_key(n, *index).map_err(|e| {
+                match key_locked(&s.wallet, n, *index) {
+                    true => SdkError::KeyLocked,
+                    false => e.into(),
+                }
+            })?;
             Key::Native(s, k)
         }
         // a stored key row is read from the keystore: `key_opened`; an `msig` signs by its slots (`account::msig`)
@@ -215,7 +221,15 @@ fn bls_multi_kind() -> u16 {
     scaas_ua::bls_multi::KIND
 }
 
-/// `r`'s key after opening its vault when the session opens vaults on first use (an imported key under passkey unlock).
+/// Whether the seed's manifest marks import `n` of `network` key-locked (user-profiles spec §7.4).
+fn key_locked(w: &scaas_ua::wallet::Wallet, network: Network, n: u32) -> bool {
+    w.manifest()
+        .key_locked
+        .contains(&scaas_ua::wallet::ImportEntry { network, n })
+}
+
+/// `r`'s key after opening its vault when the session opens vaults on first use (an imported key under passkey unlock); a
+/// key-locked import opens by `Vault::unlock_key` only (`KeyLocked` while it is not open).
 pub(crate) async fn key_opened(sdk: &Sdk, r: &KeyRef) -> Result<Key, SdkError> {
     if let KeyRef::Imported {
         seed,
@@ -223,8 +237,11 @@ pub(crate) async fn key_opened(sdk: &Sdk, r: &KeyRef) -> Result<Key, SdkError> {
         index,
     } = r
     {
-        sdk.open_on_use(seed, &format!("native-import:{network}:{index}"))
-            .await?;
+        let n = Network::from_name(network).ok_or(SdkError::Argument)?;
+        if !key_locked(&sdk.open_seed(seed)?.wallet, n, *index) {
+            sdk.open_on_use(seed, &format!("native-import:{network}:{index}"))
+                .await?;
+        }
     }
     if let KeyRef::Key { seed, id } = r {
         drop(sdk.open_seed(seed)?);

@@ -367,6 +367,32 @@ impl Arena {
     }
 
     #[cfg(feature = "wallet")]
+    /// Drops import `e` from this arena (plan W3: `Wallet::forget_import`, a key-locked key locked again, review B-1's reverse
+    /// order): its secret and the DEKs of its two labels wiped and forgotten, the manifest untouched.
+    // ponytail: the wiped slots are not reused (a handle taken before reads zeros, never another key) until `lock`.
+    pub(crate) fn forget_import(&mut self, e: &super::manifest::ImportEntry) {
+        let n = e.network.name();
+        let labels = [
+            format!("native-import:{n}:{}", e.n),
+            format!("{}{n}:{}", super::vault::KEY_LOCKED, e.n),
+        ];
+        let id = KeyId::Import(e.n);
+        let mut slots: Vec<Slot> = self.keys.remove(&id).map(|k| k.0).into_iter().collect();
+        slots.extend(
+            labels
+                .iter()
+                .filter_map(|l| self.deks.remove(l))
+                .map(|d| d.0),
+        );
+        self.tested.remove(&id);
+        for s in slots {
+            if let Ok(b) = self.get_mut(s) {
+                b.zeroize();
+            }
+        }
+    }
+
+    #[cfg(feature = "wallet")]
     /// `secret` (and its public key data) as key `id`, a key not derived from the seed (an imported key).
     pub(crate) fn insert(&mut self, id: KeyId, secret: &[u8], public: Vec<u8>) -> Result<()> {
         let slot = self.put(secret)?;
@@ -512,6 +538,17 @@ impl SecretStore {
             if !keeps_held(a, &g.manifest, &m) {
                 return Err(Error::WalletMismatch);
             }
+        }
+        // review B-1's reverse order (plan W3): a held import `m` newly marks key-locked was opened from its plain vault; it
+        // opens again only by its own passphrase, so it is dropped here
+        let marked: Vec<_> = m
+            .key_locked
+            .iter()
+            .filter(|e| !g.manifest.key_locked.contains(e))
+            .copied()
+            .collect();
+        if let Some(a) = g.arena.as_mut() {
+            marked.iter().for_each(|e| a.forget_import(e));
         }
         g.manifest = m;
         Ok(())

@@ -263,6 +263,11 @@ pub const EXCLUDED: &[(&str, &str)] = &[
         "UserProfile::on_lock",
         "Rust-only: an app's Matrix client closed at lock (plan W2), no CLI client",
     ),
+    // plan W3: the key lock (Rust-only until W7's bindings); the CLI's `vault` key-lock commands are W6's
+    ("Vault::import_key_locked", "wave 2: W6's vault key-lock commands"),
+    ("Vault::unlock_key", "wave 2: W6's vault key-lock commands"),
+    ("Vault::lock_key", "wave 2: W6's vault key-lock commands"),
+    ("Vault::lock_key_separately", "wave 2: W6's vault key-lock commands"),
     ("UserProfile::settings", "wave 2: the CLI's profile commands"),
     ("UserProfile::set_settings", "wave 2: the CLI's profile commands"),
     ("UserProfile::set_passphrase", "wave 2: the CLI's profile commands"),

@@ -213,6 +213,54 @@ impl Vault {
             .unwrap_or_default()
     }
 
+    /// Opens the key-locked import `key` of the unlocked seed (user-profiles spec §7.4, CLI-UPR-24): its vault
+    /// `native-import-locked:<network>:<n>` by its own passphrase, typed; `Unlock::Passkey` and `Unlock::Platform` are
+    /// `Argument` (no PRF envelope opens it). Open until [`Vault::lock_key`], the seed's lock or the profile's. `VaultOpen` for a
+    /// wrong passphrase, `VaultFormat` for a vault that does not parse (one with a PRF envelope), `Argument` for an import with
+    /// no key-locked vault, `WalletLocked`. Rust-only until plan W7's bindings.
+    pub async fn unlock_key(
+        &self,
+        seed: String,
+        key: super::ImportedKey,
+        unlock: Unlock,
+    ) -> Result<(), SdkError> {
+        let Unlock::Passphrase(p) = unlock else {
+            return Err(SdkError::Argument);
+        };
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move {
+                let open = sdk.open_seed(&seed)?;
+                let e = sdk.entry(&seed).await?;
+                let label = format!("{}{}:{}", super::KEY_LOCKED, key.network, key.index);
+                if !e.vaults.contains_key(&label) {
+                    return Err(SdkError::Argument);
+                }
+                let v = vault_of(&e, &label)?;
+                sdk.heavy(move || {
+                    passphrase(&p, |p| {
+                        Ok(open
+                            .wallet
+                            .open_label_vault(&v, scaas_ua::wallet::Unlock::VaultPassphrase(p))?)
+                    })
+                })
+                .await
+            })
+            .await
+    }
+
+    /// Locks the key-locked import `key` again (user-profiles spec §7.4): its secret dropped from the seed's session, so a
+    /// signature by it is `KeyLocked` until [`Vault::unlock_key`]. `Argument` for an import that is not key-locked,
+    /// `WalletLocked`. Rust-only until plan W7's bindings.
+    pub async fn lock_key(&self, seed: String, key: super::ImportedKey) -> Result<(), SdkError> {
+        let open = self.sdk.open_seed(&seed)?;
+        let e = super::seeds::import_entry(&key)?;
+        if !open.wallet.manifest().key_locked.contains(&e) {
+            return Err(SdkError::Argument);
+        }
+        Ok(open.wallet.forget_import(e.network, e.n)?)
+    }
+
     /// The seed's info as listed now.
     pub async fn seed(&self, seed: String) -> Result<super::SeedInfo, SdkError> {
         let e = self.sdk.entry(&seed).await?;
@@ -250,13 +298,6 @@ impl Sdk {
     /// Opens label vault `label` of the open seed on its first use (spec §6.10, owner 2026-11-18 (b)): a no-op when it is open;
     /// else through the PRF key the unlock kept (`Argument` when the seed opened by passphrase, which opens every vault at
     /// unlock). `WalletLocked`, `VaultFormat` for a label the entry has not.
-    #[cfg_attr(
-        not(any(test, feature = "evm")),
-        expect(
-            dead_code,
-            reason = "its callers sign with an imported key (`wallet`, T12) or a pqz-held one (T16)"
-        )
-    )]
     pub(crate) async fn open_on_use(&self, seed: &str, label: &str) -> Result<(), SdkError> {
         let open = self.open_seed(seed)?;
         if open.wallet.label_open(label) {

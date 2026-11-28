@@ -878,8 +878,12 @@ refusal, the loops' skips, the backup and link left out, `ua-rs` `tests/wallet_v
 `native-import:` vault refused at every open path and the mark kept against an older manifest, `ua-rs`
 `key_lock_refuses_the_old_plain_vault`, `key_lock_mark_kept_against_an_older_manifest` (review B-1, B-4); BUILT in the SDK (controller call
 2026-11-28): the seed-wide loops of `vault/unlock.rs` and `vault/prf.rs` (the unlock, the passphrase re-wrap, the PRF enable and
-disable) skip it, `key_locked_vault_skipped_by_seed_wide_loops`; SPECIFIED: the SDK's calls (`import_key`'s key passphrase,
-`unlock_key`, `lock_key`, `lock_key_separately`, `KeyLocked`), wave 2). `import_key` takes an
+disable) skip it, `key_locked_vault_skipped_by_seed_wide_loops`; BUILT in the SDK (plan W3a): `Vault::{import_key_locked,
+unlock_key, lock_key, lock_key_separately}` and `KeyLocked`, `vault::tests::kl_*`, `ua-rs` `Wallet::forget_import`
+(`forget_import_drops_one_held_import`) and review B-1's reverse order (a manifest that newly marks a held import drops it,
+`key_lock_reverse_order_drops_the_held_key`); the key passphrase is `Vault::import_key_locked`'s argument, Rust-only until
+the bindings' regeneration (plan W7) makes it `ImportKey.key_passphrase` (controller call W3); the SDK has no backup or link
+call, so `Wallet::backup_left_out` is the count an app shows). `import_key` takes an
 optional key passphrase; such a key is the vault `native-import-locked:<network>:<n>` with a pin envelope only, opened by
 `unlock_key` alone, never by the seed's unlock of any kind, a passkey, a platform secret or the profile's unlock; every seed-wide loop
 (re-wrap, PRF enable and disable, same-DEK re-seal, retained-PRF open) skips it, and a reader refuses one that carries a `prf`

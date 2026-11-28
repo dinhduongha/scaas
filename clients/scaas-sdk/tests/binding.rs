@@ -84,6 +84,11 @@ fn exported_async() -> BTreeSet<(String, String)> {
         ("Wallet", "native_sign"),
         ("Vault", "lock"),
         ("Vault", "lock_all"),
+        // user-profiles plan W3: the key lock's calls, bound with `ImportKey.key_passphrase` at W7's one regeneration
+        ("Vault", "import_key_locked"),
+        ("Vault", "unlock_key"),
+        ("Vault", "lock_key"),
+        ("Vault", "lock_key_separately"),
     ];
     exported(true)
         .into_iter()
