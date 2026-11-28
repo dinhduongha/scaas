@@ -737,8 +737,12 @@ and labels (the keystore's public fields), `set_passphrase` takes `ConfirmMigrat
 <a id="CLI-UPR-12"></a>**CLI-UPR-12** — **A profile's items are sealed under its own random data key, wrapped by Argon2id of its
 passphrase; every state refuses what does not belong to it** (controller call; BUILT: `vectors/profile/envelope.json`, `ua-rs`
 `tests/profile.rs`, `scaas-profile` `g3_state_flipped_and_marker`, `g3_unprotected_refuses_sealed`, `name_hint`,
-`set_passphrase_seals_and_keeps`; hide and a hidden rename take the passphrase ([CLI-UPR-13](#CLI-UPR-13)); SPECIFIED: the biometric
-wrap's use (its associated-data row built) and the clients' announcement, wave 2). An envelope with per-profile parameters
+`set_passphrase_seals_and_keeps`; hide and a hidden rename take the passphrase ([CLI-UPR-13](#CLI-UPR-13)); BUILT (plan W3b): the
+biometric wrap's use, `UserProfile::{enable_platform_unlock, disable_platform_unlock}`, `ProfileUnlock::Platform`, `scaas-profile`
+`Profiles::{open_platform, platform_salt}`, `OpenProfile::{enable_platform, disable_platform}`, the SDK's `g6_*`,
+`name_hint_platform_open_after_rename`, `settings_platform_unlock_cannot_weaken`, `scaas-profile`
+`platform_vector_file_opens_by_its_secret` (the wrap's associated-data row); Rust-only until the bindings (plan W7); SPECIFIED:
+the clients' announcement, wave 2). An envelope with per-profile parameters
 (default 64 MiB / 3 / 4); the wraps' associated data the canonical object of exactly its public fields format, version, id, state,
 generation and parameters with their salt, after `ua-rs`'s `seal_key` prefix; the visible name a clear hint outside it, checked
 against the sealed label after unlock (`ProfileIndexMismatch`, the hint rewritten from the label), so rename, hide and show need no
@@ -865,8 +869,8 @@ codes: the store face passes them through by name (they were `Unavailable`), `va
 name, and the wasm store's JS names and the bindings carry them.
 
 <a id="CLI-UPR-23"></a>**CLI-UPR-23** — **Platform unlock on a shared OS account is an accepted risk; each seed and each imported
-secret key may carry its own passphrase, never opened by platform unlock** (owner 2026-11-27; SPECIFIED: platform unlock and the SDK's key-lock calls, wave 2; the key-lock
-vault label BUILT in `ua-rs` and clientkeys, [CLI-UPR-24](#CLI-UPR-24)). Everyone enrolled on the
+secret key may carry its own passphrase, never opened by platform unlock** (owner 2026-11-27; BUILT in the SDK (plan W3): platform unlock of a profile ([CLI-UPR-12](#CLI-UPR-12)) and the key-lock calls
+([CLI-UPR-24](#CLI-UPR-24)), Rust-only until the bindings (plan W7); the key-lock vault label BUILT in `ua-rs` and clientkeys). Everyone enrolled on the
 OS account opens a profile whose platform unlock is on. The user may lock each secret item with its own passphrase, optional per
 item: every seed (its own vault passphrase) and every imported native secret key; that passphrase is only typed, never opened by
 platform or biometric unlock.

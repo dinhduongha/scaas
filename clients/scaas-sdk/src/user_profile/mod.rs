@@ -151,9 +151,38 @@ impl ImportReview {
 
 const STATE: &str = "sdk.state";
 
-/// How a protected profile opens (spec §11; the platform unlock is wave 2).
+/// How a protected profile opens (spec §11): its passphrase, typed, or its platform wrap through the configured
+/// authenticator's platform secret (plan W3b, spec §7.6).
 pub enum ProfileUnlock {
     Passphrase(Arc<SecretBytes>),
+    Platform,
+}
+
+/// The platform secret of profile `id`'s key `scaas.profile.<id>.unlock` with `salt`, written by `auth` into a fresh 32-byte
+/// secret: `AuthenticatorRefused` for no authenticator, a refusal or a secret the app never wrote (all zero, `prf.rs`).
+async fn platform_secret(
+    auth: &Option<Arc<dyn Authenticator>>,
+    id: &str,
+    salt: Vec<u8>,
+    policy: Option<crate::platform::KeyPolicy>,
+) -> Result<Arc<SecretBytes>, SdkError> {
+    let auth = auth.clone().ok_or(SdkError::AuthenticatorRefused)?;
+    let out = Arc::new(SecretBytes::new(32)?);
+    let reason = match policy {
+        Some(_) => "enable profile unlock",
+        None => "unlock profile",
+    };
+    auth.platform_secret(
+        keychain_name(id, "unlock"),
+        salt,
+        reason.into(),
+        policy,
+        out.clone(),
+    )
+    .await
+    .map_err(|_| SdkError::AuthenticatorRefused)?;
+    crate::vault::prf::written(&out)?;
+    Ok(out)
 }
 
 /// What [`UserProfile::sdk`] takes: the store, the authenticator and the limits are the profile's.
@@ -228,9 +257,19 @@ impl UserProfiles {
         unlock: Option<ProfileUnlock>,
     ) -> Result<Arc<UserProfile>, SdkError> {
         let p = self.profiles.clone();
-        let open = run(move || match unlock {
-            Some(ProfileUnlock::Passphrase(pass)) => pass.with(|b| p.open(&id, Some(b))),
-            None => p.open(&id, None),
+        let secret = match unlock {
+            Some(ProfileUnlock::Platform) => {
+                let (q, i) = (p.clone(), id.clone());
+                let salt = run(move || q.platform_salt(&i)).await?;
+                let salt = salt.ok_or(SdkError::ProfileOpen)?;
+                Some(platform_secret(&self.authenticator, &id, salt, None).await?)
+            }
+            _ => None,
+        };
+        let open = run(move || match (unlock, secret) {
+            (_, Some(s)) => s.with(|b| p.open_platform(&id, b)),
+            (Some(ProfileUnlock::Passphrase(pass)), _) => pass.with(|b| p.open(&id, Some(b))),
+            _ => p.open(&id, None),
         })
         .await?;
         Ok(self.profile(open))
@@ -513,6 +552,42 @@ impl UserProfile {
     pub async fn hide(&self, passphrase: Arc<SecretBytes>) -> Result<(), SdkError> {
         let (p, open) = (self.profiles.clone(), self.open.clone());
         run(move || passphrase.with(|s| p.hide(&open, s))).await
+    }
+
+    /// Turns on platform unlock of this open, protected, visible profile on this device (spec §7.6, O4, O11): `policy` must have
+    /// `biometry_current_set` and `invalidated_by_enrollment` both (`Argument`, nothing asked); a hidden profile `Argument`;
+    /// `passphrase` typed, checked against the wrap (`ProfileOpen`); the authenticator's platform secret of the key
+    /// `scaas.profile.<id>.unlock` under `policy` with a fresh 32-byte salt (`AuthenticatorRefused`: none, a refusal, a secret
+    /// the app never wrote), then the `platform` wrap written. The client says first: "every fingerprint or face enrolled in
+    /// this OS account opens this profile on this device". Rust-only until plan W7's bindings.
+    pub async fn enable_platform_unlock(
+        &self,
+        passphrase: Arc<SecretBytes>,
+        policy: crate::platform::KeyPolicy,
+    ) -> Result<(), SdkError> {
+        if !(policy.biometry_current_set && policy.invalidated_by_enrollment) {
+            return Err(SdkError::Argument);
+        }
+        let info = self.open.info();
+        self.open.core().live()?;
+        if !info.protected {
+            return Err(SdkError::ProfilePassphraseRequired);
+        }
+        if info.hidden {
+            return Err(SdkError::Argument);
+        }
+        let salt = scaas_ua::wallet::ProfileKeys::random_bytes(32)?;
+        let secret =
+            platform_secret(&self.authenticator, &info.id, salt.to_vec(), Some(policy)).await?;
+        let open = self.open.clone();
+        run(move || passphrase.with(|p| secret.with(|s| open.enable_platform(p, &salt, s)))).await
+    }
+
+    /// Turns platform unlock off (spec §7.6): the `platform` wrap and the keychain item `scaas.profile.<id>.unlock` dropped.
+    /// No passphrase. Rust-only until plan W7's bindings.
+    pub async fn disable_platform_unlock(&self) -> Result<(), SdkError> {
+        let open = self.open.clone();
+        run(move || open.disable_platform()).await
     }
 
     /// Shows this hidden profile (spec §8): its public name and row written (`ProfileNameTaken` when a visible profile has

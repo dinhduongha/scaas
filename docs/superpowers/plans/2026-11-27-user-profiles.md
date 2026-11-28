@@ -718,6 +718,20 @@ CLI-UPR-24, CLI-UPR-05's platform part.
 - [ ] Gates: `ua-vault`, `ua-clippy`, `ua-profile`, `kh-nm`, `prof`, `sdk-up`, `sdk-reg`, `sdk-clippy`, `binding`, `bind-gen`, `cli`,
       `fmt`, `docs`. Depends on: W2 (same files).
 
+**Built (W3):** `e7f464f05` (W3a: the key lock's calls, `ua-rs` `Wallet::forget_import`, B-1's reverse order), W3b (platform
+unlock of a profile), mutants w3 (summary rows `W3`). Controller calls: (1) `ImportKey` is a binding record, and the bindings
+are regenerated once in W7: the key passphrase is `Vault::import_key_locked(req, key_passphrase)`'s argument until W7 folds it
+into `ImportKey.key_passphrase`; `import_key_locked`, `unlock_key`, `lock_key`, `lock_key_separately`,
+`UserProfile::{enable_platform_unlock, disable_platform_unlock}` and `ProfileUnlock::Platform` are Rust-only (W7 binds them;
+the binding cells were not run here). (2) `unlock_key(seed, key, Unlock)`: `Unlock::Passphrase` only; `lock_key` on an import
+that is not key-locked is `Argument`. (3) `lock_key_separately` drops the held key at the mark (review B-1), and `ua-rs`
+`set_manifest` drops a held import that a newly opened manifest newly marks key-locked (B-1's reverse order). (4) The platform
+open reads the envelope's public `platform.salt` first (`Profiles::platform_salt`), asks the authenticator for the secret of
+`scaas.profile.<id>.unlock` with it (policy `None`), then opens (`Profiles::open_platform`); no wrap, a hidden or an
+unprotected profile `ProfileOpen`. (5) The key `scaas.profile.<id>.unlock` is dropped from the profile's keychain at `hide()`
+(built), disable and every re-seal that dropped a wrap; the SDK has no call that deletes the authenticator's own key. (6) The
+backup and device-link counts: the SDK has no backup or link call; `Wallet::backup_left_out` is the count an app shows.
+
 ### W4 — Following an operation marked `imported`
 
 **Files:** `clients/scaas-sdk/src/op/{follow.rs,submit.rs,state.rs}`, `src/events.rs` (`InFlight::Imported`), `op/tests.rs`,

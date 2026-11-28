@@ -201,7 +201,7 @@ pub(crate) fn unchanged(core: &Core, id: &str, bytes: &[u8]) -> Result<Envelope,
 
 /// `env` written with its rev raised and, on a protected profile, its label `{name, hidden}` re-sealed at that rev (review
 /// F-2), under the store write lock `w`; the anchor follows.
-fn write_envelope(
+pub(crate) fn write_envelope(
     core: &Core,
     w: &WriteGuard,
     env: &mut Envelope,

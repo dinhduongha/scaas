@@ -818,3 +818,48 @@ fn matrix_store_key_per_profile() {
     let ox = p.open(&x, Some(PASS.as_bytes())).unwrap();
     assert_eq!(*ox.matrix_store().unwrap().key, *mx.key);
 }
+
+/// Plan W3b (spec §7.1 `K_plat`, pinned format 4): envelope.json's file "protected, visible, platform unlock" opens by its
+/// `platform` row's secret (the wrap's AD as clientkeys builds it: the label opens, its name "Alice"), with no KDF run;
+/// `platform_salt` gives the row's salt. A secret with one bit changed, the passphrase path without a passphrase, and an
+/// unprotected profile by platform: refused. The positive control is the open itself.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn platform_vector_file_opens_by_its_secret() {
+    let v = rows("envelope.json");
+    let file = v["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["case"] == "protected, visible, platform unlock")
+        .unwrap()["file"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let row = &v["platform"][0];
+    let id = row["id"].as_str().unwrap();
+    let root = tmp();
+    let dir = root.join("p").join(id);
+    std::fs::create_dir_all(dir.join("g1")).unwrap();
+    std::fs::write(dir.join("profile.envelope"), &file).unwrap();
+    let p = Profiles::new(cfg(&root)).unwrap();
+    assert_eq!(
+        p.platform_salt(id).unwrap().unwrap(),
+        hex(row["salt"].as_str().unwrap())
+    );
+    let secret = hex(row["secret"].as_str().unwrap());
+    let mut wrong = secret.clone();
+    wrong[0] ^= 1;
+    assert_eq!(code(p.open_platform(id, &wrong)), "ProfileOpen");
+    assert_eq!(code(p.open_platform(id, &[0; 32])), "ProfileOpen");
+    assert_eq!(code(p.open(id, None)), "Argument");
+    let o = p.open_platform(id, &secret).unwrap();
+    assert_eq!(
+        (o.info().name.as_str(), o.info().protected),
+        ("Alice", true)
+    );
+    o.lock();
+    let u = p.create("plain").unwrap();
+    assert_eq!(p.platform_salt(&u.id).unwrap(), None);
+    assert_eq!(code(p.open_platform(&u.id, &secret)), "ProfileOpen");
+}

@@ -268,6 +268,15 @@ pub const EXCLUDED: &[(&str, &str)] = &[
     ("Vault::unlock_key", "wave 2: W6's vault key-lock commands"),
     ("Vault::lock_key", "wave 2: W6's vault key-lock commands"),
     ("Vault::lock_key_separately", "wave 2: W6's vault key-lock commands"),
+    // plan W3b: platform unlock of a profile (Rust-only until W7's bindings; the CLI is desktop: passphrase only)
+    (
+        "UserProfile::enable_platform_unlock",
+        "wave 2: W6's profile commands",
+    ),
+    (
+        "UserProfile::disable_platform_unlock",
+        "wave 2: W6's profile commands",
+    ),
     ("UserProfile::settings", "wave 2: the CLI's profile commands"),
     ("UserProfile::set_settings", "wave 2: the CLI's profile commands"),
     ("UserProfile::set_passphrase", "wave 2: the CLI's profile commands"),

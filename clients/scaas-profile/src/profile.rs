@@ -728,6 +728,18 @@ impl Profiles {
     /// unprotected one. A profile with no public name (hidden) is not opened by id: `ProfileOpen`, its row dropped, and a
     /// planted hint on it removed.
     pub fn open(&self, id: &str, passphrase: Option<&[u8]>) -> Result<OpenProfile, Error> {
+        self.open_by(id, Wrap::Pass(passphrase))
+    }
+
+    /// [`Profiles::open`] by the profile's `platform` wrap (spec §7.1 `K_plat`, §7.6; plan W3b): `secret` the platform secret of
+    /// handle `scaas.profile.<id>.unlock` and the envelope's `platform.salt` ([`Profiles::platform_salt`]). `ProfileOpen` for a
+    /// profile with no platform wrap (an unprotected one, a hidden one), a wrong or all-zero secret or an altered wrap; no KDF
+    /// runs.
+    pub fn open_platform(&self, id: &str, secret: &[u8]) -> Result<OpenProfile, Error> {
+        self.open_by(id, Wrap::Platform(secret))
+    }
+
+    fn open_by(&self, id: &str, how: Wrap<'_>) -> Result<OpenProfile, Error> {
         let dir = self.p.join(id);
         let is_dir = std::fs::symlink_metadata(&dir).is_ok_and(|m| m.is_dir());
         if !is_id(id) || !is_dir {
@@ -746,9 +758,13 @@ impl Profiles {
             self.drop_row(id)?;
             return Err(Error::ProfileOpen);
         };
-        let keys = match env.state {
-            State::Protected => Some(self.unwrap(&env, passphrase.ok_or(Error::Argument)?)?),
-            State::Unprotected => None,
+        let keys = match (env.state, how) {
+            (State::Protected, Wrap::Pass(p)) => {
+                Some(self.unwrap(&env, p.ok_or(Error::Argument)?)?)
+            }
+            (State::Protected, Wrap::Platform(s)) => Some(crate::platform::unwrap(&env, s)?),
+            (State::Unprotected, Wrap::Pass(_)) => None,
+            (State::Unprotected, Wrap::Platform(_)) => return Err(Error::ProfileOpen),
         };
         let mut name = hint.clone();
         if let Some(keys) = &keys {
@@ -980,6 +996,14 @@ impl Profiles {
             .map_err(open_code)?;
         Ok(Arc::new(keys))
     }
+}
+
+/// How [`Profiles::open`] opens a protected envelope: its `pass` wrap by a typed passphrase, or its `platform` wrap by a
+/// platform secret.
+#[derive(Clone, Copy)]
+enum Wrap<'a> {
+    Pass(Option<&'a [u8]>),
+    Platform(&'a [u8]),
 }
 
 /// The sealed label of a protected envelope at its `rev`: `{name, hidden}`, the name as stored. A label whose tag fails at the

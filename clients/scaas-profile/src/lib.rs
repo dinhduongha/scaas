@@ -28,6 +28,7 @@ mod index;
 mod lifecycle;
 mod migrate;
 pub mod names;
+mod platform;
 mod profile;
 mod reseal;
 pub mod settings;

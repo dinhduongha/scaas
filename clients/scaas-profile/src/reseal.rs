@@ -240,6 +240,10 @@ impl OpenProfile {
         if let (Some(kc), State::Unprotected) = (&self.keychain, env.state) {
             let _ = kc.put(&keychain_name(&info.id, "protected"), b"1");
         }
+        // spec §7.6: a passphrase change and a KDF raise drop the platform wrap (the new envelope has none) and its key
+        if let (Some(kc), Some(_)) = (&self.keychain, &env.platform) {
+            let _ = kc.delete(&keychain_name(&info.id, "unlock"));
+        }
         if self.died(Step::Committed) {
             return Err(Error::VaultIo);
         }

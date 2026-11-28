@@ -1848,3 +1848,519 @@ async fn w2_matrix_key_stable_per_profile_and_apart() {
     assert_eq!(*ua.matrix_store().unwrap().key, ka, "reopened after it");
     assert_eq!(*ub.matrix_store().unwrap().key, kb);
 }
+
+// ---- plan W3b: platform unlock of a profile (spec §7.1 `K_plat`, §7.6; §17 G6, "generations", "name hint", "settings") ----
+
+/// A platform authenticator: the secret of `(handle, salt)` is HMAC(handle, salt) (`mode` 0), left all zero (1), or another
+/// key's (2); the handles asked and the policies given are kept.
+#[derive(Default)]
+struct Plat {
+    mode: std::sync::atomic::AtomicU8,
+    asked: std::sync::Mutex<Vec<(String, Option<scaas_sdk::platform::KeyPolicy>)>>,
+}
+
+#[async_trait::async_trait]
+impl scaas_sdk::platform::Authenticator for Plat {
+    async fn create_passkey(
+        &self,
+        _: String,
+        _: String,
+        _: Vec<Vec<u8>>,
+    ) -> Result<scaas_sdk::platform::PasskeyCreated, scaas_sdk::platform::AuthError> {
+        Err(scaas_sdk::platform::AuthError::Unavailable)
+    }
+    async fn get_assertion(
+        &self,
+        _: scaas_sdk::platform::AssertionRequest,
+        _: Arc<SecretBytes>,
+    ) -> Result<scaas_sdk::platform::Assertion, scaas_sdk::platform::AuthError> {
+        Err(scaas_sdk::platform::AuthError::Unavailable)
+    }
+    async fn platform_secret(
+        &self,
+        handle: String,
+        salt: Vec<u8>,
+        _: String,
+        policy: Option<scaas_sdk::platform::KeyPolicy>,
+        out: Arc<SecretBytes>,
+    ) -> Result<(), scaas_sdk::platform::AuthError> {
+        let key = match self.mode.load(std::sync::atomic::Ordering::SeqCst) {
+            0 => handle.as_bytes().to_vec(),
+            1 => {
+                self.asked.lock().unwrap().push((handle, policy));
+                return Ok(());
+            }
+            _ => b"another key".to_vec(),
+        };
+        self.asked.lock().unwrap().push((handle, policy));
+        out.with_mut(|b| b.copy_from_slice(&scaas_ua::wallet::hmac_sha256(&key, &salt)));
+        Ok(())
+    }
+    async fn p256_generate(
+        &self,
+        _: scaas_sdk::platform::KeyPolicy,
+    ) -> Result<scaas_sdk::platform::SePublic, scaas_sdk::platform::AuthError> {
+        Err(scaas_sdk::platform::AuthError::Unavailable)
+    }
+    async fn p256_sign(
+        &self,
+        _: String,
+        _: Vec<u8>,
+        _: String,
+    ) -> Result<Vec<u8>, scaas_sdk::platform::AuthError> {
+        Err(scaas_sdk::platform::AuthError::Unavailable)
+    }
+}
+
+#[derive(Default)]
+struct Kc(std::sync::Mutex<std::collections::HashMap<String, Vec<u8>>>);
+
+impl scaas_sdk::user_profile::ProfileKeychain for Kc {
+    fn get(&self, name: &str) -> Result<Option<Vec<u8>>, Error> {
+        Ok(self.0.lock().unwrap().get(name).cloned())
+    }
+    fn put(&self, name: &str, bytes: &[u8]) -> Result<(), Error> {
+        self.0.lock().unwrap().insert(name.into(), bytes.to_vec());
+        Ok(())
+    }
+    fn delete(&self, name: &str) -> Result<(), Error> {
+        self.0.lock().unwrap().remove(name);
+        Ok(())
+    }
+}
+
+const POLICY: scaas_sdk::platform::KeyPolicy = scaas_sdk::platform::KeyPolicy {
+    biometry_current_set: true,
+    invalidated_by_enrollment: true,
+};
+
+/// A root with the planted protected profile "work" (and its id), the authenticator and a keychain, the profile opened by
+/// its passphrase.
+struct PlatRoot {
+    ups: Arc<UserProfiles>,
+    up: Arc<UserProfile>,
+    auth: Arc<Plat>,
+    kc: Arc<Kc>,
+    id: String,
+    root: PathBuf,
+}
+
+async fn plat_root() -> PlatRoot {
+    let root = tmp().join("root");
+    let id = plant_protected(&root, "work");
+    let (auth, kc) = (Arc::new(Plat::default()), Arc::new(Kc::default()));
+    let mut c = ProfilesConfig::new(root.to_string_lossy().into_owned());
+    c.authenticator = Some(auth.clone());
+    c.keychain = Some(kc.clone());
+    let ups = UserProfiles::new(c).await.unwrap();
+    let up = ups
+        .open(id.clone(), Some(ProfileUnlock::Passphrase(sec(PASS))))
+        .await
+        .unwrap();
+    PlatRoot {
+        ups,
+        up,
+        auth,
+        kc,
+        id,
+        root,
+    }
+}
+
+fn envelope_of(root: &Path, id: &str) -> serde_json::Value {
+    serde_json::from_slice(
+        &std::fs::read(root.join("p").join(id).join("profile.envelope")).unwrap(),
+    )
+    .unwrap()
+}
+
+impl PlatRoot {
+    /// The profile locked and opened again by its platform secret.
+    async fn reopen_platform(&mut self) -> Result<(), SdkError> {
+        self.up.clone().lock().await;
+        let up = self
+            .ups
+            .open(self.id.clone(), Some(ProfileUnlock::Platform))
+            .await;
+        match up {
+            Ok(up) => {
+                self.up = up;
+                Ok(())
+            }
+            Err(e) => {
+                // back by the passphrase, so the next step has an open profile
+                self.up = self
+                    .ups
+                    .open(self.id.clone(), Some(ProfileUnlock::Passphrase(sec(PASS))))
+                    .await
+                    .unwrap();
+                Err(e)
+            }
+        }
+    }
+
+    /// The keychain holds the platform key's item (the app's key is beside the profile's anchors).
+    fn plant_key(&self) {
+        self.kc.0.lock().unwrap().insert(
+            scaas_sdk::user_profile::keychain_name(&self.id, "unlock"),
+            b"k".to_vec(),
+        );
+    }
+
+    fn has_key(&self) -> bool {
+        let name = scaas_sdk::user_profile::keychain_name(&self.id, "unlock");
+        self.kc.0.lock().unwrap().contains_key(&name)
+    }
+}
+
+/// §17 G6 (positive): `enable_platform_unlock` asks the authenticator for the handle `scaas.profile.<id>.unlock` under the
+/// policy, writes the `platform` wrap (32-byte salt), and the profile then opens by `ProfileUnlock::Platform` alone, its name
+/// from the label. A wrong passphrase at enable `ProfileOpen`, nothing written.
+#[tokio::test(flavor = "multi_thread")]
+async fn g6_platform_open_after_enable() {
+    use base64::Engine;
+    let mut r = plat_root().await;
+    assert_eq!(
+        code(r.up.enable_platform_unlock(sec(PASS2), POLICY).await),
+        "ProfileOpen"
+    );
+    assert!(envelope_of(&r.root, &r.id).get("platform").is_none());
+    assert_eq!(
+        code(r.reopen_platform().await),
+        "ProfileOpen",
+        "control: no wrap yet"
+    );
+    r.up.enable_platform_unlock(sec(PASS), POLICY)
+        .await
+        .unwrap();
+    let e = envelope_of(&r.root, &r.id);
+    let salt = base64::engine::general_purpose::STANDARD
+        .decode(e["platform"]["salt"].as_str().unwrap())
+        .unwrap();
+    assert_eq!(salt.len(), 32);
+    let handle = format!("scaas.profile.{}.unlock", r.id);
+    assert!(r
+        .auth
+        .asked
+        .lock()
+        .unwrap()
+        .contains(&(handle.clone(), Some(POLICY))));
+    r.reopen_platform().await.unwrap();
+    assert!(r.up.core().keys().is_some());
+    assert!(
+        r.auth.asked.lock().unwrap().contains(&(handle, None)),
+        "asked at open without a policy"
+    );
+    let names: Vec<String> = r
+        .ups
+        .list()
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|i| i.name)
+        .collect();
+    assert!(names.contains(&"work".to_string()));
+}
+
+/// §17 G6: another profile's wrap planted in this envelope, a wrong secret, an all-zero secret (`AuthenticatorRefused`, the
+/// app never wrote it) and no authenticator: each refused. The positive control: the profile's own wrap opens it.
+#[tokio::test(flavor = "multi_thread")]
+async fn g6_other_profile_wrap_wrong_and_zero_secret_refused() {
+    let mut r = plat_root().await;
+    r.up.enable_platform_unlock(sec(PASS), POLICY)
+        .await
+        .unwrap();
+    let other = plant_protected(&r.root, "other");
+    r.ups
+        .rebuild_index(scaas_sdk::user_profile::ConfirmRebuildIndex {})
+        .await
+        .unwrap();
+    let o = r
+        .ups
+        .open(other.clone(), Some(ProfileUnlock::Passphrase(sec(PASS))))
+        .await
+        .unwrap();
+    o.enable_platform_unlock(sec(PASS), POLICY).await.unwrap();
+    o.clone().lock().await;
+    let mine = envelope_of(&r.root, &r.id)["platform"].clone();
+    let f = r.root.join("p").join(&other).join("profile.envelope");
+    let text = std::fs::read_to_string(&f).unwrap();
+    let theirs = envelope_of(&r.root, &other)["platform"].clone();
+    std::fs::write(&f, text.replace(&theirs.to_string(), &mine.to_string())).unwrap();
+    assert_eq!(
+        code(
+            r.ups
+                .open(other.clone(), Some(ProfileUnlock::Platform))
+                .await
+                .map(drop)
+        ),
+        "ProfileOpen",
+        "another profile's wrap"
+    );
+    std::fs::write(&f, text).unwrap();
+    r.auth.mode.store(2, std::sync::atomic::Ordering::SeqCst);
+    assert_eq!(
+        code(r.reopen_platform().await),
+        "ProfileOpen",
+        "a wrong secret"
+    );
+    r.auth.mode.store(1, std::sync::atomic::Ordering::SeqCst);
+    assert_eq!(
+        code(r.reopen_platform().await),
+        "AuthenticatorRefused",
+        "an all-zero secret"
+    );
+    r.auth.mode.store(0, std::sync::atomic::Ordering::SeqCst);
+    r.reopen_platform().await.unwrap();
+    let up = r
+        .ups
+        .open(other, Some(ProfileUnlock::Platform))
+        .await
+        .unwrap();
+    up.lock().await;
+    // no authenticator configured
+    let plain = UserProfiles::new(ProfilesConfig::new(r.root.to_string_lossy().into_owned()));
+    r.up.clone().lock().await;
+    let plain = plain.await.unwrap();
+    assert_eq!(
+        code(
+            plain
+                .open(r.id.clone(), Some(ProfileUnlock::Platform))
+                .await
+                .map(drop)
+        ),
+        "AuthenticatorRefused"
+    );
+}
+
+/// §17 G6: a policy without `biometry_current_set` or without `invalidated_by_enrollment` is `Argument` before the
+/// authenticator is asked, nothing written; an all-zero secret at enable is `AuthenticatorRefused`. The positive twin: both
+/// flags enable.
+#[tokio::test(flavor = "multi_thread")]
+async fn g6_policy_checks() {
+    let r = plat_root().await;
+    for p in [(false, true), (true, false), (false, false)] {
+        let policy = scaas_sdk::platform::KeyPolicy {
+            biometry_current_set: p.0,
+            invalidated_by_enrollment: p.1,
+        };
+        assert_eq!(
+            code(r.up.enable_platform_unlock(sec(PASS), policy).await),
+            "Argument",
+            "{p:?}"
+        );
+    }
+    assert!(r.auth.asked.lock().unwrap().is_empty(), "nothing asked");
+    r.auth.mode.store(1, std::sync::atomic::Ordering::SeqCst);
+    assert_eq!(
+        code(r.up.enable_platform_unlock(sec(PASS), POLICY).await),
+        "AuthenticatorRefused"
+    );
+    assert!(envelope_of(&r.root, &r.id).get("platform").is_none());
+    r.auth.mode.store(0, std::sync::atomic::Ordering::SeqCst);
+    r.up.enable_platform_unlock(sec(PASS), POLICY)
+        .await
+        .unwrap();
+    assert!(envelope_of(&r.root, &r.id).get("platform").is_some());
+}
+
+/// §17 G6: `enable_platform_unlock` on a hidden profile is `Argument`, nothing asked; an unprotected profile is
+/// `ProfilePassphraseRequired`.
+#[tokio::test(flavor = "multi_thread")]
+async fn g6_enable_on_hidden_argument() {
+    let r = plat_root().await;
+    let h = r
+        .ups
+        .create_hidden(sec("Hidden one"), sec(PASS), Some(TEST_KDF))
+        .await
+        .unwrap();
+    assert_eq!(
+        code(h.enable_platform_unlock(sec(PASS), POLICY).await),
+        "Argument"
+    );
+    assert!(r.auth.asked.lock().unwrap().is_empty());
+    h.lock().await;
+    let d = r.ups.create("plain".into()).await.unwrap();
+    let u = r.ups.open(d.id, None).await.unwrap();
+    assert_eq!(
+        code(u.enable_platform_unlock(sec(PASS), POLICY).await),
+        "ProfilePassphraseRequired"
+    );
+}
+
+/// §17 G6, "generations": `hide()`, a passphrase change and a KDF raise each drop the `platform` wrap and the keychain item
+/// `scaas.profile.<id>.unlock`; after each the platform open is refused. The control: the wrap opens before each.
+#[tokio::test(flavor = "multi_thread")]
+async fn g6_hide_change_passphrase_and_raise_drop_the_wrap_and_key() {
+    let mut r = plat_root().await;
+    let mut pass = PASS;
+    for step in ["hide", "change", "raise"] {
+        r.up.enable_platform_unlock(sec(pass), POLICY)
+            .await
+            .unwrap();
+        r.plant_key();
+        match step {
+            "hide" => {
+                r.up.hide(sec(pass)).await.unwrap();
+                assert!(
+                    envelope_of(&r.root, &r.id).get("platform").is_none(),
+                    "{step}"
+                );
+                r.up.show().await.unwrap();
+            }
+            "change" => {
+                r.up.change_passphrase(sec(pass), sec(PASS2), None)
+                    .await
+                    .unwrap();
+                pass = PASS2;
+            }
+            _ => {
+                // a raise from the test set to the default (the test set's next step up the bounds)
+                r.up.change_passphrase(sec(pass), sec(pass), Some(KdfParams::DEFAULT))
+                    .await
+                    .unwrap();
+            }
+        }
+        assert!(
+            envelope_of(&r.root, &r.id).get("platform").is_none(),
+            "{step}"
+        );
+        assert!(!r.has_key(), "{step}: the key");
+        r.up.clone().lock().await;
+        assert_eq!(
+            code(
+                r.ups
+                    .open(r.id.clone(), Some(ProfileUnlock::Platform))
+                    .await
+                    .map(drop)
+            ),
+            "ProfileOpen",
+            "{step}"
+        );
+        r.up = r
+            .ups
+            .open(r.id.clone(), Some(ProfileUnlock::Passphrase(sec(pass))))
+            .await
+            .unwrap();
+    }
+}
+
+/// Spec §7.6: `disable_platform_unlock` drops the wrap and the keychain item; the platform open is refused after; no
+/// passphrase needed. The control: it opened before.
+#[tokio::test(flavor = "multi_thread")]
+async fn g6_disable_drops_wrap_and_key() {
+    let mut r = plat_root().await;
+    r.up.enable_platform_unlock(sec(PASS), POLICY)
+        .await
+        .unwrap();
+    r.plant_key();
+    r.reopen_platform().await.unwrap();
+    r.up.disable_platform_unlock().await.unwrap();
+    assert!(envelope_of(&r.root, &r.id).get("platform").is_none());
+    assert!(!r.has_key());
+    assert_eq!(code(r.reopen_platform().await), "ProfileOpen");
+}
+
+/// §17 "name hint": `rename` leaves `pass` and `platform.wrap` byte-identical, and the platform open still works, with the
+/// new name.
+#[tokio::test(flavor = "multi_thread")]
+async fn name_hint_platform_open_after_rename() {
+    let mut r = plat_root().await;
+    r.up.enable_platform_unlock(sec(PASS), POLICY)
+        .await
+        .unwrap();
+    let before = envelope_of(&r.root, &r.id);
+    r.up.rename(sec("Renamed"), None).await.unwrap();
+    let after = envelope_of(&r.root, &r.id);
+    assert_eq!(
+        (&after["pass"], &after["platform"]),
+        (&before["pass"], &before["platform"])
+    );
+    r.reopen_platform().await.unwrap();
+    let names: Vec<String> = r
+        .ups
+        .list()
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|i| i.name)
+        .collect();
+    assert!(names.contains(&"Renamed".to_string()));
+}
+
+/// §17 "settings" (the platform-unlock-only case): a profile opened by its platform secret refuses a weakening settings change
+/// without the typed passphrase (`Argument`); with it, it passes. The twin: a strengthening change passes without it.
+#[tokio::test(flavor = "multi_thread")]
+async fn settings_platform_unlock_cannot_weaken() {
+    let mut r = plat_root().await;
+    let mut s = r.up.settings().await.unwrap();
+    s.idle_lock_s = Some(300);
+    r.up.set_settings(s, None).await.unwrap();
+    r.up.enable_platform_unlock(sec(PASS), POLICY)
+        .await
+        .unwrap();
+    r.reopen_platform().await.unwrap();
+    let mut clip = r.up.settings().await.unwrap();
+    clip.clipboard = true;
+    assert_eq!(
+        code(r.up.set_settings(clip.clone(), None).await),
+        "Argument"
+    );
+    let mut shorter = r.up.settings().await.unwrap();
+    shorter.idle_lock_s = Some(60);
+    r.up.set_settings(shorter, None).await.unwrap();
+    r.up.set_settings(clip, Some(sec(PASS))).await.unwrap();
+}
+
+/// §17 "key lock" (the profile's platform unlock): a profile opened by its platform secret opens no seed and no key-locked
+/// key; the seed stays locked until its own unlock, the key-locked key until `unlock_key`.
+#[tokio::test(flavor = "multi_thread")]
+async fn kl_not_opened_by_profile_platform_unlock() {
+    let mut r = plat_root().await;
+    let s = r.up.sdk(sdk_config(vec![])).await.unwrap();
+    let v = s.vault();
+    let seed = v
+        .import_words(ImportWords {
+            label: "Main".into(),
+            words: sec(REPO),
+            vault_passphrase: sec(VAULT_PASS),
+        })
+        .await
+        .unwrap()
+        .id;
+    let req = scaas_sdk::vault::ImportKey {
+        seed: seed.clone(),
+        network: "evm".into(),
+        secret: Arc::new(SecretBytes::from_zeroizing(Zeroizing::new(vec![0x11; 32])).unwrap()),
+        vault_passphrase: sec(VAULT_PASS),
+    };
+    let key = v
+        .import_key_locked(req, sec("own key-lock 9 \u{fc}n\u{ef}"))
+        .await
+        .unwrap();
+    r.up.enable_platform_unlock(sec(PASS), POLICY)
+        .await
+        .unwrap();
+    r.reopen_platform().await.unwrap();
+    let s = r.up.sdk(sdk_config(vec![])).await.unwrap();
+    let v = s.vault();
+    assert!(
+        !v.seeds().await.unwrap()[0].unlocked,
+        "the seed stays locked"
+    );
+    v.unlock(seed.clone(), Unlock::Passphrase(sec(VAULT_PASS)))
+        .await
+        .unwrap();
+    assert_eq!(
+        code(v.lock_key(seed.clone(), key.clone()).await),
+        "Ok",
+        "control: a key-locked key, not held (dropping it again is a no-op)"
+    );
+    v.unlock_key(
+        seed,
+        key,
+        Unlock::Passphrase(sec("own key-lock 9 \u{fc}n\u{ef}")),
+    )
+    .await
+    .unwrap();
+}
