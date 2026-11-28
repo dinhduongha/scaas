@@ -194,7 +194,7 @@ MUTANTS = [
     ),
     (
         "B-7: the send posts to every listed gateway",
-        [(SUB, "    let node = kept_gateways(sdk, &row.chain).await?;", "    let _ = kept_gateways(sdk, &row.chain).await?;\n    let node = scaas_rpc::node::NodeClient::new(\n        sdk.chains.iter().find(|c| c.chain_profile.key == row.chain).and_then(|c| c.gateways.clone()).ok_or(SdkError::SubmitPathNone)?,\n    )?;")],
+        [(SUB, "    let node = kept_gateways(sdk, &row.chain).await?;", "    let _ = kept_gateways(sdk, &row.chain).await?;\n    let node = scaas_rpc::node::NodeClient::new(\n        sdk.chain_where(|c| c.chain_profile.key == row.chain)?.gateways.clone().ok_or(SdkError::SubmitPathNone)?,\n    )?;")],
         T + " --lib op::tests::a_gateway_down_or_of_another_chain_is_left_out",
     ),
     (
