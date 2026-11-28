@@ -180,3 +180,13 @@ chainstore-c4 | sdk-clippy | d902e84c2 | 0 | -
 chainstore-c4 | sdk-test | d902e84c2 | 0 | 409 passed, 0 failed, 17 ignored (36 binaries)
 chainstore-c4 | bind | d902e84c2 | 0 | -
 # chainstore-c4, scaas-cli at d902e84c2 (by hand, CI's commands): cargo test --features dev-profiles 11 + 13 passed (one_command_per_sdk_call_both_ways ok); cargo clippy --all-targets --features dev-profiles -D warnings rc 0
+chainstore-fixes | docs | a50d102ba | 0 | -
+chainstore-fixes | pqc-test | a50d102ba | 0 | 168 passed, 0 failed, 9 ignored (24 binaries)
+chainstore-fixes | pqc-clippy | a50d102ba | 0 | -
+chainstore-fixes | pqc-wasm | a50d102ba | 0 | -
+chainstore-fixes | pqc-chain | a50d102ba | 0 | 9 passed, 0 failed, 0 ignored (24 binaries)
+chainstore-fixes | sdk-clippy | a50d102ba | 0 | -
+chainstore-fixes | sdk-test | a50d102ba | 0 | 409 passed, 0 failed, 17 ignored (36 binaries)
+chainstore-fixes | bind | a50d102ba | 0 | -
+chainstore-fixes | mutants-check | 992a0a60e | 0 | -
+chainstore-fixes | pqc-reads | 992a0a60e | 0 | reads 61 (50 trusted), writes 19, R2 50; 0 refused

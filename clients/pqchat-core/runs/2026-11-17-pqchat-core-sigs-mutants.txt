@@ -10,7 +10,7 @@ a posted message's kept signature not verified | killed | 223f207a5 | ../../scri
 a session created on a none home under require_signed_records | killed | 223f207a5 | ../../scripts/capped cargo test --locked --offline -j2 --test signed a_session_is_not_created_on_a_none_home_when_required | panicked at tests/signed.rs:428:5:
 the agreed option ignored | killed | 223f207a5 | ../../scripts/capped cargo test --locked --offline -j2 --test signed agreed_reads_cover_the_control_plane_only | panicked at tests/signed.rs:377:10:
 PqChat::new ignores agreed_reads | killed | 223f207a5 | ../../scripts/capped cargo test --locked --offline -j2 --test signed pqchat_new_wires_the_agreed_option | panicked at tests/signed.rs:459:9:
-the agreed option over every read | killed | 223f207a5 | ../../scripts/capped cargo test --locked --offline -j2 --test signed agreed_reads_cover_the_control_plane_only | panicked at tests/signed.rs:359:5:
+the agreed option over every read | killed | 992a0a60e | ../../scripts/capped cargo test --locked --offline -j2 --test signed agreed_reads_cover_the_control_plane_only | panicked at tests/signed.rs:377:5:
 (M) keys of a member in any order | killed | 223f207a5 | ../../scripts/capped cargo test --locked --offline -j2 --test devices shapes_take_several_keys_per_member_in_order | panicked at tests/devices.rs:41:5:
 (M) no cap on a member's keys | killed | 223f207a5 | ../../scripts/capped cargo test --locked --offline -j2 --test devices shapes_take_several_keys_per_member_in_order | panicked at tests/devices.rs:54:5:
 (M) the plain-rekey rule per key, not per UA | killed | 3252b5b2b | ../../scripts/capped cargo test --locked --offline -j2 --test devices a_members_keys_change_in_a_plain_rekey | panicked at tests/devices.rs:77:5:
