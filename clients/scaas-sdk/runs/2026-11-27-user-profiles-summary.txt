@@ -427,3 +427,12 @@ RV C-1 F-1 C-5(b) A-5(show,hide) | clientkeys npm test; ck-gen (generator to a t
 RV C-1 F-1 C-5(b) A-5(show,hide) | format.sh --check rust js py; docs_check check; paths; test_docs_check | 0b4f01662 | 0 | clean; 0 errors, 8 warnings (old budgets); 0; ok
 RV C-1 F-1 C-5(b) A-5(show,hide) | mutants rv (13 new rows, each run alone) | 0b4f01662 | 0 | 47 mutants, 47 killed
 RV C-1 F-1 C-5(b) A-5(show,hide) | moved anchors re-run alone: t6 "counter persisted after the send" (take_counter takes &Epoch), up7 "tombstones carried into the new generation" (the re-seal manifest carries pruned); every other runner's check: no other row stopped loading in a touched file | 0b4f01662 | 0 | killed (t6 7/7, up7 7/7)
+RV C-2 C-3 F-3 H-2 C-5 C-6 C-7 | pqchat-core cargo test | cb9e8bcab | 0 | 179 passed, 9 ignored
+RV C-2 C-3 F-3 H-2 C-5 C-6 C-7 | pqchat-core --features test-hooks --test profile_store | cb9e8bcab | 0 | 13 passed
+RV C-2 C-3 F-3 H-2 C-5 C-6 C-7 | pqchat-core --features vectors --test vectors --test tree_scenarios | cb9e8bcab | 0 | 32 + 8 passed
+RV C-2 C-3 F-3 H-2 C-5 C-6 C-7 | pqchat-core clippy --all-targets -D warnings: default, user-profile, test-hooks,vectors; check wasm32; check_reads | cb9e8bcab | 0 | clean; ok; reads 61 (50 trusted), writes 19, R2 50, 0 refused
+RV C-2 C-3 F-3 H-2 C-5 C-6 C-7 | pqchat-core bind script | cb9e8bcab | 0 | 114 Dart classes, 94 symbols, surface 0 refused
+RV C-2 C-3 F-3 H-2 C-5 C-6 C-7 | pqchat-core chain_ (anvil, --ignored --test-threads 1) | cb9e8bcab | 0 | 9 passed, no anvil left
+RV C-2 C-3 F-3 H-2 C-5 C-6 C-7 | format.sh --check rust; docs_check check; paths; test_docs_check | cb9e8bcab | 0 | clean; 0 errors, 8 warnings (old budgets); 0; ok
+RV C-2 C-3 F-3 H-2 C-5 C-6 C-7 | mutants rv (17 new rows; 5 C-1 / C-5(b) rows in touched files re-run), one at a time | cb9e8bcab | 0 | 64 mutants, 64 killed
+RV C-2 C-3 F-3 H-2 C-5 C-6 C-7 | moved anchors re-run alone: t4 "skip the membership check", chainstore "R-7 (a): the pending replay drops a check that could not run"; e2e rows 6, 7 updated, not run (Docker, Synapse) | cb9e8bcab | 0 | killed (t4 11/11, chainstore 51/51)

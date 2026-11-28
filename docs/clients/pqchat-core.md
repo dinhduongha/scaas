@@ -226,7 +226,10 @@ as amended on 2026-11-13; BUILT).
   failed one: a chain-store read stops at that payload, keeps its position there and fails as a read, nothing counted, the next
   read checks it again (review chainstore E-4; an envelope the app hands to `receive` still counts it as `signature`); the third
   read failing at the same payload drops it (`signature`) and reads on, so no payload holds a store for ever (`CHECK_TRIES`); an
-  envelope kept for an epoch not yet in use whose check could not run is kept again. A revert of the registry read is the
+  envelope kept for an epoch not yet in use whose check could not run is kept again. A store fault while a record is checked
+  (review C-3: a profile locked part-way, `ProfileBusy`, `ProfilePartFull`) is no drop either: `receive` and `posted` fail
+  with `Unread::Store` and `incoming` with the store's code, nothing counted (a drop is `Unread::Dropped`); a chain-store read stops at that payload with its position kept and no
+  try spent; `use_epoch` fails by the code and keeps every kept envelope not yet read (they leave the store only once read). A revert of the registry read is the
   registry's answer, a failed check (`signature`); the sender's membership is checked before the registry read, so only a
   member's record is ever read there (review chainstore R-2, R-7). Two bounds of the store (review C-1, CLI-PQC-09): a record
   from a device past the 16 distinct ones of its (epoch, sender) is dropped (`devices`) before any store write, and a record of
@@ -285,8 +288,8 @@ exported; built with scaas-app after the pre-freeze tag; PLANNED); a topic draft
 only in a user profile's sealed store. **With user profiles** (feature `user-profile`; user-profiles spec §7.2, plan W1) the store
 is `ProfileStore` over the profile's part `pqchat` (`UserProfile::pqchat_part()`, the store's raw face: its stored revision is the
 crate's), its calls run on Tokio's blocking threads, and a fault carries the store's code (`ProfileLocked`, `VaultFormat`,
-`ProfileRollback`, `ProfileDamaged`, `ProfilePartFull`, by the SDK's names; else `StoreIo`); BUILT on branch `user-profiles`,
-UNAUDITED. **Change (controller 2026-11-28 call 3, review C-1 = F-1, C-5 (b); BUILT on branch `user-profiles`, UNAUDITED:
+`ProfileRollback`, `ProfileDamaged`, `ProfilePartFull`, `ProfileBusy`, `ProfilePassphraseRequired`, `Argument`, by the SDK's
+names; else `StoreIo`); BUILT on branch `user-profiles`, UNAUDITED. **Change (controller 2026-11-28 call 3, review C-1 = F-1, C-5 (b); BUILT on branch `user-profiles`, UNAUDITED:
 `a_device_and_epoch_flood_stays_bounded`, `a_full_part_is_profile_part_full`, `a_cleared_draft_leaves_the_manifest`):** the
 store stays bounded. The per-epoch items (`seen/`, `own/`, `devices/`, `read/`, `tries/`) are epoch items
 `e/<session>/<epoch number>/…`; when epoch `n` is put in use (`use_epoch`) the session's epochs at or below
@@ -298,6 +301,20 @@ measured):** a received message makes four store reads (the watermark, the devic
 seen update) and one write (two for a new device); in a profile each read opens part `pqchat`'s whole manifest and each write
 reads it twice more, writes three files with `fsync` and the keychain anchor (CLI-UPR-25); a send's counter is one read and one
 write. The cost grows linearly with the part (about 1 MiB of manifest at 5,000 entries); the pruning is its bound.
+**Change (controller 2026-11-28, review C-2 = F-2, C-3, C-5, C-7, F-3, H-2; BUILT on branch `user-profiles`, UNAUDITED:
+`store_codes_pass_by_name`, `store_damage_codes_pass_by_name`, `a_rolled_back_counter_is_never_taken_again`,
+`a_store_fault_keeps_the_kept_envelopes`, `a_store_fault_keeps_the_chain_store_position`, `draft_ids_and_body_bounded`):**
+`ProfileBusy` (a writer held past the store's wait: nothing written, retry), `ProfilePassphraseRequired` (an unprotected
+profile) and `Argument` (a value above 16 MiB) reach the caller by name, not as `StoreIo` (O21). A rolled-back item read through
+the raw face is `ProfileRollback` on read as on write, so a put-back `sessions` or `prefs/…` never revives a declined consent;
+`accept_rollback` of part `pqchat` is refused (`Argument`), so a counter is never re-anchored below one used; a rolled-back own
+chain's counter is left by `start_device` with a new anchor (a new device id, new own chains; the old item is pruned with its
+epoch). A store fault while a received record is checked is a read that could not run, never a drop (CLI-PQC-07). A draft's
+topic id and parent are `0x` and 64 hex digits and its body at most `BODY_MAX` (16,000) bytes, else `Argument`, nothing
+written; the draft's plaintext is copied out of the store's wiped buffer into a plain `Item.value` and `String` (recorded
+against user-profiles spec §7.2's zeroisation). The store's calls leave the async thread only inside a Tokio runtime: polled
+outside one (a binding's own executor) a call runs in place and can block the caller up to the 120 s write-lock wait
+(`PqChatStore::blocking`; taking the SDK's runtime handle is W7's).
 
 <a id="CLI-PQC-10"></a>**CLI-PQC-10** — **An envelope that arrives while the seed is locked is kept and processed at unlock: never
 dropped, never answered** (the SDK review's finding F27, moved with the chat module to `pqchat-core`, 2026-11-17; BUILT). The

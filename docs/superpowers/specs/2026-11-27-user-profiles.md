@@ -373,7 +373,13 @@ shown, without a terminator; integers big-endian at the width shown.
   Chosen over an async adapter because a synchronous face never waits on a future, so it cannot deadlock or panic on a
   current-thread runtime, and pqchat-core's trait, its other stores and its tests stay as they are. pqchat-core's revision (0 =
   absent, then +1) is the item's `rev`. `StoreFault` **carries the code** (`ProfileLocked`, `VaultFormat`, `ProfileRollback`,
-  `ProfileDamaged`, `Io`), so after a profile lock pqchat-core reports `ProfileLocked`, not `StoreIo`. pqvault-core has no store or
+  `ProfileDamaged`, `Io`, and (review C-2, under O21) `ProfilePartFull`, `ProfileBusy`, `ProfilePassphraseRequired`, `Argument`),
+  so after a profile lock pqchat-core reports `ProfileLocked`, not `StoreIo`, and a writer held past the wait `ProfileBusy`; a
+  store fault while a received record is checked is a read that could not run (by its code, the read's position kept, nothing
+  counted), never a drop (review C-3). The blocking task needs a Tokio runtime around the call: polled outside one (a
+  binding's own executor), the store call runs in place on the caller's thread and can block it up to the 120 s write-lock wait
+  (review C-7; taking the SDK's runtime handle instead is W7's, with the bindings' executors). A caller future dropped while its
+  call runs does not cancel the write (a counter it takes is then skipped, never used twice). pqvault-core has no store or
   cache in code today (its one trait is `Net`): its offline cache is a plan task of the app, written through the `SecureStore` face of
   part `pqvault`. The Matrix store keeps its own encryption; its store key is a sealed item, and it is **the one key that leaves the
   arena** (matrix-rust-sdk needs its bytes): it lives in the Matrix client until the profile locks, and the lock closes that client.
@@ -382,7 +388,9 @@ shown, without a terminator; integers big-endian at the width shown.
 - **Zeroisation.** Every key above (`KEK_pass`, `K_plat` and the platform secret, `K_label`, `K_item`, `K_name`, `K_x`), every
   Argon2id output, dummy runs included, the OpaqueString bytes of a passphrase, a typed hidden name, and every plaintext buffer of an
   item, a label, an export or an import live in `Zeroizing` buffers or the arena and are dropped at the end of the call; `DEK_p` and
-  the derived item keys stay in the profile arena until lock.
+  the derived item keys stay in the profile arena until lock. One exception, recorded (review C-5 (d)): pqchat-core's face copies an
+  item's plaintext out of the store's `Zeroizing` buffer into its plain `Item.value` (`ProfileStore::load`), and a topic draft's
+  text stays a plain `String`, as the post's body the user sends from it (a `ponytail:` note in `topics.rs`).
 - **The browser** (PLANNED): IndexedDB has no synchronous form, so the synchronous core and pqchat-core's synchronous face do not
   carry to wasm32; the browser store needs an async core of its own, the same formats and rules, and is a later task.
 

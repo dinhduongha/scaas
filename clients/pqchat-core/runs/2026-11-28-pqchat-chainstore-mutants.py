@@ -420,8 +420,8 @@ MUTANTS = [
         [
             (
                 MS,
-                "                if self.receive_checked(&ep, b).await.is_err() {",
-                "                if { let _ = self.receive(&ep, b).await; false } {",
+                "                    Err(e) if unchecked(&e) => continue,",
+                "                    Err(e) if unchecked(&e) => {}",
             )
         ],
         STORES + "a_kept_envelope_survives_an_rpc_failure",
