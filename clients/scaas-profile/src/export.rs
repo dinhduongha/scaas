@@ -445,8 +445,10 @@ fn field<'a>(v: &'a mut Ordered, key: &str) -> Option<&'a mut Ordered> {
 }
 
 /// `sdk.state` with every operation a chain fact has not ended (`landed`, `reverted`, `consumed`, `expired`) marked
-/// `imported` in its `state`: none is sent or followed without the user's word. Its keys keep their order (the SDK's own:
-/// `rev` first). A state of no such form (`ops`, each with a string `state`) is refused (`item`).
+/// `imported` in its `state`: none is sent or followed without the user's word; its `cursors` dropped (review B-10: a
+/// cursor as written would set where a watch starts, `u64::MAX` silencing it for good; the watch starts again). Its other
+/// keys keep their order (the SDK's own: `rev` first). A state of no such form (`ops`, each with a string `state`) is
+/// refused (`item`).
 // ponytail: the parsed strings are plain heap copies, freed unwiped, as the SDK's parse of the same item
 fn mark_imported(bytes: &[u8]) -> Result<Zeroizing<Vec<u8>>, Refusal> {
     use serde_json::Value;
@@ -454,6 +456,9 @@ fn mark_imported(bytes: &[u8]) -> Result<Zeroizing<Vec<u8>>, Refusal> {
         return Err(no("item"));
     }
     let mut v: Ordered = serde_json::from_slice(bytes).map_err(|_| no("item"))?;
+    if let Ordered::Object(f) = &mut v {
+        f.retain(|(k, _)| k != "cursors");
+    }
     let Some(Ordered::Array(ops)) = field(&mut v, "ops") else {
         return Err(no("item"));
     };

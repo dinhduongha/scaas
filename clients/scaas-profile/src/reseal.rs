@@ -58,6 +58,9 @@ pub enum Step {
     MigrationMoved,
     /// import: the new profile complete in its `p/.tmp-*`, not yet committed
     ImportBuilt,
+    /// platform unlock (`enable_platform`, `disable_platform`): before the store write lock (review A-5); the hook's answer
+    /// is not used
+    PlatformLocking,
 }
 
 /// A test hook: called after each step; `true` stops the re-seal there, the files left as they are.
@@ -268,7 +271,7 @@ impl OpenProfile {
     }
 
     #[cfg(feature = "test-hooks")]
-    fn died(&self, step: Step) -> bool {
+    pub(crate) fn died(&self, step: Step) -> bool {
         let mut h = self
             .hook
             .lock()
@@ -277,7 +280,7 @@ impl OpenProfile {
     }
 
     #[cfg(not(feature = "test-hooks"))]
-    fn died(&self, _: Step) -> bool {
+    pub(crate) fn died(&self, _: Step) -> bool {
         false
     }
 }

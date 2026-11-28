@@ -455,11 +455,13 @@ impl Profiles {
         env.name = None;
         env.platform = None;
         write_envelope(core, &w, &mut env, &info.name, true)?;
+        // hidden from the write on (review A-2): a failed keychain delete below is returned, and `rename` and
+        // `enable_platform` on this instance still see the profile hidden; a retry of the delete is `disable_platform`'s
+        o.set_hidden(true);
         if let Some(kc) = &self.keychain {
             kc.delete(&keychain_name(&info.id, "unlock"))?;
         }
         drop(w);
-        o.set_hidden(true);
         Ok(())
     }
 

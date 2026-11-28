@@ -416,10 +416,10 @@ mod hooks {
         .unwrap();
         c.put_if(ProfilePart::Sdk, "sdk.state", None, STATE)
             .unwrap();
-        c.put_if(
+        c.put_raw(
             ProfilePart::PqChat,
             "session",
-            None,
+            0,
             br#"{"rev":1,"pqchat":"the pqchat marker"}"#,
         )
         .unwrap();
@@ -593,6 +593,32 @@ mod hooks {
         assert_eq!(code(p.open(&b.id, Some(PASS)).map(drop)), "ProfileInUse");
         drop(ob);
         assert_eq!(code(p.open(&b.id, Some(PASS)).map(drop)), "ProfileOpen");
+    }
+
+    /// Review B-10 (CLI-UPR-18): an import's `sdk.state` loses its `cursors` (a cursor of `u64::MAX` would silence a watch
+    /// for good); its operations in flight are marked `imported`, its `pops` and `rev` kept.
+    #[test]
+    fn import_drops_the_cursors() {
+        let (p, _o, _root) = alice();
+        let state = br#"{"rev":4,"ops":[{"op":"o","state":"signed"}],"cursors":{"evm:1:0xa:0xb":18446744073709551615},"pops":{"0x01":"0x02"}}"#;
+        let pl = Profiles::test_payload(
+            br#"{"name":"Carol","hidden":false}"#,
+            b"{}",
+            &[("keystore", KEYSTORE), ("sdk.state", state)],
+        )
+        .unwrap();
+        let file = p.test_export(&pl, XPASS, TEST, &SALT, &PREFIX).unwrap();
+        let r = p.import_preview(ImportSource::Bytes(&file), XPASS).unwrap();
+        let st: Value = serde_json::from_slice(r.item("sdk.state").unwrap()).unwrap();
+        assert!(st.get("cursors").is_none(), "{st}");
+        assert_eq!(
+            (
+                st["rev"].as_u64(),
+                &st["ops"][0]["state"],
+                &st["pops"]["0x01"]
+            ),
+            (Some(4), &Value::from("imported"), &Value::from("0x02"))
+        );
     }
 
     /// G9 hidden: a hidden file imports hidden (no row), opens by its name and the new passphrase; the same (name,

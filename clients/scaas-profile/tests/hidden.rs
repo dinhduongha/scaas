@@ -11,11 +11,14 @@
     clippy::indexing_slicing
 )]
 
-use scaas_profile::{uuid7, Error, KdfParams, OpenProfile, ProfileEvent, Profiles, ProfilesConfig};
+use scaas_profile::{
+    uuid7, Error, KdfParams, OpenProfile, ProfileEvent, ProfileKeychain, Profiles, ProfilesConfig,
+    Step,
+};
 use scaas_ua::wallet::ProfileKeys;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 const PASS: &[u8] = b"correct horse battery staple";
 const PASS2: &[u8] = b"another passphrase, longer";
@@ -367,4 +370,84 @@ fn search_locks_only_the_match() {
     assert_eq!(code(p.open_hidden(b"Ann", PASS)), "ProfileInUse");
     a.lock();
     assert_eq!(p.open_hidden(b"Ann", PASS).unwrap().info().name, "Ann");
+}
+
+/// A keychain whose deletes fail (`VaultIo`).
+struct NoDelete;
+
+impl ProfileKeychain for NoDelete {
+    fn get(&self, _: &str) -> Result<Option<Vec<u8>>, Error> {
+        Ok(None)
+    }
+    fn put(&self, _: &str, _: &[u8]) -> Result<(), Error> {
+        Ok(())
+    }
+    fn delete(&self, _: &str) -> Result<(), Error> {
+        Err(Error::VaultIo)
+    }
+}
+
+/// Review A-2 (spec §7.6, §8, CLI-UPR-13): a `hide()` whose keychain delete fails returns that error after its envelope
+/// write, and the open profile says hidden: `rename` then takes the hidden arm (no row, no hint) and `enable_platform` is
+/// `Argument`. Twin: before the hide it is visible and listed.
+#[test]
+fn hide_with_a_failing_keychain_delete_is_hidden() {
+    let _k = kdf_lock();
+    let (_, root) = fresh();
+    let mut c = ProfilesConfig::new(root);
+    c.keychain = Some(Arc::new(NoDelete));
+    let p = Profiles::new(c).unwrap();
+    let o = visible(&p, "Vera", PASS);
+    assert_eq!(names(&p), ["Vera", "default"], "control");
+    assert_eq!(code(p.hide(&o, PASS)), "VaultIo");
+    assert!(o.info().hidden);
+    p.rename(&o, b"Wren", Some(PASS)).unwrap();
+    assert_eq!(names(&p), ["default"]);
+    assert!(envelope(&o).get("name").is_none(), "no hint");
+    assert_eq!(
+        code(o.enable_platform(PASS, &[1; 32], &[2; 32])),
+        "Argument"
+    );
+}
+
+/// Review A-5 (spec §7.1): a rename that commits between `disable_platform`'s start and its store write lock (the hook) is
+/// kept: the label carries the new name, and the next open reports no `ProfileIndexMismatch`. Twin: `enable_platform` there
+/// is refused (`StoreConflict`: its envelope was read before), the newer name kept.
+#[test]
+fn platform_after_a_rename_keeps_the_new_name() {
+    let _k = kdf_lock();
+    let (p, _root) = fresh();
+    let p = Arc::new(p);
+    // `f` on `o` with a rename of `o` to `name` at the hook; then `o` locked and opened again
+    let renamed_at = |o: OpenProfile, name: &'static [u8], f: &dyn Fn(&OpenProfile)| {
+        let o = Arc::new(o);
+        let (p2, o2) = (p.clone(), o.clone());
+        let mut once = true;
+        o.reseal_hook(Box::new(move |s| {
+            if s == Step::PlatformLocking && std::mem::take(&mut once) {
+                p2.rename(&o2, name, None).unwrap();
+            }
+            false
+        }));
+        f(&o);
+        // the hook's handle of `o` dropped
+        o.reseal_hook(Box::new(|_| false));
+        let o = Arc::into_inner(o).unwrap();
+        let id = o.info().id;
+        o.lock();
+        p.drain_events();
+        let o = p.open(&id, Some(PASS)).unwrap();
+        assert_eq!(o.info().name.as_bytes(), name);
+        assert!(p.drain_events().is_empty(), "no ProfileIndexMismatch");
+        o
+    };
+    let o = visible(&p, "Old", PASS);
+    o.enable_platform(PASS, &[1; 32], &[2; 32]).unwrap();
+    let o = renamed_at(o, b"New", &|o| o.disable_platform().unwrap());
+    renamed_at(o, b"Newer", &|o| {
+        assert_eq!(
+            code(o.enable_platform(PASS, &[1; 32], &[2; 32])),
+            "StoreConflict"
+        )
+    });
 }

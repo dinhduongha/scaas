@@ -253,7 +253,7 @@ drop, never written in clear, never across the FFI). `profile.envelope` is canon
 | Key | Derivation |
 |---|---|
 | `KEK_pass` | `HKDF(ikm = Argon2id(OpaqueString(passphrase), salt; m, t, 4) → 32 bytes, salt = none, info = "scaas.profile.wrap.v1")` |
-| `K_plat` | `HKDF(ikm = platform_secret(handle, platform.salt), salt = none, info = "scaas.profile.platform.v1")`; handle `scaas.profile.<id>.unlock`, its own per profile, never a seed's (`scaas.unlock.<seed>`) |
+| `K_plat` | `HKDF(ikm = platform_secret(handle, platform.salt), salt = none, info = "scaas.profile.platform.v1")`, the secret exactly 32 bytes (review A-3); handle `scaas.profile.<id>.unlock`, its own per profile, never a seed's (`scaas.unlock.<seed>`) |
 | `K_label` | `HKDF(DEK_p, info = "scaas.profile.label.v1")` |
 | `K_item` | `HKDF(DEK_p, info = "scaas.profile.item.v1")` |
 | `K_name` | `HKDF(DEK_p, info = "scaas.profile.item-name.v1")` |
@@ -331,7 +331,9 @@ shown, without a terminator; integers big-endian at the width shown.
   hash at the same** `rev`, is `ProfileRollback`. So a kill between a manifest (or an envelope) and its anchor opens with no event,
   and the CLI (no keychain) and the desktop app (a keychain) taking turns on one profile open with no event.
 - **Rollback, exactly what holds.** On read: an item whose `rev` is below its manifest's, or at or below its own tombstone's, is
-  `Event::ProfileRollback` (shown, not fatal, writes refused for that item until the user accepts, as `KeystoreRollback`); an item
+  `Event::ProfileRollback` (shown, not fatal, writes refused for that item until the user accepts, as `KeystoreRollback`; in part
+  `pqchat`, the raw face's alone, a read of it is `ProfileRollback` too and `accept_rollback` refuses the part: review F-3, H-2,
+  CLI-UPR-19); an item
   above the manifest's is a crash between the two writes, and the manifest is brought forward; an item the manifest **lists but whose
   file is missing** is `Event::ProfileDamaged` (a removed `settings` does not silently fall back to defaults); a manifest, an
   envelope or a `gen` below the anchor, or another hash at the same rev, is `ProfileRollback` for the profile, so an envelope from

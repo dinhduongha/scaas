@@ -117,15 +117,17 @@ fn lk<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 /// The profile's Matrix store key (CLI-MTX-03, CLI-UPR-29): 32 bytes from the profile's sealed item, wiped on drop, never
-/// printed. The crate hands it to matrix-sdk's stores and to its record cipher at open and keeps no copy of its own.
-pub struct StoreKey(Zeroizing<[u8; 32]>);
+/// printed. The crate hands it to matrix-sdk's stores and to its record cipher at open and keeps no copy of its own. One heap
+/// buffer, filled in place, so a move of the key moves a pointer and leaves no stack copy (review A-8 = G-6 (e)).
+pub struct StoreKey(Box<Zeroizing<[u8; 32]>>);
 
 impl StoreKey {
     /// The key copied out of `bytes`, which is wiped.
     pub fn from_bytes(bytes: &mut [u8; 32]) -> Self {
-        let k = StoreKey(Zeroizing::new(*bytes));
+        let mut k = Box::new(Zeroizing::new([0u8; 32]));
+        k.copy_from_slice(&bytes[..]);
         bytes.zeroize();
-        k
+        StoreKey(k)
     }
 }
 
@@ -2107,7 +2109,7 @@ mod tests {
         let mut b = [7u8; 32];
         let k = StoreKey::from_bytes(&mut b);
         assert_eq!(b, [0u8; 32]);
-        assert_eq!(*k.0, [7u8; 32]);
+        assert_eq!(**k.0, [7u8; 32]);
         assert_eq!(format!("{k:?}"), "StoreKey(..)");
     }
 }

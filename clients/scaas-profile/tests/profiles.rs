@@ -511,7 +511,8 @@ fn g10_duplicate_names_both_listed() {
 }
 
 /// G12 paths (spec §5 "Modes"): a missing root is made `0700`; an existing `0755` root holding `p/` is tightened; a `0755`
-/// foreign directory is `ProfileRootUnsafe` and left as it was; a symlinked root is refused (control: its target opens).
+/// foreign directory is `ProfileRootUnsafe` and left as it was; a symlinked root is refused, given with a trailing slash too
+/// (review H-10: `lstat` of `link/` follows the link) (control: its target opens).
 #[cfg(unix)]
 #[test]
 fn g12_root_modes_and_symlink() {
@@ -535,6 +536,8 @@ fn g12_root_modes_and_symlink() {
     let link = tmp();
     std::os::unix::fs::symlink(&made, &link).unwrap();
     assert_eq!(code(Profiles::new(cfg(&link))), "ProfileRootUnsafe");
+    let slash = PathBuf::from(format!("{}/", link.display()));
+    assert_eq!(code(Profiles::new(cfg(&slash))), "ProfileRootUnsafe");
     assert_eq!(code(Profiles::new(cfg(&made))), "ok");
 }
 
@@ -862,4 +865,79 @@ fn platform_vector_file_opens_by_its_secret() {
     let u = p.create("plain").unwrap();
     assert_eq!(p.platform_salt(&u.id).unwrap(), None);
     assert_eq!(code(p.open_platform(&u.id, &secret)), "ProfileOpen");
+}
+
+/// Review A-9 (d), A-3 (spec §7.1 `K_plat`, §7.6): `enable_platform` / `disable_platform` at the default KDF set (outside
+/// `test-hooks`): a wrong passphrase `ProfileOpen`; a salt or a secret that is not 32 bytes, or an all-zero secret,
+/// `Argument`; nothing written by any of them. A locked profile `ProfileLocked`; a hidden one `Argument`. Positive control:
+/// the wrap opens the profile by its secret with no passphrase, its salt listed; `disable_platform` drops the wrap and the
+/// keychain's `unlock` item, after which the secret opens nothing.
+#[test]
+fn platform_enable_and_disable() {
+    const PW: &[u8] = b"a passphrase for the platform test";
+    let kc = Arc::new(Keychain::default());
+    let root = tmp();
+    let mut c = cfg(&root);
+    c.keychain = Some(kc.clone());
+    let p = Profiles::new(c).unwrap();
+    let id = p.create("Pat").unwrap().id;
+    let o = p.open(&id, None).unwrap();
+    o.set_passphrase(PW, None, None, None).unwrap();
+    let env = root.join("p").join(&id).join("profile.envelope");
+    let before = std::fs::read(&env).unwrap();
+    let (salt, secret) = ([1u8; 32], [2u8; 32]);
+    assert_eq!(
+        code(o.enable_platform(b"not the passphrase, though", &salt, &secret)),
+        "ProfileOpen"
+    );
+    for (s, k) in [
+        (&salt[..31], &secret[..]),
+        (&salt[..], &secret[..1]),
+        (&salt[..], &secret[..31]),
+        (&salt[..], &[0; 32][..]),
+    ] {
+        assert_eq!(code(o.enable_platform(PW, s, k)), "Argument");
+    }
+    assert_eq!(std::fs::read(&env).unwrap(), before, "nothing written");
+    o.enable_platform(PW, &salt, &secret).unwrap();
+    assert_eq!(p.platform_salt(&id).unwrap(), Some(salt.to_vec()));
+    let unlock = scaas_profile::keychain_name(&id, "unlock");
+    kc.put(&unlock, b"k").unwrap();
+    o.lock();
+    assert_eq!(code(o.enable_platform(PW, &salt, &secret)), "ProfileLocked");
+    assert_eq!(code(o.disable_platform()), "ProfileLocked");
+    drop(o);
+    let o = p.open_platform(&id, &secret).unwrap();
+    assert_eq!((o.info().name.as_str(), o.info().protected), ("Pat", true));
+    o.disable_platform().unwrap();
+    assert!(kc.get(&unlock).unwrap().is_none());
+    assert_eq!(p.platform_salt(&id).unwrap(), None);
+    drop(o);
+    assert_eq!(code(p.open_platform(&id, &secret)), "ProfileOpen");
+    let h = p.create_hidden(b"Quinn", PW, None).unwrap();
+    assert_eq!(code(h.enable_platform(PW, &salt, &secret)), "Argument");
+}
+
+/// Review H-11 (spec §5): `p/<id>/matrix` that is not a real directory (a planted symlink, a file) is `ProfileFormat`, no
+/// key handed out and nothing written at the link's target. Control: once it is gone the store's directory is made.
+#[cfg(all(unix, feature = "test-hooks"))]
+#[test]
+fn matrix_dir_planted_is_refused() {
+    let _k = kdf_lock();
+    let root = tmp();
+    drop(Profiles::new(cfg(&root)).unwrap());
+    let z = protected(&root, Some("z"), "z", false, PASS);
+    let p = Profiles::new(cfg(&root)).unwrap();
+    let o = p.open(&z, Some(PASS.as_bytes())).unwrap();
+    let (m, elsewhere) = (root.join("p").join(&z).join("matrix"), tmp());
+    std::fs::create_dir_all(&elsewhere).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, &m).unwrap();
+    assert_eq!(code(o.matrix_store()), "ProfileFormat");
+    assert_eq!(std::fs::read_dir(&elsewhere).unwrap().count(), 0);
+    std::fs::remove_file(&m).unwrap();
+    std::fs::write(&m, b"x").unwrap();
+    assert_eq!(code(o.matrix_store()), "ProfileFormat");
+    std::fs::remove_file(&m).unwrap();
+    let s = o.matrix_store().unwrap();
+    assert!(s.dir == m && std::fs::symlink_metadata(&m).unwrap().is_dir());
 }

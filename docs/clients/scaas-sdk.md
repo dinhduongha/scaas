@@ -772,7 +772,11 @@ the default is 64 MiB / 3 / 4, stronger allowed within the bounds, no timing run
 seed's vault passphrase are two entries. **Change (owner 2026-11-28; BUILT, vectors first):** the label's associated data
 binds the envelope's revision, `lp("scaas.profile.label") ‖ be16(1) ‖ lp(id) ‖ be64(rev)`; every envelope write re-seals the label
 at its new revision; an older envelope written back with its revision raised opens its wrap and fails its label:
-`ProfileRollback` with its event, nothing written.
+`ProfileRollback` with its event, nothing written. **Change (controller 2026-11-28, review A-3, A-7; BUILT, `ua-rs`
+`platform_rows`, `scaas-profile` `platform_enable_and_disable`, `platform_key_left_by_a_reseal_is_removed_at_open`):** the
+platform secret is exactly 32 bytes (the platform key's output; another length `Argument`, as an all-zero one), and a protected
+open of an envelope with no `platform` wrap removes the keychain item `scaas.profile.<id>.unlock` best-effort (a delete that
+failed at a re-seal or a `hide()` leaves no item for good).
 
 <a id="CLI-UPR-13"></a>**CLI-UPR-13** — **At most 16 hidden profiles, created without ever being listed, never two with one name and
 passphrase, found by a bounded search over the envelopes with no early stop and one error; hidden from the list, not deniable on
@@ -842,7 +846,9 @@ the profile passphrase, writes a new `0600` file never through a symlink; the se
 last 1 byte to 1 MiB) with a last-chunk flag, a header of at most 4 KiB, the items `keystore` and `sdk.state` only, the payload at most
 64 MiB (`ProfileExportTooLarge`); import keeps a stronger policy, lowered caps and the default chain profile, every endpoint, `first`
 mark, idle-lock and clipboard choice only on the user's confirm of each, and always drops a credential reference; one error
-`ProfileImportOpen`, header reasons in the local log, a new profile passphrase and a new PqChat device id.
+`ProfileImportOpen`, header reasons in the local log, a new profile passphrase and a new PqChat device id. **Change (controller
+2026-11-28, review B-10; BUILT, `scaas-profile` `import_drops_the_cursors`):** the imported `sdk.state` loses its history
+`cursors` (a cursor as written would set where a watch starts; `u64::MAX` silenced it), so every watch starts again.
 
 <a id="CLI-UPR-19"></a>**CLI-UPR-19** — **The sealed store: AES-256-GCM-SIV with a random nonce per seal, pinned length-framed
 associated data, HMAC file names, one manifest per part with tombstones, and an anchor over generation, manifests and envelope**
@@ -852,11 +858,17 @@ part and name under a key derived from `DEK_p`, no part name handed to another s
 reserved part `profile`, holding every item's rev and a tombstone per deleted item (a re-created item continuing above it; tombstones
 dropped at a re-seal), at most 65,536 entries (`ProfilePartFull`), written under the store write lock with `put_if`; an item below its manifest or at its tombstone is `ProfileRollback`
 (an event; the item stays readable, its writes refused until `accept_rollback(part, name)`; BUILT, `scaas-profile`
-`c3_item_rollback_readable_until_accepted`, the SDK's `c3_accept_rollback_through_sdk`), a listed item
+`c3_item_rollback_readable_until_accepted`, the SDK's `c3_accept_rollback_through_sdk`; part `pqchat` below), a listed item
 missing `ProfileDamaged` (an event, `c3_listed_item_missing_damaged`); the label's associated data binds the envelope's revision
 ([CLI-UPR-12](#CLI-UPR-12)); the anchor compared as the keystore's ([CLI-UPR-28](#CLI-UPR-28)); the anchor a file every client
 writes, and also a keychain item where there is one; a covered set put back together with the file is not seen (stated); every derived key separated by its own HKDF label, distinct from PqVault's; every
-key and plaintext buffer zeroized at the end of its call; `DEK_p` in a new profile arena of `ua-rs`.
+key and plaintext buffer zeroized at the end of its call; `DEK_p` in a new profile arena of `ua-rs`. **Change (controller
+2026-11-28, review A-6 = F-12, F-3, H-2; BUILT in `scaas-profile`, `raw_face_one_part_one_face`,
+`raw_old_item_put_back_fails_closed`):** part `pqchat` has one face, the raw one (`Core::{get_raw, put_raw}`, `RawPart`):
+`put_if`, `delete` and `accept_rollback` refuse it (`Argument`), the raw face refuses every other part (`Argument`), and a raw
+write over a name with a tombstone is `VaultFormat`; a rolled-back raw item is `ProfileRollback` on read as on write (its
+reader keeps no other copy, so it fails closed), and since `accept_rollback` refuses the part a counter is never re-anchored
+below what was used; the way out is pqchat-core's (a new device id, CTR-CHAT-12).
 
 <a id="CLI-UPR-20"></a>**CLI-UPR-20** — **No crash loses a profile: re-seals by a journal written as protected and a new generation,
 generations removed only when lower or journaled, root work under a briefly held root lock, deletes by tombstone** (controller call;
@@ -922,6 +934,10 @@ lost** (controller call; BUILT: `scaas-profile` `writer_waits_then_busy`, `write
 pqchat-core and pqvault-core writers through their adapters, wave 2). Every writer of every part (the SDK, pqchat-core, pqvault-core) takes the store write lock for a
 write; a re-seal takes it from before its journal to its commit, so writers wait (never `StoreConflict`), at most 120 s, then
 `ProfileBusy` with nothing written, and otherwise write into the new generation; a pqchat counter never goes backwards.
+**Change (controller 2026-11-28, review H-5 = F-9; BUILT, `scaas-profile` `lock_waits_for_a_reseal_in_flight`):** a lock waits
+for the write in flight: it closes the store, takes the store write lock (the same bound, whatever the closed flag), then locks
+the current generation's keys and frees the instance lock, so a re-seal's commit never leaves a new `DEK_p` open in a closed
+store and no second instance opens while it commits.
 
 <a id="CLI-UPR-26"></a>**CLI-UPR-26** — **A settings change that could weaken the profile needs the profile passphrase typed**
 (controller call; BUILT: `scaas-profile` `weakening_rule`, `set_settings_needs_the_passphrase_to_weaken`, the SDK's

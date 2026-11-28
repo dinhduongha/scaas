@@ -898,7 +898,8 @@ fn hidden_duplicates_listed_never_picked() {
 
 /// R4's open point (controller call 2026-11-28): the preview's `imported` marking rewrites `sdk.state` keeping its keys in the
 /// SDK's own order (`rev` first; a nested object's order too; as serde_json writes the SDK's own item): only each open
-/// operation's `state` changes. Control: a state with no open operation comes back byte for byte.
+/// operation's `state` changes, and `cursors` go (review B-10). Control: a state with no open operation and no cursor comes
+/// back byte for byte.
 #[test]
 fn import_marking_keeps_the_key_order() {
     let _k = kdf_lock();
@@ -914,8 +915,8 @@ fn import_marking_keeps_the_key_order() {
     let ended =
         br#"{"rev":3,"ops":[{"op":"b","state":"landed","op_json":{"z":1,"a":[2,"x"]}}],"pops":{}}"#;
     assert_eq!(preview(ended), ended, "control");
-    let open = br#"{"rev":2,"ops":[{"op":"a","state":"signed","valid_until":18446744073709551615},{"op":"b","state":"landed"}],"cursors":{"z":1,"a":2}}"#;
-    let want = br#"{"rev":2,"ops":[{"op":"a","state":"imported","valid_until":18446744073709551615},{"op":"b","state":"landed"}],"cursors":{"z":1,"a":2}}"#;
+    let open = br#"{"rev":2,"ops":[{"op":"a","state":"signed","op_json":{"z":1,"a":2},"valid_until":18446744073709551615},{"op":"b","state":"landed"}],"cursors":{"z":1,"a":2},"pops":{"y":"1","b":"2"}}"#;
+    let want = br#"{"rev":2,"ops":[{"op":"a","state":"imported","op_json":{"z":1,"a":2},"valid_until":18446744073709551615},{"op":"b","state":"landed"}],"pops":{"y":"1","b":"2"}}"#;
     assert_eq!(
         String::from_utf8(preview(open)).unwrap(),
         String::from_utf8(want.to_vec()).unwrap()

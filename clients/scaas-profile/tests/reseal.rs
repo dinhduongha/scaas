@@ -19,6 +19,7 @@ use scaas_profile::{
 use scaas_ua::wallet::ProfileKeys;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::{mpsc, Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
@@ -46,8 +47,9 @@ fn tmp() -> PathBuf {
     ))
 }
 
+/// The app's keychain; `.1` set: every delete fails (`VaultIo`), nothing removed.
 #[derive(Default)]
-struct Keychain(Mutex<HashMap<String, Vec<u8>>>);
+struct Keychain(Mutex<HashMap<String, Vec<u8>>>, AtomicBool);
 
 impl ProfileKeychain for Keychain {
     fn get(&self, name: &str) -> Result<Option<Vec<u8>>, Error> {
@@ -58,6 +60,9 @@ impl ProfileKeychain for Keychain {
         Ok(())
     }
     fn delete(&self, name: &str) -> Result<(), Error> {
+        if self.1.load(SeqCst) {
+            return Err(Error::VaultIo);
+        }
         self.0.lock().unwrap().remove(name);
         Ok(())
     }
@@ -109,13 +114,18 @@ fn fresh() -> (Profiles, String, OpenProfile, PathBuf) {
     fresh_with(None)
 }
 
-/// The same, protected under `PASS` (generation 1) and holding `a` in part `sdk` and `c` in part `pqchat`.
+/// The same, protected under `PASS` (generation 1) and holding `a` in part `sdk` and `c` in part `pqchat` (through the raw
+/// face, three writes: stored rev 3).
 fn protected() -> (Profiles, String, OpenProfile, PathBuf) {
     let (p, id, o, dir) = fresh();
     o.set_passphrase(PASS, Some(TEST), Some(&settings(1, 1)), None)
         .unwrap();
     o.core().put_if(SDK, "a", None, &item(1, "a")).unwrap();
-    o.core().put_if(PQCHAT, "c", None, &item(1, "c")).unwrap();
+    for expected in 0..3 {
+        o.core()
+            .put_raw(PQCHAT, "c", expected, &item(1, "c"))
+            .unwrap();
+    }
     (p, id, o, dir)
 }
 
@@ -128,6 +138,8 @@ fn whole(o: &OpenProfile) {
     assert_eq!(get(o, SDK, "settings"), Some(settings(1, 1)));
     assert_eq!(get(o, SDK, "a"), Some(item(1, "a")));
     assert_eq!(get(o, PQCHAT, "c"), Some(item(1, "c")));
+    // review A-9 (a): the raw item's stored rev (its caller's revision) kept across every re-seal
+    assert_eq!(o.core().get_raw(PQCHAT, "c").unwrap().unwrap().1, 3);
 }
 
 /// `set_passphrase` (spec §7.3, §7.6; §17 G3's settings): the passphrase rule on the OpaqueString form and the KDF bounds
@@ -437,4 +449,66 @@ fn kdf_raise() {
     );
     drop(o);
     whole(&p.open(&id, Some(PASS)).unwrap());
+}
+
+/// Review H-5 = F-9 (spec §10 "lock", §7.3): `lock` while a `change_passphrase` holds the store write lock waits for it (the
+/// writer's bounded wait), then locks the current generation's keys and frees the instance lock: the new `DEK_p` is never
+/// left open in a closed core, and the next open sees one whole generation.
+#[test]
+fn lock_waits_for_a_reseal_in_flight() {
+    let _k = kdf_lock();
+    let (p, id, o, dir) = protected();
+    let (at, go) = (mpsc::channel(), mpsc::channel::<()>());
+    let (tx, rx) = (at.0, go.1);
+    o.reseal_hook(Box::new(move |s| {
+        if s == Step::Generation {
+            tx.send(()).unwrap();
+            let _ = rx.recv_timeout(Duration::from_secs(10));
+        }
+        false
+    }));
+    std::thread::scope(|sc| {
+        let change = sc.spawn(|| o.change_passphrase(PASS, PASS2, Some(TEST)));
+        at.1.recv().unwrap();
+        let lock = sc.spawn(|| o.lock());
+        std::thread::sleep(Duration::from_millis(300));
+        let waited = !lock.is_finished();
+        go.0.send(()).unwrap();
+        assert_eq!(code(change.join().unwrap()), "ok");
+        lock.join().unwrap();
+        assert!(waited, "lock waits for the re-seal's commit");
+    });
+    assert_eq!(code(o.core().get(SDK, "a")), "ProfileLocked");
+    let keys = o.keys().unwrap();
+    assert!(
+        keys.item_file("sdk", "a").is_err(),
+        "the new generation's keys locked"
+    );
+    drop(o);
+    assert_eq!(gens(&dir), ["g2"]);
+    whole(&p.open(&id, Some(PASS2)).unwrap());
+}
+
+/// Review A-7 (spec §7.3, §7.6): a passphrase change drops the platform wrap and the keychain's `unlock` item; when that
+/// delete fails the change still commits, and the next protected open of an envelope with no wrap removes the item
+/// (best-effort, as the `protected` marker is repaired there). Twin: a delete that works removes it at the change.
+#[test]
+fn platform_key_left_by_a_reseal_is_removed_at_open() {
+    let _k = kdf_lock();
+    let kc = Arc::new(Keychain::default());
+    let (p, id, o, _dir) = fresh_with(Some(kc.clone()));
+    o.set_passphrase(PASS, Some(TEST), None, None).unwrap();
+    let unlock = format!("scaas.profile.{id}.unlock");
+    for (fail, from, to) in [(false, PASS, PASS2), (true, PASS2, PASS)] {
+        o.enable_platform(from, &[1; 32], &[2; 32]).unwrap();
+        kc.put(&unlock, b"k").unwrap();
+        kc.1.store(fail, SeqCst);
+        o.change_passphrase(from, to, Some(TEST)).unwrap();
+        assert_eq!(kc.get(&unlock).unwrap().is_some(), fail, "{fail}");
+    }
+    kc.1.store(false, SeqCst);
+    drop(o);
+    let o = p.open(&id, Some(PASS)).unwrap();
+    assert!(kc.get(&unlock).unwrap().is_none(), "removed at the open");
+    assert!(o.info().protected);
 }

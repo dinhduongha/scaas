@@ -1829,24 +1829,24 @@ async fn w2_matrix_key_stable_per_profile_and_apart() {
     let open = |id: &String, p: &str| ups.open(id.clone(), Some(ProfileUnlock::Passphrase(sec(p))));
     let (ua, ub) = (open(&a, PASS).await.unwrap(), open(&b, PASS).await.unwrap());
     let (ma, mb) = (ua.matrix_store().unwrap(), ub.matrix_store().unwrap());
-    let (ka, kb): ([u8; 32], [u8; 32]) = (*ma.key, *mb.key);
+    let (ka, kb): ([u8; 32], [u8; 32]) = (**ma.key, **mb.key);
     assert_ne!(ka, kb);
     assert_ne!(ma.dir, mb.dir);
     assert_eq!(ma.dir, root.join("p").join(&a).join("matrix"));
     assert_eq!(mb.dir, root.join("p").join(&b).join("matrix"));
     assert!(ma.dir.is_dir() && mb.dir.is_dir());
-    assert_eq!(*ua.matrix_store().unwrap().key, ka, "made once");
+    assert_eq!(**ua.matrix_store().unwrap().key, ka, "made once");
     ua.clone().lock().await;
     let ua = open(&a, PASS).await.unwrap();
-    assert_eq!(*ua.matrix_store().unwrap().key, ka, "across reopen");
+    assert_eq!(**ua.matrix_store().unwrap().key, ka, "across reopen");
     ua.change_passphrase(sec(PASS), sec(PASS2), Some(TEST_KDF))
         .await
         .unwrap();
-    assert_eq!(*ua.matrix_store().unwrap().key, ka, "across the re-seal");
+    assert_eq!(**ua.matrix_store().unwrap().key, ka, "across the re-seal");
     ua.clone().lock().await;
     let ua = open(&a, PASS2).await.unwrap();
-    assert_eq!(*ua.matrix_store().unwrap().key, ka, "reopened after it");
-    assert_eq!(*ub.matrix_store().unwrap().key, kb);
+    assert_eq!(**ua.matrix_store().unwrap().key, ka, "reopened after it");
+    assert_eq!(**ub.matrix_store().unwrap().key, kb);
 }
 
 // ---- plan W3b: platform unlock of a profile (spec §7.1 `K_plat`, §7.6; §17 G6, "generations", "name hint", "settings") ----

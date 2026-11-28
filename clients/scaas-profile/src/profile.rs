@@ -162,6 +162,8 @@ pub struct Profiles {
 /// tightened only when it holds `profiles.json` or `p/`, else `ProfileRootUnsafe`; on Unix a root another user owns
 /// `ProfileRootUnsafe` (its owner against the process's uid: `/proc/self`'s owner on Linux, else a probe file's).
 fn prepare_root(root: &Path) -> Result<(), Error> {
+    // trailing separators dropped: `lstat("link/")` follows the link (review H-10)
+    let root = &root.components().collect::<PathBuf>();
     let m = match std::fs::symlink_metadata(root) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             if let Some(parent) = root.parent() {
@@ -822,7 +824,7 @@ impl Profiles {
 
     /// An open's end, under the instance lock `instance` of `p/<env.id>/`, after the envelope's checks and its wrap and label opened: the store
     /// core opened against the anchor, a lower generation removed (spec §7.3), the keychain's `protected` marker written when
-    /// missing. `name` and `hidden` are the sealed label's (an unprotected profile: its hint, visible). `keys` are locked on a
+    /// missing and, without a `platform` wrap, its `unlock` item removed (best-effort). `name` and `hidden` are the sealed label's (an unprotected profile: its hint, visible). `keys` are locked on a
     /// failure.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn finish(
@@ -876,6 +878,10 @@ impl Profiles {
             let marker = keychain_name(&env.id, "protected");
             if kc.get(&marker)?.is_none() {
                 kc.put(&marker, b"1")?;
+            }
+            // a platform key no wrap names (a re-seal's or `hide()`'s delete that failed, review A-7): removed best-effort
+            if env.platform.is_none() {
+                let _ = kc.delete(&keychain_name(&env.id, "unlock"));
             }
         }
         Ok(opened)
@@ -1088,10 +1094,11 @@ pub(crate) struct OpenLabel {
 
 /// The profile's Matrix store (spec §5, §7.2; CLI-UPR-29): its directory `p/<id>/matrix/` and its store key, the one key that
 /// leaves the arena (matrix-rust-sdk needs its bytes): `scaas_matrix::StoreKey::from_bytes(&mut store.key)` takes it and wipes
-/// this copy. No `Debug`.
+/// this copy. The key sits in one heap buffer from the item's read to that call (review A-8: a `[u8; 32]` moved by value
+/// may leave stack copies no wipe sees). No `Debug`.
 pub struct MatrixStore {
     pub dir: PathBuf,
-    pub key: Zeroizing<[u8; 32]>,
+    pub key: Box<Zeroizing<[u8; 32]>>,
 }
 
 /// An open profile: its store core, its arena and its instance lock, until [`OpenProfile::lock`] or drop. No `Debug`.
@@ -1157,13 +1164,13 @@ impl OpenProfile {
                     .strip_prefix(HEAD)
                     .and_then(|r| r.strip_suffix(TAIL))
                     .ok_or(Error::VaultFormat)?;
-                let mut key = Zeroizing::new([0u8; 32]);
+                let mut key = Box::new(Zeroizing::new([0u8; 32]));
                 match B64.decode_slice(b64, &mut key[..]) {
                     Ok(32) => return self.matrix_dir(key),
                     _ => return Err(Error::VaultFormat),
                 }
             }
-            let mut key = Zeroizing::new([0u8; 32]);
+            let mut key = Box::new(Zeroizing::new([0u8; 32]));
             key.copy_from_slice(&random_vec(32)?);
             let b64 = Zeroizing::new(B64.encode(&key[..]));
             let pt = Zeroizing::new([HEAD, b64.as_bytes(), TAIL].concat());
@@ -1176,10 +1183,15 @@ impl OpenProfile {
         Err(Error::StoreConflict)
     }
 
-    fn matrix_dir(&self, key: Zeroizing<[u8; 32]>) -> Result<MatrixStore, Error> {
+    /// `p/<id>/matrix/` made when missing; anything there but a real directory (a planted symlink, a file) is `ProfileFormat`
+    /// (review H-11: a link would put the store and its lock elsewhere, outside the profile's delete).
+    fn matrix_dir(&self, key: Box<Zeroizing<[u8; 32]>>) -> Result<MatrixStore, Error> {
         let dir = self.core.dir().join("matrix");
         mkdir(&dir)?;
-        Ok(MatrixStore { dir, key })
+        match std::fs::symlink_metadata(&dir) {
+            Ok(m) if m.is_dir() => Ok(MatrixStore { dir, key }),
+            _ => Err(Error::ProfileFormat),
+        }
     }
 
     /// Locks the profile (spec §10 "lock"): the stores refuse every later call (`ProfileLocked`), the arena is destroyed, the
@@ -1189,9 +1201,11 @@ impl OpenProfile {
     }
 
     /// The lock's steps but the instance lock, which is returned (`None` when already locked): a delete keeps it across the
-    /// tombstone's rename.
+    /// tombstone's rename. A write in flight (a re-seal's commit, a detached raw write) is waited for, its store write lock
+    /// at most 120 s, before the current generation's keys are locked and the instance lock goes (review H-5).
     pub(crate) fn release(&self) -> Option<File> {
         self.core.close();
+        let _w = self.core.wait_lock();
         if let Some(k) = self.core.keys() {
             k.lock();
         }
