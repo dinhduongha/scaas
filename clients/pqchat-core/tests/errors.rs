@@ -78,33 +78,47 @@ const MARK: &str = "MARK-7f3a";
 #[test]
 fn no_error_or_log_line_holds_an_input() {
     let key = format!("session/{MARK}/k");
+    // the store calls in place (no blocking handle): the log capture sees them on this thread
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap();
     let (errors, lines) = logs(|| {
-        let mut errs = vec![];
-        // a fault on load and on replace
-        errs.push(Items(&Faulty::load()).get::<String>(&key).unwrap_err());
-        errs.push(
-            Items(&Faulty::replace())
-                .update::<String, _>(&key, |_| Ok(MARK.into()))
-                .unwrap_err(),
-        );
-        // an item that does not decode, on get and on update
-        let m = MemoryStore::new();
-        assert!(m
-            .replace(&key, 0, format!("{{\"{MARK}\":").as_bytes())
-            .unwrap());
-        errs.push(Items(&m).get::<String>(&key).unwrap_err());
-        errs.push(
-            Items(&m)
-                .update::<String, _>(&key, |_| Ok(MARK.into()))
-                .unwrap_err(),
-        );
-        // a conflict on every try
-        errs.push(
-            Items(&Faulty::racing())
-                .update::<String, _>(&key, |_| Ok(MARK.into()))
-                .unwrap_err(),
-        );
-        errs
+        rt.block_on(async {
+            let mut errs = vec![];
+            // a fault on load and on replace
+            errs.push(
+                Items(&Faulty::load())
+                    .get::<String>(&key)
+                    .await
+                    .unwrap_err(),
+            );
+            errs.push(
+                Items(&Faulty::replace())
+                    .update::<String, _>(&key, |_| Ok(MARK.into()))
+                    .await
+                    .unwrap_err(),
+            );
+            // an item that does not decode, on get and on update
+            let m = MemoryStore::new();
+            assert!(m
+                .replace(&key, 0, format!("{{\"{MARK}\":").as_bytes())
+                .unwrap());
+            errs.push(Items(&m).get::<String>(&key).await.unwrap_err());
+            errs.push(
+                Items(&m)
+                    .update::<String, _>(&key, |_| Ok(MARK.into()))
+                    .await
+                    .unwrap_err(),
+            );
+            // a conflict on every try
+            errs.push(
+                Items(&Faulty::racing())
+                    .update::<String, _>(&key, |_| Ok(MARK.into()))
+                    .await
+                    .unwrap_err(),
+            );
+            errs
+        })
     });
     assert_eq!(
         errors.iter().map(PqChatError::code).collect::<Vec<_>>(),

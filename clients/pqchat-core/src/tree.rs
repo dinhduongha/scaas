@@ -115,7 +115,9 @@ impl Then for TreeCreate {
         // codex-r3-5: the signed record and every wrap kept before anything leaves, until the session is complete at home;
         // C-12: a call that cannot be prepared (over the cap, or refused) drops what it kept, nothing has left the device
         let kept = create_key(&self.session_id);
-        crate::store::Items(&*chat.store).update::<Value, _>(&kept, |_| Ok(args.clone()))?;
+        crate::store::Items(&*chat.store)
+            .update::<Value, _>(&kept, |_| Ok(args.clone()))
+            .await?;
         let call = match chat
             .net
             .prepare(
@@ -129,7 +131,9 @@ impl Then for TreeCreate {
         {
             Ok(c) => c,
             Err(e) => {
-                crate::store::Items(&*chat.store).update::<Value, _>(&kept, |_| Ok(Value::Null))?;
+                crate::store::Items(&*chat.store)
+                    .update::<Value, _>(&kept, |_| Ok(Value::Null))
+                    .await?;
                 return Err(match e.code() {
                     "GasAboveTxCap" => PqChatError::TreeTooLarge,
                     _ => e,
@@ -144,7 +148,8 @@ impl Then for TreeCreate {
             },
             crate::consent::Consent::Accepted,
             true,
-        )?;
+        )
+        .await?;
         Ok(TreeCreated {
             session_id: self.session_id,
             tree_id: self.tree_id,
@@ -248,9 +253,8 @@ impl Then for TreeCommitWrite {
         }
         let want = self.next.saturating_sub(1);
         let (head, number) = (self.head.clone().unwrap_or_default(), self.number);
-        crate::store::Items(&*chat.store).update::<Value, _>(
-            &tries_key(&self.session_id),
-            |t| {
+        crate::store::Items(&*chat.store)
+            .update::<Value, _>(&tries_key(&self.session_id), |t| {
                 let t = t.filter(|t| !t.is_null());
                 let parent = t
                     .as_ref()
@@ -267,8 +271,8 @@ impl Then for TreeCommitWrite {
                     return Err(PqChatError::TreeStale);
                 }
                 Ok(json!({"parent": head, "next": self.next, "number": number}))
-            },
-        )?;
+            })
+            .await?;
         Ok(())
     }
 
@@ -287,7 +291,8 @@ impl Then for TreeCommitWrite {
         if signed.record.get("pathless") == Some(&json!(false)) {
             let v = json!({"epochId": signed.epoch_id, "parent": parent});
             crate::store::Items(&*chat.store)
-                .update::<Value, _>(&staged_key(&self.session_id), |_| Ok(v.clone()))?;
+                .update::<Value, _>(&staged_key(&self.session_id), |_| Ok(v.clone()))
+                .await?;
         }
         Ok(TreeBuilt {
             signed,
@@ -939,10 +944,12 @@ impl PqChat {
             .await?;
         let key = create_key(&sid);
         if at(&done, "0") == true {
-            crate::store::Items(&*self.store).update::<Value, _>(&key, |_| Ok(Value::Null))?;
+            crate::store::Items(&*self.store)
+                .update::<Value, _>(&key, |_| Ok(Value::Null))
+                .await?;
             return Ok(None);
         }
-        let kept: Option<Value> = crate::store::Items(&*self.store).get(&key)?;
+        let kept: Option<Value> = crate::store::Items(&*self.store).get(&key).await?;
         let args = kept
             .filter(|v| !v.is_null())
             .ok_or(PqChatError::TreeCreationIncomplete)?;
@@ -1028,7 +1035,8 @@ impl PqChat {
         let tree_id = model::h(at(&t, "treeId"))?;
         let items = crate::store::Items(&*self.store);
         let mut pin: Option<Value> = items
-            .get::<Value>(&pin_key(&tree_id))?
+            .get::<Value>(&pin_key(&tree_id))
+            .await?
             .filter(|p| !p.is_null());
         let app = self.app.clone();
         let mut resume = from.is_some();
@@ -1061,8 +1069,12 @@ impl PqChat {
                         return Err(e);
                     }
                     if !resume || pin.as_ref() == at_pin {
-                        items.update::<Value, _>(&pin_key(&tree_id), |_| Ok(Value::Null))?;
-                        items.update::<Value, _>(&confirmed_key(&tree_id), |_| Ok(Value::Null))?;
+                        items
+                            .update::<Value, _>(&pin_key(&tree_id), |_| Ok(Value::Null))
+                            .await?;
+                        items
+                            .update::<Value, _>(&confirmed_key(&tree_id), |_| Ok(Value::Null))
+                            .await?;
                         pin = None;
                     }
                     (resume, replaced) = (false, true);
@@ -1086,8 +1098,10 @@ impl PqChat {
         // ARCH-POS-13: the majority read is made until a majority confirmed the head (R2-D-3), public facts only
         // the head confirmed by its number and its id (the path-less review's D-10: a twin at the same number after a failed
         // pin write is asked again)
-        let confirmed: Option<(u64, String)> =
-            items.get::<Value>(&confirmed_key(&tree_id))?.and_then(|v| {
+        let confirmed: Option<(u64, String)> = items
+            .get::<Value>(&confirmed_key(&tree_id))
+            .await?
+            .and_then(|v| {
                 Some((
                     v.get("epoch")?.as_u64()?,
                     v.get("id")?.as_str()?.to_string(),
@@ -1099,12 +1113,16 @@ impl PqChat {
         let unconfirmed = asked && self.majority_tree(s, &seen).await != Fresh::Confirmed;
         // the confirmation first: a pin write that fails after it leaves a confirmed head, which a later poll pins
         if asked && !unconfirmed {
-            items.update::<Value, _>(&confirmed_key(&tree_id), |_| {
-                Ok(json!({"epoch": head, "id": ids.last()}))
-            })?;
+            items
+                .update::<Value, _>(&confirmed_key(&tree_id), |_| {
+                    Ok(json!({"epoch": head, "id": ids.last()}))
+                })
+                .await?;
         }
         if pin.is_some() || !unconfirmed {
-            items.update::<Value, _>(&pin_key(&tree_id), |_| Ok(r.pin.clone()))?;
+            items
+                .update::<Value, _>(&pin_key(&tree_id), |_| Ok(r.pin.clone()))
+                .await?;
         }
         // every step that can fail is behind: `from`'s node keys move into the new state (D-5, U-a)
         if let (Some(f), true) = (from, resume) {
@@ -1316,7 +1334,7 @@ impl PqChat {
                 format!("leaves under review (a warning or an author that did not hold the epoch names them): {}", l.join(", ")),
             ));
         }
-        let next = self.next_try(st)?.saturating_add(1);
+        let next = self.next_try(st).await?.saturating_add(1);
         Ok(Prepared {
             review: lines(&review),
             unsigned: Unsigned::Commit(Box::new(prepared)),
@@ -1503,7 +1521,8 @@ impl PqChat {
         };
         let tree_id = model::h(at(&seen, "treeId"))?;
         let pin: Option<Value> = crate::store::Items(&*self.store)
-            .get::<Value>(&pin_key(&tree_id))?
+            .get::<Value>(&pin_key(&tree_id))
+            .await?
             .filter(|p| !p.is_null());
         let start = pin
             .as_ref()
@@ -1519,7 +1538,7 @@ impl PqChat {
         // the form and, for the path form, its reason (the path-less delta §6.5, fable-D-1: the quote names it)
         let form = match c.refresh {
             true => Err("add and refresh"),
-            false => self.pathless_form(st, c, adds, &seen)?,
+            false => self.pathless_form(st, c, adds, &seen).await?,
         };
         let pathless = form.is_ok();
         // the path-less delta §6.2 F-3, §6.5 (fable-D-1 = G-2): a path commit sends the new secrets to every live leaf; with
@@ -1528,7 +1547,7 @@ impl PqChat {
         if !pathless && !st.replay.review.is_empty() && !c.review_acknowledged && !preview {
             return Err(PqChatError::TreeLeavesUnderReview);
         }
-        let try_ = self.next_try(st)?;
+        let try_ = self.next_try(st).await?;
         let prepared = self
             .tree_run(s, &mut reads, start.unwrap_or(0), |rd| {
                 if pathless {
@@ -1564,14 +1583,16 @@ impl PqChat {
 
     /// The `try` (C47) of this device's next path-less Add on the head of `st`: one more than the last it signed on that
     /// head, 0 on a new head.
-    fn next_try(&self, st: &TreeState) -> Result<u32, PqChatError> {
+    async fn next_try(&self, st: &TreeState) -> Result<u32, PqChatError> {
         let head = st.ids.last().map(|x| x.to_ascii_lowercase());
-        self.stored_try(&st.session_id, head)
+        self.stored_try(&st.session_id, head).await
     }
 
     /// The next `try` the store holds for `session_id` on the head `head` (0 on another head or none).
-    fn stored_try(&self, session_id: &str, head: Option<String>) -> Result<u32, PqChatError> {
-        let t: Option<Value> = crate::store::Items(&*self.store).get(&tries_key(session_id))?;
+    async fn stored_try(&self, session_id: &str, head: Option<String>) -> Result<u32, PqChatError> {
+        let t: Option<Value> = crate::store::Items(&*self.store)
+            .get(&tries_key(session_id))
+            .await?;
         Ok(match t {
             Some(t)
                 if t.get("parent")
@@ -1592,7 +1613,7 @@ impl PqChat {
     /// path-less on the head of `st` (`seen` its `treeOf`): Adds only, the head's admin list, the device holding the head's
     /// epoch, nothing owed, no head admin gone, room under the bound and no path commit of this device's own staged on the
     /// head; else the reason the path form is built.
-    pub fn pathless_form(
+    pub async fn pathless_form(
         &self,
         st: &TreeState,
         c: &TreeCommit,
@@ -1625,8 +1646,9 @@ impl PqChat {
                     .map(str::to_ascii_lowercase)
             })
             .collect();
-        let staged: Option<Value> =
-            crate::store::Items(&*self.store).get(&staged_key(&st.session_id))?;
+        let staged: Option<Value> = crate::store::Items(&*self.store)
+            .get(&staged_key(&st.session_id))
+            .await?;
         let head = st.ids.last().map(|x| x.to_ascii_lowercase());
         let check = pt::PqPathlessCheck {
             holds_head: r.holds_head,
@@ -1651,7 +1673,7 @@ impl PqChat {
                 .and_then(|v| v.get("parent").and_then(Value::as_str))
                 .map(str::to_ascii_lowercase)
                 == head,
-            tries_left: self.next_try(st)? < pt::ADD_NONCE_TRIES,
+            tries_left: self.next_try(st).await? < pt::ADD_NONCE_TRIES,
         };
         Ok(check.form())
     }

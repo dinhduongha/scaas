@@ -180,7 +180,7 @@ MUTANTS += [
     ),
     (
         "a creation's room kept after its call was refused (A-1)",
-        [(SE, "                    chat.release_created(room, sid)?;", "                    let _ = (room, sid);")],
+        [(SE, "                    chat.release_created(room, sid).await?;", "                    let _ = (room, sid);")],
         MFAKE + "created_room_unencrypted_and_bound_by_create",
     ),
     (

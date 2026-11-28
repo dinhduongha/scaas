@@ -329,9 +329,9 @@ async fn pending_session_reaches_nothing() {
     assert_eq!(bob.unwrap_calls(), 1);
     assert_eq!(c.calls_of("hold_invite"), std::slice::from_ref(&room));
     assert_eq!(c.acting(), 0);
-    bob.decline(&sr).unwrap();
+    bob.decline(&sr).await.unwrap();
     assert_eq!(
-        bob.consent(&sr.session_id).unwrap(),
+        bob.consent(&sr.session_id).await.unwrap(),
         Some(Consent::Declined)
     );
     assert_eq!(w.net.writes(), 0);
@@ -383,7 +383,7 @@ async fn accepted_reads_the_stores_and_the_room() {
     bob.attach_matrix(c.clone());
     bob.sessions(&me(&w.bob)).await.unwrap();
     let sr = sref(&s.e);
-    bob.accept(&sr, true).unwrap();
+    bob.accept(&sr, true).await.unwrap();
     let o = bob.open_session(&sr, &me(&w.bob)).await.unwrap();
     assert_eq!((o.room, o.shown), (RoomUse::Bound, 3));
     assert_eq!(bob.timeline(&sr.session_id).len(), 3);
@@ -427,7 +427,7 @@ async fn fresh_device_asks_again() {
     let _one = ONE.lock().await;
     let w = ready().await;
     let s = found_one(&w, vec![chain_entry(HOME)]).await;
-    w.pq.accept(&sref(&s.e), true).unwrap();
+    w.pq.accept(&sref(&s.e), true).await.unwrap();
     let kept = w.pq.sessions(&me(&w.alice)).await.unwrap();
     assert_eq!(
         (kept[0].consent, kept[0].info.as_deref().map(name_of)),
@@ -447,28 +447,31 @@ async fn fresh_device_asks_again() {
 async fn device_bound_to_its_anchor() {
     let _one = ONE.lock().await;
     let w = ready().await;
-    let d1 = w.pq.start_device(Some("anchor-a".into())).unwrap();
-    assert_eq!(w.pq.start_device(Some("anchor-a".into())).unwrap(), d1);
-    assert_eq!(w.pq.device().unwrap(), d1);
+    let d1 = w.pq.start_device(Some("anchor-a".into())).await.unwrap();
+    assert_eq!(
+        w.pq.start_device(Some("anchor-a".into())).await.unwrap(),
+        d1
+    );
+    assert_eq!(w.pq.device().await.unwrap(), d1);
     let copied = device(&w, Arc::new(w.store.copy()));
     assert_eq!(
-        copied.device().unwrap(),
+        copied.device().await.unwrap(),
         d1,
         "the copy holds the id until its start"
     );
-    let d2 = copied.start_device(Some("anchor-b".into())).unwrap();
+    let d2 = copied.start_device(Some("anchor-b".into())).await.unwrap();
     assert_ne!(d2, d1);
     let missing = device(&w, Arc::new(w.store.copy()));
-    let d3 = missing.start_device(None).unwrap();
+    let d3 = missing.start_device(None).await.unwrap();
     assert!(d3 != d1 && d3 != d2);
-    assert_ne!(missing.start_device(None).unwrap(), d3);
+    assert_ne!(missing.start_device(None).await.unwrap(), d3);
     let fresh = device(&w, Arc::new(MemoryStore::new()));
-    assert!(![d1.clone(), d2.clone()].contains(&fresh.device().unwrap()));
+    assert!(![d1.clone(), d2.clone()].contains(&fresh.device().await.unwrap()));
     // sends of the original and the copy under one epoch: distinct chains, counter 0 each
     let s = found_one(&w, vec![chain_entry(HOME)]).await;
     let mut ids = vec![];
     for pq in [&w.pq, &copied] {
-        pq.accept(&sref(&s.e), true).unwrap();
+        pq.accept(&sref(&s.e), true).await.unwrap();
         pq.use_epoch(&sref(&s.e), s.open()).await.unwrap();
         let out = pq
             .seal(&sref(&s.e), &me(&w.alice), &txt("x"), None)
@@ -502,7 +505,7 @@ async fn locked_events_kept_and_read_at_unlock() {
     let c = Client::new(&server, BOB);
     bob.attach_matrix(c.clone());
     bob.sessions(&me(&w.bob)).await.unwrap();
-    bob.accept(&sref(&s.e), false).unwrap();
+    bob.accept(&sref(&s.e), false).await.unwrap();
     assert_eq!(
         bob.open_session(&sref(&s.e), &me(&w.bob))
             .await
@@ -544,15 +547,15 @@ async fn locked_events_kept_and_read_at_unlock() {
             MatrixIn::Kept
         );
     }
-    assert_eq!(bob.kept(&room).unwrap(), (LOCKED_MAX, true));
-    assert_eq!(bob.kept(&other).unwrap(), (1, false));
+    assert_eq!(bob.kept(&room).await.unwrap(), (LOCKED_MAX, true));
+    assert_eq!(bob.kept(&other).await.unwrap(), (1, false));
     assert_eq!(w.net.reads.lock().unwrap().len(), reads);
     assert_eq!(c.calls.lock().unwrap().len(), calls);
     assert_eq!(w.net.writes(), 0);
     let shown = bob.resume(&me(&w.bob)).await.unwrap();
     assert_eq!(shown as u64, total);
     assert_eq!(bob.timeline(&s.e.session_id).len() as u64, total);
-    assert_eq!(bob.kept(&room).unwrap(), (0, false));
+    assert_eq!(bob.kept(&room).await.unwrap(), (0, false));
     assert!(c.calls_of("send_event").is_empty());
     assert_eq!(w.net.writes(), 0);
 }

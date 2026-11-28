@@ -251,6 +251,7 @@ impl PqChat {
         let key = seen_key(&ep.epoch.id, &sender, &device);
         let seen: Vec<u64> = Items(&*self.store)
             .get(&key)
+            .await
             .map_err(|_| DropReason::Counter)?
             .unwrap_or_default();
         if seen.contains(&r.counter)
@@ -277,6 +278,7 @@ impl PqChat {
                 }
                 Ok(v)
             })
+            .await
             .map_err(|_| DropReason::Counter)?;
         self.chains().add_id(sid, id.clone());
         let p = content.with(Content::parse);
@@ -478,7 +480,7 @@ impl PqChat {
                 .find(|(_, e)| e.epoch.id == ep.epoch.parent)
                 .map(|(_, e)| e.epoch.admins.clone())
         };
-        self.stores_changed(&ep, parent.as_deref());
+        self.stores_changed(&ep, parent.as_deref()).await;
         if parent.is_some() && ep.epoch.epoch > 0 {
             let c = self
                 .net
@@ -496,16 +498,18 @@ impl PqChat {
         let mut kept = vec![];
         let key = pending_key(&sid);
         let ours = |h: &String| *h == crate::model::hex(&hint);
-        let waiting: Option<Vec<(String, String)>> = Items(&*self.store).get(&key)?;
+        let waiting: Option<Vec<(String, String)>> = Items(&*self.store).get(&key).await?;
         if waiting.is_some_and(|v| v.iter().any(|(h, _)| ours(h))) {
-            Items(&*self.store).update::<Vec<(String, String)>, _>(&key, |v| {
-                let (mine, rest): (Vec<_>, Vec<_>) = v
-                    .unwrap_or_default()
-                    .into_iter()
-                    .partition(|(h, _)| ours(h));
-                kept = mine;
-                Ok(rest)
-            })?;
+            Items(&*self.store)
+                .update::<Vec<(String, String)>, _>(&key, |v| {
+                    let (mine, rest): (Vec<_>, Vec<_>) = v
+                        .unwrap_or_default()
+                        .into_iter()
+                        .partition(|(h, _)| ours(h));
+                    kept = mine;
+                    Ok(rest)
+                })
+                .await?;
         }
         for (_, env) in kept {
             if let Ok(env) = crate::model::unhex(&env) {
@@ -553,21 +557,24 @@ impl PqChat {
             });
         }
         let item = (crate::model::hex(hint), crate::model::hex(&env));
-        Items(&*self.store).update::<Vec<(String, String)>, _>(&pending_key(&sid), |v| {
-            let mut v = v.unwrap_or_default();
-            v.push(item.clone());
-            while v.len() > PENDING_MAX {
-                v.remove(0);
-            }
-            Ok(v)
-        })?;
+        Items(&*self.store)
+            .update::<Vec<(String, String)>, _>(&pending_key(&sid), |v| {
+                let mut v = v.unwrap_or_default();
+                v.push(item.clone());
+                while v.len() > PENDING_MAX {
+                    v.remove(0);
+                }
+                Ok(v)
+            })
+            .await?;
         Ok((Incoming::Buffered, None))
     }
 
     /// How many envelopes `session` keeps for epochs not in use.
-    pub fn pending(&self, session: &str) -> Result<usize, PqChatError> {
+    pub async fn pending(&self, session: &str) -> Result<usize, PqChatError> {
         Ok(Items(&*self.store)
-            .get::<Vec<(String, String)>>(&pending_key(&session.to_ascii_lowercase()))?
+            .get::<Vec<(String, String)>>(&pending_key(&session.to_ascii_lowercase()))
+            .await?
             .map_or(0, |v| v.len()))
     }
 
@@ -718,8 +725,8 @@ impl PqChat {
         if !ep.epoch.has_member(&ua) {
             return Err(PqChatError::NotMember);
         }
-        let device = self.device()?;
-        let counter = self.take_counter(&ep.epoch.id, &device)?;
+        let device = self.device().await?;
+        let counter = self.take_counter(&ep.epoch.id, &device).await?;
         let heads = self
             .timelines()
             .get(&sid)

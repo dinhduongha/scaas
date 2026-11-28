@@ -84,8 +84,8 @@ impl PqChat {
         e: &StoreEntry,
     ) -> Result<usize, PqChatError> {
         let sid = ep.epoch.session_id.clone();
-        self.require_accepted(&sid)?;
-        if !self.info_of(ep)?.stores.contains(e) || !self.prefs(&sid)?.confirmed.contains(e) {
+        self.require_accepted(&sid).await?;
+        if !self.info_of(ep)?.stores.contains(e) || !self.prefs(&sid).await?.confirmed.contains(e) {
             return Err(PqChatError::StoreUnconfirmed);
         }
         let (c, contract) = self.chain_store(e).await?;
@@ -95,7 +95,7 @@ impl PqChat {
             c.chain_uid.to_ascii_lowercase(),
             hex(&hint)
         );
-        let mut offset: u64 = Items(&*self.store).get(&key)?.unwrap_or(0);
+        let mut offset: u64 = Items(&*self.store).get(&key).await?.unwrap_or(0);
         let mut shown = 0;
         loop {
             let a = json!({"hint": hex(&hint), "offset": offset.to_string(), "limit": PAGE.to_string()});
@@ -118,7 +118,9 @@ impl PqChat {
                 }
             }
             offset += page.len() as u64;
-            Items(&*self.store).update::<u64, _>(&key, |_| Ok(offset))?;
+            Items(&*self.store)
+                .update::<u64, _>(&key, |_| Ok(offset))
+                .await?;
             if page.len() < PAGE {
                 return Ok(shown);
             }

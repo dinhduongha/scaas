@@ -1646,6 +1646,11 @@ jobs:
         run: cargo test --locked --features vectors --test vectors
       - name: cargo clippy
         run: cargo clippy --locked --all-targets -- -D warnings
+      # user profiles (plan W1): the store over a profile's sealed part `pqchat`, at the SDK's test KDF set
+      - name: the user-profile store
+        run: |
+          cargo test --locked --features test-hooks --test profile_store
+          cargo clippy --locked --all-targets --features test-hooks -- -D warnings
       - name: the wasm32 build
         run: cargo check --locked --target wasm32-unknown-unknown
       - name: every read with its mark (gate pqc-reads)

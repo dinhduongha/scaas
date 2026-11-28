@@ -17,37 +17,44 @@ pub fn own_key(epoch: &str, device: &str) -> String {
 impl PqChat {
     /// This device's id, `0x` + 32 hex: the one [`PqChat::start_device`] bound to the app's anchor, else made once and kept
     /// (a UUID v4 from 16 bytes of the OS generator, spec §13 O8).
-    pub fn device(&self) -> Result<String, PqChatError> {
-        if let Some(d) = Items(&*self.store).get::<DeviceItem>(DEVICE)? {
+    pub async fn device(&self) -> Result<String, PqChatError> {
+        if let Some(d) = Items(&*self.store).get::<DeviceItem>(DEVICE).await? {
             return Ok(d.id);
         }
         let new = new_id()?;
         // a racing first call keeps the id written first
-        let d = Items(&*self.store).update::<DeviceItem, _>(DEVICE, |d| {
-            Ok(d.unwrap_or_else(|| DeviceItem {
-                id: new.clone(),
-                anchor: None,
-            }))
-        })?;
+        let d = Items(&*self.store)
+            .update::<DeviceItem, _>(DEVICE, |d| {
+                Ok(d.unwrap_or_else(|| DeviceItem {
+                    id: new.clone(),
+                    anchor: None,
+                }))
+            })
+            .await?;
         Ok(d.id)
     }
 
     /// The counter the next send of the own chain `(epoch, device)` takes (a read).
-    pub fn next_counter(&self, epoch: &str, device: &str) -> Result<u64, PqChatError> {
+    pub async fn next_counter(&self, epoch: &str, device: &str) -> Result<u64, PqChatError> {
         Ok(Items(&*self.store)
-            .get::<u64>(&own_key(epoch, device))?
+            .get::<u64>(&own_key(epoch, device))
+            .await?
             .unwrap_or(0))
     }
 
-    /// The own chain's next counter, taken: written as used before it is returned.
-    pub(crate) fn take_counter(&self, epoch: &str, device: &str) -> Result<u64, PqChatError> {
-        let next = Items(&*self.store).update::<u64, _>(&own_key(epoch, device), |n| {
-            let n = n.unwrap_or(0);
-            if n == u64::MAX {
-                return Err(PqChatError::CounterExhausted);
-            }
-            Ok(n + 1)
-        })?;
+    /// The own chain's next counter, taken: written as used before it is returned (a send's; public for the store's
+    /// concurrency tests, plan W1: a skipped counter is never reused).
+    #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
+    pub async fn take_counter(&self, epoch: &str, device: &str) -> Result<u64, PqChatError> {
+        let next = Items(&*self.store)
+            .update::<u64, _>(&own_key(epoch, device), |n| {
+                let n = n.unwrap_or(0);
+                if n == u64::MAX {
+                    return Err(PqChatError::CounterExhausted);
+                }
+                Ok(n + 1)
+            })
+            .await?;
         Ok(next - 1)
     }
 }

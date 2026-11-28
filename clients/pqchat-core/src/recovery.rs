@@ -223,9 +223,9 @@ impl PqChat {
             _ => true,
         };
         let consent = if left {
-            self.set_consent(&s, Consent::Declined, true)?
+            self.set_consent(&s, Consent::Declined, true).await?
         } else {
-            self.set_consent(&s, Consent::Pending, false)?
+            self.set_consent(&s, Consent::Pending, false).await?
         };
         let info = if consent == Consent::Accepted {
             match self.open_epoch(&s, &latest, &me.key, &ua, None).await {
@@ -251,7 +251,7 @@ impl PqChat {
     pub async fn resume(&self, me: &Me) -> Result<usize, PqChatError> {
         self.set_locked(false);
         let ua = me.ua.to_ascii_lowercase();
-        let known: Vec<Known> = self.known()?.into_values().collect();
+        let known: Vec<Known> = self.known().await?.into_values().collect();
         for k in known.iter().filter(|k| k.consent == Consent::Accepted) {
             let Ok(latest) = self.latest_epoch(&k.s).await else {
                 continue;

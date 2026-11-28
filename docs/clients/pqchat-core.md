@@ -221,7 +221,11 @@ for the store in the platform's non-backed-up secret storage; at start a missing
 directory, a cloned phone) makes a new device id, and so does a lost store
 ([CTR-CHAT-12](../contracts/pqchat.md#CTR-CHAT-12)); a counter is never used twice. **No plaintext** is stored until the
 sealed local history lands (spec §13 O7 (b), owner 2026-11-23: under an app-scoped storage key the SDK derives, a handle never
-exported; built with scaas-app after the pre-freeze tag; PLANNED).
+exported; built with scaas-app after the pre-freeze tag; PLANNED); a topic draft (CLI-PQC-18 F5) is the one plaintext kept, and
+only in a user profile's sealed store. **With user profiles** (feature `user-profile`; user-profiles spec §7.2, plan W1) the store
+is `ProfileStore` over the profile's part `pqchat` (`UserProfile::pqchat_part()`, the store's raw face: its stored revision is the
+crate's), its calls run on Tokio's blocking threads, and a fault carries the store's code (`ProfileLocked`, `VaultFormat`,
+`ProfileRollback`, `ProfileDamaged`, by the SDK's names; else `StoreIo`); BUILT on branch `user-profiles`, UNAUDITED.
 
 <a id="CLI-PQC-10"></a>**CLI-PQC-10** — **An envelope that arrives while the seed is locked is kept and processed at unlock: never
 dropped, never answered** (the SDK review's finding F27, moved with the chat module to `pqchat-core`, 2026-11-17; BUILT). The
@@ -436,7 +440,8 @@ warning, an admin's new info after a gap, the order of a commit's pieces, the cl
 **Public topics on the client** (owner 2026-11-27, [CLI-PQC-18](../decisions.md#CLI-PQC-18)): topic writes go relayed by default
 (fee 0 allowed, the payer's own transaction an option), the sorts work over a 256-id window with a visible down-vote fold at the
 user's threshold, and a pinned `contentHash` is checked; BUILT, UNAUDITED ([CLI-PQC-21](#CLI-PQC-21)). Drafts stay local in the
-profile's sealed store: the app's, with user profiles. The contract's entry times, batched rows and version nonce are BUILT
+profile's sealed store: `PqChat::{draft, set_draft}` per (topic, parent), `Argument` on a store that is not sealed (BUILT on branch
+`user-profiles`, plan W1, UNAUDITED). The contract's entry times, batched rows and version nonce are BUILT
 ([CTR-CHAT-29](../contracts/pqchat.md#CTR-CHAT-29) to [CTR-CHAT-31](../contracts/pqchat.md#CTR-CHAT-31)).
 
 <a id="CLI-PQC-21"></a>**CLI-PQC-21** — **Every write is a `Prepared` until the user's confirm; a topic write is relayed by default;

@@ -31,20 +31,23 @@ fn revisions_per_item() {
     assert!(m.load("c").unwrap().is_none());
 }
 
-#[test]
-fn update_keeps_items_apart() {
+#[tokio::test]
+async fn update_keeps_items_apart() {
     let m = MemoryStore::new();
     let it = Items(&m);
-    it.update::<u64, _>("chain/s/e/d", |_| Ok(5)).unwrap();
-    it.update::<u64, _>("chain/s/e/d2", |_| Ok(9)).unwrap();
-    it.update::<u64, _>("chain/s/e/d", |v| Ok(v.unwrap() + 1))
+    it.update::<u64, _>("chain/s/e/d", |_| Ok(5)).await.unwrap();
+    it.update::<u64, _>("chain/s/e/d2", |_| Ok(9))
+        .await
         .unwrap();
-    assert_eq!(it.get::<u64>("chain/s/e/d").unwrap(), Some(6));
-    assert_eq!(it.get::<u64>("chain/s/e/d2").unwrap(), Some(9));
+    it.update::<u64, _>("chain/s/e/d", |v| Ok(v.unwrap() + 1))
+        .await
+        .unwrap();
+    assert_eq!(it.get::<u64>("chain/s/e/d").await.unwrap(), Some(6));
+    assert_eq!(it.get::<u64>("chain/s/e/d2").await.unwrap(), Some(9));
 }
 
-#[test]
-fn a_changed_item_is_read_again_then_conflict() {
+#[tokio::test]
+async fn a_changed_item_is_read_again_then_conflict() {
     // one race: the second try reads the other writer's value and keeps it
     struct Once(Faulty, std::sync::atomic::AtomicBool);
     impl PqChatStore for Once {
@@ -65,33 +68,43 @@ fn a_changed_item_is_read_again_then_conflict() {
             seen.push(v.clone());
             Ok(format!("{}+mine", v.unwrap_or_default()))
         })
+        .await
         .unwrap();
     assert_eq!(seen, [None, Some("other".to_string())]);
     assert_eq!(got, "other+mine");
-    assert_eq!(Items(&o).get::<String>("k").unwrap().unwrap(), "other+mine");
+    assert_eq!(
+        Items(&o).get::<String>("k").await.unwrap().unwrap(),
+        "other+mine"
+    );
     // a race on every try: StoreConflict after TRIES writes
     let f = Faulty::racing();
     let e = Items(&f)
         .update::<String, _>("k", |_| Ok("mine".into()))
+        .await
         .unwrap_err();
     assert_eq!(e.code(), "StoreConflict");
     assert_eq!(f.replaces.load(Ordering::SeqCst), TRIES as u64);
     assert_eq!(TRIES, 3);
 }
 
-#[test]
-fn a_failed_write_keeps_the_old_item() {
+#[tokio::test]
+async fn a_failed_write_keeps_the_old_item() {
     let f = Faulty::replace();
     assert!(f.inner().replace("k", 0, b"\"old\"").unwrap());
     let e = Items(&f)
         .update::<String, _>("k", |_| Ok("new".into()))
+        .await
         .unwrap_err();
     assert_eq!(e.code(), "StoreIo");
-    assert_eq!(Items(f.inner()).get::<String>("k").unwrap().unwrap(), "old");
+    assert_eq!(
+        Items(f.inner()).get::<String>("k").await.unwrap().unwrap(),
+        "old"
+    );
     // f's error writes nothing
     let m = MemoryStore::new();
     let e = Items(&m)
         .update::<String, _>("k", |_| Err(pqchat_core::PqChatError::ContentInvalid))
+        .await
         .unwrap_err();
     assert_eq!(e.code(), "ContentInvalid");
     assert!(m.load("k").unwrap().is_none());

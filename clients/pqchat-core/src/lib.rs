@@ -38,6 +38,9 @@ pub mod model;
 #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 pub mod net;
 pub mod order;
+#[cfg(feature = "user-profile")]
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
+pub mod profile_store;
 pub mod reads;
 pub mod recovery;
 pub mod session;

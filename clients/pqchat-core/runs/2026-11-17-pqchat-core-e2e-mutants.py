@@ -55,7 +55,7 @@ MUTANTS = [
      [(RD, "        check::wrap_hash(&read, signed)?;\n", "        let _ = (&read, signed);\n")],
      T, "e2e_run"),
     ("14 the pending gate removed (join)",
-     [(MX, "    pub async fn join_room(&self, ep: &OpenEpoch) -> Result<RoomUse, PqChatError> {\n        self.require_accepted(&ep.epoch.session_id)?;\n", "    pub async fn join_room(&self, ep: &OpenEpoch) -> Result<RoomUse, PqChatError> {\n")],
+     [(MX, "    pub async fn join_room(&self, ep: &OpenEpoch) -> Result<RoomUse, PqChatError> {\n        self.require_accepted(&ep.epoch.session_id).await?;\n", "    pub async fn join_room(&self, ep: &OpenEpoch) -> Result<RoomUse, PqChatError> {\n")],
      T, "e2e_run"),
     ("11 the sealedInfo open's check skipped",
      [(UK, "            sealed.get(12..).ok_or(Error::Aead)?,\n        )?;\n        canonical_content(&pt)",

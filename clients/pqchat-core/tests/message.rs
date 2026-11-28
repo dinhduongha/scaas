@@ -148,8 +148,8 @@ async fn counters_from_zero_per_epoch_and_device() {
     let _one = ONE.lock().await;
     let w = world().await;
     let (o, _) = sending(&w).await;
-    let d = w.pq.device().unwrap();
-    assert_eq!((d.len(), w.pq.device().unwrap()), (34, d.clone()));
+    let d = w.pq.device().await.unwrap();
+    assert_eq!((d.len(), w.pq.device().await.unwrap()), (34, d.clone()));
     let a =
         w.pq.seal(&o.s, &me(&w.alice), &txt("one"), Some(1))
             .await
@@ -160,8 +160,8 @@ async fn counters_from_zero_per_epoch_and_device() {
             .unwrap();
     assert_eq!((a.sealed.record.counter, b.sealed.record.counter), (0, 1));
     assert_eq!(a.sealed.record.device, d);
-    assert_eq!(w.pq.next_counter(&o.e.id, &d).unwrap(), 2);
-    assert_eq!(w.pq.next_counter(&hex(&[0x99; 32]), &d).unwrap(), 0);
+    assert_eq!(w.pq.next_counter(&o.e.id, &d).await.unwrap(), 2);
+    assert_eq!(w.pq.next_counter(&hex(&[0x99; 32]), &d).await.unwrap(), 0);
     // b names a as its parent
     assert_eq!(b.sealed.record.parents, vec![a.sealed.message_id.clone()]);
     let (bob, ep) = bob_reads(&w, &o).await;
@@ -185,7 +185,7 @@ async fn counter_taken_before_the_seal() {
     let _one = ONE.lock().await;
     let w = world().await;
     let (o, ep) = sending(&w).await;
-    let d = w.pq.device().unwrap();
+    let d = w.pq.device().await.unwrap();
     let a =
         w.pq.seal(&o.s, &me(&w.alice), &txt("a"), None)
             .await
@@ -198,7 +198,7 @@ async fn counter_taken_before_the_seal() {
         .await
         .is_err());
     assert_eq!(
-        w.pq.next_counter(&o.e.id, &d).unwrap(),
+        w.pq.next_counter(&o.e.id, &d).await.unwrap(),
         2,
         "the counter is spent"
     );
@@ -242,7 +242,7 @@ impl pqchat_core::PqChatStore for NoCounter {
         value: &[u8],
     ) -> Result<bool, pqchat_core::StoreFault> {
         if key.starts_with("own/") {
-            return Err(pqchat_core::StoreFault);
+            return Err(pqchat_core::StoreFault::Io);
         }
         self.0.replace(key, expected, value)
     }
@@ -254,9 +254,12 @@ async fn counter_exhausted() {
     let _one = ONE.lock().await;
     let w = world().await;
     let (o, _) = sending(&w).await;
-    let d = w.pq.device().unwrap();
+    let d = w.pq.device().await.unwrap();
     let key = own_key(&o.e.id, &d);
-    Items(&*w.store).update::<u64, _>(&key, |_| Ok(5)).unwrap();
+    Items(&*w.store)
+        .update::<u64, _>(&key, |_| Ok(5))
+        .await
+        .unwrap();
     let a =
         w.pq.seal(&o.s, &me(&w.alice), &txt("a"), None)
             .await
@@ -264,10 +267,11 @@ async fn counter_exhausted() {
     assert_eq!(a.sealed.record.counter, 5);
     Items(&*w.store)
         .update::<u64, _>(&key, |_| Ok(u64::MAX))
+        .await
         .unwrap();
     let e = w.pq.seal(&o.s, &me(&w.alice), &txt("b"), None).await;
     assert_eq!(e.err().map(|e| e.code()), Some("CounterExhausted"));
-    assert_eq!(w.pq.next_counter(&o.e.id, &d).unwrap(), u64::MAX);
+    assert_eq!(w.pq.next_counter(&o.e.id, &d).await.unwrap(), u64::MAX);
     assert_eq!(w.pq.timeline(&o.e.session_id).len(), 1);
 }
 
@@ -715,14 +719,14 @@ async fn unknown_epoch_buffered_then_shown() {
         pq.incoming(sid, &hint, m.env.clone()).await.unwrap(),
         Incoming::Buffered
     );
-    assert_eq!(pq.pending(sid).unwrap(), 1);
+    assert_eq!(pq.pending(sid).await.unwrap(), 1);
     assert!(pq.timeline(sid).is_empty());
     let ep = pq
         .open_epoch(&o.s, &o.e.id, &w.bob.key, &w.bob.ua, None)
         .await
         .unwrap();
     pq.use_epoch(&o.s, ep).await.unwrap();
-    assert_eq!(pq.pending(sid).unwrap(), 0);
+    assert_eq!(pq.pending(sid).await.unwrap(), 0);
     assert_eq!(
         pq.timeline(sid).iter().map(body).collect::<Vec<_>>(),
         ["early"]
@@ -748,7 +752,7 @@ async fn unknown_epoch_buffered_then_shown() {
         let r = pq.incoming(sid, &[9; 8], vec![i as u8; 40]).await.unwrap();
         assert_eq!(r, Incoming::Buffered);
     }
-    assert_eq!(pq.pending(sid).unwrap(), PENDING_MAX);
+    assert_eq!(pq.pending(sid).await.unwrap(), PENDING_MAX);
     assert_eq!(w.net.writes(), 0);
 }
 

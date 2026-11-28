@@ -83,33 +83,36 @@ fn is_matrix(e: &StoreEntry) -> bool {
 
 impl PqChat {
     /// The user's choices for `session` on this device (its confirmed stores are `sealedInfo` plaintext: crate-only).
-    pub(crate) fn prefs(&self, session: &str) -> Result<Prefs, PqChatError> {
+    pub(crate) async fn prefs(&self, session: &str) -> Result<Prefs, PqChatError> {
         Ok(Items(&*self.store)
-            .get(&prefs_key(session))?
+            .get(&prefs_key(session))
+            .await?
             .unwrap_or_default())
     }
 
-    fn set_prefs(&self, session: &str, f: impl Fn(&mut Prefs)) -> Result<(), PqChatError> {
-        Items(&*self.store).update::<Prefs, _>(&prefs_key(session), |p| {
-            let mut p = p.unwrap_or_default();
-            f(&mut p);
-            Ok(p)
-        })?;
+    async fn set_prefs(&self, session: &str, f: impl Fn(&mut Prefs)) -> Result<(), PqChatError> {
+        Items(&*self.store)
+            .update::<Prefs, _>(&prefs_key(session), |p| {
+                let mut p = p.unwrap_or_default();
+                f(&mut p);
+                Ok(p)
+            })
+            .await?;
         Ok(())
     }
 
     /// The user's per-session consent to chain-store gas (asked with the figure per message at creation or acceptance).
-    pub fn consent_chain_spend(&self, session: &str, yes: bool) -> Result<(), PqChatError> {
-        self.set_prefs(session, |p| p.chain_spend = yes)
+    pub async fn consent_chain_spend(&self, session: &str, yes: bool) -> Result<(), PqChatError> {
+        self.set_prefs(session, |p| p.chain_spend = yes).await
     }
 
     /// The user's choice of read receipts for `session`.
-    pub fn set_receipts(&self, session: &str, on: bool) -> Result<(), PqChatError> {
-        self.set_prefs(session, |p| p.receipts = Some(on))
+    pub async fn set_receipts(&self, session: &str, on: bool) -> Result<(), PqChatError> {
+        self.set_prefs(session, |p| p.receipts = Some(on)).await
     }
 
     /// Every store `ep`'s list names, confirmed by the user: written to and read from from now on.
-    pub fn confirm_stores(&self, ep: &OpenEpoch) -> Result<(), PqChatError> {
+    pub async fn confirm_stores(&self, ep: &OpenEpoch) -> Result<(), PqChatError> {
         let stores = self.info_of(ep)?.stores;
         self.set_prefs(&ep.epoch.session_id, |p| {
             for s in &stores {
@@ -118,6 +121,7 @@ impl PqChat {
                 }
             }
         })
+        .await
     }
 
     /// `ep`'s `sealedInfo` opened (K5), its JSON only as the SDK's handle (owner 2026-11-22, spec §11); a tree epoch's
@@ -157,11 +161,11 @@ impl PqChat {
     /// A rekey's list naming a store the user has not confirmed: `StoresChanged`, with whether its author is an admin of the
     /// parent (`parent_admins`; the epoch's own when the parent is not in use). Nothing for a session the user has confirmed
     /// nothing of yet.
-    pub(crate) fn stores_changed(&self, ep: &OpenEpoch, parent_admins: Option<&[String]>) {
+    pub(crate) async fn stores_changed(&self, ep: &OpenEpoch, parent_admins: Option<&[String]>) {
         if ep.epoch.epoch == 0 {
             return;
         }
-        let (Ok(info), Ok(p)) = (self.info_of(ep), self.prefs(&ep.epoch.session_id)) else {
+        let (Ok(info), Ok(p)) = (self.info_of(ep), self.prefs(&ep.epoch.session_id).await) else {
             return;
         };
         if p.confirmed.is_empty() || info.stores.iter().all(|s| p.confirmed.contains(s)) {
@@ -220,7 +224,7 @@ impl PqChat {
         o: &SendOpts,
     ) -> Result<(SendReport, Option<FileUpload>), PqChatError> {
         crate::session::seed_of(&me.key)?;
-        self.require_accepted(&s.session_id)?;
+        self.require_accepted(&s.session_id).await?;
         match body {
             // a `file` only through `send_file`, which enters its key
             Body::Content(Content::File { .. }) => return Err(PqChatError::ContentInvalid),
@@ -232,7 +236,7 @@ impl PqChat {
             Body::File(_) => None,
         };
         let ep = self.send_under(s, me).await?;
-        let prefs = self.prefs(&ep.epoch.session_id)?;
+        let prefs = self.prefs(&ep.epoch.session_id).await?;
         // R11: a tree session sends no automatic receipt, whatever its store list: only the user's own choice turns them on
         if matches!(content, Some(Content::Receipt { .. }))
             && self.tree_epoch(&ep.epoch.id).is_some()
@@ -332,7 +336,8 @@ impl PqChat {
         match e {
             StoreEntry::Matrix { room } => {
                 // only the room bound to this session (CLI-PQC-05)
-                if self.room_session(room)?.as_deref() != Some(out.epoch.epoch.session_id.as_str())
+                if self.room_session(room).await?.as_deref()
+                    != Some(out.epoch.epoch.session_id.as_str())
                 {
                     return Err(PqChatError::MatrixRoom);
                 }

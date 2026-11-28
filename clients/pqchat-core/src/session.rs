@@ -198,7 +198,7 @@ impl Then for EpochWrite {
         // anything leaves the device (CLI-PQC-05); released when the first write cannot be prepared (review A-1)
         let room = match &self.create {
             Some((s, Some(room))) => {
-                chat.bind_created(room, &s.session_id)?;
+                chat.bind_created(room, &s.session_id).await?;
                 Some((room, &s.session_id))
             }
             _ => None,
@@ -220,14 +220,15 @@ impl Then for EpochWrite {
             Ok(x) => x,
             Err(e) => {
                 if let Some((room, sid)) = room {
-                    chat.release_created(room, sid)?;
+                    chat.release_created(room, sid).await?;
                 }
                 return Err(e);
             }
         };
         if let Some((s, _)) = &self.create {
             // the creator's own session: accepted on this device
-            chat.set_consent(s, crate::consent::Consent::Accepted, true)?;
+            chat.set_consent(s, crate::consent::Consent::Accepted, true)
+                .await?;
         }
         Ok(Built {
             session_id: self.session_id,

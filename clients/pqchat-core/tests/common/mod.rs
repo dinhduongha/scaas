@@ -89,14 +89,14 @@ impl Faulty {
 impl PqChatStore for Faulty {
     fn load(&self, key: &str) -> Result<Option<Item>, StoreFault> {
         if self.fail_load {
-            return Err(StoreFault);
+            return Err(StoreFault::Io);
         }
         self.inner.load(key)
     }
     fn replace(&self, key: &str, expected: u64, value: &[u8]) -> Result<bool, StoreFault> {
         self.replaces.fetch_add(1, Ordering::SeqCst);
         if self.fail_replace {
-            return Err(StoreFault);
+            return Err(StoreFault::Io);
         }
         if self.race {
             // another writer lands first

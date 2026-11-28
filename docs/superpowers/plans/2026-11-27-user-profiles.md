@@ -629,6 +629,22 @@ CLI-UPR-25, CLI-PQC-09's Change, CLI-PQC-18 (F5).
 - [ ] Gates: `prof`, `sdk-up`, `sdk-clippy`, `pqc`, `pqc-bind`, `cli`, `features`, `fmt`, `docs`. Depends on: nothing.
       Commits `user-profiles W1: explicit-revision put and the pqchat-core store adapter`, `… W1: mutants`.
 
+**Built (W1):** commits in the summary's `W1` rows. Controller calls: (1) `Core::{get_raw, put_raw}` keep the caller's revision as
+the stored rev (`put_raw(part, name, expected, bytes)` stores at `expected + 1`); no raw delete: pqchat-core's store interface has
+none and it prunes only by writing a shorter value, so open question 2's default holds (the part holds no tombstone, the re-seal
+keeps stored revs); an unprotected profile holds no raw item (`ProfilePassphraseRequired`). (2) `StoreFault` is an enum (`Io`,
+`ProfileLocked`, `VaultFormat`, `ProfileRollback`, `ProfileDamaged`) that reaches the app as the SDK's code of the same name
+(`PqChatError::Sdk(..)`), not four new own codes: one code, one name, spec §8's pass-through rule; the error table is unchanged.
+(3) `Items` runs a store call on `spawn_blocking` through a new `PqChatStore::blocking()` handle (default `None`: in place), since
+`spawn_blocking` needs a `'static` store and `Items` holds a borrow; feature `user-profile` adds `tokio/rt`; with no Tokio runtime the
+call runs in place. (4) Pqchat-core's feature `test-hooks` (`user-profile` + the SDK's `test-hooks`) for `tests/profile_store.rs`
+(the test KDF set; the re-seal hook through a test-only `UserProfile::reseal_hook`); the `pqc` gate runs `--features test-hooks` for
+that test and its clippy. (5) `PqChat::take_counter` is public (Rust-only, for the concurrent-writer test); the sync methods that
+read the store (`device`, `next_counter`, `start_device`, `known`, `consent`, `accept`, `decline`, `pending`, `room_session`,
+`matrix_ids_of`, `kept`, `consent_chain_spend`, `set_receipts`, `confirm_stores`, `pathless_form`) became `async`. (6) Drafts:
+`PqChat::{draft, set_draft}(topic_id, parent: Option<String>, body: Option<String>)`, item `draft:<topic>:<parent or 0x0…0>`, the
+text a JSON string. pqvault-core: nothing to adapt (open question 4).
+
 ### W2 — The per-profile Matrix store key; one client per open profile; `UserProfile::lock` in the bindings
 
 `scaas-matrix` already takes `(dir, StoreKey)` (CLI-MTX-02, CLI-MTX-03) and cannot depend on the SDK or `scaas-profile`

@@ -32,6 +32,15 @@ pub const FOLD_DEFAULT: u64 = 5;
 /// The most ids one `entryRows` call takes (`PqChat.ENTRY_ROWS_MAX`, CTR-CHAT-30).
 pub const ROWS_MAX: usize = 64;
 
+/// The store item of a draft (CLI-PQC-18 F5): a reply to `parent`'s in `topic_id`, or a post's (`parent` `None`).
+fn draft_key(topic_id: &str, parent: Option<&str>) -> String {
+    format!(
+        "draft:{}:{}",
+        topic_id.to_ascii_lowercase(),
+        parent.map_or(ZERO32.to_string(), str::to_ascii_lowercase)
+    )
+}
+
 /// The review line of every topic record (review E-2): once signed it may land whenever a relayer or anyone sends it, until
 /// its nonce or `seq` is used.
 pub const NO_DEADLINE: &str =
@@ -375,6 +384,43 @@ impl PqChat {
             .await?;
         self.topic_write(on, me, "IPqChat.setTopicWriter", "w", r, prepared, path)
             .await
+    }
+
+    /// The draft of a post (`parent` `None`) or of a reply to `parent` in `topic_id` (CLI-PQC-18 F5): local only, kept in
+    /// the user profile's sealed store, never synced or sent. `Argument` on a store that is not sealed.
+    pub async fn draft(
+        &self,
+        topic_id: &str,
+        parent: Option<String>,
+    ) -> Result<Option<String>, PqChatError> {
+        let key = self.draft_item(topic_id, parent.as_deref())?;
+        Ok(crate::Items(&*self.store)
+            .get::<Option<String>>(&key)
+            .await?
+            .flatten())
+    }
+
+    /// Keeps `body` as the draft of a post or reply (see [`PqChat::draft`]); `None` clears it. `Argument` on a store that is
+    /// not sealed.
+    // ponytail: the draft's text is a plain `String` (not wiped), as the post's body the user sends from it
+    pub async fn set_draft(
+        &self,
+        topic_id: &str,
+        parent: Option<String>,
+        body: Option<String>,
+    ) -> Result<(), PqChatError> {
+        let key = self.draft_item(topic_id, parent.as_deref())?;
+        crate::Items(&*self.store)
+            .update::<Option<String>, _>(&key, |_| Ok(body.clone()))
+            .await?;
+        Ok(())
+    }
+
+    fn draft_item(&self, topic_id: &str, parent: Option<&str>) -> Result<String, PqChatError> {
+        match self.store.sealed() {
+            true => Ok(draft_key(topic_id, parent)),
+            false => Err(PqChatError::Sdk(scaas_sdk::SdkError::Argument)),
+        }
     }
 
     /// A post (`parent` `None`) or a reply to `parent` in `topic_id` (P41), Markdown, with an optional `ref` (stored as

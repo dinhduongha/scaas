@@ -37,6 +37,12 @@ sha2 = "0.11"
 # test-only (plan T3, CLI-PQC-11): the SDK's vectors build (fixed randomness, key import); never in a release build nor a
 # binding (the SDK refuses it without debug_assertions); only the vectors test needs it
 vectors = ["scaas-sdk/vectors"]
+# user profiles (plan W1, user-profiles spec §7.2): `ProfileStore`, the store face over a profile's sealed part `pqchat`, and
+# its calls on Tokio's blocking threads; off on wasm32 (the profile store is files)
+user-profile = ["scaas-sdk/user-profile", "tokio/rt"]
+# test-only: the SDK's test hooks (the test KDF set, the re-seal hook) for tests/profile_store.rs; never in a release build
+# (the SDK refuses it without debug_assertions)
+test-hooks = ["user-profile", "scaas-sdk/test-hooks"]
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 getrandom = { version = "0.2", features = ["js"] }
@@ -60,6 +66,11 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
 [[test]]
 name = "vectors"
 required-features = ["vectors"]
+
+# plan W1: the store over a user profile's sealed part `pqchat`
+[[test]]
+name = "profile_store"
+required-features = ["test-hooks"]
 
 # plan 2026-11-23-pqchat-treekem T6: the tree scenarios replayed by the vector devices' KEM keys
 [[test]]
