@@ -119,6 +119,9 @@ codes! {
     /// a relayed write on a port or chain with no gateway to relay it (CLI-PQC-18 F3: the payer's own transaction is the
     /// option)
     RelayUnavailable,
+    /// a chain store answered behind the read's kept position (a count below it, a page shorter than its count): an endpoint
+    /// that lags, retried at the next read, the position kept
+    StoreBehind,
 }
 
 impl fmt::Display for PqChatError {

@@ -594,3 +594,10 @@ pub fn child(net: &FakeNet, contract: &str, parent: &str, child: &str) {
         json!({ "0": child }),
     );
 }
+
+/// A payload under `hint` that decodes to no envelope (`decode` drop), a store's junk.
+pub fn empty_payload(hint: &[u8]) -> String {
+    let mut h = hint.to_vec();
+    h.resize(32, 0);
+    format!("0x{}{}{}{}", w(1), &hex(&h)[2..], w(0x60), w(0))
+}

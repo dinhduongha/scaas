@@ -29,6 +29,21 @@ pub const STORED_MAX: u64 = 1 << 40;
 /// smallest-bound rule of spec 2026-11-21 §5.5 for a `chainstore` entry.
 pub const ENV_MAX: usize = 24_416;
 
+/// The reads that may fail at one payload's signature check (an RPC failure) before it is dropped (`signature`): a payload
+/// whose check never runs does not hold the store for ever (review R-2).
+pub const CHECK_TRIES: u32 = 3;
+
+/// One chain-store read ([`PqChat::read_store`]).
+#[derive(Debug, Default)]
+pub(crate) struct StoreRead {
+    /// messages shown
+    pub shown: usize,
+    /// payloads past the read's position, not read this time (the page cap, or a failure)
+    pub remaining: u64,
+    /// the failure that stopped the read, its position kept
+    pub failed: Option<PqChatError>,
+}
+
 /// `type(IPqChatStore).interfaceId`: `storeMessage`, `storedCount`, `storedAt` and `storedRange`'s selectors XORed (the forge
 /// pin `PqChatStore.t.sol` `test_erc165`).
 pub const IPQCHATSTORE_ID: &str = "0xf33ad180";
@@ -153,17 +168,31 @@ impl PqChat {
         self.net.submit(call).await
     }
 
-    /// The envelopes of `ep` stored in the chain store `e` since the last read: `storedCount` (a count above [`STORED_MAX`] or
-    /// below the kept position, or a page shorter than it promises: `InstanceUnlisted`), then `storedRange` paged, [`PAGE`] at a
-    /// time and at most [`READ_PAGES`] pages, from the kept position (by chain id, `chain_uid`, contract and hint); each checked
-    /// (CLI-PQC-07), a payload that does not decode or names another hint dropped (`decode`). How many were shown. An RPC error
-    /// while checking a payload's signature is this read's failure, not a drop: the position stays at that payload. Only a
-    /// store of `ep`'s list the user confirmed (`StoreUnconfirmed`).
+    /// The envelopes of `ep` stored in the chain store `e` since the last read, read as [`PqChat::read_store`] does: how many
+    /// were shown, or the failure that stopped the read (the position kept where it stopped).
     pub async fn read_chain_store(
         &self,
         ep: &OpenEpoch,
         e: &StoreEntry,
     ) -> Result<usize, PqChatError> {
+        let r = self.read_store(ep, e).await?;
+        match r.failed {
+            Some(x) => Err(x),
+            None => Ok(r.shown),
+        }
+    }
+
+    /// One read of the chain store `e` for `ep`: `storedCount` (above [`STORED_MAX`]: `InstanceUnlisted`; below the kept
+    /// position, or a page shorter than it promises: `StoreBehind`, a lagging endpoint), then `storedRange` paged, [`PAGE`] at a
+    /// time and at most [`READ_PAGES`] pages, from the kept position (by chain id, `chain_uid`, contract and hint); each payload
+    /// checked (CLI-PQC-07), one that does not decode or names another hint dropped (`decode`). An RPC failure while checking a
+    /// payload's signature stops the read at that payload (the position kept there); the [`CHECK_TRIES`]th read failing at the
+    /// same payload drops it (`signature`) and goes on. Only a store of `ep`'s list the user confirmed (`StoreUnconfirmed`).
+    pub(crate) async fn read_store(
+        &self,
+        ep: &OpenEpoch,
+        e: &StoreEntry,
+    ) -> Result<StoreRead, PqChatError> {
         let sid = ep.epoch.session_id.clone();
         self.require_accepted(&sid)?;
         if !self.info_of(ep)?.stores.contains(e) || !self.prefs(&sid)?.confirmed.contains(e) {
@@ -191,25 +220,39 @@ impl PqChat {
         let n: u64 = at(&v, "0")
             .as_str()
             .and_then(|x| x.parse().ok())
-            .filter(|n| (offset..=STORED_MAX).contains(n))
+            .filter(|n| *n <= STORED_MAX)
             .ok_or(PqChatError::InstanceUnlisted)?;
-        let mut shown = 0;
+        if n < offset {
+            return Err(PqChatError::StoreBehind);
+        }
+        let mut r = StoreRead::default();
         for _ in 0..READ_PAGES {
             if offset >= n {
                 break;
             }
             let a = json!({"hint": hex(&hint), "offset": offset.to_string(), "limit": PAGE.to_string()});
-            let v = self
+            // a failing page read stops the read with what it showed (R-7 (b)), the position kept
+            let v = match self
                 .net
                 .read(&c.chain, &contract, "IPqChat.storedRange", a)
-                .await?;
+                .await
+            {
+                Ok(v) => v,
+                Err(x) => {
+                    r.remaining = n - offset;
+                    r.failed = Some(x);
+                    return Ok(r);
+                }
+            };
             let page = at(&v, "0").as_array().ok_or(PqChatError::Internal)?;
             if page.len() > PAGE {
                 return Err(PqChatError::Internal);
             }
-            // the list only grows: a page shorter than the count promises is no store's
+            // the list only grows: a page shorter than the count promises is an endpoint behind the count's
             if (page.len() as u64) < (n - offset).min(PAGE as u64) {
-                return Err(PqChatError::InstanceUnlisted);
+                r.remaining = n - offset;
+                r.failed = Some(PqChatError::StoreBehind);
+                return Ok(r);
             }
             for p in page {
                 let env = bytes(p)
@@ -218,10 +261,22 @@ impl PqChat {
                     .filter(|pl| pl.hint == hint);
                 match env {
                     Some(pl) => match self.receive_checked(ep, pl.env).await {
-                        Ok(r) => shown += usize::from(r.is_ok()),
+                        Ok(m) => r.shown += usize::from(m.is_ok()),
                         Err(x) => {
-                            keep(offset)?;
-                            return Err(x);
+                            let tries = format!("tries/{key}");
+                            let (at_, n_): (u64, u32) =
+                                Items(&*self.store).get(&tries)?.unwrap_or((u64::MAX, 0));
+                            let t = if at_ == offset { n_ + 1 } else { 1 };
+                            if t < CHECK_TRIES {
+                                Items(&*self.store)
+                                    .update::<(u64, u32), _>(&tries, |_| Ok((offset, t)))?;
+                                keep(offset)?;
+                                r.remaining = n - offset;
+                                r.failed = Some(x);
+                                return Ok(r);
+                            }
+                            // the same payload's check failed at every read: dropped, the store read on past it
+                            self.drops.add(&sid, DropReason::Signature);
                         }
                     },
                     None => self.drops.add(&sid, DropReason::Decode),
@@ -230,7 +285,8 @@ impl PqChat {
             }
             keep(offset)?;
         }
-        Ok(shown)
+        r.remaining = n.saturating_sub(offset);
+        Ok(r)
     }
 
     /// `out` delivered to the chain store `e`: a `chainstore` envelope above [`ENV_MAX`] refused for that store

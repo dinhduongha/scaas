@@ -158,6 +158,10 @@ impl PqChat {
         if r.session_id.to_ascii_lowercase() != *sid || r.epoch_id.to_ascii_lowercase() != *eid {
             return Ok(Err(DropReason::Envelope));
         }
+        // a non-member's record is dropped before any registry read: its author would choose what that read costs (R-2)
+        if !ep.epoch.has_member(&r.sender.to_ascii_lowercase()) {
+            return Ok(Err(DropReason::Member));
+        }
         match self
             .app
             .verify_pqchat_record(
@@ -170,7 +174,8 @@ impl PqChat {
             .await
         {
             Ok(true) => {}
-            Err(e @ scaas_sdk::SdkError::Rpc(_)) => return Err(e.into()),
+            // a revert is the registry's own answer for that block: the check failed; any other RPC failure could not check
+            Err(e @ scaas_sdk::SdkError::Rpc(_)) if e.code() != "Revert" => return Err(e.into()),
             _ => return Ok(Err(DropReason::Signature)),
         }
         Ok(self.accept_record(ep, r).await)
@@ -526,9 +531,16 @@ impl PqChat {
                 Ok(rest)
             })?;
         }
-        for (_, env) in kept {
-            if let Ok(env) = crate::model::unhex(&env) {
-                let _ = self.receive(&ep, env).await;
+        for (h, env) in kept {
+            if let Ok(b) = crate::model::unhex(&env) {
+                // a check that could not run (an RPC failure) keeps the envelope for the next use (R-7)
+                if self.receive_checked(&ep, b).await.is_err() {
+                    Items(&*self.store).update::<Vec<(String, String)>, _>(&key, |v| {
+                        let mut v = v.unwrap_or_default();
+                        v.push((h.clone(), env.clone()));
+                        Ok(v)
+                    })?;
+                }
             }
         }
         Ok(ep)

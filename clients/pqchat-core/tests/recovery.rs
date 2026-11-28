@@ -530,7 +530,11 @@ async fn accept_confirms_the_previewed_list() {
         .send_content(&sr, &me(&w.bob), &txt("x"), None, &opts(&w))
         .await
         .unwrap();
-    assert!(matches!(rep.stores[0], (0, Delivery::Sent(_))), "{:?}", rep.stores);
+    assert!(
+        matches!(rep.stores[0], (0, Delivery::Sent(_))),
+        "{:?}",
+        rep.stores
+    );
     assert_eq!(rep.stores[1], (1, Delivery::Unconfirmed));
 }
 
@@ -546,12 +550,180 @@ async fn first_open_keeps_the_spend_consent() {
     bob.sessions(&me(&w.bob)).await.unwrap();
     let sr = sref(&s.e);
     bob.accept(&sr, true).unwrap();
-    assert!(bob.open_session(&sr, &me(&w.bob)).await.unwrap().skipped.is_empty());
+    assert!(bob
+        .open_session(&sr, &me(&w.bob))
+        .await
+        .unwrap()
+        .skipped
+        .is_empty());
     let rep = bob
         .send_content(&sr, &me(&w.bob), &txt("x"), None, &opts(&w))
         .await
         .unwrap();
-    assert!(matches!(rep.stores[..], [(0, Delivery::Sent(_))]), "{:?}", rep.stores);
+    assert!(
+        matches!(rep.stores[..], [(0, Delivery::Sent(_))]),
+        "{:?}",
+        rep.stores
+    );
+}
+
+/// `k`'s hint at `contract` holding `page` from `offset`.
+fn page_at(
+    w: &World,
+    contract: &str,
+    k: &Arc<scaas_sdk::app_core::AppKey>,
+    offset: u64,
+    page: Vec<String>,
+) {
+    let hint = w.app.pqchat_hint(k.clone()).unwrap();
+    w.net.answer(
+        contract,
+        "IPqChat.storedRange",
+        json!({"hint": hex(&hint), "offset": offset.to_string(), "limit": "16"}),
+        json!({ "0": page }),
+    );
+}
+
+/// Bob's device, the session accepted with the spend consent.
+async fn bob_accepted(w: &World, s: &Signed) -> (Arc<PqChat>, pqchat_core::reads::SessionRef) {
+    let bob = device(w, Arc::new(MemoryStore::new()));
+    bob.sessions(&me(&w.bob)).await.unwrap();
+    let sr = sref(&s.e);
+    bob.accept(&sr, true).unwrap();
+    (bob, sr)
+}
+
+/// Review R-3: a read stopped by the page cap says so: 65 pages stored, the first open reads 64 and reports the store 16
+/// payloads behind (`Opened.behind`), the next open reads the rest and reports nothing behind.
+#[tokio::test(flavor = "multi_thread")]
+async fn open_reports_a_store_behind_the_cap() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let s = found_one(&w, vec![chain_entry(HOME)]).await;
+    let hint = w.app.pqchat_hint(s.k.clone()).unwrap();
+    let junk = common::sdk::empty_payload(&hint);
+    let cap = pqchat_core::chain_store::READ_PAGES as u64;
+    for p in 0..=cap {
+        page_at(&w, HOME, &s.k, p * 16, vec![junk.clone(); 16]);
+    }
+    let (bob, sr) = bob_accepted(&w, &s).await;
+    let o = bob.open_session(&sr, &me(&w.bob)).await.unwrap();
+    assert_eq!((o.shown, o.skipped.len()), (0, 0));
+    assert_eq!(o.behind, [(0, 16)]);
+    let o = bob.open_session(&sr, &me(&w.bob)).await.unwrap();
+    assert!(
+        o.behind.is_empty() && o.skipped.is_empty(),
+        "{:?} {:?}",
+        o.behind,
+        o.skipped
+    );
+}
+
+/// Review R-7 (b), R-5: a read that fails after showing messages keeps their count: a full first page of 16 messages, then a
+/// page shorter than the count promises (an endpoint behind): `shown` 16, the store skipped `StoreBehind`, 2 payloads behind;
+/// the next open the same with a page read that fails (the fake's unanswered read, `Internal`).
+#[tokio::test(flavor = "multi_thread")]
+async fn open_keeps_the_shown_count_on_a_failure() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let s = found_one(&w, vec![chain_entry(HOME)]).await;
+    let mut first = vec![];
+    for c in 0..16 {
+        let m = sealed(&w, &w.alice, &s.e, &s.k, c, r#"{"body":"m","type":"text"}"#).await;
+        first.push(hex(&m.payload));
+    }
+    page_at(&w, HOME, &s.k, 0, first);
+    page_at(&w, HOME, &s.k, 16, vec![]);
+    let hint = w.app.pqchat_hint(s.k.clone()).unwrap();
+    w.net.answer(
+        HOME,
+        "IPqChat.storedCount",
+        json!({"hint": hex(&hint)}),
+        json!({"0": "18"}),
+    );
+    let (bob, sr) = bob_accepted(&w, &s).await;
+    let o = bob.open_session(&sr, &me(&w.bob)).await.unwrap();
+    assert_eq!(o.shown, 16);
+    assert_eq!(o.skipped, [(0, "StoreBehind".to_string())]);
+    assert_eq!(o.behind, [(0, 2)]);
+    // caught up, 16 more, then a page read that fails (never answered): those 16 counted too
+    let mut next = vec![];
+    for c in 16..32 {
+        let m = sealed(&w, &w.alice, &s.e, &s.k, c, r#"{"body":"m","type":"text"}"#).await;
+        next.push(hex(&m.payload));
+    }
+    page_at(&w, HOME, &s.k, 16, next);
+    w.net.answer(
+        HOME,
+        "IPqChat.storedCount",
+        json!({"hint": hex(&hint)}),
+        json!({"0": "34"}),
+    );
+    let o = bob.open_session(&sr, &me(&w.bob)).await.unwrap();
+    assert_eq!(o.shown, 16);
+    assert_eq!(o.skipped, [(0, "Internal".to_string())]);
+    assert_eq!(o.behind, [(0, 2)]);
+}
+
+/// Reviews E-4, R-10 (d): through `open_session`, a payload whose signature check cannot run (the registry's endpoints down)
+/// skips the store with the SDK's code, nothing dropped; the next open shows it.
+#[tokio::test(flavor = "multi_thread")]
+async fn open_retries_a_check_that_could_not_run() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let s = found_one(&w, vec![chain_entry(HOME)]).await;
+    let m = sealed(
+        &w,
+        &w.alice,
+        &s.e,
+        &s.k,
+        0,
+        r#"{"body":"later","type":"text"}"#,
+    )
+    .await;
+    page_at(&w, HOME, &s.k, 0, vec![hex(&m.payload)]);
+    let (bob, sr) = bob_accepted(&w, &s).await;
+    w.chain.lock().unwrap().sim_down = true;
+    let o = bob.open_session(&sr, &me(&w.bob)).await;
+    w.chain.lock().unwrap().sim_down = false;
+    let o = o.unwrap();
+    assert_eq!(
+        (o.shown, o.skipped.clone()),
+        (0, vec![(0, "EndpointAllFailed".to_string())])
+    );
+    assert_eq!(o.behind, [(0, 1)]);
+    assert!(
+        bob.dropped(&sr.session_id).is_empty(),
+        "{:?}",
+        bob.dropped(&sr.session_id)
+    );
+    let o = bob.open_session(&sr, &me(&w.bob)).await.unwrap();
+    assert_eq!((o.shown, o.skipped.len()), (1, 0));
+}
+
+/// Review R-10 (e): a served chain store whose read fails beside a readable one: the failing store skipped with its code, the
+/// readable one's message shown.
+#[tokio::test(flavor = "multi_thread")]
+async fn open_reads_a_store_beside_a_failing_one() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let s = found_one(&w, vec![chain_entry(HOME), chain_entry(REPLICA)]).await;
+    let m = sealed(
+        &w,
+        &w.alice,
+        &s.e,
+        &s.k,
+        0,
+        r#"{"body":"home","type":"text"}"#,
+    )
+    .await;
+    page_at(&w, HOME, &s.k, 0, vec![hex(&m.payload)]);
+    // REPLICA's storedCount is never answered: its read fails
+    let (bob, sr) = bob_accepted(&w, &s).await;
+    let o = bob.open_session(&sr, &me(&w.bob)).await.unwrap();
+    assert_eq!(o.shown, 1);
+    assert_eq!(o.skipped, [(1, "Internal".to_string())]);
+    assert!(o.behind.is_empty());
 }
 
 /// A session the UA left is declined on recovery (K11), never accepted; one it is still in is pending.

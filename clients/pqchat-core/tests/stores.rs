@@ -417,12 +417,6 @@ async fn typing_to_the_room_only() {
     assert_eq!(w.net.writes(), 0);
 }
 
-fn empty_payload(hint: &[u8]) -> String {
-    let mut h = hint.to_vec();
-    h.resize(32, 0);
-    format!("0x{}{}{}{}", w(1), &hex(&h)[2..], w(0x60), w(0))
-}
-
 /// `storedRange` paged 16 at a time from the kept position: a stranger's envelope under the hint dropped (`member`), an empty
 /// one paged past (`decode`), an offset past the end empty.
 #[tokio::test(flavor = "multi_thread")]
@@ -1495,9 +1489,10 @@ async fn read_position_per_chain() {
     assert_eq!(offs, ["0", "0"], "each chain from its own start");
 }
 
-/// Review E-1 (2): `storedCount` read first, held to what a store can be: a count above `STORED_MAX` (a list no gas paid for),
-/// a page shorter than the count promises, a count below the kept position (a list never shrinks): the store refused
-/// (`InstanceUnlisted`), nothing paged after it; the honest count beside them read (the positive control, first).
+/// Reviews E-1 (2), R-4, R-5: `storedCount` read first, held to what a store can be: a count above `STORED_MAX` (a list no gas
+/// paid for) refuses the store (`InstanceUnlisted`) before any page, though a full page waits at the position; a count below the
+/// kept position or a page shorter than the count promises is an endpoint behind (`StoreBehind`), the position kept; the
+/// honest count beside them read (the positive control, first, and last: nothing was skipped).
 #[tokio::test(flavor = "multi_thread")]
 async fn stored_count_checked() {
     let _one = ONE.lock().await;
@@ -1506,15 +1501,17 @@ async fn stored_count_checked() {
     let (bob, ep) = bob_reads(&w, &s, &b, true).await;
     let st = entry(&chain(HOME));
     let hint = w.app.pqchat_hint(b.k.clone()).unwrap();
-    let m = sealed(
-        &w,
-        &w.alice,
-        &b.e,
-        &b.k,
-        0,
-        r#"{"body":"one","type":"text"}"#,
-    )
-    .await;
+    let m = |c| {
+        sealed(
+            &w,
+            &w.alice,
+            &b.e,
+            &b.k,
+            c,
+            r#"{"body":"one","type":"text"}"#,
+        )
+    };
+    let m0 = m(0).await;
     let count = |n: u64| {
         w.net.answer(
             HOME,
@@ -1523,35 +1520,42 @@ async fn stored_count_checked() {
             json!({"0": n.to_string()}),
         )
     };
-    w.net.answer(
-        HOME,
-        "IPqChat.storedRange",
-        json!({"hint": hex(&hint), "offset": "0", "limit": "16"}),
-        json!({"0": [hex(&m.payload)]}),
-    );
-    assert_eq!(bob.read_chain_store(&ep, &st).await.unwrap(), 1);
-    let pages = || w.net.reads_of("IPqChat.storedRange");
-    // a count no store can hold; a page short of the count; a count below the kept position (1)
-    for (n, why) in [
-        ((1 << 40) + 1, "above STORED_MAX"),
-        (3, "a short page"),
-        (0, "below the position"),
-    ] {
-        let before = pages();
+    let page = |off: u64, v: Vec<String>| {
         w.net.answer(
             HOME,
             "IPqChat.storedRange",
-            json!({"hint": hex(&hint), "offset": "1", "limit": "16"}),
-            json!({"0": []}),
-        );
-        count(n);
-        assert_eq!(
-            code(bob.read_chain_store(&ep, &st).await),
-            "InstanceUnlisted",
-            "{why}"
-        );
-        assert!(pages() <= before + 1, "{why}");
-    }
+            json!({"hint": hex(&hint), "offset": off.to_string(), "limit": "16"}),
+            json!({ "0": v }),
+        )
+    };
+    page(0, vec![hex(&m0.payload)]);
+    assert_eq!(bob.read_chain_store(&ep, &st).await.unwrap(), 1);
+    let pages = || w.net.reads_of("IPqChat.storedRange");
+    // a count no store can hold, a full page of junk waiting at the position: refused before any page
+    page(1, vec![empty_payload(&hint); 16]);
+    count((1 << 40) + 1);
+    let before = pages();
+    assert_eq!(
+        code(bob.read_chain_store(&ep, &st).await),
+        "InstanceUnlisted"
+    );
+    assert_eq!(pages(), before, "no page read");
+    // an endpoint behind: a page short of the count, a count below the position
+    page(1, vec![]);
+    count(3);
+    assert_eq!(code(bob.read_chain_store(&ep, &st).await), "StoreBehind");
+    count(0);
+    assert_eq!(code(bob.read_chain_store(&ep, &st).await), "StoreBehind");
+    // caught up: the next payload, from the kept position
+    let m1 = m(1).await;
+    page(1, vec![hex(&m1.payload)]);
+    count(2);
+    assert_eq!(bob.read_chain_store(&ep, &st).await.unwrap(), 1);
+    assert!(
+        bob.dropped(&s.session_id).is_empty(),
+        "{:?}",
+        bob.dropped(&s.session_id)
+    );
 }
 
 /// Review E-1 (1): one read pages at most `READ_PAGES` pages (bounded work), keeps its position, and the next read resumes
@@ -1594,8 +1598,9 @@ async fn stored_range_pages_capped() {
     assert_eq!(last.len() as u64, cap + 1);
 }
 
-/// Review E-4: an RPC failure while checking a stored payload's signature (the registry read) is the read's failure, not a
-/// `signature` drop: the position stays at the payload and the next read shows it.
+/// Reviews E-4, R-10 (c): an RPC failure while checking a stored payload's signature (the registry read) is the read's failure
+/// by the SDK's code, not a `signature` drop: the position stays at that payload, not the page's start (the junk before it is
+/// dropped once), and the next read shows it.
 #[tokio::test(flavor = "multi_thread")]
 async fn verification_rpc_error_keeps_the_payload() {
     let _one = ONE.lock().await;
@@ -1616,19 +1621,179 @@ async fn verification_rpc_error_keeps_the_payload() {
         HOME,
         "IPqChat.storedRange",
         json!({"hint": hex(&hint), "offset": "0", "limit": "16"}),
-        json!({"0": [hex(&m.payload)]}),
+        json!({"0": [empty_payload(&hint), hex(&m.payload)]}),
     );
     let st = entry(&chain(HOME));
     w.chain.lock().unwrap().sim_down = true;
     let e = bob.read_chain_store(&ep, &st).await;
     w.chain.lock().unwrap().sim_down = false;
-    assert_ne!(code(e), "Ok");
+    assert_eq!(code(e), RPC_DOWN);
+    let decode = BTreeMap::from([(DropReason::Decode, 1)]);
+    assert_eq!(bob.dropped(&s.session_id), decode);
+    // the next read asks from the failing payload's index (1), not the page's start
+    w.net.answer(
+        HOME,
+        "IPqChat.storedRange",
+        json!({"hint": hex(&hint), "offset": "1", "limit": "16"}),
+        json!({"0": [hex(&m.payload)]}),
+    );
+    assert_eq!(bob.read_chain_store(&ep, &st).await.unwrap(), 1);
+    assert_eq!(
+        bob.dropped(&s.session_id),
+        decode,
+        "the junk before it not read again"
+    );
+}
+
+/// The SDK's code of a registry read on the fake chain while its `eth_call`s fail (`sim_down`).
+const RPC_DOWN: &str = "EndpointAllFailed";
+
+/// Review R-2: a payload whose check fails at every read (its registry read never answers) holds the store for
+/// `CHECK_TRIES` reads only, then is dropped (`signature`) and the payload after it shown; a non-member's envelope is dropped
+/// (`member`) before any registry read, so it never holds the store; a payload whose registry read reverts is dropped
+/// (`signature`) at the first read.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_failing_check_does_not_hold_the_store() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let (b, s) = alice_sends(&w, vec![chain(HOME)]).await;
+    let (bob, ep) = bob_reads(&w, &s, &b, true).await;
+    let hint = w.app.pqchat_hint(b.k.clone()).unwrap();
+    let stranger = sealed(&w, &w.carol, &b.e, &b.k, 0, r#"{"body":"x","type":"text"}"#).await;
+    let m0 = sealed(
+        &w,
+        &w.alice,
+        &b.e,
+        &b.k,
+        0,
+        r#"{"body":"stuck","type":"text"}"#,
+    )
+    .await;
+    let m1 = sealed(
+        &w,
+        &w.alice,
+        &b.e,
+        &b.k,
+        1,
+        r#"{"body":"next","type":"text"}"#,
+    )
+    .await;
+    w.net.answer(
+        HOME,
+        "IPqChat.storedRange",
+        json!({"hint": hex(&hint), "offset": "0", "limit": "16"}),
+        json!({"0": [hex(&stranger.payload), hex(&m0.payload)]}),
+    );
+    // the reads after the first ask from the stuck payload's index (1)
+    w.net.answer(
+        HOME,
+        "IPqChat.storedRange",
+        json!({"hint": hex(&hint), "offset": "1", "limit": "16"}),
+        json!({"0": [hex(&m0.payload)]}),
+    );
+    let st = entry(&chain(HOME));
+    w.chain.lock().unwrap().sim_down = true;
+    let tries = pqchat_core::chain_store::CHECK_TRIES;
+    for i in 1..tries {
+        assert_eq!(
+            code(bob.read_chain_store(&ep, &st).await),
+            RPC_DOWN,
+            "read {i}"
+        );
+    }
+    // the stranger's envelope is dropped without a registry read, once
+    assert_eq!(
+        bob.dropped(&s.session_id),
+        BTreeMap::from([(DropReason::Member, 1)])
+    );
+    assert_eq!(bob.read_chain_store(&ep, &st).await.unwrap(), 0);
+    w.chain.lock().unwrap().sim_down = false;
+    assert_eq!(
+        bob.dropped(&s.session_id),
+        BTreeMap::from([(DropReason::Member, 1), (DropReason::Signature, 1)])
+    );
+    w.net.answer(
+        HOME,
+        "IPqChat.storedRange",
+        json!({"hint": hex(&hint), "offset": "2", "limit": "16"}),
+        json!({"0": [hex(&m1.payload)]}),
+    );
+    assert_eq!(bob.read_chain_store(&ep, &st).await.unwrap(), 1);
+    // a revert is the registry's own answer: the check failed at the first read (`signature`), not retried
+    let m2 = sealed(
+        &w,
+        &w.alice,
+        &b.e,
+        &b.k,
+        2,
+        r#"{"body":"reverted","type":"text"}"#,
+    )
+    .await;
+    w.net.answer(
+        HOME,
+        "IPqChat.storedRange",
+        json!({"hint": hex(&hint), "offset": "3", "limit": "16"}),
+        json!({"0": [hex(&m2.payload)]}),
+    );
+    w.chain.lock().unwrap().call_revert = true;
+    let r = bob.read_chain_store(&ep, &st).await;
+    w.chain.lock().unwrap().call_revert = false;
+    assert_eq!(r.unwrap(), 0);
+    assert_eq!(
+        bob.dropped(&s.session_id),
+        BTreeMap::from([(DropReason::Member, 1), (DropReason::Signature, 2)])
+    );
+}
+
+/// Review R-7 (a): an envelope kept until its epoch is in use, whose check cannot run when the epoch comes into use (an RPC
+/// failure), is kept again, not dropped as `signature`; the next use shows it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_kept_envelope_survives_an_rpc_failure() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let (b, s) = alice_sends(&w, vec![chain(HOME)]).await;
+    let bob = PqChat::with_net(
+        w.app.clone(),
+        w.net.clone(),
+        Arc::new(MemoryStore::new()),
+        conf(),
+    );
+    bob.accept(&s, false).unwrap();
+    let ep = bob
+        .open_epoch(&s, &b.e.id, &w.bob.key, &w.bob.ua, None)
+        .await
+        .unwrap();
+    let hint = w.app.pqchat_hint(b.k.clone()).unwrap();
+    let m = sealed(
+        &w,
+        &w.alice,
+        &b.e,
+        &b.k,
+        0,
+        r#"{"body":"early","type":"text"}"#,
+    )
+    .await;
+    let (_, env) = w
+        .app
+        .pqchat_decode_payload(m.payload.clone())
+        .map(|p| (p.hint, p.env))
+        .unwrap();
+    assert_eq!(
+        bob.incoming(&s.session_id, &hint, env).await.unwrap(),
+        pqchat_core::message::Incoming::Buffered
+    );
+    w.chain.lock().unwrap().sim_down = true;
+    let used = bob.use_epoch(&s, ep.clone()).await;
+    w.chain.lock().unwrap().sim_down = false;
+    assert!(used.is_ok(), "{:?}", used.err().map(|e| e.code()));
     assert!(
         bob.dropped(&s.session_id).is_empty(),
         "{:?}",
         bob.dropped(&s.session_id)
     );
-    assert_eq!(bob.read_chain_store(&ep, &st).await.unwrap(), 1);
+    assert!(bob.timeline(&s.session_id).is_empty());
+    bob.use_epoch(&s, ep).await.unwrap();
+    assert_eq!(bob.timeline(&s.session_id).len(), 1);
 }
 
 /// Review A-2 (spec 2026-11-21 §5.5's smallest bound, `env` at most 24,416 B for a `chainstore`): a member holds a KEM key, so

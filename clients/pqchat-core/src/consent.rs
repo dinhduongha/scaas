@@ -54,6 +54,9 @@ pub struct Opened {
     /// the chain stores not read this time, each by its index in the epoch's list with its code (unserved, unconfirmed, an RPC
     /// failure: CLI-PQC-06, the session readable from the others); read again at the next open
     pub skipped: Vec<(u32, String)>,
+    /// the chain stores read only in part (the page cap per read, or the failure in `skipped`), each by its index with the
+    /// payloads left: read on with [`PqChat::read_chain_store`] or the next open, never a complete history (review R-3)
+    pub behind: Vec<(u32, u64)>,
 }
 
 const KNOWN: &str = "sessions";
@@ -215,11 +218,19 @@ impl PqChat {
             self.confirm_stores(&ep)?;
         }
         let info = self.info_of(&ep)?;
-        let (mut shown, mut skipped) = (0, vec![]);
+        let (mut shown, mut skipped, mut behind) = (0, vec![], vec![]);
         for (i, e) in (0u32..).zip(&info.stores) {
             if e.on_chain() {
-                match self.read_chain_store(&ep, e).await {
-                    Ok(n) => shown += n,
+                match self.read_store(&ep, e).await {
+                    Ok(r) => {
+                        shown += r.shown;
+                        if r.remaining > 0 {
+                            behind.push((i, r.remaining));
+                        }
+                        if let Some(x) = r.failed {
+                            skipped.push((i, x.code().to_string()));
+                        }
+                    }
                     Err(x) => skipped.push((i, x.code().to_string())),
                 }
             }
@@ -236,6 +247,7 @@ impl PqChat {
             room,
             shown,
             skipped,
+            behind,
         })
     }
 }
