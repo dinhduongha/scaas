@@ -94,6 +94,12 @@ class Gate(unittest.TestCase):
         # a path exempt as a whole, and one not scanned at all (the node's mesh vectors keep `chain_profile`)
         self.assertEqual(G.hits({"TODO.md": "dev-profiles, the profile\n", "scaas-node/tests/x.rs": "profile\n"}), [])
         self.assertEqual(G.hits({"clients/scaas-sdk/src/user_profile/mod.rs": "the profile\n"}), [])
+        # the CLI's profile commands (plan W6): its flags, group and handle pass; the bare word beside them fails
+        cli = "clients/scaas-cli/src/main.rs"
+        self.assertEqual(G.hits({cli: '"--profile-passphrase-fd", "profile", cx.profiles.list()\n'}), [])
+        self.assertEqual(G.hits({cli: "/// the commands that open no profile\n"}), [])
+        self.assertEqual(len(G.hits({cli: "/// the profile's registry\n"})), 1)
+        self.assertEqual(len(G.hits({"clients/scaas-sdk/src/x.rs": "/// open no profile\n"})), 1)
 
     def test_a_user_profile_section_is_exempt_up_to_the_next_heading(self):
         text = "### CLI-UPR-01 — x\nthe profile\n#### a\nthe profile\n### CLI-SDK-01 — y\nthe profile\n"

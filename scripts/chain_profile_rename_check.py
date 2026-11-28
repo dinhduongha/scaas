@@ -137,6 +137,21 @@ EXEMPT = [
     ),
     ("*", r"self\.profile\.get\(\)|is not a profile's|lock or the profile's|platform unlock|its profile and name"),
     ("docs/clients/pqvault-core.md", r"offline reads from the profile's"),
+    # the CLI's profile commands (plan W6, spec §13): the group `profile`, its flags and descriptors, its stderr lines, the
+    # root's files, and the CLI's handle of the open profile
+    ("*", r"[\"`](--)?(new-)?profile(-[a-z]+)*[\"` ]|`(--)?(new-)?profile(-[a-z]+)*`|profile (event|line)|profile: "),
+    ("*", r"profiles\.json|profile\.envelope|\"profiles\"|\.profile\b"),
+    (
+        "clients/scaas-cli/*",
+        r"\b(cx|g)\.(g\.)?profiles?\b|config::profiles|\bprofiles(,|:)|profile: None|let profiles =|^\s*\.profiles$",
+    ),
+    (
+        "clients/scaas-cli/*",
+        r"(?i)open no profile|opens its profile|on one profile|per profile|the profile('s)? (a command|kept|data|settings)"
+        r"|the profile's(,|\)| passphrase| `Sdk`|\"|$)|profile's,|the profiles of (the )?root|weaken the profile|^\s*//! commands"
+        r"|naming the profile|a profile as listed|\bprofile another instance",
+    ),
+    ("docs/clients/scaas-cli.md", r"(?i)a profile's settings|^\s*profile; every other|the profile's( refusals|:)"),
     ("*", r"bundler profile|OpaqueString|passphrase the profile refuses|dev profile\b"),
     ("*", r"that profile and reports|another profile\b|profile's chat|sync loop per profile"),
     # the node's `profile` in the integration guide's tables
