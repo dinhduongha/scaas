@@ -717,6 +717,57 @@ Change (owner: yes, 2026-11-28): the rule stands in `AGENTS.md`, "Smart contract
 bullet: no `fallback()` routing; every callable entry is declared in the contract's ABI; a size split is a linked external
 library first, a body module only behind declared forwarders.
 
+<a id="ARCH-POS-30"></a>
+### ARCH-POS-30 — Dependencies stay current at the major and minor level (Rust first, every language)
+- old: — · status: current · owner: yes · date: 2026-11-28 · normative: decisions.md#ARCH-POS-30 · superseded-by: —
+
+**Rule.**
+- **Current major and minor.** Every direct Rust dependency of every crate outside `legacy/` is on the newest major and minor
+  release that is at least 14 days old and not yanked. Patch releases follow the same 14-day rule.
+- **An exception is written down.** A dependency held below that line names its reason beside the pin and in this file: an
+  owner ruling (its id, e.g. ARCH-POS-12 for the toolchain cargo-near caps), or an upstream constraint (the crate and version
+  that holds it, e.g. a parent requiring the older line), with the release that ends it and a review date. No exception
+  without a reason.
+- **Checked, not remembered.** A check lists every direct Rust dependency behind that line without a written exception, and
+  fails on one; it runs in CI on a schedule beside the advisory checks.
+
+**Status.** SPECIFIED: the inventory of 2026-11-28 and the bump round, majors included, run before the pre-freeze tag; the
+check is built with that round.
+**Why.** Pins set once and never revisited left the workspace a major behind on core crates (alloy 1.6 while 2.x shipped
+since 2026-04-13); the advisory gates see only published advisories, not age.
+**Cost if wrong.** A major bump changes APIs and may move bytes; each bump runs its crate's suites, the vectors it reads and
+the pins it touches, and a bump that moves a pinned byte format follows the byte-format rule (every reader at once).
+**Source.** Owner ruling 2026-11-28 (Rust libraries are kept up to date at least at the major and minor level).
+
+Change (owner: yes, 2026-11-28): one exception to the 14-day line: alloy 2.6.1 (released 2026-11-16, its 14th day 2026-11-30; 2.6.0 of the same day is yanked) may be used now, with the alloy crates of the same release.
+
+Change (owner: yes, 2026-11-28): major bumps are not deferred: every Rust major behind the line moves before the pre-freeze
+tag, like the minors; only a written exception (a ruling or an upstream constraint) keeps one behind.
+
+Change (owner: yes, 2026-11-28, on the inventory of the same day): (1) the Rust toolchain stays at 1.97.1 (ARCH-POS-12) with a
+dated exception, reviewed after the tag, although cargo-near 0.23.0 exists; (2) the contract toolchain moves before reset
+8b-6 in one contract round: solc 0.8.37 to 0.8.38, Foundry 1.8.5 to 1.9.0, OpenZeppelin from the 2025-03 master commit to
+the v5.7.0 release, with the full forge matrix at the four sets, every gas pin old to new, the size gate, and the layout and
+typehash pins; (3) ARCH-POS-25's contract-family clause holds only where the host SDK itself holds the crate's older
+generation; where it does not (NEAR p256, Cosmos sha3 / ripemd), the crate takes the new generation like any other;
+(4) the check fails on a major or minor behind the line and only warns on a patch behind.
+
+Change (owner: yes, 2026-11-28): the rule covers every language and tool, not only Rust: npm, Go modules and the Go
+toolchain, Python, Dart, .NET, C++ / CMake fetches, GitHub Actions and the CI tools, with the same 14-day line, majors
+before the pre-freeze tag, written exceptions, and a check that fails on a major or minor behind and warns on a patch. A
+reproducer's cryptography library (Go `gnark-crypto`, Python `pycryptodome` / `py_ecc`, and the like) re-runs that
+language's vector readers when it moves; a formatter move (`prettier`, `ruff`) lands as a format-only commit.
+
+Change (owner: yes, 2026-11-28): the pre-tag bump round of 2026-11-28 is exempt from the 14-day line: it takes the newest
+stable release (not yanked, not a pre-release) of every dependency and tool, so the dated waits (matrix-sdk 0.20, sqlx
+0.9.1, soroban-sdk 30.0.0) end now. The 14-day line applies again after this round. The Rust toolchain stays at 1.97.1
+(the ruling above).
+
+Change (controller, owner: no, owner may override, 2026-11-28): (1) the `wasm-streams` pin of CLI-SDK-33 (`=0.4.2`, for
+reqwest 0.12) moves with the alloy lane to the 0.5.x line reqwest 0.13 requires, restated there as an exact pin; (2) the
+stark-backup `p3-*` `=0.9.0-rc.1` pins keep a dated exception (backup proof system, not built into any shipped crate),
+reviewed with the next stark-backup change.
+
 ## 2. Node — General
 
 ### NODE-GEN-01 — Node holds no subject funds or keys
@@ -11633,6 +11684,8 @@ On the UA tree: purpose `7622'` became `22776'` (CLI-SGN-30), and `sign.json` ca
 After T0: link window 10 minutes, one use; blinder width 128 bits; `secret_mul` in a small shared crate (option (c), `clients/scaas-ct`), zether-prover moved onto it by T14b; Q1, see CLI-UAL-52.
 Advisories: RUSTSEC-2026-0387 (`crypto-bigint` 0.5.5): T3a moved `k256` and `p256` to 0.14 on `crypto-bigint` 0.7.10; the path left through `frost-secp256k1` =3.0.0 is ignored with its reason (option (a)), and `ua-c` and `scaas-node` lock the old crate through alloy: a follow-up. RUSTSEC-2026-0162, -0163, -0165 (`pqcrypto-*`): gone, T3b vendored PQClean Falcon (`1ce2b70e`). RUSTSEC-2024-0436 (`paste`): ignored, build-time only.
 **Source.** [signer spec](superpowers/specs/2026-11-05-ua-rs-sign.md) status lines; [plan](superpowers/plans/2026-11-05-ua-rs-sign.md) "Owner answers"; T0 `e79af3a1`.
+
+Change (owner 2026-11-28; owner: yes; status: BUILT on branch `frost-accept`, a policy and record change, UNAUDITED): ua-rs's FROST path (`frost-secp256k1` =3.0.0 → k256 0.13.4 → crypto-bigint 0.5.5, RUSTSEC-2026-0387, feature `signers`) is a dated accept until ZF publishes a frost-secp256k1 release on k256 >= 0.14; then ua-rs moves to it. ZF's latest is 3.0.0 (2026-04-23), still on k256 ^0.13 (checked on crates.io 2026-11-28). Reason, as recorded in the policies: the user's FROST key share and round-1 nonces (`Wallet::frost_session`, `FrostSession::sign`, `clients/ua-rs/src/wallet/pairing.rs`) run through the affected operations; signing is local on the user's device, so an attacker needs precise per-signature timing; no crate outside ua-rs calls FROST yet. Review by 2027-02-28 in the 0387 entries of `clients/ua-rs/deny.toml` (also read by ua-c, ua-cxx, ua-qt, ua-dart-frb/rust and zether-prover in job `ua-deps`), `clients/scaas-sdk/{deny.toml,.cargo/audit.toml}` and `clients/pqchat-core/{deny.toml,.cargo/audit.toml}` (those two also via alloy 1.6: exit both on k256 >= 0.14); `scripts/check_advisory_exits.py` turns `deps-weekly.yml` red after that date, and a step there reports, never red, any frost-secp256k1 release after 3.0.0. `clients/scaas-profile/deny.toml` drops its 0387 entry: the profile store builds scaas-ua without `signers` (CLI-UPR-32), its graph holds crypto-bigint 0.7 only, and the entry matched nothing. pqvault-core and scaas-cli have no policy of their own.
 
 <a id="CLI-UAL-52"></a>
 ### CLI-UAL-52 — The signer spec's questions Q1 to Q10, answered 2026-11-05
