@@ -470,7 +470,7 @@ impl UserProfile {
             return Ok(s.clone());
         }
         let s = Sdk::open(SdkConfig {
-            profiles: config.chain_profiles,
+            chain_profiles: config.chain_profiles,
             store: PartStore::new(self.open.core().clone(), ProfilePart::Sdk)?,
             authenticator: self.authenticator.clone(),
             rp_id: config.rp_id,

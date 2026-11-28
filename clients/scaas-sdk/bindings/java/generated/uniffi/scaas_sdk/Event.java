@@ -77,7 +77,7 @@ public sealed interface Event {
   }
   
     /**
-     * A watched token's balance moved at the profile's final block (spec §14).
+     * A watched token's balance moved at the chain profile's final block (spec §14).
      */
   record BalanceChanged(
     java.lang.String account, 

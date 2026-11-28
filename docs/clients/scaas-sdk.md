@@ -150,7 +150,7 @@ it only over its own preparation (`PreparedStale` otherwise; review 2026-11-20, 
 registry, collecting a `registerMsig` PoP slot from another device, and the local check of a slot's signatures (the registry
 checks them; PLANNED). PLANNED (review 2026-11-20, F26): SDK calls for the registry entries `setPqzKey` (a new PQZ key version),
 `setPqzScopedKey`, `storePqzScopedPop`, `registerMuSig2` and `registerFrost`; their rows exist in `ua-rs`
-(`wallet/entries/registry.rs`). F2, registry records on a line of generations: BUILT (owner 2026-11-23; controller call (120) of CLI-SDK-33's T26 area A entry, UNAUDITED): every SDK registry read that chooses a domain, a signer set or a write target goes through one line reader (`line::read_line`: the bound registry's line walked and checked, every call by one endpoint at one block; a holder off the line, a broken line or a revert is an error, never a fallback): a record is read at the generation that holds it (`holderOf`), its PQZ attachment at its home; a native member of an `msig` signs `UAAuth` in the holder's domain, a native signer in the profile's registry's own, each at its generation; on the generic app-record entries, PqVault's and PqChat's paths, `msig` signing and writes, the write targets and `registration_of`; tested on a two-generation anvil (`clients/pqvault-core/tests/e2e.rs` `pqvault_records_on_a_two_generation_line`). A chain with `pinnedReads` false (Moonbeam, Moonbase) reads them by the sticky read (owner 2026-11-23, decisions CLI-SDK-33 (160), [scaas-rpc CLI-RPC-04](scaas-rpc.md#CLI-RPC-04); BUILT, `line::read_one`): every call of one read by one endpoint at its latest block, its head read before and after, a moved head retried at most 3 times, then `HeadMoving`; so signing and the `msig` writes work there, while a read that feeds a decryption (app-record verification) stays `PinnedReadsUntrusted`. **Sponsored registration** (owner 2026-11-17): a payment to an unregistered derived UA is `ReceiverUnregistered`; the receiver's app makes its portable registration blob (the `register` arguments with the PoP, which binds no caller, and the KEM record when set), the sender's app checks it (the UA equals the intended receiver and its key data, the kind is enabled on the chain, the PoP verifies locally, the KEM record is present and verifies when `kemPkHash` is set) before anything is sent, submits it paying the gas, adds the KEM key by `setKemKey`, and pays only after the registration lands. BUILT (plan T13b; `clients/scaas-sdk/src/account/sponsor.rs`, clientkeys `registrationBlob` and `smartcontracts/vectors/ua/registration_blobs.json`, `tests/account_ops.rs`, the `sdk-e2e` sponsored registration then pay): `registration_blob` and `prepare_submit_registration` for the single-key entries (`register`, `registerWebAuthn`); a blob is the typed `RegistrationBlob` (`from_json` / `to_json`, the named-field JSON text), at most 768 KiB, the largest registration any parameter set allows with headroom (spec §7.1 gives the derivation), depth 4, so a registration carrying a PQZ key's proof fits one and is split by the sender as §7's; `prepare_submit_registration` takes the payer and returns `RegistryWrite` values; `wallet`'s `prepare_pay` answers `ReceiverUnregistered` for a derived UA the profile's registry does not hold, and for any derived UA on a profile naming no registry (fail closed); a registry write whose payer transaction fails to sign stays submittable (owner 2026-11-19, the four rulings recorded under CLI-SDK-30 in decisions.md).
+(`wallet/entries/registry.rs`). F2, registry records on a line of generations: BUILT (owner 2026-11-23; controller call (120) of CLI-SDK-33's T26 area A entry, UNAUDITED): every SDK registry read that chooses a domain, a signer set or a write target goes through one line reader (`line::read_line`: the bound registry's line walked and checked, every call by one endpoint at one block; a holder off the line, a broken line or a revert is an error, never a fallback): a record is read at the generation that holds it (`holderOf`), its PQZ attachment at its home; a native member of an `msig` signs `UAAuth` in the holder's domain, a native signer in the chain profile's registry's own, each at its generation; on the generic app-record entries, PqVault's and PqChat's paths, `msig` signing and writes, the write targets and `registration_of`; tested on a two-generation anvil (`clients/pqvault-core/tests/e2e.rs` `pqvault_records_on_a_two_generation_line`). A chain with `pinnedReads` false (Moonbeam, Moonbase) reads them by the sticky read (owner 2026-11-23, decisions CLI-SDK-33 (160), [scaas-rpc CLI-RPC-04](scaas-rpc.md#CLI-RPC-04); BUILT, `line::read_one`): every call of one read by one endpoint at its latest block, its head read before and after, a moved head retried at most 3 times, then `HeadMoving`; so signing and the `msig` writes work there, while a read that feeds a decryption (app-record verification) stays `PinnedReadsUntrusted`. **Sponsored registration** (owner 2026-11-17): a payment to an unregistered derived UA is `ReceiverUnregistered`; the receiver's app makes its portable registration blob (the `register` arguments with the PoP, which binds no caller, and the KEM record when set), the sender's app checks it (the UA equals the intended receiver and its key data, the kind is enabled on the chain, the PoP verifies locally, the KEM record is present and verifies when `kemPkHash` is set) before anything is sent, submits it paying the gas, adds the KEM key by `setKemKey`, and pays only after the registration lands. BUILT (plan T13b; `clients/scaas-sdk/src/account/sponsor.rs`, clientkeys `registrationBlob` and `smartcontracts/vectors/ua/registration_blobs.json`, `tests/account_ops.rs`, the `sdk-e2e` sponsored registration then pay): `registration_blob` and `prepare_submit_registration` for the single-key entries (`register`, `registerWebAuthn`); a blob is the typed `RegistrationBlob` (`from_json` / `to_json`, the named-field JSON text), at most 768 KiB, the largest registration any parameter set allows with headroom (spec §7.1 gives the derivation), depth 4, so a registration carrying a PQZ key's proof fits one and is split by the sender as §7's; `prepare_submit_registration` takes the payer and returns `RegistryWrite` values; `wallet`'s `prepare_pay` answers `ReceiverUnregistered` for a derived UA the chain profile's registry does not hold, and for any derived UA on a chain profile naming no registry (fail closed); a registry write whose payer transaction fails to sign stays submittable (owner 2026-11-19, the four rulings recorded under CLI-SDK-30 in decisions.md).
 
 ## 5. Operations
 
@@ -184,14 +184,14 @@ or relayed by the holder** (BUILT on EVM: plan T10, T10b, T12, T13, T38, T41.evm
 freeze, owner 2026-11-22). Paths: a scaas-node gateway, for the entries the gateway takes
 ([NODE-GW-03](../node/gateway.md#NODE-GW-03): a registered token's `mtx*` entries, the transfer on ids, the DEX routes, and UA
 registration once served), with the same body to the gateways chosen ([CLI-RPC-08](scaas-rpc.md#CLI-RPC-08)): those that announce the
-profile's `chain_uid`, one that cannot be read or announces another left out and none left refused (review T26 B-7,
+chain profile's `chain_uid`, one that cannot be read or announces another left out and none left refused (review T26 B-7,
 `a_gateway_down_or_of_another_chain_is_left_out`); or self-relay, for any
 entry, as a transaction (type 2 where the chain has a base fee, else 0) from the holder's own native account, which pays the gas, with the
 entry's calldata from `ua-rs`. A signed operation handed off to its payee is self-relayed by the payee's key after the import's checks (`Op::hand_off`,
 `Op::import_signed`; spec §27.5 (c), decisions CLI-SDK-33 (49); BUILT on EVM, plan T41.evm). The quote never makes or sends a signature (owner 2026-11-18, ruling 1); its gas comes from the gas table (execution gas: regular plus EIP-8037 state gas,
 so the gas limit covers both; owner 2026-11-19; measured with the registry, the router and the release envs as a real deploy configures
 them, G4): a base row for (entry, domain kind, fresh lane), with an optional per-byte part for an input that grows (ruling B), a saved record's `save`, a fee's `fee_extra` (owner 2026-11-19, rulings 1 and 3; a wrap-in entry's measured against a signer who already holds units, A6) and, once when either party the entry debits is a derived UA (the signer, or the attached signature's owner: `mtxPayWithPayeeFee`'s payer), the row's `ua_extra` (A1, G1; measured on every variant a derived signer can sign, else the largest measured for the entry, G2), plus a verify row for the signer kind with 64 gas a byte of its `sig_bytes` (ruling 2; every verify row carries it, a row without it is refused as `GasSigBytesMissing`, A4; a variable-length kind's longest or worst case, A5; every kind's verify gas at its worst case, or where that cannot be determined the most expensive of many measurements plus its `margin`, added) and, for `mtxPayWithPayeeFee`'s attached signature (the payer's, A2), its kind's verify gas without its bytes (they are in the unsigned calldata already, A3) or the dearest accepted kind's (ruling 4), each rounded up to 1,000 and each looked up on its
-own in the order the chain's measured rows, the module tables and the SCaaS reference table the profile opts in to; without
+own in the order the chain's measured rows, the module tables and the SCaaS reference table the chain profile opts in to; without
 both, the app's own figure, one total (at most `max_gas`); then a margin; the quote carries the figure and names both
 sources on every path (owner 2026-11-19, ruling B, the gas-table rulings and part 3b; BUILT in the SDK; the forge measurement, the generator and
 the reference table BUILT for the entries and signer kinds spec §13.3 lists (the confidential, order, `account`, `dex` and
@@ -203,7 +203,7 @@ and the SDK never converts a token fee to or from gas. `submit` signs once, writ
 before any post, a simulation that failed in transport, every gateway unreachable; only a revert or more gas than the quote is
 `SimRefused`, every gateway refusing is `GivenUpByEveryNode`); `resume` sends EVM rows only (B-8); a row's path decides how it is
 sent, so a self-relayed row `resend` to the gateways is posted to them (B-5). Before
-`submit` a quote shows the payer, the gas limit, the maximum fee per gas and the maximum cost; the user confirms it; above the profile's
+`submit` a quote shows the payer, the gas limit, the maximum fee per gas and the maximum cost; the user confirms it; above the chain profile's
 caps it is `FeeAboveCap`, and the caps come from the SDK's configuration, never from the answering endpoint. A gas limit above the
 chain's per-transaction cap (its regular part: EIP-8037; the quote's `regular_gas`, from the rows' `regular` figures, else the
 whole) or the block limit is `GasAboveTxCap` (a registration carrying its PQZ key's proof goes in two steps when one does not fit, each
@@ -252,7 +252,7 @@ that per-transaction cap holds the registration to half its block gas limit and 
 
 <a id="CLI-SDK-18"></a>**CLI-SDK-18** — **An operation ends only on a chain fact** (follows [CLI-RPC-09](scaas-rpc.md#CLI-RPC-09);
 BUILT: plan T10, T11b, `src/op/follow.rs`, `src/op/tests.rs`, `tests/wallet.rs`, `soroban_ops.rs`; PLANNED (review 2026-11-20,
-F12): DEX order and cancel rows ending without their event). Terminal, from a decisive read at the profile's final block only: `Landed` (the executed event of the operation's digest,
+F12): DEX order and cancel rows ending without their event). Terminal, from a decisive read at the chain profile's final block only: `Landed` (the executed event of the operation's digest,
 `UAMetaTransactionExecuted` on tokens, mandate wallets and the governance router, `MetaTransactionExecuted` on `SmartKeyAccount`; for a
 registry write, its record present), `Consumed` (the lane nonce spent without that event; a `GovernanceRouter` op of a derived id reads
 the map the router checks it on, `mtxNonceFor(target, …)`, as prepare and submit do: review D-1, BUILT on branch `router-cancel`,
@@ -281,7 +281,7 @@ a source; a verdict comes before a send** (ARCH-POS-13 and ARCH-POS-15 as stated
 below state, with their PLANNED parts; UNAUDITED). Zether and PQZ operations run their proofs
 inside the `ua-rs` facades, whose requests carry no key. Every read that feeds a decryption is marked so in `scaas-rpc`
 ([CLI-RPC-06](scaas-rpc.md#CLI-RPC-06)) and meets [CLI-UAL-31](ua-libraries.md#CLI-UAL-31) to [CLI-UAL-37](ua-libraries.md#CLI-UAL-37):
-the profile's sources; the pinned chain pair; one block final by the profile's finality rule, by number and hash; storage words and code
+the chain profile's sources; the pinned chain pair; one block final by the chain profile's finality rule, by number and hash; storage words and code
 hashes, never views; the token catalogued by the factory, read as storage with `ua-rs`'s layout constants; the leg's registered key
 equal to the handle's. The read fetches a fixed set of words chosen by the operation, the token and the handle, and returns before any
 secret-dependent parsing; decryption and word checks run after it, so a failure never triggers a read of another source, and the
@@ -292,7 +292,7 @@ through `scaas-rpc`'s verifier client, checked before it is attached; refused or
 PQZ token of another parameter set than the build's is `PqzSetMismatch`. The SDK builds no operation that drops a ciphertext from
 contract state.
 The Zether reading layer and part of the Zether operations are BUILT (plan T15; `clients/scaas-sdk/src/confidential/`,
-`tests/confidential.rs`; UNAUDITED): one read at the profile's final block through `Purpose::FeedsDecryption` fetches a fixed set of
+`tests/confidential.rs`; UNAUDITED): one read at the chain profile's final block through `Purpose::FeedsDecryption` fetches a fixed set of
 storage words and code (the factory's `_rec[token]`, the token's clone code and `ChainEnv`, `psid`, modes, auditor key, the account's
 six slots and every point's four data words, each named UA's registry record and key pointer code) and checks it only after the pool
 returned; `zether_balance` decrypts it in the facade; every Zether entry of spec §9.1 is a prepared operation, the Zether UA signing
@@ -384,13 +384,13 @@ app core can export such a key to a key pair of its own; never the root or a key
 does not isolate: an app holding the user's unlocked seed set acts for that UA in every app namespace, so only reviewed app
 cores are linked. (2) The app signing call takes typed data, never a digest, and signs only a portable record under
 `appPurpose(appId)` whose domain is exactly `name, version, salt` with `salt = appId`, or a chain-bound record under the
-app's own purpose with the profile's `chainId` and the app's `verifyingContract`; it refuses by name every `UAKinds`
+app's own purpose with the chain profile's `chainId` and the app's `verifyingContract`; it refuses by name every `UAKinds`
 purpose constant (the guard on the chain-bound path) and every domain of a SCaaS contract or of the registry (by name, by
 address, by chain), each refusal tested with a positive control and a mutant. Reads of ciphertexts the app core decrypts are decryption reads under
 [CLI-SDK-10](#CLI-SDK-10); writes are operations under [CLI-SDK-08](#CLI-SDK-08). Design: spec §12.
 
 Built additions (pqchat-core T1, 2026-11-21; BUILT, UNAUDITED): `read_app(chain, contract, entry, args)` reads a
-`view` or `pure` entry of any contract by its JSON ABI item and named arguments at the profile's final block and answers
+`view` or `pure` entry of any contract by its JSON ABI item and named arguments at the chain profile's final block and answers
 named JSON (outputs and tuple components by name, integers as decimal strings, bytes and addresses as `0x` hex), bounded
 (entry 64 KiB, arguments 128 KiB, answer 1 MiB, output types nesting at most 16 levels: `Argument`), as a read that feeds a
 decryption by default (`read_app`; `read_app_plain` for a read that never feeds one, T26 B-17); `read_app_agreed`, the same
@@ -438,7 +438,7 @@ a composed and a decomposed form of one passphrase give one key; the normalisati
 the verification); what they leave out: the 2026-11-21 Changes of [CLI-PQV-12](pqvault-core.md#CLI-PQV-12) in decisions.md.
 PqVault's records are signed and verified by `prepare_pqvault_record` and `verify_pqvault_record` (owner 2026-11-22,
 [CLI-PQV-13](../decisions.md#CLI-PQV-13); BUILT, UNAUDITED): thin calls of `ua-rs`'s `wallet::pqvault` with the generic
-calls' profile checks, accepting PqVault's domains `DS_V` / `DS_B` and its seven structs only; `prepare_app_record` and
+calls' chain profile checks, accepting PqVault's domains `DS_V` / `DS_B` and its seven structs only; `prepare_app_record` and
 `verify_app_record` refuse every PqVault record (its domain name, its app id, its purpose `P_V`). `prepare_pqvault_record`
 signs as an `msig` too (`KeyRef::Msig`; owner 2026-11-22, [CLI-PQV-15](../decisions.md#CLI-PQV-15); BUILT, UNAUDITED):
 the `msig`'s records read as the generic `msig` path reads them, local key slots only, `ua-rs`'s `pqvault::sign_msig`;
@@ -463,11 +463,11 @@ A signed record's call of the app's own contract may go relayed (owner 2026-11-2
 BUILT, UNAUDITED): `AppCore::relay_app_call(chain, kind, contract, entry, args)` checks `entry` and `args` as `prepare_app_call`
 does (`Argument`, `AppDomainRefused`), takes `kind` `pqchat` only (the one app kind door A takes), writes every `int8` as a JSON
 number (the job API's form; every other value as given: a caller passes the job API's forms) and posts `{chain, op: {entry,
-contract: kind, token: contract, args, validUntil}}` to every gateway the profile keeps (`POST /v1/op`,
-[NODE-GW-09](../node/gateway.md#NODE-GW-09)); `validUntil` is now plus the profile's validity window, a job field the record
+contract: kind, token: contract, args, validUntil}}` to every gateway the chain profile keeps (`POST /v1/op`,
+[NODE-GW-09](../node/gateway.md#NODE-GW-09)); `validUntil` is now plus the chain profile's validity window, a job field the record
 does not sign; nothing is simulated here (the gateway simulates). `AppRelay { queued, refused, unreachable }`: whether a gateway
 queued it (a queue is no landing), each refusal as its code and detail (a revert the simulation named, an operator's limit),
-and the gateways unreachable; a profile with no gateway is `SubmitPathNone`. No row is kept: the signed record is the
+and the gateways unreachable; a chain profile with no gateway is `SubmitPathNone`. No row is kept: the signed record is the
 caller's. `pqchat_entry_hash(PqTopicEntry)` and `pqchat_edit_hash(PqTopicEdit)` give the typed digest a topic `ref` pins
 (G5, [CTR-CHAT-31](../contracts/pqchat.md#CTR-CHAT-31)); no key.
 
@@ -541,7 +541,7 @@ queue; a slow subscriber gets `Lagged` with the count missed and re-reads state,
 poll. No event callback crosses a binding: the only interfaces an app implements are `SecureStore` and `Authenticator`, whose errors
 include an unexpected-callback case, so a host exception never panics the SDK. A change of the SDK's state by another process is the event `StateChanged` (found by a cheap read of the state's revision on each poll, or at once where the store reports changes) (owner 2026-11-17).
 History and watching are BUILT (plan T14; `clients/scaas-sdk/src/wallet/history.rs`, `src/watch.rs`, `tests/history.rs`): history
-pages backwards from the profile's final block, one log window per request with both bounds, newest first, the account's operations
+pages backwards from the chain profile's final block, one log window per request with both bounds, newest first, the account's operations
 on the first page; `watch` takes only an account a keystore row names (a hidden set's account is never written, so no event or
 cursor names it), reads at most `max_watch` (account, chain, token) triples per poll in turn, and keeps each triple's cursor in the
 SDK's state; `StateChanged` and `state_rev` are built as stated.
@@ -556,7 +556,7 @@ thing in both (`VaultOpen`, `VaultParams`, `VaultVersion`, `VaultFormat`, `Vault
 code of a send outcome, never final ([CLI-RPC-08](scaas-rpc.md#CLI-RPC-08)). A node's `detail` text is untrusted: a UI shows a message
 by `code`. The SDK's own names include `StoreConflict`, `KeystoreMismatch`, `KeystoreRollback`, `AccountUnverified`, `SeedUnknown`,
 `SeedExists`, `AccountExists`, `LabelTaken`, `ConfirmationMissing`, `VaultPassphraseWeak`, `DerivationPassphraseShort`, `OriginSignature`,
-`AuthenticatorRefused`, `ProfileMismatch`, `FeatureMissing`, `PreparedStale`, `PreparedUnknown`, `OpaqueCallRefused`, `FeeAboveCap`,
+`AuthenticatorRefused`, `ChainProfileMismatch`, `FeatureMissing`, `PreparedStale`, `PreparedUnknown`, `OpaqueCallRefused`, `FeeAboveCap`,
 `GasAboveTxCap`, `GasUnquoted`, `PayerDelegated`, `SubmitPathNone`, `VerdictRefused`, `TxTypeRefused`, `RawDigestRefused`, `AppDomainRefused`,
 `AppPurposeRefused`, `AppSaltMismatch`, `AppHandleForeign`, `AppLabelRefused`, `AppKeyUsage`, `AppArenaFull`, `KemKeyGone`,
 `ReceiverUnregistered`, `RegistrationUaMismatch`, `RegistrationKindDisabled`, `RegistrationPopInvalid`, `RegistrationKemMissing`,
@@ -602,17 +602,17 @@ residual of a `webauthn-p256` key under another extension's host permissions is 
 ## 10. Chain profiles and native chains
 
 <a id="CLI-SDK-15"></a>**CLI-SDK-15** — **Chain profiles are the app's pinned data; the chain is asked, never assumed** (BUILT: plan T1,
-T11, T24, T40, `tests/config.rs`, `wallet.rs`, `evm_profiles.rs`).
-A profile names its chain key (`<chain>-mainnet`, `<chain>-testnet`, `scaas-testnet`), family, chain id, `chain_uid`
+T11, T24, T40, `tests/config.rs`, `wallet.rs`, `evm_chain_profiles.rs`).
+A chain profile names its chain key (`<chain>-mainnet`, `<chain>-testnet`, `scaas-testnet`), family, chain id, `chain_uid`
 ([NET-ALL-24](../networks/README.md#NET-ALL-24)), the RPC node list and the gateways with a credential per endpoint where one is
 needed ([CLI-RPC-02](scaas-rpc.md#CLI-RPC-02); an end-user app uses none, and no credential is ever stored in the keystore or the SDK's
 state), the finality rule of its decisive and decryption reads, the chain's per-transaction gas cap where it has one, the SCaaS
 contracts, the reviewed tokens and DEX list and the PQZ verifiers. Every chain connection pins its `chain_uid`. A gateway's or a
-contract's `chain_uid` that differs from the profile is `ProfileMismatch` and that source is not used
+contract's `chain_uid` that differs from the chain profile is `ChainProfileMismatch` and that source is not used
 ([CLI-SGN-33](signers-clientkeys.md#CLI-SGN-33)); a token found through the factory's index
-([CTR-TOK-27](../contracts/token-wrappers.md#CTR-TOK-27)) but not on the profile's list is shown as unlisted, its name and symbol
+([CTR-TOK-27](../contracts/token-wrappers.md#CTR-TOK-27)) but not on the chain profile's list is shown as unlisted, its name and symbol
 bounded and stripped of control and direction-override characters. Fees, gas limits and block gas come from the chain, under the
-profile's caps; a gas price of 0 is a value like any other; no block limit is configured.
+chain profile's caps; a gas price of 0 is a value like any other; no block limit is configured.
 
 <a id="CLI-SDK-16"></a>**CLI-SDK-16** — **EVM keys sign only built transactions; other native chains sign through one guarded entry**
 (owner 2026-11-17; BUILT: plan T11, T11b, T19, `tests/wallet.rs`, `src/wallet/raw_tests.rs`; UNAUDITED). EVM native sends (`evm`, `hedera_ecdsa`) are transactions of type 0, 1 or 2 built and signed in `ua-rs`
@@ -653,11 +653,11 @@ identity with its own keystore, app-core state and settings; a **chain profile**
 UNAUDITED.
 
 <a id="CLI-UPR-01"></a>**CLI-UPR-01** — **"Profile" on screen, `UserProfile` in code; a chain's pinned data is a "chain profile"**
-(owner 2026-11-27; BUILT: the names `UserProfile` / `user_profile`, the SDK module and the crate `scaas-profile`; SPECIFIED: the
-chain-profile rename, wave 2). The per-chain profile of §10, the CLI's and the TUI's profile files and their default, caps and
-features are called chain profiles (`ChainProfile`) in docs and code. The rename touches no on-chain byte and is a later task,
-listed in the spec §15, the stable code `ProfileMismatch` becoming `ChainProfileMismatch` with it (owner 2026-11-27); it lands
-before the CLI's `--profile` flag.
+(owner 2026-11-27; BUILT: the names `UserProfile` / `user_profile`, the SDK module and the crate `scaas-profile`, and the
+chain-profile rename, wave 2 W5; the TUI's crate and docs follow at its next merge with `dev`). The per-chain profile of §10, the
+CLI's and the TUI's profile files and their default, caps and features are called chain profiles (`ChainProfile`) in docs and
+code. The rename touches no on-chain byte (spec §15): the stable code `ProfileMismatch` became `ChainProfileMismatch` with it
+(owner 2026-11-27), before the CLI's `--profile` flag; `scripts/chain_profile_rename_check.py` holds the old names out.
 
 <a id="CLI-UPR-02"></a>**CLI-UPR-02** — **User profiles live in the SDK layer and every client uses them** (owner 2026-11-27;
 BUILT: the one surface, `scaas-profile` and the SDK's `user_profile`, plan UP5 to UP10, `scaas-profile` `tests/*.rs` and the SDK's

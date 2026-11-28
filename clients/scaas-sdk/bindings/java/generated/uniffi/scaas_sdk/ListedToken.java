@@ -1,7 +1,7 @@
 package uniffi.scaas_sdk;
 
 /**
- * A token of a profile's reviewed list (spec §8.2).
+ * A token of a chain profile's reviewed list (spec §8.2).
  */
 public class ListedToken {
     /**

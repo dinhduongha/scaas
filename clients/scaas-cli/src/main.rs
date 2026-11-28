@@ -74,7 +74,7 @@ impl From<flex::Error> for Fail {
 #[derive(Default)]
 pub struct Globals {
     pub data_dir: Option<String>,
-    pub profiles: Option<String>,
+    pub chain_profiles: Option<String>,
     pub overlay: Option<String>,
     pub json: bool,
     pub yes: bool,
@@ -572,7 +572,7 @@ fn globals(args: &[String]) -> Result<(Globals, Vec<String>), Fail> {
         };
         match opt {
             "data-dir" => g.data_dir = Some(val()?),
-            "profiles" => g.profiles = Some(val()?),
+            "chain-profiles" => g.chain_profiles = Some(val()?),
             "overlay" => g.overlay = Some(val()?),
             "unlock" => g.unlock.push(val()?),
             "passphrase-fd" => g.passphrase_fd = Some(val()?),

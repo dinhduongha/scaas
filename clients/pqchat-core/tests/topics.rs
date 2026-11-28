@@ -1151,7 +1151,7 @@ async fn ranked_reads_each_id_once() {
     assert_eq!((r.rows.len(), r.whole), (3, false));
 }
 
-/// Review A-11: on the SDK's port a chain whose profile lists no gateway answers a relayed write `RelayUnavailable` by the
+/// Review A-11: on the SDK's port a chain whose chain profile lists no gateway answers a relayed write `RelayUnavailable` by the
 /// crate's name (the SDK's `SubmitPathNone`), nothing sent.
 #[tokio::test(flavor = "multi_thread")]
 async fn no_gateway_is_relay_unavailable() {

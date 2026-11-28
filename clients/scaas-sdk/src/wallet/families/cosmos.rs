@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Cosmos's balances (spec §8.7, Cosmos row; docs/networks/cosmos.md): through the profile's REST gateways
+//! Cosmos's balances (spec §8.7, Cosmos row; docs/networks/cosmos.md): through the chain profile's REST gateways
 //! (`FamilyParams::Cosmos`), each named by the params' chain id (`node_info`'s network). The set's height is the answering
 //! gateway's latest block (CometBFT: a committed block is final) and every read of the set carries it in
 //! `x-cosmos-block-height`, so the gateway answers from that block's state (pinned in the request, as NEAR's `block_id`: no
@@ -133,11 +133,16 @@ async fn set_at(
 
 pub(crate) async fn balances(c: &Chain, id: &str) -> Result<Balances, SdkError> {
     let (Some(cos), Some(FamilyParams::Cosmos { denom, prefix, .. })) =
-        (c.cosmos.as_ref(), c.profile.family_params.as_ref())
+        (c.cosmos.as_ref(), c.chain_profile.family_params.as_ref())
     else {
         return Err(SdkError::Argument);
     };
-    let tokens: Vec<String> = c.profile.tokens.iter().map(|t| t.address.clone()).collect();
+    let tokens: Vec<String> = c
+        .chain_profile
+        .tokens
+        .iter()
+        .map(|t| t.address.clone())
+        .collect();
     if !address(prefix, id) || !tokens.iter().all(|t| address(prefix, t)) {
         return Err(SdkError::Argument);
     }
@@ -156,7 +161,7 @@ pub(crate) async fn balances(c: &Chain, id: &str) -> Result<Balances, SdkError> 
         block,
         native,
         tokens: c
-            .profile
+            .chain_profile
             .tokens
             .iter()
             .zip(amounts)

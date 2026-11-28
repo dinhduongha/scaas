@@ -4,7 +4,7 @@
 //! the factory's listing feeds a decryption or chooses a key, a recipient or an epoch, so it is made under
 //! `Purpose::FeedsDecryption`, and so is a topic view a signed record's `seq` or `version` comes from (CLI-PQC-21); the
 //! discovery and the other topic views choose nothing. The gate `pqc-reads` holds every call site to the
-//! table. [`SdkNet`] is the port over the SDK (`read_app` at the profile's final block, `prepare_app_call`, the wallet's send);
+//! table. [`SdkNet`] is the port over the SDK (`read_app` at the chain profile's final block, `prepare_app_call`, the wallet's send);
 //! the tests put recording fakes in its place.
 use crate::PqChatError;
 use async_trait::async_trait;

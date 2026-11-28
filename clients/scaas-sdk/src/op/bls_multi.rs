@@ -197,7 +197,7 @@ pub(crate) fn register_calldata(d: &[u8], pop: &[u8]) -> Result<Vec<u8>, SdkErro
 }
 
 /// The registry a group registration goes to (spec 2026-11-19-registry-verify-only-kinds §12): `kindHome(0x0121)` of the
-/// profile's registry, which must be that registry (`RegistrationVerifyOnly`, `RegistrationKindDisabled`; `Argument` without
+/// chain profile's registry, which must be that registry (`RegistrationVerifyOnly`, `RegistrationKindDisabled`; `Argument` without
 /// a registry).
 async fn registry(sdk: &crate::Sdk, chain: &str) -> Result<Address, SdkError> {
     let (r, pool) = crate::line::bound(sdk, chain)?;
@@ -291,7 +291,7 @@ impl Op {
     /// row: no margin, owner 2026-11-20): the cost by n before the members' parts exist. The row is gas
     /// used; the PoP check's gas pre-check asks the verifier's whole `POP_GAS` up front, so a small group's transaction needs
     /// more gas than it uses: [`Op::register_bls_multi`] raises the limit to the simulation's. `GasUnquoted` without a row, `Argument` for invalid key data or
-    /// a profile without a registry; then as [`Op::quote`]'s self-relay.
+    /// a chain profile without a registry; then as [`Op::quote`]'s self-relay.
     pub async fn quote_register_bls_multi(
         &self,
         chain: String,
@@ -310,8 +310,8 @@ impl Op {
                 let cd = register_calldata(&d, &[0u8; 128])?; // the PoP's length, not its value
                 let c = sdk.chain(&chain)?;
                 let figure = super::gas::registry_gas(
-                    &c.profile.gas,
-                    &c.profile.gas_opt_in,
+                    &c.chain_profile.gas,
+                    &c.chain_profile.gas_opt_in,
                     &sdk.gas_tables,
                     &[("registerBlsMulti".into(), "account".into())],
                     n as u64,
@@ -331,9 +331,9 @@ impl Op {
                     Some(figure),
                 )
                 .await?;
-                let (profile, _, pool) = evm(&sdk, &chain)?;
+                let (chain_profile, _, pool) = evm(&sdk, &chain)?;
                 let block = pool.block_gas().await.map_err(sim)?;
-                half_block(&profile, q.gas_limit, block.limit)?;
+                half_block(&chain_profile, q.gas_limit, block.limit)?;
                 Ok(q)
             })
             .await
@@ -388,10 +388,10 @@ impl Op {
                 }
                 // the raise is the gas the PoP check asks up front: regular gas
                 let regular = quote.regular_gas.saturating_add(gas - quote.gas_limit);
-                let (profile, _, _) = evm(&sdk, &chain)?;
+                let (chain_profile, _, _) = evm(&sdk, &chain)?;
                 let block = pool.block_gas().await.map_err(sim)?;
-                super::quote::above_caps(&profile, regular, gas, block.limit)?;
-                half_block(&profile, gas, block.limit)?;
+                super::quote::above_caps(&chain_profile, regular, gas, block.limit)?;
+                half_block(&chain_profile, gas, block.limit)?;
                 let cost = super::quote::check_caps(&sdk, gas, fee)?;
                 let mut quote = SubmitQuote {
                     gas_limit: gas,
@@ -400,7 +400,7 @@ impl Op {
                     max_cost: cost.to_string(),
                     ..quote.clone()
                 };
-                // plan T38: the chain's L1 data fee of the registration's transaction (none without the profile's field)
+                // plan T38: the chain's L1 data fee of the registration's transaction (none without the chain profile's field)
                 super::quote::with_l1(&sdk, &chain, &mut quote, to, U256::ZERO, &cd).await?;
                 let (raw, id) =
                     super::submit::sign_tx(&sdk, chain_id, &quote, to.into(), U256::ZERO, cd)?;
@@ -421,8 +421,8 @@ impl Op {
 /// A registration on a chain without a per-transaction cap is held to half its block gas limit (T26 B2-3,
 /// docs/clients/scaas-sdk.md, the group limit's paragraph): above it `GasAboveBlockShare`, before anything is signed, as a
 /// registry write's step (`account::register`'s `Caps`).
-fn half_block(profile: &crate::ChainProfile, gas: u64, block: u64) -> Result<(), SdkError> {
-    if profile.tx_gas_cap.is_none() && gas > block / 2 {
+fn half_block(chain_profile: &crate::ChainProfile, gas: u64, block: u64) -> Result<(), SdkError> {
+    if chain_profile.tx_gas_cap.is_none() && gas > block / 2 {
         return Err(SdkError::GasAboveBlockShare);
     }
     Ok(())

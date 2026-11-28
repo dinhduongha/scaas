@@ -96,7 +96,7 @@ async fn setup(gateways: usize) -> T {
     for _ in 0..gateways {
         gws.push(endpoint(&serve(chain.clone()).await));
     }
-    let profile = ChainProfile {
+    let chain_profile = ChainProfile {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
@@ -128,7 +128,7 @@ async fn setup(gateways: usize) -> T {
     };
     let store = MemoryStore::new();
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![profile],
+        chain_profiles: vec![chain_profile],
         store: store.clone(),
         authenticator: None,
         rp_id: None,
@@ -540,7 +540,7 @@ fn leaves(prefix: &str, m: &Value, out: &mut Vec<(String, String)>) {
 
 /// The bodies the fake got, JSON-RPC and gateway, that carry `hex` (no `0x`).
 /// A gas row for every entry and domain kind (the transfer on ids too), signed by a native EVM key (the tests' imported key),
-/// on a fresh lane or not (owner 2026-11-19, ruling B: the profile's own rows).
+/// on a fresh lane or not (owner 2026-11-19, ruling B: the chain profile's own rows).
 fn gas_rows() -> GasRows {
     let mut keys: Vec<(String, String)> = scaas_ua::wallet::entries::entry_rows()
         .into_iter()
@@ -1228,7 +1228,7 @@ async fn domain_kind_from_the_contract() {
     t.chain.lock().unwrap().domains.get_mut(zether).unwrap().1 = format!("0x{}", "61".repeat(32));
     assert_eq!(
         code(t.sdk.wallet().prepare_burn(burn(zether)).await),
-        "ProfileMismatch"
+        "ChainProfileMismatch"
     );
 }
 

@@ -93,7 +93,7 @@ fn desc(labels: &[&str]) -> AppDesc {
         labels: labels.iter().map(|s| s.to_string()).collect(),
     }
 }
-fn profile(url: String, genesis: String) -> ChainProfile {
+fn chain_profile(url: String, genesis: String) -> ChainProfile {
     ChainProfile {
         key: "local".into(),
         family: Family::Evm,
@@ -132,7 +132,7 @@ async fn on_fake() -> (Arc<Sdk>, String, Fake) {
     let url = serve(chain.clone()).await;
     let genesis = chain.lock().unwrap().genesis.clone();
     let s = Sdk::open(SdkConfig {
-        profiles: vec![profile(url, genesis)],
+        chain_profiles: vec![chain_profile(url, genesis)],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,

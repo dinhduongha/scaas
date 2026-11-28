@@ -45,7 +45,7 @@ fn sec(s: &str) -> Arc<SecretBytes> {
     Arc::new(SecretBytes::from_zeroizing(Zeroizing::new(s.as_bytes().to_vec())).unwrap())
 }
 
-pub fn profile(rpc: Vec<EndpointConfig>, genesis: String) -> ChainProfile {
+pub fn chain_profile(rpc: Vec<EndpointConfig>, genesis: String) -> ChainProfile {
     ChainProfile {
         key: CHAIN.into(),
         family: Family::Evm,
@@ -95,7 +95,7 @@ pub fn discovered(url: String) -> EndpointConfig {
 /// The SDK over `rpc` (the fake chains' URLs), the repository mnemonic imported; its seed id.
 pub async fn sdk_on(rpc: Vec<EndpointConfig>, genesis: String) -> (Arc<Sdk>, String) {
     let s = Sdk::open(SdkConfig {
-        profiles: vec![profile(rpc, genesis)],
+        chain_profiles: vec![chain_profile(rpc, genesis)],
         store: Vaults::new(),
         authenticator: None,
         rp_id: None,

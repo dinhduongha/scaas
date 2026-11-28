@@ -212,7 +212,7 @@ async fn a_hand_off_a_self_relay_and_a_native_send_land_on_the_local_network() {
         label: None,
         auth: None,
     };
-    let profile = ChainProfile {
+    let chain_profile = ChainProfile {
         key: CHAIN.into(),
         family: Family::Soroban,
         chain_id: None,
@@ -246,7 +246,7 @@ async fn a_hand_off_a_self_relay_and_a_native_send_land_on_the_local_network() {
         }),
     };
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![profile],
+        chain_profiles: vec![chain_profile],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,

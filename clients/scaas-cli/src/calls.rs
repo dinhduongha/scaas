@@ -165,7 +165,7 @@ pub const EXCLUDED: &[(&str, &str)] = &[
     ),
     (
         "Sdk::open",
-        "every command opens the SDK over the data directory, the profiles and the overlay",
+        "every command opens the SDK over the data directory, the chain profiles and the overlay",
     ),
     (
         "SdkError::code",

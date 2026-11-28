@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! T41.evm step 0 (owner 2026-11-22, decisions CLI-SDK-32): the SDK's EVM part is the feature `evm`. Without it an EVM profile
+//! T41.evm step 0 (owner 2026-11-22, decisions CLI-SDK-32): the SDK's EVM part is the feature `evm`. Without it an EVM chain profile
 //! is the shared `FeatureMissing` at `Sdk::open` (before any read or key), while `account` and `wallet` keep the rows and the
-//! native keys; with it the same profile opens (the twin). No network I/O: `Sdk::open` reads nothing.
+//! native keys; with it the same chain profile opens (the twin). No network I/O: `Sdk::open` reads nothing.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
 use scaas_sdk::account::{AddNative, AddUa};
@@ -17,7 +17,7 @@ use zeroize::Zeroizing;
 const PASS: &str = "river-otter-7 ünï";
 const REPO: &str = "bench hurt jump file august wise shallow faculty impulse spring exact slush thunder author capable act festival slice deposit sauce coconut afford frown better";
 
-fn profile(key: &str, family: Family) -> ChainProfile {
+fn chain_profile(key: &str, family: Family) -> ChainProfile {
     ChainProfile {
         key: key.into(),
         family,
@@ -51,9 +51,9 @@ fn profile(key: &str, family: Family) -> ChainProfile {
     }
 }
 
-async fn open(profiles: Vec<ChainProfile>) -> Result<Arc<Sdk>, SdkError> {
+async fn open(chain_profiles: Vec<ChainProfile>) -> Result<Arc<Sdk>, SdkError> {
     Sdk::open(SdkConfig {
-        profiles,
+        chain_profiles,
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -65,13 +65,13 @@ async fn open(profiles: Vec<ChainProfile>) -> Result<Arc<Sdk>, SdkError> {
     .await
 }
 
-/// The refusal and its twin: an EVM profile is `FeatureMissing` without `evm` and opens with it; a NEAR profile opens in both
+/// The refusal and its twin: an EVM chain profile is `FeatureMissing` without `evm` and opens with it; a NEAR chain profile opens in both
 /// (the control); the feature bit says which build this is.
 #[tokio::test(flavor = "multi_thread")]
 async fn an_evm_profile_needs_the_evm_feature() {
-    let evm = open(vec![profile("local", Family::Evm)]).await;
+    let evm = open(vec![chain_profile("local", Family::Evm)]).await;
     if cfg!(feature = "evm") {
-        assert!(evm.is_ok(), "the twin: with `evm` the profile opens");
+        assert!(evm.is_ok(), "the twin: with `evm` the chain profile opens");
     } else {
         assert!(
             matches!(evm, Err(SdkError::FeatureMissing)),
@@ -79,22 +79,22 @@ async fn an_evm_profile_needs_the_evm_feature() {
             evm.err()
         );
     }
-    let near = open(vec![profile("near-testnet", Family::Near)]).await;
+    let near = open(vec![chain_profile("near-testnet", Family::Near)]).await;
     assert!(
         near.is_ok(),
-        "control: a NEAR profile opens in either build"
+        "control: a NEAR chain profile opens in either build"
     );
     // `pinned_reads` false is an EVM pool's setting (decisions ARCH-POS-20 (2)): on another family it is refused
-    let mut untrusted = profile("near-testnet", Family::Near);
+    let mut untrusted = chain_profile("near-testnet", Family::Near);
     untrusted.pinned_reads = false;
     assert!(matches!(
         open(vec![untrusted]).await,
         Err(SdkError::Argument)
     ));
-    // one refused profile refuses the configuration, whatever its place
+    // one refused chain profile refuses the configuration, whatever its place
     let both = open(vec![
-        profile("near-testnet", Family::Near),
-        profile("local", Family::Evm),
+        chain_profile("near-testnet", Family::Near),
+        chain_profile("local", Family::Evm),
     ])
     .await;
     assert_eq!(both.is_ok(), cfg!(feature = "evm"));
@@ -104,7 +104,7 @@ async fn an_evm_profile_needs_the_evm_feature() {
 /// `account` works without `evm`: UA rows and a non-EVM native key are added and listed on a seed.
 #[tokio::test(flavor = "multi_thread")]
 async fn account_rows_without_evm() {
-    let s = open(vec![profile("near-testnet", Family::Near)])
+    let s = open(vec![chain_profile("near-testnet", Family::Near)])
         .await
         .unwrap();
     let sec = |t: &str| {

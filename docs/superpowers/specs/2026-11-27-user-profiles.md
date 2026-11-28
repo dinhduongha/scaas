@@ -832,7 +832,7 @@ Every chain is test-only, so **a one-time move into "default" is enough**; no ol
   §7.7 (no weakening settings change without the typed passphrase).
 - **The profile id's creation time** (O9, §4).
 
-## 15. The chain-profile rename (CLI-UPR-01; a later task, PLANNED; nothing renamed here)
+## 15. The chain-profile rename (CLI-UPR-01; BUILT in wave 2 W5, the TUI following at its next merge with `dev`)
 
 `ChainProfile` is already the code type (`clients/scaas-sdk/src/config.rs:65`, generated as `ChainProfile` in every binding) and SDK
 rules §10 is already titled "Chain profiles": the type stays. What changes, in one commit across every place below (no on-chain

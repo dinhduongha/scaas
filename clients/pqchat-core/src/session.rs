@@ -799,7 +799,7 @@ impl PqChat {
     }
 
     /// The write `item` with the most of `n` wraps whose quote the SDK accepts, found by bisection: a quote refused as a
-    /// transaction that does not fit (`GasAboveTxCap`: regular gas above the profile's cap or the whole above the block's
+    /// transaction that does not fit (`GasAboveTxCap`: regular gas above the chain profile's cap or the whole above the block's
     /// limit; `Revert`: the simulation out of gas, which the SDK's endpoint layer gives as a revert without data) bounds it from
     /// above, an accepted one from below; when not even one wrap fits, that refusal. No limit of ours assumed (UA-7 P11).
     pub(crate) async fn fit<F: Fn(usize) -> Value>(

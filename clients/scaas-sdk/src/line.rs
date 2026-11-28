@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The registry line (spec 2026-11-19-registry-verify-only-kinds §11.1, §11.2, §12 CTR-UA-65): where a registration, a key
 //! write and a PQZ write go, where a UA's record is read, and the PQZ decoy candidates over the line. The rule for every
-//! off-chain reader: resolve `holderOf(ua)` once on the bound registry (the profile's `registry`), read the record at
+//! off-chain reader: resolve `holderOf(ua)` once on the bound registry (the chain profile's `registry`), read the record at
 //! `holder` and the PQZ attachment at `pqzHome`; never assume the bound registry holds the record. Every read goes through
-//! the chain's pool (the profile's RPC list under its policy, ARCH-POS-15); only the SDK reads the line (owner C6: no RPC in
+//! the chain's pool (the chain profile's RPC list under its policy, ARCH-POS-15); only the SDK reads the line (owner C6: no RPC in
 //! the `ua-*` libraries). UNAUDITED.
 use crate::op::sim;
 use crate::{Sdk, SdkError};
@@ -70,13 +70,13 @@ fn addr(a: Address) -> String {
     format!("{a:#x}")
 }
 
-/// The chain's bound registry (the profile's `registry`) and its pool: `Argument` without one.
+/// The chain's bound registry (the chain profile's `registry`) and its pool: `Argument` without one.
 pub(crate) fn bound(
     sdk: &Sdk,
     chain: &str,
 ) -> Result<(Address, std::sync::Arc<scaas_rpc::evm::EvmPool>), SdkError> {
-    let (profile, _, pool) = sdk.evm(chain)?;
-    let r = profile
+    let (chain_profile, _, pool) = sdk.evm(chain)?;
+    let r = chain_profile
         .registry
         .as_deref()
         .and_then(|r| r.parse().ok())
@@ -253,7 +253,7 @@ impl Line {
         Ok(Line { gens })
     }
 
-    /// The bound registry (the profile's).
+    /// The bound registry (the chain profile's).
     pub(crate) fn bound(&self) -> Address {
         self.gens.last().copied().unwrap_or_default()
     }
@@ -319,10 +319,10 @@ impl Line {
     }
 }
 
-/// F2's reader: `f` over chain `chain`'s line (the profile's registry), every call of it by one endpoint at one block
+/// F2's reader: `f` over chain `chain`'s line (the chain profile's registry), every call of it by one endpoint at one block
 /// (`choice`; ARCH-POS-15: a logical read never mixes nodes or blocks, review A2-2), under `purpose`. `f` gets the pool, the
 /// block and the [`Line`] read at it; the answer is `f`'s with that line. `Argument` without a registry. On a chain whose RPC
-/// is not trusted on a pinned read (the profile's `pinnedReads` false) a read at the latest block is the sticky read
+/// is not trusted on a pinned read (the chain profile's `pinnedReads` false) a read at the latest block is the sticky read
 /// ([`read_one`]); a read feeding a decryption or at another block is `PinnedReadsUntrusted` there.
 pub(crate) async fn read_line<T, F, Fut>(
     sdk: &Sdk,
@@ -454,8 +454,8 @@ pub(crate) async fn decoy_candidates(
 }
 
 /// `ReceiverUnregistered` (spec §7.1, owner 2026-11-19 R3; T26 B2-9): `to` a derived UA (not a native id: its top 12 bytes
-/// not all zero) that no generation of the profile's line holds (one `holderOf(to)` on the bound registry by [`read_line`]:
-/// one endpoint, one block), or a profile naming no registry (fail closed); a native id passes. Every payment prepare calls
+/// not all zero) that no generation of the chain profile's line holds (one `holderOf(to)` on the bound registry by [`read_line`]:
+/// one endpoint, one block), or a chain profile naming no registry (fail closed); a native id passes. Every payment prepare calls
 /// it, in every build with `evm`.
 pub(crate) async fn receiver_registered(
     sdk: &Sdk,
@@ -465,8 +465,8 @@ pub(crate) async fn receiver_registered(
     if to.get(..12).is_some_and(|h| h.iter().all(|b| *b == 0)) {
         return Ok(());
     }
-    let (profile, _, _) = crate::op::evm(sdk, chain)?;
-    if profile.registry.is_none() {
+    let (chain_profile, _, _) = crate::op::evm(sdk, chain)?;
+    if chain_profile.registry.is_none() {
         return Err(SdkError::ReceiverUnregistered);
     }
     let to = *to;

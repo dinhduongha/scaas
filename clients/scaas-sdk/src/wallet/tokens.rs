@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Tokens (spec §8.2): the profile's reviewed list and, on request, the factory's contract index (CTR-TOK-27, class 1 `TOKEN`)
+//! Tokens (spec §8.2): the chain profile's reviewed list and, on request, the factory's contract index (CTR-TOK-27, class 1 `TOKEN`)
 //! read at one block; metadata (`name`, `symbol`, `decimals`, `chainUid()`) read once per session. A token whose `chainUid()`
-//! is not the profile's is `ProfileMismatch`; an unlisted token's `name` and `symbol` are cut to 64 bytes and stripped of
+//! is not the chain profile's is `ChainProfileMismatch`; an unlisted token's `name` and `symbol` are cut to 64 bytes and stripped of
 //! control and format characters (`crate::text::hidden`, owner 2026-11-18 Q2), and its display carries the mark.
 use super::Wallet;
 use crate::op::{addr20, evm, hex};
@@ -22,7 +22,7 @@ pub struct TokenInfo {
     pub name: String,
     pub symbol: String,
     pub decimals: u8,
-    /// on the profile's reviewed list
+    /// on the chain profile's reviewed list
     pub listed: bool,
     /// what a screen shows: the symbol, with `[unlisted]` before an unlisted one's
     pub display: String,
@@ -120,7 +120,7 @@ async fn metadata(
     Ok(a.value)
 }
 
-/// `token` on `chain`, from the session's cache or read once: `ProfileMismatch` when its `chainUid()` is not the profile's.
+/// `token` on `chain`, from the session's cache or read once: `ChainProfileMismatch` when its `chainUid()` is not the chain profile's.
 pub(crate) async fn token(sdk: &Sdk, chain: &str, token: &str) -> Result<TokenInfo, SdkError> {
     let address = hex(&addr20(&token.to_ascii_lowercase())?);
     let key = (chain.to_string(), address.clone());
@@ -132,18 +132,18 @@ pub(crate) async fn token(sdk: &Sdk, chain: &str, token: &str) -> Result<TokenIn
     {
         return Ok(t.clone());
     }
-    let (profile, _, pool) = evm(sdk, chain)?;
+    let (chain_profile, _, pool) = evm(sdk, chain)?;
     let (name, symbol, decimals, uid) =
         metadata(&pool, address.parse().map_err(|_| SdkError::Argument)?).await?;
-    if hex(&uid) != profile.chain_uid.to_ascii_lowercase() {
-        return Err(SdkError::ProfileMismatch);
+    if hex(&uid) != chain_profile.chain_uid.to_ascii_lowercase() {
+        return Err(SdkError::ChainProfileMismatch);
     }
-    let listed = profile
+    let listed = chain_profile
         .tokens
         .iter()
         .find(|l| l.address.eq_ignore_ascii_case(&address));
     let info = match listed {
-        // a listed token shows the profile's reviewed symbol and decimals
+        // a listed token shows the chain profile's reviewed symbol and decimals
         Some(l) => TokenInfo {
             address,
             name: sanitise(&name),
@@ -205,9 +205,9 @@ async fn index(pool: &EvmPool, factory: Address) -> Result<Vec<String>, SdkError
 }
 
 impl Wallet {
-    /// The profile's tokens and, with `with_index`, every token of the factory's index (unlisted unless on the list), each read
-    /// once per session. `ChainUnknown`; `ProfileMismatch`: a token's `chainUid()` is not the profile's; `Argument`: the
-    /// index asked of a profile without a factory.
+    /// The chain profile's tokens and, with `with_index`, every token of the factory's index (unlisted unless on the list), each read
+    /// once per session. `ChainUnknown`; `ChainProfileMismatch`: a token's `chainUid()` is not the chain profile's; `Argument`: the
+    /// index asked of a chain profile without a factory.
     pub async fn tokens(
         &self,
         chain: String,
@@ -216,15 +216,15 @@ impl Wallet {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                let (profile, _, pool) = evm(&sdk, &chain)?;
-                let mut addrs: Vec<String> = profile
+                let (chain_profile, _, pool) = evm(&sdk, &chain)?;
+                let mut addrs: Vec<String> = chain_profile
                     .tokens
                     .iter()
                     .map(|t| t.address.to_ascii_lowercase())
                     .collect();
                 let listed = addrs.len();
                 if with_index {
-                    let f: Address = profile
+                    let f: Address = chain_profile
                         .factory
                         .as_deref()
                         .and_then(|f| f.parse().ok())
@@ -242,15 +242,16 @@ impl Wallet {
                         // an index entry whose metadata does not read (CTR-TOK-27: `createTokenUnregistered` indexes unvetted
                         // code) is shown as unreadable, not cached, never ending the list (T26 B2-14); a listed token's
                         // failure and another chain's token still end it
-                        Err(e) if n >= listed && !matches!(e, SdkError::ProfileMismatch) => out
-                            .push(TokenInfo {
+                        Err(e) if n >= listed && !matches!(e, SdkError::ChainProfileMismatch) => {
+                            out.push(TokenInfo {
                                 address: a.clone(),
                                 name: String::new(),
                                 symbol: String::new(),
                                 decimals: 0,
                                 listed: false,
                                 display: "[unreadable]".into(),
-                            }),
+                            })
+                        }
                         Err(e) => return Err(e),
                     }
                 }

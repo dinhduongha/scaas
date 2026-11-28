@@ -93,7 +93,7 @@ impl Net for Accepting {
 
 async fn vault() -> PqVault {
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![],
+        chain_profiles: vec![],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,

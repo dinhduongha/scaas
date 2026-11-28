@@ -10548,7 +10548,7 @@ func (_ FfiDestroyerPreparedOrder) Destroy(value *PreparedOrder) {
 }
 
 // A registry write as the user reviews it (spec §7, §13.1): opaque, kept in the SDK's table; it holds public data only
-// (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the profile's registry.
+// (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the chain profile's registry.
 type RegistryWriteInterface interface {
 	Calldata() string
 	Chain() string
@@ -10562,7 +10562,7 @@ type RegistryWriteInterface interface {
 }
 
 // A registry write as the user reviews it (spec §7, §13.1): opaque, kept in the SDK's table; it holds public data only
-// (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the profile's registry.
+// (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the chain profile's registry.
 type RegistryWrite struct {
 	ffiObject FfiObject
 }
@@ -13686,23 +13686,23 @@ func (_ FfiDestroyerBalances) Destroy(value Balances) {
 	value.Destroy()
 }
 
-// A binding's configuration (spec §4): the profiles, the passkey RP ID, the limits, the module gas tables; the runtime is the
+// A binding's configuration (spec §4): the chain profiles, the passkey RP ID, the limits, the module gas tables; the runtime is the
 // SDK's own (`RuntimeChoice::Own`) and the clock the device's. `expect_api` and `need_features` are the binding's load check
 // (spec §16.3): the `api_version` it was generated against and the feature bits it needs; the opening refuses another
 // library with `AbiMismatch`.
 type BindingConfig struct {
-	ExpectApi    uint32
-	NeedFeatures uint64
-	Profiles     []ChainProfile
-	RpId         *string
-	Limits       Limits
-	GasTables    []GasTable
+	ExpectApi     uint32
+	NeedFeatures  uint64
+	ChainProfiles []ChainProfile
+	RpId          *string
+	Limits        Limits
+	GasTables     []GasTable
 }
 
 func (r *BindingConfig) Destroy() {
 	FfiDestroyerUint32{}.Destroy(r.ExpectApi)
 	FfiDestroyerUint64{}.Destroy(r.NeedFeatures)
-	FfiDestroyerSequenceChainProfile{}.Destroy(r.Profiles)
+	FfiDestroyerSequenceChainProfile{}.Destroy(r.ChainProfiles)
 	FfiDestroyerOptionalString{}.Destroy(r.RpId)
 	FfiDestroyerLimits{}.Destroy(r.Limits)
 	FfiDestroyerSequenceGasTable{}.Destroy(r.GasTables)
@@ -13738,7 +13738,7 @@ func (c FfiConverterBindingConfig) LowerExternal(value BindingConfig) ExternalCR
 func (c FfiConverterBindingConfig) Write(writer io.Writer, value BindingConfig) {
 	FfiConverterUint32INSTANCE.Write(writer, value.ExpectApi)
 	FfiConverterUint64INSTANCE.Write(writer, value.NeedFeatures)
-	FfiConverterSequenceChainProfileINSTANCE.Write(writer, value.Profiles)
+	FfiConverterSequenceChainProfileINSTANCE.Write(writer, value.ChainProfiles)
 	FfiConverterOptionalStringINSTANCE.Write(writer, value.RpId)
 	FfiConverterLimitsINSTANCE.Write(writer, value.Limits)
 	FfiConverterSequenceGasTableINSTANCE.Write(writer, value.GasTables)
@@ -13863,7 +13863,7 @@ type CancelAll struct {
 	Signer    KeyRef
 	Chain     string
 	SellToken string
-	// the DEX whose factory names the sell token's form; on the profile's list
+	// the DEX whose factory names the sell token's form; on the chain profile's list
 	Dex   string
 	Batch string
 	// `None`: the lane's floor read now plus one (every order signed at the floor)
@@ -14139,7 +14139,7 @@ type ChainProfile struct {
 	FamilyParams *FamilyParams
 	// the chain's L1 data fee model of a self-relay quote (plan T38, spec §27.3; T26 B2-1): `OpStack` on Base, Celo and OP
 	// (the node's `params.l1_fee = "op-stack"`), added to `max_cost`; `InEstimate` on Arbitrum, in the gas limit; `Linea` on
-	// Linea, in the fees; `None`: no L1 fee and no L1 read. EVM profiles only (`Argument` at
+	// Linea, in the fees; `None`: no L1 fee and no L1 read. EVM chain profiles only (`Argument` at
 	// `Sdk::open` on another family)
 	L1Fee *L1Fee
 	// the kinds this chain cannot carry, disabled by the owner (2026-11-22, ARCH-POS-18 confirmed: OP, Arbitrum, Base mainnet
@@ -14148,9 +14148,9 @@ type ChainProfile struct {
 	// `KindDisabled` before anything is signed. A name the SDK does not know is `Argument` at `Sdk::open`
 	DisabledKinds []string
 	// Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-20 (2); the
-	// profile's `pinnedReads`, default true): false on Moonbeam and Moonbase, whose RPC answers a read pinned by a made-up
+	// chain profile's `pinnedReads`, default true): false on Moonbeam and Moonbase, whose RPC answers a read pinned by a made-up
 	// hash. With false, every pinned read (CLI-RPC-05: a decisive read, a read feeding a decryption) is refused by name,
-	// `PinnedReadsUntrusted`; plain reads work. EVM profiles only (`Argument` at `Sdk::open` on another family)
+	// `PinnedReadsUntrusted`; plain reads work. EVM chain profiles only (`Argument` at `Sdk::open` on another family)
 	PinnedReads bool
 }
 
@@ -14765,7 +14765,7 @@ func (_ FfiDestroyerDeriveFromSignature) Destroy(value DeriveFromSignature) {
 	value.Destroy()
 }
 
-// One endpoint of a profile's RPC or gateway list (CLI-RPC-02): `{url, class, label, auth}`; `auth` belongs to this endpoint
+// One endpoint of a chain profile's RPC or gateway list (CLI-RPC-02): `{url, class, label, auth}`; `auth` belongs to this endpoint
 // only and is built by the app from its own secret source.
 type EndpointConfig struct {
 	Url   string
@@ -15930,7 +15930,7 @@ type Limits struct {
 	// scrypt, Argon2id, proofs, slow key generation at once
 	MaxConcurrentHeavy uint32
 	// the longest an operation's `validUntil` may lie ahead of the SDK's clock, in seconds (the signing check's window), where
-	// a profile names none
+	// a chain profile names none
 	MaxValidSecs uint64
 	EventQueue   uint32
 	// how long a terminal operation row stays in `sdk.state` after it ended, in seconds (default 90 days); a non-terminal row
@@ -16009,7 +16009,7 @@ func (_ FfiDestroyerLimits) Destroy(value Limits) {
 type LiquidityOrder struct {
 	Signer KeyRef
 	Chain  string
-	// a DEX of the profile's list with its liquidity mark
+	// a DEX of the chain profile's list with its liquidity mark
 	Dex             string
 	Inputs          []LiquidityToken
 	Outputs         []LiquidityToken
@@ -16228,7 +16228,7 @@ func (_ FfiDestroyerListedDex) Destroy(value ListedDex) {
 	value.Destroy()
 }
 
-// A token of a profile's reviewed list (spec §8.2).
+// A token of a chain profile's reviewed list (spec §8.2).
 type ListedToken struct {
 	// EVM: `0x` + 40 hex; another family: its token id as text, checked by the family's form (spec §8.7; a NEAR account)
 	Address  string
@@ -16541,7 +16541,7 @@ func (_ FfiDestroyerMsigSlotState) Destroy(value MsigSlotState) {
 	value.Destroy()
 }
 
-// An `msig` on the profile's registry (`msig_state`).
+// An `msig` on the chain profile's registry (`msig_state`).
 type MsigState struct {
 	Ua string
 	// the structure the id derives from (`registrationOf`)
@@ -16769,7 +16769,7 @@ func (_ FfiDestroyerNativeAddress) Destroy(value NativeAddress) {
 
 // One chain's native cost cap (`Limits::max_native_cost`).
 type NativeCap struct {
-	// the profile's key
+	// the chain profile's key
 	Chain string
 	// decimal, the chain's smallest unit (stroops on Soroban)
 	Max string
@@ -19080,7 +19080,7 @@ func (_ FfiDestroyerRescueVault) Destroy(value RescueVault) {
 	value.Destroy()
 }
 
-// `restore`: seed `seed` on chain `chain` (a profile key): the UA keys `kinds` of wallet `account`, `gap` (at most 1024, the
+// `restore`: seed `seed` on chain `chain` (a chain profile key): the UA keys `kinds` of wallet `account`, `gap` (at most 1024, the
 // usual 20) past the last registered index.
 type Restore struct {
 	Seed    string
@@ -19570,7 +19570,7 @@ func (_ FfiDestroyerSetPayee) Destroy(value SetPayee) {
 type SignedOpBlob struct {
 	// 1
 	V uint32
-	// the profile's `chain_uid` (`0x` + 64 hex)
+	// the chain profile's `chain_uid` (`0x` + 64 hex)
 	ChainUid string
 	// `evm`, `soroban`
 	Family string
@@ -20040,7 +20040,7 @@ type SubmitQuote struct {
 	// the self-relay transaction's gas limit (`gas`); 0 on the gateway path, where the holder sends no transaction
 	GasLimit uint64
 	// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; controller call, owner auto-run 2026-11-19): the part
-	// held to the profile's `tx_gas_cap` (EIP-7825 caps the regular gas only), the whole `gas_limit` where the split is not
+	// held to the chain profile's `tx_gas_cap` (EIP-7825 caps the regular gas only), the whole `gas_limit` where the split is not
 	// known (a native send's estimate, an app's figure); 0 on the gateway path
 	RegularGas uint64
 	// what the operation costs in gas, with the margin, on every path (owner 2026-11-19): on a relayed path for the user and
@@ -20054,7 +20054,7 @@ type SubmitQuote struct {
 	MaxCost              string
 	// the operation's own fee to its relayer, as signed
 	FeeToRelayer string
-	// the gateways the body goes to, by index in the profile's list
+	// the gateways the body goes to, by index in the chain profile's list
 	Gateways []uint32
 	// the payer's transaction nonce
 	TxNonce uint64
@@ -20201,7 +20201,7 @@ type TokenInfo struct {
 	Name     string
 	Symbol   string
 	Decimals uint8
-	// on the profile's reviewed list
+	// on the chain profile's reviewed list
 	Listed bool
 	// what a screen shows: the symbol, with `[unlisted]` before an unlisted one's
 	Display string
@@ -20264,7 +20264,7 @@ type TradeOrder struct {
 	Signer    KeyRef
 	Chain     string
 	SellToken string
-	// a DEX of the profile's list (CLI-SGN-35)
+	// a DEX of the chain profile's list (CLI-SGN-35)
 	Dex           string
 	ReceiveToken  string
 	Amount        string
@@ -20432,7 +20432,7 @@ func (_ FfiDestroyerTransfer) Destroy(value Transfer) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UAAcceptAdmin
 type UaAcceptAdmin struct {
 	Signer KeyRef
@@ -20440,7 +20440,7 @@ type UaAcceptAdmin struct {
 	// the lane, decimal
 	Batch  string
 	Target string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -20496,7 +20496,7 @@ func (_ FfiDestroyerUaAcceptAdmin) Destroy(value UaAcceptAdmin) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UAApproveDexRelease
 type UaApproveDexRelease struct {
 	Signer KeyRef
@@ -20511,7 +20511,7 @@ type UaApproveDexRelease struct {
 	Factory         string
 	AdminGeneration string
 	Until           string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -20588,7 +20588,7 @@ func (_ FfiDestroyerUaApproveDexRelease) Destroy(value UaApproveDexRelease) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UAApproveRelease
 type UaApproveRelease struct {
 	Signer KeyRef
@@ -20607,7 +20607,7 @@ type UaApproveRelease struct {
 	Factory         string
 	AdminGeneration string
 	Until           string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -20696,7 +20696,7 @@ func (_ FfiDestroyerUaApproveRelease) Destroy(value UaApproveRelease) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UAApproveTokenRelease
 type UaApproveTokenRelease struct {
 	Signer KeyRef
@@ -20712,7 +20712,7 @@ type UaApproveTokenRelease struct {
 	Factory         string
 	AdminGeneration string
 	Until           string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -20792,7 +20792,7 @@ func (_ FfiDestroyerUaApproveTokenRelease) Destroy(value UaApproveTokenRelease) 
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UACancelGrant
 type UaCancelGrant struct {
 	Signer KeyRef
@@ -20802,7 +20802,7 @@ type UaCancelGrant struct {
 	Target  string
 	Bit     string
 	Account string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -20864,7 +20864,7 @@ func (_ FfiDestroyerUaCancelGrant) Destroy(value UaCancelGrant) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UACancelNonce
 type UaCancelNonce struct {
 	Signer KeyRef
@@ -20872,7 +20872,7 @@ type UaCancelNonce struct {
 	// the lane, decimal
 	Batch string
 	Lane  string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -20928,7 +20928,7 @@ func (_ FfiDestroyerUaCancelNonce) Destroy(value UaCancelNonce) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UACancelNonceFor
 type UaCancelNonceFor struct {
 	Signer KeyRef
@@ -20937,7 +20937,7 @@ type UaCancelNonceFor struct {
 	Batch  string
 	Target string
 	Lane   string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -20996,7 +20996,7 @@ func (_ FfiDestroyerUaCancelNonceFor) Destroy(value UaCancelNonceFor) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UACancelRate
 type UaCancelRate struct {
 	Signer KeyRef
@@ -21004,7 +21004,7 @@ type UaCancelRate struct {
 	// the lane, decimal
 	Batch  string
 	Target string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -21060,7 +21060,7 @@ func (_ FfiDestroyerUaCancelRate) Destroy(value UaCancelRate) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UACreateDex
 type UaCreateDex struct {
 	Signer KeyRef
@@ -21071,7 +21071,7 @@ type UaCreateDex struct {
 	Version string
 	Salt    string
 	Config  string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -21136,7 +21136,7 @@ func (_ FfiDestroyerUaCreateDex) Destroy(value UaCreateDex) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UACreateInstance
 type UaCreateInstance struct {
 	Signer KeyRef
@@ -21149,7 +21149,7 @@ type UaCreateInstance struct {
 	Version       string
 	Salt          string
 	InitCall      string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -21220,7 +21220,7 @@ func (_ FfiDestroyerUaCreateInstance) Destroy(value UaCreateInstance) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UACreateToken
 type UaCreateToken struct {
 	Signer KeyRef
@@ -21232,7 +21232,7 @@ type UaCreateToken struct {
 	Version string
 	Salt    string
 	Config  string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -21300,7 +21300,7 @@ func (_ FfiDestroyerUaCreateToken) Destroy(value UaCreateToken) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UADeprecateDex
 type UaDeprecateDex struct {
 	Signer KeyRef
@@ -21310,7 +21310,7 @@ type UaDeprecateDex struct {
 	Target  string
 	Version string
 	Reason  string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -21372,7 +21372,7 @@ func (_ FfiDestroyerUaDeprecateDex) Destroy(value UaDeprecateDex) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UADeprecateRelease
 type UaDeprecateRelease struct {
 	Signer KeyRef
@@ -21384,7 +21384,7 @@ type UaDeprecateRelease struct {
 	Kind          string
 	Version       string
 	Reason        string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -21452,7 +21452,7 @@ func (_ FfiDestroyerUaDeprecateRelease) Destroy(value UaDeprecateRelease) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UADeprecateToken
 type UaDeprecateToken struct {
 	Signer KeyRef
@@ -21463,7 +21463,7 @@ type UaDeprecateToken struct {
 	Kind    string
 	Version string
 	Reason  string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -21528,7 +21528,7 @@ func (_ FfiDestroyerUaDeprecateToken) Destroy(value UaDeprecateToken) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UADisableFeature
 type UaDisableFeature struct {
 	Signer KeyRef
@@ -21537,7 +21537,7 @@ type UaDisableFeature struct {
 	Batch  string
 	Target string
 	Bit    string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -21596,7 +21596,7 @@ func (_ FfiDestroyerUaDisableFeature) Destroy(value UaDisableFeature) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UADisableWrap
 type UaDisableWrap struct {
 	Signer KeyRef
@@ -21606,7 +21606,7 @@ type UaDisableWrap struct {
 	Target string
 	Leg    string
 	Reason string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -21668,7 +21668,7 @@ func (_ FfiDestroyerUaDisableWrap) Destroy(value UaDisableWrap) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UAEnableFeature
 type UaEnableFeature struct {
 	Signer KeyRef
@@ -21677,7 +21677,7 @@ type UaEnableFeature struct {
 	Batch  string
 	Target string
 	Bit    string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -21736,7 +21736,7 @@ func (_ FfiDestroyerUaEnableFeature) Destroy(value UaEnableFeature) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UAExecuteRate
 type UaExecuteRate struct {
 	Signer KeyRef
@@ -21744,7 +21744,7 @@ type UaExecuteRate struct {
 	// the lane, decimal
 	Batch  string
 	Target string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -21800,7 +21800,7 @@ func (_ FfiDestroyerUaExecuteRate) Destroy(value UaExecuteRate) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UAForceTransfer
 type UaForceTransfer struct {
 	Signer KeyRef
@@ -21810,7 +21810,7 @@ type UaForceTransfer struct {
 	Target   string
 	RecordId string
 	Amount   string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -21872,7 +21872,7 @@ func (_ FfiDestroyerUaForceTransfer) Destroy(value UaForceTransfer) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UAFreeze
 type UaFreeze struct {
 	Signer KeyRef
@@ -21883,7 +21883,7 @@ type UaFreeze struct {
 	Account  string
 	RefId    string
 	RecordId string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -21948,7 +21948,7 @@ func (_ FfiDestroyerUaFreeze) Destroy(value UaFreeze) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UAGrantRole
 type UaGrantRole struct {
 	Signer KeyRef
@@ -21958,7 +21958,7 @@ type UaGrantRole struct {
 	Target  string
 	Bit     string
 	Account string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -22071,7 +22071,7 @@ func (_ FfiDestroyerUaLine) Destroy(value UaLine) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UAMint
 type UaMint struct {
 	Signer KeyRef
@@ -22081,7 +22081,7 @@ type UaMint struct {
 	Target string
 	To     string
 	Amount string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -22143,7 +22143,7 @@ func (_ FfiDestroyerUaMint) Destroy(value UaMint) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UAMintToUA
 type UaMintToUa struct {
 	Signer KeyRef
@@ -22153,7 +22153,7 @@ type UaMintToUa struct {
 	Target string
 	To     string
 	Amount string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -22215,7 +22215,7 @@ func (_ FfiDestroyerUaMintToUa) Destroy(value UaMintToUa) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UAOperatorTransfer
 type UaOperatorTransfer struct {
 	Signer KeyRef
@@ -22227,7 +22227,7 @@ type UaOperatorTransfer struct {
 	To      string
 	Amount  string
 	RefId   string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -22295,7 +22295,7 @@ func (_ FfiDestroyerUaOperatorTransfer) Destroy(value UaOperatorTransfer) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UAPause
 type UaPause struct {
 	Signer KeyRef
@@ -22305,7 +22305,7 @@ type UaPause struct {
 	Target string
 	RefId  string
 	Until  string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -22367,7 +22367,7 @@ func (_ FfiDestroyerUaPause) Destroy(value UaPause) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UAPqzCancelVerifier
 type UaPqzCancelVerifier struct {
 	Signer KeyRef
@@ -22375,7 +22375,7 @@ type UaPqzCancelVerifier struct {
 	// the lane, decimal
 	Batch  string
 	Target string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -22431,7 +22431,7 @@ func (_ FfiDestroyerUaPqzCancelVerifier) Destroy(value UaPqzCancelVerifier) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UAPqzRevokeVerifier
 type UaPqzRevokeVerifier struct {
 	Signer KeyRef
@@ -22439,7 +22439,7 @@ type UaPqzRevokeVerifier struct {
 	// the lane, decimal
 	Batch  string
 	Target string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -22495,7 +22495,7 @@ func (_ FfiDestroyerUaPqzRevokeVerifier) Destroy(value UaPqzRevokeVerifier) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UAPqzSetVerifier
 type UaPqzSetVerifier struct {
 	Signer KeyRef
@@ -22504,7 +22504,7 @@ type UaPqzSetVerifier struct {
 	Batch  string
 	Target string
 	Next   string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -22563,7 +22563,7 @@ func (_ FfiDestroyerUaPqzSetVerifier) Destroy(value UaPqzSetVerifier) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UAProposeRate
 type UaProposeRate struct {
 	Signer KeyRef
@@ -22574,7 +22574,7 @@ type UaProposeRate struct {
 	Leg    string
 	Num    string
 	Den    string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -22639,7 +22639,7 @@ func (_ FfiDestroyerUaProposeRate) Destroy(value UaProposeRate) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UAPublishClassEnv
 type UaPublishClassEnv struct {
 	Signer KeyRef
@@ -22651,7 +22651,7 @@ type UaPublishClassEnv struct {
 	Kind          string
 	EnvVersion    string
 	Env           string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -22719,7 +22719,7 @@ func (_ FfiDestroyerUaPublishClassEnv) Destroy(value UaPublishClassEnv) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UAPublishDexEnv
 type UaPublishDexEnv struct {
 	Signer KeyRef
@@ -22729,7 +22729,7 @@ type UaPublishDexEnv struct {
 	Target     string
 	EnvVersion string
 	Env        string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -22791,7 +22791,7 @@ func (_ FfiDestroyerUaPublishDexEnv) Destroy(value UaPublishDexEnv) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UAPublishTokenEnv
 type UaPublishTokenEnv struct {
 	Signer KeyRef
@@ -22802,7 +22802,7 @@ type UaPublishTokenEnv struct {
 	Kind       string
 	EnvVersion string
 	Env        string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -22867,7 +22867,7 @@ func (_ FfiDestroyerUaPublishTokenEnv) Destroy(value UaPublishTokenEnv) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UARecordOrder
 type UaRecordOrder struct {
 	Signer KeyRef
@@ -22881,7 +22881,7 @@ type UaRecordOrder struct {
 	Beneficiary  string
 	MaxAmount    string
 	FreezeUntil  string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -22955,7 +22955,7 @@ func (_ FfiDestroyerUaRecordOrder) Destroy(value UaRecordOrder) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UARenounceAdmin
 type UaRenounceAdmin struct {
 	Signer KeyRef
@@ -22963,7 +22963,7 @@ type UaRenounceAdmin struct {
 	// the lane, decimal
 	Batch  string
 	Target string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -23019,7 +23019,7 @@ func (_ FfiDestroyerUaRenounceAdmin) Destroy(value UaRenounceAdmin) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UARenounceRole
 type UaRenounceRole struct {
 	Signer KeyRef
@@ -23028,7 +23028,7 @@ type UaRenounceRole struct {
 	Batch  string
 	Target string
 	Bit    string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -23087,7 +23087,7 @@ func (_ FfiDestroyerUaRenounceRole) Destroy(value UaRenounceRole) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UARevokeApproval
 type UaRevokeApproval struct {
 	Signer KeyRef
@@ -23096,7 +23096,7 @@ type UaRevokeApproval struct {
 	Batch  string
 	Target string
 	Key    string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -23155,7 +23155,7 @@ func (_ FfiDestroyerUaRevokeApproval) Destroy(value UaRevokeApproval) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UARevokeOrder
 type UaRevokeOrder struct {
 	Signer KeyRef
@@ -23165,7 +23165,7 @@ type UaRevokeOrder struct {
 	Target    string
 	RecordId  string
 	ReasonRef string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -23227,7 +23227,7 @@ func (_ FfiDestroyerUaRevokeOrder) Destroy(value UaRevokeOrder) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UARevokeRole
 type UaRevokeRole struct {
 	Signer KeyRef
@@ -23237,7 +23237,7 @@ type UaRevokeRole struct {
 	Target  string
 	Bit     string
 	Account string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -23299,7 +23299,7 @@ func (_ FfiDestroyerUaRevokeRole) Destroy(value UaRevokeRole) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UASetAllowed
 type UaSetAllowed struct {
 	Signer KeyRef
@@ -23309,7 +23309,7 @@ type UaSetAllowed struct {
 	Target   string
 	Accounts []string
 	On       bool
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -23371,7 +23371,7 @@ func (_ FfiDestroyerUaSetAllowed) Destroy(value UaSetAllowed) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UASetAuditorKey
 type UaSetAuditorKey struct {
 	Signer KeyRef
@@ -23382,7 +23382,7 @@ type UaSetAuditorKey struct {
 	NewKey string
 	Epoch  string
 	Pop    string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -23447,7 +23447,7 @@ func (_ FfiDestroyerUaSetAuditorKey) Destroy(value UaSetAuditorKey) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UASetAuditorUA
 type UaSetAuditorUa struct {
 	Signer KeyRef
@@ -23458,7 +23458,7 @@ type UaSetAuditorUa struct {
 	NewAuditor string
 	Epoch      string
 	Consent    string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -23523,7 +23523,7 @@ func (_ FfiDestroyerUaSetAuditorUa) Destroy(value UaSetAuditorUa) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UASetChainEntries
 type UaSetChainEntries struct {
 	Signer KeyRef
@@ -23532,7 +23532,7 @@ type UaSetChainEntries struct {
 	Batch   string
 	Target  string
 	Entries string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -23591,7 +23591,7 @@ func (_ FfiDestroyerUaSetChainEntries) Destroy(value UaSetChainEntries) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UASetClassKindEnabled
 type UaSetClassKindEnabled struct {
 	Signer KeyRef
@@ -23602,7 +23602,7 @@ type UaSetClassKindEnabled struct {
 	ContractClass string
 	Kind          string
 	On            bool
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -23667,7 +23667,7 @@ func (_ FfiDestroyerUaSetClassKindEnabled) Destroy(value UaSetClassKindEnabled) 
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UASetCompliance
 type UaSetCompliance struct {
 	Signer KeyRef
@@ -23678,7 +23678,7 @@ type UaSetCompliance struct {
 	Accounts []string
 	Flags    []string
 	Until    []string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -23743,7 +23743,7 @@ func (_ FfiDestroyerUaSetCompliance) Destroy(value UaSetCompliance) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UASetDenied
 type UaSetDenied struct {
 	Signer KeyRef
@@ -23753,7 +23753,7 @@ type UaSetDenied struct {
 	Target   string
 	Accounts []string
 	On       bool
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -23815,7 +23815,7 @@ func (_ FfiDestroyerUaSetDenied) Destroy(value UaSetDenied) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UASetExchangeTarget
 type UaSetExchangeTarget struct {
 	Signer KeyRef
@@ -23825,7 +23825,7 @@ type UaSetExchangeTarget struct {
 	Target         string
 	ExchangeTarget string
 	Listed         bool
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -23887,7 +23887,7 @@ func (_ FfiDestroyerUaSetExchangeTarget) Destroy(value UaSetExchangeTarget) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UASetFeeSplit
 type UaSetFeeSplit struct {
 	Signer KeyRef
@@ -23897,7 +23897,7 @@ type UaSetFeeSplit struct {
 	Target          string
 	RelayerSharePpm string
 	Treasury        string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -23959,7 +23959,7 @@ func (_ FfiDestroyerUaSetFeeSplit) Destroy(value UaSetFeeSplit) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UASetGrant
 type UaSetGrant struct {
 	Signer KeyRef
@@ -23970,7 +23970,7 @@ type UaSetGrant struct {
 	Bit    string
 	Holder string
 	Terms  string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -24035,7 +24035,7 @@ func (_ FfiDestroyerUaSetGrant) Destroy(value UaSetGrant) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UASetKycProvider
 type UaSetKycProvider struct {
 	Signer KeyRef
@@ -24045,7 +24045,7 @@ type UaSetKycProvider struct {
 	Target   string
 	Provider string
 	Enabled  bool
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -24107,7 +24107,7 @@ func (_ FfiDestroyerUaSetKycProvider) Destroy(value UaSetKycProvider) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UASetListedOnly
 type UaSetListedOnly struct {
 	Signer KeyRef
@@ -24116,7 +24116,7 @@ type UaSetListedOnly struct {
 	Batch  string
 	Target string
 	On     bool
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -24175,7 +24175,7 @@ func (_ FfiDestroyerUaSetListedOnly) Destroy(value UaSetListedOnly) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UASetMarket
 type UaSetMarket struct {
 	Signer KeyRef
@@ -24186,7 +24186,7 @@ type UaSetMarket struct {
 	Base   string
 	Quote  string
 	Listed bool
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -24251,7 +24251,7 @@ func (_ FfiDestroyerUaSetMarket) Destroy(value UaSetMarket) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UASetMaxSupply
 type UaSetMaxSupply struct {
 	Signer KeyRef
@@ -24260,7 +24260,7 @@ type UaSetMaxSupply struct {
 	Batch     string
 	Target    string
 	MaxSupply string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -24319,7 +24319,7 @@ func (_ FfiDestroyerUaSetMaxSupply) Destroy(value UaSetMaxSupply) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UASetMaxWrapSupply
 type UaSetMaxWrapSupply struct {
 	Signer KeyRef
@@ -24328,7 +24328,7 @@ type UaSetMaxWrapSupply struct {
 	Batch         string
 	Target        string
 	MaxWrapSupply string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -24387,7 +24387,7 @@ func (_ FfiDestroyerUaSetMaxWrapSupply) Destroy(value UaSetMaxWrapSupply) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UASetProofStore
 type UaSetProofStore struct {
 	Signer KeyRef
@@ -24396,7 +24396,7 @@ type UaSetProofStore struct {
 	Batch  string
 	Target string
 	Next   string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -24455,7 +24455,7 @@ func (_ FfiDestroyerUaSetProofStore) Destroy(value UaSetProofStore) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UASetTaxRate
 type UaSetTaxRate struct {
 	Signer KeyRef
@@ -24464,7 +24464,7 @@ type UaSetTaxRate struct {
 	Batch   string
 	Target  string
 	RatePpm string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -24523,7 +24523,7 @@ func (_ FfiDestroyerUaSetTaxRate) Destroy(value UaSetTaxRate) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UASetTaxRecipient
 type UaSetTaxRecipient struct {
 	Signer KeyRef
@@ -24532,7 +24532,7 @@ type UaSetTaxRecipient struct {
 	Batch        string
 	Target       string
 	TaxRecipient string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -24591,7 +24591,7 @@ func (_ FfiDestroyerUaSetTaxRecipient) Destroy(value UaSetTaxRecipient) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UASetTokenKindEnabled
 type UaSetTokenKindEnabled struct {
 	Signer KeyRef
@@ -24601,7 +24601,7 @@ type UaSetTokenKindEnabled struct {
 	Target string
 	Kind   string
 	On     bool
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -24663,7 +24663,7 @@ func (_ FfiDestroyerUaSetTokenKindEnabled) Destroy(value UaSetTokenKindEnabled) 
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UASetVerifierFee
 type UaSetVerifierFee struct {
 	Signer KeyRef
@@ -24672,7 +24672,7 @@ type UaSetVerifierFee struct {
 	Batch  string
 	Target string
 	Next   string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -24731,7 +24731,7 @@ func (_ FfiDestroyerUaSetVerifierFee) Destroy(value UaSetVerifierFee) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UASetWrapLimits
 type UaSetWrapLimits struct {
 	Signer KeyRef
@@ -24743,7 +24743,7 @@ type UaSetWrapLimits struct {
 	NetUnwrap  bool
 	WrapList   bool
 	UnwrapList bool
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -24811,7 +24811,7 @@ func (_ FfiDestroyerUaSetWrapLimits) Destroy(value UaSetWrapLimits) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UASetWrapMember
 type UaSetWrapMember struct {
 	Signer KeyRef
@@ -24822,7 +24822,7 @@ type UaSetWrapMember struct {
 	Account   string
 	CanWrap   bool
 	CanUnwrap bool
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -24887,7 +24887,7 @@ func (_ FfiDestroyerUaSetWrapMember) Destroy(value UaSetWrapMember) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UATransferAdmin
 type UaTransferAdmin struct {
 	Signer KeyRef
@@ -24896,7 +24896,7 @@ type UaTransferAdmin struct {
 	Batch    string
 	Target   string
 	NewAdmin string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -24955,7 +24955,7 @@ func (_ FfiDestroyerUaTransferAdmin) Destroy(value UaTransferAdmin) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UAUnfreeze
 type UaUnfreeze struct {
 	Signer KeyRef
@@ -24965,7 +24965,7 @@ type UaUnfreeze struct {
 	Target  string
 	Account string
 	RefId   string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -25027,7 +25027,7 @@ func (_ FfiDestroyerUaUnfreeze) Destroy(value UaUnfreeze) {
 	value.Destroy()
 }
 
-// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
 // UAUnpause
 type UaUnpause struct {
 	Signer KeyRef
@@ -25036,7 +25036,7 @@ type UaUnpause struct {
 	Batch  string
 	Target string
 	RefId  string
-	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+	// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
 	ChainUid *string
 	Envelope Envelope
 }
@@ -25574,7 +25574,7 @@ type WrapOrder struct {
 	Chain  string
 	// the underlying: the order's domain
 	Token string
-	// a wrapper of the profile's list
+	// a wrapper of the chain profile's list
 	WrappedToken string
 	Amount       string
 	MinMinted    string
@@ -27461,7 +27461,7 @@ func (e EventOpState) Destroy() {
 	FfiDestroyerOpState{}.Destroy(e.State)
 }
 
-// A watched token's balance moved at the profile's final block (spec §14).
+// A watched token's balance moved at the chain profile's final block (spec §14).
 type EventBalanceChanged struct {
 	Account string
 	Chain   string
@@ -27788,13 +27788,13 @@ type FfiDestroyerFamily struct{}
 func (_ FfiDestroyerFamily) Destroy(value Family) {
 }
 
-// A family's own profile data (spec §8.7 rule 2; decisions CLI-SDK-15's Changes of 2026-11-21).
+// A family's own chain profile data (spec §8.7 rule 2; decisions CLI-SDK-15's Changes of 2026-11-21).
 type FamilyParams interface {
 	Destroy()
 }
 
 // Cosmos: the chain id the gateways' `node_info` must name (the identity a Cosmos node answers; `chain_uid` stays the
-// profile's 32-byte network id), the REST gateways with their policy (the profile's `rpc` are the CometBFT endpoints),
+// chain profile's 32-byte network id), the REST gateways with their policy (the chain profile's `rpc` are the CometBFT endpoints),
 // the native denom and the bech32 prefix of the chain's addresses
 type FamilyParamsCosmos struct {
 	ChainId    string
@@ -27848,7 +27848,7 @@ func (e FamilyParamsSoroban) Destroy() {
 }
 
 // Sui: the GraphQL endpoints the reads go to, with their policy (public fullnodes refuse JSON-RPC, docs/networks/sui.md
-// §14; the profile's `rpc` are the JSON-RPC endpoints), each named by `chain_uid`, the genesis checkpoint's digest, whose
+// §14; the chain profile's `rpc` are the JSON-RPC endpoints), each named by `chain_uid`, the genesis checkpoint's digest, whose
 // 32 bytes in base58 `chainIdentifier` must answer
 type FamilyParamsSui struct {
 	Graphql       []EndpointConfig
@@ -27860,7 +27860,7 @@ func (e FamilyParamsSui) Destroy() {
 	FfiDestroyerPolicy{}.Destroy(e.GraphqlPolicy)
 }
 
-// Polkadot Hub's Substrate side on its EVM profile (decisions CLI-SDK-32's Change of 2026-11-22, plan T32's read part): the
+// Polkadot Hub's Substrate side on its EVM chain profile (decisions CLI-SDK-32's Change of 2026-11-22, plan T32's read part): the
 // Substrate JSON-RPC endpoints with their policy, each named by `genesis` (`0x` + 64 hex, `chain_getBlockHash(0)`), and the
 // SS58 prefix of the chain's addresses (0 to 16,383, not 46 or 47); `balances` of an SS58 id reads its `System.Account`
 // there. The same params serve the relay chain's Substrate side
@@ -28056,7 +28056,7 @@ type GasFromChain struct {
 func (e GasFromChain) Destroy() {
 }
 
-// a row of the named module table, the profile having opted in
+// a row of the named module table, the chain profile having opted in
 type GasFromModule struct {
 	Field0 string
 }
@@ -28065,7 +28065,7 @@ func (e GasFromModule) Destroy() {
 	FfiDestroyerString{}.Destroy(e.Field0)
 }
 
-// a row of the SCaaS reference table, the profile having opted in; not measured on this chain
+// a row of the SCaaS reference table, the chain profile having opted in; not measured on this chain
 type GasFromReference struct {
 }
 
@@ -28211,6 +28211,9 @@ const (
 	// by this SDK (owner 2026-11-19, ruling A). It is signed and may still land by another relayer until its nonce is spent or
 	// `validUntil` passes; `resend` tries again, a cancel of the lane's nonce ends it.
 	InFlightSimRefused InFlight = 9
+	// imported with a profile (user-profiles spec §10.1, CLI-UPR-18): its stored state only, never read on the chain or sent
+	// until the user's word, `Op::follow_imported`
+	InFlightImported InFlight = 10
 )
 
 type FfiConverterInFlight struct{}
@@ -28298,7 +28301,7 @@ func (e KeyRefKey) Destroy() {
 	FfiDestroyerString{}.Destroy(e.Id)
 }
 
-// the `msig` UA `ua` (`0x` + 64 hex) of the profile's registry, signing by the member slots named (CTR-UA-09, CTR-UA-38),
+// the `msig` UA `ua` (`0x` + 64 hex) of the chain profile's registry, signing by the member slots named (CTR-UA-09, CTR-UA-38),
 // each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-07,
 // CTR-UA-37, CTR-UA-44). A slot's key is never an `Msig` itself (`Argument`).
 type KeyRefMsig struct {
@@ -28454,10 +28457,10 @@ type L1Fee uint
 const (
 	// OP Stack: `GasPriceOracle.getL1Fee(bytes)` (`0x4200…000F`) over the unsigned transaction, read at the quote's block
 	L1FeeOpStack L1Fee = 1
-	// the L1 cost charged as gas (Arbitrum, the profile's `in-estimate`): a table-quoted transaction's gas limit adds
+	// the L1 cost charged as gas (Arbitrum, the chain profile's `in-estimate`): a table-quoted transaction's gas limit adds
 	// `NodeInterface.gasEstimateL1Component` (`0x…C8`) over its calldata, with the margin; an estimate holds it already
 	L1FeeInEstimate L1Fee = 2
-	// the L1 cost carried by the priority fee (Linea, the profile's `linea`): the fees are `linea_estimateGas`'s over the
+	// the L1 cost carried by the priority fee (Linea, the chain profile's `linea`): the fees are `linea_estimateGas`'s over the
 	// transaction, never below the chain's own
 	L1FeeLinea L1Fee = 3
 )
@@ -28593,7 +28596,7 @@ func (_ FfiDestroyerMsigSlotValue) Destroy(value MsigSlotValue) {
 	value.Destroy()
 }
 
-// An operation's state (spec §13.5, CLI-SDK-18): terminal only on a chain fact from a decisive read at the profile's final
+// An operation's state (spec §13.5, CLI-SDK-18): terminal only on a chain fact from a decisive read at the chain profile's final
 // block.
 type OpState interface {
 	Destroy()
@@ -29044,7 +29047,7 @@ var ErrSdkErrorDerivationPassphraseShort = fmt.Errorf("SdkErrorDerivationPassphr
 var ErrSdkErrorOriginSignature = fmt.Errorf("SdkErrorOriginSignature")
 var ErrSdkErrorAuthenticatorRefused = fmt.Errorf("SdkErrorAuthenticatorRefused")
 var ErrSdkErrorChainUnknown = fmt.Errorf("SdkErrorChainUnknown")
-var ErrSdkErrorProfileMismatch = fmt.Errorf("SdkErrorProfileMismatch")
+var ErrSdkErrorChainProfileMismatch = fmt.Errorf("SdkErrorChainProfileMismatch")
 var ErrSdkErrorFeatureMissing = fmt.Errorf("SdkErrorFeatureMissing")
 var ErrSdkErrorPreparedStale = fmt.Errorf("SdkErrorPreparedStale")
 var ErrSdkErrorPreparedUnknown = fmt.Errorf("SdkErrorPreparedUnknown")
@@ -29482,23 +29485,23 @@ func (self SdkErrorChainUnknown) Is(target error) bool {
 	return target == ErrSdkErrorChainUnknown
 }
 
-type SdkErrorProfileMismatch struct {
+type SdkErrorChainProfileMismatch struct {
 	message string
 }
 
-func NewSdkErrorProfileMismatch() *SdkError {
-	return &SdkError{err: &SdkErrorProfileMismatch{}}
+func NewSdkErrorChainProfileMismatch() *SdkError {
+	return &SdkError{err: &SdkErrorChainProfileMismatch{}}
 }
 
-func (e SdkErrorProfileMismatch) destroy() {
+func (e SdkErrorChainProfileMismatch) destroy() {
 }
 
-func (err SdkErrorProfileMismatch) Error() string {
-	return fmt.Sprintf("ProfileMismatch: %s", err.message)
+func (err SdkErrorChainProfileMismatch) Error() string {
+	return fmt.Sprintf("ChainProfileMismatch: %s", err.message)
 }
 
-func (self SdkErrorProfileMismatch) Is(target error) bool {
-	return target == ErrSdkErrorProfileMismatch
+func (self SdkErrorChainProfileMismatch) Is(target error) bool {
+	return target == ErrSdkErrorChainProfileMismatch
 }
 
 type SdkErrorFeatureMissing struct {
@@ -30083,13 +30086,13 @@ func (self SdkErrorValidUntilRefused) Is(target error) bool {
 	return target == ErrSdkErrorValidUntilRefused
 }
 
-// A confidential token the profile's factory does not catalogue as a token of the family, or whose code is not the
+// A confidential token the chain profile's factory does not catalogue as a token of the family, or whose code is not the
 // factory's clone (spec §9.4 R5; owner 2026-11-19, C4).
 type SdkErrorTokenUncatalogued struct {
 	message string
 }
 
-// A confidential token the profile's factory does not catalogue as a token of the family, or whose code is not the
+// A confidential token the chain profile's factory does not catalogue as a token of the family, or whose code is not the
 // factory's clone (spec §9.4 R5; owner 2026-11-19, C4).
 func NewSdkErrorTokenUncatalogued() *SdkError {
 	return &SdkError{err: &SdkErrorTokenUncatalogued{}}
@@ -31372,7 +31375,7 @@ func (c FfiConverterSdkError) Read(reader io.Reader) *SdkError {
 	case 18:
 		return &SdkError{&SdkErrorChainUnknown{message}}
 	case 19:
-		return &SdkError{&SdkErrorProfileMismatch{message}}
+		return &SdkError{&SdkErrorChainProfileMismatch{message}}
 	case 20:
 		return &SdkError{&SdkErrorFeatureMissing{message}}
 	case 21:
@@ -31595,7 +31598,7 @@ func (c FfiConverterSdkError) Write(writer io.Writer, value *SdkError) {
 		writeInt32(writer, 17)
 	case *SdkErrorChainUnknown:
 		writeInt32(writer, 18)
-	case *SdkErrorProfileMismatch:
+	case *SdkErrorChainProfileMismatch:
 		writeInt32(writer, 19)
 	case *SdkErrorFeatureMissing:
 		writeInt32(writer, 20)
@@ -31821,7 +31824,7 @@ func (_ FfiDestroyerSdkError) Destroy(value *SdkError) {
 		variantValue.destroy()
 	case SdkErrorChainUnknown:
 		variantValue.destroy()
-	case SdkErrorProfileMismatch:
+	case SdkErrorChainProfileMismatch:
 		variantValue.destroy()
 	case SdkErrorFeatureMissing:
 		variantValue.destroy()
@@ -32712,7 +32715,7 @@ type SubmitPath interface {
 	Destroy()
 }
 
-// a gateway when the profile has one and the entry is one a gateway takes (door A), else a self-relay by `payer` when
+// a gateway when the chain profile has one and the entry is one a gateway takes (door A), else a self-relay by `payer` when
 // given, else `SubmitPathNone`
 type SubmitPathAuto struct {
 	Payer *KeyRef
@@ -32722,7 +32725,7 @@ func (e SubmitPathAuto) Destroy() {
 	FfiDestroyerOptionalKeyRef{}.Destroy(e.Payer)
 }
 
-// the profile's gateways, the same body to each
+// the chain profile's gateways, the same body to each
 type SubmitPathGateway struct {
 }
 

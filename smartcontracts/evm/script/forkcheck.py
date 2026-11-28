@@ -3,7 +3,7 @@
 """NET-EVM-18 (owner 2026-11-21, ARCH-POS-19 Q1; the checks ARCH-POS-20 C5; spec 2026-11-21-avax-polkadot-arweave §4.5): on a
 chain without the Amsterdam fork a contract deploys only when its `amsterdam` build fits that chain. NET-EVM-06 is unchanged
 (one compile target); the deploy path runs five checks before it sends, each refusal named:
-  (1) FORKCHECK_SIZE       runtime and init code (with the constructor arguments) within the profile's caps;
+  (1) FORKCHECK_SIZE       runtime and init code (with the constructor arguments) within the chain profile's caps;
   (2) FORKCHECK_GAS        the deploy transaction's gas within the live block gas limit and accepted under the chain's
                            per-transaction cap (an eth_call at that gas, tx_gas_cap.py's refusal words);
   (3) FORKCHECK_OPCODE     every byte in code position is an opcode of the chain's fork (an allow-list, FORKS); the walk
@@ -20,13 +20,13 @@ chain without the Amsterdam fork a contract deploys only when its `amsterdam` bu
                            `precompiles`: [{address, name, input, output}]; a file without the list is FORKCHECK_RELEASE_DATA)
                            answers its known answer to an eth_call on the chain; an empty list with a CALL,
                            CALLCODE, DELEGATECALL or STATICCALL in code position is FORKCHECK_RELEASE_DATA.
-The profile states the fork: src/chains/<key>/profile.json {"evmFork", "codeSizeLimit", "initCodeSizeLimit", "txGasCap"?
+The chain profile states the fork: src/chains/<key>/chain-profile.json {"evmFork", "codeSizeLimit", "initCodeSizeLimit", "txGasCap"?
 (null: none), "blockGasLimit"? (a record; check (2) reads the live block)}; at `amsterdam` (NET-EVM-06) nothing here applies.
 A key without the file is refused (FORKCHECK_PROFILE), except the reset chain `scaas-testnet` and a local anvil
 (`local-…-testnet`), which are `amsterdam` (ARCH-POS-20, review P1-1). Chain reads ask every node of the list and take the
 strict majority (ARCH-POS-15) on the value used (a block's hash and gas limit at a number below the head, a code, a call's
 answer; a height, an estimate or a fee: the number a strict majority reaches), else FORKCHECK_NODES. One rule on every chain: no chain id is read here.
-  python3 -I script/forkcheck.py set-gate <key>        exit 1 (FORKCHECK_SET_FORK) when the profile's fork is not amsterdam:
+  python3 -I script/forkcheck.py set-gate <key>        exit 1 (FORKCHECK_SET_FORK) when the chain profile's fork is not amsterdam:
                                                        a whole SCaaS set waits for the chain's Amsterdam fork (deploy.sh)
   python3 -I script/forkcheck.py scan <fork> <artifact> [<args hex>]   check (3)
   scripts/capped python3 -I script/forkcheck.py exec <fork> <cases.json> [--out <dir>]   check (3) and (4) on a local anvil
@@ -204,36 +204,38 @@ def scan(artifact, fork, args=b""):
     return g
 
 
-def check_sizes(g, profile):
-    """Check (1): the runtime and the init code with its arguments within the profile's caps (never a constant)."""
+def check_sizes(g, chain_profile):
+    """Check (1): the runtime and the init code with its arguments within the chain profile's caps (never a constant)."""
     rt, init = len(g["runtime"]), len(g["init"]) + len(g.get("args") or b"")
-    if rt > profile["codeSizeLimit"]:
-        raise ForkError(f"FORKCHECK_SIZE: {g['_name']} runtime {rt} B above the chain's {profile['codeSizeLimit']} B")
-    if init > profile["initCodeSizeLimit"]:
+    if rt > chain_profile["codeSizeLimit"]:
         raise ForkError(
-            f"FORKCHECK_SIZE: {g['_name']} init code {init} B above the chain's {profile['initCodeSizeLimit']} B"
+            f"FORKCHECK_SIZE: {g['_name']} runtime {rt} B above the chain's {chain_profile['codeSizeLimit']} B"
+        )
+    if init > chain_profile["initCodeSizeLimit"]:
+        raise ForkError(
+            f"FORKCHECK_SIZE: {g['_name']} init code {init} B above the chain's {chain_profile['initCodeSizeLimit']} B"
         )
     return rt, init
 
 
-# ---- the profile and the release data
+# ---- the chain profile and the release data
 
 
-# The keys that are amsterdam without a profile file: the reset chain and a local anvil (ARCH-POS-20, review P1-1)
+# The keys that are amsterdam without a chain profile file: the reset chain and a local anvil (ARCH-POS-20, review P1-1)
 NO_PROFILE_AMSTERDAM = re.compile(r"scaas-testnet|local(-[a-z0-9-]+)?-testnet")
 
 
-def profile(key, root=EVM):
-    """The profile's fork and caps: src/chains/<key>/profile.json; none: amsterdam for the reset chain and a local anvil,
-    else FORKCHECK_PROFILE (fail closed: a chain without a profile never defaults to amsterdam)."""
+def chain_profile(key, root=EVM):
+    """The chain profile's fork and caps: src/chains/<key>/chain-profile.json; none: amsterdam for the reset chain and a local anvil,
+    else FORKCHECK_PROFILE (fail closed: a chain without a chain profile never defaults to amsterdam)."""
     if not re.fullmatch(r"[a-z0-9-]+", key):
         raise ForkError(f"FORKCHECK_PROFILE: {key!r} is not a chain key")
-    p = os.path.join(root, "src", "chains", key, "profile.json")
+    p = os.path.join(root, "src", "chains", key, "chain-profile.json")
     if not os.path.exists(p):
         if NO_PROFILE_AMSTERDAM.fullmatch(key):
             return {"evmFork": TARGET}
         raise ForkError(
-            f"FORKCHECK_PROFILE: {key} has no src/chains/{key}/profile.json (a chain states its fork; only the reset chain "
+            f"FORKCHECK_PROFILE: {key} has no src/chains/{key}/chain-profile.json (a chain states its fork; only the reset chain "
             "and a local anvil are amsterdam without one)"
         )
     pr = json.load(open(p))
@@ -381,13 +383,13 @@ def check_precompiles(nodes, entries):
 
 def check_gas(nodes, code, gas_limit=None, sender=None, tx_cap=None):
     """Check (2): the deploy transaction's gas (the limit the deploy sends, else the chain's estimate) within the live block
-    gas limit, the profile's per-transaction cap `tx_cap` (None: none) and accepted under the chain's per-transaction cap.
+    gas limit, the chain profile's per-transaction cap `tx_cap` (None: none) and accepted under the chain's per-transaction cap.
     Returns (gas, block gas limit)."""
     if gas_limit is None:
         tx = {"data": code} | ({"from": sender} if sender else {})
         gas_limit = majority_number(nodes, "eth_estimateGas", [tx])
     if tx_cap is not None and gas_limit > tx_cap:
-        raise ForkError(f"FORKCHECK_GAS: the deploy needs {gas_limit} gas, the profile's txGasCap is {tx_cap}")
+        raise ForkError(f"FORKCHECK_GAS: the deploy needs {gas_limit} gas, the chain profile's txGasCap is {tx_cap}")
     block = pinned_block(nodes)[2]
     if gas_limit > block:
         raise ForkError(f"FORKCHECK_GAS: the deploy needs {gas_limit} gas, the live block gas limit is {block}")
@@ -651,11 +653,11 @@ def deploy_gate(
     root=EVM,
     run4=None,
     out="out",
-    profiles=None,
+    chain_profiles=None,
 ):
-    """The five checks before a single contract's deploy on profile `key`; amsterdam: nothing to check. `run4`: check (4)'s
-    runner (default exec_cases on a local anvil); `profiles`: the root of src/chains/<key>/profile.json (default `root`)."""
-    pr = profile(key, profiles or root)
+    """The five checks before a single contract's deploy on chain profile `key`; amsterdam: nothing to check. `run4`: check (4)'s
+    runner (default exec_cases on a local anvil); `chain_profiles`: the root of src/chains/<key>/chain-profile.json (default `root`)."""
+    pr = chain_profile(key, chain_profiles or root)
     if pr["evmFork"] == TARGET:
         say(f"forkcheck {key}: {TARGET}, NET-EVM-06, nothing to check")
         return
@@ -687,7 +689,7 @@ def deploy_gate(
 
 
 def set_gate(key, root=EVM):
-    pr = profile(key, root)
+    pr = chain_profile(key, root)
     if pr["evmFork"] != TARGET:
         raise ForkError(
             f"FORKCHECK_SET_FORK: {key} runs {pr['evmFork']}: a whole SCaaS set waits for the chain's {TARGET} fork "

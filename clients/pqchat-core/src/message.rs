@@ -38,7 +38,7 @@ pub const TAG: usize = 16;
 /// Epochs followed at home in one send before it gives up (`EpochNotFinal`).
 pub const EPOCH_STEPS: usize = 64;
 
-/// An epoch the user can read: its record at home and its key handle (unwrapped or drawn), on the home chain's profile.
+/// An epoch the user can read: its record at home and its key handle (unwrapped or drawn), on the home chain's chain profile.
 #[derive(Clone)]
 pub struct OpenEpoch {
     pub chain: String,

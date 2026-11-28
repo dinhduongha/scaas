@@ -716,7 +716,7 @@ async fn migrated_default_refused_until_sealed() {
     let base = tmp();
     let (root, cli) = (base.join("root"), base.join("cli"));
     let legacy = Sdk::open(SdkConfig {
-        profiles: vec![],
+        chain_profiles: vec![],
         store: FileStore::new(&cli).unwrap(),
         authenticator: None,
         rp_id: None,
@@ -1510,7 +1510,7 @@ async fn c8_cancelled_plain_sdk_call_is_internal() {
         .build()
         .unwrap();
     let s = Sdk::open(SdkConfig {
-        profiles: vec![local(url)],
+        chain_profiles: vec![local(url)],
         store: FileStore::new(tmp()).unwrap(),
         authenticator: None,
         rp_id: None,

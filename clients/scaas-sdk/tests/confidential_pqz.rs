@@ -111,7 +111,7 @@ fn endpoint(url: &str) -> EndpointConfig {
     }
 }
 
-fn profile(rpc: Vec<EndpointConfig>) -> ChainProfile {
+fn chain_profile(rpc: Vec<EndpointConfig>) -> ChainProfile {
     ChainProfile {
         key: "local".into(),
         family: Family::Evm,
@@ -149,7 +149,7 @@ async fn sdk(p: ChainProfile) -> (Arc<Sdk>, String) {
 async fn sdk_with(p: ChainProfile) -> (Arc<Sdk>, String, Arc<MemoryStore>) {
     let store = MemoryStore::new();
     let s = Sdk::open(SdkConfig {
-        profiles: vec![p],
+        chain_profiles: vec![p],
         store: store.clone(),
         authenticator: None,
         rp_id: None,
@@ -296,7 +296,7 @@ async fn ua_of(_: &Arc<Sdk>, _: &str, index: u32) -> W {
 async fn one(name: &str, index: u32) -> (Arc<Sdk>, String, Fake, Value) {
     let c = fake();
     let url = serve(c.clone()).await;
-    let (s, seed) = sdk(profile(vec![endpoint(&url)])).await;
+    let (s, seed) = sdk(chain_profile(vec![endpoint(&url)])).await;
     let r = row(name);
     pqz_state(&c, &ua_of(&s, &seed, index).await, &r);
     (s, seed, c, r)
@@ -439,7 +439,7 @@ async fn pqz_token_checks() {
         "257",
         "NORMAL_PQZ_REGULATED"
     );
-    // T15 (review 2026-11-20), R2: a clone of another chain (its `ChainEnv` names another `chain_uid`): `ProfileMismatch`
+    // T15 (review 2026-11-20), R2: a clone of another chain (its `ChainEnv` names another `chain_uid`): `ChainProfileMismatch`
     let good = c.lock().unwrap().code.get(TOKEN).cloned().unwrap();
     let env = ChainEnv {
         chain_uid: [7; 32],
@@ -456,7 +456,7 @@ async fn pqz_token_checks() {
         .insert(TOKEN.into(), hx(&clone_runtime(&a20(IMPL), &env)));
     assert_eq!(
         code(s.confidential().pqz_balance(req(&seed, 1, 0)).await),
-        "ProfileMismatch"
+        "ChainProfileMismatch"
     );
     c.lock().unwrap().code.insert(TOKEN.into(), good);
     // T16-b: `proofStore` read from slot 0's storage word, NONE / LOG; another value is a release before 3h
@@ -516,7 +516,7 @@ async fn pqz_leg_of_another_key_refused() {
     put(&c, REGISTRY, &slot, &good);
     let c2 = fake();
     let url = serve(c2.clone()).await;
-    let (s2, seed2) = sdk(profile(vec![endpoint(&url)])).await;
+    let (s2, seed2) = sdk(chain_profile(vec![endpoint(&url)])).await;
     // index 2's UA holding index 1's account words: its handle (index 2) is not the registered key
     pqz_state(&c2, &ua_of(&s2, &seed2, 2).await, &r);
     assert_eq!(
@@ -548,7 +548,7 @@ async fn pqz_word_failure_never_fails_over() {
     // second endpoint is never asked
     let (a, b) = (fake(), fake());
     let (ua, ub) = (serve(a.clone()).await, serve(b.clone()).await);
-    let (s, seed) = sdk(profile(vec![endpoint(&ua), endpoint(&ub)])).await;
+    let (s, seed) = sdk(chain_profile(vec![endpoint(&ua), endpoint(&ub)])).await;
     let holder = ua_of(&s, &seed, 1).await;
     pqz_state(&a, &holder, &r);
     pqz_state(&b, &holder, &r);
@@ -646,7 +646,7 @@ fn vreq() -> scaas_sdk::confidential::PqzVerdictRequest {
     }
 }
 
-/// A fake holding row B and naming the verifier of index 7, an SDK whose profile lists `verifiers` (the fake itself when
+/// A fake holding row B and naming the verifier of index 7, an SDK whose chain profile lists `verifiers` (the fake itself when
 /// `None`) under `policy`.
 async fn verdict_setup(
     verifiers: Option<Vec<String>>,
@@ -654,7 +654,7 @@ async fn verdict_setup(
 ) -> (Arc<Sdk>, Fake, String) {
     let c = fake();
     let url = serve(c.clone()).await;
-    let mut p = profile(vec![endpoint(&url)]);
+    let mut p = chain_profile(vec![endpoint(&url)]);
     p.verifiers = verifiers
         .unwrap_or_else(|| vec![url.clone()])
         .iter()
@@ -821,7 +821,7 @@ async fn verdict_unreachable_sends_nothing() {
         c.lock().unwrap().sent.is_empty() && c.lock().unwrap().bodies.is_empty(),
         "nothing sent"
     );
-    // a profile listing no verifier
+    // a chain profile listing no verifier
     let (s2, _, _) = verdict_setup(Some(vec![]), scaas_rpc::Policy::Failover).await;
     assert_eq!(
         code(s2.confidential().request_verdict(vreq()).await),
@@ -883,7 +883,7 @@ async fn pqz_plain_pairs() {
     use scaas_sdk::confidential::{PqzAccountOp, PqzShield, PqzWrapShield};
     let c = fake();
     let url = serve(c.clone()).await;
-    let mut pr = profile(vec![endpoint(&url)]);
+    let mut pr = chain_profile(vec![endpoint(&url)]);
     pr.gateways = vec![endpoint(&url)];
     pr.gas = with_tx(scaas_sdk::GasRows {
         base: ["mtxShield", "mtxPrepareAcc", "mtxRollOver"]
@@ -1042,7 +1042,7 @@ fn verifier_answers(body: &Value) -> (u16, Value) {
 async fn debit_setup(offchain: bool) -> (Arc<Sdk>, String, Fake, W, W, Arc<MemoryStore>) {
     let c = fake();
     let url = serve(c.clone()).await;
-    let mut pr = profile(vec![endpoint(&url)]);
+    let mut pr = chain_profile(vec![endpoint(&url)]);
     pr.gateways = vec![endpoint(&url)];
     if offchain {
         pr.verifiers = vec![endpoint(&url)];
@@ -1396,13 +1396,13 @@ async fn pqz_op7_draws_its_decoys_from_the_line() {
     assert!(cf.prepare_pqz_transfer_multi(r(0)).await.is_ok(), "control");
 }
 
-/// T26 B2-11: a profile disabling `pqz` refuses a PQZ debit (`KindDisabled`) before any read, proof or verdict request;
-/// the control is every debit test above, on a profile that does not.
+/// T26 B2-11: a chain profile disabling `pqz` refuses a PQZ debit (`KindDisabled`) before any read, proof or verdict request;
+/// the control is every debit test above, on a chain profile that does not.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_disabled_pqz_refuses_before_any_read() {
     let c = fake();
     let url = serve(c.clone()).await;
-    let mut pr = profile(vec![endpoint(&url)]);
+    let mut pr = chain_profile(vec![endpoint(&url)]);
     pr.disabled_kinds = vec!["pqz".into()];
     let (s, seed, _) = sdk_with(pr).await;
     let a = ua_of(&s, &seed, 0).await;

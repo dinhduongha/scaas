@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Seed recovery (spec §7 "Seed recovery"): a gap scan per kind over the registry. The candidates are derived by `scaas-ua`
 //! (`discover_candidates`, nothing stored); each is read with `isRegistered(ua)` on the chain's registry; the scan runs `gap`
-//! past the last registered index; the reads go round the profile's RPC list, one endpoint after the other, so no one endpoint
+//! past the last registered index; the reads go round the chain profile's RPC list, one endpoint after the other, so no one endpoint
 //! sees the whole candidate set. What it finds becomes UA rows (one change, the MAC rewritten). UNAUDITED.
 use super::{add_rows, Account, AccountInfo};
 use crate::vault::AccountRow;
@@ -11,7 +11,7 @@ use alloy::primitives::{Address, Bytes};
 use alloy::rpc::types::TransactionRequest;
 use scaas_rpc::evm::{EvmPool, SimError};
 
-/// `restore`: seed `seed` on chain `chain` (a profile key): the UA keys `kinds` of wallet `account`, `gap` (at most 1024, the
+/// `restore`: seed `seed` on chain `chain` (a chain profile key): the UA keys `kinds` of wallet `account`, `gap` (at most 1024, the
 /// usual 20) past the last registered index.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
@@ -41,12 +41,12 @@ fn rpc_error(e: SimError) -> SdkError {
     }
 }
 
-/// The chain's profile, its registry and chain id: `ChainUnknown` without the profile.
+/// The chain profile, its registry and chain id: `ChainUnknown` without the chain profile.
 fn evm_chain(sdk: &crate::Sdk, key: &str) -> Result<(crate::ChainProfile, u64), SdkError> {
     let chain = sdk.chain(key)?;
     Ok((
-        chain.profile.clone(),
-        chain.profile.chain_id.ok_or(SdkError::Argument)?,
+        chain.chain_profile.clone(),
+        chain.chain_profile.chain_id.ok_or(SdkError::Argument)?,
     ))
 }
 
@@ -83,7 +83,7 @@ impl Account {
     }
 
     /// The gap scan (spec §7): returns the rows added (a registered UA already in the list is not added twice).
-    /// `ChainUnknown`: no such profile; `Argument`: a profile with no registry or chain id, `gap` 0 or above 1024.
+    /// `ChainUnknown`: no such chain profile; `Argument`: a chain profile with no registry or chain id, `gap` 0 or above 1024.
     pub async fn restore(&self, req: Restore) -> Result<Vec<AccountInfo>, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
@@ -91,15 +91,18 @@ impl Account {
                 if req.gap == 0 || req.gap > GAP_MAX {
                     return Err(SdkError::Argument);
                 }
-                let (profile, chain_id) = evm_chain(&sdk, &req.chain)?;
-                let uid = profile.chain_uid.parse().map_err(|_| SdkError::Argument)?;
-                let registry: Address = profile
+                let (chain_profile, chain_id) = evm_chain(&sdk, &req.chain)?;
+                let uid = chain_profile
+                    .chain_uid
+                    .parse()
+                    .map_err(|_| SdkError::Argument)?;
+                let registry: Address = chain_profile
                     .registry
                     .as_deref()
                     .and_then(|r| r.parse().ok())
                     .ok_or(SdkError::Argument)?;
                 // one pool per endpoint: the reads go round the list
-                let pools = profile
+                let pools = chain_profile
                     .rpc
                     .iter()
                     .map(|e| {

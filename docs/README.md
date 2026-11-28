@@ -102,7 +102,7 @@ single-ERP product ([architecture.md](architecture.md#what-scaas-is-not)).
 - **Private or permissioned chain** — your own nodes and admitted peers only; intents never reach the public.
 - **Consortium** — every member runs a node; members exchange intents over pinned, authenticated links.
 
-See [architecture.md](architecture.md#profiles).
+See [architecture.md](architecture.md#chain-profiles).
 
 ## 5. How to start
 

@@ -350,7 +350,7 @@ library UARegistryRegLib {
     function _identify(uint16 kind, bytes memory d) internal view returns (bytes32 ua, bytes32 kh) {
         _step1(kind); // 1
         bool structure = kind == UAKinds.MSIG;
-        // 2. msig: the layout with the widest member set; the profile's MEMBER set is step 4 (UAMemberUnknown).
+        // 2. msig: the layout with the widest member set; the chain profile's MEMBER set is step 4 (UAMemberUnknown).
         UAKinds.validateKeyData(kind, d, structure || IUARegistry(address(this)).hederaNative());
         ua = UAKinds.uaOf(kind, d); // 3
         if (UAKinds.inNativeSpace(ua)) revert IUARegistry.UAIdInNativeSpace(ua);
@@ -658,7 +658,7 @@ library UARegistryRegLib {
 
     // ----- the msig bound -----
 
-    /// Step 4 for `msig`: every member ∈ MEMBER of this profile and native or registered under its stated kind; the
+    /// Step 4 for `msig`: every member ∈ MEMBER of this chain profile and native or registered under its stated kind; the
     /// worst case of a minimal authorizing set (the `c` largest caps + `c` × `MSIG_MEMBER_GAS` + `MSIG_ACCEPTED_GAS`, + the caller's
     /// hold for the largest single cap, at either level, beyond the 400 k that `MSIG_MEMBER_GAS` covers) fits `verifyBudget`;
     /// `nativeCap` what one native slot of `d` may spend in the generation that verifies it. CTR-UA-44: the enabled slots only;

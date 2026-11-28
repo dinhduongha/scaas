@@ -782,13 +782,22 @@ covers the TUI too; else a later merge breaks the TUI's build on an unknown feat
 
 **Closes:** CLI-UPR-01, Q-UP8; spec §15.
 
-- [ ] Tests first: the gate's test (a planted `dev-profiles` in a covered path fails; an exempt path, Cargo's `[profile.*]` and
+- [x] Tests first: the gate's test (a planted `dev-profiles` in a covered path fails; an exempt path, Cargo's `[profile.*]` and
       the node's `chain_profile` field pass), red on today's tree with its count.
-- [ ] Mutants (`w5`): the exemption list ignored; one covered path left out of the scan.
-- [ ] Gates: `rename` (zero at the commit), `sol-same`, `ck`, `ua-vault`, `sdk-reg`, `sdk-clippy`, the SDK's `--test evm_chain_profiles`,
+- [x] Mutants (`w5`): the exemption list ignored; one covered path left out of the scan.
+- [x] Gates: `rename` (zero at the commit), `sol-same`, `ck`, `ua-vault`, `sdk-reg`, `sdk-clippy`, the SDK's `--test evm_chain_profiles`,
       `scaas-rpc` tests, `cli` (and its `dev-chain-profiles` cell), `binding`, `bind-gen`, `features`, `forkcheck` script tests,
       the TUI's tests, `fmt`, `docs`, `ci_changes`. Depends on: the TUI branch on `dev`; before W6 (spec §13: `--chain-profiles` and
       `--profile` never sit one letter apart).
+
+**Built (W5):** the rename of spec §15 in one commit (summary rows `W5`), owner 2026-11-28: every crate on `dev`, not the
+`scaas-tui` crate (not on `dev`, paused), which follows at its next merge, so its docs (`scaas-tui.md`, its spec and plan, its audit
+prompt, decisions §42) stay as they are and the gate exempts them. The gate `scripts/chain_profile_rename_check.py` (3,338 hits on
+`b91951a29`, 0 after) with its test `scripts/test_chain_profile_rename_check.py`, both in the CI job `docs`. Every binding
+regenerated, which also brings W3's and W4's pending drift (`InFlight::Imported` in every binding; in the Dart surface, which
+exports every public call, `Op::follow_imported` and `Vault::{import_key_locked, unlock_key, lock_key, lock_key_separately}`).
+The mutant runners whose texts named the old code follow it; their moved rows are re-run. Controller calls in decisions
+CLI-UPR-01's Change of 2026-11-28.
 
 ### W6 — The CLI's profile commands
 

@@ -18,9 +18,9 @@ import 'wallet.dart';
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Confidential>>
 abstract class Confidential implements RustOpaqueInterface {
-  /// The holder's PQZ balance on `token` (spec §9.2, §9.4): the words read at the profile's final block under R1 to R7, then
+  /// The holder's PQZ balance on `token` (spec §9.2, §9.4): the words read at the chain profile's final block under R1 to R7, then
   /// decrypted by the facade; the amount goes to the caller only. A word set the facade refuses is `Argument` and nothing is
-  /// read again. `WalletLocked`, `ChainUnknown`, `ProfileMismatch`, `TokenUncatalogued`, `PqzSetMismatch`, `LegKeyMismatch`,
+  /// read again. `WalletLocked`, `ChainUnknown`, `ChainProfileMismatch`, `TokenUncatalogued`, `PqzSetMismatch`, `LegKeyMismatch`,
   /// the pool's codes.
   Future<PqzBalance> pqzBalance({required PqzBalanceRequest r});
 
@@ -34,12 +34,12 @@ abstract class Confidential implements RustOpaqueInterface {
   /// Prepares `UAPqzRollOver` (`value`: the `n` entries rolled over).
   Future<ArcPrepared> preparePqzRollOver({required PqzAccountOp r});
 
-  /// Prepares `pqz_shield` (`UAShield` on a PQZ token; spec §9.2): `ProfileMismatch`, `Argument` (not a PQZ token).
+  /// Prepares `pqz_shield` (`UAShield` on a PQZ token; spec §9.2): `ChainProfileMismatch`, `Argument` (not a PQZ token).
   Future<ArcPrepared> preparePqzShield({required PqzShield r});
 
   /// Prepares `UAPqzTransferSingle` (spec §9.2): the holder's words and the recipient's (and the auditor's) current key read at
   /// the final block, the proof by the facade, `PqzAuth` signed by `submit` first. `WalletLocked`, `ChainUnknown`,
-  /// `ProfileMismatch`, `TokenUncatalogued`, `PqzOpeningUnsupported`, `PqzSetMismatch`, `LegKeyMismatch`,
+  /// `ChainProfileMismatch`, `TokenUncatalogued`, `PqzOpeningUnsupported`, `PqzSetMismatch`, `LegKeyMismatch`,
   /// `ReceiverUnregistered`, `VerdictRefused` (an `OFFCHAIN` token), `Argument` (a word set the facade refuses, a balance
   /// below the amount and fee), the pool's codes.
   Future<ArcPrepared> preparePqzTransfer({required PqzTransfer r});
@@ -97,12 +97,12 @@ abstract class Confidential implements RustOpaqueInterface {
     required OwnerRelay relay,
   });
 
-  /// Prepares `zether_shield` (`UAShield` on a Zether token; spec §9.1): `ProfileMismatch`, `Argument` (not a Zether token).
+  /// Prepares `zether_shield` (`UAShield` on a Zether token; spec §9.1): `ChainProfileMismatch`, `Argument` (not a Zether token).
   Future<ArcPrepared> prepareZetherShield({required ZetherShield r});
 
   /// Prepares `UAZetherTransferSingle` (spec §9.1): the words of the holder and the recipient's registered `Y` read at the
   /// final block (§9.4), the proof by the facade, the typed message by its `namedCall`. `WalletLocked`, `ChainUnknown`,
-  /// `ProfileMismatch`, `Argument` (a word set that does not check, a balance below the amount), the pool's codes.
+  /// `ChainProfileMismatch`, `Argument` (a word set that does not check, a balance below the amount), the pool's codes.
   Future<ArcPrepared> prepareZetherTransfer({required ZetherTransfer r});
 
   /// Prepares `UAZetherTransferCompact` (spec §9.1): as [`Self::prepare_zether_transfer_multi`], commit-reveal always.
@@ -129,14 +129,14 @@ abstract class Confidential implements RustOpaqueInterface {
   Future<ArcPrepared> prepareZetherWrapShield({required ZetherWrapShield r});
 
   /// The checked verdict of a verifier-mode PQZ operation (spec §9.3): the `PqzSignedVerdict` to attach, `{pqzVerdict,
-  /// sig}`. `VerdictRefused` when the token names no verifier, the profile lists none, every verifier refused or was
+  /// sig}`. `VerdictRefused` when the token names no verifier, the chain profile lists none, every verifier refused or was
   /// unreachable, or the answer does not check (another signer, another statement, proof, epoch or token, past its
   /// `validUntil`); nothing is attached then.
   Future<Object?> requestVerdict({required PqzVerdictRequest r});
 
-  /// The holder's Zether balance on `token` (spec §9.4): the words read at the profile's final block under requirements 1 to
+  /// The holder's Zether balance on `token` (spec §9.4): the words read at the chain profile's final block under requirements 1 to
   /// 7, then decrypted by the facade. A word set that does not check or decrypt is refused here (`Argument`) and nothing is
-  /// read again. `WalletLocked`, `ChainUnknown`, `ProfileMismatch`, the pool's codes.
+  /// read again. `WalletLocked`, `ChainUnknown`, `ChainProfileMismatch`, the pool's codes.
   Future<ZetherBalance> zetherBalance({required ZetherBalanceRequest req});
 
   /// The Zether key of `seed` / `account` (spec §9.1): its UA and `Y`. `WalletLocked`.

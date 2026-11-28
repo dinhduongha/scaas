@@ -7,7 +7,7 @@ smartcontracts/vectors/keystore/keystore.json, each container the Python store's
 every seed opens with the rows' passphrase (its accounts listed); refused rows fail with their named error. Then: a Python
 async authenticator's PRF through the copy call (passkey unlock), `next` on the subscription, a panic as Internal, a Python
 exception in the store and in the authenticator (Unexpected on the Rust side: the SDK's error, no panic), the load check,
-an EVM profile with the profile fields of sdk-complete (the bindings build `evm`).
+an EVM chain profile with the chain profile fields of sdk-complete (the bindings build `evm`).
 Secrets go in only by the copy call. Run: python3 -I test_smoke.py (gate `bind-python`).
 """
 
@@ -114,7 +114,7 @@ def config(expect_api=1):
     return s.BindingConfig(
         expect_api=expect_api,
         need_features=s.features(),
-        profiles=[],
+        chain_profiles=[],
         rp_id="wallet.example",
         limits=s.limits_default(),
         gas_tables=[],
@@ -242,10 +242,10 @@ class Smoke(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(await sdk.vault().seeds()), 1)
 
     async def test_evm_profile(self):
-        # the bindings build the SDK's `evm` (decisions CLI-SDK-33 (100)): an EVM profile opens
+        # the bindings build the SDK's `evm` (decisions CLI-SDK-33 (100)): an EVM chain profile opens
         self.assertNotEqual(s.features() & (1 << 30), 0, "the evm bit")
 
-        def profile(**more):
+        def chain_profile(**more):
             p = dict(
                 key="local",
                 family=s.Family.EVM,
@@ -276,15 +276,15 @@ class Smoke(unittest.IsolatedAsyncioTestCase):
 
         async def open_with(p):
             c = config()
-            c.profiles = [p]
+            c.chain_profiles = [p]
             return await s.open(c, MemStore(), None)
 
-        self.assertEqual(await failure(open_with(profile())), "Ok")
+        self.assertEqual(await failure(open_with(chain_profile())), "Ok")
         # the merge's fields reach the SDK: the OP Stack L1 fee and a disabled kind open; an unknown kind is refused by name
-        self.assertEqual(await failure(open_with(profile(l1_fee=s.L1Fee.OP_STACK, disabled_kinds=["pqz"]))), "Ok")
-        self.assertEqual(await failure(open_with(profile(disabled_kinds=["no-such-kind"]))), "Argument")
-        # Moonbeam's pinnedReads false (owner 2026-11-22, ARCH-POS-20 (2)): the profile opens, its pinned reads refused by name
-        self.assertEqual(await failure(open_with(profile(pinned_reads=False))), "Ok")
+        self.assertEqual(await failure(open_with(chain_profile(l1_fee=s.L1Fee.OP_STACK, disabled_kinds=["pqz"]))), "Ok")
+        self.assertEqual(await failure(open_with(chain_profile(disabled_kinds=["no-such-kind"]))), "Argument")
+        # Moonbeam's pinnedReads false (owner 2026-11-22, ARCH-POS-20 (2)): the chain profile opens, its pinned reads refused by name
+        self.assertEqual(await failure(open_with(chain_profile(pinned_reads=False))), "Ok")
 
 
 if __name__ == "__main__":

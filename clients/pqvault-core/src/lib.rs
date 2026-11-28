@@ -112,7 +112,7 @@ pub trait Net: Send + Sync {
         args: Value,
     ) -> Result<Value, SdkError>;
     /// `AppCore::prepare_pqvault_record`, then `AppPrepared::sign` (pqvault-core builds the typed data from its own named fields);
-    /// `chain` the instance's profile (where an `msig` signer's records are read on the
+    /// `chain` the instance's chain profile (where an `msig` signer's records are read on the
     /// portable path: the SDK's explicit `records`).
     async fn sign(
         &self,

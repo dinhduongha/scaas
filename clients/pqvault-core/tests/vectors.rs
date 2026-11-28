@@ -54,10 +54,10 @@ fn sec(b: &[u8]) -> Arc<SecretBytes> {
 /// One live PqVault scope at a time (spec §12.3): each test holds this lock.
 static ONE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
-/// An SDK with the repository seed imported, a profile `local` of chain 31337 (no factory: no read on the chain-bound
+/// An SDK with the repository seed imported, a chain profile `local` of chain 31337 (no factory: no read on the chain-bound
 /// signing path), PqVault's scope.
 async fn setup() -> (Arc<Sdk>, Arc<AppCore>, String) {
-    let profile = ChainProfile {
+    let chain_profile = ChainProfile {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(31337),
@@ -89,7 +89,7 @@ async fn setup() -> (Arc<Sdk>, Arc<AppCore>, String) {
         family_params: None,
     };
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![profile],
+        chain_profiles: vec![chain_profile],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,

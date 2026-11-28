@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T24.soroban (spec §8.7; decisions CLI-SDK-15's Changes of 2026-11-21): `wallet().balances` on a Soroban profile, against
+//! Plan T24.soroban (spec §8.7; decisions CLI-SDK-15's Changes of 2026-11-21): `wallet().balances` on a Soroban chain profile, against
 //! a fake Soroban RPC (`tests/common/fake_http.rs`, local only) answering `getNetwork`, `getLatestLedger` and `getLedgerEntries`
 //! from the rows of smartcontracts/vectors/families/soroban.json (clientkeys wrote them): an entry is served only for the key its
 //! row names, so a key the SDK builds otherwise reads nothing. Every refusal beside its control.
@@ -161,7 +161,7 @@ fn endpoint(url: &str) -> EndpointConfig {
     }
 }
 
-fn profile(rpc: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
+fn chain_profile(rpc: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
     let v = rows();
     ChainProfile {
         key: "soroban-local".into(),
@@ -200,7 +200,7 @@ fn profile(rpc: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
 
 async fn open(p: ChainProfile) -> Result<Arc<Sdk>, SdkError> {
     Sdk::open(SdkConfig {
-        profiles: vec![p],
+        chain_profiles: vec![p],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -221,7 +221,7 @@ async fn read(p: ChainProfile, id: &str) -> Result<Balances, SdkError> {
 }
 
 async fn balances(rpc: &[&str], id: &str) -> Result<Balances, SdkError> {
-    read(profile(rpc, scaas_rpc::Policy::Failover), id).await
+    read(chain_profile(rpc, scaas_rpc::Policy::Failover), id).await
 }
 
 fn code<T>(r: Result<T, SdkError>) -> &'static str {
@@ -372,38 +372,38 @@ async fn soroban_holder_token_and_params_forms() {
         assert_eq!(code(balances(&[&u], id).await), "Argument", "{id}");
     }
     assert!(f.lock().unwrap().seen.is_empty(), "nothing read");
-    let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+    let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
     p.tokens[0].address = holder("account");
     assert_eq!(
         code(read(p, &holder("account")).await),
         "Argument",
         "a token that is no contract"
     );
-    let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+    let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
     p.tokens.clear();
     assert_eq!(
         code(read(p, &holder("ua")).await),
         "Argument",
         "nothing to read"
     );
-    let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+    let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
     p.family = Family::Solana;
     assert_eq!(code(open(p).await), "Argument", "params of another family");
-    let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+    let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
     p.family_params = None;
     assert_eq!(
         code(read(p, &holder("account")).await),
         "Argument",
         "no params"
     );
-    let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+    let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
     p.chain_uid = uid("Test SDF Network ; September 2015");
     assert_eq!(
         code(open(p).await),
         "Argument",
         "a passphrase of another network"
     );
-    let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+    let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
     p.family_params = Some(FamilyParams::Soroban {
         passphrase: PASSPHRASE.into(),
         xlm_sac: holder("account"),
@@ -462,7 +462,7 @@ async fn soroban_two_endpoints_one_down() {
 
 async fn majority(urls: &[&str]) -> Result<Balances, SdkError> {
     read(
-        profile(urls, scaas_rpc::Policy::StrictMajority),
+        chain_profile(urls, scaas_rpc::Policy::StrictMajority),
         &holder("account"),
     )
     .await

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T1: error names, `Sdk::open`'s checks (each with a valid profile as its control), credentials out of `Debug`, the
+//! Plan T1: error names, `Sdk::open`'s checks (each with a valid chain profile as its control), credentials out of `Debug`, the
 //! feature bits, `api_version`.
 
 use scaas_rpc::{Class, EndpointAuth, Policy, Secret};
@@ -23,9 +23,9 @@ fn endpoint(url: &str) -> EndpointConfig {
     }
 }
 
-/// An EVM profile; a NEAR one in a build without `evm`, which refuses every EVM profile (`tests/evm_feature.rs`): these checks
+/// An EVM chain profile; a NEAR one in a build without `evm`, which refuses every EVM chain profile (`tests/evm_feature.rs`): these checks
 /// are the family's own in neither.
-fn profile(key: &str) -> ChainProfile {
+fn chain_profile(key: &str) -> ChainProfile {
     let evm = cfg!(feature = "evm");
     ChainProfile {
         key: key.into(),
@@ -58,9 +58,9 @@ fn profile(key: &str) -> ChainProfile {
     }
 }
 
-fn config(profiles: Vec<ChainProfile>) -> SdkConfig {
+fn config(chain_profiles: Vec<ChainProfile>) -> SdkConfig {
     SdkConfig {
-        profiles,
+        chain_profiles,
         store: scaas_sdk::vault::MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -71,8 +71,8 @@ fn config(profiles: Vec<ChainProfile>) -> SdkConfig {
     }
 }
 
-async fn open(profiles: Vec<ChainProfile>) -> Result<(), SdkError> {
-    Sdk::open(config(profiles)).await.map(|_| ())
+async fn open(chain_profiles: Vec<ChainProfile>) -> Result<(), SdkError> {
+    Sdk::open(config(chain_profiles)).await.map(|_| ())
 }
 
 fn code(r: Result<(), SdkError>) -> &'static str {
@@ -224,13 +224,13 @@ fn gas_table(name: &str, family: &str) -> GasTable {
     }
 }
 
-/// The gas-table rulings (owner 2026-11-19): a profile opts in only to tables the SDK holds (the reference table, a module
+/// The gas-table rulings (owner 2026-11-19): a chain profile opts in only to tables the SDK holds (the reference table, a module
 /// table of the configuration; the reference table only in a build with `wallet`, which quotes), once each; a module table may not take the reference table's name or another table's, and is
 /// EVM (the only family with a table today). Each refusal beside its control.
 #[tokio::test]
 async fn open_checks_gas_tables_and_opt_ins() {
     let with = |opt: &[&str], tables: Vec<GasTable>| {
-        let mut p = profile("a");
+        let mut p = chain_profile("a");
         p.gas_opt_in = opt.iter().map(|s| s.to_string()).collect();
         let mut c = config(vec![p]);
         c.gas_tables = tables;
@@ -279,24 +279,24 @@ async fn open_checks_gas_tables_and_opt_ins() {
 
 #[tokio::test]
 async fn open_refuses_a_profile_without_chain_uid() {
-    assert_eq!(code(open(vec![profile("a")]).await), "Ok");
+    assert_eq!(code(open(vec![chain_profile("a")]).await), "Ok");
     for bad in ["", "0x", &UID[..65], &format!("{}g", &UID[..65]), &UID[2..]] {
-        let mut p = profile("a");
+        let mut p = chain_profile("a");
         p.chain_uid = bad.to_string();
         assert_eq!(code(open(vec![p]).await), "Argument", "{bad:?}");
     }
 }
 
 /// Owner 2026-11-23 (T26 B-22): `Finality::Depth(0)` (the head as final, for decisive and decryption reads) is `Argument` on a
-/// real profile; a local chain (an EVM profile of chain id 31337, anvil's) or a build with `dev-profiles` opens it. Controls:
-/// `Depth(1)` on the real profile, `Depth(0)` on the local one.
+/// real chain profile; a local chain (an EVM chain profile of chain id 31337, anvil's) or a build with `dev-chain-profiles` opens it. Controls:
+/// `Depth(1)` on the real chain profile, `Depth(0)` on the local one.
 #[tokio::test]
 async fn open_refuses_depth_zero_on_a_real_profile() {
-    let mut p = profile("a");
+    let mut p = chain_profile("a");
     p.finality = Finality::Depth(1);
     assert_eq!(code(open(vec![p.clone()]).await), "Ok", "control: Depth(1)");
     p.finality = Finality::Depth(0);
-    let want = if cfg!(feature = "dev-profiles") {
+    let want = if cfg!(feature = "dev-chain-profiles") {
         "Ok"
     } else {
         "Argument"
@@ -304,7 +304,7 @@ async fn open_refuses_depth_zero_on_a_real_profile() {
     assert_eq!(
         code(open(vec![p.clone()]).await),
         want,
-        "Depth(0) on a real profile"
+        "Depth(0) on a real chain profile"
     );
     if cfg!(feature = "evm") {
         p.chain_id = Some(31337);
@@ -314,16 +314,19 @@ async fn open_refuses_depth_zero_on_a_real_profile() {
 
 #[tokio::test]
 async fn open_refuses_two_profiles_one_key() {
-    assert_eq!(code(open(vec![profile("a"), profile("b")]).await), "Ok");
     assert_eq!(
-        code(open(vec![profile("a"), profile("a")]).await),
+        code(open(vec![chain_profile("a"), chain_profile("b")]).await),
+        "Ok"
+    );
+    assert_eq!(
+        code(open(vec![chain_profile("a"), chain_profile("a")]).await),
         "Argument"
     );
 }
 
 #[tokio::test]
 async fn open_refuses_an_empty_rpc_list() {
-    let mut p = profile("a");
+    let mut p = chain_profile("a");
     p.rpc.truncate(1);
     assert_eq!(code(open(vec![p.clone()]).await), "Ok");
     p.rpc.clear();
@@ -332,7 +335,7 @@ async fn open_refuses_an_empty_rpc_list() {
 
 #[tokio::test]
 async fn open_refuses_strict_majority_with_one_endpoint() {
-    let mut p = profile("a");
+    let mut p = chain_profile("a");
     p.rpc_policy = Policy::StrictMajority;
     assert_eq!(code(open(vec![p.clone()]).await), "Ok");
     p.rpc.truncate(1);
@@ -341,7 +344,7 @@ async fn open_refuses_strict_majority_with_one_endpoint() {
 
 #[tokio::test]
 async fn open_refuses_a_gateway_list_that_is_not_http() {
-    let mut p = profile("a");
+    let mut p = chain_profile("a");
     p.gateways = vec![endpoint("https://127.0.0.1:3/")];
     assert_eq!(code(open(vec![p.clone()]).await), "Ok");
     p.gateways = vec![endpoint("ftp://127.0.0.1:3/")];
@@ -350,7 +353,7 @@ async fn open_refuses_a_gateway_list_that_is_not_http() {
 
 #[tokio::test]
 async fn own_runtime_opens_and_drops_inside_async() {
-    let mut c = config(vec![profile("a")]);
+    let mut c = config(vec![chain_profile("a")]);
     c.runtime = RuntimeChoice::Own;
     let sdk = Sdk::open(c).await.unwrap();
     drop(sdk); // an owned runtime dropped from an async context must not panic
@@ -358,7 +361,7 @@ async fn own_runtime_opens_and_drops_inside_async() {
 
 #[tokio::test]
 async fn credentials_never_in_debug() {
-    let mut p = profile("a");
+    let mut p = chain_profile("a");
     p.rpc[0].url = format!("http://127.0.0.1:1/{MARK}-path?key={MARK}");
     p.rpc[0].auth = Some(EndpointAuth::Bearer(Secret::new(MARK)));
     p.gateways = vec![EndpointConfig {
@@ -378,10 +381,10 @@ async fn credentials_never_in_debug() {
 
 #[tokio::test]
 async fn errors_carry_no_input() {
-    let mut p = profile("a");
+    let mut p = chain_profile("a");
     p.rpc[0].url = format!("http://127.0.0.1:1/{MARK}-path?key={MARK}");
     p.rpc[0].auth = Some(EndpointAuth::Bearer(Secret::new(MARK)));
-    // the errors of every refusal on that profile
+    // the errors of every refusal on that chain profile
     let mut errs = vec![];
     let mut q = p.clone();
     q.chain_uid = MARK.into();
@@ -418,7 +421,7 @@ fn features_bits_match_the_build() {
         (cfg!(feature = "user-profile"), bits::USER_PROFILE),
         (cfg!(feature = "test-hooks"), bits::TEST_HOOKS),
     ];
-    // user-profiles UP4: the two bits appended after `dev-profiles`' 32
+    // user-profiles UP4: the two bits appended after `dev-chain-profiles`' 32
     assert_eq!([bits::USER_PROFILE, bits::TEST_HOOKS], [1 << 33, 1 << 34]);
     for (on, bit) in expect {
         assert_eq!(f & bit != 0, on, "bit {bit:#x}");

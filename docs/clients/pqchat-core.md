@@ -471,7 +471,7 @@ under CLI-SDK-36 and CLI-PQC-18; the owner may override; BUILT on branch `pqchat
   `a_fresh_quote_within_the_review_needs_no_second_confirm`, `tests/tree_scenarios.rs` (the exits),
   `tests/chain_tree.rs` (a creation and a commit on a local chain).
 - **Relayed** (`Path::Relayed`, the default a front-end passes; `Path::Payer(key)` the option). Only the six topic records
-  (`net::RELAYED`); `SdkNet` relays through the SDK's `AppCore::relay_app_call` to the profile's gateways (door A,
+  (`net::RELAYED`); `SdkNet` relays through the SDK's `AppCore::relay_app_call` to the chain profile's gateways (door A,
   [NODE-GW-09](../node/gateway.md#NODE-GW-09), which an operator may switch off and which holds an hourly bucket per signing
   key); a port or a chain without gateways answers `RelayUnavailable`. A relayed record that was not queued stays valid until
   its nonce or `seq` is used: a front-end keeps it and reads whether it landed before it builds another. The `seq` or `version`

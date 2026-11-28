@@ -85,7 +85,7 @@ write-ahead rows or a backup. Goals: the user signs something other than what wa
 elsewhere (another chain, `chain_uid`, token, kind, op, nonce lane, relayer); a signature is made where a refusal was due; a
 balance or a decryption rests on one lying node or on a block that is not final; a decryption failure on attacker-chosen data
 becomes observable (an error, a status, a timing, a later send); a secret crosses the FFI as raw bytes or reaches an error, a
-log or a `Debug` print; a decode crashes or exhausts memory (bounded by length and depth); a profile with a missing or unknown
+log or a `Debug` print; a decode crashes or exhausts memory (bounded by length and depth); a chain profile with a missing or unknown
 field loads with a default; a payer request links a user to the content it pays for.
 
 ## 7. Do not report (accepted by the owner; skip unless the code does something worse than the accepted behaviour)
@@ -166,7 +166,7 @@ glue small beside its generated code. Order: `scaas-rpc` `pool.rs` / `endpoint.r
 
 a. **Reads that feed a decryption or a balance proof** run as `Purpose::FeedsDecryption` (CLI-RPC-06): a discovered endpoint
    only under the strict-majority option with at least three nodes (`AgreementNeedsThree`, `NoTrustedEndpoint`), a pinned
-   `chain_uid`, agreement per node over the whole read at one block by hash, at the profile's final block. Failover never
+   `chain_uid`, agreement per node over the whole read at one block by hash, at the chain profile's final block. Failover never
    mixes nodes inside one read (ARCH-POS-15, CLI-RPC-04): check `scaas-rpc` `pool.rs` (`usable`, `failover`, the agreement
    path, the freshness window, `agreed_floor`) and every SDK caller: `confidential/{read,pqz,pqz_debit,words,zether,verdict}.rs`
    and `app_core.rs`, where the app core chooses the purpose of a view read (`trusted`): list every read whose bytes enter a
@@ -179,7 +179,7 @@ b. **Digests and typed data equal the contracts' and `ua-rs`'s.** Every EIP-712 
    `admin.rs`, `dex.rs`, `app_core.rs`) from its named inputs to the `ua-rs` call. CLI-SDK-08, CLI-SDK-16.
 c. **Every refusal happens before signing.** `KindDisabled` / `RegistrationKindDisabled`, `FeatureMissing`, `FeeAboveCap`
    (including the OP-stack L1 data fee in the quote, `tests/l1_fee.rs`), `GasAboveTxCap` / `GasAboveBlockShare` /
-   `Limits::max_gas` (EIP-7825, EIP-8037), the profile checks, the chain pair `(chainId, chain_uid)` (NET-ALL-25), and
+   `Limits::max_gas` (EIP-7825, EIP-8037), the chain profile checks, the chain pair `(chainId, chain_uid)` (NET-ALL-25), and
    simulate-before-submit on self-relay. A quote makes no signature. For each signing path, show that no signature, and no
    write-ahead row holding one, exists when a refusal is due (CLI-SDK-09, CLI-SDK-15, CLI-SDK-18).
 d. **No decryption oracle (ARCH-POS-13).** In `src/confidential/`, the PQZ and Zether reads, the app-core handles
@@ -192,9 +192,9 @@ e. **Secrets never cross the FFI as raw bytes;** they cross as handles (CLI-SDK-
    no double free, a handle from another vault refused, thread rules as documented. The uniffi surface plus the hand-written
    glue per language: C++, C#, Python, Kotlin, Java, Swift, JS / TS, Go; and the Dart (flutter_rust_bridge) surface.
 f. **Every untrusted decode is bounded by length and depth:** RPC answers (each family file of `scaas-rpc`), node answers
-   (`node.rs` `NodeClient`, `OP_BODY_MAX` before sending), gateway and bundler answers, profiles, app-core inputs
+   (`node.rs` `NodeClient`, `OP_BODY_MAX` before sending), gateway and bundler answers, chain profiles, app-core inputs
    (`READ_DEPTH`, `type_depth`), the bindings' inputs. A panic on input is a finding.
-g. **Profile loading fails closed** (`config.rs`, CLI-SDK-15): a missing finality depth, an unknown kind name, an unknown
+g. **Chain profile loading fails closed** (`config.rs`, CLI-SDK-15): a missing finality depth, an unknown kind name, an unknown
    fork and an overlay are refused as specified (`deny_unknown_fields` where it should be, no `#[serde(default)]` that turns a
    missing safety field into a value); the chain is asked, never assumed.
 h. **Hand-off / `import_signed`** (if landed by the tag; CLI-SDK-33's Change of 2026-11-22, item (23), and the owner's Q-R3
@@ -212,7 +212,7 @@ i. **Arweave payment paths** (if landed by the tag; CLI-SDK-21, NODE-SPN-05): th
 j. **The T26 review fixes and the F2 shared line reader** (plan T26, the SDK review of 2026-11-23; added 2026-11-24).
    `T/clients/scaas-sdk/src/line.rs` is the one off-chain reader of the registry line (spec
    `T/docs/superpowers/specs/2026-11-19-registry-verify-only-kinds.md` §11.1, §11.2, §12; CTR-UA-65, CTR-UA-70):
-   `holderOf(ua)` resolved once on the profile's bound registry, the record read at `holder`, the PQZ attachment at
+   `holderOf(ua)` resolved once on the chain profile's bound registry, the record read at `holder`, the PQZ attachment at
    `pqzHome`, the walk at most `MAX_GENERATION` (16) generations, `read_line` / `Line` on one endpoint at one block, a
    revert or an unchecked holder or generation never a silent fallback (A-7, folded into F2), the decoy candidates
    `decoy_candidates` within `DECOYS_MAX`. Check every caller that must go through it does: `require_signed_records`
@@ -226,7 +226,7 @@ j. **The T26 review fixes and the F2 shared line reader** (plan T26, the SDK rev
    final block), B-17 (`read_app` always `FeedsDecryption`, `read_app_plain` the explicit plain read), A2-1 (`seal.rs`
    `msig_ok` / `accepted_ok` with `Current`), A2-4 (`_usable` = `proven || OFFCHAIN` for the holder too), B-20
    (`http::read_capped`, one capped read on both targets), B-22 (`Depth(0)` refused at `Sdk::open` outside chain 31337 or
-   feature `dev-profiles`), B2-15 (`TokenBalance.unknown`); and the findings left open in `STATUS.md` (A2-2, A2-3, A2-7, B2-7,
+   feature `dev-chain-profiles`), B2-15 (`TokenBalance.unknown`); and the findings left open in `STATUS.md` (A2-2, A2-3, A2-7, B2-7,
    B-19's Aptos point): say which are still open at the tag. Every fix should have a red-first test and a killed mutant
    (`T/clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t26-mutants.py`): name a fix whose test cannot fail.
 k. **The review-fix round's rows** (added 2026-11-26; CTR-UA-74, CLI-SDK-34): `account/msig.rs` signs an `msig` with the tag
@@ -301,7 +301,7 @@ number (section 9).
 | 3 | Security | Leads within the unit: every refusal before signing (invariant c); a signature only over bytes rebuilt from named fields; the hand-off import (invariant h); a lying node, gateway or bundler. |
 | 4 | Rules that do not bend | No decryption oracle (invariant d); every RPC read that feeds a decryption under `FeedsDecryption` with the majority option (invariant a; B-17's `read_app` default); explicit parameters; maximal support across families; one rule on every chain. |
 | 5 | Secrets and privacy | Secrets cross the FFI as handles (invariant e); no secret in errors or logs; what the Arweave payer path reveals (invariant i). |
-| 6 | Robustness and denial of service | Every untrusted decode bounded (invariant f; B-20 `http::read_capped` on both targets); profile loading fails closed (invariant g). |
+| 6 | Robustness and denial of service | Every untrusted decode bounded (invariant f; B-20 `http::read_capped` on both targets); chain profile loading fails closed (invariant g). |
 | 7 | Failure handling | Named refusals; no write-ahead row holding a signature when a refusal is due; `Landed` only after finality; failover never mixes nodes inside one read. |
 | 8 | Consistency across languages and layers | Leads within the unit for the SDK side: digests equal `ua-rs` and the contracts, tested with a non-zero unbound value; the line reads equal the registry views; every binding (uniffi, Dart) exposes the same surface as `binding_list.rs`. |
 | 9 | Contract specifics | N/A: no contract code (`MetaTxLib.canon` read only). |

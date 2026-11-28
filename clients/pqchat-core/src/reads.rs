@@ -230,7 +230,7 @@ impl PqChat {
     }
 }
 
-/// Where a session lives: the SDK profile of its home chain and its home instance (fixed for its life, UA-7 §4.2).
+/// Where a session lives: the SDK chain profile of its home chain and its home instance (fixed for its life, UA-7 §4.2).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SessionRef {
     pub chain: String,

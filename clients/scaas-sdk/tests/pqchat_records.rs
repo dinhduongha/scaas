@@ -73,7 +73,7 @@ fn wraps(keys: &Value, prefix: &str) -> Vec<PqWrap> {
 
 async fn core() -> (Arc<AppCore>, String, Arc<Sdk>) {
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![],
+        chain_profiles: vec![],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,

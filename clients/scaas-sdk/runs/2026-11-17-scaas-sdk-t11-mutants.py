@@ -15,15 +15,15 @@ LATEST = ("let w = { use alloy::network::TransactionBuilder; pool.call_tx(alloy:
           "at.endpoint, scaas_rpc::FailureKind::Transport, \"x\")))? };")
 MUTANTS = [
     # the plan's three
-    ("skip the token chainUid check", [(W + "tokens.rs", "if hex(&uid) != profile.chain_uid.to_ascii_lowercase() {",
-                                         "if false && hex(&uid) != profile.chain_uid.to_ascii_lowercase() {")], T + "token_chain_uid_mismatch_is_refused"),
+    ("skip the token chainUid check", [(W + "tokens.rs", "if hex(&uid) != chain_profile.chain_uid.to_ascii_lowercase() {",
+                                         "if false && hex(&uid) != chain_profile.chain_uid.to_ascii_lowercase() {")], T + "token_chain_uid_mismatch_is_refused"),
     ("read balances at latest per token", [(W + "balances.rs", "let w = pool.call_at(&at, *t, Bytes::from(data.clone())).await?;", LATEST)],
      T + "balances_at_one_block"),
     ("show an unlisted name unmarked", [(W + "tokens.rs", "display: format!(\"[unlisted] {symbol}\"),", "display: symbol.clone(),")],
      T + "unlisted_name_is_sanitised"),
     # each check of the task
     ("an unlisted name not stripped", [(W + "tokens.rs", ".filter(|c| !crate::text::hidden(*c))", ".filter(|_| true)")], T + "unlisted_name_is_sanitised"),
-    ("the gateway's chain_uid not compared", [("clients/scaas-sdk/src/wallet/families/mod.rs", ".is_some_and(|u| u.eq_ignore_ascii_case(&c.profile.chain_uid))", ".is_some()")],
+    ("the gateway's chain_uid not compared", [("clients/scaas-sdk/src/wallet/families/mod.rs", ".is_some_and(|u| u.eq_ignore_ascii_case(&c.chain_profile.chain_uid))", ".is_some()")],
      U + "gateway_chain_uid_mismatch_is_refused"),
     ("only type 4 refused", [(W + "native_evm.rs", "if req.tx_type.is_some_and(|t| t > 2) {", "if req.tx_type.is_some_and(|t| t == 4) {")], T + "native_send_types"),
     ("the index's tokens shown listed", [(W + "tokens.rs", "                decimals,\n                listed: false,\n", "                decimals,\n                listed: true,\n")],

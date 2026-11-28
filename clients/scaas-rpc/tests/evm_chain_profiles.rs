@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! SDK plan T40: the EVM profiles of `smartcontracts/evm/chain-uids.json` (Ethereum, OP Mainnet, Arbitrum One, Linea; mainnet
+//! SDK plan T40: the EVM chain profiles of `smartcontracts/evm/chain-uids.json` (Ethereum, OP Mainnet, Arbitrum One, Linea; mainnet
 //! and testnet each; Ethereum Classic dropped by the owner 2026-11-22, decisions CLI-SDK-32, its chain id 61 kept here as the
 //! other chain of Ethereum's block 0), and the chains-arweave plan's T2 and T11 (Avalanche C-Chain and Fuji, which share block
-//! 0; the two Polkadot Hub profiles (Westend dropped by the owner 2026-11-22); Moonbeam and Moonbase Alpha), each with the values its row and its `src/chains/<key>/profile.json` pin, against
+//! 0; the two Polkadot Hub chain profiles (Westend dropped by the owner 2026-11-22); Moonbeam and Moonbase Alpha), each with the values its row and its `src/chains/<key>/chain-profile.json` pin, against
 //! in-process fake nodes: the chain pair check drops an endpoint of the other chain (NET-ALL-25: Ethereum and ETC share block 0,
 //! the chain id separates them; an endpoint naming the chain id over another block 0 is dropped too), and a `finalized` read is
-//! pinned by the hash of the finalized block (EIP-1898, `requireCanonical`) where the profile's finality is the tag.
+//! pinned by the hash of the finalized block (EIP-1898, `requireCanonical`) where the chain profile's finality is the tag.
 use alloy::primitives::{Address, B256, U256};
 use scaas_rpc::evm::EvmPool;
 use scaas_rpc::pool::BlockChoice;
@@ -32,18 +32,18 @@ const KEYS: [&str; 14] = [
 const EVM: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../smartcontracts/evm");
 const WHO: Address = Address::repeat_byte(0x42);
 
-/// A profile: the chain id and `chain_uid` of its chain-uids.json row, the finality of its profile.json (`"tag"` or
-/// `{"depth": n}`; none is no profile).
-struct Profile {
+/// A chain profile: the chain id and `chain_uid` of its chain-uids.json row, the finality of its chain-profile.json (`"tag"` or
+/// `{"depth": n}`; none is no chain profile).
+struct ChainProfile {
     key: &'static str,
     id: u64,
     uid: B256,
     finality: Option<BlockChoice>,
-    /// `profile.json` `pinnedReads` (absent: true)
+    /// `chain-profile.json` `pinnedReads` (absent: true)
     pinned_reads: bool,
 }
 
-fn profiles() -> Vec<Profile> {
+fn chain_profiles() -> Vec<ChainProfile> {
     let rows: Value =
         serde_json::from_str(&std::fs::read_to_string(format!("{EVM}/chain-uids.json")).unwrap())
             .unwrap();
@@ -56,8 +56,8 @@ fn profiles() -> Vec<Profile> {
                 .find(|r| r["key"] == key)
                 .unwrap_or_else(|| panic!("{key}: no chain-uids.json row"));
             let p: Value = serde_json::from_str(
-                &std::fs::read_to_string(format!("{EVM}/src/chains/{key}/profile.json"))
-                    .unwrap_or_else(|_| panic!("{key}: no profile.json")),
+                &std::fs::read_to_string(format!("{EVM}/src/chains/{key}/chain-profile.json"))
+                    .unwrap_or_else(|_| panic!("{key}: no chain-profile.json")),
             )
             .unwrap();
             let finality = match &p["finality"] {
@@ -65,7 +65,7 @@ fn profiles() -> Vec<Profile> {
                 Value::Object(o) => Some(BlockChoice::Depth(o["depth"].as_u64().unwrap())),
                 f => panic!("{key}: finality {f}"),
             };
-            Profile {
+            ChainProfile {
                 key,
                 id: row["chainId"].as_u64().unwrap(),
                 uid: row["chainUid"].as_str().unwrap().parse().unwrap(),
@@ -161,7 +161,7 @@ async fn moving_node(
     url
 }
 
-fn pool(urls: &[&str], p: &Profile) -> EvmPool {
+fn pool(urls: &[&str], p: &ChainProfile) -> EvmPool {
     let e = urls.iter().map(|u| Endpoint::named(u).unwrap()).collect();
     EvmPool::connect(
         NodeList::new(e, Policy::Failover, 2_000, 2_000, 60_000).unwrap(),
@@ -183,10 +183,10 @@ async fn balance(
 }
 
 /// The other chain of a pair: the same block 0 under another chain id (Ethereum's for ETC and back, Fuji's for C-Chain and
-/// back, else the chain id + 1), and the chain id over another block 0. Both are dropped; the profile's own endpoint answers.
+/// back, else the chain id + 1), and the chain id over another block 0. Both are dropped; the chain profile's own endpoint answers.
 #[tokio::test]
 async fn each_profile_drops_an_endpoint_of_the_other_chain() {
-    let ps = profiles();
+    let ps = chain_profiles();
     for p in &ps {
         // the real pairs of one block 0: Ethereum and ETC, C-Chain and Fuji (NET-ALL-25)
         let other_id = match p.id {
@@ -207,7 +207,7 @@ async fn each_profile_drops_an_endpoint_of_the_other_chain() {
         assert_eq!(
             (v, member),
             (U256::from(3), 2),
-            "{}: the profile's own endpoint answers",
+            "{}: the chain profile's own endpoint answers",
             p.key
         );
         // the other chain alone: no answer at all
@@ -245,11 +245,11 @@ async fn each_profile_drops_an_endpoint_of_the_other_chain() {
     assert_eq!(uid(43114), uid(43113));
 }
 
-/// A profile whose finality is the tag (every profile here) reads at the `finalized` block, every request naming it by hash
+/// A chain profile whose finality is the tag (every chain profile here) reads at the `finalized` block, every request naming it by hash
 /// with `requireCanonical`; the agreed read carries that block's number and hash.
 #[tokio::test]
 async fn a_finalized_read_is_pinned_by_hash() {
-    for p in profiles() {
+    for p in chain_profiles() {
         let choice = p.finality.unwrap();
         assert_eq!(choice, BlockChoice::Finalized, "{}: the tag", p.key);
         let seen: Arc<Mutex<Vec<Value>>> = Default::default();
@@ -272,12 +272,12 @@ async fn a_finalized_read_is_pinned_by_hash() {
     }
 }
 
-/// Spec §4.3 (3) on every profile: a log read whose range ends above the answering endpoint's `finalized` block is labelled
+/// Spec §4.3 (3) on every chain profile: a log read whose range ends above the answering endpoint's `finalized` block is labelled
 /// not final (on Avalanche `eth_getLogs` returns nothing for a block not yet executed: no evidence of absence); at or below
 /// it, final. And a transaction's gas is its receipt's, never the header's `gasUsed` (Avalanche sums the gas limits there).
 #[tokio::test]
 async fn a_log_read_above_finalized_is_not_final_and_gas_is_the_receipts() {
-    for p in profiles() {
+    for p in chain_profiles() {
         let own = node(p.id, p.uid, 7, Default::default()).await;
         let pool = pool(&[&own], &p);
         let f = alloy::rpc::types::Filter::new();
@@ -305,12 +305,12 @@ async fn a_log_read_above_finalized_is_not_final_and_gas_is_the_receipts() {
     }
 }
 
-/// Owner 2026-11-22 (decisions ARCH-POS-20 (2)): on a profile whose `pinnedReads` is false (Moonbeam, Moonbase: a read pinned
+/// Owner 2026-11-22 (decisions ARCH-POS-20 (2)): on a chain profile whose `pinnedReads` is false (Moonbeam, Moonbase: a read pinned
 /// by a made-up block hash is answered), every pinned read is refused by name before any request, a read feeding a
-/// decryption included; a plain read still works. Twin: the same pool on a profile with pinned reads answers.
+/// decryption included; a plain read still works. Twin: the same pool on a chain profile with pinned reads answers.
 #[tokio::test]
 async fn a_pinned_read_is_refused_where_pinned_reads_are_not_trusted() {
-    let ps = profiles();
+    let ps = chain_profiles();
     assert_eq!(
         ps.iter()
             .filter(|p| !p.pinned_reads)
@@ -346,14 +346,14 @@ async fn a_pinned_read_is_refused_where_pinned_reads_are_not_trusted() {
     }
 }
 
-/// Owner 2026-11-23 (sticky endpoint): on a profile without pinned reads, a read of several calls goes to one endpoint at
+/// Owner 2026-11-23 (sticky endpoint): on a chain profile without pinned reads, a read of several calls goes to one endpoint at
 /// its latest block (each call names `latest`, never a hash), the head read before and after; a moved head retries the whole
 /// read, at most `STICKY_TRIES` times, then `HeadMoving`. A read feeding a decryption stays refused. Twins: a steady head
 /// answers at once; a head that moves once answers on the retry.
 #[tokio::test]
 async fn a_sticky_read_stays_on_one_endpoint_and_retries_a_moved_head() {
     use scaas_rpc::evm::STICKY_TRIES;
-    let p = profiles()
+    let p = chain_profiles()
         .into_iter()
         .find(|p| p.key == "moonbeam-mainnet")
         .unwrap();

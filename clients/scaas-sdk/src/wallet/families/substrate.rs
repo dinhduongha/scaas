@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Native DOT on a profile's Substrate side (plan T32's read part; decisions CLI-SDK-32's Change of 2026-11-22): Polkadot Hub's
+//! Native DOT on a chain profile's Substrate side (plan T32's read part; decisions CLI-SDK-32's Change of 2026-11-22): Polkadot Hub's
 //! plain sr25519 accounts, the relay chain alike. An SS58 id at the params' prefix (`scaas-ua`'s `ss58_public_key`, else
 //! `Argument`), its `System.Account` key (`scaas-ua`'s `system_account_key`), read at the finalized head through `scaas-rpc`'s
 //! `substrate` client; the native amount is `AccountInfo.free` in planck, no tokens. ARCH-POS-15 by [`super::read_set`]: under

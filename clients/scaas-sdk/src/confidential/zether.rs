@@ -349,7 +349,7 @@ impl super::Confidential {
         Ok(p)
     }
 
-    /// Prepares `zether_shield` (`UAShield` on a Zether token; spec §9.1): `ProfileMismatch`, `Argument` (not a Zether token).
+    /// Prepares `zether_shield` (`UAShield` on a Zether token; spec §9.1): `ChainProfileMismatch`, `Argument` (not a Zether token).
     pub async fn prepare_zether_shield(&self, r: ZetherShield) -> Result<Arc<Prepared>, SdkError> {
         let mut f = Map::new();
         f.insert("toUA".into(), json!(r.to_ua));
@@ -422,7 +422,7 @@ impl super::Confidential {
 
     /// Prepares `UAZetherTransferSingle` (spec §9.1): the words of the holder and the recipient's registered `Y` read at the
     /// final block (§9.4), the proof by the facade, the typed message by its `namedCall`. `WalletLocked`, `ChainUnknown`,
-    /// `ProfileMismatch`, `Argument` (a word set that does not check, a balance below the amount), the pool's codes.
+    /// `ChainProfileMismatch`, `Argument` (a word set that does not check, a balance below the amount), the pool's codes.
     pub async fn prepare_zether_transfer(
         &self,
         r: ZetherTransfer,
@@ -571,10 +571,10 @@ impl super::Confidential {
         fields.insert("decoyFee".into(), json!(r.decoy_fee));
         // P1 (owner 2026-11-19): the gas table's verify row of the Zether UA in the lookup order (chain → module →
         // reference), else the request's figure
-        let (profile, _, _) = evm(&self.sdk, &r.chain)?;
+        let (chain_profile, _, _) = evm(&self.sdk, &r.chain)?;
         let (ua_gas, _) = crate::op::gas::verify_or(
-            &profile.gas,
-            &profile.gas_opt_in,
+            &chain_profile.gas,
+            &chain_profile.gas_opt_in,
             &self.sdk.gas_tables,
             ZETHER_KIND,
             r.ua_signer_gas,
@@ -769,7 +769,7 @@ impl super::Confidential {
             .spawn(async move {
                 let key = handle(&sdk, &p.seed, p.account)?;
                 let (y, ua) = (key.1.y(), key.1.ua());
-                let (profile, chain_id, pool) = evm(&sdk, &p.chain)?;
+                let (chain_profile, chain_id, pool) = evm(&sdk, &p.chain)?;
                 let t = addr20(&p.token.to_ascii_lowercase())?;
                 let mut others = p.others;
                 let mut amounts = vec![];
@@ -813,7 +813,7 @@ impl super::Confidential {
                 let env = json!({"from": hex(&ua), "batch": batch.to_string(), "nonce": nonce.to_string(),
                     "validUntil": e.valid_until.to_string(), "mode": e.mode, "relayer": relayer, "fee": e.fee,
                     "feeRecipient": fee_recipient});
-                let loc = json!({"chainId": chain_id, "chainUid": profile.chain_uid.to_ascii_lowercase(), "token": hex(&t)});
+                let loc = json!({"chainId": chain_id, "chainUid": chain_profile.chain_uid.to_ascii_lowercase(), "token": hex(&t)});
                 let mut meta = env.clone();
                 set(&mut meta, "batch", json!(hex(&batch.to_be_bytes::<32>())))?;
                 let mut req = loc.clone();

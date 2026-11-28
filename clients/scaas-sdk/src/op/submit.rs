@@ -267,7 +267,7 @@ pub(crate) fn sign_tx(
     let id = hex(&scaas_ua::keccak256(&signed.raw));
     // the payer's next nonce after this one, the floor of its next quote in this session
     if let (Some(c), Ok(from)) = (
-        sdk.chain_where(|c| c.profile.chain_id == Some(chain_id))
+        sdk.chain_where(|c| c.chain_profile.chain_id == Some(chain_id))
             .ok(),
         payer_address(sdk, payer),
     ) {
@@ -276,7 +276,7 @@ pub(crate) fn sign_tx(
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         let e = n
-            .entry((c.profile.key.clone(), format!("{from:#x}")))
+            .entry((c.chain_profile.key.clone(), format!("{from:#x}")))
             .or_insert(0);
         *e = (*e).max(nonce.saturating_add(1));
     }
@@ -284,7 +284,7 @@ pub(crate) fn sign_tx(
 }
 
 /// `submit`'s re-check of the quote it takes: a resolved path and the SDK's caps. A gateway quote, built by `quote` or by hand,
-/// is checked as `quote` checks it: a door-A entry and gateways that announce the profile's `chain_uid`.
+/// is checked as `quote` checks it: a door-A entry and gateways that announce the chain profile's `chain_uid`.
 async fn check_quote(sdk: &Sdk, p: Option<&Prepared>, q: &SubmitQuote) -> Result<(), SdkError> {
     match &q.path {
         SubmitPath::Gateway => {
@@ -378,7 +378,7 @@ impl Op {
     /// Signs `prepared` under its check, writes the operation's row (state `signed`) and returns its id (spec §13.4, R17;
     /// owner 2026-11-19, ruling A); the simulation of a self-relay and the send run on and report as `Event::OpState`. An `Err`
     /// means nothing was written or sent (a signature made before a failed write never leaves the SDK): `PreparedUnknown`,
-    /// `PreparedStale`, `PolicyRefused`, `FeeAboveCap`, `SubmitPathNone`, `ProfileMismatch`, a store failure; a self-relay's
+    /// `PreparedStale`, `PolicyRefused`, `FeeAboveCap`, `SubmitPathNone`, `ChainProfileMismatch`, a store failure; a self-relay's
     /// gas recomputed from the signed calldata (owner 2026-11-19, G3: never below the quote's, its transaction sent with it)
     /// above `Limits::max_gas` `SignedGasAboveCap`, above the chain's per-transaction cap `GasAboveTxCap`.
     pub async fn submit(
@@ -402,12 +402,12 @@ impl Op {
                 Op::known(&sdk, &prepared)?;
                 check_quote(&sdk, Some(&prepared), &quote).await?;
                 fresh(&sdk, &prepared).await?;
-                let (profile, chain_id, pool) = evm(&sdk, &prepared.chain())?;
+                let (chain_profile, chain_id, pool) = evm(&sdk, &prepared.chain())?;
                 if quote.path == SubmitPath::Gateway {
                     check_gateways(&sdk, &prepared.chain()).await?;
                 }
                 // the first block the operation may land in: the final block now, before it is signed (P2-5)
-                let from_block = super::final_number(&pool, &profile).await?;
+                let from_block = super::final_number(&pool, &chain_profile).await?;
                 // a retry on the lane of an operation not yet `Expired` by a chain fact is that operation (T13b ruling 7)
                 if let Some(op) = earlier_on_lane(&sdk, &prepared).await? {
                     return Ok(op);
@@ -604,10 +604,10 @@ impl Op {
                         // its stored message and arguments), so a payer's quote of another operation never lowers it
                         let own = {
                             let c = sdk.chain(&row.chain)?;
-                            let profile = &c.profile;
+                            let chain_profile = &c.chain_profile;
                             figure(
                                 &sdk,
-                                profile,
+                                chain_profile,
                                 (&row.entry, &row.kind, signer, row.nonce == "0"),
                                 &row.extra,
                                 &row.message,

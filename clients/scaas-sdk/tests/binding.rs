@@ -440,7 +440,7 @@ mod sync {
         BindingConfig {
             expect_api: 1,
             need_features: scaas_sdk::features(),
-            profiles: vec![],
+            chain_profiles: vec![],
             rp_id: Some("wallet.example".into()),
             limits: Limits::default(),
             gas_tables: vec![],

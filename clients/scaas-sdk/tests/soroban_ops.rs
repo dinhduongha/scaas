@@ -358,7 +358,7 @@ async fn setup_class(
         (202, br#"{"status":"queued","intent_id":"0x01"}"#.to_vec())
     }))
     .await;
-    let profile = ChainProfile {
+    let chain_profile = ChainProfile {
         key: CHAIN.into(),
         family: Family::Soroban,
         chain_id: None,
@@ -395,7 +395,7 @@ async fn setup_class(
     let c2 = clock.clone();
     let store = MemoryStore::new();
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![profile],
+        chain_profiles: vec![chain_profile],
         store: store.clone(),
         authenticator: None,
         rp_id: None,
@@ -519,7 +519,7 @@ async fn prepare_refusals_beside_their_control() {
     r.contract = fam()["sac"].as_str().unwrap().into();
     assert_eq!(
         code(t.w.soroban_prepare(r).await),
-        "ProfileMismatch",
+        "ChainProfileMismatch",
         "an unlisted token"
     );
     let mut r = pay(&t);
@@ -672,13 +672,13 @@ async fn a_handed_off_pay_imports_with_each_check_and_lands() {
     // each check in its order
     let mut b = blob.clone();
     b.chain_uid = format!("0x{}", "11".repeat(32));
-    assert_eq!(import(b, me.clone()).await, "ProfileMismatch");
+    assert_eq!(import(b, me.clone()).await, "ChainProfileMismatch");
     let mut b = blob.clone();
     b.contract = fam()["sac"].as_str().unwrap().into();
     b.message["invocation"]["contract"] = json!(b.contract);
     assert_eq!(
         import(b, me.clone()).await,
-        "ProfileMismatch",
+        "ChainProfileMismatch",
         "an unlisted contract"
     );
     let mut b = blob.clone();
@@ -1083,7 +1083,7 @@ async fn an_own_landing_between_the_reads_is_never_consumed() {
 }
 
 /// Review T26 B-4 (CLI-SDK-08, CLI-SDK-09): a `SorobanPrepared` is a plain record a caller can build, so `soroban_submit` and
-/// `soroban_hand_off` run `prepare`'s checks again before the subject signs: an unlisted token (`ProfileMismatch`), another
+/// `soroban_hand_off` run `prepare`'s checks again before the subject signs: an unlisted token (`ChainProfileMismatch`), another
 /// `from` (`Argument`), an expiry ledger beyond the window (`Argument`), a `valid_until` past or beyond the window
 /// (`ValidUntilRefused`); nothing is signed or sent. The twins: the prepared op as `prepare` gave it submits and hands off.
 #[tokio::test(flavor = "multi_thread")]
@@ -1096,7 +1096,7 @@ async fn submit_and_hand_off_check_a_handed_back_op_again() {
                 contract: fam()["sac"].as_str().unwrap().into(),
                 ..p.clone()
             },
-            "ProfileMismatch",
+            "ChainProfileMismatch",
         ),
         (
             SorobanPrepared {
@@ -1150,7 +1150,7 @@ async fn submit_and_hand_off_check_a_handed_back_op_again() {
 }
 
 /// Spec §4 (the sibling of review T26 B-7, controller call): the gateway path posts only to a gateway that announces the
-/// profile's `chain_uid` for its Soroban chain; one of another chain is not used, none left is `ProfileMismatch` at the quote
+/// chain profile's `chain_uid` for its Soroban chain; one of another chain is not used, none left is `ChainProfileMismatch` at the quote
 /// and at the submit, nothing posted. The twin: `a_pay_through_the_gateways_is_the_vectors_signed_op`.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_gateway_of_another_chain_takes_no_op() {
@@ -1163,9 +1163,9 @@ async fn a_gateway_of_another_chain_takes_no_op() {
     *t.gw_uid.lock().unwrap() = format!("0x{}", "61".repeat(32));
     assert_eq!(
         code(t.w.soroban_quote(p.clone(), SorobanPath::Gateway).await),
-        "ProfileMismatch"
+        "ChainProfileMismatch"
     );
-    assert_eq!(code(t.w.soroban_submit(p, q).await), "ProfileMismatch");
+    assert_eq!(code(t.w.soroban_submit(p, q).await), "ChainProfileMismatch");
     assert!(t.gateway.lock().unwrap().is_empty(), "nothing posted");
 }
 

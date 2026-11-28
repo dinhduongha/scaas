@@ -391,19 +391,19 @@ impl Op {
         d: Draft,
         signed: Option<(Value, u16)>,
     ) -> Result<Arc<Prepared>, SdkError> {
-        let (profile, chain_id, pool) = evm(sdk, &d.chain)?;
-        // a kind the chain's profile disables (owner 2026-11-22): a PQZ operation, a UA signer of that kind
+        let (chain_profile, chain_id, pool) = evm(sdk, &d.chain)?;
+        // a kind the chain profile disables (owner 2026-11-22): a PQZ operation, a UA signer of that kind
         if d.kind == "pqz" {
-            super::kind_enabled(&profile, "pqz")?;
+            super::kind_enabled(&chain_profile, "pqz")?;
         }
         if let KeyRef::Ua { kind, .. } = &d.signer {
-            super::ua_kind_enabled(&profile, *kind)?;
+            super::ua_kind_enabled(&chain_profile, *kind)?;
         }
         // a locked seed refuses before any read (an `msig`'s slot keys are opened when it signs)
         if !matches!(d.signer, KeyRef::Msig { .. } | KeyRef::Signed { .. }) {
             drop(super::key_opened(sdk, &d.signer).await?);
         }
-        let uid: [u8; 32] = super::unhex(&profile.chain_uid)?
+        let uid: [u8; 32] = super::unhex(&chain_profile.chain_uid)?
             .try_into()
             .map_err(|_| SdkError::Argument)?;
         let mut message = d.message;
@@ -543,7 +543,7 @@ impl Op {
         }
         for t in &touched {
             let a = hex(t);
-            let listed = profile
+            let listed = chain_profile
                 .tokens
                 .iter()
                 .find(|l| l.address.eq_ignore_ascii_case(&a));

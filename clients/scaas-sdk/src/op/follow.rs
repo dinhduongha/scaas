@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Following (spec §13.5, CLI-SDK-18): terminal only on a chain fact from a decisive read at the profile's final block `f` (an
+//! Following (spec §13.5, CLI-SDK-18): terminal only on a chain fact from a decisive read at the chain profile's final block `f` (an
 //! agreed read, or under failover the first endpoint when it is not `discovered`): the executed event of the operation's digest
 //! (`Landed`), its lane nonce spent without that event (`Consumed`), `validUntil` below `f`'s timestamp with the nonce unspent
 //! (`Expired`). Everything else is `InFlight` with what is known: a gateway's refusal, every node giving up, a failed or
@@ -99,8 +99,8 @@ impl Op {
                 if was.is_terminal() || row.state == "imported" {
                     return Ok(was);
                 }
-                let (profile, _, pool) = evm(&sdk, &row.chain)?;
-                let choice = final_block(&profile);
+                let (chain_profile, _, pool) = evm(&sdk, &row.chain)?;
+                let choice = final_block(&chain_profile);
                 let now = if row.kind == "native" {
                     native_state(&pool, &row, choice).await
                 } else if row.kind == "registry" {

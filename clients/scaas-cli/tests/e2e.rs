@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Plan T22's `sdk-e2e` driven through the CLI (gate `cli-e2e`, ignored by default: needs `anvil`, `forge` and `cast` in PATH
-//! and `smartcontracts/evm/lib`; a `dev-profiles` build, which takes the anvil profile from a file): the SDK e2e's chain (the
+//! and `smartcontracts/evm/lib`; a `dev-chain-profiles` build, which takes the anvil chain profile from a file): the SDK e2e's chain (the
 //! contracts' own `script/Deploy.s.sol`, a demo `NormalToken` holding half its supply for the seed's EVM key 0), then the
 //! `scaas` binary prepares a `mtxPay`, shows its review and its quote and stops on `n` (nothing sent), then the same command
 //! answered `y` submits it as a self-relay by that key, and `scaas op state` follows it to `Landed`; the receiver's balance
 //! moved by the amount. The session form passes the prepared operation and its quote by name to `op submit`. Local only.
-#![cfg(feature = "dev-profiles")]
+#![cfg(feature = "dev-chain-profiles")]
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -74,7 +74,7 @@ async fn cli_pay_on_anvil() {
     );
     let token = dep["demo_token"].as_str().unwrap().to_ascii_lowercase();
     let uid = cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]);
-    // the SDK e2e's profile: Depth(0) (anvil mines a block per transaction), the measured mtxPay row (no native-key row in
+    // the SDK e2e's chain profile: Depth(0) (anvil mines a block per transaction), the measured mtxPay row (no native-key row in
     // the table yet)
     let gas = scaas_sdk::GasRows {
         base: vec![scaas_sdk::GasBase {
@@ -98,20 +98,20 @@ async fn cli_pay_on_anvil() {
             per_item: None,
         }],
     };
-    let profile = json!({"profiles": [{"key": "anvil", "family": "Evm", "chain_id": 31337, "chain_uid": uid,
+    let chain_profile = json!({"chain_profiles": [{"key": "anvil", "family": "Evm", "chain_id": 31337, "chain_uid": uid,
         "rpc": [{"url": rpc}], "finality": {"Depth": 0}, "tx_gas_cap": 16777216, "registry": null, "factory": null,
         "router": null, "max_valid_secs": null, "tokens": [{"address": token, "symbol": "DEMO", "decimals": 0}],
         "gas": serde_json::to_value(&gas).unwrap()}]});
     let dir = std::env::temp_dir().join(format!("scaas-cli-e2e-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let pf = dir.join("profiles.json");
-    std::fs::write(&pf, profile.to_string()).unwrap();
+    let pf = dir.join("chain_profiles.json");
+    std::fs::write(&pf, chain_profile.to_string()).unwrap();
     let base: Vec<String> = [
         "--json",
         "--data-dir",
         dir.to_str().unwrap(),
-        "--profiles",
+        "--chain-profiles",
         pf.to_str().unwrap(),
     ]
     .map(String::from)

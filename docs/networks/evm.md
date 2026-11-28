@@ -1,7 +1,7 @@
 # EVM chains
 
 Common rules for every family: [networks/README](README.md). Contracts: [contracts/](../contracts/README.md).
-Status: **BUILT** on the SCaaS testnet and anvil; public chains are seeded as `draft` profiles.
+Status: **BUILT** on the SCaaS testnet and anvil; public chains are seeded as `draft` chain profiles.
 
 **Contents**
 
@@ -19,7 +19,7 @@ Status: **BUILT** on the SCaaS testnet and anvil; public chains are seeded as `d
 <a id="tiers"></a><a id="NET-EVM-20"></a>**NET-EVM-20** — **Every EVM chain is in one of three tiers** (owner 2026-11-26;
 the classification of the chains the owner did not name is a controller call under the owner's criterion, and the owner may move
 a chain; status: SPECIFIED, a classification of the facts below, no code reads it). The tier says only whether the SCaaS contract
-set can deploy; it changes no rule (one rule on every chain), and a profile still needs the probes of [NET-EVM-19](#NET-EVM-19)
+set can deploy; it changes no rule (one rule on every chain), and a chain profile still needs the probes of [NET-EVM-19](#NET-EVM-19)
 before `enabled`. **Convention:** wherever the tiers appear, a tier-1 chain is written in **bold**, a tier-2 chain plain, a tier-3
 chain in *italics*.
 
@@ -30,7 +30,7 @@ chain in *italics*.
 3. *Tier 3: not yet eligible.* Anything else: kinds disabled for block gas, a per-transaction limit below EIP-7825's
    2^24 = 16,777,216, a hard runtime cap with no plan to raise it, or facts not measured.
 
-| Tier | Chain (chain id) | Reason (repo facts; the profile READMEs in `smartcontracts/evm/src/chains/<key>/`) |
+| Tier | Chain (chain id) | Reason (repo facts; the chain profile READMEs in `smartcontracts/evm/src/chains/<key>/`) |
 |---|---|---|
 | 1 | **SCaaS testnet** (22779) | Amsterdam from block 1, runtime ceiling 131,072 B ([§2](#2-private-scaas-testnet), [NET-EVM-06](#NET-EVM-06)); owner-named |
 | 1 | **Sepolia** (11155111) | Amsterdam since its fork: runtime 65,536 B, init 131,072 B measured; block 199.8 M; owner-named |
@@ -49,12 +49,12 @@ chain in *italics*.
 | 3 | *Avalanche Fuji* (43113) | block 32 M: `mldsa44`, `mldsa65`, `mldsa87` and PQZ disabled |
 | 3 | *Polkadot Hub* (420420419), *Paseo* (420420417) | REVM's hard 24,576-B runtime cap with no plan to raise it; its gas is no Ethereum gas ([NET-EVM-17](#NET-EVM-17)) |
 | 3 | *Gnosis* (100), *Chiado* (10200) | block gas limit not measured |
-| 3 | *BNB Smart Chain testnet* (97), *Polygon Amoy* (80002), *Hoodi* | not measured (no `profile.json`) |
+| 3 | *BNB Smart Chain testnet* (97), *Polygon Amoy* (80002), *Hoodi* | not measured (no `chain-profile.json`) |
 | 3 | *TRON* | PLANNED; not measured |
 
 Anvil (31337) is a test tool, not a tier. A chain moves tier when its facts change (a fork, a new block gas limit, a measurement).
 
-| Chain | Chain id | Profile | Gas | Finality gate | Status |
+| Chain | Chain id | Foundry profile | Gas | Finality gate | Status |
 |---|---|---|---|---|---|
 | **SCaaS testnet** (private reference chain; tier 1) | 22779 | `scaas-testnet` (Solidity `amsterdam`, [NET-EVM-06](#NET-EVM-06)) | free (base fee 0) | depth 1, quorum 1 | BUILT, first target |
 | Anvil (tests) | 31337 (also 1337) | — | — | depth | BUILT (dev only) |
@@ -74,7 +74,7 @@ Anvil (31337) is a test tool, not a tier. A chain moves tier when its facts chan
 - **Gnosis Chain (100)** is the recommended public chain for B2B: native gas is xDAI, a stable-value coin, so gas
   costs are predictable in unit, though their size still follows the gas price (the often-quoted < $0.001/tx is not a
   measurement). Hard finality is ~160–240 s, not 12.8 min: the Gnosis beacon chain uses 16 slots × 5 s =
-  80 s per epoch, and finalization takes two epochs (≈ 160 s); the profile records 240 s. The switch from `draft`
+  80 s per epoch, and finalization takes two epochs (≈ 160 s); the chain profile records 240 s. The switch from `draft`
   to `enabled` needs a measured p99 of the `latest` → `finalized` gap over 7 days on mainnet. EIP-2537
   (BLS12-381) is live (below).
 - **Celo (42220)** has been an Ethereum L2 on the OP Stack since March 2025; every older assumption (Istanbul BFT,
@@ -103,7 +103,7 @@ Anvil (31337) is a test tool, not a tier. A chain moves tier when its facts chan
   (`polygon-rpc.com` answered 401/403); `mainnet.base.org` (rate-limited), `base-rpc.publicnode.com`. The switch to
   `enabled` follows the same operator gate as Gnosis (measured finality p99 over 7 days, RPC quorum, a passing deployment).
 
-- <a id="NET-EVM-16"></a>**NET-EVM-16** — **Avalanche C-Chain (43114) and Fuji (43113) are seeded `draft` profiles; their
+- <a id="NET-EVM-16"></a>**NET-EVM-16** — **Avalanche C-Chain (43114) and Fuji (43113) are seeded `draft` chain profiles; their
   lanes and readers follow the chain's facts after Helicon** (owner 2026-11-21, [ARCH-POS-19](../decisions.md#ARCH-POS-19)
   Q1; the facts and lane rules controller calls of [ARCH-POS-20](../decisions.md#ARCH-POS-20), owner: no; SPECIFIED, design in the
   [spec](../superpowers/specs/2026-11-21-avax-polkadot-arweave.md) part A). Both share the genesis `0x31ced5b9…a96b` and are told apart by the chain id
@@ -115,21 +115,21 @@ Anvil (31337) is a test tool, not a tier. A chain moves tier when its facts chan
   transactions in flight; the per-transaction ceiling is the live block cap (the sum of gas limits), read, never a constant; real
   gas comes from receipts, since a header's `gasUsed` sums gas limits. No SCaaS contract set deploys before C-Chain has the
   Amsterdam fork ([NET-EVM-06](#NET-EVM-06)); a single contract may deploy earlier under [NET-EVM-18](#NET-EVM-18). `enabled`
-  follows the operator gate of every public profile, the probes of [NET-EVM-19](#NET-EVM-19) included (after Helicon a block is
+  follows the operator gate of every public chain profile, the probes of [NET-EVM-19](#NET-EVM-19) included (after Helicon a block is
   accepted before it executes, so H7 and H8 matter here most).
-- <a id="NET-EVM-17"></a>**NET-EVM-17** — **Polkadot Hub first, Moonbeam second: draft profiles, and Hub is `enabled` only after
-  the probes every profile passes and its weight-to-gas measurement** (owner 2026-11-21, ARCH-POS-19 Q2: the order; the
+- <a id="NET-EVM-17"></a>**NET-EVM-17** — **Polkadot Hub first, Moonbeam second: draft chain profiles, and Hub is `enabled` only after
+  the probes every chain profile passes and its weight-to-gas measurement** (owner 2026-11-21, ARCH-POS-19 Q2: the order; the
   measurement condition a controller call of ARCH-POS-20, owner: no; SPECIFIED, the
   [spec](../superpowers/specs/2026-11-21-avax-polkadot-arweave.md) part C). Hub (pallet-revive) runs solc bytecode on REVM
   through `eth-rpc`, with a hard 24,576-B runtime cap and `tag finalized` (GRANDPA). Before `enabled` the probes of
-  [NET-EVM-19](#NET-EVM-19) pass, as on every EVM profile (H4 matters most here: `eth-rpc` maps Ethereum and Substrate hashes).
+  [NET-EVM-19](#NET-EVM-19) pass, as on every EVM chain profile (H4 matters most here: `eth-rpc` maps Ethereum and Substrate hashes).
   Hub's gas folds `ref_time`, `proof_size` and the storage deposit into one figure with no Ethereum equivalent, so every line
-  priced in Ethereum gas is measured again on Paseo, and the profile's `max_tx_gas` (Hub gas units) is the gas cap
+  priced in Ethereum gas is measured again on Paseo, and the chain profile's `max_tx_gas` (Hub gas units) is the gas cap
   [CLI-RPC-05](../clients/scaas-rpc.md#CLI-RPC-05) and the node use there; an op that does not fit goes to the owner with
   numbers ([ARCH-POS-18](../decisions.md#ARCH-POS-18)). The storage deposit is part of the gas fee: nothing SCaaS writes there is
   ever cleared, so it is never refunded, and a lane's balance alert adds the existential deposit. Moonbeam (Frontier, Ethereum
   gas, EIP-2537 and P-256 present) follows with the same probes and a Moonbase check.
-- <a id="NET-EVM-19"></a>**NET-EVM-19** — **Every EVM profile passes one probe set before `enabled`: block 0, reads by hash,
+- <a id="NET-EVM-19"></a>**NET-EVM-19** — **Every EVM chain profile passes one probe set before `enabled`: block 0, reads by hash,
   head stability and finality** (controller call of 2026-11-21, [ARCH-POS-20](../decisions.md#ARCH-POS-20) C19, owner: no;
   one rule on every chain, never a rule for one chain kind; SPECIFIED, the
   [spec](../superpowers/specs/2026-11-21-avax-polkadot-arweave.md) §6.2). Public reads, no spend, from at least two independent
@@ -146,13 +146,13 @@ Anvil (31337) is a test tool, not a tier. A chain moves tier when its facts chan
   probe runs one foreground sample per invocation; the 24-h and 7-day windows are the operator's scheduler calling it, never a
   background loop.
 
-Ethereum L1, OP Mainnet, Arbitrum One and Linea have `draft` profiles since SDK plan T40 (Ethereum Classic dropped by the
-owner on 2026-11-22, decisions CLI-SDK-32: it has no `finalized` block; its profiles in
+Ethereum L1, OP Mainnet, Arbitrum One and Linea have `draft` chain profiles since SDK plan T40 (Ethereum Classic dropped by the
+owner on 2026-11-22, decisions CLI-SDK-32: it has no `finalized` block; its chain profiles in
 `smartcontracts/evm/legacy/chains/`) (the rows above,
-`smartcontracts/evm/src/chains/<key>/profile.json`, SPECIFIED until their 7-day probe windows and a deployment pass; one
+`smartcontracts/evm/src/chains/<key>/chain-profile.json`, SPECIFIED until their 7-day probe windows and a deployment pass; one
 sample of each probe in `clients/scaas-rpc/runs/2026-11-22-evm-probes-summary.txt`). Any other EVM chain is **unsupported until
-configured**: no profile, no finality gate, no tested deployment. A chain becomes supported only through a chain
-profile with a measured finality gate, an RPC quorum and a passing deployment. Reference values for such a profile,
+configured**: no chain profile, no finality gate, no tested deployment. A chain becomes supported only through a chain
+profile with a measured finality gate, an RPC quorum and a passing deployment. Reference values for such a chain profile,
 to be re-measured before use: Ethereum L1 12-s slots, finality = 2 epochs (~12.8 min); Arbitrum One / Base sequencer
 confirmation ~1 s (soft) vs L1 batch finalization ~15 min (hard); Polygon PoS checkpoint ~25–30 min. A finality gate
 is always the hard value. Gas is never assumed: Zether-sized transactions do not fit every L2 block.
@@ -168,7 +168,7 @@ client test vectors keep the earlier `0x24e43dcbfc9624b23bf89409acd104d6e5671e2c
 constant), profile `scaas-testnet`.** Owner ruling 2026-10-07 (a private chain id of our own); the ids are owner ruling
 2026-11-26 ([NET-EVM-21](../decisions.md#NET-EVM-21)): the SCaaS testnet is 22779 and the future SCaaS mainnet 22777
 (`0x58f9`, `scaas-mainnet`); the name `scaas-testnet` is owner ruling 2026-10-31. Status: the repository is SPECIFIED for
-22779 (chainspec, tools, profiles, vectors); the chain moves at the reset before the pre-freeze tag, a new genesis
+22779 (chainspec, tools, chain profiles, vectors); the chain moves at the reset before the pre-freeze tag, a new genesis
 ([RUNBOOK](../../pqz-core/nethermind/chain/RUNBOOK.md) "Chain id 22779"). Until then the live chain answers chain id
 7622 (`0x1dc6`) with genesis `0x9ae9048b…5b13` (reset 4, 2026-11-15: the RescueVault in the genesis alloc,
 [NET-EVM-14](#NET-EVM-14); `0xf1f491ab…3164` from the 2026-10-31 reset, fs3 Task 13: the CREATE2 deployer in the genesis
@@ -177,8 +177,8 @@ Evmos Testnet. Replay protection is only as good as the chain id, so every signe
 ([NET-ALL-22](README.md#NET-ALL-22)); the new genesis carries the unique `extraData` nonce
 `keccak256("scaas-testnet:22779:2026-11-26")` ([NET-ALL-25](README.md#NET-ALL-25)), so its hash is not reset 4's.
 Genesis hashes of the live EVM chains, two sources each (the SCaaS testnet: one, its own local RPC, after the reset; until
-then the computed value), are in [`chain-uids.json`](../../smartcontracts/evm/chain-uids.json). Nodes bind the profile to
-the genesis hash, not to the chain id alone. The profile, seeds, environment variable names and test vectors use
+then the computed value), are in [`chain-uids.json`](../../smartcontracts/evm/chain-uids.json). Nodes bind the chain profile to
+the genesis hash, not to the chain id alone. The chain profile, seeds, environment variable names and test vectors use
 `scaas-testnet`; the chain's directory is `src/chains/scaas-testnet`. In prose the chain is "the SCaaS testnet". The
 future mainnet, chain id 22777, will be `scaas-mainnet`.
 
@@ -290,7 +290,7 @@ so a transaction priced at 1 wei is never mined; clients price at least `baseFee
 <a id="NET-EVM-05"></a>**NET-EVM-05** — **SCaaS contracts are deployed through a deterministic CREATE2 deployer with
 a fixed salt, with `chain_uid` read from the RPC, and the deploy gate checks every `chainUid()`.** Owner ruling
 2026-10-07; status **SPECIFIED**. The deploy script reads the chain's genesis block hash from the RPC (from ≥ the
-profile's RPC quorum) and passes it as the `chain_uid` constructor argument of every contract that takes one
+chain profile's RPC quorum) and passes it as the `chain_uid` constructor argument of every contract that takes one
 ([NET-ALL-22](README.md#NET-ALL-22)): the token implementations, the factory, `SmartKeyAccountFactory`, `SCaaSDex`,
 the Universal Account registry, and any later contract that checks a signature. Every deployment — implementations,
 factories, registry, DEX — goes through one deterministic CREATE2 deployer with a fixed per-contract salt, so an
@@ -385,8 +385,8 @@ deploy time. Before a mainnet deploy, the chain's testnet runs a real round trip
 client). A contract that fails (3) or (5) waits and goes to the owner: a build for an older fork changes NET-EVM-06, and a missing
 precompile means [ARCH-POS-18](../decisions.md#ARCH-POS-18)'s software path, never a disabled kind. A whole
 SCaaS set still waits for the chain's Amsterdam fork. Design: the [spec](../superpowers/specs/2026-11-21-avax-polkadot-arweave.md) §4.5.
-How it is built (controller calls, ARCH-POS-20 Change of T4): a profile states its fork and caps in
-`smartcontracts/evm/src/chains/<key>/profile.json` (`evmFork`, `codeSizeLimit`, `initCodeSizeLimit`, `txGasCap` (null: none) and
+How it is built (controller calls, ARCH-POS-20 Change of T4): a chain profile states its fork and caps in
+`smartcontracts/evm/src/chains/<key>/chain-profile.json` (`evmFork`, `codeSizeLimit`, `initCodeSizeLimit`, `txGasCap` (null: none) and
 the recorded `blockGasLimit`; a key without the file is refused by name, `FORKCHECK_PROFILE`, except the reset chain `scaas-testnet`
 and a local anvil `local-…-testnet`, which are `amsterdam`; `avalanche-mainnet` and `avalanche-testnet` are `cancun`, 24,576 B and
 49,152 B, no transaction cap), and `deploy.sh` refuses a whole set on any other fork (`FORKCHECK_SET_FORK`); a contract declares its precompiles in
@@ -461,8 +461,8 @@ ratchet. The deploy tests assert regular + state gas against the same budget nex
 Runbook notes: (1) read the genesis hash from every configured RPC and stop if they differ; (2) on a private chain,
 confirm the genesis carries its unique `extraData` nonce before deploying; (3) deploy the CREATE2 deployer once per
 chain, then the implementations, the factory, the `SmartKeyAccountFactory`, the registry and the DEX; (4) run the gate;
-(5) publish the profile update (`chain_uid`, contract addresses, DEX list) to the node's chain row and the clients'
-pinned profiles in the same release; the node re-checks every `chainUid()` at activation and every start
+(5) publish the chain profile update (`chain_uid`, contract addresses, DEX list) to the node's chain row and the clients'
+pinned chain profiles in the same release; the node re-checks every `chainUid()` at activation and every start
 ([NODE-GW-07](../node/gateway.md#NODE-GW-07)).
 
 Transitional (BUILT, P1e): `smartcontracts/scripts/deploy.sh evm <rpc>` runs the forge script `script/Deploy.s.sol` (reads
@@ -841,7 +841,7 @@ state a pruned node lacks. Topology, enodes, start / stop order and recovery: [R
 <a id="limitations"></a>
 
 - Celo `l1_batch` finality and CIP-64 lanes: PLANNED / open ([NET-EVM-01](#NET-EVM-01)).
-- Public profiles stay `draft` until their finality gate is measured and an RPC quorum ≥ 2 is configured.
+- Public chain profiles stay `draft` until their finality gate is measured and an RPC quorum ≥ 2 is configured.
 - The SCaaS testnet has one signer and one RPC provider (the node's quorum is 1); its threat profile is in
   [NET-EVM-04](#NET-EVM-04).
 - PQZ `PRECOMPILE` tokens run only on the SCaaS testnet; `OFFCHAIN` tokens run wherever the code and deploy gas fit, under the

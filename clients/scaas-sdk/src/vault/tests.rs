@@ -385,7 +385,7 @@ const REPO: &[u8] = b"bench hurt jump file august wise shallow faculty impulse s
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn passphrase_unlock_opens_every_vault() {
     let s = crate::Sdk::open(crate::SdkConfig {
-        profiles: vec![],
+        chain_profiles: vec![],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -491,7 +491,7 @@ impl crate::platform::Authenticator for Platform {
 /// A seed with platform unlock and one import, locked, then unlocked by the platform secret.
 async fn platform_session() -> (Arc<crate::Sdk>, String) {
     let s = crate::Sdk::open(crate::SdkConfig {
-        profiles: vec![],
+        chain_profiles: vec![],
         store: MemoryStore::new(),
         authenticator: Some(Arc::new(Platform)),
         rp_id: None,
@@ -587,7 +587,7 @@ async fn lock_drops_the_retained_key() {
 async fn import_key_failed_write_leaves_no_ghost_import() {
     let m = Arc::new(Mem::default());
     let s = crate::Sdk::open(crate::SdkConfig {
-        profiles: vec![],
+        chain_profiles: vec![],
         store: m.clone(),
         authenticator: None,
         rp_id: None,
@@ -642,7 +642,7 @@ async fn import_key_failed_write_leaves_no_ghost_import() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn unlock_of_an_open_seed_keeps_its_session() {
     let s = crate::Sdk::open(crate::SdkConfig {
-        profiles: vec![],
+        chain_profiles: vec![],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -738,7 +738,7 @@ async fn key_locked_vault_skipped_by_seed_wide_loops() {
     .await
     .unwrap();
     let s = crate::Sdk::open(crate::SdkConfig {
-        profiles: vec![],
+        chain_profiles: vec![],
         store: m.clone(),
         authenticator: Some(Arc::new(Platform)),
         rp_id: None,
@@ -814,7 +814,7 @@ async fn key_lock_session(
     how: Option<Unlock>,
 ) -> (Arc<crate::Sdk>, String) {
     let s = crate::Sdk::open(crate::SdkConfig {
-        profiles: vec![],
+        chain_profiles: vec![],
         store,
         authenticator: Some(Arc::new(Platform)),
         rp_id: Some("example.org".into()),
@@ -1133,7 +1133,7 @@ async fn kl_container_locked_with_prf_is_vault_format() {
     .await
     .unwrap();
     let s = crate::Sdk::open(crate::SdkConfig {
-        profiles: vec![],
+        chain_profiles: vec![],
         store: m.clone(),
         authenticator: None,
         rp_id: None,

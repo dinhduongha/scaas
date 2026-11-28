@@ -143,7 +143,7 @@ impl PqChat {
         read_info(&*self.info(ep)?)
     }
 
-    /// The chain stores of `info` on a test chain the app serves (its profile key `…-testnet`): warned about, since a test
+    /// The chain stores of `info` on a test chain the app serves (its chain profile key `…-testnet`): warned about, since a test
     /// chain can be retired with its data (UA-7 P27).
     pub fn test_chain_stores(&self, info: &Info) -> Vec<StoreEntry> {
         info.stores

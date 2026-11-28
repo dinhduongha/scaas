@@ -960,13 +960,13 @@ signatures and HTS (precompile `0x167`), which the code handles behind `IS_HEDER
 nothing is deployed on Hedera. HCS (Hedera Consensus Service) is outside the EVM, and SCaaS has no HCS code
 ([hedera.md](docs/networks/hedera.md)).
 
-Other EVM chains can be added as profiles. Finality, signing domains, passkeys and the availability of each feature
+Other EVM chains can be added as chain profiles. Finality, signing domains, passkeys and the availability of each feature
 per family: [docs/networks/README.md](docs/networks/README.md). Every contract an EVM deploy leaves on a remote chain is
 source-verified on that chain's explorer (Blockscout, Etherscan v2 or Sourcify; [NET-EVM-12](docs/networks/evm.md#NET-EVM-12)).
 
 **Deployment shapes:** public chains (your relayer, partners' and open relayers serve the same contracts); a private
 or permissioned chain (your nodes and admitted peers only); a consortium (each member runs a node)
-([docs/architecture.md](docs/architecture.md#profiles)).
+([docs/architecture.md](docs/architecture.md#chain-profiles)).
 
 ---
 
@@ -1197,7 +1197,7 @@ EIP-1167 clone at a CREATE3 address through a factory, then uses it by meta-tran
 
 | Use case | How SCaaS maps it | Who can pay the fee | Status |
 |---|---|---|---|
-| **Issuing shares and bonds on chain, public or private** | Equity and bond templates: a token with the regulated flags, eligibility in a `ComplianceRegistry`, dividends and coupons as a `Distribution`, redemption at maturity as an `ExchangeOffer`, trading on a managed DEX market ([templates](docs/contracts/asset-suite.md#templates)). A private chain keeps intents among admitted nodes ([profiles](docs/architecture.md#profiles)) | The issuer's relayer at token fee 0; trades on a managed market carry no relayer fee on regulated legs, so the venue pays ([managed markets](docs/contracts/asset-suite.md#8-managed-markets)) | Regulated kinds and `ComplianceRegistry` BUILT, unaudited; `Distribution`, `ExchangeOffer` and managed markets SPECIFIED |
+| **Issuing shares and bonds on chain, public or private** | Equity and bond templates: a token with the regulated flags, eligibility in a `ComplianceRegistry`, dividends and coupons as a `Distribution`, redemption at maturity as an `ExchangeOffer`, trading on a managed DEX market ([templates](docs/contracts/asset-suite.md#templates)). A private chain keeps intents among admitted nodes ([chain profiles](docs/architecture.md#chain-profiles)) | The issuer's relayer at token fee 0; trades on a managed market carry no relayer fee on regulated legs, so the venue pays ([managed markets](docs/contracts/asset-suite.md#8-managed-markets)) | Regulated kinds and `ComplianceRegistry` BUILT, unaudited; `Distribution`, `ExchangeOffer` and managed markets SPECIFIED |
 | **Pooled investment funds and capital contributions** | Members contribute stablecoins and receive fund units (the equity template covers units of a fund); profits go out as a `Distribution`, and an exit is a buyback `ExchangeOffer` of units for stablecoins ([templates](docs/contracts/asset-suite.md#templates)). Contribution terms, valuation and the fund's governance are not specified | The fund manager's relayer at token fee 0; or members, as a token fee | SPECIFIED; fund rules NOT SPECIFIED |
 | **Tokenized real-world assets (fractional real estate, gold, warehoused produce)** | Fractions are a token the issuer mints, with the regulated flags and eligibility where the law requires them ([regulated controls](docs/contracts/asset-suite.md#2-regulated-controls)); an asset already tokenized on chain (a gold token, say) can be wrapped in a reserve-backed SCaaS wrapper, gasless and redeemable from a reserve anyone can read ([token-wrappers](docs/contracts/token-wrappers.md)). Custody of the physical asset, appraisal and legal title are off chain and not specified | The issuer's relayer at token fee 0; or holders, as a token fee | Tokens and wrappers BUILT; regulated kinds BUILT, unaudited; custody and title NOT SPECIFIED |
 | **Decentralized trading of digital assets** | Orders and cancels are signatures in the node's off-chain book; `SCaaSDex` settles one taker against many makers, with no allowance for SCaaS tokens and no gas for traders, and the same orders fill against Uniswap v2, v3 and v4 pools ([dex](docs/contracts/dex.md), [DEX venue](docs/node/dex-venue.md)). Book gossip between relayers is specified | Each trader, as its signed order fee (≤ 1 %, from what it receives), shared with the relayer | BUILT on EVM; book gossip SPECIFIED |

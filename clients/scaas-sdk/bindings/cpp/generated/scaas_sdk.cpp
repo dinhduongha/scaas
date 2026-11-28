@@ -5423,7 +5423,7 @@ BindingConfig FfiConverterTypeBindingConfig::read(RustStream &stream) {
 void FfiConverterTypeBindingConfig::write(RustStream &stream, const BindingConfig &val) {
     FfiConverterUInt32::write(stream, val.expect_api);
     FfiConverterUInt64::write(stream, val.need_features);
-    FfiConverterSequenceTypeChainProfile::write(stream, val.profiles);
+    FfiConverterSequenceTypeChainProfile::write(stream, val.chain_profiles);
     FfiConverterOptionalString::write(stream, val.rp_id);
     FfiConverterTypeLimits::write(stream, val.limits);
     FfiConverterSequenceTypeGasTable::write(stream, val.gas_tables);
@@ -5434,7 +5434,7 @@ uint64_t FfiConverterTypeBindingConfig::allocation_size(const BindingConfig &val
     return 
         FfiConverterUInt32::allocation_size(val.expect_api) +
         FfiConverterUInt64::allocation_size(val.need_features) +
-        FfiConverterSequenceTypeChainProfile::allocation_size(val.profiles) +
+        FfiConverterSequenceTypeChainProfile::allocation_size(val.chain_profiles) +
         FfiConverterOptionalString::allocation_size(val.rp_id) +
         FfiConverterTypeLimits::allocation_size(val.limits) +
         FfiConverterSequenceTypeGasTable::allocation_size(val.gas_tables);
@@ -17403,6 +17403,9 @@ InFlight FfiConverterInFlight::read(RustStream &stream) {
     case 9:
         return InFlight::kSimRefused;
         
+    case 10:
+        return InFlight::kImported;
+        
     default:
         throw std::runtime_error("No matching InFlight variant");
     }
@@ -17445,6 +17448,10 @@ void FfiConverterInFlight::write(RustStream &stream, const InFlight &val) {
         
     case InFlight::kSimRefused:
         stream << static_cast<int32_t>(9);
+        break;
+        
+    case InFlight::kImported:
+        stream << static_cast<int32_t>(10);
         break;
         
     default:
@@ -18339,7 +18346,7 @@ std::shared_ptr<SdkError> FfiConverterSdkError::read(RustStream &stream) {
         return std::make_shared<sdk_error::ChainUnknown>(FfiConverterString::read(stream));
     
     case 19:
-        return std::make_shared<sdk_error::ProfileMismatch>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::ChainProfileMismatch>(FfiConverterString::read(stream));
     
     case 20:
         return std::make_shared<sdk_error::FeatureMissing>(FfiConverterString::read(stream));

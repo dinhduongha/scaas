@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! `admin` (spec §11; plan T18): one entry point per `GovernanceRouter` row of the typed table, `admin_<struct in snake case>`,
-//! the request's fields the struct's named fields (the subject `from` the signer's id, `chainUid` the profile's, the envelope
-//! [`Envelope`]), prepared on the profile's router (`ProfileMismatch` unless its `eip712Domain()` is the profile's router
+//! the request's fields the struct's named fields (the subject `from` the signer's id, `chainUid` the chain profile's, the envelope
+//! [`Envelope`]), prepared on the chain profile's router (`ChainProfileMismatch` unless its `eip712Domain()` is the chain profile's router
 //! domain) and sent by `Op::quote` / `Op::submit` (spec §13; not door-A entries: self-relay, NODE-GW-03). A field whose type is a
 //! struct or a list of structs (`GrantTerms`, `Env`, `WrapLegLimits[]`, `ChainEntries`, a creation's `TokenConfig` /
 //! `DexConfig`, the consent `UASig`) is its named-field JSON text, the node's form, parsed strictly by `scaas-ua`'s typed
@@ -147,7 +147,7 @@ macro_rules! router_ops {
     ($( $req:ident, $f:ident, $name:literal { $( $field:ident : $k:ident => $json:literal ),* } )*) => {
         $(
             // UniFFI's derive reads a literal doc only, never `concat!`
-            /// A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+            /// A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
             #[doc = $name]
             #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
             #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
@@ -158,14 +158,14 @@ macro_rules! router_ops {
                 /// the lane, decimal
                 pub batch: String,
                 $( pub $field: ty!($k), )*
-                /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+                /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
                 pub chain_uid: Option<String>,
                 pub envelope: Envelope,
             }
         )*
         impl Admin {
             $(
-                #[doc = concat!("Prepares `", $name, "` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.")]
+                #[doc = concat!("Prepares `", $name, "` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.")]
                 pub async fn $f(&self, req: $req) -> Result<Arc<Prepared>, SdkError> {
                     #[allow(unused_mut)]
                     let (mut fields, mut extra) = (Map::new(), Map::new());
@@ -309,7 +309,7 @@ pub struct AuditorConsent {
 }
 
 impl Admin {
-    /// A router row: `from` the signer's id, `fields`, `chainUid` the profile's where the struct has one, the envelope; a
+    /// A router row: `from` the signer's id, `fields`, `chainUid` the chain profile's where the struct has one, the envelope; a
     /// creation's `initHash` the keccak of what `scaas-ua` encodes of its config or initializer call.
     #[allow(clippy::too_many_arguments)]
     async fn router(
@@ -329,9 +329,9 @@ impl Admin {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                let (profile, _, _) = evm(&sdk, &chain)?;
+                let (chain_profile, _, _) = evm(&sdk, &chain)?;
                 let router = addr20(
-                    &profile
+                    &chain_profile
                         .router
                         .clone()
                         .ok_or(SdkError::Argument)?
@@ -350,7 +350,7 @@ impl Admin {
                 m.extend(fields);
                 match (row.fields.contains("bytes32 chainUid"), chain_uid) {
                     (true, w) => {
-                        let w = w.unwrap_or(profile.chain_uid);
+                        let w = w.unwrap_or(chain_profile.chain_uid);
                         m.insert("chainUid".into(), json!(hex(&id32(&w)?)));
                     }
                     (false, None) => {}

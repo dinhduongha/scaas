@@ -61,7 +61,7 @@ pub enum KeyRef {
     /// the stored key row `id` of seed `seed` (`AccountRow::Key`: a passkey `webauthn-p256` with its credential id, a
     /// secure-element `p256` key with its handle), signing through the `Authenticator` (`external`)
     Key { seed: String, id: String },
-    /// the `msig` UA `ua` (`0x` + 64 hex) of the profile's registry, signing by the member slots named (CTR-UA-09, CTR-UA-38),
+    /// the `msig` UA `ua` (`0x` + 64 hex) of the chain profile's registry, signing by the member slots named (CTR-UA-09, CTR-UA-38),
     /// each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-07,
     /// CTR-UA-37, CTR-UA-44). A slot's key is never an `Msig` itself (`Argument`).
     Msig { ua: String, slots: Vec<MsigSlot> },
@@ -278,7 +278,7 @@ pub(crate) async fn key_opened(sdk: &Sdk, r: &KeyRef) -> Result<Key, SdkError> {
     key(sdk, r)
 }
 
-/// An EVM chain's profile, chain id and the session's pool (`ChainUnknown`; `Argument` without a chain id).
+/// An EVM chain's chain profile, chain id and the session's pool (`ChainUnknown`; `Argument` without a chain id).
 pub(crate) fn evm(sdk: &Sdk, chain: &str) -> Result<(ChainProfile, u64, Arc<EvmPool>), SdkError> {
     sdk.evm(chain)
 }
@@ -386,7 +386,7 @@ pub(crate) async fn head(pool: &EvmPool) -> Result<(u64, u64), SdkError> {
     Ok(a.value)
 }
 
-/// The number of the profile's final block now (one read): the first block an operation signed after it may land in.
+/// The number of the chain profile's final block now (one read): the first block an operation signed after it may land in.
 pub(crate) async fn final_number(pool: &EvmPool, p: &ChainProfile) -> Result<u64, SdkError> {
     let a = pool
         .read_at_block(
@@ -398,24 +398,24 @@ pub(crate) async fn final_number(pool: &EvmPool, p: &ChainProfile) -> Result<u64
     Ok(a.value)
 }
 
-/// `KindDisabled` where the chain's profile disables `name` (owner 2026-11-22, ARCH-POS-18 confirmed): a UA kind's name, or
+/// `KindDisabled` where the chain profile disables `name` (owner 2026-11-22, ARCH-POS-18 confirmed): a UA kind's name, or
 /// `pqz` for the PQZ token and key attachment; checked before anything is signed.
-pub(crate) fn kind_enabled(profile: &ChainProfile, name: &str) -> Result<(), SdkError> {
-    if profile.disabled_kinds.iter().any(|k| k == name) {
+pub(crate) fn kind_enabled(chain_profile: &ChainProfile, name: &str) -> Result<(), SdkError> {
+    if chain_profile.disabled_kinds.iter().any(|k| k == name) {
         return Err(SdkError::KindDisabled);
     }
     Ok(())
 }
 
 /// [`kind_enabled`] of UA kind `kind` (by its name in `scaas-ua`'s table; a kind not in it has no name to disable).
-pub(crate) fn ua_kind_enabled(profile: &ChainProfile, kind: u16) -> Result<(), SdkError> {
+pub(crate) fn ua_kind_enabled(chain_profile: &ChainProfile, kind: u16) -> Result<(), SdkError> {
     match scaas_ua::KINDS.iter().find(|k| k.kind == kind) {
-        Some(k) => kind_enabled(profile, k.name),
+        Some(k) => kind_enabled(chain_profile, k.name),
         None => Ok(()),
     }
 }
 
-/// The profile's final block (spec §13.5).
+/// The chain profile's final block (spec §13.5).
 pub(crate) fn final_block(p: &ChainProfile) -> BlockChoice {
     match p.finality {
         crate::Finality::Finalized => BlockChoice::Finalized,

@@ -38,7 +38,7 @@ fn load(p: &str) -> Value {
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 
-fn profile(urls: &[String]) -> ChainProfile {
+fn chain_profile(urls: &[String]) -> ChainProfile {
     ChainProfile {
         key: "local-testnet".into(),
         family: Family::Evm,
@@ -76,13 +76,13 @@ fn profile(urls: &[String]) -> ChainProfile {
 }
 
 async fn open(store: Arc<dyn SecureStore>, urls: &[String]) -> Arc<Sdk> {
-    let profiles = if urls.is_empty() {
+    let chain_profiles = if urls.is_empty() {
         vec![]
     } else {
-        vec![profile(urls)]
+        vec![chain_profile(urls)]
     };
     Sdk::open(SdkConfig {
-        profiles,
+        chain_profiles,
         store,
         authenticator: None,
         rp_id: None,
@@ -555,16 +555,16 @@ async fn delegated_eoa_marked() {
     assert!(!of(&p.id), "control: an EOA without code");
 }
 
-/// P2-3: `marks` reads through the session's pool, pinned to the profile's `chain_uid`: it runs on a `strict_majority` profile
+/// P2-3: `marks` reads through the session's pool, pinned to the chain profile's `chain_uid`: it runs on a `strict_majority` chain profile
 /// (a pool without the pinned uid is refused there).
 #[tokio::test(flavor = "multi_thread")]
 async fn marks_on_a_strict_majority_profile() {
     let f = fake(&[], &[]);
     let urls = [serve(f.clone()).await, serve(f).await];
-    let mut p = profile(&urls);
+    let mut p = chain_profile(&urls);
     p.rpc_policy = scaas_rpc::Policy::StrictMajority;
     let s = Sdk::open(SdkConfig {
-        profiles: vec![p],
+        chain_profiles: vec![p],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -720,7 +720,7 @@ fn kind_home_view(registry: &str, kind: u64, home: &str) -> (String, String, Str
     )
 }
 
-/// Plan Task 17: a registration's target is `kindHome(kind)` of the profile's registry, which must be that registry:
+/// Plan Task 17: a registration's target is `kindHome(kind)` of the chain profile's registry, which must be that registry:
 /// another home (verify-only there) `RegistrationVerifyOnly`, none `RegistrationKindDisabled`; control: its own home.
 #[tokio::test(flavor = "multi_thread")]
 #[allow(non_snake_case)] // the plan's name (Task 17)
@@ -741,7 +741,7 @@ async fn register_target_is_kindHome() {
     assert_eq!(code(at(0x0199).await), "RegistrationKindDisabled");
 }
 
-/// Plan Task 17: a key write of `ua` goes to `holderOf(ua).holder`, read once on the profile's registry; a UA no generation
+/// Plan Task 17: a key write of `ua` goes to `holderOf(ua).holder`, read once on the chain profile's registry; a UA no generation
 /// holds is `UaUnregistered`; a malformed id `Argument`.
 #[tokio::test(flavor = "multi_thread")]
 async fn key_write_target_is_holder() {

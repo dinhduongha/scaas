@@ -755,6 +755,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   ImportWords dco_decode_box_autoadd_import_words(dynamic raw);
 
   @protected
+  ImportedKey dco_decode_box_autoadd_imported_key(dynamic raw);
+
+  @protected
   KemRecord dco_decode_box_autoadd_kem_record(dynamic raw);
 
   @protected
@@ -2678,6 +2681,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   ImportWords sse_decode_box_autoadd_import_words(SseDeserializer deserializer);
+
+  @protected
+  ImportedKey sse_decode_box_autoadd_imported_key(SseDeserializer deserializer);
 
   @protected
   KemRecord sse_decode_box_autoadd_kem_record(SseDeserializer deserializer);
@@ -5045,6 +5051,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_box_autoadd_import_words(
     ImportWords self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_imported_key(
+    ImportedKey self,
     SseSerializer serializer,
   );
 

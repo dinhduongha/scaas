@@ -57,7 +57,7 @@ void main() {
 
   test('e2e smoke: a native send prepared, signed, sent and followed to Landed through the binding', () async {
     final uid = ((await rpc(url, 'eth_getBlockByNumber', ['0x0', false])) as Map)['hash'] as String;
-    final profile = ChainProfile(
+    final chainProfile = ChainProfile(
       key: 'anvil',
       family: Family.evm,
       chainId: BigInt.from(31337),
@@ -77,7 +77,7 @@ void main() {
       disabledKinds: const [],
       pinnedReads: true,
     );
-    final sdk = await openSdk(MemStore(), FakeAuth(), profiles: [profile]);
+    final sdk = await openSdk(MemStore(), FakeAuth(), chainProfiles: [chainProfile]);
     final seed = await sdk.vault().importWords(req: ImportWords(label: 'main', words: sec(repo), vaultPassphrase: sec(pass)));
     final key = KeyRef.native(seed: seed.id, network: 'evm', index: 0);
     final q = await sdk.wallet().prepareNativeSend(req: NativeSend(key: key, chain: 'anvil', to: to, value: '1'));

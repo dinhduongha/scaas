@@ -79,7 +79,7 @@ struct T {
     store: Arc<Flaky>,
     chain: Fake,
     seed: String,
-    profile: ChainProfile,
+    chain_profile: ChainProfile,
 }
 
 fn endpoint(url: &str) -> EndpointConfig {
@@ -91,27 +91,27 @@ fn endpoint(url: &str) -> EndpointConfig {
     }
 }
 
-async fn open(store: Arc<Flaky>, profile: ChainProfile, limits: Limits) -> Arc<Sdk> {
-    open_at(store, profile, limits, 1_800_000_000, None).await
+async fn open(store: Arc<Flaky>, chain_profile: ChainProfile, limits: Limits) -> Arc<Sdk> {
+    open_at(store, chain_profile, limits, 1_800_000_000, None).await
 }
 
 /// `open` on a clock fixed at `now`.
 async fn open_at(
     store: Arc<Flaky>,
-    profile: ChainProfile,
+    chain_profile: ChainProfile,
     limits: Limits,
     now: u64,
     auth: Option<Arc<dyn crate::platform::Authenticator>>,
 ) -> Arc<Sdk> {
     Sdk::open(SdkConfig {
-        profiles: vec![profile],
+        chain_profiles: vec![chain_profile],
         store,
         rp_id: auth.as_ref().map(|_| RP_ID.to_string()),
         authenticator: auth,
         runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
         limits,
         clock: Some(std::sync::Arc::new(move || now)),
-        // a module table every test SDK holds; read only by a profile that opts in to `vault`
+        // a module table every test SDK holds; read only by a chain profile that opts in to `vault`
         gas_tables: vec![crate::GasTable {
             name: "vault".into(),
             family: "evm".into(),
@@ -139,7 +139,7 @@ async fn setup_with(
     for _ in 0..gateways {
         gws.push(endpoint(&serve(chain.clone()).await));
     }
-    let mut profile = ChainProfile {
+    let mut chain_profile = ChainProfile {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
@@ -170,9 +170,16 @@ async fn setup_with(
         family_params: None,
     };
     let mut limits = Limits::default();
-    edit(&mut profile, &mut limits);
+    edit(&mut chain_profile, &mut limits);
     let store = Arc::new(Flaky::default());
-    let sdk = open_at(store.clone(), profile.clone(), limits, 1_800_000_000, auth).await;
+    let sdk = open_at(
+        store.clone(),
+        chain_profile.clone(),
+        limits,
+        1_800_000_000,
+        auth,
+    )
+    .await;
     let words =
         Arc::new(SecretBytes::from_zeroizing(Zeroizing::new(REPO.as_bytes().to_vec())).unwrap());
     let pass =
@@ -192,7 +199,7 @@ async fn setup_with(
         store,
         chain,
         seed,
-        profile,
+        chain_profile,
     }
 }
 
@@ -574,7 +581,7 @@ async fn in_estimate_adds_the_l1_component() {
     }
 }
 
-/// T26 B2-1: the transaction's own gas is table data: a profile whose tables carry no transaction row quotes nothing
+/// T26 B2-1: the transaction's own gas is table data: a chain profile whose tables carry no transaction row quotes nothing
 /// (`GasUnquoted`; a gateway quote `gas: None`), the control with it quotes.
 #[tokio::test(flavor = "multi_thread")]
 async fn no_transaction_row_no_figure() {
@@ -1015,13 +1022,13 @@ async fn write_ahead_then_send() {
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert_eq!(state::row(&t.sdk, &op).await.unwrap().state, "signed");
     t.store.fail_sent.store(false, SeqCst);
-    let again = open(t.store.clone(), t.profile.clone(), Limits::default()).await;
+    let again = open(t.store.clone(), t.chain_profile.clone(), Limits::default()).await;
     assert_eq!(again.op().resume().await.unwrap(), 1);
     let sent = sent_txs(&t, 2).await;
     assert_eq!(sent[1], first[0], "the same bytes");
     assert_eq!(state::row(&again, &op).await.unwrap().state, "sent");
     // a row `sent` is not sent again at restart; `resend` sends the same bytes
-    let third = open(t.store.clone(), t.profile.clone(), Limits::default()).await;
+    let third = open(t.store.clone(), t.chain_profile.clone(), Limits::default()).await;
     assert_eq!(third.op().resume().await.unwrap(), 0);
     assert_eq!(t.chain.lock().unwrap().sent.len(), 2);
     third.op().resend(op.clone(), q).await.unwrap();
@@ -1216,13 +1223,13 @@ async fn gateway_chain_uid_mismatch_is_refused() {
     assert_eq!(
         code(t.sdk.op().quote(p.clone(), SubmitPath::Gateway).await),
         "Ok",
-        "control: the gateway's chain_uid is the profile's"
+        "control: the gateway's chain_uid is the chain profile's"
     );
     t.chain.lock().unwrap().gw_info["chains"][0]["chain_uid"] =
         format!("0x{}", "61".repeat(32)).into();
     assert_eq!(
         code(t.sdk.op().quote(p.clone(), SubmitPath::Gateway).await),
-        "ProfileMismatch"
+        "ChainProfileMismatch"
     );
     assert_eq!(
         code(
@@ -1231,7 +1238,7 @@ async fn gateway_chain_uid_mismatch_is_refused() {
                 .quote(p.clone(), SubmitPath::Auto { payer: None })
                 .await
         ),
-        "ProfileMismatch",
+        "ChainProfileMismatch",
         "Auto too"
     );
     t.chain.lock().unwrap().gw_info["chains"][0]
@@ -1240,7 +1247,7 @@ async fn gateway_chain_uid_mismatch_is_refused() {
         .remove("chain_uid");
     assert_eq!(
         code(t.sdk.op().quote(p, SubmitPath::Gateway).await),
-        "ProfileMismatch",
+        "ChainProfileMismatch",
         "none announced: refused too"
     );
     assert!(
@@ -1378,7 +1385,7 @@ async fn an_operation_without_a_gas_row_is_gas_unquoted() {
         ),
         "Ok"
     );
-    // the reference table, only on the profile's opt-in: the router's ordered cancel by a native EVM key on a used lane
+    // the reference table, only on the chain profile's opt-in: the router's ordered cancel by a native EVM key on a used lane
     // (`mtxCancelNonce_router`)
     for opt_in in [false, true] {
         let t = setup(0, |p, _| {
@@ -1594,7 +1601,7 @@ async fn quote_names_its_gas_source_in_order() {
         q.gas_limit,
         gas::with_margin(100_000 + 21_000 + 64 * len(&p))
     );
-    // the module table the profile opts in to
+    // the module table the chain profile opts in to
     let t = setup(0, src(&["vault"], false)).await;
     let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
     let q = quote(&t, p.clone(), Some(500_000)).await.unwrap();
@@ -1720,7 +1727,7 @@ async fn sim_refused_is_written_and_followed() {
             .iter()
             .any(|b| b.contains("eth_call") && b.contains(&row.calldata[2..])));
         assert!(t.chain.lock().unwrap().sent.is_empty(), "nothing sent");
-        let again = open(t.store.clone(), t.profile.clone(), Limits::default()).await;
+        let again = open(t.store.clone(), t.chain_profile.clone(), Limits::default()).await;
         assert_eq!(again.op().resume().await.unwrap(), 0, "not sent at restart");
         // another relayer lands the recorded calldata: the operation follows to the chain fact
         {
@@ -1875,7 +1882,7 @@ async fn one_prepared_submits_once() {
 }
 
 /// P3: a hand-built gateway quote is checked as `quote` checks it: a non-door-A entry is `SubmitPathNone`, gateways that do not
-/// announce the profile's `chain_uid` are `ProfileMismatch`; nothing is signed.
+/// announce the chain profile's `chain_uid` are `ChainProfileMismatch`; nothing is signed.
 #[tokio::test(flavor = "multi_thread")]
 async fn hand_built_gateway_quote_is_checked() {
     let t = setup(1, |_, _| {}).await;
@@ -1905,7 +1912,7 @@ async fn hand_built_gateway_quote_is_checked() {
         json!(format!("0x{}", "61".repeat(32)));
     assert_eq!(
         code(t.sdk.op().submit(p.clone(), by_hand(1)).await),
-        "ProfileMismatch"
+        "ChainProfileMismatch"
     );
     assert_eq!(signs(&t), 0);
     assert!(t.chain.lock().unwrap().bodies.is_empty(), "nothing posted");
@@ -2046,7 +2053,7 @@ async fn the_prepared_table_drops_expired_entries() {
 }
 
 /// Owner 2026-11-19, T13b ruling 1: an operation's `validUntil` is held to the SDK's clock (a fixed one here): one already past,
-/// or further ahead than the chain's window (the profile's, else the limits' default), is `ValidUntilRefused`, so an
+/// or further ahead than the chain's window (the chain profile's, else the limits' default), is `ValidUntilRefused`, so an
 /// endpoint whose clock runs ahead cannot stretch a signature's life; inside the window it prepares (the controls).
 #[tokio::test(flavor = "multi_thread")]
 async fn valid_until_is_held_to_the_sdk_clock() {
@@ -2078,12 +2085,12 @@ async fn valid_until_is_held_to_the_sdk_clock() {
         code(Op::prepare(&t.sdk, until(&t, NOW + 30 * 86_400 + 60)).await),
         "ValidUntilRefused"
     );
-    // the profile's own window
+    // the chain profile's own window
     let t2 = setup(1, |p, _| p.max_valid_secs = Some(600)).await;
     assert_eq!(
         code(Op::prepare(&t2.sdk, until(&t2, NOW + 601)).await),
         "ValidUntilRefused",
-        "the profile's window"
+        "the chain profile's window"
     );
     assert_eq!(
         code(Op::prepare(&t2.sdk, until(&t2, NOW + 600)).await),
@@ -2113,7 +2120,7 @@ async fn terminal_rows_pruned_after_retention() {
     let day = 86_400;
     let soon = open_at(
         t.store.clone(),
-        t.profile.clone(),
+        t.chain_profile.clone(),
         Limits::default(),
         1_800_000_000 + 90 * day - 1,
         None,
@@ -2128,7 +2135,7 @@ async fn terminal_rows_pruned_after_retention() {
     );
     let late = open_at(
         t.store.clone(),
-        t.profile.clone(),
+        t.chain_profile.clone(),
         Limits::default(),
         1_800_000_000 + 90 * day,
         None,
@@ -2140,7 +2147,7 @@ async fn terminal_rows_pruned_after_retention() {
     assert!(state::row(&late, &ended).await.is_err(), "pruned");
     let much_later = open_at(
         t.store.clone(),
-        t.profile.clone(),
+        t.chain_profile.clone(),
         Limits::default(),
         1_800_000_000 + 900 * day,
         None,
@@ -2630,7 +2637,7 @@ async fn passkey_rp_id_from_config() {
         "the configured RP ID"
     );
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![t.profile.clone()],
+        chain_profiles: vec![t.chain_profile.clone()],
         store: MemoryStore::new(),
         rp_id: None,
         authenticator: Some(auth),
@@ -3391,7 +3398,7 @@ async fn bls_multi_register_quote_by_n() {
     );
 }
 
-/// Spec 2026-11-19-registry-verify-only-kinds §12 (CTR-UA-65): a group registration goes to `kindHome(0x0121)` of the profile's
+/// Spec 2026-11-19-registry-verify-only-kinds §12 (CTR-UA-65): a group registration goes to `kindHome(0x0121)` of the chain profile's
 /// registry, which must be that registry: another home (the registry carries the kind verify-only) is `RegistrationVerifyOnly`,
 /// none `RegistrationKindDisabled`, nothing quoted or sent; control: the registry its own home quotes.
 #[tokio::test(flavor = "multi_thread")]
@@ -3610,7 +3617,7 @@ async fn a_simulation_down_in_transport_is_sent_at_the_next_resume() {
     tokio::time::sleep(Duration::from_millis(200)).await;
     t.store.fail_sent.store(false, SeqCst);
     t.chain.lock().unwrap().sim_down = true;
-    let again = open(t.store.clone(), t.profile.clone(), Limits::default()).await;
+    let again = open(t.store.clone(), t.chain_profile.clone(), Limits::default()).await;
     assert_eq!(again.op().resume().await.unwrap(), 1);
     let row = state::row(&again, &op).await.unwrap();
     assert_eq!(
@@ -3629,7 +3636,7 @@ async fn a_simulation_down_in_transport_is_sent_at_the_next_resume() {
     assert_eq!(state::row(&again, &op).await.unwrap().state, "sent");
 }
 
-/// Review T26 B-8 (spec §13.4): `Op::resume` sends only rows of an EVM profile; a row of another family (a Soroban row cut
+/// Review T26 B-8 (spec §13.4): `Op::resume` sends only rows of an EVM chain profile; a row of another family (a Soroban row cut
 /// between its write-ahead and its send) is left as it is, never marked `sent`. The twin: an EVM row is sent
 /// (`write_ahead_then_send`).
 #[tokio::test(flavor = "multi_thread")]
@@ -3652,7 +3659,7 @@ async fn resume_leaves_another_familys_row() {
     other.chain = "soroban-local".into();
     other.name = "soroban".into();
     state::put(&t.sdk, &other).await.unwrap();
-    let again = open(t.store.clone(), t.profile.clone(), Limits::default()).await;
+    let again = open(t.store.clone(), t.chain_profile.clone(), Limits::default()).await;
     assert_eq!(again.op().resume().await.unwrap(), 1, "the EVM row only");
     let r = state::row(&again, "sor-0001").await.unwrap();
     assert_eq!(
@@ -3697,7 +3704,7 @@ async fn a_gateway_down_or_of_another_chain_is_left_out() {
     let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
     assert_eq!(
         code(t.sdk.op().quote(p, SubmitPath::Gateway).await),
-        "ProfileMismatch"
+        "ChainProfileMismatch"
     );
     // the twin: two good gateways
     let t = setup(2, |_, _| {}).await;
@@ -3706,7 +3713,7 @@ async fn a_gateway_down_or_of_another_chain_is_left_out() {
 }
 
 /// Review T26 B-11 (CLI-RPC-09, owner 2026-11-17, T13 S7): under `strict_majority` a relayed operation's failed-for-good
-/// (`Consumed`, `Expired`) rests on the agreed read at the `finalized` block; a profile whose final block is a depth reads the
+/// (`Consumed`, `Expired`) rests on the agreed read at the `finalized` block; a chain profile whose final block is a depth reads the
 /// finalized block again when its own read shows one. The nonce spent at the depth's block but not at `finalized`: in
 /// flight; spent at `finalized` too: `Consumed`. The twin under `failover` ends at the depth (one endpoint's basis).
 #[tokio::test(flavor = "multi_thread")]

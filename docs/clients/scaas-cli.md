@@ -13,7 +13,7 @@ in decisions.md. UNAUDITED.
 2. [Commands](#2-commands)
 3. [Output, errors and exit codes](#3-output-errors-and-exit-codes)
 4. [Secrets](#4-secrets)
-5. [Profiles, overlay and data directory](#5-profiles-overlay-and-data-directory)
+5. [Chain profiles, overlay and data directory](#5-chain-profiles-overlay-and-data-directory)
 6. [Features](#6-features)
 7. [Tests](#7-tests)
 8. [Not built](#8-not-built)
@@ -26,7 +26,7 @@ calls in decisions.md, CLI-SDK-17; PLANNED for the app cores, owner 2026-11-27, 
 flags, JSON or a table; it shows the review and the quote and asks before submitting. Passphrases, words and keys come from the
 terminal without echo or from a file descriptor, never from the command line or the environment; nothing secret is printed except a
 new seed's one reveal. It shares its data directory with the TUI and the app under the keystore's lock, holds no logic of its own and
-serves as the reference client of the SDK's end-to-end tests. Its profiles are pinned (owner 2026-11-17): compiled in or digest-pinned in a release build; a profile file only in a development build that says so on every run; an overlay may add a credential by file and lower caps, never change a `chain_uid`, a contract or an RPC list; a release build compiles in the profiles of the chains
+serves as the reference client of the SDK's end-to-end tests. Its chain profiles are pinned (owner 2026-11-17): compiled in or digest-pinned in a release build; a chain profile file only in a development build that says so on every run; an overlay may add a credential by file and lower caps, never change a `chain_uid`, a contract or an RPC list; a release build compiles in the chain profiles of the chains
 [chain-support.md](../networks/chain-support.md) marks for release (owner 2026-11-27). It links the app cores `pqvault-core` and
 `pqchat-core`, each behind its own feature, and `scaas-matrix` for PqChat's Matrix transport (owner 2026-11-27); every app-core
 write is signed only after the confirm ([CLI-SDK-36](../decisions.md#CLI-SDK-36)). It shares its call and action names with
@@ -48,7 +48,7 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
 - **Flags.** A request struct's fields, flattened, or one flag per parameter; `--a.b x` sets a nested field; a repeated flag is
   a list; a value in `{…}` or `[…]` is JSON; other values are read as the SDK field's type asks (number, bool, text, `0x` hex
   bytes). `-` and `_` are the same in a flag's name. An unknown flag is refused.
-- **Options** before the group: `--data-dir <dir>`, `--overlay <file>`, `--profiles <file>` (a `dev-profiles` build only),
+- **Options** before the group: `--data-dir <dir>`, `--overlay <file>`, `--chain-profiles <file>` (a `dev-chain-profiles` build only),
   `--unlock <seed>` (repeatable) with `--passphrase-fd <n>`, `--app <file>` (the `AppDesc` JSON of the `app-core` group),
   `--path <SubmitPath>` (a name or JSON; default `Auto` without a payer), `--json`, `--yes`, `--as <name>` (a session).
 - **Confirm classes.** `op` (130 commands): the call returns an operation object (a prepared operation, registry writes, a
@@ -94,7 +94,7 @@ retyped field unless the minor moved with it.
 `main`; tests `tests/cli.rs` `one_command_per_sdk_call_both_ways` (exit 2), `json_output_has_named_fields` (the named code)).
 A refusal prints `error: <Code> <detail>` on stderr, or with `--json` `{"error": "<Code>", "detail": "<detail>"}`; nothing of it
 goes to stdout. `<Code>` is the SDK's stable code (`SdkError::code`) or one of the CLI's own: `Argument`, `UnknownCommand`,
-`UnknownFlag`, `NotConfirmed`, `NoTerminal`, `SecretUnreadable`, `OutputTooLarge`, `ProfilesPinned`, `ProfilesRefused`,
+`UnknownFlag`, `NotConfirmed`, `NoTerminal`, `SecretUnreadable`, `OutputTooLarge`, `ChainProfilesPinned`, `ChainProfilesRefused`,
 `DataDirMissing`, `DataDirUnusable`, `AppMissing`, `Internal`. The detail of a CLI code names a flag, a file or a count, at
 most 64 characters, escaped as table output; an SDK refusal prints no detail, so no secret or remote text reaches the
 terminal. Exit codes: 0 success; 1 a refusal; 2 an unknown command or flag; 70 the runtime cannot start.
@@ -108,18 +108,18 @@ or a signature is `0x` + hex. `--unlock <seed>` unlocks with `--passphrase-fd` (
 seed's words are shown once, after the typed word `reveal`, never on `--yes`; without an answer they stay hidden. No secret is
 printed otherwise: an app key is a handle that is never readable, and `vault signature-from-compact` reports only validity.
 
-## 5. Profiles, overlay and data directory
+## 5. Chain profiles, overlay and data directory
 
-**BUILT** except the digest-pinned profile file.
+**BUILT** except the digest-pinned chain profile file.
 
-- **Chain profiles.** A release build uses the profiles compiled into it (`clients/scaas-cli/profiles/release.json`) and no
-  other: `--profiles` is `ProfilesPinned`. As at `66a39524c` that file holds no profile, so a release build reaches no chain
-  yet. A `dev-profiles` build takes `--profiles <file>` (at most 64 KiB) and prints on every run a banner with the file's
-  SHA-256, or that it runs the release profiles. A profile without a finality (the tag or a depth) is `ProfilesRefused`.
-  The second pinned form of CLI-SDK-17, a profile file shipped beside the binary with a digest it pins, is SPECIFIED, not
+- **Chain profiles.** A release build uses the chain profiles compiled into it (`clients/scaas-cli/chain-profiles/release.json`) and no
+  other: `--chain-profiles` is `ChainProfilesPinned`. As at `66a39524c` that file holds no chain profile, so a release build reaches no chain
+  yet. A `dev-chain-profiles` build takes `--chain-profiles <file>` (at most 64 KiB) and prints on every run a banner with the file's
+  SHA-256, or that it runs the release chain profiles. A chain profile without a finality (the tag or a depth) is `ChainProfilesRefused`.
+  The second pinned form of CLI-SDK-17, a chain profile file shipped beside the binary with a digest it pins, is SPECIFIED, not
   built, and stays unbuilt until a packager asks for it (owner 2026-11-27).
-- **A release's profiles** (SPECIFIED; owner 2026-11-27). A release build compiles in the profiles of the chains
-  [chain-support.md](../networks/chain-support.md) marks for release. Gap: `profiles/release.json` holds no profile, and
+- **A release's chain profiles** (SPECIFIED; owner 2026-11-27). A release build compiles in the chain profiles of the chains
+  [chain-support.md](../networks/chain-support.md) marks for release. Gap: `chain-profiles/release.json` holds no chain profile, and
   chain-support.md marks no chain for release yet.
 - **Overlay.** `--overlay <file>`, else `$XDG_CONFIG_HOME/scaas/overlay.json` when present: JSON, unknown fields refused, at
   most 64 KiB. It may only lower `limits` and add `credentials` per endpoint label, by a file (refused when group- or
@@ -137,18 +137,18 @@ set, `n2304-kmax4096`), `dex`, `admin`, `classical-roots`, `app-core`, `pqchat-r
 without defaults. It never links `raw-native` or `opaque-calls` (no input that signs undecoded bytes, as
 [CLI-TUI-17](scaas-tui.md#CLI-TUI-17)), `vectors` (the SDK's test feature, refused by `scripts/check_test_features.py`) or
 `arweave` (a permanent public upload, [CLI-SDK-21](scaas-sdk.md#CLI-SDK-21)); the SDK calls those features add are listed by
-`scaas commands` as excluded. Its own feature `dev-profiles` enables `--profiles` (§5). PLANNED (owner 2026-11-27): one feature
+`scaas commands` as excluded. Its own feature `dev-chain-profiles` enables `--chain-profiles` (§5). PLANNED (owner 2026-11-27): one feature
 each for `pqvault-core` and `pqchat-core`, the latter with `scaas-matrix` and `pqchat-transport`. The CLI configures no `Authenticator`,
 so passkey and platform unlock have nothing to answer them.
 
 ## 7. Tests
 
-**BUILT.** `cargo test --locked` and `cargo test --locked --features dev-profiles` in `clients/scaas-cli` (CI job `scaas-cli`):
+**BUILT.** `cargo test --locked` and `cargo test --locked --features dev-chain-profiles` in `clients/scaas-cli` (CI job `scaas-cli`):
 `tests/cli.rs` holds the command table equal to the SDK's public calls both ways, every command's confirm class against the
 rule on its SDK call's name, every `sign` command reaching its confirm (answered `n`, nothing sent), review and quote before a
 submit, no secret flag and no secret from the environment, the one reveal, sessions, named JSON fields and error codes, pinned
-profiles and the shared data directory; unit tests hold the output bound, the escaping, the secret line bound, the overlay and
-the profiles' parse. `tests/e2e.rs` `cli_pay_on_anvil` (ignored by default; gate step `cli-e2e`, local anvil) runs a `mtxPay`
+chain profiles and the shared data directory; unit tests hold the output bound, the escaping, the secret line bound, the overlay and
+the chain profiles' parse. `tests/e2e.rs` `cli_pay_on_anvil` (ignored by default; gate step `cli-e2e`, local anvil) runs a `mtxPay`
 through the binary: reviewed, refused on `n`, submitted on `y`, followed to `Landed`, and again in a session. The full list
 and what is not covered: the spec's §7.
 
@@ -158,7 +158,7 @@ and what is not covered: the spec's §7.
   ([CLI-UPR-01](scaas-sdk.md#CLI-UPR-01)), one per call as any other; the spec's §6.
 - **`SignReview`** (PLANNED, after the pre-freeze tag): the confirm prints the SDK's `SignReview`
   ([CLI-SDK-35](../decisions.md#CLI-SDK-35)) instead of today's review rows.
-- **The digest-pinned profile file** (SPECIFIED, unbuilt until a packager asks, §5) and **release profiles** (SPECIFIED, §5:
+- **The digest-pinned chain profile file** (SPECIFIED, unbuilt until a packager asks, §5) and **release chain profiles** (SPECIFIED, §5:
   none shipped yet; chain-support.md marks no chain for release).
 - **JSON stability** (SPECIFIED, [CLI-CMD-02](#CLI-CMD-02)): the minor of `Sdk::api_version()` and the field-set snapshot test.
 - **Shell completion** (PLANNED, §2).

@@ -42,7 +42,7 @@ pub(crate) struct Row {
     /// `gateway` or `self`
     pub path: String,
     pub payer: Option<String>,
-    /// the first block a log of the operation may be in: the profile's final block when it was signed (P2-5: never the
+    /// the first block a log of the operation may be in: the chain profile's final block when it was signed (P2-5: never the
     /// head, which an endpoint ahead on a fork may name)
     pub from_block: u64,
     pub state: String,

@@ -28,7 +28,7 @@ impl AppCore {
         .await
     }
 
-    /// [`AppCore::read_app`] at the latest block instead of the profile's final one (a sender's view of what it already
+    /// [`AppCore::read_app`] at the latest block instead of the chain profile's final one (a sender's view of what it already
     /// sent, the TreeKEM spec's C37: a piece landed and not final is waited for, never sent twice); a read that feeds a
     /// decryption, as `read_app`.
     pub async fn read_app_latest(

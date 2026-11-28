@@ -37,7 +37,7 @@ sealed class Event with _$Event {
   const factory Event.opState({required String op, required OpState state}) =
       Event_OpState;
 
-  /// A watched token's balance moved at the profile's final block (spec §14).
+  /// A watched token's balance moved at the chain profile's final block (spec §14).
   const factory Event.balanceChanged({
     required String account,
     required String chain,
@@ -92,6 +92,10 @@ enum InFlight {
   /// by this SDK (owner 2026-11-19, ruling A). It is signed and may still land by another relayer until its nonce is spent or
   /// `validUntil` passes; `resend` tries again, a cancel of the lane's nonce ends it.
   simRefused,
+
+  /// imported with a profile (user-profiles spec §10.1, CLI-UPR-18): its stored state only, never read on the chain or sent
+  /// until the user's word, `Op::follow_imported`
+  imported,
 }
 
 @freezed

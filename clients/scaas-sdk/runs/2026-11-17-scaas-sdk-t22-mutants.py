@@ -12,7 +12,7 @@ C = "clients/scaas-cli/src/config.rs"
 F = "clients/scaas-cli/src/flex.rs"
 K = "clients/scaas-cli/src/calls.rs"
 T = "cd clients/scaas-cli && ../../scripts/capped cargo test --locked --offline -j2 --test cli -- --exact "
-D = "cd clients/scaas-cli && ../../scripts/capped cargo test --locked --offline -j2 --features dev-profiles --test cli -- --exact "
+D = "cd clients/scaas-cli && ../../scripts/capped cargo test --locked --offline -j2 --features dev-chain-profiles --test cli -- --exact "
 U = "cd clients/scaas-cli && ../../scripts/capped cargo test --locked --offline -j2 --bin scaas -- --exact "
 MUTANTS = [
     # the plan's mutant: a passphrase read from an environment variable
@@ -40,10 +40,10 @@ MUTANTS = [
     ("the process ends before the send is reported", [(M, "const SEND_WAIT_MS: u64 = 30_000;", "const SEND_WAIT_MS: u64 = 0;")], D + "review_and_quote_before_submit"),
     ("the reveal not typed", [(M, '.is_ok_and(|a| a == "reveal")', ".is_ok_and(|_| true)")], T + "generate_reveals_once"),
     ("remove without asking", [(K, 'cx.confirm(json!({"remove": seed, "unbacked": unbacked}))?;', "")], T + "remove_asks_first"),
-    ("--profiles in a release build", [(C, 'Some(f) if cfg!(feature = "dev-profiles") => read_bounded(f)?,', "Some(f) => read_bounded(f)?,")], T + "profiles_pinned"),
+    ("--chain-profiles in a release build", [(C, 'Some(f) if cfg!(feature = "dev-chain-profiles") => read_bounded(f)?,', "Some(f) => read_bounded(f)?,")], T + "profiles_pinned"),
     (
         "no development banner",
-        [(C, 'eprintln!("DEVELOPMENT BUILD (dev-profiles): profiles from a file, sha256 {d}")', "let _ = d;")],
+        [(C, 'eprintln!("DEVELOPMENT BUILD (dev-chain-profiles): chain profiles from a file, sha256 {d}")', "let _ = d;")],
         D + "profiles_pinned",
     ),
     ("an overlay may raise a decimal cap", [(C, "(Ok(b), Ok(x)) if x <= b => Ok(Some(a.clone())),", "(Ok(_), Ok(_)) => Ok(Some(a.clone())),")], U + "config::tests::overlay_lowers_caps_and_adds_credentials_only"),

@@ -32,6 +32,7 @@
 #   pqz-gate.yml:  a workflow of its own, not a job here (decisions ARCH-POS-26): pqz-core/gate.sh, every step, at the four sets,
 #                  on demand only (a push to pqz-gate/<name> or a manual run), a post-check no job needs and no merge waits for
 #   docs:          python3 scripts/test_docs_check.py; python3 scripts/docs_check.py check; ... facts check; ... paths; ... consumer;
+#                  python3 scripts/test_chain_profile_rename_check.py; python3 scripts/chain_profile_rename_check.py (spec 2026-11-27-user-profiles §15);
 #                  ! git grep -nE '(^|[^[:alnum:]_.-])/[t]mp/' -- . ':!*/legacy/*' ':!docs/history/*' (no temp path, AGENTS.md Security; a URL segment such as npm's package `tmp` is not a path)
 #                  python3 -I smartcontracts/evm/script/pqz/gas-inputs.py --check (the PQZ gas table's inputs = the calibrated or
 #                  provisional precompile rows and each set's proofs; T21 L67)
@@ -138,8 +139,8 @@
 #                          clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh --check; Go 1.22; in clients/scaas-sdk/bindings/go:
 #                          bash run.sh (go vet, go test ./smoke with cgo over the reference library: the keystore and vault rows, a
 #                          Go store and authenticator, the PRF by the copy call, a panic as Internal, Go errors as the SDK's)
-#   scaas-cli:             in clients/scaas-cli: cargo test --locked; cargo test --locked --features dev-profiles (the review and the quote
-#                          before a submit, against the SDK tests' fake chain); cargo clippy --locked --all-targets --features dev-profiles -- -D warnings
+#   scaas-cli:             in clients/scaas-cli: cargo test --locked; cargo test --locked --features dev-chain-profiles (the review and the quote
+#                          before a submit, against the SDK tests' fake chain); cargo clippy --locked --all-targets --features dev-chain-profiles -- -D warnings
 #   pqvault-core:          in clients/pqvault-core (PqVault plan V10): cargo test --locked; cargo test --locked --features vectors --test vectors;
 #                          cargo clippy --locked --all-targets -- -D warnings, default and --features vectors; the real-crypto e2e on anvil
 #                          (cargo test --test e2e -- --ignored, V10e) stays local (runs/2026-11-22-pqvault-e2e.sh)
@@ -179,6 +180,8 @@ on:
         "docs/**",
         "scripts/docs_check.py",
         "scripts/test_docs_check.py",
+        "scripts/chain_profile_rename_check.py",
+        "scripts/test_chain_profile_rename_check.py",
         "scripts/size_gate.py",
         "scripts/check_test_features.py",
         "pqz-core/**",
@@ -206,6 +209,8 @@ on:
         "docs/**",
         "scripts/docs_check.py",
         "scripts/test_docs_check.py",
+        "scripts/chain_profile_rename_check.py",
+        "scripts/test_chain_profile_rename_check.py",
         "scripts/size_gate.py",
         "scripts/check_test_features.py",
         "pqz-core/**",
@@ -653,6 +658,11 @@ jobs:
         run: python3 scripts/docs_check.py paths
       - name: no consumer name in the node's code (scaas-node/src, scaas-node/tests)
         run: python3 scripts/docs_check.py consumer
+      # spec 2026-11-27-user-profiles §15 (CLI-UPR-01): no old chain-profile name or bare "profile" for a chain profile
+      - name: the chain-profile rename (its self-test, then the tree)
+        run: |
+          python3 scripts/test_chain_profile_rename_check.py
+          python3 scripts/chain_profile_rename_check.py
       # AGENTS.md Security: no temp path in a committed file ([t]: the step does not match itself)
       - name: no temp paths in tracked files
         run: |
@@ -1547,7 +1557,7 @@ jobs:
       - name: compiles for wasm32 (not run)
         run: cargo check --locked --target wasm32-unknown-unknown --no-default-features --features vault,account,wallet,evm
 
-  # the CLI `scaas` (plan T22, CLI-SDK-17): one command per SDK call, both builds (release profiles; dev-profiles)
+  # the CLI `scaas` (plan T22, CLI-SDK-17): one command per SDK call, both builds (release chain profiles; dev-chain-profiles)
   scaas-cli:
     needs: changes
     if: needs.changes.outputs.scaas_cli == 'true'
@@ -1573,10 +1583,10 @@ jobs:
           workspaces: clients/scaas-cli
       - name: cargo test (the release build)
         run: cargo test --locked
-      - name: cargo test (dev-profiles)
-        run: cargo test --locked --features dev-profiles
+      - name: cargo test (dev-chain-profiles)
+        run: cargo test --locked --features dev-chain-profiles
       - name: cargo clippy
-        run: cargo clippy --locked --all-targets --features dev-profiles -- -D warnings
+        run: cargo clippy --locked --all-targets --features dev-chain-profiles -- -D warnings
 
   # PqVault's app core above the SDK (plan V10, CLI-PQV-01): its tests and the vectors through it
   pqvault-core:

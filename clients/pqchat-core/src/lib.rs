@@ -86,10 +86,10 @@ pub fn scope(sdk: &Arc<Sdk>) -> Result<Arc<AppCore>, PqChatError> {
     )?)
 }
 
-/// One chain the app serves PqChat on: the SDK profile's key and the contracts the crate reads there.
+/// One chain the app serves PqChat on: the SDK chain profile's key and the contracts the crate reads there.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ChainConf {
-    /// the SDK profile's key
+    /// the SDK chain profile's key
     pub chain: String,
     pub chain_uid: String,
     pub registry: String,

@@ -460,7 +460,7 @@ pub fn registry_name(name: &str) -> Option<(&str, [u8; 32], u64)> {
 }
 
 impl AppCore {
-    /// The registry's records the names (of a [`PqTreeStep::Need`]) ask for, read at the profile's final block on `chain` as
+    /// The registry's records the names (of a [`PqTreeStep::Need`]) ask for, read at the chain profile's final block on `chain` as
     /// reads that feed a decryption, each at the generation that holds the UA, into `reads`: a KEM key **with its kept
     /// signature** (`kemKeyAt`), a UA's registered key and its registration's attributes and `pop` (`registrationOf`), an
     /// `msig`'s accepted slots (`msigStateOf`) and its structure at a version (`msigAt`). A home view among the names is left
@@ -472,7 +472,7 @@ impl AppCore {
         reads: &mut PqTreeReads,
     ) -> Result<Vec<String>, SdkError> {
         use alloy::sol_types::SolCall;
-        let (profile, _, _) = crate::op::evm(&self.sdk, chain)?;
+        let (chain_profile, _, _) = crate::op::evm(&self.sdk, chain)?;
         let mut done = Vec::new();
         for name in names {
             let Some((f, ua, n)) = registry_name(name) else {
@@ -494,7 +494,7 @@ impl AppCore {
             let (out, _) = crate::line::read_line(
                 &self.sdk,
                 chain,
-                crate::op::final_block(&profile),
+                crate::op::final_block(&chain_profile),
                 scaas_rpc::Purpose::FeedsDecryption,
                 |pool, at, line| {
                     let args = args.clone();
@@ -1281,22 +1281,22 @@ impl AppCore {
 impl AppCore {
     /// How many of `chain`'s endpoints are named (R13: a changed tree info needs a strict majority of at least 3; CLI-RPC-06).
     pub fn named_endpoints(&self, chain: &str) -> Result<usize, SdkError> {
-        let (profile, _, _) = crate::op::evm(&self.sdk, chain)?;
-        Ok(profile
+        let (chain_profile, _, _) = crate::op::evm(&self.sdk, chain)?;
+        Ok(chain_profile
             .rpc
             .iter()
             .filter(|e| e.class == scaas_rpc::Class::Named)
             .count())
     }
 
-    /// `chain`'s limits for a tree plan: the latest block's gas limit (read by RPC, failed over) and the profile's regular
-    /// gas cap of a transaction (EIP-7825; none assumed when the profile names none, as the SDK's quote).
+    /// `chain`'s limits for a tree plan: the latest block's gas limit (read by RPC, failed over) and the chain profile's regular
+    /// gas cap of a transaction (EIP-7825; none assumed when the chain profile names none, as the SDK's quote).
     pub async fn pqchat_tree_limits(&self, chain: &str) -> Result<PqLimits, SdkError> {
-        let (profile, _, pool) = crate::op::evm(&self.sdk, chain)?;
+        let (chain_profile, _, pool) = crate::op::evm(&self.sdk, chain)?;
         let block = pool.block_gas().await.map_err(crate::op::sim)?;
         Ok(PqLimits {
             block: block.limit,
-            tx_regular: profile.tx_gas_cap,
+            tx_regular: chain_profile.tx_gas_cap,
         })
     }
 }
@@ -1395,8 +1395,8 @@ pub fn signer_name(kind: u16) -> Option<&'static str> {
         .map(|k| k.name)
 }
 
-/// The chain's limits: the block gas limit (read by RPC) and the profile's regular gas cap of a transaction (EIP-7825;
-/// `None` when the profile names none: no cap assumed, as the SDK's quote).
+/// The chain's limits: the block gas limit (read by RPC) and the chain profile's regular gas cap of a transaction (EIP-7825;
+/// `None` when the chain profile names none: no cap assumed, as the SDK's quote).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PqLimits {
     pub block: u64,

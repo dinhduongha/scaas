@@ -24,7 +24,7 @@ BLS12-381 precompiles (EIP-2537) answer with the right byte counts; EIP-7951 (se
 (`evm_version = "osaka"`, `foundry.toml`). The precompiles for both Zether curves (bn254 and BLS12-381) are available.
 
 History: before 2026-08-31 the genesis declared Geth-style fork keys (`londonBlock: 0`, `pragueBlock: 0`, …) that
-Nethermind silently ignores, so the chain ran pre-London (no base fee, no PUSH0, no EIP-2537) and this profile had to
+Nethermind silently ignores, so the chain ran pre-London (no base fee, no PUSH0, no EIP-2537) and this chain profile had to
 be `berlin`. The chainspec was rewritten with Nethermind keys; details in
 `~dockers/mba-chain-nethermind/pqz-nethermind/README-chainspec.md` (the chain's directory of the stack since owner
 2026-11-20). Lesson kept: Nethermind ignores unknown transition keys

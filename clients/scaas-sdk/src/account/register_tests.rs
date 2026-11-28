@@ -66,7 +66,7 @@ async fn pq_registration_split() {
             .push((REGISTRY.into(), sel, format!("0x{}", "11".repeat(96))));
     }
     let url = serve(chain.clone()).await;
-    let profile = ChainProfile {
+    let chain_profile = ChainProfile {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
@@ -98,7 +98,7 @@ async fn pq_registration_split() {
         family_params: None,
     };
     let sdk = crate::Sdk::open(SdkConfig {
-        profiles: vec![profile],
+        chain_profiles: vec![chain_profile],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -333,7 +333,7 @@ async fn reg_setup(name: &str, block: u64, rows: Vec<crate::GasBase>) -> Reg {
             .push((REGISTRY.into(), sel, format!("0x{}", "11".repeat(96))));
     }
     let url = serve(chain.clone()).await;
-    let profile = ChainProfile {
+    let chain_profile = ChainProfile {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
@@ -368,7 +368,7 @@ async fn reg_setup(name: &str, block: u64, rows: Vec<crate::GasBase>) -> Reg {
         family_params: None,
     };
     let sdk = crate::Sdk::open(SdkConfig {
-        profiles: vec![profile],
+        chain_profiles: vec![chain_profile],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -883,7 +883,7 @@ async fn write_targets_follow_the_line() {
         family_params: None,
     };
     let sdk = crate::Sdk::open(SdkConfig {
-        profiles: vec![p],
+        chain_profiles: vec![p],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,

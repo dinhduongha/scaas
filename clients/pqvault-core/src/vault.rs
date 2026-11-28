@@ -62,7 +62,7 @@ pub const GAP: u32 = 20;
 
 // ------------------------------------------------------------------ public types
 
-/// A PqVault instance on an SDK profile: the profile's key, its chain id (the domain of mode 1) and the instance.
+/// A PqVault instance on an SDK chain profile: the chain profile's key, its chain id (the domain of mode 1) and the instance.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Instance {
     pub chain: String,

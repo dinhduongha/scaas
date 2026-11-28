@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T24.aptos (spec §8.7; decisions CLI-SDK-15's Changes of 2026-11-21): `wallet().balances` on an Aptos profile, against
+//! Plan T24.aptos (spec §8.7; decisions CLI-SDK-15's Changes of 2026-11-21): `wallet().balances` on an Aptos chain profile, against
 //! a fake Aptos REST (`tests/common/fake_http.rs`, local only) answering in the fullnode's shapes (ledger info, `POST /view`
 //! at `?ledger_version=`), each view answered from the state at the version it names. Every refusal beside its control.
 #![allow(
@@ -174,7 +174,7 @@ fn token(address: &str, symbol: &str, decimals: u8) -> ListedToken {
     }
 }
 
-fn profile(rpc: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
+fn chain_profile(rpc: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
     ChainProfile {
         key: "aptos-testnet".into(),
         family: Family::Aptos,
@@ -208,7 +208,7 @@ fn profile(rpc: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
 
 async fn open(p: ChainProfile) -> Result<Arc<Sdk>, SdkError> {
     Sdk::open(SdkConfig {
-        profiles: vec![p],
+        chain_profiles: vec![p],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -229,7 +229,7 @@ async fn read(p: ChainProfile, id: &str) -> Result<Balances, SdkError> {
 }
 
 async fn balances(rpc: &[&str], id: &str) -> Result<Balances, SdkError> {
-    read(profile(rpc, scaas_rpc::Policy::Failover), id).await
+    read(chain_profile(rpc, scaas_rpc::Policy::Failover), id).await
 }
 
 fn code<T>(r: Result<T, SdkError>) -> &'static str {
@@ -272,7 +272,7 @@ async fn aptos_balances_at_one_version() {
 }
 
 /// The holder and the token ids in the long form (`0x` + 64 lowercase hex): a short form, uppercase hex, no `0x`, 63 or 65
-/// digits, a token not of the form: `Argument`, nothing read. Params of another family, an Aptos profile without params, a
+/// digits, a token not of the form: `Argument`, nothing read. Params of another family, an Aptos chain profile without params, a
 /// chain id 0, a package out of form: `Argument`. Control: the right forms read.
 #[tokio::test(flavor = "multi_thread")]
 async fn aptos_holder_and_token_forms() {
@@ -289,17 +289,17 @@ async fn aptos_holder_and_token_forms() {
         assert_eq!(code(balances(&[&u], &id).await), "Argument", "{id}");
     }
     assert!(f.lock().unwrap().versions.is_empty(), "nothing read");
-    let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+    let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
     p.tokens.push(token("0xa", "APT", 8));
     assert_eq!(
         code(read(p, &al).await),
         "Argument",
         "a token not of the form"
     );
-    let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+    let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
     p.family = Family::Sui;
     assert_eq!(code(open(p).await), "Argument", "params of another family");
-    let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+    let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
     p.family_params = None;
     assert_eq!(code(read(p, &al).await), "Argument", "no params");
     for (chain_id, package) in [
@@ -307,7 +307,7 @@ async fn aptos_holder_and_token_forms() {
         (CHAIN, "0x5c".to_string()),
         (CHAIN, pkg().to_uppercase()),
     ] {
-        let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+        let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
         p.family_params = Some(FamilyParams::Aptos {
             chain_id,
             package: package.clone(),
@@ -367,7 +367,7 @@ async fn aptos_malformed_answers_are_refused() {
         let f = node();
         f.lock().unwrap().raw = Some(raw.to_vec());
         let u = up(&f).await;
-        let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+        let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
         p.tokens.clear();
         assert_eq!(code(read(p, &alice()).await), want, "{raw:?}");
     }
@@ -427,8 +427,8 @@ async fn aptos_oversized_answer_is_refused() {
     );
     body.truncate(1024);
     f.lock().unwrap().raw = Some(body);
-    // the account view answers "3" too: not an address, so only the native read of a token-less profile is the control
-    let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+    // the account view answers "3" too: not an address, so only the native read of a token-less chain profile is the control
+    let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
     p.tokens.clear();
     assert_eq!(
         read(p, &alice()).await.unwrap().native.as_deref(),
@@ -468,7 +468,11 @@ async fn aptos_endpoint_of_another_chain_id_is_dropped() {
 }
 
 async fn majority(urls: &[&str]) -> Result<Balances, SdkError> {
-    read(profile(urls, scaas_rpc::Policy::StrictMajority), &alice()).await
+    read(
+        chain_profile(urls, scaas_rpc::Policy::StrictMajority),
+        &alice(),
+    )
+    .await
 }
 
 /// `strict_majority`: the other endpoints read the set at endpoint 0's version (their own further, Alice's balance moved
@@ -515,7 +519,7 @@ async fn aptos_floor_is_the_block_height() {
     let (x, y) = (node(), node());
     y.lock().unwrap().native.insert(alice(), json!("2"));
     let (ux, uy) = (up(&x).await, up(&y).await);
-    let sdk = open(profile(&[&ux, &uy], scaas_rpc::Policy::Failover))
+    let sdk = open(chain_profile(&[&ux, &uy], scaas_rpc::Policy::Failover))
         .await
         .unwrap();
     let r = sdk

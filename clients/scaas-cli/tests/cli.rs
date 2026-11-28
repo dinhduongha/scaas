@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Plan T22: the CLI `scaas` (CLI-SDK-17) as a process: one command per SDK call both ways, no secret flag, no secret from the
 //! environment, named JSON output, the one reveal, a data directory shared with a second SDK under the keystore's lock, pinned
-//! profiles; in a `dev-profiles` build the review and the quote before anything is submitted, against the SDK tests' fake
+//! chain profiles; in a `dev-chain-profiles` build the review and the quote before anything is submitted, against the SDK tests' fake
 //! chain and gateway (local only).
 #![allow(
     clippy::unwrap_used,
@@ -518,7 +518,7 @@ fn cli_and_sdk_share_a_directory() {
     rt.block_on(async {
         let store = scaas_sdk::vault::FileStore::new(&dd).unwrap();
         let sdk = scaas_sdk::Sdk::open(scaas_sdk::SdkConfig {
-            profiles: vec![],
+            chain_profiles: vec![],
             store,
             authenticator: None,
             rp_id: None,
@@ -603,20 +603,20 @@ fn cli_and_sdk_share_a_directory() {
     std::fs::remove_dir_all(&d).unwrap();
 }
 
-const PROFILE: &str = r#"{"profiles":[{"key":"local","family":"Evm","chain_id":31337,"chain_uid":"0x0000000000000000000000000000000000000000000000000000000000000001","rpc":[{"url":"http://127.0.0.1:9","label":"a"}],"finality":"Finalized","tx_gas_cap":null,"registry":null,"factory":null,"router":null,"max_valid_secs":null}]}"#;
+const CHAIN_PROFILE: &str = r#"{"chain_profiles":[{"key":"local","family":"Evm","chain_id":31337,"chain_uid":"0x0000000000000000000000000000000000000000000000000000000000000001","rpc":[{"url":"http://127.0.0.1:9","label":"a"}],"finality":"Finalized","tx_gas_cap":null,"registry":null,"factory":null,"router":null,"max_valid_secs":null}]}"#;
 
 #[test]
 fn profiles_pinned() {
     let d = data_dir("pinned");
     let dd = d.to_str().unwrap();
     std::fs::create_dir_all(&d).unwrap();
-    let pf = d.join("profiles.json");
-    std::fs::write(&pf, PROFILE).unwrap();
+    let pf = d.join("chain_profiles.json");
+    std::fs::write(&pf, CHAIN_PROFILE).unwrap();
     let o = run(
         &[
             "--data-dir",
             dd,
-            "--profiles",
+            "--chain-profiles",
             pf.to_str().unwrap(),
             "sdk",
             "api-version",
@@ -624,7 +624,7 @@ fn profiles_pinned() {
         "",
         &[],
     );
-    if cfg!(feature = "dev-profiles") {
+    if cfg!(feature = "dev-chain-profiles") {
         assert!(o.status.success(), "{}", err(&o));
         assert!(
             err(&o).contains("DEVELOPMENT BUILD") && err(&o).contains("sha256"),
@@ -633,8 +633,8 @@ fn profiles_pinned() {
         );
     } else {
         assert!(!o.status.success());
-        assert!(err(&o).contains("ProfilesPinned"), "{}", err(&o));
-        // the release profiles are the compiled ones, no banner
+        assert!(err(&o).contains("ChainProfilesPinned"), "{}", err(&o));
+        // the release chain profiles are the compiled ones, no banner
         let o = run(&["--data-dir", dd, "sdk", "api-version"], "", &[]);
         assert!(o.status.success() && !err(&o).contains("DEVELOPMENT"));
     }
@@ -669,12 +669,12 @@ fn profiles_pinned() {
     std::fs::remove_dir_all(&d).unwrap();
 }
 
-#[cfg(feature = "dev-profiles")]
+#[cfg(feature = "dev-chain-profiles")]
 #[path = "../../scaas-sdk/tests/common/fake_chain.rs"]
 mod fake_chain;
 
 /// Without `--yes` an operation prints its review and its quote and stops on `n`, nothing sent; on `y` it is submitted once.
-#[cfg(feature = "dev-profiles")]
+#[cfg(feature = "dev-chain-profiles")]
 #[test]
 fn review_and_quote_before_submit() {
     use fake_chain::{fake, serve, CHAIN_ID};
@@ -708,15 +708,15 @@ fn review_and_quote_before_submit() {
         }
         let rpc = serve(chain.clone()).await;
         let gw = serve(chain.clone()).await;
-        let profile = json!({"profiles": [{"key": "local", "family": "Evm", "chain_id": CHAIN_ID, "chain_uid": salt,
+        let chain_profile = json!({"chain_profiles": [{"key": "local", "family": "Evm", "chain_id": CHAIN_ID, "chain_uid": salt,
             "rpc": [{"url": rpc}], "gateways": [{"url": gw}], "finality": "Finalized", "tx_gas_cap": 16777216,
             "registry": null, "factory": null, "router": null, "max_valid_secs": null}]});
         std::fs::create_dir_all(&dir).unwrap();
-        let pf = dir.join("profiles.json");
-        std::fs::write(&pf, profile.to_string()).unwrap();
+        let pf = dir.join("chain_profiles.json");
+        std::fs::write(&pf, chain_profile.to_string()).unwrap();
         // the seed and the vector key, written by the CLI itself
         let pfs = pf.to_str().unwrap().to_string();
-        let base = vec!["--json".to_string(), "--data-dir".into(), dd.clone(), "--profiles".into(), pfs];
+        let base = vec!["--json".to_string(), "--data-dir".into(), dd.clone(), "--chain-profiles".into(), pfs];
         let cli = move |extra: Vec<String>, stdin: String| {
             let mut a = base.clone();
             a.extend(extra);
@@ -1035,7 +1035,7 @@ impl<'de> serde::de::VariantAccess<'de> for Zero {
 }
 
 /// An object's fields as `--name value` flags (text as is, anything else as JSON).
-#[cfg(feature = "dev-profiles")]
+#[cfg(feature = "dev-chain-profiles")]
 fn as_flags(v: &Value) -> Vec<String> {
     let mut out = vec![];
     for (k, x) in v.as_object().unwrap() {
@@ -1050,7 +1050,7 @@ fn as_flags(v: &Value) -> Vec<String> {
 
 /// `scaas <args> session` without a controlling terminal (`setsid`): a confirm asked in a session reads the terminal only,
 /// so here it refuses by name; the passphrase on descriptor 3 from `pass_file`.
-#[cfg(feature = "dev-profiles")]
+#[cfg(feature = "dev-chain-profiles")]
 fn run_session(args: &[String], lines: &[Value], pass_file: &str) -> Output {
     let mut c = Command::new("setsid");
     c.arg("-w")
@@ -1076,7 +1076,7 @@ fn run_session(args: &[String], lines: &[Value], pass_file: &str) -> Output {
 /// against the fake chain and gateway, which receive nothing. A command without its run here fails the test; so does one
 /// that signs or sends without asking. Then each operation object (a prepared operation, registry writes, an order, a native
 /// send) prepared by one command stops at its confirm the same way.
-#[cfg(feature = "dev-profiles")]
+#[cfg(feature = "dev-chain-profiles")]
 #[test]
 fn every_signing_command_asks_first() {
     use fake_chain::{fake, keccak_hex, serve, CHAIN_ID};
@@ -1155,13 +1155,13 @@ fn every_signing_command_asks_first() {
         }
         let rpc = serve(chain.clone()).await;
         let gw = serve(chain.clone()).await;
-        let profile = json!({"profiles": [{"key": "local", "family": "Evm", "chain_id": CHAIN_ID, "chain_uid": salt,
+        let chain_profile = json!({"chain_profiles": [{"key": "local", "family": "Evm", "chain_id": CHAIN_ID, "chain_uid": salt,
             "rpc": [{"url": rpc}], "gateways": [{"url": gw}], "finality": "Finalized", "tx_gas_cap": 16777216,
             "registry": REGISTRY, "factory": FACTORY, "router": null, "max_valid_secs": null,
             "tokens": [{"address": token, "symbol": "VND", "decimals": 0}],
             "dexes": [{"address": DEX, "liquidity": true, "position_readers": []}]}]});
-        let pf = dir.join("profiles.json");
-        std::fs::write(&pf, profile.to_string()).unwrap();
+        let pf = dir.join("chain_profiles.json");
+        std::fs::write(&pf, chain_profile.to_string()).unwrap();
         let app = dir.join("app.json");
         std::fs::write(&app, json!({"app_id": APP_ID, "name": "My App", "class": 7, "labels": ["scaas/call/v1/"]}).to_string()).unwrap();
         // T26 A-5: the PqChat and PqVault commands prepare in their own scope (A-9, CLI-PQV-12) before the confirm
@@ -1194,7 +1194,7 @@ fn every_signing_command_asks_first() {
         };
         let pass_file = dir.join("pass");
         std::fs::write(&pass_file, format!("{PASS}\n")).unwrap();
-        let base = vec!["--json".to_string(), "--data-dir".into(), dd.clone(), "--profiles".into(),
+        let base = vec!["--json".to_string(), "--data-dir".into(), dd.clone(), "--chain-profiles".into(),
             pf.to_str().unwrap().to_string(), "--app".into(), app.to_str().unwrap().to_string()];
         let one = {
             let base = base.clone();

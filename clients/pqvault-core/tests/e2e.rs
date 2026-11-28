@@ -192,7 +192,7 @@ async fn chain() -> Chain {
     }
 }
 
-fn profile(c: &Chain) -> ChainProfile {
+fn chain_profile(c: &Chain) -> ChainProfile {
     profile_of(&c.rpc, 31337, &c.registry, &c.factory)
 }
 
@@ -244,12 +244,12 @@ struct Device {
 }
 
 async fn device(c: &Chain, words: &str) -> Device {
-    device_with(&c.rpc, vec![profile(c)], words).await
+    device_with(&c.rpc, vec![chain_profile(c)], words).await
 }
 
-async fn device_with(rpc: &str, profiles: Vec<ChainProfile>, words: &str) -> Device {
+async fn device_with(rpc: &str, chain_profiles: Vec<ChainProfile>, words: &str) -> Device {
     let sdk = Sdk::open(SdkConfig {
-        profiles,
+        chain_profiles,
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -1787,7 +1787,7 @@ fn deploy_line(rpc: &str, chain_id: u64) -> (Value, String) {
 
 /// Controller call 2026-11-22 (CLI-PQV-15, F2): PqVault's dedicated path on a registry line of two generations (its own
 /// anvil at anvil's chain id 31337: the SDK takes the head as final only there, owner 2026-11-23, T26 B-22; chain 31930
-/// before 2026-11-27). The profile `g2` binds generation 2, `g1` generation 1, where the FN-DSA-512 UA and the `msig` M of it and a
+/// before 2026-11-27). The chain profile `g2` binds generation 2, `g1` generation 1, where the FN-DSA-512 UA and the `msig` M of it and a
 /// native EVM key are registered (generation 2 holds neither). Through `g2`: M's chain-bound record is signed with its native
 /// member over `UAAuth` in generation 1's domain (M's holder), generation 2's `requireAuthorized` forwards it there and
 /// accepts it, and `verify_pqvault_record` agrees; the native key signing alone is generation 2's (its own check); the same

@@ -21,7 +21,7 @@ public enum FfiConverterTypeBindingConfig implements FfiConverterRustBuffer<Bind
       return (
             FfiConverterInteger.INSTANCE.allocationSize(value.expectApi()) +
             FfiConverterLong.INSTANCE.allocationSize(value.needFeatures()) +
-            FfiConverterSequenceTypeChainProfile.INSTANCE.allocationSize(value.profiles()) +
+            FfiConverterSequenceTypeChainProfile.INSTANCE.allocationSize(value.chainProfiles()) +
             FfiConverterOptionalString.INSTANCE.allocationSize(value.rpId()) +
             FfiConverterTypeLimits.INSTANCE.allocationSize(value.limits()) +
             FfiConverterSequenceTypeGasTable.INSTANCE.allocationSize(value.gasTables())
@@ -32,7 +32,7 @@ public enum FfiConverterTypeBindingConfig implements FfiConverterRustBuffer<Bind
   public void write(BindingConfig value, java.nio.ByteBuffer buf) {
       FfiConverterInteger.INSTANCE.write(value.expectApi(), buf);
       FfiConverterLong.INSTANCE.write(value.needFeatures(), buf);
-      FfiConverterSequenceTypeChainProfile.INSTANCE.write(value.profiles(), buf);
+      FfiConverterSequenceTypeChainProfile.INSTANCE.write(value.chainProfiles(), buf);
       FfiConverterOptionalString.INSTANCE.write(value.rpId(), buf);
       FfiConverterTypeLimits.INSTANCE.write(value.limits(), buf);
       FfiConverterSequenceTypeGasTable.INSTANCE.write(value.gasTables(), buf);

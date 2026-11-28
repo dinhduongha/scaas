@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The non-EVM families' balance reads (spec §8.7; plan T24; decisions CLI-SDK-15's Change of 2026-11-21): one `balances`
-//! entry, picked by the profile's `family`. Each family reads the native balance and every listed token's at **one** height it
+//! entry, picked by the chain profile's `family`. Each family reads the native balance and every listed token's at **one** height it
 //! calls final, through its own `scaas-rpc` client (no transport here), bounded: an amount is a decimal string of at most 78
 //! digits within a U256, else the endpoint's `AnswerMalformed`. ARCH-POS-15 by [`read_set`]: failover through the family
 //! client; under `strict_majority` the other endpoints read the set at the height the answering endpoint read it at, and a
@@ -48,10 +48,10 @@ use scaas_rpc::pool::{Probe, ReadError};
 use scaas_rpc::{EndpointFailure, FailureKind, Policy, RpcError};
 use std::future::Future;
 
-/// `balances` on a profile of a family other than EVM; `FeatureMissing` for a family this build does not read.
+/// `balances` on a chain profile of a family other than EVM; `FeatureMissing` for a family this build does not read.
 pub(crate) async fn balances(sdk: &Sdk, chain: &str, id: &str) -> Result<Balances, SdkError> {
     let c = &sdk.chain(chain)?;
-    match c.profile.family {
+    match c.chain_profile.family {
         #[cfg(feature = "near")]
         crate::Family::Near => near::balances(c, id).await,
         #[cfg(feature = "algorand")]
@@ -72,7 +72,7 @@ pub(crate) async fn balances(sdk: &Sdk, chain: &str, id: &str) -> Result<Balance
     }
 }
 
-/// `balances` of an SS58 id on a profile with a Substrate side (an EVM profile); `FeatureMissing` in a build without
+/// `balances` of an SS58 id on a chain profile with a Substrate side (an EVM chain profile); `FeatureMissing` in a build without
 /// `substrate`.
 #[cfg(feature = "evm")]
 pub(crate) async fn substrate_balances(c: &crate::Chain, id: &str) -> Result<Balances, SdkError> {
@@ -280,20 +280,20 @@ mod tests {
     }
 }
 
-/// The gateways of `chain` that announce the profile's chain for its `chain_uid` (`GET /v1/gateway`, NODE-GW-05), by their
-/// index in the profile's list: on EVM its `chain` is the profile's chain id, on another family its `family` the profile's.
+/// The gateways of `chain` that announce the chain profile's chain for its `chain_uid` (`GET /v1/gateway`, NODE-GW-05), by their
+/// index in the chain profile's list: on EVM its `chain` is the chain profile's chain id, on another family its `family` the chain profile's.
 /// One that cannot be read, or announces another chain or none, is left out (spec §4: a source that differs is not used;
-/// review T26 B-7, and its sibling on Soroban's `/v1/ops`); none left: `ProfileMismatch` when one announced another, else
-/// the last failure. `SubmitPathNone` without gateways (an EVM profile without a chain id too).
+/// review T26 B-7, and its sibling on Soroban's `/v1/ops`); none left: `ChainProfileMismatch` when one announced another, else
+/// the last failure. `SubmitPathNone` without gateways (an EVM chain profile without a chain id too).
 pub(crate) async fn check_gateways(sdk: &crate::Sdk, chain: &str) -> Result<Vec<u32>, SdkError> {
     let c = &sdk.chain(chain)?;
     let list = c.gateways.clone().ok_or(SdkError::SubmitPathNone)?;
-    let evm = c.profile.family == crate::Family::Evm;
-    let id = c.profile.chain_id;
+    let evm = c.chain_profile.family == crate::Family::Evm;
+    let id = c.chain_profile.chain_id;
     if evm && id.is_none() {
         return Err(SdkError::SubmitPathNone);
     }
-    let family = format!("{:?}", c.profile.family).to_ascii_lowercase();
+    let family = format!("{:?}", c.chain_profile.family).to_ascii_lowercase();
     let announces = |x: &serde_json::Value| {
         let same = if evm {
             x.get("chain").and_then(|n| n.as_u64()) == id
@@ -303,7 +303,7 @@ pub(crate) async fn check_gateways(sdk: &crate::Sdk, chain: &str) -> Result<Vec<
         same && x
             .get("chain_uid")
             .and_then(|u| u.as_str())
-            .is_some_and(|u| u.eq_ignore_ascii_case(&c.profile.chain_uid))
+            .is_some_and(|u| u.eq_ignore_ascii_case(&c.chain_profile.chain_uid))
     };
     let client = scaas_rpc::node::NodeClient::new(list)?;
     let (mut kept, mut mismatch, mut last) = (vec![], false, None);
@@ -326,7 +326,7 @@ pub(crate) async fn check_gateways(sdk: &crate::Sdk, chain: &str) -> Result<Vec<
     match last {
         _ if !kept.is_empty() => Ok(kept),
         Some(e) if !mismatch => Err(e.into()),
-        _ => Err(SdkError::ProfileMismatch),
+        _ => Err(SdkError::ChainProfileMismatch),
     }
 }
 

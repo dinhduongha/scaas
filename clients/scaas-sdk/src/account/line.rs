@@ -16,7 +16,7 @@ fn ua_id(s: &str) -> Result<[u8; 32], SdkError> {
 }
 
 impl Account {
-    /// Where UA `ua` (`0x` + 64 hex) lives on chain `chain`'s line: one `holderOf(ua)` on the profile's registry (§11.1); the
+    /// Where UA `ua` (`0x` + 64 hex) lives on chain `chain`'s line: one `holderOf(ua)` on the chain profile's registry (§11.1); the
     /// record is read at [`UaLine::holder`], a key write goes there ([`UaLine::key_target`]), the PQZ attachment is read and
     /// written at its home ([`UaLine::pqz_target`]). `UaUnregistered` where no generation holds it; `Argument` without a
     /// registry or for a malformed id.
@@ -31,7 +31,7 @@ impl Account {
             .await
     }
 
-    /// The registry a registration of `kind` on chain `chain` goes to (§12): `kindHome(kind)` of the profile's registry,
+    /// The registry a registration of `kind` on chain `chain` goes to (§12): `kindHome(kind)` of the chain profile's registry,
     /// which must be that registry; `RegistrationVerifyOnly` where it carries the kind verify-only (the home is another
     /// generation), `RegistrationKindDisabled` where no generation registers it.
     pub async fn register_target(&self, chain: String, kind: u16) -> Result<String, SdkError> {
@@ -45,7 +45,7 @@ impl Account {
             .await
     }
 
-    /// The PQZ decoy candidates of chain `chain`'s token registry (the profile's; owner P19): the `0x0142` lists of every
+    /// The PQZ decoy candidates of chain `chain`'s token registry (the chain profile's; owner P19): the `0x0142` lists of every
     /// enabling generation on its walk, concatenated, distinct by key hash ([`crate::line`]). The draw itself is `scaas-ua`'s
     /// `pickDecoys` over these.
     pub async fn pqz_decoy_candidates(&self, chain: String) -> Result<Vec<String>, SdkError> {

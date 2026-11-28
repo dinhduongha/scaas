@@ -1034,7 +1034,7 @@ async fn run() {
         "mutant 11: no store joined from it"
     );
 
-    // --- mutant 15's fixture: A's device on the profile whose first endpoint is a discovered one that serves C's KEM key
+    // --- mutant 15's fixture: A's device on the chain profile whose first endpoint is a discovered one that serves C's KEM key
     // for B's; the key read feeds a wrap, so only the named endpoint answers it
     let kem_at = selector("kemKeyAt(bytes32,uint64)");
     let word = |x: &str| x.trim_start_matches("0x").to_string();

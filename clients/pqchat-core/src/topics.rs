@@ -53,7 +53,7 @@ pub const MARKDOWN: &str = "text/markdown";
 pub const PAGE_MAX: u64 = 64;
 const ZERO20: &str = "0x0000000000000000000000000000000000000000";
 
-/// Where a topic write goes: the SDK profile's chain and the `PqChat` instance.
+/// Where a topic write goes: the SDK chain profile's chain and the `PqChat` instance.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct At {
     pub chain: String,
