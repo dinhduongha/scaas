@@ -266,3 +266,19 @@ W2 | fmt (format.sh --check rust toml py yaml) | fd3808b3d | 0 | 26 parts ok
 W2 | docs (docs_check check; test_docs_check; paths) | fd3808b3d | 0 | 0 errors, 8 warnings (old budgets), 16 notes; ok; 0 machine paths
 W2 | mutants w2 (run one at a time) | fd3808b3d | 0 | 6 mutants, 6 killed, 0 survived, 0 not loaded, 0 other failure
 W2 | binding, bind-gen, bind-python | - | - | not run: the binding of UserProfiles::{new, list, open} and UserProfile::{sdk, lock} moved to W7 (controller 2026-11-28); no exported type changed
+W3 | ua-vault (wallet_vault, wallet_custody, retained_key, wallet_import_ua, wallet_link) | e7f464f05 | 0 | 33 (31 + forget_import_drops_one_held_import, key_lock_reverse_order_drops_the_held_key), 13, 2, 8, 5: all pass
+W3 | ua-profile (--features app-core,user-profile,test-hooks,vectors --test profile --test app_core) | e7f464f05 | 0 | 21 / 21, 22 / 22
+W3 | ua-clippy (--all-targets -D warnings: default; user-profile,test-hooks,vectors; --no-default-features user-profile; --no-default-features key-handles) | e7f464f05 | 0 | 4 cells, 0 warnings
+W3 | kh-nm | bffd53a64 | 0 | user-profile 7546 symbols, 0 signing; wallet 24538 symbols, 7686 signing (control); scaas-profile's scaas-ua features json, key-handles, mlock, rand_core, user-profile
+W3 | sdk-reg (--test vault --test keystore_vectors --test passkey; --lib vault) | e7f464f05 | 0 | vault 28 / 28, keystore_vectors 2 / 2, passkey 11 / 11; --lib vault 26 / 26 (19 + 7 kl_*)
+W3 | sdk imported-key signers (--test wallet --test wallet_ops) | e7f464f05 | 0 | wallet 12 / 12 (1 ignored), wallet_ops 11 / 11
+W3 | prof (scaas-profile: cargo test; --features test-hooks; clippy --all-targets both -D warnings) | bffd53a64 | 0 | 46 / 46, test-hooks 112 / 112 (111 + platform_vector_file_opens_by_its_secret); 0 warnings
+W3 | sdk-up (UPF --test user_profile; UPF --lib user_profile) | bffd53a64 | 0 | 40 / 40 (31 + 8 g6_ / name_hint / settings + kl_not_opened_by_profile_platform_unlock); 1 / 1
+W3 | sdk-clippy (UPF and default, --all-targets -D warnings) | bffd53a64 | 0 | 0 warnings (also at e7f464f05)
+W3 | cli (scaas-cli: cargo test; clippy --all-targets --features dev-profiles -D warnings) | bffd53a64 | 0 | main 11, cli 11 (one_command_per_sdk_call_both_ways: 6 new calls EXCLUDED), e2e 0; 0 clippy warnings
+W3 | features (check_test_features; SDK --test feature_tree) | bffd53a64 | 0 | 74 manifests, 0 findings; feature_tree 5 / 5
+W3 | fmt (format.sh --check rust toml) | bffd53a64 | 0 | every part ok
+W3 | docs (docs_check check; test_docs_check; paths) | bffd53a64 | 0 | 0 errors, 8 warnings (old budgets), 16 notes; ok; 0 machine paths
+W3 | mutants w3 (run one at a time) | bffd53a64 | 0 | 12 mutants, 12 killed, 0 survived, 0 not loaded, 0 other failure (one row's text first did not compile, fixed to `SdkError::from(e)` and re-run)
+W3 | stale mutant rows on the files W3 touched in ua-rs, re-run | bffd53a64 | 0 | r2 B-1, B-4; up3 reseal skip, backup payload: all 4 killed; other stale-by-file rows (SDK vault, user_profile, scaas-profile) left for the round end
+W3 | binding, bind-gen | - | - | not run: the bindings are W7's (no exported type changed; the six new calls Rust-only, tests/binding.rs rust_only); `--test binding` needs the pqz set generated in this tree
