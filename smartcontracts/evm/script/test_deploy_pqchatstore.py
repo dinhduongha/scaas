@@ -6,7 +6,9 @@ never the real deployments/. `cast keccak` hashes.
   python3 -I script/test_deploy_pqchatstore.py [<test name>…]      (from smartcontracts/evm)
 A failing test prints `FAIL <name>` and exits 1. UNAUDITED tooling."""
 
+import contextlib
 import hashlib
+import io
 import json
 import os
 import sys
@@ -478,6 +480,22 @@ def the_ipqchat_id_is_the_forge_pin():
     assert "7b7acc12" not in pins
 
 
+def local_rpc_refusals():
+    """`local --out <dir> --rpc <url>` (review C-2, C-3): an empty <url> or a fifth argument other than `--rpc` is the usage,
+    nothing started; a node that answers no account (none listening) is CHATSTORE_SEND, rc 1, no traceback."""
+    for argv in (["local", "--out", "x", "--rpc", ""], ["local", "--out", "x", "--url", "http://127.0.0.1:9"]):
+        try:
+            d.main(argv)
+        except SystemExit as e:
+            assert e.code == d.__doc__, argv
+        else:
+            raise AssertionError(f"{argv}: not refused")
+    err = io.StringIO()
+    with tempfile.TemporaryDirectory() as t, contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+        rc = d.main(["local", "--out", t, "--rpc", "http://127.0.0.1:9"])
+    assert rc == 1 and "CHATSTORE_SEND" in err.getvalue(), (rc, err.getvalue())
+
+
 TESTS = [
     release_pins_the_create2_address,
     salt_is_zero,
@@ -497,6 +515,7 @@ TESTS = [
     probes_write_and_read,
     abi_encoding,
     the_ipqchat_id_is_the_forge_pin,
+    local_rpc_refusals,
 ]
 
 
