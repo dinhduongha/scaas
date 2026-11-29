@@ -46,7 +46,8 @@
 #   format:        scripts/format.sh --check (check only, at the pinned versions: rustfmt of rust-toolchain.toml, forge 1.8.5, clientkeys'
 #                  Prettier 3.3.3, ruff 0.16.4, gofmt, dotnet format whitespace, dart format, clang-format 19.1.7, movefmt 1.5.3 (Aptos Move),
 #                  tact-fmt (Tact 1.6.13), shfmt 3.10.0, taplo 0.9.3,
-#                  actionlint 1.7.12, hadolint 2.15.1 on errors; .rustfmt-ignore, .clang-format-ignore and foundry.toml [fmt] keep
+#                  actionlint 1.7.12 with shellcheck 0.11.0 (missing: the part fails; python3 scripts/test_format_lint.py is its
+#                  control), hadolint 2.15.1 on errors; .rustfmt-ignore, .clang-format-ignore and foundry.toml [fmt] keep
 #                  generated and harness-read files out)
 #   clients/clientkeys:    npm ci --ignore-scripts; npm test; its ML-DSA-65 signer (script/pqz/mldsa.mjs) against the DEX:
 #                          MLDSA_CLIENTKEYS=../../clients/clientkeys forge test --ffi --match-path test/liquidity/DexLiquidityMldsa.t.sol
@@ -778,7 +779,7 @@ jobs:
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: 3.12.2
-      - name: shfmt 3.10.0, actionlint 1.7.12, hadolint 2.15.1, movefmt 1.5.3 (release binaries, each checked against the release's sha256)
+      - name: shfmt 3.10.0, actionlint 1.7.12, shellcheck 0.11.0, hadolint 2.15.1, movefmt 1.5.3 (release binaries, each checked against the release's sha256)
         run: |
           set -eu
           b=$RUNNER_TEMP/format-bin
@@ -789,19 +790,27 @@ jobs:
           curl -fsSL -o "$b/hadolint" https://github.com/hadolint/hadolint/releases/download/v2.15.1/hadolint-linux-x86_64
           curl -fsSL -o "$b/actionlint.tgz" \
             https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          # actionlint runs this shellcheck over every `run:` script (ubuntu-latest's preinstalled one moves)
+          curl -fsSL -o "$b/shellcheck.tgz" \
+            https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.gz
           printf '%s  %s\n' \
             1f57a384d59542f8fac5f503da1f3ea44242f46dff969569e80b524d64b71dbc "$b/shfmt" \
             c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507 "$b/hadolint" \
             8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8 "$b/actionlint.tgz" \
+            b7af85e41cc99489dcc21d66c6d5f3685138f06d34651e6d34b42ec6d54fe6f6 "$b/shellcheck.tgz" \
             6a14ffbd9881be309609b37216d8eec2ed69dda17da6affd4423f826d6cd8d72 "$b/movefmt" | sha256sum -c -
           tar -xzf "$b/actionlint.tgz" -C "$b" actionlint
-          chmod +x "$b/shfmt" "$b/hadolint" "$b/actionlint" "$b/movefmt"
+          tar -xzf "$b/shellcheck.tgz" -C "$b" --strip-components=1 shellcheck-v0.11.0/shellcheck
+          chmod +x "$b/shfmt" "$b/hadolint" "$b/actionlint" "$b/shellcheck" "$b/movefmt"
+          "$b/shellcheck" --version | grep -qx 'version: 0.11.0'
           echo "$b" >> "$GITHUB_PATH"
       # the taplo 0.9.3 release publishes no checksums: built from crates.io with its lockfile
       - name: taplo 0.9.3
         run: cargo install taplo-cli --version 0.9.3 --locked
-      - name: format check (scripts/format.sh --check)
-        run: scripts/format.sh --check
+      - name: format check (scripts/format.sh --check), after the control of its lint part
+        run: |
+          python3 scripts/test_format_lint.py
+          scripts/format.sh --check
 
   test-features:
     needs: changes
@@ -1087,7 +1096,7 @@ jobs:
       # enables no signing feature
       - name: no signing code in the user-profile build
         if: matrix.cell == 'user-profile'
-        run: CAP= python3 runs/2026-11-27-key-handles-nm.py
+        run: CAP='' python3 runs/2026-11-27-key-handles-nm.py
       - uses: foundry-rs/foundry-toolchain@v1
         if: matrix.cell == 'default'
         with:
