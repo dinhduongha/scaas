@@ -8,7 +8,9 @@
 #   calib - the node image + /opt/pqz-calibrate (Calibrate.dll, fresh proofs, the corpus): Task 6 only, never run as a node
 # BuildKit runs outside scripts/capped, so the stages cap themselves: cargo -j 2, dotnet -m:2.
 ARG BASE=nethermind/nethermind:2.2.0@sha256:5cc0061e6a317e9249e1e1f537a0a40a2036525c62f1cb250943432f4c000a38
-ARG RUST=rust:1.97.1-bookworm@sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97
+# rust:1.100.1-* is not published yet (2026-11-29): the 1.100.0 image by digest, and rustup installs the pinned 1.100.1
+# below (rustup checks every component against the sha256 of the 1.100.1 channel manifest)
+ARG RUST=rust:1.100.0-trixie@sha256:e84068000361bf3d4a5ba2b7647f62893528b1eb9f847d7a23b493f5ce8ea254
 ARG SDK=mcr.microsoft.com/dotnet/sdk:10.0.402-resolute@sha256:6924c5c6564690089a67509f5a6ae85d7afa28d7f0f6466ec1b8a5439764ca92
 ARG PQZ_SET=n2304-kmax4096
 
@@ -20,11 +22,13 @@ FROM scratch AS ffisrc
 COPY . /
 
 FROM ${RUST} AS rust
-# clang pinned to exact Debian 12 versions (review W-G, 2026-10-19); a version the archive no longer serves fails the build
-RUN apt-get update && apt-get install -y --no-install-recommends clang=1:14.0-55.7~deb12u1 clang-14=1:14.0.6-12 \
-      libclang-cpp14=1:14.0.6-12 libllvm14=1:14.0.6-12 && rm -rf /var/lib/apt/lists/*
-# the toolchain file names wasm32 too; the image's 1.97.1 is the toolchain, nothing to install
-ENV RUSTUP_TOOLCHAIN=1.97.1 CARGO_BUILD_JOBS=2
+# clang pinned to exact Debian 13 versions (review W-G, 2026-10-19; Debian 12 -> 13 with Rust 1.100.1, 2026-11-29); a
+# version the archive no longer serves fails the build
+RUN apt-get update && apt-get install -y --no-install-recommends clang=1:19.0-63 clang-19=1:19.1.7-3+b1 \
+      libclang-cpp19=1:19.1.7-3+b1 libllvm19=1:19.1.7-3+b1 && rm -rf /var/lib/apt/lists/*
+# = the root rust-toolchain.toml (ARCH-POS-12); the ffi build needs no wasm32 target
+ENV RUSTUP_TOOLCHAIN=1.100.1 CARGO_BUILD_JOBS=2
+RUN rustup toolchain install 1.100.1 --profile minimal && rustc --version
 WORKDIR /src
 COPY --from=ffisrc /LICENSE ./
 COPY --from=ffisrc /pqz-core/pqzl/check_symbols.sh pqz-core/pqzl/
