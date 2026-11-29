@@ -9,6 +9,9 @@
 //! settings, PqChat marks) are sealed by a record cipher of the crate before they reach the state store (CLI-MTX-04): the
 //! store encrypts only the values matrix-sdk writes itself.
 #![forbid(unsafe_code)]
+// matrix-sdk 0.20's HTTP stack (backon retry over tower / reqwest 0.13) nests deeper than rustc's default 128 when the sync
+// loop's future is checked for `Send` (E0275 at `tokio::spawn`); the compiler's suggested 256
+#![recursion_limit = "256"]
 pub mod policy;
 mod transport;
 
@@ -1505,8 +1508,9 @@ impl MatrixClient {
                     UserIdentifier::Matrix(MatrixUserIdentifier::new(user)),
                     password.to_string(),
                 );
-                p.session = info.session.clone();
-                Some(AuthData::Password(p))
+                // matrix-sdk 0.20: the UIAA info always holds a session (`session()`), `reset` takes the auth itself
+                p.session = Some(info.session().to_owned());
+                AuthData::Password(p)
             }
             CrossSigningResetAuthType::OAuth(_) => return Err(MatrixError::MatrixLogin),
         };
