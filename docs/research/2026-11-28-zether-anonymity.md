@@ -307,3 +307,64 @@ an existing Rust crate, at the cost of a second, circuit-specific ceremony; opti
 at ≈ 0.2 M more verify gas and new commit-and-prove code. A hidden withdraw (§4.3, second row) needs the same choice for
 its commitment to `w`, plus a Σ-proof to a fresh ElGamal credit and its auditor copy: ≈ 3.2 M [measured withdraw] +
 0.1–0.2 M ≈ 3.4 M [estimate].
+
+### 11.4 The setup question (owner, 2026-11-30): can an existing trusted setup be reused?
+
+Facts, each from the source named (fetched 2026-11-30); "not confirmed" where no primary source was reachable.
+
+**Tornado Cash's setup is not reusable here.** Its withdraw proof is Groth16 over BN254: the deployed `Verifier.sol` of
+`tornadocash/tornado-core` works modulo BN254's base field and calls the BN254 pairing precompile `0x08` [cited, the
+repository]. Its 2020 ceremony was a Groth16 **phase 2 for its own circuit**: completed 2020-05-13 with 1,114
+contributions [cited, The Block, 2020-05-13]; its phase 1 was the Perpetual Powers of Tau (BN254), the 30th contribution
+[not confirmed from a primary source]. A phase 2 binds one circuit; the curve is not BLS12-381; and PLONK / KZG needs no
+phase 2 at all. Neither its phase 2 nor its BN254 phase 1 serves a BLS12-381 pool.
+
+**A universal phase 1 can be reused and extended.** A powers-of-tau transcript `([τ^i]_1, [τ^j]_2)` serves every
+circuit up to its size, for KZG directly (PLONK needs only `[τ^i]_1` and `[1]_2, [τ]_2`). Anyone can extend a finished
+transcript with a new contribution (`τ′ = τ·s`: power `i` times `s^i`, with a proof of knowledge of `s` and the pairing
+checks of consistency); the result is sound if **one** participant of the whole chain, our contribution included, was
+honest and destroyed its share [cited: the Zcash Powers of Tau README, "Only one participant needs to do this
+successfully"; Filecoin's "trusted setup complete" post: sound if the transcript is fully verifiable and at least one
+participant did not leak its randomness]. A contribution of our own, open to others, is the multi-party ceremony
+ARCH-POS-31 asks for, started from an existing chain instead of from `τ = 1`.
+
+**Existing BLS12-381 transcripts:**
+
+| Transcript | G1 powers | G2 powers | Contributions | Dates | Transcript | Verification |
+|---|---|---|---|---|---|---|
+| Ethereum KZG ceremony (EIP-4844) | four independent transcripts: 2^12, 2^13, 2^14, 2^15 = 4,096 / 8,192 / 16,384 / 32,768 | 65 each | 141,416 (many from linked addresses of single entities, as the wrap-up notes) | 2023-01-13 to 2023-08-08 | `ethereum/kzg-ceremony` `transcript.json`, 242 MB, IPFS `QmZ5zgyg1i7ixhDjbUM2fmVpES1s9NQfYBM2twgrTSahdy`, sha256 `8ed1c738…c848` | the browser verifier at ceremony.ethereum.org, the Rust `kzg-ceremony-verifier` |
+| Zcash Powers of Tau | 2^22 − 1 (`TAU_POWERS_G1_LENGTH`), also `ατ^i`, `βτ^i` (2^21 each) | 2^21 | 87 | 2017-11 to 2018-04 | BitTorrent (the ceremony's S3 torrent) and archive.org `transcript_201804` | `verify.rs` of `ebfull/powersoftau` (transcript and final parameters); its security proof assumes a random beacon at the end |
+| Filecoin phase 1 | "any Groth16 circuit up to 130 million constraints", so ≥ 2^27 [inference; the power not stated] | not stated | not stated (phase 2 lists 33 participants) | phase 1 finished end of 2019 | not confirmed (trusted-setup.filecoin.io unreachable on 2026-11-30) | `filecoin-project/powersoftau` (the Zcash tool, size made a parameter) [not confirmed as the ceremony's verifier] |
+
+Sources: `github.com/ethereum/kzg-ceremony-specs` (README, `initialTranscript.json`: `numG1Powers` 4,096 / 8,192 /
+16,384 / 32,768, `numG2Powers` 65); `blog.ethereum.org/2024/01/23/kzg-wrap`; `github.com/ebfull/powersoftau` (README,
+`src/lib.rs`); `zfnd.org`, "Conclusion of the Powers of Tau ceremony"; `zodl.com/completion-of-the-sapling-mpc` (the
+former electriccoin.co post); `filecoin.io/blog/trusted-setup-complete` and `…/participate-in-our-trusted-setup-ceremony`;
+`github.com/tornadocash/tornado-core` (`contracts/Verifier.sol`, README); The Block, 2020-05-13.
+
+**Against Z2's need** (§11.2: 8,195 G1 powers, 2 G2 powers; Jellyfish's masking adds 3 powers to the domain of 2^13):
+
+| Transcript | Z-c withdraw today (8,195 G1) | With the association set (2^14 domain: 16,387 G1) | LegoGroth16 phase 2 for Z-a (Groth16 terms, G2 ≥ circuit size) |
+|---|---|---|---|
+| EIP-4844 2^12 | no | no | no |
+| EIP-4844 2^13 | **no, 3 powers short** | no | no |
+| EIP-4844 2^14 | yes | **no, 3 powers short** | no (65 G2 powers, no `α`, `β` terms) |
+| EIP-4844 2^15 | yes | yes | no |
+| Zcash Powers of Tau | yes | yes | yes (to 2^21) |
+| Filecoin phase 1 | yes, if the transcript is obtained | yes | yes [inference] |
+
+The "3 powers short" rows are Jellyfish's: a PLONK variant whose masking fits the domain exactly, or a circuit kept a few
+gates smaller, changes them [inference].
+
+**Options for the owner** (not decided; ARCH-POS-31's ruling, our own universal multi-party ceremony open to
+contributors, stays until the owner changes it):
+
+1. **Reuse an existing BLS12-381 phase 1, extended by our own contribution** (and anyone else's): sound if one of the
+   prior contributors or ours was honest. For the withdraw the EIP-4844 2^15 transcript (141,416 contributions) covers
+   every grade here; the work is to verify the transcript (existing verifiers), to run and publish the update with its
+   proofs, and to fix the transcript's hash in the token release data. Zcash's (87) also covers a LegoGroth16 phase 2.
+2. **A fresh ceremony of our own** from `τ = 1`, at the size we choose (2^15 G1 powers, 2 G2 powers for PLONK; more G2
+   powers and the Groth16 terms if LegoGroth16 is kept for Z-a): sound if one of its participants was honest, with no
+   dependency on any earlier chain, at the cost of running the ceremony and attracting contributors.
+
+Either way a LegoGroth16 Z-a adds a circuit-specific phase 2 (§11.3); a commit-and-prove PLONK Z-a does not.
