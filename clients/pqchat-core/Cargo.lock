@@ -3241,6 +3241,7 @@ dependencies = [
  "getrandom 0.2.17",
  "pqchat-transport",
  "reqwest",
+ "rustls",
  "scaas-rpc",
  "scaas-sdk",
  "scaas-ua",

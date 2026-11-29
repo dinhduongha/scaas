@@ -42,9 +42,9 @@ required-features = ["testing"]
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
-# the e2e's Synapse helper (clients/pqchat-core/tests/e2e/matrix.rs, included by #[path]) speaks HTTP with reqwest; 0.13,
-# matrix-sdk's own, with `query` (a feature in 0.13); pqchat-core's dev copy stays on 0.12 until alloy 2 brings 0.13 there
-reqwest = { version = "0.13", default-features = false, features = ["json", "query"] }
+# the e2e's Synapse helper (clients/pqchat-core/tests/e2e/matrix.rs, included by #[path]) speaks HTTP with reqwest 0.13,
+# matrix-sdk's own and pqchat-core's dev copy
+reqwest = { version = "0.13", default-features = false, features = ["json"] }
 # user-profiles plan W8: the per-profile e2e opens its profiles through the SDK's `UserProfiles` (the test KDF set by
 # `test-hooks`); the dev graph only (CLI-MTX-01's tests/deps.rs checks the normal graph)
 scaas-sdk = { path = "../scaas-sdk", default-features = false, features = ["user-profile", "test-hooks"] }
