@@ -223,9 +223,87 @@ reproduces with the `keccak256` opcode; its verifier algorithm (PLONK paper §8.
 same library was audited against (on BN254). Costs: git-only dependencies (cargo deny `sources` must allow the Jellyfish
 repository), arkworks 0.5 (an ARCH-POS-30 exception, held by Jellyfish; zether-prover is on 0.6), the Rust library itself
 unaudited, and the BLS12-381 Solidity verifier is new code here. `dusk-plonk` is the runner-up and fails on its licence and
-its Merlin transcript. LegoGroth16 is §11.4's subject (Z-a), not built this round.
+its Merlin transcript. LegoGroth16 is §11.3's subject (Z-a), not built this round.
 
 Sources: crates.io API (`dusk-plonk`, `legogroth16`, `halo2_proofs`, `halo2-axiom`); `github.com/EspressoSystems/jellyfish`
 (README, `plonk/src/transcript/solidity.rs`, `plonk/src/proof_system/verifier.rs` at `jf-plonk-v0.8.0`);
 `www.commonprefix.com/clients/espresso`; `github.com/dusk-network/plonk` README and `github.com/dusk-network/audits`;
 `github.com/Consensys/gnark` README; `github.com/docknetwork/crypto` (`legogroth16/README.md`).
+
+### 11.2 The withdraw of grade Z-c, measured
+
+The relation of §4.3 and the PQZ note's §4.1 / §4.3 with Poseidon over `Fr` (t = 3, `x^5`, `R_F = 8`, `R_P = 57`, the
+reference constants of `poseidonperm_x5_255_3.sage`, IAIK `hadeshash` [cited], checked against its KAT): `hash2(tag, x, y)
+= perm([tag, x, y])[1]`; `a = hash2(OWNER, nk, 0)`, `cm = hash2(LEAF, hash2(PAIR, v, label), hash2(PAIR, a, ρ))`,
+`nf = hash2(NF, nk, ρ)`, node `hash2(NODE, l, r)`, depth 32. Public inputs `root, nf, changeLeaf, w, fee, ctx` with
+`ctx = keccak256(abi.encode(recipient, w, relayer, fee)) mod r`; `w`, `fee`, `change` in `[0, 2^64)`; the change leaf
+keeps `label`. Jellyfish TurboPlonk, one custom gate per Poseidon round output.
+
+| Figure | Value | Source |
+|---|---|---|
+| Gates | 8,173 (195 per `hash2`, 40 compressions: 32 path, 3 + 3 leaves, owner, nullifier) | [measured] `bin/gen` |
+| Domain, SRS | 2^13 = 8,192; **8,195 G1 powers** (degree 8,194: Jellyfish adds 2 for the zero-knowledge masking) and 2 G2 powers | [measured] `bin/gen` |
+| Proof | 1,984 B as the contract takes it (13 G1 × 128 B EIP-2537 + 10 scalars × 32 B); 977 B arkworks-compressed | [measured] `bin/gen` |
+| Verify | 442,952 gas for its own transaction (intrinsic, calldata of the proof and 6 inputs, one G1MSM of 32 points, one PAIRING_CHECK of 2 pairs, one modexp) | [measured] `ZetherPoolSpike.t.sol` `test_gas_verify` |
+| One Poseidon `hash2` on chain | 69,496 gas for its own transaction (Yul, literal constants) | [measured] `test_gas_hash2` |
+| Insert (32 hashes, frontier, leaf in state, root ring) | 2,689,664 regular + 97,920 state gas (ring full; the first 30 inserts write a new ring slot: 195,840 state) | [measured] `test_gas_steady`, `test_gas_insert` |
+| **Withdraw** (root window, nullifier, ctx, verify, change insert) | **3,176,578 regular + 195,840 state gas** (nullifier + leaf; 293,760 while the ring fills) | [measured] `test_gas_steady`, `test_gas_withdraw` |
+| Runtime size | harness 45,292 B (Poseidon 32,926 B, verifier ≈ 11.3 KB) | [measured] `forge build --sizes` |
+
+Forge 1.9.0 (`6056c584`), `isolate = true`, `vm.lastCallGas` (regular and EIP-8037 state gas apart), Amsterdam. The
+insert, not the proof, dominates: of its 2.69 M, ≈ 2.4 M are the 32 Poseidon permutations and ≈ 0.25 M the storage
+access (frontier, the zero subtrees, leaf, ring) [estimate of the split]. Levers, none applied [estimate]: Poseidon's
+optimized partial rounds (sparse matrices, the reference's `*_optimized.sage` form) cut the partial rounds' mixing from 9
+to ≈ 5 multiplications; the 32 zero subtrees as code constants instead of storage (≈ 67 k of cold reads); a root set as a
+mapping beside the ring instead of the 30 cold reads of `knownRoot` in the withdraw (≈ 63 k); a Poseidon precompile (on
+no chain here) would make the insert small. The domain is 19 gates under 2^13: the association set of §4.6 (+32 hashes,
+≈ 6.3 k gates) moves it to 2^14 (16,387 G1 powers).
+
+Tests: Rust 11 (the KAT, the gadget against the native hash, positive control, wrong path, overspend, each public input
+changed against the constraints and at verification); forge 22 (the KAT, the contract's root equals the prover's,
+positive control, amount, fee, recipient, relayer, change leaf changed, reused nullifier, unknown and stale root and the
+window's edge, a scalar `≥ r`, swapped openings, a point off the curve, a short proof, a full withdraw inserting its zero
+change). Mutants 11 / 11 killed, each by its named test (`runs/2026-11-30-zether-anonymity-z2c-*-mutants.txt`). The
+withdraw needs no subject signature: its authority is the proof of `nk` (ARCH-POS-31); a relayer can refuse or delay
+but not change recipient, amount, relayer or fee (ctx).
+
+### 11.3 The hidden-amount deposit Z-a, sized (not built this round)
+
+Not built: a commit-carrying proof plus the Σ link is a second circuit, a second proof system or a commit-and-prove
+extension of Jellyfish, and a new Σ-protocol with its own transcript; that is more than this round (the plan's fallback),
+so Z-a is a sized design. Every figure below is [estimate] unless tagged.
+
+**Flow.** (1) The depositor UA sends an ordinary Zether transfer (CTR-ZTH-18, the existing verifier) to the pool sink, a
+token-held account whose key is a NUMS point `H_pool`: `C_out = [v]G + [s]H_pool`, `D_out = [s]G`, `C_aud` as usual;
+3,976,535 gas for M = 1 with the auditor, 6,948 B calldata [measured, zether.md §19 (a)]; the credit stays in the sink's
+state. (2) The deposit entry carries the leaf `cm`, a proof that `cm = leaf(v, label, a, ρ)` for the `v` inside a
+commitment `C_cp` the proof outputs, and a Σ-proof that `C_out` and `C_cp` open to the same `v`; the contract inserts
+`cm`. The range of `v` is already Zether's (the transfer's Bulletproof), so the deposit circuit is three `hash2` (≈ 585
+gates in TurboPlonk; ≈ 729 R1CS constraints: 81 S-boxes × 3 per permutation [estimate]) and no range check.
+
+**The Σ link** (the same for both options below): knowledge of `(v, s, r)` with `C_out = [v]G + [s]H_pool` and
+`C_cp = [v]B_1 + [r]B_2`, Fiat-Shamir over keccak256 with the statement absorbed first (as zether.md §5). Proof: 2 G1 +
+3 scalars = 352 B in EIP-2537 form; verify two 3-point G1MSMs ≈ 2 × 3 × 12,000 × 0.9 ≈ 65 k gas plus hashing ≈ 0.07 M.
+Binding needs no known relation among `G`, `H_pool`, `B_1`, `B_2`: `H_pool` is NUMS; `B_1`, `B_2` come from the proof
+system's setup, so the link is as sound as that setup.
+
+**Option 1: LegoGroth16** (the note's baseline of §4.2). LegoGroth16 is Groth16 with a commitment to part of the witness
+(LegoSNARK, Campanelli, Fiore, Querol, CCS 2019). **It is Groth16-based, so the deposit circuit needs its own
+circuit-specific phase-2 ceremony** on top of a phase 1 (powers of tau); ARCH-POS-31's universal PLONK / KZG ceremony is
+named for the withdraw and does not cover it.
+
+| | LegoGroth16 + its phase 2 | Commit-and-prove PLONK / KZG on the one universal SRS |
+|---|---|---|
+| Construction | Groth16 proof `A, B, C` + the witness commitment `D` + the CP-link (docknetwork's `legogroth16`: two commitments, one link proof) | the withdraw's PLONK with one extra commitment to the wires holding `v` and a proof that it opens consistently: LegoSNARK's CP-PLONK, or gnark's BSB22 commitment (one more G1 commitment, its proof of knowledge, one more evaluation) |
+| Proof bytes | 5 G1 + 1 G2 = 896 B (EIP-2537) / 336 B compressed | ≈ 1,984 + 2 × 128 + 32 ≈ 2,270 B (EIP-2537) |
+| Verify gas | one PAIRING_CHECK of ≈ 7 pairs (Groth16 4 + link ≈ 3): 37,700 + 7 × 32,600 ≈ 0.27 M, + a small input MSM ≈ 0.02 M ⇒ ≈ 0.29 M | the withdraw's ≈ 0.44 M [measured, its own transaction] + ≈ 2 MSM points and a pairing pair for the proof of knowledge ≈ 0.05–0.08 M ⇒ ≈ 0.5 M |
+| Deposit entry, total (proof + Σ + insert) | ≈ 0.29 + 0.07 + 2.69 [measured insert] ≈ 3.1 M regular, + 97,920 state (leaf) | ≈ 0.5 + 0.07 + 2.69 ≈ 3.3 M regular, + 97,920 state |
+| With the transfer in one transaction | ≈ 7.1 M (fits 2^24) | ≈ 7.3 M (fits 2^24) |
+| Setup | a phase 1 with Groth16's terms (`τ^i` in G1 and G2, `ατ^i`, `βτ^i`) of ≥ 2^10 and a **phase 2 for this circuit**, rerun when the circuit changes; the EIP-4844 transcript does not serve (65 G2 powers, no `α`, `β` terms) [inference]; Zcash's Powers of Tau does (2^21 G2 powers) | **none beyond the withdraw's universal SRS** (§11.4): the deposit circuit is far smaller than the withdraw's |
+| Implementation maturity | `legogroth16` 0.18.0 (docknetwork, MIT / Apache-2.0, arkworks 0.4, no audit found, no Solidity verifier) [cited §11.1] | no Rust implementation found: Jellyfish has no commit-and-prove; gnark (Go, audited PLONK and its Solidity verifier on BN254) has BSB22 commitments; building it on Jellyfish is new code here [inference] |
+
+Options for the owner only, nothing decided; ARCH-POS-31 stays the baseline. Option 1 keeps the smallest deposit proof and
+an existing Rust crate, at the cost of a second, circuit-specific ceremony; option 2 keeps one ceremony for the whole pool
+at ≈ 0.2 M more verify gas and new commit-and-prove code. A hidden withdraw (§4.3, second row) needs the same choice for
+its commitment to `w`, plus a Σ-proof to a fresh ElGamal credit and its auditor copy: ≈ 3.2 M [measured withdraw] +
+0.1–0.2 M ≈ 3.4 M [estimate].
