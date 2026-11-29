@@ -4,8 +4,11 @@
 # by the next unrelated pull request. Weekly on the default branch and on demand (Actions tab > deps-weekly > Run workflow, or
 # `gh workflow run deps-weekly.yml --ref <branch>`), whatever the paths: every lock with a policy (each committed deny.toml
 # outside legacy/, and the five locks checked by clients/ua-rs/deny.toml, as job ua-deps), then the dated exits of the
-# accepted advisories (scripts/check_advisory_exits.py), and a report of a new frost-secp256k1 release (ua-rs FROST accept).
-# Every lock is checked before the job fails, so one run lists all.
+# accepted advisories (scripts/check_advisory_exits.py), a report of a new frost-secp256k1 release (ua-rs FROST accept),
+# and ARCH-POS-30's check (scripts/deps_current.py: every direct dependency of every ecosystem against the newest release at
+# least 14 days old; exceptions in scripts/deps_exceptions.toml; red on a major or minor behind without one, on a passed
+# review date, or when a registry does not answer; a patch behind only warns). Every lock is checked before the job
+# fails, so one run lists all; each step runs even when an earlier one is red.
 # Tools as scaas-ci: cargo-deny 0.20.2, cargo-audit 0.22.2, after scripts/vendor.sh install.
 name: deps-weekly
 
@@ -68,3 +71,12 @@ jobs:
           if [ "$v" != 3.0.0 ]; then
             echo "::warning::frost-secp256k1 $v is out: if it is on k256 >= 0.14, move ua-rs to it and drop RUSTSEC-2026-0387's FROST accept"
           fi
+      # ARCH-POS-30 (Rule "Checked, not remembered", Change (4)): its offline tests first, then the registries (one request
+      # per package, crates.io one a second; GITHUB_TOKEN for the GitHub releases API's rate limit, nothing else is sent)
+      - name: every direct dependency on the newest release (ARCH-POS-30)
+        if: ${{ !cancelled() }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 -I scripts/test_deps_current.py
+          python3 -I scripts/deps_current.py

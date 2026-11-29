@@ -40,6 +40,7 @@
 #                  on demand only (a push to pqz-gate/<name> or a manual run), a post-check no job needs and no merge waits for
 #   docs:          python3 scripts/test_docs_check.py; python3 scripts/docs_check.py check; ... facts check; ... paths; ... consumer;
 #                  python3 scripts/test_chain_profile_rename_check.py; python3 scripts/chain_profile_rename_check.py (spec 2026-11-27-user-profiles §15);
+#                  python3 scripts/test_deps_current.py (ARCH-POS-30's check, offline; the check itself runs in deps-weekly.yml);
 #                  ! git grep -nE '(^|[^[:alnum:]_.-])/[t]mp/' -- . ':!*/legacy/*' ':!docs/history/*' (no temp path, AGENTS.md Security; a URL segment such as npm's package `tmp` is not a path)
 #                  python3 -I smartcontracts/evm/script/pqz/gas-inputs.py --check (the PQZ gas table's inputs = the calibrated or
 #                  provisional precompile rows and each set's proofs; T21 L67)
@@ -193,6 +194,9 @@ on:
         "scripts/test_docs_check.py",
         "scripts/chain_profile_rename_check.py",
         "scripts/test_chain_profile_rename_check.py",
+        "scripts/deps_current.py",
+        "scripts/test_deps_current.py",
+        "scripts/deps_exceptions.toml",
         "scripts/size_gate.py",
         "scripts/check_test_features.py",
         "pqz-core/**",
@@ -200,6 +204,7 @@ on:
         ".github/workflows/ci.yml",
         ".github/ci_changes.py",
         "scripts/format.sh",
+        "scripts/test_format_lint.py",
         "rustfmt.toml",
         ".rustfmt-ignore",
         ".prettierrc",
@@ -222,6 +227,9 @@ on:
         "scripts/test_docs_check.py",
         "scripts/chain_profile_rename_check.py",
         "scripts/test_chain_profile_rename_check.py",
+        "scripts/deps_current.py",
+        "scripts/test_deps_current.py",
+        "scripts/deps_exceptions.toml",
         "scripts/size_gate.py",
         "scripts/check_test_features.py",
         "pqz-core/**",
@@ -229,6 +237,7 @@ on:
         ".github/workflows/ci.yml",
         ".github/ci_changes.py",
         "scripts/format.sh",
+        "scripts/test_format_lint.py",
         "rustfmt.toml",
         ".rustfmt-ignore",
         ".prettierrc",
@@ -724,6 +733,9 @@ jobs:
         run: |
           python3 scripts/test_chain_profile_rename_check.py
           python3 scripts/chain_profile_rename_check.py
+      # ARCH-POS-30's check runs weekly against the registries (deps-weekly.yml); here only its offline tests
+      - name: the dependency check's self-test (scripts/deps_current.py, offline)
+        run: python3 scripts/test_deps_current.py
       # AGENTS.md Security: no temp path in a committed file ([t]: the step does not match itself)
       - name: no temp paths in tracked files
         run: |

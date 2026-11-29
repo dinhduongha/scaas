@@ -3,6 +3,7 @@
 """Control of scripts/format.sh's lint part: actionlint without a shellcheck skips every shellcheck rule silently, so the
 part must fail when shellcheck is missing, hand actionlint the shellcheck it checked, and fail when actionlint fails.
 Offline: actionlint and hadolint are stubs. Run: python3 scripts/test_format_lint.py"""
+
 import os
 import subprocess
 import tempfile
