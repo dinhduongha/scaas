@@ -196,6 +196,9 @@ the machine runs only what CI does not: Docker + Synapse e2e, family localnet e2
 Oversized jobs get the terminal killed by `systemd-oomd`, and every agent with it.
 
 - Heavy commands (`cargo`, `forge`, `anvil`, `npm`, `dotnet`, `gate.sh`) go through `scripts/capped`, **foreground**. Never inside `timeout`.
+- Cargo commands that compile nothing (`cargo update`, `metadata`, `tree`, `fetch`, `deny`, `audit`) may run outside
+  `capped`, in `systemd-run --user --scope -p MemoryMax=1G`, so they do not wait behind builds (owner 2026-11-29).
+  Every build, test, clippy and doc run stays in `capped`.
 - `capped` caps at 4 GB with 3 machine-wide slots by default (`CAPPED_SLOTS`; 4 for the per-set gates). Do not raise `CAPPED_MEM` next to other jobs. The whole node suite needs 6 GB, alone.
 - **Docker bypasses `capped`:** cap it with `--memory` and limit build jobs.
 - After `capped dotnet …`, run `dotnet build-server shutdown`: VBCSCompiler keeps the lock and later jobs wait silently.
