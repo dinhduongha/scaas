@@ -136,6 +136,12 @@ multiple-versions = "warn"
 wildcards = "deny"
 allow-wildcard-paths = true
 deny = [{ crate = "aes", deny-multiple-versions = true }, { crate = "curve25519-dalek", deny-multiple-versions = true }]
+# controller call 2026-11-29 (owner: no): curve25519-dalek 4 is held by scaas-ua (ed25519-dalek 2.2, pqz-ffi) for schnorrkel
+# 0.11.5 (ua-rs Cargo.toml's ARCH-POS-30 exception, review 2027-02-28); matrix-sdk (feature `pqchat`) takes 5. The TUI is a
+# binary over both: 4 skipped here only, ua-rs keeps its one-version rule. Remove with schnorrkel on curve25519-dalek 5.
+skip = [
+  { crate = "curve25519-dalek@4", reason = "held by schnorrkel 0.11.5 through scaas-ua (ARCH-POS-30 exception, review 2027-02-28); matrix-sdk takes 5; ua-rs keeps its one-version rule" },
+]
 
 [sources]
 unknown-registry = "deny"
