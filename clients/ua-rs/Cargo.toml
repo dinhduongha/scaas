@@ -8,7 +8,7 @@ description = "SCaaS Universal Account identity layer: kind table, ids, keyHash,
 
 [dependencies]
 # rustcrypto-next (owner 2026-11-26, ARCH-POS-25): the RustCrypto next generation (digest 0.11, hybrid-array) for every
-# direct use; SHAKE from `shake` (sha3 0.12 moved it there), the versions ml-kem 0.3.4 / ml-dsa 0.1.1 take
+# direct use; SHAKE from `shake` (sha3 0.12 moved it there), the versions ml-kem 0.3.4 / ml-dsa 0.1.2 take
 sha3 = { version = "=0.12.0", default-features = false }
 shake = { version = "=0.1.0", default-features = false }
 # ua-rs-sign T3a (owner 2026-11-05, RUSTSEC-2026-0387): k256 / p256 0.13 -> 0.14 (elliptic-curve 0.14.3, ecdsa 0.17.0,
@@ -53,7 +53,7 @@ serde_json = { version = "=1.0.154", optional = true }
 # feature `pq`: the off-chain verifier's PQ kinds (src/pq.rs): the relayer's and the node's only check of what Soroban stores unverified.
 # Falcon: falcon-rs above (CLI-UAL-66); the PQClean C of ua-rs-sign T3b (MD-8) left on 2026-11-29 (legacy/pqclean-falcon-seeded/);
 # pqcrypto-falcon =0.4.1 / pqcrypto-traits =0.3.5 left the graph before (RUSTSEC-2026-0162/-0163/-0165).
-ml-dsa = { version = "=0.1.1", default-features = false, features = ["alloc"], optional = true }
+ml-dsa = { version = "=0.1.2", default-features = false, features = ["alloc"], optional = true }
 slh-dsa = { version = "=0.2.0-rc.5", default-features = false, optional = true }
 # feature `wallet` (ua-rs-sign T2): BIP-39, BIP-32, HKDF / HMAC (SLIP-10, EIP-2333, the PQ seeds), zeroize; pins of T0, bip39
 # 2.2.2 -> 3.0.0 (ARCH-POS-30) (runs/2026-11-05-ua-rs-sign-t0.md)
