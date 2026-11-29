@@ -6,7 +6,7 @@
 #   scripts/format.sh [--check] <part>...   only these parts: rust sol js yaml py go cs dart c move tact sh toml lint
 # Settings live in the committed configs (rustfmt.toml, foundry.toml [fmt], .prettierrc, pyproject.toml, .editorconfig,
 # analysis_options.yaml, .clang-format, taplo.toml), never here. Pins: rustfmt by rust-toolchain.toml, forge 1.8.5,
-# Prettier 3.3.3 (clients/clientkeys/package.json), ruff 0.16.4 (pyproject.toml), clang-format 19.1.7, movefmt 1.5.3,
+# Prettier 3.3.3 (clients/clientkeys/package.json), ruff 0.16.4 (pyproject.toml), clang-format 23.1.5, movefmt 1.5.3,
 # tact-fmt of @tact-lang/compiler 1.6.13 (smartcontracts/ton/package.json), shfmt 3.14.1, taplo 0.10.0,
 # actionlint 1.7.12 with shellcheck 0.11.0, hadolint 2.15.1; the CI job installs each at that version. Locally the tools
 # come from PATH, then from the git-ignored scratchpad/tools/bin.
