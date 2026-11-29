@@ -75,6 +75,9 @@ fn entry_points() -> BTreeSet<String> {
 
 /// `(object, call)` of every `pub async fn` in an `impl <Module>` block of `src/` (the Rust-only calls excluded).
 fn exported_async() -> BTreeSet<(String, String)> {
+    // Rust-only here means outside the UniFFI surface: the FRB Dart surface exports every public call by design,
+    // these included (W5's regeneration carried `Op::follow_imported` and the key-lock calls there; review B-2 adds
+    // `Op::resend_imported` the same way)
     let rust_only = [
         ("Sdk", "open"),
         ("Sdk", "spawn"),
