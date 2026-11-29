@@ -10,9 +10,9 @@
 # the Ubuntu snapshot archive (APT_SNAPSHOT), node by version + sha256, LaZer (for --upstream) by commit, rustup-init
 # by version + sha256 and the Rust toolchain by version (rustup checks each component against the channel manifest's
 # sha256), the crates by Cargo.lock (fetched here with --locked; the runs are offline and need no network).
-FROM ubuntu:24.04@sha256:534baea6a22c03a63003dbc8dbe78fe34bc0d7e595d9a9dc9834884ff530eb55
+FROM ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db
 
-ARG APT_SNAPSHOT=20261013T000000Z
+ARG APT_SNAPSHOT=20261128T000000Z
 ARG NODE_VERSION=26.8.1
 ARG NODE_SHA256=3e301118d7df53d563b7e96c1617545f26e2f76f9724be668d6cab65c15dda5d
 ARG LAZER_COMMIT=3330e487228f633eceb322807b13a596b516770f
@@ -21,15 +21,16 @@ ARG RUSTUP_SHA256=dda7234360b7f578ca8b0ddcb80145646fa61a67c1720a5abc7051b35c9fcb
 # = the root rust-toolchain.toml (PQZH-Ligero, pqz-stmt): 1.97.1 + wasm32-unknown-unknown; clippy for the float lint
 ARG RUST_VERSION=1.97.1
 
-# clang 18 + lld 18 (wasm-ld-18): the measured toolchain (host: Ubuntu 24.04, clang 18.1.3); gcc 13, cmake, GMP /
-# MPFR headers and libraries: only for --upstream (upstream LaZer, built from source in the container)
+# clang 18 + lld 18 (wasm-ld-18): the measured toolchain's line (the measurements: host Ubuntu 24.04, clang 18.1.3;
+# Ubuntu 26.04 LTS, owner 2026-11-29, carries 18.1.8); gcc 13, cmake, GMP / MPFR headers and libraries: only for
+# --upstream (upstream LaZer, built from source in the container)
 # The snapshot archive is HTTPS-only, so ca-certificates (root certificates only) comes from the live archive first.
 # Acquire::Retries: snapshot.ubuntu.com answers 500 / 502 / 503 now and then (runs/art2-docker-build-*-failed-*).
 RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ca-certificates \
  && apt-get update -qq -o Acquire::Retries=20 --snapshot "$APT_SNAPSHOT" \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends -o Acquire::Retries=20 --snapshot "$APT_SNAPSHOT" \
-      clang-18=1:18.1.3-1ubuntu1 lld-18=1:18.1.3-1ubuntu1 llvm-18=1:18.1.3-1ubuntu1 \
-      gcc-13=13.3.0-6ubuntu2~24.04.1 g++-13=13.3.0-6ubuntu2~24.04.1 build-essential make cmake=3.28.3-1build7 \
+      clang-18=1:18.1.8-20ubuntu8 lld-18=1:18.1.8-20ubuntu8 llvm-18=1:18.1.8-20ubuntu8 \
+      gcc-13=13.4.0-10ubuntu1 g++-13=13.4.0-10ubuntu1 build-essential make cmake=4.2.3-2ubuntu2 \
       libgmp-dev libmpfr-dev python3 git unzip ca-certificates curl xz-utils \
  && ln -s /usr/bin/clang-18 /usr/local/bin/clang \
  && rm -rf /var/lib/apt/lists/*
