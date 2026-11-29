@@ -9,7 +9,7 @@ if [ ! -d "$X/lazer-up" ]; then
     sh "$X/../../../scripts/vendor.sh" check kat >/dev/null || exit 1
     git -c advice.detachedHead=false clone -q "$X/../../../vendor/lazer-3330e48" "$X/lazer-up"
 fi
-docker run --rm --network none --memory=4g -u "$(id -u):$(id -g)" -v "$X":/w -w /w p6d-lazer-build:ubuntu24.04 sh -euc '
+docker run --rm --network none --memory=4g -u "$(id -u):$(id -g)" -v "$X":/w -w /w p6d-lazer-build:ubuntu26.04 sh -euc '
   cd /w/lazer-up/third_party
   rm -rf hexl-development && unzip -q hexl-development.zip
   (cd hexl-development && cmake -S . -B build -DHEXL_BENCHMARK=OFF -DHEXL_TESTING=OFF -DCpuFeatures_DIR=/w/stub/cpuf >/w/hexl-cmake.log 2>&1 \

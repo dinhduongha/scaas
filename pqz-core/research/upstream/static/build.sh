@@ -6,7 +6,7 @@
 #                                       build-info.txt}
 #        <work dir>/pqz-bench-<sha>.tar.gz
 #
-# Upstream: built offline (--network none) in p6d-lazer-build:ubuntu24.04 (../Dockerfile), gcc 13, static
+# Upstream: built offline (--network none) in p6d-lazer-build:ubuntu26.04 (../Dockerfile), its gcc, static
 # GMP / MPFR / libstdc++ / glibc, the cross-check shim (../shim: the fork's statement builder + bench).
 # Fork: host clang (the fork's build.sh compiler), static glibc. Run it under scripts/capped.
 set -eu
@@ -18,7 +18,7 @@ LZ=$(cd "${2:-$HERE/../../../../vendor/lazer-3330e48}" && pwd)
 XC=$(cd "$HERE/.." && pwd)
 PQZ=$(cd "$XC/../../pqzl" && pwd) # the PQZL core (src/ params/ build.sh), copied as /w/src/pqz-core
 PIN=3330e487228f633eceb322807b13a596b516770f
-IMG=p6d-lazer-build:ubuntu24.04
+IMG=p6d-lazer-build:ubuntu26.04
 SHA=$(git -C "$PQZ" rev-parse --short HEAD)
 OUT=$W/pqz-bench-$SHA
 [ "$(git -C "$LZ" rev-parse HEAD)" = "$PIN" ] || {

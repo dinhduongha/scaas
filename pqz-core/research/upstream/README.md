@@ -8,7 +8,8 @@ parameters, witness and seeds. The answer, method and numbers are in [RESULTS.md
 
 ## Contents
 
-- `Dockerfile`: the offline upstream build image (`p6d-lazer-build:ubuntu24.04`).
+- `Dockerfile`: the offline upstream build image (`p6d-lazer-build:ubuntu26.04`; RESULTS.md's runs used its
+  `ubuntu24.04` predecessor).
 - `build-upstream.sh`, `build-up-bench.sh`, `build-fork.sh`, `build-micro.sh`, `build-prof.sh`: the builds. They
   name the session scratch paths they ran from (`$S` = a LaZer clone at `3330e48` and a fork snapshot at `b2402b5`);
   set those paths to rerun. `build-upstream.sh` now clones `lazer-up/` from `vendor/lazer-3330e48` when it is missing

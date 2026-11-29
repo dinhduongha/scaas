@@ -51,7 +51,7 @@
 #                  Prettier 3.10.1, ruff 0.17.6, gofmt, dotnet format whitespace, dart format, clang-format 23.1.5, movefmt 1.5.3 (Aptos Move),
 #                  tact-fmt (Tact 1.6.13), shfmt 3.14.1, taplo 0.10.0,
 #                  actionlint 1.7.12 with shellcheck 0.11.0 (missing: the part fails; python3 scripts/test_format_lint.py is its
-#                  control), hadolint 2.15.1 on errors; .rustfmt-ignore, .clang-format-ignore and foundry.toml [fmt] keep
+#                  control; .github/actionlint.yaml declares the ubuntu-26.04 label it predates), hadolint 2.15.1 on errors; .rustfmt-ignore, .clang-format-ignore and foundry.toml [fmt] keep
 #                  generated and harness-read files out)
 #   clients/clientkeys:    npm ci --ignore-scripts; npm test; its ML-DSA-65 signer (script/pqz/mldsa.mjs) against the DEX:
 #                          MLDSA_CLIENTKEYS=../../clients/clientkeys forge test --ffi --match-path test/liquidity/DexLiquidityMldsa.t.sol
@@ -70,7 +70,7 @@
 #                          user-profiles review E-2); the vectors cell also: cargo test --features vectors --test pqz_wallet_rows -- --ignored --exact write_wallet_rows; git diff --exit-code (wallet_state.json stays what its generator writes)
 #   ua-rs-features:        plan T42: in clients/ua-rs, bash runs/fam-sizes.sh: cargo build --locked --release --example fam_size with no family, each
 #                          fam-<row> alone and all on (wallet always), each probe's size printed
-#   ua-rs-targets:         compile only, no run (MD-5, plan T0 / T18), wasm32-unknown-unknown, aarch64-linux-android (NDK clang, API 24), aarch64-apple-ios (macOS): cargo build --locked --lib --target <t> <cell> in ua-rs
+#   ua-rs-targets:         compile only, no run (MD-5, plan T0 / T18), wasm32-unknown-unknown, aarch64-linux-android (NDK r30 LTS clang, API 24), aarch64-apple-ios (macOS): cargo build --locked --lib --target <t> <cell> in ua-rs
 #                          for the default, --no-default-features, signers, json, pq, wallet, zether, pqz at n2048-kmax1024; then cargo build --locked --lib --target <t> in ua-c
 #   ua-rs-fndsa-wasm:      CLI-UAL-66 (Fable audit FR-4, FR-5): in clients/ua-rs: cargo test --release --locked --no-default-features --features vectors
 #                          --test fndsa_vrfy -- --include-ignored (the key pairs of 1,000 seeds per degree against PQClean's digest, falcon-rs natively);
@@ -135,7 +135,7 @@
 #                          Maven Central by sha256; the keystore and vault rows, a Kotlin async store and authenticator, the PRF
 #                          by the copy call, a panic as Internal, Kotlin exceptions as the SDK's errors)
 #   [swift]:               uniffi 0.31.0 (as [python]); SCAAS_GEN=swift clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh
-#                          --check; Swift 6.4.2 (swift.org's Ubuntu 24.04 tarball, SWIFTC); in clients/scaas-sdk/bindings/swift:
+#                          --check; Swift 6.4.3 (swift.org's Ubuntu 26.04 tarball, SWIFTC); in clients/scaas-sdk/bindings/swift:
 #                          bash run.sh (the keystore and vault rows, a Swift async store and authenticator, the PRF by the copy
 #                          call, a panic as Internal, Swift errors as the SDK's errors)
 #   [js]:                  wasm-bindgen-cli 0.2.130 (cargo install --version =0.2.130 --locked, the crate's pin); in
@@ -208,6 +208,7 @@ on:
         ".github/ci_changes.py",
         "scripts/format.sh",
         "scripts/test_format_lint.py",
+        ".github/actionlint.yaml",
         "rustfmt.toml",
         ".rustfmt-ignore",
         ".prettierrc",
@@ -241,6 +242,7 @@ on:
         ".github/ci_changes.py",
         "scripts/format.sh",
         "scripts/test_format_lint.py",
+        ".github/actionlint.yaml",
         "rustfmt.toml",
         ".rustfmt-ignore",
         ".prettierrc",
@@ -882,7 +884,7 @@ jobs:
   pqz:
     needs: changes
     if: needs.changes.outputs.pqz == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     # one parameter set end to end (pqz-ffi's default; plan 5h Task 8d: the Rust generator and the Python checker on the
     # same files, review 8d1 M2); the other sets: pqz-gate.yml (pqz-core/gate.sh)
     env:
@@ -902,6 +904,14 @@ jobs:
             pqz-core/ffi
             pqz-core/stmt
             pqz-core/pqzh/ligero
+      # clang 18 as `clang` (Ubuntu 26.04's image carries clang 20 to 22): the C core's compiler of record, and clang-18 /
+      # libFuzzer of fuzz/build.sh; LLVM's own bin first on PATH, so cc (gcc) and every other tool stay the image's
+      - name: clang 18, lld 18, libFuzzer
+        working-directory: .
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends clang-18 lld-18 libclang-rt-18-dev
+          echo /usr/lib/llvm-18/bin >> "$GITHUB_PATH"
+          /usr/lib/llvm-18/bin/clang --version | grep -q 'clang version 18\.'
       # the upstream LaZer of the KAT scripts and the lattice estimators of the parameter scripts (ARCH-POS-24): fetched
       # and checked only, nothing here builds or runs them
       - name: vendor/ groups kat and research at their pins
@@ -1187,11 +1197,17 @@ jobs:
             clients/ua-rs
             clients/ua-c
           key: ${{ matrix.target }}
-      # the NDK the runner image carries; API 24
-      - name: NDK clang
+      # the NDK's newest LTS, r30 (the 2026 LTS, owner 2026-11-29: an LTS line where the upstream has one), not the image's
+      # default NDK (ANDROID_NDK_HOME: r27 on ubuntu-26.04); installed by the image's sdkmanager when the image lacks it; API 24
+      - name: NDK r30 (LTS) clang
         if: matrix.target == 'aarch64-linux-android'
+        env:
+          ANDROID_NDK_VERSION: "30.0.16248370"
         run: |
-          b="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          d="$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION"
+          [ -d "$d" ] || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ANDROID_NDK_VERSION" >/dev/null
+          grep -qx "Pkg.Revision = $ANDROID_NDK_VERSION" "$d/source.properties"
+          b="$d/toolchains/llvm/prebuilt/linux-x86_64/bin"
           {
             echo "CC_aarch64_linux_android=$b/aarch64-linux-android24-clang"
             echo "AR_aarch64_linux_android=$b/llvm-ar"
@@ -1851,7 +1867,7 @@ jobs:
   scaas-sdk-bindings:
     needs: changes
     if: needs.changes.outputs.scaas_sdk_bind_langs != '[]'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
@@ -1932,11 +1948,11 @@ jobs:
           echo "7cc140e76daf416a0424a5557f99afd7ca89ebd463ea1101261e3e01c33e75cd  $RUNNER_TEMP/kotlinc.zip" | sha256sum -c -
           unzip -q "$RUNNER_TEMP/kotlinc.zip" -d "$RUNNER_TEMP"
           echo "KOTLINC=$RUNNER_TEMP/kotlinc/bin/kotlinc" >> "$GITHUB_ENV"
-      - name: Swift 6.4.2
+      - name: Swift 6.4.3
         if: matrix.lang == 'swift'
         run: |
-          curl -fsSL -o "$RUNNER_TEMP/swift.tar.gz" https://download.swift.org/swift-6.4.2-release/ubuntu2404/swift-6.4.2-RELEASE/swift-6.4.2-RELEASE-ubuntu24.04.tar.gz
-          echo "2e9ebec040ad459dd89a6d093a02d8314939135104850fae4d5c0f174fb3ba8c  $RUNNER_TEMP/swift.tar.gz" | sha256sum -c -
+          curl -fsSL -o "$RUNNER_TEMP/swift.tar.gz" https://download.swift.org/swift-6.4.3-release/ubuntu2604/swift-6.4.3-RELEASE/swift-6.4.3-RELEASE-ubuntu26.04.tar.gz
+          echo "0e408a922a6f00955cbc61ef7a1c40cee3bdbbecb7d50b98ad9aa3b943045613  $RUNNER_TEMP/swift.tar.gz" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/swift"
           tar -xzf "$RUNNER_TEMP/swift.tar.gz" -C "$RUNNER_TEMP/swift" --strip-components=1
           echo "SWIFTC=$RUNNER_TEMP/swift/usr/bin/swiftc" >> "$GITHUB_ENV"
