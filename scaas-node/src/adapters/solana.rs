@@ -2044,7 +2044,7 @@ mod tests {
         "00005fa5be22ec3cb7690ce2702ed545503055db92647040e3d9779e9e80cf2f6dc1f6f9955382ab7c51e8540025e57cf148d127a8cd0f",
         "3bcc8a0afa2ae621d5530b",
     );
-    // @solana/kit 8.4.0 (`smartcontracts/solana/scripts/tx_vector.mjs`): lane = ed25519 seed sha256("lane0"), nonce value 0x42…,
+    // @solana/kit 8.6.0 (`smartcontracts/solana/scripts/tx_vector.mjs`): lane = ed25519 seed sha256("lane0"), nonce value 0x42…,
     // instructions AdvanceNonceAccount ‖ Ed25519 precompile ‖ scaas::relay_pay of the vector payload, CU 200 000,
     // priority 5 000 lamports, loaded bytes 4 MiB.
     const TX_V1: &str = concat!(
