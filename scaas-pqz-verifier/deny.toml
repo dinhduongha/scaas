@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 # cargo-deny policy of scaas-pqz-verifier (owner 2026-11-28): scaas-node's (scaas-node/deny.toml, itself scaas-rpc's;
-# cargo-deny 0.20.2) with the verifier's own exceptions below, each naming its crate, path and reason. Gate: `cargo deny
+# cargo-deny 0.22.1) with the verifier's own exceptions below, each naming its crate, path and reason. Gate: `cargo deny
 # --locked check -D index-failure` (CI job `scaas-pqz-verifier`, deps-weekly.yml). Changes move only with old -> new in the
 # commit; .cargo/audit.toml carries the same vulnerability exceptions for cargo audit.
 
@@ -10,10 +10,12 @@ all-features = true
 [advisories]
 # Every advisory in the RustSec database fails the check, unmaintained and unsound included; an exception needs an
 # `ignore` entry with its reason. `unsound = "all"`: cargo-deny's default checks unsound advisories of direct dependencies
-# only (node-deps review A-1, 2026-11-28).
+# only (node-deps review A-1, 2026-11-28). `unmaintained = "all"`: from cargo-deny 0.22.0 the default checks unmaintained
+# advisories of workspace crates only.
 version = 2
 yanked = "deny"
 unsound = "all"
+unmaintained = "all"
 ignore = [
   # crypto-bigint 0.5.5 (timing variability in constant-time operations: subtraction, zero counting, division and
   # Montgomery multiplication may branch on secrets depending on compiler and CPU; fix only in 0.7.6+) stays in the graph

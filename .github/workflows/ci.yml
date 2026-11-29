@@ -17,7 +17,10 @@
 #   contract-sui:      test.sh sui (sui move test; sui CLI 1.81.0, testnet-v1.81.0)
 #   contract-cosmos:   test.sh cosmos (cargo test)
 #   contract-ton:      test.sh ton (npm ci; npm test = tact build + jest; Node 26.8.1)
-#   Every cargo deny / cargo audit below: cargo-deny 0.20.2, cargo-audit 0.22.2 (taiki-e/install-action at the pinned SHA), after
+#   Every cargo deny / cargo audit below: cargo-deny 0.22.1, cargo-audit 0.23.0 (taiki-e/install-action at the pinned SHA; ARCH-POS-30
+#                  exception: cargo-deny 0.22.2 (2026-11-27) is held by install-action v2.90.11, whose manifests end at 0.22.1, and a
+#                  version outside them falls back to cargo-binstall without the sha256 pin; ends with the next install-action
+#                  release; review by 2026-12-13), after
 #                  scripts/vendor.sh install (cargo metadata needs vendor/falcon-rs-0.3.1; without it cargo deny fails with no advisory output);
 #                  cargo deny --locked ... check -D index-failure (without the crates.io index the yanked check is otherwise skipped with a
 #                  warning). Weekly and on demand, whatever the paths: deps-weekly.yml (every lock with a policy, the dated exits).
@@ -76,8 +79,8 @@
 #                          keys and signatures, the key pairs of 1,000 seeds per degree, against PQClean's digests)
 #   ua-deps:               cargo tree --locked -e normal for ua-rs, ua-c, ua-cxx, ua-qt, ua-dart-frb/rust, ua-rs/fuzz, zether-prover, scaas-node (no lockfile moves);
 #                          cargo deny --locked --all-features check in ua-rs; cargo deny --locked --all-features --config <ua-rs>/deny.toml check in ua-c, ua-cxx, ua-qt,
-#                          ua-dart-frb/rust and zether-prover (cargo-deny 0.20.2; T21 L68: the three binding locks too);
-#                          cargo audit --ignore <each ignore of ua-rs/deny.toml> in the same six (cargo-audit 0.22.2)
+#                          ua-dart-frb/rust and zether-prover (cargo-deny 0.22.1; T21 L68: the three binding locks too);
+#                          cargo audit --ignore <each ignore of ua-rs/deny.toml> in the same six (cargo-audit 0.23.0)
 #   clients/ua-py:         (cd clients/ua-c && cargo build --release --locked); python3 -m unittest tests.test_vectors tests.test_wallet (the wallet over libscaas_ua_c, no_oracle included)
 #   clients/ua-go:         (cd clients/ua-c && cargo build --release --locked); go vet ./...; LD_LIBRARY_PATH=../ua-c/target/release go test -count=1 ./... (wallet/ links clients/ua-c/target/release, no rpath)
 #   clients/ua-cs:         (cd clients/ua-c && cargo build --release --locked); dotnet test Scaas.Ua.Tests
@@ -587,7 +590,7 @@ jobs:
           workspaces: clients/scaas-rpc
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11 (2026-11-26); its manifests pin each tool's sha256
         with:
-          tool: cargo-deny@0.20.2,cargo-audit@0.22.2
+          tool: cargo-deny@0.22.1,cargo-audit@0.23.0
       - name: cargo deny and cargo audit
         run: |
           cargo deny --locked check -D index-failure
@@ -633,7 +636,7 @@ jobs:
           workspaces: scaas-pqz-verifier
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11 (2026-11-26); its manifests pin each tool's sha256
         with:
-          tool: cargo-deny@0.20.2,cargo-audit@0.22.2
+          tool: cargo-deny@0.22.1,cargo-audit@0.23.0
       - name: cargo deny and cargo audit
         run: |
           cargo deny --locked check -D index-failure
@@ -673,7 +676,7 @@ jobs:
           workspaces: scaas-node
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11 (2026-11-26); its manifests pin each tool's sha256
         with:
-          tool: cargo-deny@0.20.2,cargo-audit@0.22.2
+          tool: cargo-deny@0.22.1,cargo-audit@0.23.0
       - name: cargo deny and cargo audit
         run: |
           cargo deny --locked check -D index-failure
@@ -1270,7 +1273,7 @@ jobs:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11 (2026-11-26); its manifests pin each tool's sha256
         with:
-          tool: cargo-deny@0.20.2,cargo-audit@0.22.2
+          tool: cargo-deny@0.22.1,cargo-audit@0.23.0
       - name: cargo tree --locked
         run: |
           for m in clients/ua-rs clients/ua-c clients/ua-cxx clients/ua-qt clients/ua-dart-frb/rust clients/ua-rs/fuzz clients/zether-prover scaas-node; do
@@ -1562,7 +1565,7 @@ jobs:
             clients/scaas-sdk/ffi
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11 (2026-11-26); its manifests pin each tool's sha256
         with:
-          tool: cargo-deny@0.20.2,cargo-audit@0.22.2
+          tool: cargo-deny@0.22.1,cargo-audit@0.23.0
       - name: cargo deny and cargo audit
         run: |
           cargo deny --locked check -D index-failure
@@ -1737,7 +1740,7 @@ jobs:
           workspaces: clients/pqchat-core
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11 (2026-11-26); its manifests pin each tool's sha256
         with:
-          tool: cargo-deny@0.20.2,cargo-audit@0.22.2
+          tool: cargo-deny@0.22.1,cargo-audit@0.23.0
       - name: cargo test
         run: cargo test --locked
       - name: the vectors through pqchat-core
@@ -1784,7 +1787,7 @@ jobs:
           workspaces: clients/scaas-matrix
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11 (2026-11-26); its manifests pin each tool's sha256
         with:
-          tool: cargo-deny@0.20.2,cargo-audit@0.22.2
+          tool: cargo-deny@0.22.1,cargo-audit@0.23.0
       - name: cargo test
         run: cargo test --locked --features testing
       - name: cargo clippy
@@ -1823,7 +1826,7 @@ jobs:
           workspaces: clients/scaas-profile
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11 (2026-11-26); its manifests pin each tool's sha256
         with:
-          tool: cargo-deny@0.20.2,cargo-audit@0.22.2
+          tool: cargo-deny@0.22.1,cargo-audit@0.23.0
       - name: cargo test
         run: |
           cargo test --locked
