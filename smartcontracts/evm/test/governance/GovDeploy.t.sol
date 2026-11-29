@@ -1117,8 +1117,10 @@ contract GovDeployTest is Test {
         // `registryFor`, `mtxNonceFor`, the keyed nonces): 0xc9c9D1fCB3143fE165F8a6DcE2A0fB29e157ea1d; router-g1 (the keyed path
         // asks the registry itself): 0xC38E54fEf338e3428525939040Ddb14BE976F5bb; router-cancel (CTR-GOV-33 Change: the keyed
         // cancel `mtxCancelNonceFor`, the shared `_pre`): 0xe59e41aa13dc0658B7B252106563EbeF931f0501; G-7 of the re-review of
-        // 2026-11-25 (`TargetHasNoCode` at the head of `mtxCancelNonceFor`) -> this
-        assertEq(router, 0x7e3FbA18C2E807206A33b61176c87a5314625F87, "GovernanceRouter");
+        // 2026-11-25 (`TargetHasNoCode` at the head of `mtxCancelNonceFor`): 0x7e3FbA18C2E807206A33b61176c87a5314625F87;
+        // contract toolchain round 2026-11-29 (solc 0.8.38, OpenZeppelin 5.7.0, the rebuilt `RescueVault`'s
+        // `SCAAS_DEV_RESCUE`): -> this
+        assertEq(router, 0x4a95459be8D974daFf7D3694cE9152043F5C1fb1, "GovernanceRouter");
     }
 
     /// A kind's init code with the factory's append: chain-neutral releases (plan T72), `abi.encode(factory, implArgs)`;

@@ -100,9 +100,11 @@ contract PqChatGasTest is PqTopicsBase {
     // CTR-CHAT-32 (owner 2026-11-28: no `fallback`, the 13 tree views declared, the signed-record step in the linked
     // `PqChatLib`): 34,029 -> 33,605 B; regular 2,368,552 -> 2,341,506; state 52,639,650 -> 51,990,930 (-424 x 1,530);
     // asked x 1.05 57,049,057 of 60 M.
-    uint256 internal constant RUNTIME = 33_605;
-    uint256 internal constant RELEASE_REGULAR = 2_341_506;
-    uint256 internal constant RELEASE_STATE = 51_990_930;
+    // Contract toolchain round 2026-11-29 (solc 0.8.38, OpenZeppelin 5.7.0 codegen): 33,605 -> 33,532 B; regular 2,341,506
+    // -> 2,335,264; state 51,990,930 -> 51,879,240 (-73 x 1,530); asked x 1.05 56,925,229 of 60 M.
+    uint256 internal constant RUNTIME = 33_532;
+    uint256 internal constant RELEASE_REGULAR = 2_335_264;
+    uint256 internal constant RELEASE_STATE = 51_879_240;
     // owner 2026-11-10 (group 3p): the topic `name` bound 128 -> 512 B, one PUSH2 for a PUSH1 twice:
     // 16,396 -> 16,398 B, state
     // 25,269,480 -> 25,272,540 (+2 x 1,530), regular unchanged
