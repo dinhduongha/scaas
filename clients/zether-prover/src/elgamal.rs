@@ -8,7 +8,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use ark_ec::CurveGroup;
+use ark_ec::{AffineRepr, CurveGroup};
 use ark_ff::{BigInteger, PrimeField, Zero};
 
 use crate::curve::{generator, secret_mul, Fr, ZCurve, G};
@@ -221,7 +221,7 @@ pub struct BsgsTable<C: ZCurve> {
 fn key<C: ZCurve>(p: &ark_ec::short_weierstrass::Affine<C>) -> u64 {
     // 64-bit x-limb key; a colliding key is resolved by the equality check in `dlog`.
     let b = p.x.into_bigint().to_bytes_le();
-    u64::from_le_bytes(b[..8].try_into().unwrap()) ^ (p.infinity as u64)
+    u64::from_le_bytes(b[..8].try_into().unwrap()) ^ (p.is_zero() as u64)
 }
 
 const CHUNK: usize = 1 << 12;

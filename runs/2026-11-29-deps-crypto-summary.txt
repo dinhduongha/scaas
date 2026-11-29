@@ -1,0 +1,23 @@
+# deps-crypto (ARCH-POS-30 bump round, lane crypto): arkworks 0.6, falcon-rs 0.4.0 `round3` on native and wasm32 (PQClean C
+# out), bip39 3.0.0, ml-dsa 0.1.2, zeroize 1.9.2, cbindgen 0.29.4, lock patch moves. Base dev 45bd7d47c. Local runs, rustc 1.97.1,
+# CARGO_PROFILE_{DEV,TEST}_DEBUG=0, through scripts/capped; full logs local (git-ignored). UNAUDITED.
+# step | commit | rc | counts
+fndsa_vrfy, release, vectors, --include-ignored: falcon-rs 0.4.0 round3 beside the live PQClean C (before the switch) | 600931636 + the falcon-rs edits of 141a2beec | 0 | 5 passed: 844 rows equal (48 accept, 796 refuse); 48 wallet cases byte-equal, digest aad3af3e3f1fd648...; 2,000 key pairs equal, digest 02513c7bc57c8122...
+fndsa_vrfy, same, after the switch (falcon-rs on native) | c9974322a | 0 | 5 passed; digests unchanged (PQClean's)
+tests/fndsa/wasm: clippy wasm32; run.sh (wasm-bindgen 0.2.130, Node) | c9974322a | 0 | ok 844 rows, 0 differ; 48 wallet cases, digest aad3af3e...; 2000 key pairs, digest 02513c7b...
+ua-rs cells, clippy -D warnings + test (default, vectors, verify-only, signers, json, pq, wallet-mlock, core, file-core, core-arweave, zether-only, pqz-n2048, pqz-n2048-vectors, roots, app-core, pqvault, user-profile, user-profile-vectors) | c9974322a | 0 | 18 cells, 36 steps; tests 646 / 754 / 90 / 5 / 8 / 40 / 505 / 75 / 4 / 18 / 30 / 87 / 67 / 4 / 60 / 4 / 93 / 21 passed, 0 failed
+ua-rs write_wallet_rows + git diff wallet_state.json | c9974322a | 0 | no diff
+ua-rs key-handles-nm.py (user-profile rlib, no signing symbol) | c9974322a | 0 | ok
+ua-rs-targets wasm32 (9 feature cells) + ua-c wasm32 | c9974322a | 0 | 10 builds
+ua-rs-targets aarch64-linux-android (NDK 29 clang, API 24; 9 cells) + ua-c | c9974322a | 0 | 10 builds
+ua-c: header regenerated with cbindgen 0.29.4; clippy; build + test; C99 smoke + C++ syntax; test_vectors.py; asan-smoke.sh | c9974322a | 0 | header byte-identical; 5 + 9 passed; 106 Python tests OK
+zether-prover: clippy default + hazmat; test; test hazmat; wasm-smoke.sh; ZETHER_HAZMAT=1 wasm-smoke.sh | c9974322a | 0 | 87 / 101 passed, 2 ignored each
+scaas-ct: clippy vectors; test; test vectors | c9974322a | 0 | 4 + 5 passed
+ua-py tests.test_vectors tests.test_wallet (libscaas_ua_c release) | c9974322a | 0 | 106 OK
+ua-go vet + go test (LD_LIBRARY_PATH = ua-c release) | c9974322a | 0 | 2 packages ok
+ua-cs dotnet test Scaas.Ua.Tests | c9974322a | 0 | 66 passed
+clientkeys npm ci --ignore-scripts; npm test | c9974322a | 0 | 700 pass, 5 skipped, 0 fail
+cargo deny --locked --all-features check: ua-rs; with ua-rs/deny.toml: zether-prover, ua-c, ua-cxx, ua-qt, ua-dart-frb/rust | 1cfa31d82 | 0 | ok (paste ignore removed: not encountered)
+cargo audit --no-fetch with deny.toml's ignores: ua-rs, ua-c, zether-prover | c9974322a | 0 | ok
+cargo tree --locked -e normal over 21 manifests whose locks were re-resolved | c9974322a | 0 | 21 ok
+mutant: verify::g1 without the identity guard | 517241ee8 | killed | all_zero_points_refused fails; lib, ua_portable, bls_multi, groups_verify, pq, wallet_pairing all still pass (no older test covered it)

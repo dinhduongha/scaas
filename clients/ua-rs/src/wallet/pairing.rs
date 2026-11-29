@@ -101,7 +101,7 @@ where
     P::BaseField: CtSwap,
 {
     let p = mul(Projective::<P>::generator(), &*scalar::<P::ScalarField>(s)?)?.into_affine();
-    if p.infinity {
+    if p.is_zero() {
         return Err(Error::Argument);
     }
     Ok(p)

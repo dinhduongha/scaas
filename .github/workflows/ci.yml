@@ -21,7 +21,7 @@
 #                  exception: cargo-deny 0.22.2 (2026-11-27) is held by install-action v2.90.11, whose manifests end at 0.22.1, and a
 #                  version outside them falls back to cargo-binstall without the sha256 pin; ends with the next install-action
 #                  release; review by 2026-12-13), after
-#                  scripts/vendor.sh install (cargo metadata needs vendor/falcon-rs-0.3.1; without it cargo deny fails with no advisory output);
+#                  scripts/vendor.sh install (cargo metadata needs vendor/falcon-rs-0.4.0 and -0.3.1; without it cargo deny fails with no advisory output);
 #                  cargo deny --locked ... check -D index-failure (without the crates.io index the yanked check is otherwise skipped with a
 #                  warning). Weekly and on demand, whatever the paths: deps-weekly.yml (every lock with a policy, the dated exits).
 #   scaas-node:    first cargo deny --locked check -D index-failure and cargo audit (scaas-node/deny.toml, scaas-node/.cargo/audit.toml);
@@ -73,7 +73,7 @@
 #   ua-rs-targets:         compile only, no run (MD-5, plan T0 / T18), wasm32-unknown-unknown, aarch64-linux-android (NDK clang, API 24), aarch64-apple-ios (macOS): cargo build --locked --lib --target <t> <cell> in ua-rs
 #                          for the default, --no-default-features, signers, json, pq, wallet, zether, pqz at n2048-kmax1024; then cargo build --locked --lib --target <t> in ua-c
 #   ua-rs-fndsa-wasm:      CLI-UAL-66 (Fable audit FR-4, FR-5): in clients/ua-rs: cargo test --release --locked --no-default-features --features vectors
-#                          --test fndsa_vrfy -- --include-ignored (the key pairs of 1,000 seeds per degree, falcon-rs = PQClean natively);
+#                          --test fndsa_vrfy -- --include-ignored (the key pairs of 1,000 seeds per degree against PQClean's digest, falcon-rs natively);
 #                          wasm-bindgen-cli 0.2.130, Node 26.8.1; in clients/ua-rs/tests/fndsa/wasm: cargo clippy --locked
 #                          --target wasm32-unknown-unknown -- -D warnings; ./run.sh (ua-rs for wasm32, falcon-rs: every FN-DSA row, the wallet's Falcon
 #                          keys and signatures, the key pairs of 1,000 seeds per degree, against PQClean's digests)
@@ -574,7 +574,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
-      # vendor/falcon-rs-0.3.1 for every crate over ua-rs, vendor/pqclean-falcon-seeded for ua-rs's native pq build
+      # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
         run: |
@@ -621,7 +621,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
-      # vendor/falcon-rs-0.3.1 for every crate over ua-rs, vendor/pqclean-falcon-seeded for ua-rs's native pq build
+      # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
         run: |
@@ -661,7 +661,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
-      # vendor/falcon-rs-0.3.1 for every crate over ua-rs, vendor/pqclean-falcon-seeded for ua-rs's native pq build
+      # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
         run: |
@@ -834,7 +834,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
-      # vendor/falcon-rs-0.3.1 for every crate over ua-rs, vendor/pqclean-falcon-seeded for ua-rs's native pq build
+      # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
         run: |
@@ -980,7 +980,7 @@ jobs:
           workspaces: clients/zether-prover
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11 (2026-11-26); its manifests pin each tool's sha256
         with:
-          tool: wasm-bindgen@0.2.129
+          tool: wasm-bindgen@0.2.130
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -1083,7 +1083,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
-      # vendor/falcon-rs-0.3.1 for every crate over ua-rs, vendor/pqclean-falcon-seeded for ua-rs's native pq build
+      # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
         run: |
@@ -1133,7 +1133,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
-      # vendor/falcon-rs-0.3.1 for every crate over ua-rs, vendor/pqclean-falcon-seeded for ua-rs's native pq build
+      # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
         run: |
@@ -1171,7 +1171,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
-      # vendor/falcon-rs-0.3.1 for every crate over ua-rs, vendor/pqclean-falcon-seeded for ua-rs's native pq build
+      # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
         run: |
@@ -1239,7 +1239,7 @@ jobs:
             clients/ua-rs
             clients/ua-rs/tests/fndsa/wasm
           key: fndsa
-      # FR-5 natively: falcon-rs's key pairs of 1,000 seeds per degree against PQClean's, the digest run.sh checks (release: minutes unoptimised)
+      # FR-5 natively: falcon-rs's key pairs of 1,000 seeds per degree against PQClean's digest, the one run.sh checks (release: minutes unoptimised)
       - name: fndsa_vrfy with the key-pair parity (native, release)
         working-directory: clients/ua-rs
         run: cargo test --release --locked --no-default-features --features vectors --test fndsa_vrfy -- --include-ignored
@@ -1262,7 +1262,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
-      # vendor/falcon-rs-0.3.1 for every crate over ua-rs, vendor/pqclean-falcon-seeded for ua-rs's native pq build
+      # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
         run: |
@@ -1305,7 +1305,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
-      # vendor/falcon-rs-0.3.1 for every crate over ua-rs, vendor/pqclean-falcon-seeded for ua-rs's native pq build
+      # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
         run: |
@@ -1337,7 +1337,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
-      # vendor/falcon-rs-0.3.1 for every crate over ua-rs, vendor/pqclean-falcon-seeded for ua-rs's native pq build
+      # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
         run: |
@@ -1373,7 +1373,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
-      # vendor/falcon-rs-0.3.1 for every crate over ua-rs, vendor/pqclean-falcon-seeded for ua-rs's native pq build
+      # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
         run: |
@@ -1409,7 +1409,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
-      # vendor/falcon-rs-0.3.1 for every crate over ua-rs, vendor/pqclean-falcon-seeded for ua-rs's native pq build
+      # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
         run: |
@@ -1443,7 +1443,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
-      # vendor/falcon-rs-0.3.1 for every crate over ua-rs, vendor/pqclean-falcon-seeded for ua-rs's native pq build
+      # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
         run: |
@@ -1482,7 +1482,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
-      # vendor/falcon-rs-0.3.1 for every crate over ua-rs, vendor/pqclean-falcon-seeded for ua-rs's native pq build
+      # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
         run: |
@@ -1514,7 +1514,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
-      # vendor/falcon-rs-0.3.1 for every crate over ua-rs, vendor/pqclean-falcon-seeded for ua-rs's native pq build
+      # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
         run: |
@@ -1548,7 +1548,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
-      # vendor/falcon-rs-0.3.1 for every crate over ua-rs, vendor/pqclean-falcon-seeded for ua-rs's native pq build
+      # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
         run: |
@@ -1632,7 +1632,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
-      # vendor/falcon-rs-0.3.1 for every crate over ua-rs, vendor/pqclean-falcon-seeded for ua-rs's native pq build
+      # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
         run: |
@@ -1659,7 +1659,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
-      # vendor/falcon-rs-0.3.1 for every crate over ua-rs, vendor/pqclean-falcon-seeded for ua-rs's native pq build
+      # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
         run: |
@@ -1690,7 +1690,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
-      # vendor/falcon-rs-0.3.1 for every crate over ua-rs, vendor/pqclean-falcon-seeded for ua-rs's native pq build
+      # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
         run: |
@@ -1724,7 +1724,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
-      # vendor/falcon-rs-0.3.1 for every crate over ua-rs, vendor/pqclean-falcon-seeded for ua-rs's native pq build
+      # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
         run: |
@@ -1814,7 +1814,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
-      # vendor/falcon-rs-0.3.1 for every crate over ua-rs, vendor/pqclean-falcon-seeded for ua-rs's native pq build
+      # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
         run: |
@@ -1859,7 +1859,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
-      # vendor/falcon-rs-0.3.1 for every crate over ua-rs, vendor/pqclean-falcon-seeded for ua-rs's native pq build
+      # vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3` re-exports, for every crate over ua-rs (its Falcon, every target)
       - name: vendor/ at its pins
         working-directory: .
         run: |

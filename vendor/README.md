@@ -15,7 +15,8 @@ scripts/vendor.sh install kat research     # the owner's machine: the KAT / cros
 scripts/vendor.sh check kat research       # (CI: the pqz job fetches and checks them, nothing runs them)
 ```
 
-**Groups.** `core`: the Falcon sources of `ua-rs` and the forge libraries of `smartcontracts/evm`; `install core` also
+**Groups.** `core`: the Falcon sources of `ua-rs` (falcon-rs 0.4.0 and 0.3.1; the PQClean C left on 2026-11-29 for
+`clients/ua-rs/legacy/pqclean-falcon-seeded/`) and the forge libraries of `smartcontracts/evm`; `install core` also
 links `smartcontracts/evm/lib/openzeppelin-contracts` and `lib/forge-std` to them (relative links inside the tree, so
 forge's remappings and every source unit name stay `lib/...`; `check` requires the links; a real directory there, the old
 `scripts/evm_libs.sh` copy, is refused with `LINK_IS_A_DIRECTORY`). `kat`: upstream LaZer for the pqz-core KAT and
@@ -45,9 +46,8 @@ is `git write-tree` over every file of the directory, so a committed copy and an
 
 | Directory | What | Pins | Used by |
 |---|---|---|---|
-| `falcon-rs-0.3.1/` ([VENDORED](falcon-rs-0.3.1.VENDORED.md)) | falcon-rs 0.3.1 (MIT), the round-3 Falcon port, as published minus `.cargo-ok` / `.cargo_vcs_info.json` | crate sha256 `97afa6b3…`, tree `315fb462…` | `clients/ua-rs` on wasm32: Falcon keys, signatures, verification ([CLI-UAL-66](../docs/clients/ua-libraries.md#CLI-UAL-66)) |
-| `pqclean-falcon-seeded/` ([VENDORED](pqclean-falcon-seeded.VENDORED.md)) | PQClean Falcon-padded-512 / -1024 (clean, MIT) and `fips202` from two pinned crates, symbols renamed | two crate sha256s, tree `ae0932f2…` | `clients/ua-rs` natively (`build.rs`, MD-8) |
-| `pqclean-falcon-seeded.local/` (tracked) | `seeded.c`: PQClean's `pqclean.c` with the randomness passed in (ours; MIT as its origin) | — | the same native build |
+| `falcon-rs-0.4.0/` ([VENDORED](falcon-rs-0.4.0.VENDORED.md)) | falcon-rs 0.4.0 (MIT) as published minus `.cargo-ok` / `.cargo_vcs_info.json`, one step: its `round3` dependency pointed at `../falcon-rs-0.3.1` | crate sha256 `7efd548c…`, tree `ce1881a9…` | `clients/ua-rs` on every target, feature `round3`: Falcon keys, signatures, verification ([CLI-UAL-66](../docs/clients/ua-libraries.md#CLI-UAL-66)) |
+| `falcon-rs-0.3.1/` ([VENDORED](falcon-rs-0.3.1.VENDORED.md)) | falcon-rs 0.3.1 (MIT), the round-3 Falcon port, as published minus `.cargo-ok` / `.cargo_vcs_info.json` | crate sha256 `97afa6b3…`, tree `315fb462…` | what falcon-rs 0.4.0's `round3` re-exports (the code `clients/ua-rs` runs) |
 | `openzeppelin-contracts-fda6b85f/` ([VENDORED](openzeppelin-contracts-fda6b85f.VENDORED.md)) | OpenZeppelin Contracts at `fda6b85f` (MIT), git, no submodules | commit, sha256 `95afdb20…`, tree `ca37933c…` | `smartcontracts/evm` through `lib/openzeppelin-contracts` (CTR-GEN-01) |
 | `forge-std-88c8a288/` ([VENDORED](forge-std-88c8a288.VENDORED.md)) | forge-std at `88c8a288` (MIT / Apache-2.0), git | commit, sha256 `8401226c…`, tree `92bb6f35…` | `smartcontracts/evm` tests and scripts through `lib/forge-std` |
 | `lazer-3330e48/` ([VENDORED](lazer-3330e48.VENDORED.md)) | upstream LaZer at `3330e48` (MIT), git, no submodules | commit, sha256 `d84efa27…`, tree `930143bf…` | `pqzl/kat/build-lazer-dump.sh`, `artifact/reproduce.sh --upstream`, `research/upstream/`, `params/sets/make.sh` (group `kat`) |

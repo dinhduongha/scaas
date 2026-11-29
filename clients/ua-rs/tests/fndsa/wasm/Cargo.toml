@@ -22,8 +22,8 @@ sha3 = "0.12"
 shake = "0.1"
 wasm-bindgen = "=0.2.130"
 # tests/fndsa/timing.rs and the keygen parity (src/falcon/soft.rs, the wallet's keys): ua-rs's pins
-falcon-rs = { path = "../../../../../vendor/falcon-rs-0.3.1", default-features = false, features = ["fpemu"] }
-zeroize = "=1.9.1"
+falcon-rs = { path = "../../../../../vendor/falcon-rs-0.4.0", default-features = false, features = ["round3", "fpemu"] }
+zeroize = "=1.9.2"
 
 [workspace]
 
