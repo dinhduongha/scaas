@@ -1,0 +1,11 @@
+# Zether anonymity spike (plan docs/superpowers/plans/2026-11-30-zether-anonymity-spike.md): gate rows
+# step | commit | rc | counts
+cargo test (clients/zether-prover/research/anonymity) | 378df487a | 0 | 11 passed (1 lib KAT, 10 tests/withdraw.rs)
+cargo clippy --all-targets -D warnings | 378df487a | 0 | 0 warnings
+cargo deny --locked check (cargo-deny 0.20.2) | 378df487a | 0 | advisories, bans, licenses, sources ok (3 dated ignores)
+bin/gen into a temp dir, cmp with the committed files | 378df487a | 0 | 3 of 3 byte-identical
+forge test test/research/zether-anonymity (forge 1.9.0 6056c584) | 1f5eb8ed7 | 0 | 22 passed
+mutants z2c-rs (circuit) | 1f5eb8ed7 | 0 | 4 mutants, 4 killed
+mutants z2c-sol (pool, verifier) | 90babf768 | 0 | 7 mutants, 7 killed
+format.sh --check sol toml py; rustfmt --check of the crate | 378df487a | 0 | ok
+docs_check check / paths / test_docs_check | c8d99d051 + Z5 | 0 | 0 errors / 0 paths / ok

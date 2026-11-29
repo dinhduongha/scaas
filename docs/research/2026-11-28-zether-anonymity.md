@@ -11,7 +11,9 @@ tree and roots, partial withdraws with change notes, ragequit, entry points, ass
 group, the hash and the proof system differ. **Research only, nothing decided.**
 
 Tags: **[measured]** a figure this repository measured (file named), **[cited]** published by others, **[estimate]**
-computed here from stated assumptions. Repository figures are read at `origin/dev` `c301e18fb`. No probe was run.
+computed here from stated assumptions. Repository figures are read at `origin/dev` `c301e18fb`; §1–§10 ran no probe
+(2026-11-28). The spike of 2026-11-30 (§11) measured the withdraw: where its figures replace an estimate below, the
+estimate is kept and marked "§11".
 
 ## 1. Result
 
@@ -26,7 +28,9 @@ computed here from stated assumptions. Repository figures are read at `origin/de
    representation links it to `C_out` at the deposit. Zether's amounts (≤ 2^54, CTR-ZTH-26) are native in `Fr`.
 3. **Withdraw proofs: classical is cheap and consistent with Zether.** Groth16 over BLS12-381 with EIP-2537 is
    ≈ 0.17 M gas for the pairing check plus the public-input MSM [estimate from the EIP-2537 prices]; a whole withdraw
-   ≈ 1–2.5 M [estimate], against ≈ 12 M for a `pqzh` withdraw on PQZ.
+   ≈ 1–2.5 M [estimate], against ≈ 12 M for a `pqzh` withdraw on PQZ. **§11 (ARCH-POS-31: PLONK / KZG):** the PLONK
+   verify is 442,952 gas in its own transaction and a whole withdraw 3,176,578 regular + 195,840 state gas [measured,
+   §11.2]: the depth-32 Poseidon insert (≈ 2.69 M), not the proof, dominates.
 4. **PQ proof systems for a Zether pool buy little.** `pqzh` over `F_q` cannot touch BLS12-381 relations, so it fits
    only public-amount deposits; its PQ soundness protects a pool whose deposits a quantum adversary could mint through
    Zether's own classical proofs anyway, and Groth16 is already perfectly zero-knowledge. Its one real argument is
@@ -68,7 +72,8 @@ a deposit and a withdraw among the association set.
 Notes, leaves and nullifiers as the PQZ note's §4.1, with Poseidon over BLS12-381's `Fr` (published parameter sets exist
 for this field [cited: Poseidon, Grassi et al., USENIX Security 2021]) for `cm = H(v, label, a, ρ)`, `nf = H(nk, ρ)`,
 `a = H(nk)`, and the tree. On chain a Poseidon permutation over a 255-bit field is one `mulmod` per multiplication:
-≈ 20–40 k gas per 2-to-1 hash, ≈ 0.65–1.3 M per depth-32 insert [estimate].
+≈ 20–40 k gas per 2-to-1 hash, ≈ 0.65–1.3 M per depth-32 insert [estimate]. §11.2 measured 69,496 gas for one hash in
+its own transaction and 2,689,664 regular gas per insert [measured]: the estimate was low by about 2–4×.
 
 ### 4.2 Deposits
 
@@ -105,7 +110,7 @@ counts and the fee (set: every deposit). Zether's deposit of Z-a also shows that
 |---|---|---|---|---|
 | Groth16 over BLS12-381 (EIP-2537) | circuit-specific ceremony | no | 2 G1 + 1 G2 (≈ 192 B compressed, 512 B in EIP-2537 encoding); ≈ 0.2–0.3 M gas [estimate] | yes; consistent with Zether's curve |
 | Groth16 over BN254 (EIP-196/197) | ceremony | no | ≈ 0.23 M gas (45,000 + 34,000 · 4 pairing, EIP-1108, + 8 inputs × 6,150) [estimate] | yes, on every EVM chain incl. those without EIP-2537; ≈ 100-bit curve, below the BLS12-381 line (CTR-ZTH-32) |
-| PLONK / KZG over BLS12-381 | universal ceremony; the Ethereum KZG ceremony's 4,096 G1 powers are too few for a ≈ 10–20 k-gate circuit [estimate] | no | ≈ 0.3–0.5 M gas [estimate] | yes |
+| PLONK / KZG over BLS12-381 | universal ceremony; the Ethereum KZG ceremony's 4,096 G1 powers are too few for a ≈ 10–20 k-gate circuit [estimate]; §11: 8,173 gates need 8,195 G1 powers, so its 2^14 transcript or larger (§11.4) [measured] | no | ≈ 0.3–0.5 M gas [estimate]; §11: 1,984 B, 442,952 gas in its own transaction [measured] | yes; the owner's choice (ARCH-POS-31), built in §11 |
 | Bulletproofs R1CS / IPA (transparent, Zether's own style) | none | no | verifier MSM ≈ 2 · 2^14 points for a ≈ 10 k-constraint circuit ⇒ ≈ 100–200 M gas at ≈ 6,230 per point [estimate] | **no** |
 | One-out-of-many over ElGamal notes (Groth–Kohlweiss / Lelantus style) | none | no | log-size proof, verifier linear in the set N: N = 256 ⇒ ≈ 1.6 M+, N = 4,096 ⇒ ≈ 25 M [estimate] | only with a bounded window of recent notes (N ≲ 1,000) |
 | `pqzh` (Ligero over `F_q`) | none | yes (soundness) | ≈ 190 KB, ≈ 12.2 M gas, needs the PQZ precompile [estimate, PQZ note §6] | public amounts only (Z-c); hidden amounts impossible (G1 relations are not over `F_q`) |
@@ -150,9 +155,9 @@ the Fifth Circuit's *Van Loon* ruling (2024-11-26), Treasury's removal of the sa
 
 | Grade | Amount source | Reveals (deposit / withdraw) | Proofs | Size | Regular gas | Fit |
 |---|---|---|---|---|---|---|
-| Z-c | public units or Zether burn, fixed denominations | depositor, amount / recipient, amount, fee | Groth16 BLS12-381 withdraw | ≈ 192 B proof | deposit ≈ 0.7–2.9 M (insert, + burn 1.57 M [measured]); withdraw ≈ 1–1.6 M [estimate] | trusted setup |
-| Z-a, public withdraw | Zether balance, hidden | depositor UA / recipient, `w`, fee | Zether transfer + LegoGroth16 + Σ; Groth16 withdraw | 6,948 B transfer calldata [measured] + ≈ 0.3–0.5 KB | deposit ≈ 5–6 M; withdraw ≈ 1–1.6 M [estimate] | setup; new Σ link |
-| Z-a, hidden withdraw | Zether balance, hidden | depositor UA / recipient UA, fee | as above + Σ to an ElGamal credit | ≈ 0.5 KB + credit points | withdraw ≈ 1.5–2.5 M [estimate] | full set |
+| Z-c | public units or Zether burn, fixed denominations | depositor, amount / recipient, amount, fee | Groth16 BLS12-381 withdraw; §11: PLONK / KZG | ≈ 192 B proof; §11: 1,984 B [measured] | deposit ≈ 0.7–2.9 M (insert, + burn 1.57 M [measured]); withdraw ≈ 1–1.6 M [estimate]; §11: insert 2.69 M, withdraw 3.18 M [measured] | trusted setup |
+| Z-a, public withdraw | Zether balance, hidden | depositor UA / recipient, `w`, fee | Zether transfer + LegoGroth16 + Σ; Groth16 withdraw | 6,948 B transfer calldata [measured] + ≈ 0.3–0.5 KB | deposit ≈ 5–6 M; withdraw ≈ 1–1.6 M [estimate]; §11.3: deposit ≈ 7.1–7.3 M with the transfer [estimate], withdraw 3.18 M [measured] | setup; new Σ link; LegoGroth16 needs its own phase 2 (§11.3) |
+| Z-a, hidden withdraw | Zether balance, hidden | depositor UA / recipient UA, fee | as above + Σ to an ElGamal credit | ≈ 0.5 KB + credit points | withdraw ≈ 1.5–2.5 M [estimate]; §11.3: ≈ 3.4 M [estimate] | full set |
 | Z-pqzh | public only | as Z-c | `pqzh` withdraw | ≈ 190 KB | ≈ 12.2 M [estimate] | transparent; needs the PQZ precompile; little gain (§5) |
 | Z-1ofN | ElGamal notes | depositor / recipient; set = a window of N | one-out-of-many | log N | N = 256: ≈ 1.6 M+ [estimate] | transparent; small set |
 
@@ -162,7 +167,7 @@ the Fifth Circuit's *Van Loon* ruling (2024-11-26), Treasury's removal of the sa
    sets) or Z-pqzh (public amounts, precompile chains).
 2. If a setup is acceptable: a research spike of Z-c with Groth16 over BLS12-381 (circuit: depth-32 Poseidon tree,
    nullifier, change leaf, context word) measured in forge (verify gas, insert gas, state gas), then Z-a's LegoGroth16 +
-   Σ link as a second spike. No product code before a spec.
+   Σ link as a second spike. No product code before a spec. (Done 2026-11-30 under ARCH-POS-31 with PLONK / KZG: §11.)
 
 ## 9. Open questions for the owner (Zether)
 
