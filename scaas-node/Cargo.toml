@@ -31,9 +31,13 @@ blake2 = "0.11"
 bs58 = "0.5"
 # 0.17 (k256 0.14, out of RUSTSEC-2026-0387) for the mnemonic's BIP-32 derivation (keys.rs); alloy-signer-local 1.6 keeps its own 0.12
 coins-bip32 = "0.17.2"
+# held at 2 (3.0.0 out): ARCH-POS-25, schnorrkel 0.11.5 (its newest) on curve25519-dalek ^4 and one curve25519-dalek in
+# the lock (deny.toml); ends with a schnorrkel release on curve25519-dalek 5; review by 2027-02-28
 ed25519-dalek = "2"
 eth-keystore = "0.5"
 hmac = "0.13"
+# held at 0.8 (0.10.4 out): keys.rs hands a rand 0.8 rng to eth-keystore 0.5.0 (its newest, rand ^0.8) and alloy-signer-local
+# takes rand ^0.8 too; ends with an eth-keystore release on rand_core >= 0.9; review by 2027-02-28
 rand = "0.8"
 ripemd = "0.2"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
@@ -57,10 +61,10 @@ scaas-rpc = { path = "../clients/scaas-rpc", features = [
   "cosmos",
 ] }
 # Node store (R88/R111): SQLite now, PostgreSQL/MySQL in P1b. No default features: no `any`, no `json`.
-sqlx = { version = "0.8.6", default-features = false, features = ["runtime-tokio", "migrate", "macros"] }
-stellar-xdr = { version = "28", features = ["base64"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "migrate", "macros"] }
+stellar-xdr = { version = "30", features = ["base64"] }
 tokio = { version = "1", features = ["full"] }
-toml = "0.8"
+toml = "1.2.3"
 tower = { version = "0.5", features = ["limit", "util"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
@@ -68,13 +72,18 @@ zeroize = "1"
 
 [features]
 default = ["store-sqlite"]
-store-sqlite = ["sqlx/sqlite"]
+# sqlx 0.9 split `sqlite` into bundled + deserialize + load-extension + unlock-notify; the store needs only the bundled
+# SQLite (what 0.8's `sqlite` was), so no extension loading is compiled in
+store-sqlite = ["sqlx/sqlite-bundled"]
 
 [dev-dependencies]
 proptest = "1"
 # e2e_near only: P-256 passkey signers for the largest wrapper (13 passkeys) on near-sandbox
 p256 = { version = "0.14", default-features = false, features = ["ecdsa"] }
-# adapters::soroban tests: a fresh `fndsa512` signer for an msig slot of a kind the chain cannot verify (no vector row has one)
+# adapters::soroban tests: a fresh `fndsa512` signer for an msig slot of a kind the chain cannot verify (no vector row has one).
+# Kept on PQClean (not falcon-rs) as an independent cross-check: a second implementation signs fresh keys that the node's
+# falcon-rs pre-check (scaas-ua) and the contracts' Falcon verifiers check; its advisories are unmaintained-only, dev-only
+# (deny.toml); review by 2027-02-28
 pqcrypto-falcon = { version = "=0.4.1", default-features = false }
 pqcrypto-traits = { version = "=0.3.5", default-features = false }
 # e2e_ua_portable_soroban: seeded `mldsa65` members for the network-fit msigs, at the pin of `scaas-ua`'s `pq`
