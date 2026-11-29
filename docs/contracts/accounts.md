@@ -3314,7 +3314,7 @@ only through `mtxExecuteAsOwner` signed by an existing key (the account's lane n
 `RECOVERY_DELAY` (default 2 days, cancellable by a key); the account never has zero keys. P-256 verification per
 family: Sui `ecdsa_r1::secp256r1_verify`; Soroban `env.crypto().secp256r1_verify` (CAP-51); Cosmos `secp256r1_verify`
 (cosmwasm-std 2.1+); Hedera as EVM (probe the precompile, Solidity fallback); GRAM: TVM has
-`P256_CHKSIGNU/P256_CHKSIGNS` (TVM upgrades of 2023/2024), used through `asm` in Tact, confirmed by compiling in the
+`P256_CHKSIGNU/P256_CHKSIGNS` (TVM upgrades of 2023/2024), used through `asm` in Tolk (earlier Tact), confirmed by compiling in the
 sandbox (otherwise GRAM is ed25519 only and the gap is recorded). The client side
 (`clients/clientkeys/src/passkey-signer.js`: `creationOptions` with PRF enabled by default, `requestOptions`, `derToRS`,
 `encodeAssertion = abi.encode(authenticatorData, clientDataJSON, r, s)`, `merkleBatch`, `accountSignature =
