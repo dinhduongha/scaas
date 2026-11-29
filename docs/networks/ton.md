@@ -469,7 +469,10 @@ Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; r
 - **Pay-meta.** The plain `OP_PAY` `SignedOp` with `params = salt:uint256 ^meta`. The payer's jetton wallet requires
   `payRef == metaPayId(salt, meta)`, `lane == payLane(payRef)`, `nonce == 0` and a plain snake `meta` (else `E_PARAMS` 713;
   malformed `params` is exit 9), then emits `PaymentMeta { master, payId, meta }` (`0x9b1c0d04`) right after
-  `MetaTransactionExecuted`. Measured: 38,100 B settles in the sandbox; the node caps at 2,048 B.
+  `MetaTransactionExecuted`. Measured (Tolk 1.5.0, `@ton/sandbox` 0.45.0, through a W5R1 lane, round `ton-tolk`): 38,100 B
+  (300 snake cells) settles and the 301st cell aborts the emulator, as under Tact; the node caps at 2,048 B. The payer
+  wallet's transaction at the node's 0.15 GRAM attach: plain pay 2,223,057 nanoton (20,014 gas; Tact 2,792,811 / 27,687),
+  pay-meta 0 B 2,609,524 (24,056), 160 B 2,723,924 (24,392), 2,048 B 4,164,324 (29,394), 4,192 B 5,799,057 (35,063).
 - **Payee bounce burns the id.** The payer's wallet writes its lane (the once-set) before the payee's wallet runs. If the
   payee's wallet bounces (any rejected transfer), the `PaymentMeta` was emitted without a
   `PaymentSettled`, and `(payer, payId)` is burnt for good. `PaymentMeta` alone is never proof of payment. A client that
@@ -500,7 +503,7 @@ Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; r
     verified against `get_state`'s `ownerPubkey`. A revoke of an already revoked Mandate would run and change nothing; the
     node refuses it as a no-op (the payer does not pay for nothing; owner rulings list item 6), not as a failure.
 
-  Without the check a failing call bounced and the relayer paid the bounce (about 0.025 TON in the sandbox), repeatable at
+  Without the check a failing call bounced and the relayer paid the bounce (about 0.018 GRAM in the sandbox under Tolk: the refund's 17,637,664 nanoton of fees; 0.024 under Tact), repeatable at
   no cost to the submitter. **Passkey users on TON cannot use the relay-fee router for now** (owner ruling 2026-10-28:
   P-256 in the node is a TODO item): the node cannot verify a passkey's P-256 signature, and any submitter could send a passkey call
   with a garbage signature, so a passkey-signed relayed call is refused until the node verifies P-256 (then

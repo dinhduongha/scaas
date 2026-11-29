@@ -455,7 +455,8 @@ fun payLane(p: int): int {
 
 // ------------------------------------------------------------------ CTR-MTX-27 ack
 
-/// Gas the relay-fee executor spends on a `RelayAck` (GAS_SOURCE: measured in @ton/sandbox 0.45.0; ×2).
+/// Gas the relay-fee executor spends on a `RelayAck`: about ×2 the 4.0 k measured in @ton/sandbox 0.45.0 under Tolk 1.5.0,
+/// rounded up to 1,000 (round ton-tolk; Tact measured 4.5 k, the same constant).
 const ACK_GAS = 9000
 
 /// The ack carries the TON for its receiver's gas at the chain's current price; its forward fee is paid apart.
