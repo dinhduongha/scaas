@@ -194,3 +194,38 @@ the Fifth Circuit's *Van Loon* ruling (2024-11-26), Treasury's removal of the sa
 - Privacy Pools paper, 0xbow repository and the legal sources: see the PQZ note's §16.
 - Repository: `docs/contracts/zether.md` (§1, §2, §4, §19, CTR-ZTH-09, -18, -26, -32, -37, -52),
   `docs/superpowers/specs/2026-11-19-bls12381-multi.md` §8.5, `docs/decisions.md` (ARCH-POS-13, ARCH-POS-18).
+
+## 11. Spike, 2026-11-30
+
+The research spike of §8 under ARCH-POS-31 (plan `docs/superpowers/plans/2026-11-30-zether-anonymity-spike.md`): the
+withdraw of grade Z-c in PLONK / KZG over BLS12-381, measured; the hidden-amount deposit Z-a sized; the trusted-setup facts
+the owner asked for on 2026-11-30. Code: `clients/zether-prover/research/anonymity/` (Rust: circuit, prover, generator) and
+`smartcontracts/evm/test/research/zether-anonymity/` (Solidity verifier on EIP-2537, pool harness, forge gas). Research
+code, UNAUDITED; every proof in it uses an insecure test SRS from a seeded RNG, no ceremony.
+
+### 11.1 Library choice (controller call)
+
+Surveyed 2026-11-30 from crates.io, the repositories and the audit reports named:
+
+| Library | Release (date) | Licence (`deny.toml`) | BLS12-381 + KZG | Transcript | Audit history | Solidity verifier |
+|---|---|---|---|---|---|---|
+| **Jellyfish `jf-plonk`** (Espresso Systems; TurboPlonk / UltraPlonk) | git tag `jf-plonk-v0.8.0`, not on crates.io; repository pushed 2026-11-25 | MIT: passes | yes (generic over the pairing; arkworks 0.5) | `SolidityTranscript`: `keccak256(state ‖ appended bytes)`, big-endian, reproducible in Solidity | Common Prefix, *Turbo-PLONK verifier and BN254 audit*, 2024-05-22: the **Solidity** verifier of Jellyfish proofs (BN254), not the Rust library; the README: "its security has not been externally audited" [cited] | Espresso's `PlonkVerifier.sol` (BN254, EIP-196/197) in `espresso-network`; no licence file found there, so nothing is copied: the BLS12-381 verifier here is written from the Rust verifier (MIT) |
+| `dusk-plonk` (Dusk) | 0.24.0 (2026-10-08) | MPL-2.0: **fails** the permissive allow list | yes (own `dusk-bls12_381`) | Merlin (STROBE over Keccak-f[1600]): the EVM exposes only the keccak256 sponge, so a verifier needs Keccak-f in software | Porter Adams, PLONK audit, 2023-12 (`dusk-network/audits`) [cited] | none |
+| `halo2_proofs` (Zcash) | 0.4.2 (2026-11-26) | MIT / Apache-2.0 | **no**: IPA over Pasta, no KZG | Blake2b | not checked (out on KZG) | none |
+| `halo2-axiom` (Axiom's fork of PSE halo2, KZG) | 0.5.3 (2026-08-14) | MIT / Apache-2.0 (crate); repository licence not asserted on GitHub | KZG over BN254; BLS12-381 not confirmed for the prover | Keccak (snark-verifier) | not checked | snark-verifier, BN254 only; a BLS12-381 / EIP-2537 port exists only as a draft pull request (EYBlockchain/snark-verifier #1) [cited] |
+| arkworks | — | — | no maintained PLONK crate under arkworks on crates.io (`ark-plonk` is not published) | — | — | — |
+| `gnark` (Consensys, Go; reference only, not Rust) | maintained | Apache-2.0 | PLONK and Groth16 on BLS12-381 | own | Kudelski 2022, Sigma Prime 2024 (KZG), Consensys Diligence 2023 and OpenZeppelin 2023 / 2024 (PLONK Solidity verifier, prover), others [cited, the README's list] | "Solidity verifier export support is curve-dependent (BN254 is the primary target)" [cited] |
+| `legogroth16` (docknetwork/crypto; for Z-a) | 0.18.0 (2025-08-03) | MIT / Apache-2.0: passes | yes (arkworks **0.4**; `wasmer` for circom witnesses) | — | none found in the repository [not confirmed] | none |
+
+**Pick: Jellyfish `jf-plonk` 0.8.0** (TurboPlonk, KZG, BLS12-381, `SolidityTranscript`). Reasons: the only Rust PLONK / KZG
+over BLS12-381 that is maintained, permissive (passes `cargo deny`'s licence list) and has a transcript a Solidity verifier
+reproduces with the `keccak256` opcode; its verifier algorithm (PLONK paper §8.3) is the one a Solidity verifier of the
+same library was audited against (on BN254). Costs: git-only dependencies (cargo deny `sources` must allow the Jellyfish
+repository), arkworks 0.5 (an ARCH-POS-30 exception, held by Jellyfish; zether-prover is on 0.6), the Rust library itself
+unaudited, and the BLS12-381 Solidity verifier is new code here. `dusk-plonk` is the runner-up and fails on its licence and
+its Merlin transcript. LegoGroth16 is §11.4's subject (Z-a), not built this round.
+
+Sources: crates.io API (`dusk-plonk`, `legogroth16`, `halo2_proofs`, `halo2-axiom`); `github.com/EspressoSystems/jellyfish`
+(README, `plonk/src/transcript/solidity.rs`, `plonk/src/proof_system/verifier.rs` at `jf-plonk-v0.8.0`);
+`www.commonprefix.com/clients/espresso`; `github.com/dusk-network/plonk` README and `github.com/dusk-network/audits`;
+`github.com/Consensys/gnark` README; `github.com/docknetwork/crypto` (`legogroth16/README.md`).
