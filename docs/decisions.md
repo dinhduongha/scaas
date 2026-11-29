@@ -1121,6 +1121,9 @@ trust in its verifier) turns out unacceptable to an issuer and needs a token-pro
   cryptanalysis review before a spec; the Cauchy MDS variant is the default.
 - **PQZ hidden withdraw at the default set `n2304-kmax4096`:** one transaction (the merged circuit, 15.79 M regular gas
   [computed from measured bytes], 0.99 M under 2^24); the ≈ 1 M headroom asked above is met at that figure.
+- **Other sets** (customer chains only, owner 2026-11-14): at `n2560-kmax16384` the hidden withdraw is two transactions
+  (the merged circuit is 18.03 M, over 2^24), and step B's 0.88 M headroom (15.89 M) is accepted; `n2816-kmax65536` has
+  no pool (no PQZH, and `x^3` is no permutation of its field): a PQZ token at that set cannot take the property.
 - **PQZ SIS hash:** infeasible for the pool at depth 32 (a path is ≈ 594 KB of Ligero proof [estimate], over the calldata
   ceiling; about 8 levels fit), so it is no longer the second choice: the algebraic hash over `F_q` is the pool's only hash.
   A precompile for the algebraic permutation (a depth-32 insert is ≈ 5.3–5.6 M gas in Solidity [measured]) stays a later
