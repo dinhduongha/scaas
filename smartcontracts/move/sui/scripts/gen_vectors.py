@@ -220,7 +220,10 @@ keyop("k_d_add_android", dave, dave, ADD_ORIGIN, 0, origin=ANDROID)
 keyop("k_d_rm_origin", dave, dave, REMOVE_ORIGIN, 0, origin=ORIGIN)
 # Cùng payload với a_pay_sui_0 / d_pay_sui, ký bằng khoá mới / từ app Android.
 pay("a2_pay_sui", alice2, REG_SUI, 100, 1, 0xA1, 0, owner=alice.address)
-pay("a3_pay_sui", alice3, REG_SUI, 100, 1, 0xA1, 0, owner=alice.address)
+# The recovered key signs after the 2-day recovery delay: the test Clock only moves forward (Sui 1.85), so this payment is
+# valid until RECOVERED_UNTIL, past the delay.
+RECOVERED_UNTIL = 172_800 + 1000
+pay("a3_pay_sui", alice3, REG_SUI, 100, 1, 0xA1, 0, valid_until=RECOVERED_UNTIL, owner=alice.address)
 pay("d_pay_sui_android", dave, REG_SUI, 100, 7, 0xD1, 0, origin=ANDROID)
 
 # Mandate (delegate ký; from = alice, contract = mandate).

@@ -1,7 +1,7 @@
 # Sui (Move)
 
 Common rules for every family: [networks/README](README.md). Status: Move package, adapter and client verifier
-**BUILT** (Move at `smartcontracts/move/sui/`, package `scaas`, edition 2024, Sui 1.81; adapter
+**BUILT** (Move at `smartcontracts/move/sui/`, package `scaas`, edition 2024, Sui 1.85; adapter
 `scaas-node/src/adapters/sui.rs`); items marked SPECIFIED are normative and not yet in code.
 
 **Contents**

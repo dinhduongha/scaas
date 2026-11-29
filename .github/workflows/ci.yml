@@ -9,12 +9,12 @@
 #                  T=$(mktemp -d); forge build src --sizes --json > "$T"/sizes.json; python3 ../../scripts/size_gate.py "$T"/sizes.json size-baseline.json
 #   contract-<family>: smartcontracts/scripts/test.sh <family> (unit and in-process tests; localnet e2e stays local), toolchains as local:
 #   contract-soroban:  test.sh soroban (cargo test)
-#   contract-solana:   test.sh solana (build.sh solana = cargo build-sbf, Agave 4.3.0 / platform-tools v1.57; cargo test on LiteSVM)
+#   contract-solana:   test.sh solana (build.sh solana = cargo build-sbf, Agave 4.4.2 / platform-tools v1.57, SBPFv3; cargo test on LiteSVM)
 #   contract-near:     test.sh near (check_no_authority.sh, cargo near build, cargo test: unit + near-sandbox; cargo-near 0.22.0)
 #   contract-algorand: ALGORAND_ARTIFACTS_CHECK=1 smartcontracts/scripts/build.sh algorand; gen_vectors.py --check; scripts/test_deploy.py
 #                      (test.sh algorand without its last step: pytest on the localnet and the node e2e of both are local only, the gate runner)
 #   contract-aptos:    test.sh aptos (aptos move test --dev; check_entry_visibility.sh; aptos CLI 9.6.0)
-#   contract-sui:      test.sh sui (sui move test; sui CLI 1.81.0, testnet-v1.81.0)
+#   contract-sui:      test.sh sui (sui move test; sui CLI 1.85.1, testnet-v1.85.1)
 #   contract-cosmos:   test.sh cosmos (cargo test)
 #   contract-ton:      test.sh ton (npm ci; npm test = tact build + jest; Node 26.13.1)
 #   Every cargo deny / cargo audit below: cargo-deny 0.22.1, cargo-audit 0.23.0 (taiki-e/install-action at the pinned SHA; ARCH-POS-30
@@ -48,7 +48,7 @@
 #                  python3 -I smartcontracts/evm/script/pqz/gas-inputs.py --check (the PQZ gas table's inputs = the calibrated or
 #                  provisional precompile rows and each set's proofs; T21 L67)
 #   format:        scripts/format.sh --check (check only, at the pinned versions: rustfmt of rust-toolchain.toml, forge 1.8.5, clientkeys'
-#                  Prettier 3.10.1, ruff 0.17.6, gofmt, dotnet format whitespace, dart format, clang-format 23.1.5, movefmt 1.5.3 (Aptos Move),
+#                  Prettier 3.10.1, ruff 0.17.6, gofmt, dotnet format whitespace, dart format, clang-format 23.1.5, movefmt 1.5.4 (Aptos Move),
 #                  tact-fmt (Tact 1.6.13), shfmt 3.14.1, taplo 0.10.0,
 #                  actionlint 1.7.12 with shellcheck 0.11.0 (missing: the part fails; python3 scripts/test_format_lint.py is its
 #                  control; .github/actionlint.yaml declares the ubuntu-26.04 label it predates), hadolint 2.15.1 on errors; .rustfmt-ignore, .clang-format-ignore and foundry.toml [fmt] keep
@@ -420,8 +420,8 @@ jobs:
     if: needs.changes.outputs.contract_solana == 'true'
     runs-on: ubuntu-latest
     env:
-      AGAVE: v4.3.0
-      AGAVE_SHA256: c97289a8abb1d0efb497d8b5cb285baabd9b7f8ea6647f5d145c5dc8ff3611e8 # GitHub release asset digest; binaries byte-identical to the local install
+      AGAVE: v4.4.2
+      AGAVE_SHA256: 165d29fa81f8a0bce57c647124e38b3e0f1a03fedbb29c2d197df1a780467b1b # GitHub release asset digest (sha256 of the download checked locally)
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
@@ -439,7 +439,7 @@ jobs:
           tar -xjf "$RUNNER_TEMP"/agave.tar.bz2 -C ~/.local/share/solana/install
           mv ~/.local/share/solana/install/solana-release ~/.local/share/solana/install/active_release
           ~/.local/share/solana/install/active_release/bin/cargo-build-sbf --version
-      # cargo build-sbf downloads its platform tools (v1.57 for Agave 4.3.0) into ~/.cache/solana on first use
+      # cargo build-sbf downloads its platform tools (v1.57 for Agave 4.4.2) into ~/.cache/solana on first use
       - uses: actions/cache@v6
         with:
           path: ~/.cache/solana
@@ -511,8 +511,8 @@ jobs:
     if: needs.changes.outputs.contract_sui == 'true'
     runs-on: ubuntu-latest
     env:
-      SUI: testnet-v1.81.0 # sui 1.81.0-bf0c491c17b8, the local CLI
-      SUI_SHA256: e0b38c877fd0c84d559ffa165a65af2fb47bd7b0e2a6413deac6f9e59ee6c31b # GitHub release asset digest; its `sui` is byte-identical to the local one
+      SUI: testnet-v1.85.1 # sui 1.85.1-25e8dad32548
+      SUI_SHA256: c662b7c377fbfd3aa9e2b52fd726334f33432028121ce1030024c0d243cbfd7d # GitHub release asset digest; its `sui` is byte-identical to the local one
     steps:
       - uses: actions/checkout@v7
       # the release tarball is ~1.1 GB (every Sui binary): keep only `sui`, cached by version
@@ -796,14 +796,14 @@ jobs:
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: 3.14.1
-      - name: shfmt 3.14.1, actionlint 1.7.12, shellcheck 0.11.0, hadolint 2.15.1, movefmt 1.5.3 (release binaries, each checked against the release's sha256)
+      - name: shfmt 3.14.1, actionlint 1.7.12, shellcheck 0.11.0, hadolint 2.15.1, movefmt 1.5.4 (release binaries, each checked against the release's sha256)
         run: |
           set -eu
           b=$RUNNER_TEMP/format-bin
           mkdir -p "$b"
           curl -fsSL -o "$b/shfmt" https://github.com/mvdan/sh/releases/download/v3.14.1/shfmt_v3.14.1_linux_amd64
           curl -fsSL -o "$b/movefmt" \
-            https://github.com/aptos-labs/movefmt/releases/download/v1.5.3/movefmt-v1.5.3-x86_64-unknown-linux-gnu
+            https://github.com/aptos-labs/movefmt/releases/download/v1.5.4/movefmt-v1.5.4-x86_64-unknown-linux-gnu
           curl -fsSL -o "$b/hadolint" https://github.com/hadolint/hadolint/releases/download/v2.15.1/hadolint-linux-x86_64
           curl -fsSL -o "$b/actionlint.tgz" \
             https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
@@ -815,7 +815,7 @@ jobs:
             c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507 "$b/hadolint" \
             8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8 "$b/actionlint.tgz" \
             b7af85e41cc99489dcc21d66c6d5f3685138f06d34651e6d34b42ec6d54fe6f6 "$b/shellcheck.tgz" \
-            6a14ffbd9881be309609b37216d8eec2ed69dda17da6affd4423f826d6cd8d72 "$b/movefmt" | sha256sum -c -
+            5088b04db5e77a673e6120ccf97a7296151e1052e37d27a62ed6aff5b537ac81 "$b/movefmt" | sha256sum -c -
           tar -xzf "$b/actionlint.tgz" -C "$b" actionlint
           tar -xzf "$b/shellcheck.tgz" -C "$b" --strip-components=1 shellcheck-v0.11.0/shellcheck
           chmod +x "$b/shfmt" "$b/hadolint" "$b/actionlint" "$b/shellcheck" "$b/movefmt"

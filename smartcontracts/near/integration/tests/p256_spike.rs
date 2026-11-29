@@ -25,7 +25,8 @@ fn vector() -> (PasskeyCase, [u8; 64]) {
     let v: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(VECTOR).unwrap()).unwrap();
     let der = Signature::from_der(&hx(&v["signatureDer"])).unwrap();
-    let low = der.normalize_s().expect("vector DER is high-s");
+    let low = der.normalize_s();
+    assert_ne!(low, der, "vector DER is high-s");
     let case = PasskeyCase {
         key: [hx(&v["qx"]), hx(&v["qy"])].concat().try_into().unwrap(),
         challenge: hx(&v["challenge"]).try_into().unwrap(),
@@ -49,13 +50,13 @@ fn second(challenge: [u8; 32], rp_id_hash: [u8; 32], origin: &str) -> PasskeyCas
     let digest = Sha256::digest([ad.as_slice(), &Sha256::digest(cdj.as_bytes())].concat());
     let sig: Signature = sk.sign_prehash(&digest).unwrap();
     PasskeyCase {
-        key: sk.verifying_key().to_encoded_point(false).as_bytes()[1..]
+        key: sk.verifying_key().to_sec1_point(false).as_bytes()[1..]
             .try_into()
             .unwrap(),
         challenge,
         authenticator_data: ad,
         client_data_json: cdj.into_bytes(),
-        sig: sig.normalize_s().unwrap_or(sig).to_bytes().into(),
+        sig: sig.normalize_s().to_bytes().into(),
         rp_id_hash,
         origins: vec![origin.to_string()],
     }

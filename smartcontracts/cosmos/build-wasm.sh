@@ -4,7 +4,7 @@
 # back to MVP and the result is validated with MVP features only. Needs `wasm-opt` (binaryen) in PATH.
 set -e
 cd "$(dirname "$0")"
-# cosmwasm-std 3.0.10 declares its host imports without `wasm_import_module = "env"`, and newer rustc no longer
+# cosmwasm-std 3.0.11 declares its host imports without `wasm_import_module = "env"`, and newer rustc no longer
 # passes --allow-undefined to rust-lld: without this flag the link fails on every import (`undefined symbol`).
 export RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=--allow-undefined"
 mkdir -p artifacts
@@ -17,7 +17,7 @@ for c in token mandate dex relayfee relayexec; do
         "target/wasm32-unknown-unknown/release/scaas_$c.wasm" -o "artifacts/scaas_$c.wasm"
     wasm-opt --mvp-features --enable-mutable-globals "artifacts/scaas_$c.wasm" -o /dev/null
 done
-# --allow-undefined turns ANY missing symbol into an import: fail unless every import is a cosmwasm-std 3.0.10 host
+# --allow-undefined turns ANY missing symbol into an import: fail unless every import is a cosmwasm-std 3.0.11 host
 # function in `env` (src/exports/imports.rs). `cosmwasm-check` when installed, else this stdlib parser.
 if command -v cosmwasm-check >/dev/null; then
     cosmwasm-check artifacts/*.wasm

@@ -132,7 +132,7 @@ impl Passkey {
         }
     }
     pub fn pk33(&self) -> [u8; 33] {
-        let p = self.sk.verifying_key().to_encoded_point(true);
+        let p = self.sk.verifying_key().to_sec1_point(true);
         p.as_bytes().try_into().unwrap()
     }
     pub fn rp_id_hash() -> [u8; 32] {
@@ -168,7 +168,7 @@ impl Passkey {
         let mut msg = ad.clone();
         msg.extend_from_slice(&sha(&[&cdj]));
         let sig: p256::ecdsa::Signature = self.sk.sign(&msg);
-        let sig = sig.normalize_s().unwrap_or(sig);
+        let sig = sig.normalize_s();
         let mut bytes = sig.to_bytes().to_vec();
         if high_s {
             // s' = n - s: cùng chữ ký về toán học, nhưng precompile ép low-S.
