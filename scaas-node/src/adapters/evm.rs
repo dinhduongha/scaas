@@ -368,7 +368,7 @@ mod tests {
     /// genesis of its own, starts.
     #[tokio::test]
     async fn an_unpinned_profile_is_checked_at_lane_start() {
-        let scaas: B256 = "0x9693692c4ffc3bdca7d4181dbaab179ade3fe010975f8dd0b51ff7c3dff5be86"
+        let scaas: B256 = "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2"
             .parse()
             .unwrap();
         for (id, zero, ok) in [(7623, scaas, false), (7624, B256::repeat_byte(0xa9), true)] {

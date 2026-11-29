@@ -3038,7 +3038,6 @@ impl AppKeys {
 
     /// Another member's commit: the one ciphertext over its leaf, upward with the key comparison (§10).
     #[allow(clippy::too_many_arguments)]
-    #[allow(clippy::too_many_arguments)]
     fn others_commit<'k>(
         &self,
         sc: &TreeScope,

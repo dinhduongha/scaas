@@ -23,15 +23,16 @@ Status: **BUILT** (`tests/deps.rs`; `deny.toml`, `.cargo/audit.toml`; `pqchat-co
 
 <a id="CLI-MTX-01"></a>**CLI-MTX-01** — **The crate depends on matrix-sdk and a trait-only crate, never on the SDK or
 `pqchat-core`** (controller call 2026-11-27 on the coordinator's constraint; owner may override). `clients/scaas-matrix` depends on
-`matrix-sdk` pinned exactly (`=0.19.1`, `default-features = false`, features `e2e-encryption`, `sqlite`, `bundled-sqlite`), rustls
+`matrix-sdk` pinned exactly (`=0.20.0`, `default-features = false`, features `e2e-encryption`, `sqlite`, `bundled-sqlite`), rustls
 with the `ring` provider only, and `clients/pqchat-transport`; its normal dependency graph holds no `scaas-sdk`, `pqchat-core`,
 `scaas-ua` or `scaas-rpc` (`tests/deps.rs`), so scaas-app's default build (no SDK) links it. `clients/pqchat-transport` holds only
 what both sides share: `MatrixTransport`, `TransportError`, `RoomEvent`, `HistoryPage`, `EVENT_TYPE` and the conformance test
 (`Seen`, `Witness`, `conformance`), with `serde`, `serde_json` and `async-trait` as its only dependencies; `pqchat-core` re-exports
-them at `pqchat_core::matrix` and keeps the event codec, and still pulls no Matrix crate (CLI-PQC-01). A pinned version is a
-release at least 14 days old; cargo-deny (licences, advisories, bans, sources) and cargo audit cover the tree, each exception named
-with its reason in the crate's `deny.toml` and `.cargo/audit.toml`; the MPL-2.0 licence is accepted for seven named matrix-sdk
-dependencies only, used unmodified (owner 2026-11-27, CLI-MTX-01's Change in decisions.md).
+them at `pqchat_core::matrix` and keeps the event codec, and still pulls no Matrix crate (CLI-PQC-01). A pinned version follows
+ARCH-POS-30 (0.20.0 in the dependency round of 2026-11-29, which waived the 14-day wait); cargo-deny (licences, advisories, bans,
+sources) and cargo audit cover the tree, each exception named with its reason in the crate's `deny.toml` and
+`.cargo/audit.toml`; the MPL-2.0 licence is accepted for seven named matrix-sdk dependencies only, used unmodified (owner
+2026-11-27, CLI-MTX-01's Change in decisions.md).
 
 ## 2. Profiles, store key, session
 
@@ -128,7 +129,7 @@ bytes; a page at most 100 events; a PqChat event above 65,536 bytes (`EVENT_MAX`
 1,024 entries, with an invalid session and PqChat gaps kept beside it (never lost to a full queue) and a full queue reported once as
 `Lagged`. Server JSON is decoded by ruma over serde_json (depth limit 128). Every request has a 90 s timeout and no retry, over an
 HTTP client without decompression with 20 s connect and 60 s read timeouts; a sync asks for at most 20 timeline events per room with
-lazy-loaded members, at least 1 s apart. The size of a homeserver answer is **not bounded** (open): matrix-sdk 0.19.1 reads each
+lazy-loaded members, at least 1 s apart. The size of a homeserver answer is **not bounded** (open): matrix-sdk 0.20.0 reads each
 answer whole and offers no body limit, and reqwest 0.13 has no body-size option and its connector hook returns a sealed type, so no
 byte-counting stream fits under TLS; without decompression an answer is at most what the link carries within the timeouts (spec
 §10, §15, O3).

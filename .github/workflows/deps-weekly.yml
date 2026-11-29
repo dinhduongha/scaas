@@ -22,8 +22,8 @@ permissions:
   contents: read
 
 env:
-  RUST_TOOLCHAIN: "1.97.1" # the root rust-toolchain.toml (ARCH-POS-12)
-  RUSTUP_TOOLCHAIN: "1.97.1"
+  RUST_TOOLCHAIN: "1.100.1" # the root rust-toolchain.toml (ARCH-POS-12)
+  RUSTUP_TOOLCHAIN: "1.100.1"
 
 jobs:
   deps:

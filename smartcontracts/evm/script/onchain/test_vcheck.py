@@ -48,7 +48,7 @@ assert (
     == "unverified"
 )
 rv = v.ours_at_genesis(22779)
-assert list(rv) == ["0xd33d17991f57befb4ccbb3e57c477c10bde5b465"] and v.ours_at_genesis(
+assert list(rv) == ["0xf687dc5a3cda3ac47032ad9dd07730aaecea0e73"] and v.ours_at_genesis(
     22777
 ) == {} == v.ours_at_genesis(31337)
 assert v.classify("0x", {})[0] == "no code"
@@ -119,7 +119,7 @@ assert v.env_addrs("0x" + env) == ["0x" + "11" * 20, "0x" + "22" * 20, f"0x{a1 +
 page = w(64) + w(2) + w(2) + w(a1) + w(0) * 7 + w(a2) + w(0) * 7
 assert v.page_addrs("0x" + page) == ["0x" + "11" * 20, "0x" + "22" * 20]
 assert v.addr_words("0x" + w(a1) + w(5) + w(0)) == ["0x" + "11" * 20]
-assert v.COMPILES.search("Compiling 3 files with Solc 0.8.37") and not v.COMPILES.search(
+assert v.COMPILES.search("Compiling 3 files with Solc 0.8.38") and not v.COMPILES.search(
     "No files changed, compilation skipped"
 )
 

@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'config.dart';
@@ -9,6 +9,7 @@ part of 'config.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
@@ -20,7 +21,7 @@ mixin _$FamilyParams {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is FamilyParams);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FamilyParams);
 }
 
 
@@ -29,7 +30,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'FamilyParams()';
+    return 'FamilyParams()';
 }
 
 
@@ -199,7 +200,7 @@ return substrate(_that.rpc,_that.rpcPolicy,_that.genesis,_that.ss58Prefix);case 
 
 
 class FamilyParams_Cosmos extends FamilyParams {
-  const FamilyParams_Cosmos({required this.chainId, required final  List<EndpointConfig> rest, required this.restPolicy, required this.denom, required this.prefix}): _rest = rest,super._();
+  const FamilyParams_Cosmos({required this.chainId, required  List<EndpointConfig> rest, required this.restPolicy, required this.denom, required this.prefix}): _rest = rest,super._();
   
 
  final  String chainId;
@@ -224,16 +225,18 @@ $FamilyParams_CosmosCopyWith<FamilyParams_Cosmos> get copyWith => _$FamilyParams
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is FamilyParams_Cosmos&&(identical(other.chainId, chainId) || other.chainId == chainId)&&const DeepCollectionEquality().equals(other._rest, _rest)&&(identical(other.restPolicy, restPolicy) || other.restPolicy == restPolicy)&&(identical(other.denom, denom) || other.denom == denom)&&(identical(other.prefix, prefix) || other.prefix == prefix));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FamilyParams_Cosmos&&(identical(other.chainId, chainId) || other.chainId == chainId)&&const DeepCollectionEquality().equals(other.rest, _rest)&&(identical(other.restPolicy, restPolicy) || other.restPolicy == restPolicy)&&(identical(other.denom, denom) || other.denom == denom)&&(identical(other.prefix, prefix) || other.prefix == prefix));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,chainId,const DeepCollectionEquality().hash(_rest),restPolicy,denom,prefix);
+int get hashCode {
+    return Object.hash(runtimeType,chainId,const DeepCollectionEquality().hash(_rest),restPolicy,denom,prefix);
+}
 
 @override
 String toString() {
-  return 'FamilyParams.cosmos(chainId: $chainId, rest: $rest, restPolicy: $restPolicy, denom: $denom, prefix: $prefix)';
+    return 'FamilyParams.cosmos(chainId: $chainId, rest: $rest, restPolicy: $restPolicy, denom: $denom, prefix: $prefix)';
 }
 
 
@@ -295,16 +298,18 @@ $FamilyParams_AptosCopyWith<FamilyParams_Aptos> get copyWith => _$FamilyParams_A
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is FamilyParams_Aptos&&(identical(other.chainId, chainId) || other.chainId == chainId)&&(identical(other.package, package) || other.package == package));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FamilyParams_Aptos&&(identical(other.chainId, chainId) || other.chainId == chainId)&&(identical(other.package, package) || other.package == package));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,chainId,package);
+int get hashCode {
+    return Object.hash(runtimeType,chainId,package);
+}
 
 @override
 String toString() {
-  return 'FamilyParams.aptos(chainId: $chainId, package: $package)';
+    return 'FamilyParams.aptos(chainId: $chainId, package: $package)';
 }
 
 
@@ -362,16 +367,18 @@ $FamilyParams_SolanaCopyWith<FamilyParams_Solana> get copyWith => _$FamilyParams
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is FamilyParams_Solana&&(identical(other.program, program) || other.program == program));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FamilyParams_Solana&&(identical(other.program, program) || other.program == program));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,program);
+int get hashCode {
+    return Object.hash(runtimeType,program);
+}
 
 @override
 String toString() {
-  return 'FamilyParams.solana(program: $program)';
+    return 'FamilyParams.solana(program: $program)';
 }
 
 
@@ -429,16 +436,18 @@ $FamilyParams_SorobanCopyWith<FamilyParams_Soroban> get copyWith => _$FamilyPara
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is FamilyParams_Soroban&&(identical(other.passphrase, passphrase) || other.passphrase == passphrase)&&(identical(other.xlmSac, xlmSac) || other.xlmSac == xlmSac));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FamilyParams_Soroban&&(identical(other.passphrase, passphrase) || other.passphrase == passphrase)&&(identical(other.xlmSac, xlmSac) || other.xlmSac == xlmSac));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,passphrase,xlmSac);
+int get hashCode {
+    return Object.hash(runtimeType,passphrase,xlmSac);
+}
 
 @override
 String toString() {
-  return 'FamilyParams.soroban(passphrase: $passphrase, xlmSac: $xlmSac)';
+    return 'FamilyParams.soroban(passphrase: $passphrase, xlmSac: $xlmSac)';
 }
 
 
@@ -481,7 +490,7 @@ as String,
 
 
 class FamilyParams_Sui extends FamilyParams {
-  const FamilyParams_Sui({required final  List<EndpointConfig> graphql, required this.graphqlPolicy}): _graphql = graphql,super._();
+  const FamilyParams_Sui({required  List<EndpointConfig> graphql, required this.graphqlPolicy}): _graphql = graphql,super._();
   
 
  final  List<EndpointConfig> _graphql;
@@ -503,16 +512,18 @@ $FamilyParams_SuiCopyWith<FamilyParams_Sui> get copyWith => _$FamilyParams_SuiCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is FamilyParams_Sui&&const DeepCollectionEquality().equals(other._graphql, _graphql)&&(identical(other.graphqlPolicy, graphqlPolicy) || other.graphqlPolicy == graphqlPolicy));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FamilyParams_Sui&&const DeepCollectionEquality().equals(other.graphql, _graphql)&&(identical(other.graphqlPolicy, graphqlPolicy) || other.graphqlPolicy == graphqlPolicy));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(_graphql),graphqlPolicy);
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_graphql),graphqlPolicy);
+}
 
 @override
 String toString() {
-  return 'FamilyParams.sui(graphql: $graphql, graphqlPolicy: $graphqlPolicy)';
+    return 'FamilyParams.sui(graphql: $graphql, graphqlPolicy: $graphqlPolicy)';
 }
 
 
@@ -555,7 +566,7 @@ as Policy,
 
 
 class FamilyParams_Substrate extends FamilyParams {
-  const FamilyParams_Substrate({required final  List<EndpointConfig> rpc, required this.rpcPolicy, required this.genesis, required this.ss58Prefix}): _rpc = rpc,super._();
+  const FamilyParams_Substrate({required  List<EndpointConfig> rpc, required this.rpcPolicy, required this.genesis, required this.ss58Prefix}): _rpc = rpc,super._();
   
 
  final  List<EndpointConfig> _rpc;
@@ -579,16 +590,18 @@ $FamilyParams_SubstrateCopyWith<FamilyParams_Substrate> get copyWith => _$Family
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is FamilyParams_Substrate&&const DeepCollectionEquality().equals(other._rpc, _rpc)&&(identical(other.rpcPolicy, rpcPolicy) || other.rpcPolicy == rpcPolicy)&&(identical(other.genesis, genesis) || other.genesis == genesis)&&(identical(other.ss58Prefix, ss58Prefix) || other.ss58Prefix == ss58Prefix));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FamilyParams_Substrate&&const DeepCollectionEquality().equals(other.rpc, _rpc)&&(identical(other.rpcPolicy, rpcPolicy) || other.rpcPolicy == rpcPolicy)&&(identical(other.genesis, genesis) || other.genesis == genesis)&&(identical(other.ss58Prefix, ss58Prefix) || other.ss58Prefix == ss58Prefix));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(_rpc),rpcPolicy,genesis,ss58Prefix);
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_rpc),rpcPolicy,genesis,ss58Prefix);
+}
 
 @override
 String toString() {
-  return 'FamilyParams.substrate(rpc: $rpc, rpcPolicy: $rpcPolicy, genesis: $genesis, ss58Prefix: $ss58Prefix)';
+    return 'FamilyParams.substrate(rpc: $rpc, rpcPolicy: $rpcPolicy, genesis: $genesis, ss58Prefix: $ss58Prefix)';
 }
 
 
@@ -638,7 +651,7 @@ mixin _$Finality {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Finality);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Finality);
 }
 
 
@@ -647,7 +660,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'Finality()';
+    return 'Finality()';
 }
 
 
@@ -803,7 +816,7 @@ class Finality_Finalized extends Finality {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Finality_Finalized);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Finality_Finalized);
 }
 
 
@@ -812,7 +825,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'Finality.finalized()';
+    return 'Finality.finalized()';
 }
 
 
@@ -840,16 +853,18 @@ $Finality_DepthCopyWith<Finality_Depth> get copyWith => _$Finality_DepthCopyWith
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Finality_Depth&&(identical(other.field0, field0) || other.field0 == field0));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Finality_Depth&&(identical(other.field0, field0) || other.field0 == field0));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,field0);
+int get hashCode {
+    return Object.hash(runtimeType,field0);
+}
 
 @override
 String toString() {
-  return 'Finality.depth(field0: $field0)';
+    return 'Finality.depth(field0: $field0)';
 }
 
 

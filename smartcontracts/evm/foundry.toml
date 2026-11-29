@@ -4,20 +4,20 @@ out = "out"
 libs = ["lib"]
 auto_detect_remappings = false # only the remappings below: an installed lib's own lib/ (OZ erc4626-tests, halmos) would enter the metadata and move every CREATE2 address (KATs)
 test = "test"
-solc_version = "0.8.37"
+solc_version = "0.8.38"
 # Amsterdam (Glamsterdam) for every profile (owner 2026-10-21, NET-EVM-06): every chain that runs these contracts must
 # have it, and the SCaaS testnet has it from block 1 (Nethermind 2.2.0). A public chain is deployed only after its fork.
-# Foundry 1.8.5 needs `experimental` for it. No `block.slotnum` (EIP-7843): Clique has no slot.
+# solc 0.8.38 (through Foundry 1.9.0) needs `experimental` for it. No `block.slotnum` (EIP-7843): Clique has no slot.
 evm_version = "amsterdam"
 experimental = true
-# Foundry 1.8.5 isolates by default: each top-level call of a test is its own transaction (intrinsic gas, EIP-7976 calldata
+# Foundry 1.9.0 (as 1.8.5) isolates by default: each top-level call of a test is its own transaction (intrinsic gas, EIP-7976 calldata
 # floor, EIP-8037 state gas apart; `vm.lastCallGas`), as `test/pqz/PqzStateGas.t.sol` measures. Pinned here, so a Foundry
 # default change cannot move the gas bounds.
 isolate = true
 # 2^33 (Foundry's default is 2^30): the heavy vector tests (Ligero, FN-DSA, FROST, PQZ) run many isolated calls, each paying
 # its cold accesses again, at Amsterdam's prices; 2^30 left four of them out of gas (Task F185).
 gas_limit = 8_589_934_592
-# `new C(...)` of a src contract in a test stays a real CREATE. Foundry 1.8.5 turns dynamic test linking on by default: it
+# `new C(...)` of a src contract in a test stays a real CREATE. Foundry 1.9.0 (as 1.8.5) turns dynamic test linking on by default: it
 # rewrites such a `new` into `vm.deployCode`, whose constructor revert after `vm.expectRevert` ends the test frame itself
 # and passes as the expected revert, so nothing after it runs (audit 2026-11-04: 31 sites in 14 tests; reproducer and
 # canary `test/ExpectRevertLint.t.sol`, which also refuses an explicit `vm.deployCode` after `expectRevert`).

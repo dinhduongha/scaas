@@ -1,0 +1,16 @@
+# deps-node (ARCH-POS-30 bump round, lane node): sqlx 0.9.1 (libsqlite3-sys 0.40.0), stellar-xdr 30.0.0, toml 1.2.3,
+# lock patch / minor moves in scaas-node and scaas-pqz-verifier. Base dev 45bd7d47c. Local runs, rustc 1.97.1,
+# CARGO_PROFILE_{DEV,TEST}_DEBUG=0, through scripts/capped; full logs local (git-ignored).
+# step | commit | rc | counts
+scaas-node cargo deny --locked check -D index-failure | 693b4d28c | 0 | advisories ok, bans ok, licenses ok, sources ok (RUSTSEC-2026-0459 ignore removed)
+scaas-node cargo audit | 693b4d28c | 0 | 0 vulnerabilities; 8 allowed warnings (unmaintained / unsound, as before); RUSTSEC-2026-0459 and RUSTSEC-2023-0071 ignores removed, rsa out of the lock
+scaas-node cargo clippy --locked --all-targets -- -D warnings | 693b4d28c | 0 | clean
+scaas-node cargo test --locked | 693b4d28c | 0 | 925 passed, 0 failed, 75 ignored (19 test binaries); families_vectors 5 passed (Soroban XDR rows through stellar-xdr 30)
+scaas-node store opened by sqlx 0.9.1: a store created by `store init` of a sqlx 0.8.6 node, then `store restored` | 693b4d28c | 0 | both migrations' SHA-384 checksums accepted, restore_epoch 0 -> 1
+scaas-node cargo test --test e2e -- --ignored | - | - | not run locally (other capped jobs; needs 6 GB alone): CI ci-full
+scaas-pqz-verifier cargo deny --locked check -D index-failure | 693b4d28c | 0 | advisories ok, bans ok, licenses ok, sources ok
+scaas-pqz-verifier cargo audit | 693b4d28c | 0 | 0 vulnerabilities; 8 allowed warnings
+scaas-pqz-verifier cargo tree --locked -e normal -i alloy-signer-local | 693b4d28c | 0 | nothing printed
+scaas-pqz-verifier cargo clippy --locked --all-targets -- -D warnings | 693b4d28c | 0 | clean
+scaas-pqz-verifier cargo test --locked | 693b4d28c | 0 | 50 passed, 0 failed, 1 ignored (tests/anvil.rs, opt-in)
+scripts/format.sh --check rust toml | 693b4d28c | 0 | ok

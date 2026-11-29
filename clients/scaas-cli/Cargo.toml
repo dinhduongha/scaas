@@ -5,7 +5,7 @@
 name = "scaas-cli"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.97.1"
+rust-version = "1.100.1"
 publish = false
 license-file = "../../LICENSE"
 description = "scaas: the command line over scaas-sdk (CLI-SDK-17). UNAUDITED."
@@ -71,14 +71,14 @@ serde_json = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 zeroize = "=1.9.2"
 # a passphrase from the terminal without echo
-rpassword = "=7.5.0"
+rpassword = "=7.5.5"
 # the development banner's chain profile digest
 sha2 = "0.11"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time"] }
 # the SDK tests' fake chain (`../scaas-sdk/tests/common/fake_chain.rs`) writes hex through alloy, as the SDK does
-alloy = { version = "~1.6", default-features = false, features = ["std"] }
+alloy = { version = "~2.6", default-features = false, features = ["std"] }
 
 [profile.dev.package."*"]
 opt-level = 3

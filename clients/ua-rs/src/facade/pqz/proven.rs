@@ -158,7 +158,7 @@ pub(super) struct Session {
 /// `c = (c + x) mod q` lane-wise (`x` 64-bit lanes, each below `2^B`).
 fn add_mod(c: &mut [u64], x: &[u8]) {
     c.iter_mut()
-        .zip(x.chunks_exact(8))
+        .zip(x.as_chunks::<8>().0)
         .for_each(|(a, b)| *a = (*a + b.iter().fold(0u64, |s, y| s << 8 | u64::from(*y))) % Q);
 }
 
@@ -1213,7 +1213,9 @@ impl PqzKey {
             }
             let cached = match &o.acc {
                 Some(acc) => acc
-                    .chunks_exact(8)
+                    .as_chunks::<8>()
+                    .0
+                    .iter()
                     .map(|c| c.iter().fold(0u64, |x, y| x << 8 | u64::from(*y)))
                     .eq(s.below.iter().copied()),
                 None => o.rolled == o.p_last,

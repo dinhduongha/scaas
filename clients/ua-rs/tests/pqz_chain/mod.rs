@@ -35,8 +35,8 @@ pub fn merge(mut a: Value, b: Value) -> Value {
 /// The stored form of 64-bit lanes (`PqzCt.packMem`): each coefficient's `B` bits, big-endian, in order.
 pub fn pack(lanes: &[u8]) -> Vec<u8> {
     let (mut out, mut acc, mut held) = (Vec::new(), 0u128, 0usize);
-    for c in lanes.chunks_exact(8) {
-        acc = acc << B | u128::from(u64::from_be_bytes(c.try_into().unwrap()));
+    for c in lanes.as_chunks::<8>().0 {
+        acc = acc << B | u128::from(u64::from_be_bytes(*c));
         held += B;
         while held >= 8 {
             held -= 8;
@@ -49,8 +49,10 @@ pub fn pack(lanes: &[u8]) -> Vec<u8> {
 }
 
 fn lanes(b: &[u8]) -> Vec<u64> {
-    b.chunks_exact(8)
-        .map(|c| u64::from_be_bytes(c.try_into().unwrap()))
+    b.as_chunks::<8>()
+        .0
+        .iter()
+        .map(|c| u64::from_be_bytes(*c))
         .collect()
 }
 fn bytes(c: &[u64]) -> Vec<u8> {
@@ -362,8 +364,10 @@ impl Chain {
         let mut padded = stream.clone();
         padded.resize(ACC_WORDS * 32, 0);
         let words = padded
-            .chunks_exact(32)
-            .map(|w| <[u8; 32]>::try_from(w).unwrap().map(|b| !b))
+            .as_chunks::<32>()
+            .0
+            .iter()
+            .map(|w| w.map(|b| !b))
             .collect();
         let a = self.acct(ua);
         (a.acc_words, a.acc_hash, a.flags) = (words, scaas_ua::keccak256(&stream), a.flags | 7);

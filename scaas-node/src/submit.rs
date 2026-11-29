@@ -1377,8 +1377,8 @@ impl Submitter {
                 Err(e) => unread(e)?,
             };
         }
-        for i in 0..cts {
-            l.cts[i] = match rd!(pathCtAtCall {
+        for (i, slot) in l.cts.iter_mut().enumerate() {
+            *slot = match rd!(pathCtAtCall {
                 epochId: eid,
                 i: U256::from(i)
             }) {
@@ -1386,8 +1386,8 @@ impl Submitter {
                 Err(e) => unread(e)?,
             };
         }
-        for i in 0..adds {
-            l.wraps[i] = match rd!(wrapAtCall {
+        for (i, slot) in l.wraps.iter_mut().enumerate() {
+            *slot = match rd!(wrapAtCall {
                 epochId: eid,
                 i: U256::from(i)
             }) {

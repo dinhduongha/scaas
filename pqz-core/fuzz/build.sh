@@ -3,7 +3,7 @@
 #   scripts/capped pqz-core/fuzz/build.sh
 #   PQZ_FUZZ_MODE=pqzl-diff scripts/capped pqz-core/fuzz/build.sh     -> pqz-core/build/fuzz/<target>-pqzl-diff
 # (mode pqzl-diff: the C core too, compared with the Rust core on every input; src/lib.rs, README.md)
-# Stable Rust (1.97.1), no nightly / cargo-fuzz: this crate (the oracles, src/lib.rs) with pqz-ffi, pqz-stmt and the
+# Stable Rust (1.100.1), no nightly / cargo-fuzz: this crate (the oracles, src/lib.rs) with pqz-ffi, pqz-stmt and the
 # Ligero crate and the Rust PQZL core instrumented by rustc's sanitizer-coverage pass (stable -C flags; overflow checks
 # and debug assertions on, panics abort through the panic hook), in mode pqzl-diff the C core with ASan + UBSan +
 # coverage (pqz-ffi features `fuzz`, `pqzl-c`), linked

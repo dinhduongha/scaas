@@ -831,10 +831,7 @@ pub fn pqz_auth_message(op: u8, stmt: &[u8]) -> Result<Value> {
         return Err(Error::Argument);
     }
     let (head, body) = stmt.split_at(640);
-    let words: Vec<Word> = head
-        .chunks_exact(32)
-        .map(|c| c.try_into().map_err(|_| Error::Argument))
-        .collect::<Result<_>>()?;
+    let words: Vec<Word> = head.as_chunks::<32>().0.to_vec();
     let w = |i: usize| -> Word { words.get(i).copied().unwrap_or_default() };
     let n = |i: usize| crate::wallet::u256_to_dec(&w(i));
     let a = |i: usize| to_hex(w(i).get(12..).unwrap_or_default());
@@ -956,7 +953,7 @@ fn load(d: &[u8], u_off: usize, v_off: usize) -> Result<Vec<u8>> {
 /// `c += x` lane-wise (`x` 64-bit lanes); the sums stay below 2^64 (at most `INLINE_MAX + 2` terms `< q < 2^54`).
 fn add(c: &mut [u64], x: &[u8]) {
     c.iter_mut()
-        .zip(x.chunks_exact(8))
+        .zip(x.as_chunks::<8>().0)
         .for_each(|(a, b)| *a += b.iter().fold(0u64, |s, y| s << 8 | u64::from(*y)));
 }
 
@@ -2044,7 +2041,13 @@ fn sender_amount(v: &[u8], v0: &[u8]) -> (u64, Choice) {
     let delta = DELTA.unsigned_abs();
     let lane = |b: &[u8]| b.iter().fold(0u64, |a, x| a << 8 | u64::from(*x));
     let (mut amount, mut want) = (0u64, Vec::with_capacity(v0.len()));
-    for (i, (a, z)) in v.chunks_exact(8).zip(v0.chunks_exact(8)).enumerate() {
+    for (i, (a, z)) in v
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .zip(v0.as_chunks::<8>().0)
+        .enumerate()
+    {
         let (a, z) = (lane(a) % Q, lane(z) % Q);
         let diff = (a + Q - z) % Q;
         let k = (1..16u64).fold(0u64, |k, t| {

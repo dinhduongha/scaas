@@ -114,8 +114,8 @@ where
     while rho.iter().all(|l| *l == 0) {
         let mut b = Zeroizing::new([0u8; 16]);
         OsRng.try_fill_bytes(&mut b[..]).map_err(|_| RngError)?;
-        for (l, c) in rho.iter_mut().zip(b.chunks_exact(8)) {
-            *l = u64::from_le_bytes(c.try_into().map_err(|_| RngError)?);
+        for (l, c) in rho.iter_mut().zip(b.as_chunks::<8>().0) {
+            *l = u64::from_le_bytes(*c);
         }
     }
     let mut k = secret.into_bigint();

@@ -11,7 +11,8 @@ use sqlx::sqlite::{
     SqliteConnectOptions, SqliteConnection, SqliteJournalMode, SqlitePool, SqlitePoolOptions,
     SqliteSynchronous,
 };
-use sqlx::{Sqlite, Transaction};
+// AssertSqlSafe: only the constants LIVE_SQL and FEEDS are ever formatted into SQL; every value is bound.
+use sqlx::{AssertSqlSafe, Sqlite, Transaction};
 
 use super::*;
 
@@ -309,9 +310,9 @@ impl SqliteStore {
         {
             return Ok(Some(Accept::PreviousGenerationLive { uid: r.uid }));
         }
-        let live: i64 = sqlx::query_scalar(&format!(
+        let live: i64 = sqlx::query_scalar(AssertSqlSafe(format!(
             "SELECT count(*) FROM job WHERE namespace = ? AND state IN {LIVE_SQL}"
-        ))
+        )))
         .bind(&j.namespace)
         .fetch_one(&mut *tx)
         .await?;
@@ -682,9 +683,9 @@ impl Backend for SqliteStore {
         feed_retention_secs: i64,
     ) -> Result<u64> {
         let mut tx = self.begin().await?;
-        let n = sqlx::query(&format!(
+        let n = sqlx::query(AssertSqlSafe(format!(
             "DELETE FROM job WHERE state NOT IN {LIVE_SQL} AND updated_at < ? AND valid_until < ?"
-        ))
+        )))
         .bind(now_ms.saturating_sub(job_retention_secs.saturating_mul(1000)))
         .bind(now_ms / 1000 - 86_400)
         .execute(&mut *tx)
@@ -693,11 +694,11 @@ impl Backend for SqliteStore {
         let feed = now_ms.saturating_sub(feed_retention_secs.saturating_mul(1000));
         for table in FEEDS {
             // R93: the floor (highest purged seq) tells `410 CURSOR_EXPIRED` from "nothing new"; it never falls.
-            sqlx::query(&format!(
+            sqlx::query(AssertSqlSafe(format!(
                 "UPDATE meta SET value = CAST(MAX(CAST(value AS INTEGER), \
-                   COALESCE((SELECT max(seq) FROM {table} WHERE at < ?1), 0)) AS TEXT) WHERE name = '{table}_floor'"))
+                   COALESCE((SELECT max(seq) FROM {table} WHERE at < ?1), 0)) AS TEXT) WHERE name = '{table}_floor'")))
                 .bind(feed).execute(&mut *tx).await?;
-            sqlx::query(&format!("DELETE FROM {table} WHERE at < ?"))
+            sqlx::query(AssertSqlSafe(format!("DELETE FROM {table} WHERE at < ?")))
                 .bind(feed)
                 .execute(&mut *tx)
                 .await?;

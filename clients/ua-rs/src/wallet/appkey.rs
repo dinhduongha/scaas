@@ -272,7 +272,7 @@ impl AppKeys {
         let list = bip39::Language::English.word_list();
         let r = Zeroizing::new(self.random_bytes(2 * PASSPHRASE_WORDS)?);
         let mut s = Zeroizing::new(String::with_capacity(PASSPHRASE_WORDS * 9));
-        for (i, c) in r.chunks_exact(2).enumerate() {
+        for (i, c) in r.as_chunks::<2>().0.iter().enumerate() {
             if i > 0 {
                 s.push(' ');
             }

@@ -15,15 +15,8 @@ yanked = "deny"
 unsound = "all"
 unmaintained = "all"
 ignore = [
-  # matrix-sdk 0.19.1 -> matrix-sdk-sqlite -> rusqlite 0.40.2 -> libsqlite3-sys 0.38.2 (bundled SQLite 3.53.2): stale page-cache
-  # bytes when a process opens a database together with a crafted `-wal` file of another page size. Local only: the files
-  # are the profile's own store in its private directory, written by this client; who can plant a pair there can already
-  # replace the store. The fix (libsqlite3-sys 0.39, rusqlite 0.41) needs matrix-sdk 0.20.0 (2026-11-25), under 14 days
-  # old today: move to it from 2026-12-09 and remove this entry.
-  { id = "RUSTSEC-2026-0459", reason = "local-only SQLite WAL page-size bug in the profile's own store; fix needs matrix-sdk 0.20, under 14 days old; remove from 2026-12-09" },
-  # unmaintained, no vulnerability: hard dependencies of matrix-sdk 0.19.1 (anymap2 directly, chrono through oauth2 5.0.0)
-  { id = "RUSTSEC-2026-0319", reason = "anymap2 unmaintained, no vulnerability; a direct dependency of matrix-sdk 0.19.1" },
-  { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained, no vulnerability; via oauth2 5.0.0 of matrix-sdk 0.19.1" },
+  # unmaintained, no vulnerability: a hard dependency of matrix-sdk 0.20.0 (chrono through oauth2 5.0.0)
+  { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained, no vulnerability; via oauth2 5.0.0 of matrix-sdk 0.20.0" },
 ]
 
 [licenses]
@@ -45,7 +38,7 @@ allow = [
   "Zlib",
 ]
 confidence-threshold = 0.9
-# MPL-2.0 (file-level copyleft) only for these seven crates, each a hard dependency of matrix-sdk 0.19.1 with no feature that
+# MPL-2.0 (file-level copyleft) only for these seven crates, each a hard dependency of matrix-sdk 0.20.0 with no feature that
 # drops it, used unmodified from crates.io (owner ruling 2026-11-27, CLI-MTX-01's Change). A modified MPL-2.0 file would need its
 # changes published under MPL-2.0. Not on the allow list: a new MPL crate fails the check until it is named here.
 exceptions = [

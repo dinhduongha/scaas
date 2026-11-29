@@ -10,13 +10,15 @@
 #   contract-<family>: smartcontracts/scripts/test.sh <family> (unit and in-process tests; localnet e2e stays local), toolchains as local:
 #   contract-soroban:  test.sh soroban (cargo test)
 #   contract-solana:   test.sh solana (build.sh solana = cargo build-sbf, Agave 4.4.2 / platform-tools v1.57, SBPFv3; cargo test on LiteSVM)
-#   contract-near:     test.sh near (check_no_authority.sh, cargo near build, cargo test: unit + near-sandbox; cargo-near 0.22.0)
+#   contract-near:     test.sh near (check_no_authority.sh, cargo near build, cargo test: unit + near-sandbox; cargo-near 0.23.0)
 #   contract-algorand: ALGORAND_ARTIFACTS_CHECK=1 smartcontracts/scripts/build.sh algorand; gen_vectors.py --check; scripts/test_deploy.py
 #                      (test.sh algorand without its last step: pytest on the localnet and the node e2e of both are local only, the gate runner)
 #   contract-aptos:    test.sh aptos (aptos move test --dev; check_entry_visibility.sh; aptos CLI 9.6.0)
 #   contract-sui:      test.sh sui (sui move test; sui CLI 1.85.1, testnet-v1.85.1)
 #   contract-cosmos:   test.sh cosmos (cargo test)
 #   contract-ton:      test.sh ton (npm ci; npm test = Tolk build (@ton/tolk-js 1.5.0) + jest; Node 26.13.1)
+#   After the cargo deny / cargo audit of scaas-rpc, scaas-pqz-verifier, scaas-node, scaas-sdk and pqchat-core: cargo tree --locked
+#                  --target all -e all -i aws-lc-rs prints nothing (TLS is scaas-rpc's src/tls.rs: rustls, ring, webpki-roots).
 #   Every cargo deny / cargo audit below: cargo-deny 0.22.1, cargo-audit 0.23.0 (taiki-e/install-action at the pinned SHA; ARCH-POS-30
 #                  exception: cargo-deny 0.22.2 (2026-11-27) is held by install-action v2.90.11, whose manifests end at 0.22.1, and a
 #                  version outside them falls back to cargo-binstall without the sha256 pin; ends with the next install-action
@@ -47,7 +49,7 @@
 #                  ! git grep -nE '(^|[^[:alnum:]_.-])/[t]mp/' -- . ':!*/legacy/*' ':!docs/history/*' (no temp path, AGENTS.md Security; a URL segment such as npm's package `tmp` is not a path)
 #                  python3 -I smartcontracts/evm/script/pqz/gas-inputs.py --check (the PQZ gas table's inputs = the calibrated or
 #                  provisional precompile rows and each set's proofs; T21 L67)
-#   format:        scripts/format.sh --check (check only, at the pinned versions: rustfmt of rust-toolchain.toml, forge 1.8.5, clientkeys'
+#   format:        scripts/format.sh --check (check only, at the pinned versions: rustfmt of rust-toolchain.toml, forge 1.9.0, clientkeys'
 #                  Prettier 3.10.1, ruff 0.17.6, gofmt, dotnet format whitespace, dart format, clang-format 23.1.5, movefmt 1.5.4 (Aptos Move),
 #                  shfmt 3.14.1, taplo 0.10.0 (no TON part: no Tolk formatter on npm; re-enable when one ships; owner 2026-11-29),
 #                  actionlint 1.7.12 with shellcheck 0.11.0 (missing: the part fails; python3 scripts/test_format_lint.py is its
@@ -110,10 +112,10 @@
 #                          user_profile; cargo clippy --locked --all-targets --features user-profile,test-hooks -- -D warnings
 #   scaas-sdk-wasm:        in clients/scaas-sdk: cargo check --locked --target wasm32-unknown-unknown --no-default-features --features vault,account,wallet,evm
 #   scaas-sdk-bindings     one matrix cell per language of clients/scaas-sdk/bindings/langs (decisions CLI-SDK-33 (102)):
-#   [dart]:                SCAAS_GEN=dart clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh --check (flutter_rust_bridge_codegen 2.13.0 with cargo-expand 1.0.127: the
+#   [dart]:                SCAAS_GEN=dart clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh --check (flutter_rust_bridge_codegen 2.13.0 with cargo-expand 1.0.128: the
 #                          generated FRB Dart surface of the whole SDK equals the committed one); in clients/scaas-sdk/ffi: cargo clippy --locked --all-targets
 #                          -- -D warnings; cargo build --locked; in clients/scaas-sdk/bindings/dart: dart pub get --enforce-lockfile; dart test (the load check,
-#                          the vault and keystore rows, the e2e smoke on a local anvil: foundry v1.8.5)
+#                          the vault and keystore rows, the e2e smoke on a local anvil: foundry v1.9.0)
 #   [cpp]:                 uniffi-bindgen-cpp v0.10.0+v0.31.0 (cargo install --git --tag --locked); bash clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh
 #                          --check (its C++ part: the generated sync surface equals the committed one; FRB skipped by SCAAS_GEN=cpp); in
 #                          clients/scaas-sdk/bindings/cpp: python3 -I test_same_blocks.py (the drift check's comparison, review T26 C-4);
@@ -124,17 +126,17 @@
 #                          the committed one; it builds the reference library with `uniffi`); in clients/scaas-sdk/bindings/cs:
 #                          dotnet test (the keystore and vault rows, a C# async store and authenticator, the PRF by the copy call,
 #                          a panic as Internal, C# exceptions as the SDK's errors)
-#   [python]:              uniffi 0.31.0 (cargo install uniffi --version =0.31.0 --features cli --locked: uniffi-bindgen);
+#   [python]:              uniffi 0.31.2 (cargo install uniffi --version =0.31.2 --features cli --locked: uniffi-bindgen);
 #                          SCAAS_GEN=python clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh --check (the generated Python over
 #                          the async API equals the committed one; it builds the reference library with `uniffi`); in
 #                          clients/scaas-sdk/bindings/python: python3 -I test_smoke.py (the keystore and vault rows, a Python
 #                          async store and authenticator, the PRF by the copy call, a panic as Internal, Python exceptions)
-#   [kotlin]:              uniffi 0.31.0 (as [python]); SCAAS_GEN=kotlin clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh
+#   [kotlin]:              uniffi 0.31.2 (as [python]); SCAAS_GEN=kotlin clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh
 #                          --check; JDK 25, kotlinc 2.4.21 (the compiler zip of its GitHub release, KOTLINC); in
 #                          clients/scaas-sdk/bindings/kotlin: bash run.sh (JNA 5.17.0 and kotlinx-coroutines-core-jvm 1.10.2 from
 #                          Maven Central by sha256; the keystore and vault rows, a Kotlin async store and authenticator, the PRF
 #                          by the copy call, a panic as Internal, Kotlin exceptions as the SDK's errors)
-#   [swift]:               uniffi 0.31.0 (as [python]); SCAAS_GEN=swift clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh
+#   [swift]:               uniffi 0.31.2 (as [python]); SCAAS_GEN=swift clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh
 #                          --check; Swift 6.4.3 (swift.org's Ubuntu 26.04 tarball, SWIFTC); in clients/scaas-sdk/bindings/swift:
 #                          bash run.sh (the keystore and vault rows, a Swift async store and authenticator, the PRF by the copy
 #                          call, a panic as Internal, Swift errors as the SDK's errors)
@@ -178,7 +180,7 @@
 #   UA-8 portable registrations: smartcontracts/vectors/ua/portable.json is read by ua-rs, ua-py, ua-go, ua-cs, ua-c, ua-cxx, ua-qt, ua-dart, ua-dart-frb,
 #                  clientkeys and forge (UARegistryUaPortable.t.sol); the jobs above already run them, so no new job. The old chain-bound vectors are in
 #                  smartcontracts/vectors/ua/legacy/. The local closing gate: smartcontracts/evm/runs/2026-10-30-ua8-gates.sh (its logs are runs/2026-10-30-ua8-*.txt)
-# Rust: one toolchain for every job (ARCH-POS-12): env RUST_TOOLCHAIN (default 1.97.1 = the root rust-toolchain.toml; a manual
+# Rust: one toolchain for every job (ARCH-POS-12): env RUST_TOOLCHAIN (default 1.100.1 = the root rust-toolchain.toml; a manual
 #   run may set input rust_toolchain), installed by every dtolnay/rust-toolchain step and exported as RUSTUP_TOOLCHAIN.
 # Force a group on whatever the paths: (1) a pull-request label ci-full-contracts | ci-full-node | ci-full-clients | ci-full-pqz | ci-full;
 #   (2) Actions tab > scaas-ci > Run workflow, or `gh workflow run ci.yml -f full=ci-full-node --ref <branch>` (runs that group and docs only).
@@ -263,13 +265,13 @@ on:
       rust_toolchain:
         description: the Rust toolchain of every job (ARCH-POS-12)
         type: string
-        default: "1.97.1"
+        default: "1.100.1"
 
-# One Rust toolchain for every job (ARCH-POS-12): 1.97.1 = the root rust-toolchain.toml unless a manual run names another.
+# One Rust toolchain for every job (ARCH-POS-12): 1.100.1 = the root rust-toolchain.toml unless a manual run names another.
 # RUSTUP_TOOLCHAIN makes every cargo / rustc call use it (workflow env cannot read env, hence the expression twice).
 env:
-  RUST_TOOLCHAIN: ${{ inputs.rust_toolchain || '1.97.1' }}
-  RUSTUP_TOOLCHAIN: ${{ inputs.rust_toolchain || '1.97.1' }}
+  RUST_TOOLCHAIN: ${{ inputs.rust_toolchain || '1.100.1' }}
+  RUSTUP_TOOLCHAIN: ${{ inputs.rust_toolchain || '1.100.1' }}
 
 jobs:
   # Which jobs this run needs (.github/ci_changes.py: a job runs when a path it reads changed, or when a ci-full-* label
@@ -348,7 +350,7 @@ jobs:
           fetch-depth: 0 # legacy_artifacts.py exports the pre-split src (d142b57c) with git archive
       - uses: foundry-rs/foundry-toolchain@v1
         with:
-          version: v1.8.5 # the forge every local build, gas figure and KAT was made with (stable drifts; Amsterdam since F185)
+          version: v1.9.0 # the forge every local build, gas figure and KAT was made with (stable drifts; Amsterdam since F185)
       # lib/ is not committed: vendor.sh installs the pinned commits under vendor/ and links lib/<name> to them
       # (CTR-GEN-01, ARCH-POS-24), then checks their commit, sha256 and tree.
       - name: Libraries at pinned commits
@@ -463,7 +465,7 @@ jobs:
       # cargo-near depends on hidapi, whose build script needs libudev
       - run: sudo apt-get update && sudo apt-get install -y libudev-dev pkg-config
       - name: cargo-near
-        run: cargo install cargo-near --version 0.22.0 --locked
+        run: cargo install cargo-near --version 0.23.0 --locked
       # build + unit + near-workspaces tests on near-sandbox (fetched by near-workspaces; one sandbox at a time)
       - name: test.sh near
         run: smartcontracts/scripts/test.sh near
@@ -597,9 +599,18 @@ jobs:
         run: |
           cargo deny --locked check -D index-failure
           cargo audit
+      # reqwest 0.13 is built `rustls-no-provider`; TLS is scaas-rpc's src/tls.rs (ring, webpki-roots): no aws-lc-rs in the graph
+      - name: aws-lc-rs stays out of the graph
+        run: |
+          # `cargo tree -i` exits 101 when the crate is absent ("did not match any packages"): that is the pass
+          if out=$(cargo tree --locked --target all -e all -i aws-lc-rs 2>&1); then
+            echo "$out"; echo "::error::aws-lc-rs is in the graph"; exit 1
+          elif ! grep -q 'did not match any packages' <<<"$out"; then
+            echo "$out"; echo "::error::cargo tree failed"; exit 1
+          fi
       - uses: foundry-rs/foundry-toolchain@v1
         with:
-          version: v1.8.5
+          version: v1.9.0
       - name: cargo test
         run: cargo test --locked --all-features
       - name: cargo clippy
@@ -643,6 +654,15 @@ jobs:
         run: |
           cargo deny --locked check -D index-failure
           cargo audit
+      # reqwest 0.13 is built `rustls-no-provider`; TLS is scaas-rpc's src/tls.rs (ring, webpki-roots): no aws-lc-rs in the graph
+      - name: aws-lc-rs stays out of the graph
+        run: |
+          # `cargo tree -i` exits 101 when the crate is absent ("did not match any packages"): that is the pass
+          if out=$(cargo tree --locked --target all -e all -i aws-lc-rs 2>&1); then
+            echo "$out"; echo "::error::aws-lc-rs is in the graph"; exit 1
+          elif ! grep -q 'did not match any packages' <<<"$out"; then
+            echo "$out"; echo "::error::cargo tree failed"; exit 1
+          fi
       # the RUSTSEC-2026-0387 accept rests on it (CTR-PQZ-28 Change, review VK-11): alloy's PrivateKeySigner is a dev-dependency
       - name: alloy-signer-local stays out of the normal graph
         run: |
@@ -683,9 +703,18 @@ jobs:
         run: |
           cargo deny --locked check -D index-failure
           cargo audit
+      # reqwest 0.13 is built `rustls-no-provider`; TLS is scaas-rpc's src/tls.rs (ring, webpki-roots): no aws-lc-rs in the graph
+      - name: aws-lc-rs stays out of the graph
+        run: |
+          # `cargo tree -i` exits 101 when the crate is absent ("did not match any packages"): that is the pass
+          if out=$(cargo tree --locked --target all -e all -i aws-lc-rs 2>&1); then
+            echo "$out"; echo "::error::aws-lc-rs is in the graph"; exit 1
+          elif ! grep -q 'did not match any packages' <<<"$out"; then
+            echo "$out"; echo "::error::cargo tree failed"; exit 1
+          fi
       - uses: foundry-rs/foundry-toolchain@v1
         with:
-          version: v1.8.5 # the forge every local build, gas figure and KAT was made with (stable drifts; Amsterdam since F185)
+          version: v1.9.0 # the forge every local build, gas figure and KAT was made with (stable drifts; Amsterdam since F185)
       - name: Contract libraries for the e2e deploy script
         working-directory: smartcontracts/evm
         run: |
@@ -758,11 +787,11 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: ${{ env.RUST_TOOLCHAIN }} # rustfmt of the root rust-toolchain.toml (1.97.1: rustfmt 1.9.0)
+          toolchain: ${{ env.RUST_TOOLCHAIN }} # rustfmt of the root rust-toolchain.toml (1.100.1: rustfmt 1.11.0)
           components: rustfmt
       - uses: foundry-rs/foundry-toolchain@v1
         with:
-          version: v1.8.5
+          version: v1.9.0
       - uses: actions/setup-node@v7
         with:
           node-version: 26.13.1
@@ -865,7 +894,7 @@ jobs:
       # skipped by the default profile, run here (ua-mtx-liquidity L1d: an mldsa65 UA's two SCaaS inputs within 2^24).
       - uses: foundry-rs/foundry-toolchain@v1
         with:
-          version: v1.8.5
+          version: v1.9.0
       - name: ML-DSA-65 liquidity plan against the DEX (DexLiquidityMldsa, ffi)
         run: |
           cd ../../smartcontracts/evm
@@ -1004,7 +1033,7 @@ jobs:
         run: ZETHER_HAZMAT=1 WASM_BINDGEN=wasm-bindgen ./wasm-smoke.sh
       - uses: foundry-rs/foundry-toolchain@v1
         with:
-          version: v1.8.5
+          version: v1.9.0
       - name: prover against the tokens (statement differential)
         run: |
           cargo build --release --features hazmat --bin zether-cli
@@ -1121,7 +1150,7 @@ jobs:
       - uses: foundry-rs/foundry-toolchain@v1
         if: matrix.cell == 'default'
         with:
-          version: v1.8.5
+          version: v1.9.0
       # pqz-read, the PQZ reading layer (R1-R7), against a local anvil the tests start and stop (ANVIL, default on PATH)
       - name: pqz-read against anvil
         if: matrix.cell == 'default'
@@ -1582,6 +1611,15 @@ jobs:
         run: |
           cargo deny --locked check -D index-failure
           cargo audit
+      # reqwest 0.13 is built `rustls-no-provider`; TLS is scaas-rpc's src/tls.rs (ring, webpki-roots): no aws-lc-rs in the graph
+      - name: aws-lc-rs stays out of the graph
+        run: |
+          # `cargo tree -i` exits 101 when the crate is absent ("did not match any packages"): that is the pass
+          if out=$(cargo tree --locked --target all -e all -i aws-lc-rs 2>&1); then
+            echo "$out"; echo "::error::aws-lc-rs is in the graph"; exit 1
+          elif ! grep -q 'did not match any packages' <<<"$out"; then
+            echo "$out"; echo "::error::cargo tree failed"; exit 1
+          fi
       - name: cargo test (full feature set)
         run: cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton
       - name: the test feature vectors (pqchat-core T1 rows, PqVault V9 rows)
@@ -1778,6 +1816,15 @@ jobs:
         run: |
           cargo deny --locked check -D index-failure
           cargo audit
+      # reqwest 0.13 is built `rustls-no-provider`; TLS is scaas-rpc's src/tls.rs (ring, webpki-roots): no aws-lc-rs in the graph
+      - name: aws-lc-rs stays out of the graph
+        run: |
+          # `cargo tree -i` exits 101 when the crate is absent ("did not match any packages"): that is the pass
+          if out=$(cargo tree --locked --target all -e all -i aws-lc-rs 2>&1); then
+            echo "$out"; echo "::error::aws-lc-rs is in the graph"; exit 1
+          elif ! grep -q 'did not match any packages' <<<"$out"; then
+            echo "$out"; echo "::error::cargo tree failed"; exit 1
+          fi
 
   # the Matrix client crate (CLI-MTX-01, CLI-PQC-20): its tests, its dependency rule, deny and audit; only when it, the trait
   # crate or pqchat-core changes. No vendor/: nothing over ua-rs. The Synapse e2e stays local.
@@ -1890,20 +1937,20 @@ jobs:
             clients/scaas-sdk/ffi
             clients/scaas-sdk/bindings/js
       # the generators at their pins
-      - name: flutter_rust_bridge_codegen 2.13.0 and cargo-expand 1.0.127 (its scan of the scaas-sdk crate)
+      - name: flutter_rust_bridge_codegen 2.13.0 and cargo-expand 1.0.128 (its scan of the scaas-sdk crate)
         if: matrix.lang == 'dart'
         run: |
           cargo install flutter_rust_bridge_codegen --version 2.13.0 --locked
-          cargo install cargo-expand --version 1.0.127 --locked
+          cargo install cargo-expand --version 1.0.128 --locked
       - name: uniffi-bindgen-cpp v0.10.0+v0.31.0
         if: matrix.lang == 'cpp'
         run: cargo install --git https://github.com/NordSecurity/uniffi-bindgen-cpp --rev c592133cac069d4e870744c1cdf09558b148c9fc --locked uniffi-bindgen-cpp
       - name: uniffi-bindgen-cs v0.11.1+v0.31.0
         if: matrix.lang == 'cs'
         run: cargo install --git https://github.com/NordSecurity/uniffi-bindgen-cs --rev 7b1aaae16388a8d1e739114a632f357e1926296e --locked uniffi-bindgen-cs
-      - name: uniffi-bindgen 0.31.0
+      - name: uniffi-bindgen 0.31.2
         if: contains(fromJSON('["python","kotlin","swift"]'), matrix.lang)
-        run: cargo install uniffi --version =0.31.0 --features cli --locked
+        run: cargo install uniffi --version =0.31.2 --features cli --locked
       - name: uniffi-bindgen-java 0.4.2
         if: matrix.lang == 'java'
         run: cargo install uniffi-bindgen-java --version =0.4.2 --locked
@@ -1922,7 +1969,7 @@ jobs:
       - uses: foundry-rs/foundry-toolchain@v1
         if: matrix.lang == 'dart'
         with:
-          version: v1.8.5
+          version: v1.9.0
       - uses: actions/setup-dotnet@v6
         if: matrix.lang == 'cs'
         with:

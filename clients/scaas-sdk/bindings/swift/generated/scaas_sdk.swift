@@ -557,7 +557,11 @@ fileprivate struct FfiConverterString: FfiConverter {
             return String()
         }
         let bytes = UnsafeBufferPointer<UInt8>(start: value.data!, count: Int(value.len))
-        return String(bytes: bytes, encoding: String.Encoding.utf8)!
+        // Use Swift's native UTF-8 decoder; `String(bytes:encoding:.utf8)` goes
+        // through Foundation's NSString and silently strips a leading U+FEFF BOM.
+        // Invalid UTF-8 substitutes U+FFFD instead of trapping (unreachable
+        // given Rust's `String` invariant).
+        return String(decoding: bytes, as: UTF8.self)
     }
 
     public static func lower(_ value: String) -> RustBuffer {
@@ -573,7 +577,8 @@ fileprivate struct FfiConverterString: FfiConverter {
 
     public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> String {
         let len: Int32 = try readInt(&buf)
-        return String(bytes: try readBytes(&buf, count: Int(len)), encoding: String.Encoding.utf8)!
+        // See `lift` above for why we avoid Foundation's NSString-backed decoder here.
+        return String(decoding: try readBytes(&buf, count: Int(len)), as: UTF8.self)
     }
 
     public static func write(_ value: String, into buf: inout [UInt8]) {
@@ -3971,9 +3976,8 @@ fileprivate struct UniffiCallbackInterfaceForeignAuthenticator {
     // Create the VTable using a series of closures.
     // Swift automatically converts these into C callback functions.
     //
-    // This creates 1-element array, since this seems to be the only way to construct a const
-    // pointer that we can pass to the Rust code.
-    static let vtable: [UniffiVTableCallbackInterfaceForeignAuthenticator] = [UniffiVTableCallbackInterfaceForeignAuthenticator(
+    // Store the vtable directly.
+    static let vtable: UniffiVTableCallbackInterfaceForeignAuthenticator = UniffiVTableCallbackInterfaceForeignAuthenticator(
         uniffiFree: { (uniffiHandle: UInt64) -> () in
             do {
                 try FfiConverterTypeForeignAuthenticator.handleMap.remove(handle: uniffiHandle)
@@ -4219,11 +4223,23 @@ fileprivate struct UniffiCallbackInterfaceForeignAuthenticator {
                 droppedCallback: uniffiOutDroppedCallback
             )
         }
-    )]
+    )
+
+    // Rust stores this pointer for future callback invocations, so it must live
+    // for the process lifetime (not just for the init function call).
+    //
+    // `nonisolated(unsafe)` is needed under Swift 6 strict concurrency.
+    // This is safe because the pointee is initialized once during static init
+    // and never mutated by either side of the FFI.  Its fields are C function pointers.
+    nonisolated(unsafe) static let vtablePtr: UnsafePointer<UniffiVTableCallbackInterfaceForeignAuthenticator> = {
+        let ptr = UnsafeMutablePointer<UniffiVTableCallbackInterfaceForeignAuthenticator>.allocate(capacity: 1)
+        ptr.initialize(to: vtable)
+        return UnsafePointer(ptr)
+    }()
 }
 
 private func uniffiCallbackInitForeignAuthenticator() {
-    uniffi_scaas_sdk_fn_init_callback_vtable_foreignauthenticator(UniffiCallbackInterfaceForeignAuthenticator.vtable)
+    uniffi_scaas_sdk_fn_init_callback_vtable_foreignauthenticator(UniffiCallbackInterfaceForeignAuthenticator.vtablePtr)
 }
 
 #if swift(>=5.8)
@@ -4458,9 +4474,8 @@ fileprivate struct UniffiCallbackInterfaceForeignStore {
     // Create the VTable using a series of closures.
     // Swift automatically converts these into C callback functions.
     //
-    // This creates 1-element array, since this seems to be the only way to construct a const
-    // pointer that we can pass to the Rust code.
-    static let vtable: [UniffiVTableCallbackInterfaceForeignStore] = [UniffiVTableCallbackInterfaceForeignStore(
+    // Store the vtable directly.
+    static let vtable: UniffiVTableCallbackInterfaceForeignStore = UniffiVTableCallbackInterfaceForeignStore(
         uniffiFree: { (uniffiHandle: UInt64) -> () in
             do {
                 try FfiConverterTypeForeignStore.handleMap.remove(handle: uniffiHandle)
@@ -4691,11 +4706,23 @@ fileprivate struct UniffiCallbackInterfaceForeignStore {
                 droppedCallback: uniffiOutDroppedCallback
             )
         }
-    )]
+    )
+
+    // Rust stores this pointer for future callback invocations, so it must live
+    // for the process lifetime (not just for the init function call).
+    //
+    // `nonisolated(unsafe)` is needed under Swift 6 strict concurrency.
+    // This is safe because the pointee is initialized once during static init
+    // and never mutated by either side of the FFI.  Its fields are C function pointers.
+    nonisolated(unsafe) static let vtablePtr: UnsafePointer<UniffiVTableCallbackInterfaceForeignStore> = {
+        let ptr = UnsafeMutablePointer<UniffiVTableCallbackInterfaceForeignStore>.allocate(capacity: 1)
+        ptr.initialize(to: vtable)
+        return UnsafePointer(ptr)
+    }()
 }
 
 private func uniffiCallbackInitForeignStore() {
-    uniffi_scaas_sdk_fn_init_callback_vtable_foreignstore(UniffiCallbackInterfaceForeignStore.vtable)
+    uniffi_scaas_sdk_fn_init_callback_vtable_foreignstore(UniffiCallbackInterfaceForeignStore.vtablePtr)
 }
 
 #if swift(>=5.8)

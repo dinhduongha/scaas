@@ -90,7 +90,7 @@ async fn start_anvil() -> (Anvil, String) {
     for _ in 0..50 {
         tokio::time::sleep(Duration::from_millis(100)).await;
         if ProviderBuilder::new()
-            .connect_http(rpc.parse().unwrap())
+            .connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap())
             .get_chain_id()
             .await
             .is_ok()
@@ -268,7 +268,7 @@ fn cfg(rpc: &str) -> ChainCfg {
 }
 
 async fn balance(rpc: &str, token: Address, who: Address) -> U256 {
-    let p = ProviderBuilder::new().connect_http(rpc.parse().unwrap());
+    let p = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let data = IToken::balanceOfCall { who }.abi_encode();
     let out = p
         .call(TransactionRequest::default().to(token).input(data.into()))
@@ -331,7 +331,7 @@ fn native_pay(
 
 /// R18 on the chain: a merged entry's receipt carries the UA events and neither address event.
 async fn merged_events_only(rpc: &str, tx: &str) {
-    let p = ProviderBuilder::new().connect_http(rpc.parse().unwrap());
+    let p = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let rc = p
         .get_transaction_receipt(tx.parse().unwrap())
         .await
@@ -398,7 +398,7 @@ async fn hedera_ed25519_eoa_relayed() {
     let deployer: PrivateKeySigner = DEPLOYER.parse().unwrap();
     let p = ProviderBuilder::new()
         .wallet(EthereumWallet::from(deployer))
-        .connect_http(rpc.parse().unwrap());
+        .connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let _: Value = p
         .raw_request(
             "anvil_setCode".into(),
