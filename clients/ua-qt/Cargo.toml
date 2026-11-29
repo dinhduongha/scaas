@@ -14,11 +14,12 @@ crate-type = ["staticlib"]
 [dependencies]
 scaas-ua = { path = "../ua-rs", default-features = false, features = ["json"] }
 scaas-ua-cxx = { path = "../ua-cxx" }
+# exact (owner 2026-11-29 keeps `=` for a generator / runtime pair): cxx = cxx-gen's 1.0 line, cxx-qt = cxx-qt-lib = cxx-qt-build
 cxx = "=1.0.202"
 cxx-qt = "=0.10.0"
 cxx-qt-lib = "=0.10.0"
-serde_json = "=1.0.154"
-zeroize = "=1.9.1"
+serde_json = "1.0.154"
+zeroize = "1.9.1"
 
 [build-dependencies]
 cxx-qt-build = "=0.10.0"

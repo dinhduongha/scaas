@@ -114,13 +114,13 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 async-trait = "0.1"
 # the keystore label's NFC check (spec §6.1), the pin of scaas-ua
-unicode-normalization = "=0.1.26"
-zeroize = "=1.9.1"
+unicode-normalization = "0.1.26"
+zeroize = "1.9.1"
 # ids (seed, account, operation): a UUID v4 from 16 bytes of the OS generator (not a key)
 uuid = { version = "1", default-features = false }
 getrandom = "0.2"
 # T24: the non-EVM families' encodings (the versions in the graph already: bs58 by scaas-ua, base64 by scaas-rpc)
-bs58 = { version = "=0.5.1", default-features = false, features = ["alloc"], optional = true }
+bs58 = { version = "0.5.1", default-features = false, features = ["alloc"], optional = true }
 base64 = { version = "0.22", optional = true }
 # feature `uniffi` (T20b): the one UniFFI version of every generator (uniffi-bindgen-cpp v0.10.0+v0.31.0, -cs v0.11.1+v0.31.0,
 # -go v0.7.1+v0.31.0, -java 0.4.2, the official Python / Kotlin / Swift of 0.31.0)
@@ -156,9 +156,9 @@ serde-wasm-bindgen = { version = "0.6", optional = true }
 # "net", "io-util": tests/account.rs's fake JSON-RPC endpoints on 127.0.0.1:0
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "sync", "time", "macros", "net", "io-util"] }
 # the tests' mnemonics of every length (the reference outside the SDK; the pin of scaas-ua)
-bip39 = { version = "=2.2.2", default-features = false, features = ["alloc"] }
+bip39 = { version = "2.2.2", default-features = false, features = ["alloc"] }
 # the test device's passkey and secure-element keys (plan T13, S1); scaas-ua's pin
-p256 = { version = "=0.14.0", default-features = false, features = ["arithmetic", "ecdsa"] }
+p256 = { version = "0.14.0", default-features = false, features = ["arithmetic", "ecdsa"] }
 # the NEAR fake's view arguments, the Algorand fake's boxes (plan T24)
 base64 = "0.22"
 

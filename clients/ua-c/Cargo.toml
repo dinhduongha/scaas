@@ -45,6 +45,7 @@ scaas-ua = { path = "../ua-rs", default-features = false, features = [
 ] }
 
 [dev-dependencies]
+# exact: the generator of the committed include/scaas_ua.h, which the header check compares byte for byte (dev-dependency only)
 cbindgen = { version = "=0.28.0", default-features = false }
 
 # Every export runs in catch_unwind, which does nothing under panic = "abort" (spec §9.2): keep unwinding in every profile.

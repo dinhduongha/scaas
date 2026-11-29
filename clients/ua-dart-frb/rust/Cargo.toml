@@ -12,6 +12,7 @@ crate-type = ["cdylib", "staticlib"]
 # ua-rs-sign T13c: the wallet (spec §9.1) and both facades at the default PQZ set (MD-5, as ua-c), `mlock` on native builds;
 # never `vectors` (src/api/wallet.rs refuses it at compile time)
 [dependencies]
+# exact: the runtime equals flutter_rust_bridge_codegen's version (a generator / runtime pair, owner 2026-11-29)
 flutter_rust_bridge = "=2.13.0"
 scaas-ua = { path = "../../ua-rs", default-features = false, features = [
   "json",
@@ -34,7 +35,7 @@ scaas-ua = { path = "../../ua-rs", default-features = false, features = [
   "fam-btc",
   "fam-arweave",
 ] }
-zeroize = "=1.9.1"
+zeroize = "1.9.1"
 
 # arkworks subgroup checks crawl unoptimised
 [profile.dev.package."*"]
