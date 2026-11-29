@@ -272,6 +272,8 @@ struct T {
     gw_uid: Arc<Mutex<String>>,
     clock: Arc<AtomicU64>,
     /// the SDK's store (user-profiles plan W4: a row marked as a profile import marks it)
+    // read only by the evm-gated `mark_imported`
+    #[cfg_attr(not(feature = "evm"), allow(dead_code))]
     store: Arc<MemoryStore>,
 }
 
@@ -1169,6 +1171,7 @@ async fn a_gateway_of_another_chain_takes_no_op() {
     assert!(t.gateway.lock().unwrap().is_empty(), "nothing posted");
 }
 
+#[cfg(feature = "evm")]
 /// Row `op` of `sdk.state` marked `imported`, as a profile import marks it (user-profiles spec §10.1; `scaas-profile`
 /// `export.rs` `mark_imported`).
 async fn mark_imported(t: &T, op: &str) {

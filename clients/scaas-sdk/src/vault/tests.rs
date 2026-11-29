@@ -807,6 +807,7 @@ fn imported(index: u32) -> ImportedKey {
     }
 }
 
+#[cfg(feature = "evm")]
 /// A seed on `store` (a passkey, platform or passphrase-only unlock as `how` says) with import 0 key-locked under
 /// `KEY_PASS` and import 1 plain; the seed open as made.
 async fn key_lock_session(
@@ -863,6 +864,7 @@ async fn key_lock_session(
     (s, id)
 }
 
+#[cfg(feature = "evm")]
 fn signer(seed: &str, index: u32) -> crate::op::KeyRef {
     crate::op::KeyRef::Imported {
         seed: seed.into(),
@@ -871,6 +873,7 @@ fn signer(seed: &str, index: u32) -> crate::op::KeyRef {
     }
 }
 
+#[cfg(feature = "evm")]
 /// The code of `key_opened` for import `index` (a signature's key lookup): `Ok` or the refusal.
 async fn sign_code(s: &crate::Sdk, seed: &str, index: u32) -> &'static str {
     match crate::op::key_opened(s, &signer(seed, index)).await {
@@ -879,6 +882,7 @@ async fn sign_code(s: &crate::Sdk, seed: &str, index: u32) -> &'static str {
     }
 }
 
+#[cfg(feature = "evm")]
 /// `ImportKey` with a key passphrase (`import_key_locked` until W7): the vault `native-import-locked:evm:0` with a pin
 /// envelope only though the seed has platform unlock (the plain import beside it carries the seed's PRF envelope, the
 /// positive twin), no plain vault of it, the manifest marking it; held after the import; a weak key passphrase refused.
@@ -918,6 +922,7 @@ async fn kl_import_with_key_passphrase_is_pin_only() {
     assert_eq!(weak.unwrap_err().code(), "VaultPassphraseWeak");
 }
 
+#[cfg(feature = "evm")]
 /// §17 "key lock": no unlock of the seed opens a key-locked import, by its passphrase, its passkey or its platform secret
 /// (eager or on first use); a signature by it is `KeyLocked`. The positive twin: the plain import signs after each.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -942,6 +947,7 @@ async fn kl_not_opened_by_seed_unlock() {
     }
 }
 
+#[cfg(feature = "evm")]
 /// §17 "key lock": `unlock_key` with its passphrase opens it (a wrong one `VaultOpen`; a plain import `Argument`), the
 /// key signs; `lock_key` drops it (`KeyLocked` again; a plain import `Argument`); a locked seed `WalletLocked`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -990,6 +996,7 @@ async fn kl_unlock_key_opens_and_lock_key_drops() {
     assert_eq!(sign_code(&s, &id, 1).await, "Ok", "the positive twin");
 }
 
+#[cfg(feature = "evm")]
 /// §17 "key lock": `unlock_key` refuses `Unlock::Passkey` and `Unlock::Platform` (`Argument`, nothing asked), on a seed
 /// with either unlock; the key stays locked. The positive twin: its passphrase opens it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1017,6 +1024,7 @@ async fn kl_unlock_key_refuses_passkey_and_platform() {
     assert_eq!(sign_code(&s, &id, 0).await, "Ok");
 }
 
+#[cfg(feature = "evm")]
 /// §17 "key lock" (`keystore.prev`): `lock_key_separately` moves the plain import 1 under its own passphrase: the container
 /// and `keystore.prev` hold no `native-import:evm:1` vault, the new vault is pin-only; a plain import's seed still opens.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1075,6 +1083,7 @@ async fn kl_lock_key_separately_no_plain_vault_in_keystore_or_prev() {
     );
 }
 
+#[cfg(feature = "evm")]
 /// A [`MemoryStore`] whose `keystore.prev` write fails once, after `allow` more pass, while armed.
 struct PrevFails {
     inner: Arc<MemoryStore>,
@@ -1082,6 +1091,7 @@ struct PrevFails {
     allow: AtomicUsize,
 }
 
+#[cfg(feature = "evm")]
 #[async_trait]
 impl SecureStore for PrevFails {
     async fn get(&self, name: String, reason: String) -> Result<Option<StoredItem>, StoreError> {
@@ -1111,6 +1121,7 @@ impl SecureStore for PrevFails {
     }
 }
 
+#[cfg(feature = "evm")]
 /// Review B-7: the second write of `lock_key_separately` failing (its `keystore.prev` write refused) returns the error with
 /// the key already key-locked and the plain vault still in `keystore.prev`; the same call again (the seed unlocked) runs the
 /// scrub write alone and returns `Ok`: neither the container nor `keystore.prev` holds the plain vault.
@@ -1152,6 +1163,7 @@ async fn b7_lock_key_separately_retry_finishes_the_scrub() {
     assert_eq!(sign_code(&s, &id, 1).await, "KeyLocked");
 }
 
+#[cfg(feature = "evm")]
 /// Review B-1 (plan W3): `lock_key_separately` marks a held import and drops the held key at the mark, in the session that
 /// opened its plain vault (here on first use, the seed opened by its platform secret): `KeyLocked` until `unlock_key`, which
 /// opens it with the new passphrase. The control: the key signed before the call.
