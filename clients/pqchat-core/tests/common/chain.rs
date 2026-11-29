@@ -290,7 +290,7 @@ pub fn profile_of(
 
 /// More chain profiles of the same chain beside [`CHAIN`]'s, from `(rpc, uid, registry, factory)` (the e2e's: another finality,
 /// another endpoint list).
-pub type Extra<'a> = &'a dyn Fn(&str, &str, &str, &str) -> Vec<ChainProfile>;
+pub type Extra<'a> = &'a (dyn Fn(&str, &str, &str, &str) -> Vec<ChainProfile> + Sync);
 
 /// The SDK over the anvil at `rpc` (chain profile [`CHAIN`], its final block the latest) and `extra`, with the repository seed
 /// imported; its seed id.

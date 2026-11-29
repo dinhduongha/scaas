@@ -1330,9 +1330,10 @@ fn heard(want: &str) -> Value {
 /// user profile: this test is instance A (profile "A"), its child process instance B (profile "B": this test binary's
 /// `e2e_two_instances_child`). Each opens its profile through `UserProfiles`, its `Sdk` through `UserProfile::sdk` and the
 /// crate over `ProfileStore`, on one anvil and one Synapse (A's room). B's open of A's user profile is `ProfileInUse` (A holds it).
-/// A 1:1 session S, a message each way over H's chain store (B's Matrix detached, as `e2e_run`'s S1). A locks and reopens its
-/// user profile (a new `Sdk`, the store reopened) and sends again: B reads it with nothing dropped, so A's counter, kept in the
-/// sealed part, was never reused after the lock. Positive control: the first message read the same way.
+/// A 1:1 session S, a message each way over H's chain store (B's Matrix client not in A's room, as `e2e_run`'s S1: the room
+/// refused, H delivers). A locks and reopens its user profile (a new `Sdk`, the store reopened) and sends again: B reads it,
+/// no record dropped for its counter, so A's counter, kept in the sealed part, was never reused after the lock. Positive
+/// control: the first message read the same way.
 #[cfg(feature = "user-profile")]
 #[test]
 #[ignore = "needs anvil, forge, cast, smartcontracts/evm/lib, Docker and the Synapse image (gate pqc-e2e-p)"]
@@ -1406,8 +1407,13 @@ async fn instance_b(cfg: Value) {
     let found = ib.pq.sessions(&b).await.unwrap();
     assert_eq!(found.len(), 1);
     ib.pq.accept(&s, true).await.unwrap();
+    // as `e2e_run`'s S1: the room cannot be joined without an invite, so B opens with Matrix detached, then attaches its own
+    // login (the parent owns the container) to reply: the room refused, H's chain store delivers
     let ob = ib.pq.open_session(&s, &b).await.unwrap();
     let first = texts(&ib.pq, &sid);
+    ib.pq.attach_matrix(Arc::new(
+        matrix::login_at(cfg["hs"].as_str().unwrap(), "bob").await,
+    ));
     let opts = SendOpts {
         payer: payer_on(&ib.seed),
         post: false,
@@ -1437,10 +1443,12 @@ async fn instance_b(cfg: Value) {
             _ => String::new(),
         })
         .collect();
-    let dropped = ib.pq.dropped(&sid).len();
+    // a re-read of a message already shown is a `Duplicate`; a counter used twice would be a `Counter` drop
+    let drops = ib.pq.dropped(&sid);
+    let counter = drops.get(&DropReason::Counter).copied().unwrap_or(0);
     say(
         "read",
-        serde_json::json!({ "read": read, "texts": all, "dropped": dropped }),
+        serde_json::json!({ "read": read, "texts": all, "counter_drops": counter, "drops": format!("{drops:?}") }),
     );
     ib.up.clone().lock().await;
 }
@@ -1452,6 +1460,7 @@ async fn two_instances() {
     let (l, m) = common::chain::local(&[(0, true), (1, true)]).await;
     let hs = Synapse::start().await;
     hs.register("alice", false);
+    hs.register("bob", false);
     let ta = Arc::new(hs.login("alice").await);
     let root =
         std::env::temp_dir().join(format!("pqchat-e2e-user-profiles-{}", std::process::id()));
@@ -1478,7 +1487,7 @@ async fn two_instances() {
     }
     let cfg = serde_json::json!({
         "root": root.to_string_lossy(), "a_id": ids[0], "b_id": ids[1], "rpc": l.rpc, "uid": l.uid,
-        "registry": l.registry, "factory": l.factory, "home": l.home, "b_ua": m[1].ua,
+        "registry": l.registry, "factory": l.factory, "home": l.home, "b_ua": m[1].ua, "hs": hs.base,
     });
     let ia = instance(&ups, &ids[0], &cfg).await.unwrap();
     let a = me_on(&m[0], &ia.seed);
@@ -1509,7 +1518,8 @@ async fn two_instances() {
                 from_b.read_line(&mut l).unwrap() > 0,
                 "instance B ended before `{want}`"
             );
-            if let Some(rest) = l.trim_end().strip_prefix("@b ") {
+            // libtest prints `test e2e_two_instances_child ... ` with no line end before the test's own output
+            if let Some((_, rest)) = l.trim_end().split_once("@b ") {
                 let (w, v) = rest.split_once(' ').unwrap();
                 assert_eq!(w, want, "instance B's answer");
                 return serde_json::from_str(v).unwrap();
@@ -1614,6 +1624,7 @@ async fn two_instances() {
     let ia = instance(&ups, &ids[0], &cfg).await.unwrap();
     let a = me_on(&m[0], &ia.seed);
     ia.pq.start_device(Some("a-1".into())).await.unwrap();
+    ia.pq.attach_matrix(ta.clone());
     let ea = ia.pq.open_session(&s, &a).await.unwrap().epoch;
     let r = ia
         .pq
@@ -1633,8 +1644,8 @@ async fn two_instances() {
     writeln!(to_b, "again {{}}").unwrap();
     let read = hear("read");
     assert_eq!(
-        read["dropped"], 0,
-        "nothing B read was dropped (no counter used twice): {read}"
+        read["counter_drops"], 0,
+        "no message B read was dropped for its counter (none used twice): {read}"
     );
     assert_eq!(
         read["texts"].as_array().unwrap().last().unwrap(),
@@ -1646,6 +1657,6 @@ async fn two_instances() {
     ia.up.clone().lock().await;
     let _ = std::fs::remove_dir_all(&root);
     println!(
-        "[e2e] two instances: A's message after its lock and reopen read by B, nothing dropped"
+        "[e2e] two instances: A's message after its lock and reopen read by B, no counter drop"
     );
 }

@@ -69,6 +69,33 @@ fn http() -> reqwest::Client {
     reqwest::Client::new()
 }
 
+/// `user` logged in once on the homeserver at `base`: its client (for a process that does not own the container: the
+/// user-profiles plan W8's instance B).
+pub async fn login_at(base: &str, user: &str) -> Http {
+    let c = http();
+    let v: Value = c
+        .post(format!("{base}/_matrix/client/v3/login"))
+        .json(
+            &json!({"type": "m.login.password", "identifier": {"type": "m.id.user", "user": user},
+            "password": PASSWORD}),
+        )
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    Http {
+        base: reqwest::Url::parse(base).unwrap(),
+        token: v["access_token"].as_str().expect("a token").into(),
+        user: v["user_id"].as_str().unwrap().into(),
+        c,
+        txn: AtomicU64::new(0),
+        calls: Mutex::new(vec![]),
+        last: Mutex::new(None),
+    }
+}
+
 impl Synapse {
     /// The container started (no rate limits, so a test's sends are not throttled) and answering.
     pub async fn start() -> Synapse {
@@ -164,26 +191,7 @@ impl Synapse {
 
     /// `user` logged in once: its client.
     pub async fn login(&self, user: &str) -> Http {
-        let c = http();
-        let v: Value = c
-            .post(format!("{}/_matrix/client/v3/login", self.base))
-            .json(&json!({"type": "m.login.password", "identifier": {"type": "m.id.user", "user": user},
-                "password": PASSWORD}))
-            .send()
-            .await
-            .unwrap()
-            .json()
-            .await
-            .unwrap();
-        Http {
-            base: reqwest::Url::parse(&self.base).unwrap(),
-            token: v["access_token"].as_str().expect("a token").into(),
-            user: v["user_id"].as_str().unwrap().into(),
-            c,
-            txn: AtomicU64::new(0),
-            calls: Mutex::new(vec![]),
-            last: Mutex::new(None),
-        }
+        login_at(&self.base, user).await
     }
 
     /// One count from the server's database (`q` a `select count(*)` with `?` parameters).
