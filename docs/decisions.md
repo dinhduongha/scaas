@@ -1014,6 +1014,22 @@ W-G step of the 2026-10-19 plugin review fixes: the library built from the revie
 build cache) in the joint Fable review of user-profiles W7–W8 and round `ton-tolk`, on dev; no PQZ image built from these pins
 rolls out (reset 8b-6 included) before that review passes.
 
+Change (owner: yes, 2026-11-29, on the 2026-11-28 Changes above, item (2) and the native replacement): **no audit round for
+`falcon-rs` 0.4.0.** Its `round3` is a re-export of the published 0.3.1 crate, unchanged, the tree unit 32 `vendor-falcon-rs`
+read (2026-11-26); the 0.4.0 wrapper, the `vendor.sh` `round3_path` step and the `ua-rs` glue of `141a2beec` (native now on
+falcon-rs, the PQClean glue in `clients/ua-rs/legacy/`) are accepted without a separate read. The 0.3.1 tree keeps its unit-32
+record; the wrapper and the glue stay UNAUDITED until a later round covers them.
+
+Change (controller, owner: no, owner may override, 2026-11-30): **RUSTSEC-2026-0620 is accepted with a review date.** The
+advisory (published 2026-11-29: wrong scalar multiplication on the AVX-512 backend of `curve25519-dalek`; patched only in 5.1.0
+of the same day) reached every Rust graph: 4.1.3 through `ed25519-dalek` 2 / `x25519-dalek` 2, which require `^4`, and 5.0.0
+in `scaas-matrix`. Neither selects the backend here: 4.1.3 picks AVX-512 at run time only when built with a nightly
+compiler, and every build is on the stable toolchain of `rust-toolchain.toml`; 5.0.0 needs `--cfg curve25519_dalek_backend` or
+the `avx512ifma` / `avx512vl` target features, which nothing in the repository sets. The id is ignored, with that reason, in
+every `deny.toml` and `.cargo/audit.toml` that runs in CI (scaas-profile gets its first `.cargo/audit.toml`). Review
+2026-12-13: `scaas-matrix` moves to 5.1.0 once 14 days old; the 4.x graphs leave the ignore when the dalek 2 crates
+move to 5.x.
+
 <a id="ARCH-POS-31"></a>
 ### ARCH-POS-31 — Anonymity pools for PQZ and Zether: the owner's direction for the research spikes
 - old: — · status: current · owner: yes · date: 2026-11-29 · normative: decisions.md#ARCH-POS-31 · superseded-by: —
