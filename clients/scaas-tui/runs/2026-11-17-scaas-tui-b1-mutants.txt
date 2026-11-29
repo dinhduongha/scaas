@@ -1,4 +1,9 @@
 # b1 mutants (name | outcome | commit | test | first failure line)
-a paid topic write sent although within_review() is false | killed | 32430c1be | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat --test topics topic_writes_confirmed | panicked at tests/topics.rs:1810:5:
-the payer's path used without the user choosing it | killed | 32430c1be | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat --test topics writes_reviewed | panicked at tests/topics.rs:1655:9:
-2 mutants, 2 killed, 0 survived, 0 not loaded, 0 other failure
+a paid topic write sent although within_review() is false | killed | d86d4edb0 | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat --test topics topic_writes_confirmed | panicked at tests/topics.rs:1812:5:
+the payer's path used without the user choosing it | killed | d86d4edb0 | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat --test topics writes_reviewed | panicked at tests/topics.rs:1657:9:
+a recovery key drawn | killed | d86d4edb0 | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,test-hooks --test chat recovery_key_never_drawn | panicked at tests/chat.rs:390:5:
+a room body drawn raw | killed | d86d4edb0 | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,test-hooks --test chat room_body_inert | panicked at tests/chat.rs:498:5:
+a Matrix room offered a PqChat action | killed | d86d4edb0 | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,test-hooks --test chat row_kinds_never_mixed | panicked at tests/chat.rs:416:9:
+typing turned on | killed | d86d4edb0 | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,test-hooks --test chat runner_opens_and_closes_the_client | panicked at tests/chat.rs:832:9:
+the client not closed at the Runner's lock | killed | d86d4edb0 | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,test-hooks --test chat runner_opens_and_closes_the_client | panicked at tests/chat.rs:841:9:
+7 mutants, 7 killed, 0 survived, 0 not loaded, 0 other failure
