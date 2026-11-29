@@ -140,7 +140,8 @@ abstract class Wallet implements RustOpaqueInterface {
   /// check); the payer's signature and the `PayMeta` ride unsigned.
   Future<ArcPrepared> preparePayeeFee({required PayeeFee req});
 
-  /// `UARelayFee`: a fee bound to the relayed call by its hash; the review lists the call's target and length.
+  /// `UARelayFee`: a fee bound to the relayed call by its hash; the review lists the call's target and length. A call that
+  /// is an `imported` operation not yet followed ([`crate::op::Op::follow_imported`]) is `Argument` (review B-1).
   Future<ArcPrepared> prepareRelayFee({required RelayFee req});
 
   ///Prepares `UARevokeMandate` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.

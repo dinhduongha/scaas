@@ -45,7 +45,8 @@ abstract class Op implements RustOpaqueInterface {
 
   /// The user's word to follow an operation imported with a profile (user-profiles spec §10.1, §14; CLI-UPR-18; owner
   /// 2026-11-28): its row, marked `imported` at the import, becomes `sent`, so [`Op::state`] reads its chain facts and
-  /// [`Op::resend`] may send it again at the user's request; this call reads and sends nothing. `Argument`: no such
+  /// [`Op::resend`] may send it again at the user's request (a self-relay of it only by [`Op::resend_imported`]: the row
+  /// keeps `imported`, review B-2); this call reads and sends nothing. `Argument`: no such
   /// operation, or one not `imported`.
   Future<void> followImported({required String op});
 
@@ -131,7 +132,18 @@ abstract class Op implements RustOpaqueInterface {
   /// per-transaction cap `GasAboveTxCap`, a cost above the caps `FeeAboveCap`, nothing written or sent; a row without the
   /// signer's kind and unsigned length (written before Q5), or neither `signed` nor `sent` (an `imported` one before
   /// [`Op::follow_imported`]): `Argument`.
+  /// A followed imported gateway operation self-relayed is `ConfirmationMissing` (review B-2: the payer would sign the
+  /// export author's `contract` and `calldata`): [`Op::resend_imported`].
   Future<void> resend({required String op, required SubmitQuote quote});
+
+  /// [`Op::resend`] of a followed imported gateway operation self-relayed by a payer (review B-2): `confirm` names the
+  /// `contract` the payer's transaction calls with the import's calldata, as the client showed it (`ConfirmationMissing`
+  /// for another). Rust-only until plan W7's bindings.
+  Future<void> resendImported({
+    required String op,
+    required SubmitQuote quote,
+    required ConfirmImportedResign confirm,
+  });
 
   /// Sends every row still `signed` (a send cut by a restart), its first send, the same bytes; a row `sent` is not sent
   /// again (spec §13.4). Returns how many were sent.
@@ -147,7 +159,9 @@ abstract class Op implements RustOpaqueInterface {
   /// means nothing was written or sent (a signature made before a failed write never leaves the SDK): `PreparedUnknown`,
   /// `PreparedStale`, `PolicyRefused`, `FeeAboveCap`, `SubmitPathNone`, `ChainProfileMismatch`, a store failure; a self-relay's
   /// gas recomputed from the signed calldata (owner 2026-11-19, G3: never below the quote's, its transaction sent with it)
-  /// above `Limits::max_gas` `SignedGasAboveCap`, above the chain's per-transaction cap `GasAboveTxCap`.
+  /// above `Limits::max_gas` `SignedGasAboveCap`, above the chain's per-transaction cap `GasAboveTxCap`. An earlier operation
+  /// of the same message on the lane answers with its id and nothing is signed or sent, an `imported` one too (review B-10:
+  /// its state stays `InFlight { Imported }` until [`Op::follow_imported`]).
   Future<String> submit({
     required ArcPrepared prepared,
     required SubmitQuote quote,
@@ -185,6 +199,24 @@ class BlsMultiPart {
           runtimeType == other.runtimeType &&
           index == other.index &&
           signature == other.signature;
+}
+
+/// [`Op::resend_imported`]'s confirm (review B-2): the contract a followed imported operation's self-relay calls, with the
+/// calldata of the import (its origin "imported"), shown to the user.
+class ConfirmImportedResign {
+  final String contract;
+
+  const ConfirmImportedResign({required this.contract});
+
+  @override
+  int get hashCode => contract.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ConfirmImportedResign &&
+          runtimeType == other.runtimeType &&
+          contract == other.contract;
 }
 
 @freezed

@@ -700,6 +700,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   CancelWrapOrder dco_decode_box_autoadd_cancel_wrap_order(dynamic raw);
 
   @protected
+  ConfirmImportedResign dco_decode_box_autoadd_confirm_imported_resign(
+    dynamic raw,
+  );
+
+  @protected
   ConfirmRemoveUnbacked dco_decode_box_autoadd_confirm_remove_unbacked(
     dynamic raw,
   );
@@ -1202,6 +1207,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   Class dco_decode_class(dynamic raw);
+
+  @protected
+  ConfirmImportedResign dco_decode_confirm_imported_resign(dynamic raw);
 
   @protected
   ConfirmRemove dco_decode_confirm_remove(dynamic raw);
@@ -2618,6 +2626,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  ConfirmImportedResign sse_decode_box_autoadd_confirm_imported_resign(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ConfirmRemoveUnbacked sse_decode_box_autoadd_confirm_remove_unbacked(
     SseDeserializer deserializer,
   );
@@ -3276,6 +3289,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   Class sse_decode_class(SseDeserializer deserializer);
+
+  @protected
+  ConfirmImportedResign sse_decode_confirm_imported_resign(
+    SseDeserializer deserializer,
+  );
 
   @protected
   ConfirmRemove sse_decode_confirm_remove(SseDeserializer deserializer);
@@ -4963,6 +4981,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_confirm_imported_resign(
+    ConfirmImportedResign self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_confirm_remove_unbacked(
     ConfirmRemoveUnbacked self,
     SseSerializer serializer,
@@ -5828,6 +5852,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   void sse_encode_class(Class self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_confirm_imported_resign(
+    ConfirmImportedResign self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_confirm_remove(ConfirmRemove self, SseSerializer serializer);
