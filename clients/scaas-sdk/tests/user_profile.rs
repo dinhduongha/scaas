@@ -503,6 +503,7 @@ async fn passphrase_required_before_any_work() {
                     SecretBytes::from_zeroizing(Zeroizing::new(key.to_vec())).unwrap(),
                 ),
                 vault_passphrase: sec(VAULT_PASS),
+                key_passphrase: None,
             })
             .await
             .map(drop),
@@ -2505,6 +2506,7 @@ async fn kl_not_opened_by_profile_platform_unlock() {
         network: "evm".into(),
         secret: Arc::new(SecretBytes::from_zeroizing(Zeroizing::new(vec![0x11; 32])).unwrap()),
         vault_passphrase: sec(VAULT_PASS),
+        key_passphrase: None,
     };
     let key = v
         .import_key_locked(req, sec("own key-lock 9 \u{fc}n\u{ef}"))

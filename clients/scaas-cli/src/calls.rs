@@ -518,7 +518,7 @@ calls! { cx;
     "vault import-key" "Vault::import_key" {seed: String, network: String} ["secret", "vault-passphrase"] => {
         let secret = cx.secret("secret")?;
         let vault_passphrase = cx.secret("vault-passphrase")?;
-        js(sdk(cx)?.vault().import_key(ImportKey { seed, network, secret, vault_passphrase }).await?)
+        js(sdk(cx)?.vault().import_key(ImportKey { seed, network, secret, vault_passphrase, key_passphrase: None }).await?)
     };
     "vault word-in-list" "Vault::word_in_list" {} ["word"] => { let w = cx.secret("word")?; named("in_list", sdk(cx)?.vault().word_in_list(w)) };
     "vault confirm-backup" "Vault::confirm_backup" {seed: String} => { sdk(cx)?.vault().confirm_backup(seed).await?; ok() };
@@ -568,7 +568,7 @@ calls! { cx;
         let secret = cx.secret("secret")?;
         let vault_passphrase = cx.secret("vault-passphrase")?;
         let key_passphrase = cx.secret("key-passphrase")?;
-        js(sdk(cx)?.vault().import_key_locked(ImportKey { seed, network, secret, vault_passphrase }, key_passphrase).await?)
+        js(sdk(cx)?.vault().import_key_locked(ImportKey { seed, network, secret, vault_passphrase, key_passphrase: None }, key_passphrase).await?)
     };
     "vault unlock-key" "Vault::unlock_key" {seed: String, key: ImportedKey} ["key-passphrase"] => {
         let p = cx.secret("key-passphrase")?; sdk(cx)?.vault().unlock_key(seed, key, Unlock::Passphrase(p)).await?; ok()

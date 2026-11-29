@@ -495,3 +495,12 @@ RVG | cli (scaas-cli test default; dev-chain-profiles; clippy dev-chain-profiles
 RVG | docs (check; test_docs_check; paths), rename gate + self-test, format.sh --check (every part) | 8358b1ca8 | 0 | 0 errors (8 old budgets); ok; 0; 0 hits; ok; ok
 RVG | mutants | 8358b1ca8 | - | rv 132/132, w1-w6 all killed (anchors moved re-run by each group); 85 rows stale by file, anchor intact: re-run at round close (controller 2026-11-29)
 RVG | open, after deps bump (owner 2026-11-29) | - | - | pqc-e2e and its mutant rows 6/7 (Docker + Synapse), family localnet e2e, the opt-in anvil tests of this round; W7: SdkError::{CredentialMissing, CredentialFileReadable} and A-7's event
+W7 | prof (scaas-profile test default; test-hooks; clippy both) | ca79b533a | 0 | 186 passed (A-7 red first: the event iff the delete failed); clean
+W7 | sdk: --lib user_profile (UPF); --test user_profile (UPF); --test config; sdk-reg (vault, keystore_vectors; --lib vault) | ca79b533a + W7 SDK files | 0 | 7; 47; 15; 2 + 28 + 28 (reds first: e7/b8 Argument for the named codes; w7_import_key_with_key_passphrase_is_locked unwrap_err on Ok)
+W7 | sdk-clippy (UPF; default) | ca79b533a + W7 SDK files | 0 | clean
+W7 | binding (the SDK gate's set + uniffi,user-profile: --test binding, --lib binding::tests; + sync-api,user-profile: --test binding, --lib sync_cpp::tests; clippy both) | ca79b533a + W7 SDK files | 0 | 4 (red first: free test hooks read as UserProfile's), 2; 14, 1; clean
+W7 | cli (default; dev-chain-profiles; clippy dev-chain-profiles) | ca79b533a + W7 SDK files | 0 | 95 passed, 1 ignored; clean
+W7 | features (check_test_features; feature_tree) | ca79b533a + W7 SDK files | 0 | 74 manifests, 0 findings; 5 passed
+W7 | sdk-wasm (check wasm32 vault,account,wallet,evm; clippy wasm32 + all-targets with wasm) | ca79b533a + W7 SDK files | 0 | clean
+W7 | docs (check; test_docs_check; paths), rename gate, rustfmt of the touched files | ca79b533a + W7 SDK files | 0 | 0 errors (8 old budgets); ok; 0; 0 hits; clean
+W7 | open: the one regeneration (controller: after the binding-tools lane), then ffi + FRB + every bind-<lang> smoke, bind-gen --check, the w7 mutants (Python smoke) | - | - | ffi/, bindings/ written, not committed; fmt py / c / dart parts need the bumped tool pins (ruff 0.17.6, clang-format 23) locally

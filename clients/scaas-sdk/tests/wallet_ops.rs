@@ -157,6 +157,7 @@ async fn setup(gateways: usize) -> T {
             network: "evm".into(),
             secret: sec(&private),
             vault_passphrase: sec(PASS.as_bytes()),
+            key_passphrase: None,
         })
         .await
         .unwrap();

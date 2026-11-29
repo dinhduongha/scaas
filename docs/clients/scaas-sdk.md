@@ -936,7 +936,19 @@ synchronous face never waits on a future; the one helper is pqchat-core's `Items
 carrying the code; the browser needs an async core of its own (PLANNED); no new crate. **Change (owner 2026-11-28; BUILT, the SDK's
 `store_codes_map_by_name`, `store_codes_by_name`, `secure_store_face`):** `ProfileBusy` and `ProfilePartFull` are `StoreError`
 codes: the store face passes them through by name (they were `Unavailable`), `vault::io` maps each to the `SdkError` of the same
-name, and the wasm store's JS names and the bindings carry them.
+name, and the wasm store's JS names and the bindings carry them. **Change (plan W7, review E-8; SPECIFIED: built and tested on
+branch `user-profiles-w7`, the bindings regenerated once on the bumped binding tools; UNAUDITED):** the profile API in every
+binding. UniFFI (`src/profile_binding.rs`): the objects `UserProfiles` and `UserProfile`, every call with its `*_blocking` twin
+(`tests/binding.rs` holds both lists equal), opened by `user_profiles_new` (`_blocking` under `sync-api`) over a binding
+`ProfilesConfig` (the load check, the root, the limits, the device's KDF maximum), the app's `ProfileKeychain` (a synchronous
+foreign interface in both surfaces; `remove` is its delete) and the authenticator; the calls run on the profiles' own runtime;
+`UserProfile::sdk` takes a binding `ProfileSdkConfig` and gives `binding::Sdk`, every call of which is `ProfileLocked` after
+`lock`; `UserProfiles::events()` is a list call (E-8); the store crate's records as remote records, its confirm markers as a `bool`
+that lifts only as `true`, the settings' chain map as a map. FRB (`ffi/src/api/user_profile.rs`): the same calls on handles,
+`profiles_new` over closures, the settings as their JSON text. Rust-only: `part_store`, `pqchat_part` (the app cores are Rust),
+`matrix_store` (the store key never crosses a language boundary), `on_lock`, `Sdk::close`, the test hooks. No JS binding: the
+browser's store is PLANNED. The calls bound with it: `Vault::{unlock_key, lock_key, lock_key_separately}`,
+`Op::{follow_imported, resend_imported}`, and `ImportKey.key_passphrase` (`import_key` with it is `import_key_locked`).
 
 <a id="CLI-UPR-23"></a>**CLI-UPR-23** — **Platform unlock on a shared OS account is an accepted risk; each seed and each imported
 secret key may carry its own passphrase, never opened by platform unlock** (owner 2026-11-27; BUILT in the SDK (plan W3): platform unlock of a profile ([CLI-UPR-12](#CLI-UPR-12)) and the key-lock calls

@@ -335,6 +335,10 @@ pub struct ImportKey {
     pub secret: Arc<SecretBytes>,
     #[cfg_attr(feature = "wasm", serde(with = "crate::wasm::handle"))]
     pub vault_passphrase: Arc<SecretBytes>,
+    /// user-profiles spec §7.4, CLI-UPR-24 (plan W7): a key lock, the key sealed under this passphrase of its own
+    /// ([`Vault::import_key_locked`]); `None`: under the seed's unlock
+    #[cfg_attr(feature = "wasm", serde(default, with = "crate::wasm::handle_opt"))]
+    pub key_passphrase: Option<Arc<SecretBytes>>,
 }
 
 /// An imported key's place: its network and its number `n` (the vault `native-import:<network>:<n>`).
@@ -508,8 +512,12 @@ impl Vault {
     /// `imported_key` and the rewritten MAC go in one write, refused `StoreConflict` when the stored seed moved since it was read
     /// (its label taken, its manifest another: a second SDK on the same store). Any failure after the open wallet took the key
     /// locks the seed, so no later re-seal writes a manifest that lists an import with no vault (closing review P2-7).
+    /// With `key_passphrase` it is [`Vault::import_key_locked`] (plan W7: the key lock's binding form).
     pub async fn import_key(&self, req: ImportKey) -> Result<ImportedKey, SdkError> {
-        self.import(req, None).await
+        match req.key_passphrase.clone() {
+            Some(k) => self.import_key_locked(req, k).await,
+            None => self.import(req, None).await,
+        }
     }
 
     /// [`Vault::import_key`] under a key lock (user-profiles spec §7.4, CLI-UPR-24): the key sealed under `key_passphrase` (vault

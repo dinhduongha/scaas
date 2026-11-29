@@ -316,7 +316,7 @@ topic id and parent are `0x` and 64 hex digits and its body at most `BODY_MAX` (
 written; the draft's plaintext is copied out of the store's wiped buffer into a plain `Item.value` and `String` (recorded
 against user-profiles spec §7.2's zeroisation). The store's calls leave the async thread only inside a Tokio runtime: polled
 outside one (a binding's own executor) a call runs in place and can block the caller up to the 120 s write-lock wait
-(`PqChatStore::blocking`; taking the SDK's runtime handle is W7's). **Change (controller 2026-11-29 call 5, review C2: a
+(`PqChatStore::blocking`; plan W7 binds no `PqChatStore`: `pqchat_part` stays Rust-only, so no binding's executor polls one). **Change (controller 2026-11-29 call 5, review C2: a
 rolled-back item that is not an epoch item; BUILT on branch `user-profiles`, UNAUDITED: `unread_delete_takes_only_rebuilt_items`,
 `a_rolled_back_rebuilt_item_is_reset_and_its_old_bytes_refused`, `a_rolled_back_session_list_is_rebuilt_from_the_chain`):** an item
 the crate rebuilds from other data is deleted unread when the store reports it rolled back (`ProfileRollback`), and only such an

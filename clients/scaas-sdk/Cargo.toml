@@ -268,7 +268,7 @@ required-features = ["wallet", "soroban"]
 
 [[test]]
 name = "binding"
-required-features = ["uniffi", "account", "wallet", "zether", "pqz", "dex", "admin", "classical-roots"]
+required-features = ["uniffi", "account", "wallet", "zether", "pqz", "dex", "admin", "classical-roots", "user-profile"]
 
 [[test]]
 name = "user_profile"

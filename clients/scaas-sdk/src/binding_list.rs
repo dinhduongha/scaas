@@ -34,6 +34,10 @@ macro_rules! binding_list {
                 async unlock / unlock_blocking (seed: String, unlock: Unlock) -> ();
                 async open_hidden / open_hidden_blocking (seed: String, unlock: Unlock, bip39_passphrase: Arc<SecretBytes>) -> SessionSet;
                 async seed / seed_blocking (seed: String) -> SeedInfo;
+                // user-profiles plan W3 / W7: the key lock (`import_key` takes it by `ImportKey.key_passphrase`)
+                async unlock_key / unlock_key_blocking (seed: String, key: ImportedKey, unlock: Unlock) -> ();
+                async lock_key / lock_key_blocking (seed: String, key: ImportedKey) -> ();
+                async lock_key_separately / lock_key_separately_blocking (seed: String, key: ImportedKey, key_passphrase: Arc<SecretBytes>) -> ();
             }
             /// Accounts (spec §7).
             #[cfg(feature = "account")]
@@ -120,6 +124,9 @@ macro_rules! binding_list {
                 async resend / resend_blocking (op: String, quote: SubmitQuote) -> ();
                 async hand_off / hand_off_blocking (prepared: Arc<Prepared>) -> SignedOpBlob;
                 async import_signed / import_signed_blocking (blob: SignedOpBlob, expect: ImportExpect) -> Arc<Prepared>;
+                // user-profiles plan W4 and review B-2 (bound at W7): an operation marked `imported` by a profile import
+                async follow_imported / follow_imported_blocking (op: String) -> ();
+                async resend_imported / resend_imported_blocking (op: String, quote: SubmitQuote, confirm: ConfirmImportedResign) -> ();
             }
             /// Zether and PQZ (spec §9).
             #[cfg(any(feature = "zether", feature = "pqz"))]

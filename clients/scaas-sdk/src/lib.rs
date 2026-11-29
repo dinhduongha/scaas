@@ -94,6 +94,10 @@ pub mod pqchat_keys;
 pub mod pqchat_records;
 #[cfg(feature = "pqchat-records")]
 pub mod pqchat_tree;
+/// The UniFFI surface of the user profiles (plan W7)
+#[cfg(all(feature = "uniffi", feature = "user-profile"))]
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
+pub mod profile_binding;
 pub mod surface;
 #[cfg(feature = "sync-api")]
 #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
@@ -1000,7 +1004,7 @@ fn list(entries: &[EndpointConfig], policy: scaas_rpc::Policy) -> Result<NodeLis
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn runtime(choice: RuntimeChoice) -> Result<Option<Rt>, SdkError> {
+pub(crate) fn runtime(choice: RuntimeChoice) -> Result<Option<Rt>, SdkError> {
     Ok(Some(match choice {
         RuntimeChoice::Adopt(handle) => Rt {
             handle,
