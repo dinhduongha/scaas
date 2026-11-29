@@ -60,7 +60,7 @@ scaas-rpc = { path = "../clients/scaas-rpc", features = [
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "migrate", "macros"] }
 stellar-xdr = { version = "30", features = ["base64"] }
 tokio = { version = "1", features = ["full"] }
-toml = "0.8"
+toml = "1.2.3"
 tower = { version = "0.5", features = ["limit", "util"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
