@@ -125,7 +125,7 @@
 #                          clients/scaas-sdk/bindings/python: python3 -I test_smoke.py (the keystore and vault rows, a Python
 #                          async store and authenticator, the PRF by the copy call, a panic as Internal, Python exceptions)
 #   [kotlin]:              uniffi 0.31.0 (as [python]); SCAAS_GEN=kotlin clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh
-#                          --check; JDK 17, kotlinc 2.4.21 (the compiler zip of its GitHub release, KOTLINC); in
+#                          --check; JDK 25, kotlinc 2.4.21 (the compiler zip of its GitHub release, KOTLINC); in
 #                          clients/scaas-sdk/bindings/kotlin: bash run.sh (JNA 5.17.0 and kotlinx-coroutines-core-jvm 1.10.2 from
 #                          Maven Central by sha256; the keystore and vault rows, a Kotlin async store and authenticator, the PRF
 #                          by the copy call, a panic as Internal, Kotlin exceptions as the SDK's errors)
@@ -1892,7 +1892,7 @@ jobs:
         if: matrix.lang == 'kotlin'
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "25"
       - uses: actions/setup-java@v6.2.0 # v6.3.0 (2026-11-14) is under 14 days old: @v6 from 2026-11-29; v6.3.0 makes the problem matcher opt-in
         if: matrix.lang == 'java'
         with:
