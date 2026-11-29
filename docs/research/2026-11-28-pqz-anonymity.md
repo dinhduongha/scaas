@@ -346,8 +346,11 @@ What it would cost and buy:
   entry chosen by the SDK from the chain's measured cap (as the PQ registration split chooses by the block limit), with
   its own code and audit surface.
 - **The testnet stands for customer chains.** At 32 M the split path would get less real use there.
-- **The node changes.** EIP-7825's cap is a constant in Nethermind; a raised cap needs a chainspec parameter in the
-  `pqz-nethermind` build and a chain reset, and the txpool's transaction-size limit must admit ≈ 330–500 KB of calldata.
+- **The node change is small and ours.** The Nethermind plugin is this repository's (`pqz-core/nethermind/`): it already
+  sets the release spec from its own chainspec engine parameters (`PqzChainSpecEngineParameters.ApplyToReleaseSpec`,
+  `PqzReleaseSpec`), so a cap would be one more scheduled parameter there (where Nethermind reads EIP-7825's cap from a
+  constant rather than the spec, the plugin overrides the check), plus a chain reset and a txpool size limit that admits
+  ≈ 330–500 KB of calldata. The node is not the reason to keep 2^24; the points above are.
 
 Owner ruling 2026-11-29: the SCaaS testnet keeps 2^24. The research spike measures both merged forms (one-transaction
 deposit, one-circuit hidden withdraw); a switchable 32 M cap on the testnet is reconsidered on those measurements.
