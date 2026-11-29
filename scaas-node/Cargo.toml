@@ -57,7 +57,7 @@ scaas-rpc = { path = "../clients/scaas-rpc", features = [
   "cosmos",
 ] }
 # Node store (R88/R111): SQLite now, PostgreSQL/MySQL in P1b. No default features: no `any`, no `json`.
-sqlx = { version = "0.8.6", default-features = false, features = ["runtime-tokio", "migrate", "macros"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "migrate", "macros"] }
 stellar-xdr = { version = "28", features = ["base64"] }
 tokio = { version = "1", features = ["full"] }
 toml = "0.8"
@@ -68,7 +68,9 @@ zeroize = "1"
 
 [features]
 default = ["store-sqlite"]
-store-sqlite = ["sqlx/sqlite"]
+# sqlx 0.9 split `sqlite` into bundled + deserialize + load-extension + unlock-notify; the store needs only the bundled
+# SQLite (what 0.8's `sqlite` was), so no extension loading is compiled in
+store-sqlite = ["sqlx/sqlite-bundled"]
 
 [dev-dependencies]
 proptest = "1"
