@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+"""Zether anonymity spike (plan docs/superpowers/plans/2026-11-30-zether-anonymity-spike.md, Z2c): one mutant per
+guard of the withdraw circuit, the pool harness and the verifier, each killed by its named test, through scripts/capped,
+on scripts/mutant_guard.py via runs/mutants_lib.py (ARCH-POS-23). `forge` is the pinned Foundry 1.9.0 first in PATH.
+ZANON_PART=rs|sol python3 runs/2026-11-30-zether-anonymity-mutants.py check | run [name...]
+(one part per call keeps each run under ten minutes; each part writes its own -mutants.txt)."""
+
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from mutants_lib import main
+
+
+def rs(test):
+    return (
+        "cd clients/zether-prover/research/anonymity && CARGO_INCREMENTAL=0 ../../../../scripts/capped cargo test "
+        f"--locked --offline -j2 --test withdraw -- --exact {test}"
+    )
+
+
+def sol(test):
+    return (
+        "cd smartcontracts/evm && T=$(mktemp -d) && FOUNDRY_SRC=test/research/zether-anonymity "
+        "FOUNDRY_TEST=test/research/zether-anonymity FOUNDRY_OUT=$T/out FOUNDRY_CACHE_PATH=$T/cache "
+        f"../../scripts/capped forge test --match-test '^{test}$'; rc=$?; rm -rf $T; exit $rc"
+    )
+
+
+C = "clients/zether-prover/research/anonymity/src/circuit.rs"
+P = "smartcontracts/evm/test/research/zether-anonymity/ZetherPoolSpike.sol"
+V = "smartcontracts/evm/test/research/zether-anonymity/PlonkVerifierBls.sol"
+FX_RECIPIENT = "address(0x1111111111111111111111111111111111111111)"
+FX_RELAYER = "address(0x2222222222222222222222222222222222222222)"
+MUTANTS = [
+    (
+        "circuit: no root equality",
+        [(C, "    c.enforce_equal(cur, root)?;\n", "")],
+        rs("wrong_path_unsatisfiable"),
+        "wrong_path_unsatisfiable",
+    ),
+    (
+        "circuit: no nullifier equality",
+        [(C, "    c.enforce_equal(nf_c, nf)?;\n", "")],
+        rs("nullifier_changed_unsatisfiable"),
+        "nullifier_changed_unsatisfiable",
+    ),
+    (
+        "circuit: no change-leaf equality",
+        [(C, "    c.enforce_equal(cl, change_leaf)?;\n", "")],
+        rs("change_leaf_changed_unsatisfiable"),
+        "change_leaf_changed_unsatisfiable",
+    ),
+    (
+        "circuit: no change range check",
+        [(C, "    c.enforce_in_range(change, RANGE_BITS)?;\n", "")],
+        rs("overspend_unsatisfiable"),
+        "overspend_unsatisfiable",
+    ),
+    (
+        "pool: no root window",
+        [(P, "        if (!knownRoot(root)) revert UnknownRoot();\n", "")],
+        sol("test_rejectsUnknownRoot"),
+        "test_rejectsUnknownRoot",
+    ),
+    (
+        "pool: a window of 31 roots",
+        [(P, "ROOTS = 30;", "ROOTS = 31;")],
+        sol("test_rejectsStaleRoot"),
+        "test_rejectsStaleRoot",
+    ),
+    (
+        "pool: the nullifier not stored",
+        [(P, "        spent[nullifier] = true;\n", "")],
+        sol("test_rejectsReusedNullifier"),
+        "test_rejectsReusedNullifier",
+    ),
+    (
+        "pool: recipient not in ctx",
+        [(P, "ctxOf(recipient, w, relayer, fee)]", f"ctxOf({FX_RECIPIENT}, w, relayer, fee)]")],
+        sol("test_rejectsRecipientChanged"),
+        "test_rejectsRecipientChanged",
+    ),
+    (
+        "pool: relayer not in ctx",
+        [(P, "ctxOf(recipient, w, relayer, fee)]", f"ctxOf(recipient, w, {FX_RELAYER}, fee)]")],
+        sol("test_rejectsRelayerChanged"),
+        "test_rejectsRelayerChanged",
+    ),
+    (
+        "verifier: no pairing check",
+        [(V, "        return _pairing(a, negB);\n", "        return _pairing(a, negB) || true;\n")],
+        sol("test_rejectsSwappedOpenings"),
+        "test_rejectsSwappedOpenings",
+    ),
+    (
+        "verifier: the proof length unchecked",
+        [(V, "        if (proof.length != PROOF_BYTES) return false;\n", "")],
+        sol("test_rejectsShortProof"),
+        "test_rejectsShortProof",
+    ),
+]
+
+if __name__ == "__main__":
+    part = os.environ.get("ZANON_PART", "rs")
+    main(
+        f"z2c-{part}",
+        [m for m in MUTANTS if m[0].startswith("circuit") == (part == "rs")],
+        prefix="2026-11-30-zether-anonymity",
+    )

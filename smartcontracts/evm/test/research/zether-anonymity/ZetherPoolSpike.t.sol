@@ -1,0 +1,250 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+pragma solidity ^0.8.24;
+
+import {Test, Vm, console2} from "forge-std/Test.sol";
+import {PoseidonBls} from "./PoseidonBls.sol";
+import {PlonkVerifierBls} from "./PlonkVerifierBls.sol";
+import {ZetherPoolSpike} from "./ZetherPoolSpike.sol";
+
+/// One Poseidon compression, for its own gas figure.
+contract PoseidonHarness {
+    function hash2(uint256 tag, uint256 x, uint256 y) external pure returns (uint256) {
+        return PoseidonBls.hash2(tag, x, y);
+    }
+}
+
+/// The verifier alone, for its own gas figure.
+contract VerifierHarness {
+    function verify(uint256[6] calldata pi, bytes calldata proof) external view returns (bool) {
+        return PlonkVerifierBls.verify(pi, proof);
+    }
+}
+
+/// RESEARCH ONLY (Zether anonymity spike, plan docs/superpowers/plans/2026-11-30-zether-anonymity-spike.md, Z2c): the
+/// withdraw of grade Z-c against the proofs of `clients/zether-prover/research/anonymity` (`fixtures.json`, an INSECURE
+/// test SRS). The positive control first; each negative changes one thing. Gas is logged, not pinned (`isolate = true`:
+/// `vm.lastCallGas` is the call's own transaction, regular gas and EIP-8037 state gas apart).
+contract ZetherPoolSpikeTest is Test {
+    uint256 internal constant R = PoseidonBls.R;
+    string internal fx;
+    ZetherPoolSpike internal pool;
+
+    struct W {
+        uint256 root;
+        uint256 nf;
+        uint256 changeLeaf;
+        address recipient;
+        uint64 w;
+        address relayer;
+        uint64 fee;
+        bytes proof;
+    }
+
+    function setUp() public {
+        fx = vm.readFile("test/research/zether-anonymity/fixtures.json");
+        pool = new ZetherPoolSpike();
+        uint256[] memory leaves = vm.parseJsonUintArray(fx, ".leaves");
+        for (uint256 i; i < leaves.length; ++i) {
+            pool.deposit(leaves[i]);
+        }
+    }
+
+    function _w(string memory k) internal view returns (W memory x) {
+        x.root = vm.parseJsonUint(fx, string.concat(".", k, ".root"));
+        x.nf = vm.parseJsonUint(fx, string.concat(".", k, ".nullifier"));
+        x.changeLeaf = vm.parseJsonUint(fx, string.concat(".", k, ".changeLeaf"));
+        x.recipient = vm.parseJsonAddress(fx, string.concat(".", k, ".recipient"));
+        x.w = uint64(vm.parseJsonUint(fx, string.concat(".", k, ".w")));
+        x.relayer = vm.parseJsonAddress(fx, string.concat(".", k, ".relayer"));
+        x.fee = uint64(vm.parseJsonUint(fx, string.concat(".", k, ".fee")));
+        x.proof = vm.parseJsonBytes(fx, string.concat(".", k, ".proof"));
+    }
+
+    function _withdraw(W memory x) internal {
+        pool.withdraw(x.root, x.nf, x.changeLeaf, x.recipient, x.w, x.relayer, x.fee, x.proof);
+    }
+
+    function _expectBad(W memory x) internal {
+        vm.expectRevert(ZetherPoolSpike.BadProof.selector);
+        _withdraw(x);
+    }
+
+    // ------------------------------------------------------------------ Poseidon and the tree
+
+    /// The reference KAT (poseidonperm_x5_255_3, input [0, 1, 2]): word 1 of the output is `hash2(0, 1, 2)`.
+    function test_poseidonKat() public view {
+        assertEq(PoseidonBls.hash2(0, 1, 2), vm.parseJsonUint(fx, ".poseidonKat[1]"));
+    }
+
+    /// The contract's frontier tree and the prover's tree agree on the root after the same five leaves.
+    function test_rootMatchesProver() public view {
+        assertEq(pool.nextIndex(), 5);
+        assertEq(pool.roots(5), _w("positive").root);
+    }
+
+    // ------------------------------------------------------------------ positive control, then one change each
+
+    function test_positiveControl() public {
+        W memory x = _w("positive");
+        _withdraw(x);
+        assertTrue(pool.spent(x.nf));
+        assertEq(pool.nextIndex(), 6);
+        assertEq(pool.leaves(5), x.changeLeaf);
+    }
+
+    function test_rejectsAmountChanged() public {
+        W memory x = _w("positive");
+        x.w += 1;
+        _expectBad(x);
+    }
+
+    function test_rejectsFeeChanged() public {
+        W memory x = _w("positive");
+        x.fee += 1;
+        _expectBad(x);
+    }
+
+    function test_rejectsRecipientChanged() public {
+        W memory x = _w("positive");
+        x.recipient = address(0x33);
+        _expectBad(x);
+    }
+
+    function test_rejectsRelayerChanged() public {
+        W memory x = _w("positive");
+        x.relayer = address(0x44);
+        _expectBad(x);
+    }
+
+    function test_rejectsChangeLeafChanged() public {
+        W memory x = _w("positive");
+        x.changeLeaf += 1;
+        _expectBad(x);
+    }
+
+    function test_rejectsReusedNullifier() public {
+        W memory x = _w("positive");
+        _withdraw(x);
+        vm.expectRevert(ZetherPoolSpike.NullifierSpent.selector);
+        _withdraw(x);
+    }
+
+    /// A root the pool never had (a proof on a wrong path proves another root; the circuit refuses the path itself,
+    /// `tests/withdraw.rs::wrong_path_unsatisfiable`).
+    function test_rejectsUnknownRoot() public {
+        W memory x = _w("positive");
+        x.root += 1;
+        vm.expectRevert(ZetherPoolSpike.UnknownRoot.selector);
+        _withdraw(x);
+    }
+
+    /// 29 later inserts keep the root among the last 30 (control); the 30th pushes it out.
+    function test_acceptsRootAtWindowEdge() public {
+        for (uint256 i; i < 29; ++i) {
+            pool.deposit(1000 + i);
+        }
+        _withdraw(_w("positive"));
+    }
+
+    function test_rejectsStaleRoot() public {
+        for (uint256 i; i < 30; ++i) {
+            pool.deposit(1000 + i);
+        }
+        vm.expectRevert(ZetherPoolSpike.UnknownRoot.selector);
+        _withdraw(_w("positive"));
+    }
+
+    /// `permNext + r` encodes the same residue: refused, not reduced.
+    function test_rejectsScalarNotBelowR() public {
+        W memory x = _w("positive");
+        uint256 off = 1984 - 32;
+        uint256 e;
+        bytes memory p = x.proof;
+        assembly ("memory-safe") {
+            e := mload(add(add(p, 32), off))
+        }
+        e += R;
+        assembly ("memory-safe") {
+            mstore(add(add(p, 32), off), e)
+        }
+        _expectBad(x);
+    }
+
+    /// The opening proofs swapped: valid points, wrong proof.
+    function test_rejectsSwappedOpenings() public {
+        W memory x = _w("positive");
+        bytes memory p = x.proof;
+        for (uint256 i; i < 128; ++i) {
+            (p[1408 + i], p[1536 + i]) = (p[1536 + i], p[1408 + i]);
+        }
+        _expectBad(x);
+    }
+
+    /// A point off the curve: the EIP-2537 G1MSM refuses it.
+    function test_rejectsPointOffCurve() public {
+        W memory x = _w("positive");
+        x.proof[127] = bytes1(uint8(x.proof[127]) ^ 1);
+        vm.expectRevert(bytes("PLONK_PRECOMPILE"));
+        _withdraw(x);
+    }
+
+    function test_rejectsShortProof() public {
+        W memory x = _w("positive");
+        bytes memory p = x.proof;
+        assembly ("memory-safe") {
+            mstore(p, 1983)
+        }
+        _expectBad(x);
+    }
+
+    /// A full withdraw (change 0) still inserts its change leaf, so it looks like a partial one.
+    function test_fullWithdrawInsertsZeroChange() public {
+        W memory x = _w("full");
+        assertEq(x.w + x.fee, 1000);
+        _withdraw(x);
+        assertEq(pool.leaves(5), x.changeLeaf);
+        assertTrue(x.changeLeaf != 0);
+    }
+
+    // ------------------------------------------------------------------ gas (logged)
+
+    function _log(string memory what) internal view {
+        Vm.Gas memory g = vm.lastCallGas();
+        console2.log(string.concat(what, " gas: regular / state"), g.gasTotalUsed, uint256(int256(g.gasStateUsed)));
+    }
+
+    function test_gas_verify() public {
+        VerifierHarness h = new VerifierHarness();
+        W memory x = _w("positive");
+        uint256[6] memory pi = [x.root, x.nf, x.changeLeaf, x.w, x.fee, pool.ctxOf(x.recipient, x.w, x.relayer, x.fee)];
+        assertTrue(h.verify(pi, x.proof));
+        _log("verify (tx: intrinsic + calldata + verify)");
+    }
+
+    function test_gas_hash2() public {
+        PoseidonHarness h = new PoseidonHarness();
+        h.hash2(5, 1, 2);
+        _log("hash2 (tx: intrinsic + calldata + one permutation)");
+    }
+
+    function test_gas_insert() public {
+        pool.deposit(12345);
+        _log("insert at index 5 (deposit, leaf kept in state)");
+    }
+
+    function test_gas_withdraw() public {
+        _withdraw(_w("positive"));
+        _log("withdraw (root window, nullifier, ctx, verify, change insert; root slot new)");
+    }
+
+    /// After the root ring is full (31 roots), a root write reuses a slot: the steady-state state gas.
+    function test_gas_steady() public {
+        for (uint256 i; i < 25; ++i) {
+            pool.deposit(1000 + i);
+        }
+        pool.deposit(12345);
+        _log("insert, ring full (steady state)");
+        _withdraw(_w("positive"));
+        _log("withdraw, ring full (steady state)");
+    }
+}
