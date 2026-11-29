@@ -1,7 +1,7 @@
 # w5 mutants (name | outcome | commit | test | first failure line)
-the exemption list ignored | killed | 7763350a4 | scripts/capped python3 -I scripts/test_chain_profile_rename_check.py | AssertionError: Lists differ: ['clients/scaas-sdk/Cargo.toml:1: [profile.release]'] != []
+the exemption list ignored | killed | 0ad968b4f dirty | scripts/capped python3 -I scripts/test_chain_profile_rename_check.py | AssertionError: Lists differ: ['clients/scaas-cli/src/main.rs:1: let p = cx.profile; named("profiles", x)'] != []
 one covered path left out of the scan | killed | 7763350a4 | scripts/capped python3 -I scripts/test_chain_profile_rename_check.py | AssertionError: 0 != 1
-a path exempt as a whole scanned | killed | 7763350a4 | scripts/capped python3 -I scripts/test_chain_profile_rename_check.py | AssertionError: Lists differ: ['clients/scaas-sdk/src/user_profile/mod.rs:1: the profile'] != []
+a path exempt as a whole scanned | killed | 0ad968b4f dirty | scripts/capped python3 -I scripts/test_chain_profile_rename_check.py | AssertionError: Lists differ: ['clients/scaas-sdk/src/user_profile/mod.rs:1: the profile'] != []
 the user-profile sections scanned | killed | 7763350a4 | scripts/capped python3 -I scripts/test_chain_profile_rename_check.py | AssertionError: Lists differ: ['docs/decisions.md:2: the profile', 'docs/decisions.md:4: th[42 chars]ile'] != ['docs/decisions.md:6: the profile']
 a file of an old name passes | killed | 7763350a4 | scripts/capped python3 -I scripts/test_chain_profile_rename_check.py | AssertionError: Lists differ: [] != ['smartcontracts/evm/src/chains/x-testnet/profile.json:0: file name']
 5 mutants, 5 killed, 0 survived, 0 not loaded, 0 other failure

@@ -17,9 +17,9 @@ G = "scripts/chain_profile_rename_check.py"
 T = "scripts/capped python3 -I scripts/test_chain_profile_rename_check.py"
 MUTANTS = [
     ("the exemption list ignored",
-     [(G, "    return any(p and fnmatch.fnmatch(path, g) and re.search(p, line) for g, p in EXEMPT)", "    return False")], T),
+     [(G, "    return any(p and applies(path, g) and re.search(p, line) for g, p in EXEMPT)", "    return False")], T),
     ("one covered path left out of the scan", [(G, '    "clients/scaas-cli/",\n', "")], T),
-    ("a path exempt as a whole scanned", [(G, "    return any(not p and fnmatch.fnmatch(path, g) for g, p in EXEMPT)",
+    ("a path exempt as a whole scanned", [(G, "    return any(not p and applies(path, g) for g, p in EXEMPT)",
                                            "    return False")], T),
     ("the user-profile sections scanned", [(G, "        if level is not None:\n            out.add(i)", "        pass")], T),
     ("a file of an old name passes", [(G, '            res.append(f"{path}:0: file name")', "            pass")], T),

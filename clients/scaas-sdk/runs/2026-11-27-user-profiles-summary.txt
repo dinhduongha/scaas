@@ -466,3 +466,15 @@ RV group 5 (scaas-cli) | format.sh --check rust py; docs_check check; paths; tes
 RV group 5 (scaas-cli) | chain_profile_rename_check.py (one narrow exemption: the CLI's command line `scaas profile <call>`) | 336b942c2 | 1 | 9 hits, none in scaas-cli files (pqchat-core, scaas-sdk op/state.rs, tests/wallet_ops.rs, pqchat-core.md: F-10, group 6)
 RV group 5 (scaas-cli) | mutants rv (29 new rows, group 5), one at a time | 336b942c2 | 0 | 130 mutants, 130 killed
 RV group 5 (scaas-cli) | moved anchors re-run alone: w6 "one descriptor read for two secrets" (u32 set); w6 rows on the renamed test set_settings_weakening_takes_the_open_passphrase (3) | 336b942c2 | 0 | killed (w6 16/16)
+RV F-10 | chain_profile_rename_check.py | 795d098a2 | 0 | 0 hits (was 9; +2 found by the narrowed gate, fixed)
+RV F-10 | test_chain_profile_rename_check.py | 795d098a2 | 0 | 7 tests OK (red at bbabe4796's gate: 0 != 1)
+RV F-10 | mutants rv (2 new rows), one at a time | 795d098a2 | 0 | 2 killed
+RV F-11 B-11 C-9 E-13 E-14 E-11 H-16 G-5 | docs_check check; paths; test_docs_check | 8e33ec43a | 0 | 0 errors, 8 warnings (old budgets); 0; ok
+RV C-9 | pqchat-core cargo check --locked --offline --features user-profile (the new CI line) | 8e33ec43a | 0 | Finished
+RV group 6 | format.sh --check py yaml lint (actionlint) rust | 0ad968b4f | 0 | ok
+RV A-8 D-1 (group 1b) | scaas-matrix cargo test --features testing, 3 runs | 0ad968b4f | 0 | 14 + 1 + 0 (1 ignored) + 16 + 0 passed, each run
+RV A-8 D-1 (group 1b) | scaas-matrix clippy --all-targets --features testing -D warnings; pqchat-transport clippy -D warnings | 0ad968b4f | 0 | clean
+RV A-8 D-1 (group 1b) | mutant "D-1: close not waiting for the store's files" (anchor moved, test close_waits_for_a_store_file_held_past_pause), alone, 2 runs, StoreKey boxed | 0ad968b4f | 0 | killed, killed
+RV A-8 D-1 (group 1b) | mutants "D-1: a refused restore…", "D-1: no pause at close", "D-1: close releases the lock before pause" re-run alone with StoreKey boxed | 0ad968b4f | 0 | killed (3)
+RV F-10 | scaas-sdk cargo test --locked --lib (comments of lib.rs, op/state.rs, platform.rs) | 0ad968b4f | 0 | 160 passed
+RV group 6 + 1b | every runner's check (scaas-sdk, pqchat-core, scaas-matrix, runs/) against bbabe4796 | 0ad968b4f | 0 | 25 rows not loading before, the same 25 after; 2 moved: w5 "the exemption list ignored", "a path exempt as a whole scanned" (now through `applies`), re-run alone: killed; rv "D-1: close not waiting for the store's files" moved to the hook's line and test

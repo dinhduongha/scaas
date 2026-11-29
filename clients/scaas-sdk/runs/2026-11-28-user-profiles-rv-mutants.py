@@ -14,6 +14,8 @@ mutants_lib.NOT_CODE = [
 ]
 
 MTX = "clients/scaas-matrix/src/lib.rs"
+RENAME = "scripts/chain_profile_rename_check.py"
+RENAME_T = "python3 scripts/test_chain_profile_rename_check.py "
 MTX_TR = "clients/scaas-matrix/src/transport.rs"
 CAP = "CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 "
 MTX_PROF = "cd clients/scaas-matrix && " + CAP + "--features testing --test profile "
@@ -53,8 +55,9 @@ MUTANTS = [
      [(MTX, "    let _ = client.pause().await;\n    drop(client);\n", "    drop(client);\n")],
      MTX_PROF + "a_setup_task_past_its_bound_holds_no_store_file"),
     ("D-1: close not waiting for the store's files",
-     [(MTX, "    drop(client);\n    settle(store).await\n}\n", "    drop(client);\n    let _ = store;\n    true\n}\n")],
-     MTX_PROF + "close_leaves_no_store_file_in_use"),
+     [(MTX, "    testing::held_past_pause(store);\n    settle(store).await\n}\n",
+       "    testing::held_past_pause(store);\n    let _ = store;\n    true\n}\n")],
+     MTX_PROF + "close_waits_for_a_store_file_held_past_pause"),
     ("D-1: a refused restore returns before its probe store let go",
      [(MTX, "            Ok(x) => x,\n            Err(e) => {\n                settle(&store).await;\n                return Err(e);\n",
        "            Ok(x) => x,\n            Err(e) => {\n                return Err(e);\n")],
@@ -503,6 +506,13 @@ MUTANTS = [
     ("B-2: resend-imported without its confirm",
      [(CLI_CALLS, "        cx.confirm(json!({\"resend\": op, \"quote\": quote.0, \"contract\": contract, \"calldata\": \"imported\"}))?;\n", "")],
      CLI_DEV + "every_signing_command_asks_first"),
+    ("F-10: the user profiles' exemptions in every path",
+     [(RENAME, "        return not any(fnmatch.fnmatch(path, c) for c in CHAIN_ONLY)\n", "        return True\n")],
+     RENAME_T + "Gate.test_the_cli_and_user_profile_exemptions_stay_in_their_paths"),
+    ("F-10: the CLI's .profile exemption in every path",
+     [(RENAME, "    (\"clients/scaas-cli/*\", r\"\\\"profiles\\\"|\\.profile\\b\"),\n",
+       "    (\"*\", r\"\\\"profiles\\\"|\\.profile\\b\"),\n")],
+     RENAME_T + "Gate.test_the_cli_and_user_profile_exemptions_stay_in_their_paths"),
 ]
 
 if __name__ == "__main__":
