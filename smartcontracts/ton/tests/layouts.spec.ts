@@ -8,7 +8,8 @@ import { sign } from "@ton/crypto";
 import "@ton/test-utils";
 import { existsSync, readFileSync, writeFileSync } from "fs";
 import { join } from "path";
-import { setup, signedPay } from "./fixture";
+import { signedPay } from "./fixture";
+import { world } from "./world";
 import { decode, encode, FIXED, hex, nameOf, schemaOf, SCHEMAS } from "./layouts";
 import {
   metaOpCell,
@@ -23,14 +24,7 @@ import {
 } from "./helpers";
 
 // The contract classes and the store/load functions of the build under test.
-const W: any = {
-  ...require("../build/jetton/jetton_ScaasJettonWallet"),
-  ...require("../build/dex/dex_ScaasDex"),
-  ...require("../build/mandate/mandate_Mandate"),
-  ...require("../build/relayfee/relayfee_RelayExecutor"),
-  ...require("../build/relayfee/relayfee_ScaasRelayFee"),
-  ...require("../build/testkit/testkit_ActFail"),
-};
+const W: any = require("./wrappers");
 
 const FILE = join(__dirname, "..", "vectors", "ton-layouts.json");
 const UPDATE = !!process.env.UPDATE_LAYOUTS || !existsSync(FILE);
@@ -49,121 +43,6 @@ function shape(items: TupleItem[]): string[] {
 }
 
 const u256 = (c: Cell) => BigInt("0x" + c.hash().toString("hex"));
-const FEE = 25n;
-
-/// Shared state: one token, its wallets, a DEX with a resting leg, a Mandate, the router, and the test target.
-async function world() {
-  const f = await setup();
-  const token = await f.newToken("A");
-  const B = await f.newToken("B");
-  const alice = await subject(1);
-  const bob = await subject(2);
-  const carol = await subject(3);
-  const mallory = await subject(9);
-  for (const s of [alice, carol, mallory]) await f.mint(token, s.address, 1000n);
-  await f.mint(B, bob.address, 1000n);
-  const aw = await f.walletOf(token, alice.address);
-  const cw = await f.walletOf(token, carol.address);
-  const router = f.bc.openContract(await W.ScaasRelayFee.fromInit());
-  await router.send(f.admin.getSender(), { value: toNano("1") }, null);
-  const dex = f.bc.openContract(
-    await W.ScaasDex.fromInit(
-      f.admin.address,
-      0n,
-      Dictionary.empty(),
-      Dictionary.empty(),
-      Dictionary.empty(),
-      Dictionary.empty(),
-    ),
-  );
-  await dex.send(f.admin.getSender(), { value: toNano("1") }, null);
-  await dex.send(
-    f.admin.getSender(),
-    { value: toNano("0.05") },
-    { $$type: "SetMarket", a: token.address, b: B.address, enabled: true, makerPpm: 1000n, takerPpm: 2000n },
-  );
-  const walletInit = async (owner: Address) => {
-    const i = (
-      await W.ScaasJettonWallet.fromInit(
-        owner,
-        token.address,
-        0n,
-        0n,
-        null,
-        Dictionary.empty(),
-        Dictionary.empty(),
-        0n,
-        0n,
-        0n,
-      )
-    ).init!;
-    return { $$type: "StateInit" as const, code: i.code!, data: i.data! };
-  };
-  /// `s`'s signed `set_key` (clear) on its own wallet `w`, its excess to `response`; `signer` signs.
-  const signedCall = (s: any, w: Address, response: Address, signer = s) => {
-    const op = metaOpCell({
-      network: f.network,
-      op: OP.set_key,
-      amount: 0n,
-      nonce: 0n,
-      validUntil: 1_800_000_600,
-      contract: w,
-      from: s.address,
-      to: s.address,
-      relayer: null,
-      payRef: 0n,
-      lane: randomU256(),
-      extra: 0n,
-    });
-    const auth = tonConnectAuth(signer.kp, s.address, 1_800_000_000, "pay.scaas.example", op);
-    return encode("SignedOp", {
-      op,
-      auth,
-      params: null,
-      stateInit: s.stateInit,
-      responseDestination: response,
-      forwardTon: 0n,
-      matchWith: 0n,
-    });
-  };
-  /// The RelayCall (frozen layout) of `payer`'s router-bound payment for a `set_key` of carol's.
-  const relayCall = async (payer: any, signer = carol) => {
-    const salt = randomU256();
-    const exec = await router.getGetExecutor(payer.address, salt);
-    const call = signedCall(carol, cw.address, exec, signer);
-    const pw = await f.walletOf(token, payer.address);
-    const ref = await router.getGetRelayRef(cw.address, call, salt);
-    const sp = signedPay(
-      payer,
-      {
-        contract: pw.address,
-        to: router.address,
-        relayer: router.address,
-        amount: FEE,
-        network: f.network,
-        payRef: ref,
-        lane: await pw.getGetPayLane(ref),
-      },
-      { responseDestination: router.address },
-    );
-    const fields = {
-      target: cw.address,
-      targetInit: await walletInit(carol.address),
-      call,
-      salt,
-      payWallet: pw.address,
-      payOp: sp.op,
-      payAuth: sp.body.auth,
-      payStateInit: payer.stateInit,
-      master: token.address,
-      deadline: BigInt(f.bc.now! + 600),
-    };
-    return { ref, exec, fields, body: encode("RelayCall", fields) };
-  };
-  const raw = (from: Address, to: Address, body: Cell, value = toNano("0.3")) =>
-    f.bc.sendMessage(internal({ from, to, value, body }));
-  return { ...f, token, B, alice, bob, carol, mallory, aw, cw, router, dex, walletInit, signedCall, relayCall, raw };
-}
 
 describe("golden layouts (frozen from Tact 1.6.13)", () => {
   it("encoder golden: every message and event, byte for byte", () => {

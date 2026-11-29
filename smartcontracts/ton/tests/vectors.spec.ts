@@ -12,15 +12,9 @@ import {
   storePaymentMeta,
   storePaymentSettled,
   storeSignedOp,
-} from "../build/jetton/jetton_ScaasJettonWallet";
-import { ScaasJettonMaster } from "../build/jetton/jetton_ScaasJettonMaster";
-import {
-  ScaasRelayFee,
-  storeRelayCall,
-  storeRelayFeePaid,
-  storeRelayFeeRefunded,
-  storeRelayRefund,
-} from "../build/relayfee/relayfee_ScaasRelayFee";
+} from "./wrappers";
+import { ScaasJettonMaster } from "./wrappers";
+import { ScaasRelayFee, storeRelayCall, storeRelayFeePaid, storeRelayFeeRefunded, storeRelayRefund } from "./wrappers";
 import { setup } from "./fixture";
 import {
   domainCell,
