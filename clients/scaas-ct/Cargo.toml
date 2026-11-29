@@ -13,7 +13,7 @@ description = "secret_mul: blinded fixed-width Montgomery ladder for secret scal
 ark-ec = "0.6"
 ark-ff = "0.6"
 subtle = { version = "=2.6.1", default-features = false }
-zeroize = "=1.9.1"
+zeroize = "=1.9.2"
 # ARCH-POS-30 exception (with rand_chacha, getrandom 0.2): the rand_core 0.6 generation, held by ark-std 0.6.0 (rand ^0.8) and
 # frost-core =3.0.0 (rand_core ^0.6) in scaas-ua; ends with releases of both on rand_core >= 0.9; review by 2027-02-28
 rand_core = { version = "0.6", features = ["getrandom"] }
