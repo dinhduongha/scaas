@@ -197,8 +197,9 @@ fn pane(doc: &mut Doc, p: &Pane, look: Look, w: usize, bold: Style) {
                 match &m.text {
                     Some(t) => {
                         let lines: Vec<&str> = t.split('\n').collect();
+                        let lead = "    ";
                         for l in lines.iter().take(LINES_MAX) {
-                            put(doc, "    ".into(), l, look, w);
+                            put(doc, lead.into(), l, look, w);
                         }
                         if lines.len() > LINES_MAX {
                             doc.push(Line::from(format!(

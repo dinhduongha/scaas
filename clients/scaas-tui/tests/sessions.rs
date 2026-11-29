@@ -468,6 +468,15 @@ fn session_created_reviewed_signed_on_confirm() {
         let c = d.input(&[ctrl_y()]).await;
         assert!(names(&c).contains(&"pqchat confirm"), "{:?}", names(&c));
         assert_eq!(d.signs(), 1, "signed once, on the confirm");
+        // the reviewed quote held no figure (the fake's): the fresh createSession is not within it, so it waits for its
+        // second review (CLI-PQV-18); nothing sent on the first confirm
+        let f = d.frame(120, 60);
+        assert!(f.contains("second review"), "{f}");
+        assert!(
+            matches!(&d.app.dialog, Some(Dialog::Review { .. })),
+            "{:?}",
+            d.app.dialog
+        );
     });
 }
 
