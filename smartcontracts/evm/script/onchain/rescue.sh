@@ -13,7 +13,7 @@ set -eu
 net=${1:?target}
 shift
 RPC=${ONCHAIN_RPC:?ONCHAIN_RPC}
-V=0xd33d17991f57BefB4CcBb3E57c477c10BdE5B465
+V=0xf687dc5A3CdA3ac47032AD9DD07730aAeCEa0e73
 case $net in
     local) ;;
     scaas-testnet)

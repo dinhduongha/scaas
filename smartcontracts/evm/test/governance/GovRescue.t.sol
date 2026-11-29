@@ -402,7 +402,7 @@ contract GovRescueTest is Test {
     function test_rescueToZeroIsTheDevAddress() public {
         assertEq(
             RescueLib.SCAAS_DEV_RESCUE,
-            0xd33d17991f57BefB4CcBb3E57c477c10BdE5B465,
+            0xf687dc5A3CdA3ac47032AD9DD07730aAeCEa0e73,
             "the vault (was the EOA 0x0389f77E846ff687d44db57bcC9DCB55dd6f4131, then the one-owner vault 0xc564b98ad818d5C870f4B2058C95435259D126cf, then 0xE20dddfCa81db0Bd8F1036189f20739e1605dF34 with ERC-5267 fields 0x0d)"
         );
         address dev = RescueLib.SCAAS_DEV_RESCUE;

@@ -327,7 +327,7 @@ siblings are configured. Status: **BUILT** on branch `ua-mtx-merge` (T71–T74, 
 (`scaas-mainnet`) and every `*-mainnet` chain never do.** Owner ruling 2026-11-14; status **BUILT** (vector, patch tool and
 their tests; the SCaaS testnet's reset 4 is the first chain made with it). On the SCaaS testnet the genesis carries the
 `RescueVault` ([CTR-GOV-25](../decisions.md#CTR-GOV-25)) at `RescueLib.SCAAS_DEV_RESCUE`
-`0xd33d17991f57BefB4CcBb3E57c477c10BdE5B465`: its runtime code exactly as the CREATE2 deploy of the committed
+`0xf687dc5A3CdA3ac47032AD9DD07730aAeCEa0e73` (owner 2026-11-29: rebuilt with OpenZeppelin 5.7.0; was `0xd33d17991f57BefB4CcBb3E57c477c10BdE5B465`): its runtime code exactly as the CREATE2 deploy of the committed
 `rescue-vault-init.hex` leaves it (nonce 1), and the storage its constructor would write for admin = the native UA of test key
 `0x…01` (slot 0) and rescuer = test key `0x…02` (slot 1, `seq` 0 in its upper bytes). The account is the vector
 `smartcontracts/vectors/governance/rescue_vault_testnet_alloc.json` (`test_testnetGenesisAlloc` makes and checks it);
