@@ -8,8 +8,12 @@ Lists the direct dependencies of every committed manifest outside legacy/, runs/
 target/: Cargo (with the nearest Cargo.lock), npm (package-lock.json), pub (pubspec.lock), Go modules, PyPI
 (requirements*.txt, pyproject.toml, ruff's required-version), NuGet, CMake FetchContent, GitHub Actions, the pins of
 scripts/vendor.sh, and the toolchains (rust-toolchain.toml, foundry.toml's solc, the workflows' Foundry, .NET target
-frameworks). Each is compared with the newest release that is stable, not yanked (unlisted, retracted) and published at
-least 14 days before today. Written exceptions: scripts/deps_exceptions.toml (format in that file).
+frameworks, Ubuntu (runners, Docker bases), Node.js, Java and the Android NDK of the workflows and Dockerfiles). Each is
+compared with the newest release that is stable, not yanked (unlisted, retracted) and published at least 14 days
+before today. Where the upstream publishes an LTS line (owner 2026-11-29: .NET, Node.js, Java, Ubuntu, the Android NDK;
+LTS_KEYS below), the target is the newest LTS release instead, a newer non-LTS release is no target, and a version on a
+line that is not LTS fails (NON-LTS) unless it is behind anyway. Written exceptions: scripts/deps_exceptions.toml
+(format in that file).
 
 Exit 0: nothing behind, or only a patch behind (WARN). Exit 1: a major or minor behind (a 0.x minor and a 0.0.x patch
 count as major) or a pre-release pin without an exception (FAIL), or an exception past its review date (EXPIRED).
@@ -334,7 +338,26 @@ def actions_rows(root, f):
         r"foundry-rs/foundry-toolchain@\S+[^\n]*\n(?:\s+[^\n]*\n)*?\s+version:\s*(v?\d[\w.]*)", read(root, f)
     ):
         rows.append(Row("toolchain", f, "foundry", m.group(1), key="gh:foundry-rs/foundry"))
-    return rows
+    return rows + lts_rows(f, read(root, f))
+
+
+# the LTS-line toolchains a workflow or a Dockerfile names (a matrix expression or `ubuntu-latest` is no version)
+LTS_PATTERNS = [
+    ("ubuntu", r"^\s*runs-on:\s*ubuntu-(\d+\.\d+)\s*$"),
+    ("ubuntu", r"^\s*FROM\s+(?:docker\.io/(?:library/)?)?ubuntu:(\d+\.\d+)\b"),
+    ("node", r"^\s*node-version:\s*[\"']?(\d[\d.]*)[\"']?\s*(?:#.*)?$"),
+    ("node", r"^\s*ARG\s+NODE_VERSION=(\d[\d.]*)\s*$"),
+    ("java", r"^\s*java-version:\s*[\"']?(\d+)[\"']?\s*(?:#.*)?$"),
+    ("ndk", r"^\s*ANDROID_NDK_VERSION:\s*[\"']?(\d[\d.]*)[\"']?\s*(?:#.*)?$"),
+]
+
+
+def lts_rows(f, text):
+    return [
+        Row("toolchain", f, name, m.group(1), key=name)
+        for name, rx in LTS_PATTERNS
+        for m in re.finditer(rx, text, re.M)
+    ]
 
 
 def vendor_rows(root, f):
@@ -389,6 +412,8 @@ def collect(root):
                 rows += vendor_rows(root, f)
             elif b in ("rust-toolchain.toml", "foundry.toml"):
                 rows += toolchain_rows(root, f)
+            elif re.fullmatch(r"(?:[\w.-]+\.)?Dockerfile(?:\.[\w-]+)?", b) and not b.endswith("dockerignore"):
+                rows += lts_rows(f, read(root, f))
         except (OSError, ValueError, ET.ParseError, tomllib.TOMLDecodeError) as e:
             rows.append(Row("manifest", f, b, "-", note=f"unreadable: {e}"))
     seen = set()  # one row per manifest, name and version (target tables and repeated steps say it again)
@@ -487,13 +512,15 @@ def releases(net, eco, key, today):
         d = net.get("https://dotnetcli.blob.core.windows.net/dotnet/release-metadata/releases-index.json")
         out = []
         for c in d["releases-index"]:
-            if c.get("support-phase") in ("preview", "go-live"):
-                continue
+            if c.get("support-phase") in ("preview", "go-live") or c.get("release-type") != "lts":
+                continue  # LTS only (owner 2026-11-29): an STS channel is no target
             # ponytail: the channel's GA date is known only when its latest release is X.Y.0; a later patch means
             # GA was a month or more before, taken as old enough
             ga = date_of(c["latest-release-date"]) if c["latest-release"] == c["channel-version"] + ".0" else None
             out.append((c["channel-version"], ga, False))
         return out
+    if eco == "toolchain" and key in LTS_KEYS:
+        return lts_releases(net, key)
     if eco in ("actions", "cmake", "vendor", "toolchain"):
         repo = key[3:] if key.startswith("gh:") else key
         rel = net.get(f"https://api.github.com/repos/{repo}/releases?per_page=100")
@@ -512,6 +539,49 @@ def releases(net, eco, key, today):
                 out.append((t["name"], date_of(c["commit"]["committer"]["date"]), False))
         return out
     raise ValueError(f"no registry for {eco}")
+
+
+# Upstreams that publish an LTS line (owner 2026-11-29): only their LTS releases are targets. The line of a version:
+# its first two numbers for .NET and Ubuntu (10.0, 26.04), its major for the others.
+LTS_KEYS = {"dotnet", "ubuntu", "node", "java", "ndk"}
+
+
+def lts_line(key, v):
+    p = vparts(v) or ()
+    return p[:2] if key in ("dotnet", "ubuntu") else p[:1]
+
+
+def lts_releases(net, key):
+    """(version, date, yanked) of the LTS releases of one LTS-line toolchain."""
+    if key == "ubuntu":  # Launchpad's series: an LTS is an even year's .04, released
+        d = net.get("https://api.launchpad.net/1.0/ubuntu/series")
+        return [
+            (e["version"], date_of(e["datereleased"]), False)
+            for e in d["entries"]
+            if e.get("datereleased") and re.fullmatch(r"\d*[02468]\.04", e["version"])
+        ]
+    if key == "node":  # nodejs.org's index: `lts` names the line's codename, false before it enters LTS
+        return [
+            (e["version"], date_of(e["date"]), False)
+            for e in net.get("https://nodejs.org/dist/index.json")
+            if e.get("lts")
+        ]
+    if key == "java":  # Adoptium (Temurin, the distribution setup-java takes here): the LTS feature releases
+        d = net.get("https://api.adoptium.net/v3/info/available_releases")
+        return [(str(v), None, False) for v in d["available_lts_releases"]]
+    if key == "ndk":  # the NDK wiki names each supported LTS (`### NDK r30 (2026 LTS)`); rNNx -> NN.(x - a)
+        lts = {int(n) for n in re.findall(r"^### NDK r(\d+)\w* \(\d{4} LTS\)", net.text(NDK_WIKI), re.M)}
+        out = []
+        for r in net.get("https://api.github.com/repos/android/ndk/releases?per_page=100"):
+            m = re.fullmatch(r"r(\d+)([a-z]?)", r["tag_name"])
+            if m and int(m.group(1)) in lts and not r["draft"] and not r["prerelease"]:
+                minor = ord(m.group(2)) - ord("a") if m.group(2) else 0
+                out.append((f"{m.group(1)}.{minor}", date_of(r["published_at"]), False))
+        return out
+    raise ValueError(f"no LTS source for {key}")
+
+
+NDK_WIKI = "https://raw.githubusercontent.com/wiki/android/ndk/Home.md"
 
 
 def commit_behind(net, repo, pin, today):
@@ -596,6 +666,9 @@ def check(rows, net, exceptions, today):
                 cur = vparts(r.current)
                 lv = "pre-release" if is_pre(r.current) and not (cur and vparts(t[0]) > cur) else None
                 lv = lv or (level(cur, vparts(t[0])) if cur else None)
+                if lv is None and r.key in LTS_KEYS:  # not behind the newest LTS, but on a line that is not LTS
+                    lines = {lts_line(r.key, v) for v, _, _ in cache[key]}
+                    lv = None if lts_line(r.key, r.current) in lines else "non-LTS"
         except (urllib.error.URLError, OSError, KeyError, ValueError, TypeError) as e:
             r.status, r.note = "UNCHECKED", f"{type(e).__name__}: {e}"
             continue

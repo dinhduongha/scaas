@@ -64,6 +64,15 @@ rnd = { package = "rand", version = "0.9" }
     "require filippo.io/edwards25519 v1.1.1\n",
     "py/requirements.txt": "pycryptodome==3.19.1  # pin\nloose>=1.0\n-r other.txt\n",
     "pyproject.toml": '[project]\ndependencies = ["py_ecc==6.0.0"]\n[tool.ruff]\nrequired-version = "==0.16.4"\n',
+    "cs/B.csproj": "<Project><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>",
+    ".github/workflows/lts.yml": 'jobs:\n  a:\n    runs-on: ubuntu-26.04\n    env:\n      ANDROID_NDK_VERSION: "30.0.16248370"\n'
+    "    steps:\n      - uses: actions/setup-node@v7\n        with:\n          node-version: 26.8.1\n"
+    "      - uses: actions/setup-node@v7\n        with:\n          node-version: 26.13.1 # the newest LTS\n"
+    '      - uses: actions/setup-java@v6\n        with:\n          java-version: "17"\n'
+    "      - uses: actions/setup-java@v6\n        with:\n          java-version: 25\n"
+    "  b:\n    runs-on: ${{ matrix.os }}\n  c:\n    runs-on: ubuntu-latest\n",
+    "img/Dockerfile": "FROM ubuntu:24.04@sha256:" + "a" * 64 + "\nARG NODE_VERSION=27.2.0\n",
+    "img/Dockerfile.dockerignore": "FROM ubuntu:20.04\n",
     "cs/A.csproj": '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework>'
     '</PropertyGroup><ItemGroup><PackageReference Include="NUnit" Version="4.3.2" /></ItemGroup></Project>',
     "cpp/CMakeLists.txt": "FetchContent_Declare(json GIT_REPOSITORY https://github.com/nlohmann/json.git GIT_TAG v3.11.3)\n"
@@ -152,21 +161,50 @@ REG = {
                 "latest-release": "12.0.0-preview.1",
                 "latest-release-date": "2026-11-01",
                 "support-phase": "preview",
+                "release-type": "lts",
             },
             {
                 "channel-version": "11.0",
                 "latest-release": "11.0.0",
                 "latest-release-date": "2026-11-10",
                 "support-phase": "active",
+                "release-type": "sts",
             },
             {
                 "channel-version": "10.0",
                 "latest-release": "10.0.15",
                 "latest-release-date": "2026-11-10",
                 "support-phase": "active",
+                "release-type": "lts",
             },
         ]
     },
+    # LTS lines (owner 2026-11-29): each source with a newer non-LTS release that must not become the target
+    "https://api.launchpad.net/1.0/ubuntu/series": {
+        "entries": [
+            {"version": "27.04", "datereleased": None},  # in development
+            {"version": "26.10", "datereleased": "2026-10-09T00:00:00Z"},  # interim, not LTS
+            {"version": "26.04", "datereleased": "2026-04-23T00:00:00Z"},
+            {"version": "24.04", "datereleased": "2024-04-25T00:00:00Z"},
+        ]
+    },
+    "https://nodejs.org/dist/index.json": [
+        {"version": "v27.2.0", "date": "2026-10-20", "lts": False},  # Current, not LTS
+        {"version": "v26.13.1", "date": "2026-11-11", "lts": "Lithium"},
+        {"version": "v26.8.1", "date": "2026-08-01", "lts": False},  # line 26 before it entered LTS
+        {"version": "v24.12.0", "date": "2026-10-01", "lts": "Krypton"},
+    ],
+    "https://api.adoptium.net/v3/info/available_releases": {
+        "available_lts_releases": [8, 11, 17, 21, 25],
+        "available_releases": [8, 11, 17, 21, 25, 26],
+    },
+    "https://raw.githubusercontent.com/wiki/android/ndk/Home.md": "## Releases\n\n### NDK r31 Beta 1\n\n### NDK r30 (2026 LTS)\n",
+    "https://api.github.com/repos/android/ndk/releases?per_page=100": [
+        gh("r31", OLD),  # a stable release that is not LTS
+        gh("r31-beta1", pre=True),
+        gh("r30", OLD),
+        gh("r29", OLD),
+    ],
     "https://api.github.com/repos/nlohmann/json/releases?per_page=100": [gh("v3.12.0"), gh("v3.11.3")],
     "https://api.github.com/repos/actions/checkout/releases?per_page=100": [
         gh("v8.0.0", pre=True),
@@ -287,6 +325,8 @@ class Tree(unittest.TestCase):
         names = {r.name for r in self.rows}
         for absent in ("loc", "flutter", "github.com/Foo/bar", "loose", "a/b"):
             self.assertNotIn(absent, names)
+        ubuntu = sorted(r.current for r in self.rows if r.name == "ubuntu")
+        self.assertEqual(ubuntu, ["24.04", "26.04"])  # not the .dockerignore, a matrix expression or ubuntu-latest
 
     # ------------------------------------------------------------------------------------------- versions
 
@@ -339,7 +379,16 @@ class Tree(unittest.TestCase):
             ("pypi", "py_ecc", "6.0.0"): ("OK", "6.0.0", None),  # 8.0.0 yanked
             ("pypi", "ruff", "0.16.4"): ("OK", "0.16.4", None),  # 0.17.6 too new
             ("nuget", "NUnit", "4.3.2"): ("FAIL", "4.4.0", "minor"),  # 5.0.0 unlisted
-            ("dotnet", "net", "10.0"): ("FAIL", "11.0", "major"),  # 12.0 preview
+            ("dotnet", "net", "10.0"): ("OK", "10.0", None),  # 11.0 is STS, 12.0 a preview
+            ("dotnet", "net", "11.0"): ("FAIL", "10.0", "non-LTS"),
+            ("toolchain", "ubuntu", "26.04"): ("OK", "26.04", None),  # 26.10 interim, 27.04 unreleased
+            ("toolchain", "ubuntu", "24.04"): ("FAIL", "26.04", "major"),
+            ("toolchain", "node", "26.13.1"): ("OK", "v26.13.1", None),  # Node 27 is newer, not LTS
+            ("toolchain", "node", "26.8.1"): ("FAIL", "v26.13.1", "minor"),
+            ("toolchain", "node", "27.2.0"): ("FAIL", "v26.13.1", "non-LTS"),
+            ("toolchain", "java", "17"): ("FAIL", "25", "major"),
+            ("toolchain", "java", "25"): ("OK", "25", None),  # 26 is not LTS
+            ("toolchain", "ndk", "30.0.16248370"): ("OK", "30.0", None),  # r31 is not LTS
             ("cmake", "nlohmann/json", "v3.11.3"): ("FAIL", "v3.12.0", "minor"),
             ("actions", "actions/checkout", "v4"): ("FAIL", "v7.0.1", "major"),
             ("actions", "taiki-e/install-action", "v2.90.3"): ("WARN", "v2.90.4", "patch"),
@@ -353,6 +402,27 @@ class Tree(unittest.TestCase):
         }
         for k, (status, tgt, lv) in expect.items():
             self.assertEqual((r[k].status, r[k].target, r[k].level), (status, tgt, lv), k)
+
+    def test_lts_positive_control(self):
+        # the same answers without the LTS rule would make Node 27 / .NET 11 / Ubuntu 26.10 / NDK r31 the targets
+        node = REG["https://nodejs.org/dist/index.json"]
+        everything = [(e["version"], dc.date_of(e["date"]), False) for e in node]
+        self.assertEqual(dc.target(everything, TODAY)[0], "v27.2.0")
+        net = FakeNet(REG)
+        for key, newest_lts in (("node", "v26.13.1"), ("ubuntu", "26.04"), ("ndk", "30.0"), ("java", "25")):
+            self.assertEqual(dc.target(dc.lts_releases(net, key), TODAY)[0], newest_lts, key)
+        rows = [dc.Row("toolchain", "w.yml", "node", "26.13.1", key="node")]
+        dc.check(rows, net, [], TODAY)
+        self.assertEqual((rows[0].status, rows[0].target), ("OK", "v26.13.1"))  # not FAIL against 27.2.0
+        rows = [dc.Row("toolchain", "w.yml", "node", "27.2.0", key="node")]
+        dc.check(rows, net, [], TODAY)
+        self.assertEqual((rows[0].status, rows[0].level), ("FAIL", "non-LTS"))
+        # an NDK patch letter is its minor (r30b = 30.1.x): r30b behind is a minor behind
+        reg = dict(REG)
+        reg["https://api.github.com/repos/android/ndk/releases?per_page=100"] = [gh("r30b"), gh("r30")]
+        rows = [dc.Row("toolchain", "w.yml", "ndk", "30.0.16248370", key="ndk")]
+        dc.check(rows, FakeNet(reg), [], TODAY)
+        self.assertEqual((rows[0].status, rows[0].target, rows[0].level), ("FAIL", "30.1", "minor"))
 
     def test_positive_control_exception_holds_then_expires(self):
         only = {k: v for k, v in REG.items() if "/rand/" in k}

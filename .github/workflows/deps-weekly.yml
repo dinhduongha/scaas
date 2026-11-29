@@ -6,7 +6,8 @@
 # outside legacy/, and the five locks checked by clients/ua-rs/deny.toml, as job ua-deps), then the dated exits of the
 # accepted advisories (scripts/check_advisory_exits.py), a report of a new frost-secp256k1 release (ua-rs FROST accept),
 # and ARCH-POS-30's check (scripts/deps_current.py: every direct dependency of every ecosystem against the newest release at
-# least 14 days old; exceptions in scripts/deps_exceptions.toml; red on a major or minor behind without one, on a passed
+# least 14 days old, the newest LTS where the upstream publishes one (owner 2026-11-29: .NET, Node.js, Java, Ubuntu, the
+# Android NDK); exceptions in scripts/deps_exceptions.toml; red on a major or minor behind without one, on a passed
 # review date, or when a registry does not answer; a patch behind only warns). Every lock is checked before the job
 # fails, so one run lists all; each step runs even when an earlier one is red.
 # Tools as scaas-ci: cargo-deny 0.22.1, cargo-audit 0.23.0, after scripts/vendor.sh install.

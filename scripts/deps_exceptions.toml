@@ -8,6 +8,8 @@
 #   ends       the release or event that ends the exception
 #   review     YYYY-MM-DD; the check fails once this date has passed
 #   path       optional: only manifests under this path
+# No row is needed for an LTS line (owner 2026-11-29): for .NET, Node.js, Java, Ubuntu and the Android NDK the check's
+# target is already the newest LTS (deps_current.py LTS_KEYS), so .NET 10 (LTS) is current while 11 (STS) exists.
 # The check fails on a row behind without an exception (a patch behind only warns) and on a passed review date; it reports
 # a row here that holds nothing as STALE. Changes move only with the reason in the commit.
 
@@ -74,13 +76,4 @@ ecosystem = "cargo"
 line = "0.31"
 reason = "upstream: uniffi-bindgen-go v0.7.1+v0.31.0 and uniffi-bindgen-cpp v0.10.0+v0.31.0 generate for uniffi 0.31 only"
 ends = "uniffi-bindgen-go and uniffi-bindgen-cpp releases on the newest uniffi"
-review = "2027-02-28"
-
-[[exception]]
-name = "net"
-ecosystem = "dotnet"
-line = "10.0"
-path = "pqz-core/nethermind/"
-reason = "upstream: the plugin builds against the assemblies of the nethermind/nethermind 2.2.x image (ref.sh), which runs .NET 10"
-ends = "a Nethermind release on .NET 11"
 review = "2027-02-28"
