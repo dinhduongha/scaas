@@ -55,10 +55,12 @@ do.** No record is deleted or refunded (no TTL); lanes are kept for good, so [CT
 and [NET-ALL-01](README.md#NET-ALL-01) hold by construction. Working state that is pruned: the router's pending entries
 and the DEX's settle entries, each with its deposit returned to whoever staked it. BUILT.
 
-<a id="NET-NEAR-12"></a>**NET-NEAR-12** — **Contracts are Rust on near-sdk 5.30.0, built with `opt-level = 3`.**
+<a id="NET-NEAR-12"></a>**NET-NEAR-12** — **Contracts are Rust on near-sdk 5.30.2, built with `opt-level = 3`.**
 cargo-near 0.23.0 (`target/near/<crate>/<crate>.wasm`), near-workspaces 0.24.0 for the sandbox tests, RustCrypto `p256`
-0.13.2 for passkeys. `opt-level = 3` instead of `"z"`: a P-256 verify costs 20.005 Tgas instead of 29.0 (31 % less)
-for about 11 KB more wasm (`smartcontracts/near/runs/2026-10-28-p256-spike.txt`). BUILT.
+0.14.0 for passkeys. `opt-level = 3` instead of `"z"`: a P-256 verify costs 20.005 Tgas instead of 29.0 (31 % less)
+for about 11 KB more wasm (`smartcontracts/near/runs/2026-10-28-p256-spike.txt`, on `p256` 0.13.2; on 0.14.0 a verify
+costs about 8.2 Tgas less, and the figures sized by 20.005 wait for a re-run and the owner: NET-NEAR-12's open Change
+of 2026-11-29 in [decisions.md](../decisions.md)). BUILT.
 
 ## 2. Contracts and accounts
 
