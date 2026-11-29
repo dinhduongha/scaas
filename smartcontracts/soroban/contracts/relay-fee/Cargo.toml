@@ -22,4 +22,5 @@ scaas-ua-registry = { path = "../ua-registry" }
 serde_json = { workspace = true }
 ed25519-dalek = "3"
 sha2 = "0.11"
-soroban-ledger-snapshot = "=30.0.0" # NET-SOR-24: same release as soroban-sdk
+# NET-SOR-24: same release as soroban-sdk
+soroban-ledger-snapshot = "=30.0.0"

@@ -20,8 +20,9 @@ no-log-ix-name = []
 
 [dependencies]
 anchor-lang = { version = "=1.2.2", features = ["init-if-needed", "event-cpi"] }
+# anchor-spl 1.2.2 moved the spl-token interfaces behind `solana-v3` / `solana-v4`; v3 is its default and anchor-lang's.
 anchor-spl = { version = "=1.2.2", default-features = false, features = [
-  "solana-v3", # anchor-spl 1.2.2 moved the spl-token interfaces behind solana-v3 / solana-v4; v3 = its default, anchor-lang's
+  "solana-v3",
   "token",
   "token_2022",
   "token_2022_extensions",
