@@ -179,7 +179,9 @@ per layer touched, a cross-layer area, a cryptography area and an adversarial ar
 A round of several tasks on one branch (owner 2026-11-18): each task runs its own suites at the default set, its mutants and
 every pin it moves (old → new); the full matrix (every forge directory, the set-sensitive tests at the four sets, node and e2e,
 clients, vectors) runs once at the round's end, before the merge, on the final tree. The rules above still decide what that
-matrix holds.
+matrix holds. It runs on CI, dispatched by hand on the branch (`gh workflow run ci.yml --ref <branch> -f full=ci-full`);
+the machine runs only what CI does not: Docker + Synapse e2e, family localnet e2e, opt-in anvil tests
+([ARCH-POS-32](docs/decisions.md#ARCH-POS-32)).
 
 ## Git
 
