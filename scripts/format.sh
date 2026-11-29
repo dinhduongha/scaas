@@ -3,11 +3,11 @@
 # Format the repository with the pinned tools (code-format plan, F9), or check it as CI does.
 #   scripts/format.sh            format in place (every language below)
 #   scripts/format.sh --check    change nothing; exit 1 if any file differs (the CI `format` job runs exactly this)
-#   scripts/format.sh [--check] <part>...   only these parts: rust sol js yaml py go cs dart c move tact sh toml lint
+#   scripts/format.sh [--check] <part>...   only these parts: rust sol js yaml py go cs dart c move sh toml lint
 # Settings live in the committed configs (rustfmt.toml, foundry.toml [fmt], .prettierrc, pyproject.toml, .editorconfig,
 # analysis_options.yaml, .clang-format, taplo.toml), never here. Pins: rustfmt by rust-toolchain.toml, forge 1.8.5,
 # Prettier 3.10.1 (clients/clientkeys/package.json), ruff 0.17.6 (pyproject.toml), clang-format 23.1.5, movefmt 1.5.4,
-# tact-fmt of @tact-lang/compiler 1.6.13 (smartcontracts/ton/package.json), shfmt 3.14.1, taplo 0.10.0,
+# shfmt 3.14.1, taplo 0.10.0,
 # actionlint 1.7.12 with shellcheck 0.11.0, hadolint 2.15.1; the CI job installs each at that version. Locally the tools
 # come from PATH, then from the git-ignored scratchpad/tools/bin.
 # Scope: the components formatted so far. Left out: generated, vendored (vendor/) and legacy/ files (.rustfmt-ignore,
@@ -23,7 +23,7 @@ check=0
     check=1
     shift
 }
-parts=${*:-rust sol js yaml py go cs dart c move tact sh toml lint}
+parts=${*:-rust sol js yaml py go cs dart c move sh toml lint}
 bad=0
 say() { echo "[format] $*"; }
 fail() {
@@ -152,13 +152,9 @@ if want move && need movefmt move; then
     else movefmt -q $fs >/dev/null && say "move ok" || fail move; fi
 fi
 
-# Tact (TON): tact-fmt of the pinned compiler (@tact-lang/compiler 1.6.13 in smartcontracts/ton/package-lock.json, `npm ci`
-# there); it takes no settings (no width option)
-if want tact; then
-    tf=smartcontracts/ton/node_modules/.bin/tact-fmt
-    $tf $([ $check = 1 ] && echo -c || echo -w) $(ls_files 'smartcontracts/ton/*.tact') >/dev/null &&
-        say "tact ok" || fail tact
-fi
+# TON contracts (Tolk, smartcontracts/ton/contracts/*.tolk): no format check, a written exception (owner 2026-11-29): no Tolk
+# formatter ships on npm (tact-fmt left with the Tact compiler); re-enable as a
+# `tolk` part, at a pinned version, when one does.
 
 # Shell: shfmt reads .editorconfig ([*.sh]); the variant (POSIX sh or bash) comes from each shebang
 if want sh && need shfmt sh; then
