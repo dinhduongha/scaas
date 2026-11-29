@@ -1475,7 +1475,7 @@ dependencies = [
  "k256 0.14.0",
  "primeorder",
  "serde",
- "sha2 0.11.1",
+ "sha2 0.11.2",
  "subtle",
  "thiserror 1.0.69",
  "zeroize",
@@ -1494,7 +1494,7 @@ dependencies = [
  "k256 0.14.0",
  "primeorder",
  "serde",
- "sha2 0.11.1",
+ "sha2 0.11.2",
  "subtle",
  "thiserror 1.0.69",
  "zeroize",
@@ -1510,7 +1510,7 @@ dependencies = [
  "hmac 0.13.0",
  "pbkdf2 0.13.0",
  "rand 0.10.3",
- "sha2 0.11.1",
+ "sha2 0.11.2",
  "subtle",
  "thiserror 1.0.69",
  "unicode-normalization",
@@ -1530,7 +1530,7 @@ dependencies = [
  "hybrid-array",
  "ripemd",
  "serde",
- "sha2 0.11.1",
+ "sha2 0.11.2",
  "sha3 0.12.0",
  "thiserror 1.0.69",
 ]
@@ -1544,7 +1544,7 @@ dependencies = [
  "digest 0.11.3",
  "hybrid-array",
  "ripemd",
- "sha2 0.11.1",
+ "sha2 0.11.2",
 ]
 
 [[package]]
@@ -3074,7 +3074,7 @@ dependencies = [
  "elliptic-curve 0.14.3",
  "hash2curve",
  "primeorder",
- "sha2 0.11.1",
+ "sha2 0.11.2",
  "signature 3.0.0",
  "wnaf",
 ]
@@ -3412,7 +3412,7 @@ dependencies = [
  "elliptic-curve 0.14.3",
  "primefield",
  "primeorder",
- "sha2 0.11.1",
+ "sha2 0.11.2",
 ]
 
 [[package]]
@@ -4224,7 +4224,7 @@ dependencies = [
  "scaas-ua",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.2",
  "sha3 0.12.0",
  "slh-dsa",
  "sqlx",
@@ -4251,7 +4251,7 @@ dependencies = [
  "scaas-ua",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.2",
  "tower",
  "tracing",
  "url",
@@ -4278,7 +4278,7 @@ dependencies = [
  "p256",
  "serde_json",
  "sha2 0.10.9",
- "sha2 0.11.1",
+ "sha2 0.11.2",
  "sha3 0.12.0",
  "shake",
  "slh-dsa",
@@ -4604,9 +4604,9 @@ dependencies = [
 
 [[package]]
 name = "sha2"
-version = "0.11.1"
+version = "0.11.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "47d7069beb7d6ac7b9acd1039986e73443f24234f41074da099d6f994ac9ad19"
+checksum = "5b0e5c7d67bc53f435386b2130fdc900488c5703770f6d8a4633060e34288a27"
 dependencies = [
  "cfg-if",
  "cpufeatures 0.3.1",
@@ -4750,7 +4750,7 @@ dependencies = [
  "hybrid-array",
  "pkcs8 0.11.0",
  "rand_core 0.10.1",
- "sha2 0.11.1",
+ "sha2 0.11.2",
  "sha3 0.11.0",
  "signature 3.0.0",
  "typenum",
@@ -4849,7 +4849,7 @@ dependencies = [
  "percent-encoding",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.2",
  "smallvec",
  "thiserror 2.0.21",
  "tokio",
@@ -4886,7 +4886,7 @@ dependencies = [
  "quote",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.2",
  "sqlx-core",
  "sqlx-sqlite",
  "syn 2.0.119",
@@ -4915,7 +4915,7 @@ dependencies = [
  "percent-encoding",
  "serde",
  "sha1",
- "sha2 0.11.1",
+ "sha2 0.11.2",
  "sqlx-core",
  "thiserror 2.0.21",
  "tracing",
@@ -4947,7 +4947,7 @@ dependencies = [
  "rand 0.10.3",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.2",
  "smallvec",
  "sqlx-core",
  "stringprep",

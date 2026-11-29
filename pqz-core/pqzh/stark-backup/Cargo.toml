@@ -6,6 +6,8 @@ license-file = "../../../LICENSE"
 publish = false
 
 [dependencies]
+# exact: pre-release pins (a caret would take a later rc); dated exception (controller 2026-11-28): Plonky3 has no stable
+# release above 0.9.0-rc.1, ends with Plonky3 0.9.0, review 2027-02-28
 p3-air = "=0.9.0-rc.1"
 p3-uni-stark = "=0.9.0-rc.1"
 p3-goldilocks = "=0.9.0-rc.1"
@@ -25,11 +27,11 @@ p3-whir = "=0.9.0-rc.1"
 p3-multi-stark = "=0.9.0-rc.1"
 p3-sumcheck = "=0.9.0-rc.1"
 p3-multilinear-util = "=0.9.0-rc.1"
-rand = { version = "=0.10.3", default-features = false, features = ["std_rng"] }
-sha3 = "=0.12.0"
+rand = { version = "0.10.4", default-features = false, features = ["std_rng"] }
+sha3 = "0.12.0"
 # SHAKE128 / SHAKE256 (sha3 0.12 moved them to `shake`)
-shake = "=0.1.0"
-serde = { version = "=1.0.229", default-features = false }
+shake = "0.1.0"
+serde = { version = "1.0.229", default-features = false }
 
 [profile.release]
 debug = 1
