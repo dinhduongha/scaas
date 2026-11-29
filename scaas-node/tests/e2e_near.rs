@@ -396,7 +396,7 @@ impl Act {
 
 async fn rpc_at(url: &str, method: &str, params: Value) -> Value {
     let body = json!({"jsonrpc": "2.0", "id": "e2e", "method": method, "params": params});
-    let v: Value = reqwest::Client::new()
+    let v: Value = scaas_rpc::tls::client()
         .post(url)
         .json(&body)
         .send()
@@ -1006,7 +1006,7 @@ async fn lane_txs(w: &World, lane: &str, receiver: &str, method: &str, from: u64
 
 async fn rpc_try(url: &str, method: &str, params: Value) -> Result<Value, Value> {
     let body = json!({"jsonrpc": "2.0", "id": "e2e", "method": method, "params": params});
-    let v: Value = reqwest::Client::new()
+    let v: Value = scaas_rpc::tls::client()
         .post(url)
         .json(&body)
         .send()

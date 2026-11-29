@@ -2,7 +2,7 @@
 name = "scaas_ua_qt"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.97.1"
+rust-version = "1.100.1"
 publish = false
 description = "CXX-Qt QObjects UaKinds and UaWallet (QML module Scaas.Ua) over scaas-ua and ua-cxx. UNAUDITED."
 
@@ -14,12 +14,13 @@ crate-type = ["staticlib"]
 [dependencies]
 scaas-ua = { path = "../ua-rs", default-features = false, features = ["json"] }
 scaas-ua-cxx = { path = "../ua-cxx" }
-cxx = "=1.0.202"
+# exact (owner 2026-11-29 keeps `=` for a generator / runtime pair): cxx = cxx-gen's 1.0 line, cxx-qt = cxx-qt-lib = cxx-qt-build
+cxx = "=1.0.205"
 cxx-qt = "=0.10.0"
 cxx-qt-lib = "=0.10.0"
-serde_json = "=1.0.154"
-zeroize = "=1.9.1"
+serde_json = "1.0.154"
+zeroize = "1.9.2"
 
 [build-dependencies]
 cxx-qt-build = "=0.10.0"
-cxx-gen = "=0.7.202"
+cxx-gen = "=0.7.205"

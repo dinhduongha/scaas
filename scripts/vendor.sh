@@ -11,7 +11,7 @@
 #                                          whose pin differs (a branch that moves it) is installed here as a real copy.
 #                                          check reads through a link exactly as through a directory; install never
 #                                          writes through one (SYMLINK_FAILS_CHECK when the linked copy is not the pin)
-# Groups: core (what CI builds: ua-rs's Falcon sources, the forge libraries of smartcontracts/evm), kat (upstream LaZer
+# Groups: core (what CI builds: ua-rs's Falcon sources (falcon-rs 0.4.0 and the 0.3.1 its `round3` re-exports), the forge libraries of smartcontracts/evm), kat (upstream LaZer
 # for the pqz-core KAT and cross-check scripts), research (the lattice estimators of pqz-core/pqzl/params).
 # The pin of a directory is its git tree id (`git write-tree` over every file under it, ignore rules off): what `git
 # rev-parse <commit>:<dir>` names for a committed tree, so a pin reproduces from the package alone.
@@ -26,9 +26,9 @@ V="$root/vendor"
 # group | directory | kind | package | version | sha256 of the archive | git tree id of the directory
 PINS='
 core|falcon-rs-0.3.1|crate|falcon-rs|0.3.1|97afa6b3e692aa0c332b883f18e3f999e99df06331ac93196b60805950b0f65f|315fb462132276c5cdf64dca2ee094f9652c5f85
-core|pqclean-falcon-seeded|pqclean|-|-|-|ae0932f272cdf58f2eefa9188b121e86abf32547
-core|openzeppelin-contracts-fda6b85f|git|https://github.com/OpenZeppelin/openzeppelin-contracts|fda6b85f2c65d146b86d513a604554d15abd6679|95afdb2052758a3a3ca153d07a328747f732af516651b231f6154322b775085c|ca37933ccdf02f8d8d549e86deac97239ec7516f
-core|forge-std-88c8a288|git|https://github.com/foundry-rs/forge-std|88c8a2886f6f64c846ae57533a36361acb81683a|8401226cdbba19d3640f90d1868c68fc1b9f91b0c79c598bdd7ad60903c62a35|92bb6f3538c130f4874f478d05d1c90b28e41997
+core|falcon-rs-0.4.0|crate|falcon-rs|0.4.0|7efd548cc428112069ef69eb36713d1e9a7bd577aa2b500742777bcb9d3a1d26|ce1881a943e0072ba67d67e697b23d5ee08daa40
+core|openzeppelin-contracts-5.7.0|git|https://github.com/OpenZeppelin/openzeppelin-contracts|cab19933c33c2ad1d4c7a84864a3601dddfd16f3|6a7825498359344ddde5fbc5e97707b18b78f863dd5dff8aaa46fea8572046b9|81034bc575199aa38658327f1c7643cbb94bd541
+core|forge-std-1.17.0|git|https://github.com/foundry-rs/forge-std|f3dae6e6ee381f25eb6a246f7da9b85c91a68219|4cc0357be33802a624b60da9a18726628190a0fc8ff7e3de16d60c7f5231226a|1b681a9fd4f2eb68670e529082b158903abde81e
 kat|lazer-3330e48|git|https://github.com/lazer-crypto/lazer|3330e487228f633eceb322807b13a596b516770f|d84efa27e9da25602dc844e561582c37e79c8c25405350fc3842e8a5dff02d4a|930143bfdf00172100a2c6ca8a0df4f6e7e7d2d2
 research|leaky-LWE-Estimator-0a9caf8|git|https://github.com/lducas/leaky-LWE-Estimator|0a9caf8bf0f80097724e0c6147194c52c6b90f86|200aa5fd0f441e120cf31cd6926789b2ac4b9ff03136709048259f8512fafcf0|ff8f143c948362d60c6c49f8b3be7bc9dfb62bee
 research|lattice-estimator-53da598|git|https://github.com/malb/lattice-estimator|53da5982597709ba0fdf94ea37a84d822310fd84|6e44b984b1d0470f73087ed62da650ad12d8f867871cce61feb5aa61fe263fd9|7cb765baf3bb401580c08f678dcee8c6f35e66d1
@@ -38,17 +38,13 @@ research|lattice-estimator-53da598|git|https://github.com/malb/lattice-estimator
 # (4b)). install writes each link of its groups (relative, inside this tree) and replaces an old
 # link; a real directory there is refused (LINK_IS_A_DIRECTORY: the copy the old evm_libs.sh installed; remove it).
 LINKS='
-smartcontracts/evm/lib/openzeppelin-contracts|openzeppelin-contracts-fda6b85f
-smartcontracts/evm/lib/forge-std|forge-std-88c8a288
+smartcontracts/evm/lib/openzeppelin-contracts|openzeppelin-contracts-5.7.0
+smartcontracts/evm/lib/forge-std|forge-std-1.17.0
 '
 # falcon-rs-0.3.1 as the Fable audit read it (docs/audit/audited/vendor-falcon-rs.md): the package's tree plus the
 # VENDORED.md of 5120ac3c5 (blob c0866a60), which then sat inside the directory
 AUDIT_TREE=57a1aa39f980835a94100cf0b0d81bf8b221752e
 AUDIT_VENDORED_BLOB=c0866a60d826f57b50928e65231c55b57d47910e
-# pqclean-falcon-seeded is built from two crates (their Cargo.lock sha256 when ua-rs used them; vendor/README.md)
-PQC_FALCON_SHA=01a0e72acca23e8bc9886f26396adbc1a2c71fc0b841723415ee245cdc5b395c
-PQC_INTERNALS_SHA=b4a326caf27cbf2ac291ca7fd56300497ba9e76a8cc6a7d95b7a18b57f22b61d
-
 say() { echo "vendor: $*"; }
 die() {
     echo "vendor: $*" >&2
@@ -106,32 +102,16 @@ crate() {
     rm -f "$f"
 }
 
-# PQClean Falcon-padded-512 / -1024 (clean, MIT) from pqcrypto-falcon 0.4.1 and common/fips202.{c,h} (public domain) from
-# pqcrypto-internals 0.2.11, copied as shipped but for one mechanical rename, so this build links beside another PQClean
-# copy (a dependent's pqcrypto-falcon) without a duplicate symbol:
-#   PQCLEAN_FALCONPADDED512_CLEAN_  -> SCAAS_UA_FNDSA512_
-#   PQCLEAN_FALCONPADDED1024_CLEAN_ -> SCAAS_UA_FNDSA1024_
-#   shake128* shake256* sha3_256* sha3_384* sha3_512* (fips202's API) -> scaas_ua_shake128* ...
-# `pqclean.c` (the NIST API wrapper, which draws its randomness through `randombytes`) is not taken: ua-rs builds
-# vendor/pqclean-falcon-seeded.local/seeded.c, that wrapper with the randomness passed in (ua-rs-sign T3b, MD-8).
-pqclean() { # tmp out
-    crate pqcrypto-falcon 0.4.1 "$PQC_FALCON_SHA" "$1"
-    crate pqcrypto-internals 0.2.11 "$PQC_INTERNALS_SHA" "$1"
-    for n in 512 1024; do
-        src="$1/pqcrypto-falcon-0.4.1/pqclean/crypto_sign/falcon-padded-$n/clean"
-        mkdir -p "$2/falcon-padded-$n"
-        for f in api.h inner.h fpr.h codec.c common.c fft.c fpr.c keygen.c rng.c sign.c vrfy.c; do
-            rename "$src/$f" "$2/falcon-padded-$n/$f"
-        done
-    done
-    cp "$1/pqcrypto-falcon-0.4.1/pqclean/crypto_sign/falcon-padded-512/clean/LICENSE" "$2/LICENSE"
-    rename "$1/pqcrypto-internals-0.2.11/cfiles/fips202.c" "$2/fips202.c"
-    rename "$1/pqcrypto-internals-0.2.11/include/fips202.h" "$2/fips202.h"
-}
-rename() {
-    sed -E -e 's/PQCLEAN_FALCONPADDED512_CLEAN_/SCAAS_UA_FNDSA512_/g' \
-        -e 's/PQCLEAN_FALCONPADDED1024_CLEAN_/SCAAS_UA_FNDSA1024_/g' \
-        -e 's/(^|[^[:alnum:]_])(shake128|shake256|sha3_256|sha3_384|sha3_512)/\1scaas_ua_\2/g' "$1" >"$2"
+# falcon-rs 0.4.0's feature `round3` is the published falcon-rs 0.3.1, a crates.io dependency (`falcon-round3`, `=0.3.1`):
+# the one step on this package points it at vendor/falcon-rs-0.3.1 (the audited tree), so cargo builds that copy and no
+# second one from the registry. One line added to Cargo.toml, nothing else edited (ARCH-POS-30, owner 2026-11-28).
+round3_path() { # package dir
+    m=$1/Cargo.toml
+    [ "$(grep -c '^\[dependencies\.falcon-round3\]$' "$m")" = 1 ] || die "ROUND3_DEP_MISSING: $m"
+    sed -i.orig -e '/^\[dependencies\.falcon-round3\]$/a\
+path = "../falcon-rs-0.3.1"' "$m"
+    [ "$(diff "$m.orig" "$m" | grep -c '^>')" = 1 ] || die "ROUND3_STEP_FAILED: $m"
+    rm -f "$m.orig"
 }
 
 # check one row: 0 when the directory's tree equals the pin (a git package: its commit and sha256 too)
@@ -223,8 +203,8 @@ ROW
             rm -f "$t/$pkg-$ver/.cargo-ok" "$t/$pkg-$ver/.cargo_vcs_info.json"
             rmdir "$t/out"
             mv "$t/$pkg-$ver" "$t/out"
+            [ "$dir" != falcon-rs-0.4.0 ] || round3_path "$t/out"
             ;;
-        pqclean) pqclean "$t" "$t/out" ;;
         git)
             gitpkg "$pkg" "$ver" "$t/out"
             f=$(filesum "$t/out")

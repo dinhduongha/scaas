@@ -633,7 +633,7 @@ PDAs through `VerifyingKey::from_bytes`), `sha2`, `bs58`, `base64`. `tx_id` = `0
 computed before sending; base58 when calling RPC.
 
 Vector: the v1 message + signature pinned from `@solana/kit` ≥ 8.0
-(8.4.0 installed locally with `npm i` in `smartcontracts/solana/scripts/`, script `tx_vector.mjs`, `node_modules` not committed),
+(8.6.0 installed locally with `npm i` in `smartcontracts/solana/scripts/`, script `tx_vector.mjs`, `node_modules` not committed),
 matching the kit codec byte for byte (account order is the adapter's choice; kit sorts by string collation, the validator
 does not require it); end to end compares with the RPC's signature. Durable nonce in a v1 transaction runs on a local
 validator (`AdvanceNonceAccount` first, lifetime = the nonce value). A client transaction never outlives `valid_until`: the
@@ -802,15 +802,19 @@ CU but every check is hand-written (higher audit risk), and our CU budget has ro
 ~150–250k, cap 1.4M; measured `relay_pay` 51 580 CU).
 
 No `anchor` CLI (Anchor 1.0's `anchor test` uses Surfpool; we do not need it): `cargo build-sbf`, LiteSVM inside `cargo test` (no
-validator, low RAM). Versions (user space, no sudo): Agave **4.3.0** (`solana-release-x86_64-unknown-linux-gnu.tar.bz2`, sha256 `c97289a8…3611e8` matching the
-GitHub release digest) in `~/.local/share/solana/install/releases/4.3.0`; `cargo build-sbf` 4.3.0 + platform-tools **v1.57**
-(rustc 1.95 sbpf); **Anchor 1.2.0** (`anchor-lang`/`anchor-spl` crates); **LiteSVM 0.17.0** (`precompiles`), whose Agave 4.3
+validator, low RAM). Versions (user space, no sudo): Agave **4.4.2** (`solana-release-x86_64-unknown-linux-gnu.tar.bz2`, sha256 `165d29fa…467b1b` matching the
+GitHub release digest; before the bump round of 2026-11-29: 4.3.0, sha256 `c97289a8…3611e8`, locally in
+`~/.local/share/solana/install/releases/4.3.0`); `cargo build-sbf` (the 4.4.2 tarball ships cargo-build-sbf 4.5.0) + platform-tools **v1.57**
+(rustc 1.95 sbpf). Since cargo-build-sbf 4.4.0 the default target is **SBPFv3** (`--arch v3`; 4.3.0 built v0): the program
+shrinks (scaas.so 735,208 -> 695,912 B) and its CU moves; SBPFv3 deployment and execution (feature
+`5cC3foj77CWun58pC51ebHFUWavHWKarWyR5UUik7dnC`, SIMD-0178 / 0189 / 0377) is active on mainnet since epoch 993 and on devnet
+since epoch 1069 (checked 2026-11-29); LiteSVM 0.18.2 runs it; **Anchor 1.2.2** (`anchor-lang`/`anchor-spl` crates; `anchor-spl` with `default-features = false` names `solana-v3`, its default generation, for the token interfaces); **LiteSVM 0.18.2** (`precompiles`), whose Agave 4.3
 crates need **rustc ≥ 1.97.1** for the host test (the root `rust-toolchain.toml`, the repository's one toolchain, [ARCH-POS-12](../decisions.md#ARCH-POS-12)); LiteSVM
 includes the secp256r1 precompile (`agave-precompiles` 4.3, feature `enable_secp256r1_precompile` on by default), so passkey
 tests (real vectors, high-S, origin, UV) run in LiteSVM. Builds are memory-heavy: `CARGO_BUILD_JOBS=2`, never in parallel
 with another heavy build. BUILT.
 Dev-only advisories: `agave-precompiles` pins `ed25519-dalek =1.0.1` in every release (Agave consensus; checked up to
-4.5.0-beta.0), which brings `curve25519-dalek` 3.2.0 and `rand` 0.7.3 into `Cargo.lock` through LiteSVM, a dev-dependency. None
+4.4.2 on crates.io, 2026-11-29), which brings `curve25519-dalek` 3.2.0 and `rand` 0.7.3 into `Cargo.lock` through LiteSVM, a dev-dependency. None
 is in the on-chain program or a shipped artifact, and the precompile only verifies; the three Dependabot alerts (GHSA-w5vr-6qhr-36cc,
 GHSA-x4gp-pqpj-f43q, GHSA-cq8v-f236-94qc) were dismissed as tolerable risk on 2026-11-08 (owner). A LiteSVM release whose
 Agave crates drop `=1.0.1` is taken when it appears.

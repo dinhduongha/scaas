@@ -230,7 +230,7 @@ pub enum Error {
     KindUnavailable,
     /// The OS random number generator failed.
     Rng,
-    /// Falcon key generation gave up after falcon-rs's 1,000 attempts (wasm32; PQClean loops on), probability below
+    /// Falcon key generation gave up after falcon-rs's 1,000 attempts (PQClean looped on), probability below
     /// 2^-1000 with a working stream (CLI-UAL-66, Fable audit FR-9): no key.
     FalconKeygenCap,
     /// A Falcon signature this build made that does not verify under its own key: a fault (CLI-UAL-66, FR-12); nothing

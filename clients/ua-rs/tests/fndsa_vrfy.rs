@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Gate of the wasm32 Falcon path (owner 2026-11-26, CLI-UAL-66), natively: every FN-DSA row of tests/fndsa/rows.rs through
-//! PQClean (`pq::verify_raw`) and through src/falcon/soft.rs (the vendored falcon-rs 0.3.1, `fpemu`, the code wasm32 runs,
-//! included here as it is), after src/falcon.rs's length checks; with `vectors`, the wallet cases of tests/fndsa/sign.rs:
-//! falcon-rs's key pair of each HKDF seed and its signature with the same fixed randomness byte-equal to PQClean's, and the key
-//! pairs of 1,000 seeds per degree (Fable audit FR-5). Sign-side refusals of soft.rs, and a guard that soft.rs uses falcon-rs's
-//! round-3 API only (FR-8).
-//! falcon-rs's FIPS 206 API (`FnDsaSignature::verify`, its `safe_api`) is counted too: it hashes `nonce ‖ 0x00 ‖ len(ctx) ‖ ctx ‖ m`, not
+//! Gate of the Falcon path (owner 2026-11-26, CLI-UAL-66), natively: every FN-DSA row of tests/fndsa/rows.rs (their verdicts
+//! written by noble, the PQClean C's equal) through `pq::verify_raw` and through src/falcon/soft.rs (falcon-rs 0.4.0 `round3`, the
+//! re-exported 0.3.1, `fpemu`, included here as it is), after src/falcon.rs's length checks; with `vectors`, the wallet cases of
+//! tests/fndsa/sign.rs: falcon-rs's key pair of each HKDF seed and its signature with the same fixed randomness, their digest
+//! PQClean's, and the key pairs of 1,000 seeds per degree against PQClean's digest (Fable audit FR-5). Since 2026-11-29 the wallet
+//! itself runs falcon-rs on every target (ARCH-POS-30), so the pinned digests, which the PQClean C wrote, are the reference; the
+//! run beside the live PQClean C before it left: runs/2026-11-29-deps-crypto-summary.txt. Sign-side refusals of soft.rs, and a
+//! guard that soft.rs uses falcon-rs's round-3 API only (FR-8).
+//! falcon-rs 0.3.1's FIPS 206 API (`round3::FnDsaSignature::verify`, its `safe_api`) is counted too: it hashes `nonce ‖ 0x00 ‖ len(ctx) ‖ ctx ‖ m`, not
 //! round 3's `nonce ‖ m`, so it refuses every accept row. fn-dsa-vrfy 0.4.0 failed this gate
 //! (clients/runs/2026-11-26-ua-rs-wasm-fndsa-summary.txt). tests/fndsa/wasm runs the same rows and cases in wasm32. UNAUDITED.
 #[path = "fndsa/rows.rs"]
@@ -16,7 +18,7 @@ mod sign;
 #[path = "../src/falcon/soft.rs"]
 mod soft;
 
-use falcon::{DomainSeparation, FnDsaSignature};
+use falcon::round3::{DomainSeparation, FnDsaSignature};
 use scaas_ua::pq;
 use serde_json::Value;
 
@@ -97,12 +99,12 @@ fn falcon_rs_keys_and_signs_as_pqclean() {
         );
         assert!(round3(kind, &pk, m, &ssig));
     });
-    println!("{n} wallet cases, falcon-rs = PQClean; digest {digest}");
+    println!("{n} wallet cases; digest {digest} (PQClean's)");
     assert_eq!((n, digest.as_str()), (sign::CASES, sign::DIGEST));
 }
 
-/// FR-5: seed -> key pair, falcon-rs (soft.rs) against PQClean (the wallet's keygen natively), 1,000 seeds per degree; the digest
-/// is what tests/fndsa/wasm computes on wasm32. Minutes unoptimised: CI runs it in release (job ua-rs-fndsa-wasm).
+/// FR-5: seed -> key pair, falcon-rs (soft.rs) against the wallet's keygen, 1,000 seeds per degree; the digest is PQClean's
+/// ([`sign::KEYS_DIGEST`]) and what tests/fndsa/wasm computes on wasm32. Minutes unoptimised: CI runs it in release (job ua-rs-fndsa-wasm).
 #[cfg(feature = "vectors")]
 #[test]
 #[ignore = "2,000 key generations: cargo test --release --features vectors --test fndsa_vrfy -- --include-ignored"]
@@ -119,7 +121,7 @@ fn falcon_rs_key_pairs_equal_pqclean_over_many_seeds() {
         );
     });
     println!(
-        "{n} key pairs, falcon-rs = PQClean; digest {digest}; {:.1} s",
+        "{n} key pairs; digest {digest} (PQClean's); {:.1} s",
         t.elapsed().as_secs_f64()
     );
     assert_eq!(
@@ -152,12 +154,12 @@ fn soft_sign_refusals() {
     }
 }
 
-/// FR-8: soft.rs names no falcon-rs path but `::falcon::falcon` (as `r3`) and the SHAKE context type.
+/// FR-8: soft.rs names no falcon-rs path but `::falcon::round3::falcon` (as `r3`) and the SHAKE context type.
 #[test]
 fn soft_uses_the_round3_api_only() {
     const ALLOWED: [&str; 2] = [
-        "::falcon::falcon as r3",
-        "::falcon::shake::InnerShake256Context",
+        "::falcon::round3::falcon as r3",
+        "::falcon::round3::shake::InnerShake256Context",
     ];
     let mut code: String = include_str!("../src/falcon/soft.rs")
         .lines()

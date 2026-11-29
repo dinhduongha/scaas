@@ -298,8 +298,8 @@ fn offsets(slot: &[u8; 32]) -> (usize, usize) {
 /// `c += x` lane-wise mod q (`x` 64-bit lanes, `< 2^B`).
 fn add(c: &mut [u64], x: &[u8]) {
     c.iter_mut()
-        .zip(x.chunks_exact(8))
-        .for_each(|(a, b)| *a = (*a + u64::from_be_bytes(b.try_into().expect("8 bytes"))) % Q);
+        .zip(x.as_chunks::<8>().0)
+        .for_each(|(a, b)| *a = (*a + u64::from_be_bytes(*b)) % Q);
 }
 /// `c += Trivial(digits(amount))`: `v[i] += Δ·digit_i` mod q (`PqzCt.addTrivial`).
 fn add_trivial(c: &mut [u64], amount: u64) {

@@ -69,7 +69,9 @@ fn sha256(b: &[u8]) -> [u8; 32] {
 }
 
 async fn get(path: &str) -> Value {
-    reqwest::get(format!("{REST}{path}"))
+    scaas_rpc::tls::client()
+        .get(format!("{REST}{path}"))
+        .send()
         .await
         .unwrap()
         .json()
@@ -80,7 +82,7 @@ async fn get(path: &str) -> Value {
 async fn balance(owner: &Addr, asset: &str) -> u64 {
     let body = json!({"function": "0x1::primary_fungible_store::balance", "type_arguments": ["0x1::object::ObjectCore"],
         "arguments": [addr_hex(owner), asset]});
-    let v: Value = reqwest::Client::new()
+    let v: Value = scaas_rpc::tls::client()
         .post(format!("{REST}/view"))
         .json(&body)
         .send()
@@ -96,7 +98,7 @@ async fn balance(owner: &Addr, asset: &str) -> u64 {
 }
 
 async fn fund(a: &Addr) {
-    let r = reqwest::Client::new()
+    let r = scaas_rpc::tls::client()
         .post(format!(
             "{FAUCET}/mint?amount=1000000000&address={}",
             addr_hex(a)

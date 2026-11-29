@@ -314,7 +314,7 @@ fn webauthn_grammar_net_all_04() {
     use p256::ecdsa::signature::hazmat::PrehashSigner;
     use scaas_near_common::webauthn::{self, b64url, AuthError};
     let sk = p256::ecdsa::SigningKey::from_bytes(&[9u8; 32].into()).unwrap();
-    let key: [u8; 64] = sk.verifying_key().to_encoded_point(false).as_bytes()[1..]
+    let key: [u8; 64] = sk.verifying_key().to_sec1_point(false).as_bytes()[1..]
         .try_into()
         .unwrap();
     let rp = near_sdk::env::sha256_array(b"pay.scaas.test");
@@ -330,7 +330,7 @@ fn webauthn_grammar_net_all_04() {
             [&ad[..], &near_sdk::env::sha256_array(cd.as_bytes())].concat(),
         );
         let sig: p256::ecdsa::Signature = sk.sign_prehash(&h).unwrap();
-        let sig = sig.normalize_s().unwrap_or(sig).to_bytes().into();
+        let sig = sig.normalize_s().to_bytes().into();
         webauthn::verify(
             &key,
             &ch,

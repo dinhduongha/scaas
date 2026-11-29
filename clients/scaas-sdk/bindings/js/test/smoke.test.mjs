@@ -205,7 +205,7 @@ test("store, authenticator, PRF, events, copy calls", async () => {
   );
   const id = (await s.vault().import_words({ label: "Main", words: wh, vault_passphrase: secret(PASS) })).id;
   let changed = false;
-  for (let ev; (ev = await sub.next(200)) !== undefined; ) changed ||= "KeystoreChanged" in ev;
+  for (let ev; (ev = await sub.next(200)) !== undefined;) changed ||= "KeystoreChanged" in ev;
   assert.ok(changed, "next: KeystoreChanged");
 
   // the PRF return: a JS authenticator writes it by the copy call; the passkey unlock opens the seed with it

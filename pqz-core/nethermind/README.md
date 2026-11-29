@@ -192,7 +192,7 @@ not the reviewed one` unless the two hashes are equal; the Dockerfile checks the
 value and the plugin refuses to start with any other library. A change to the library is therefore: build, review the
 new hash (the failure line prints it), set it in `SelfTest.cs`, commit, build again (the `ffi` stage comes from the
 cache). Since the R0 review fix part b `SelfTest.cs` holds one reviewed hash per set; at `n2304-kmax4096` it is
-`dd0e7668…e5601`, the library of `2.2.0-pqz5` and `2.2.0-pqz6`. `clang` in the Dockerfile is pinned to exact Debian 12 package versions.
+`dd0e7668…e5601`, the library of `2.2.0-pqz5` and `2.2.0-pqz6`. `clang` in the Dockerfile is pinned to exact Debian 13 package versions (clang 19.1.7; Debian 12, clang 14, before 2026-11-29).
 
 The commands show the first image label, `pqz1`; the live image is `pqz6` (above). History: the multi-recipient
 calibration of 2026-10-17 was `calibrate.sh pqz2 --ops 7`: it writes only the op 7 rows
@@ -212,7 +212,8 @@ bin/corpus-ffi-<rev>.jsonl` and `e2e.py … --corpus bin/corpus-ffi-<rev>.jsonl`
 
 **Port** (commits on branch `nethermind-2.2`): base `nethermind/nethermind:2.2.0@sha256:5cc0061e…`, SDK
 `10.0.402-resolute@sha256:6924c5c6…` (2.2.0's build SDK; its runtime is .NET 10.0.13 with OpenSSL 3.5.5, as the base
-image). Changes Nethermind 2.x forced:
+image; since 2026-11-29 `10.0.404-resolute@sha256:2d64f50b…`, runtime 10.0.15, the owner's floor: the base image stays
+2.2.0 until a stable Nethermind image ships >= 10.0.15, see the Dockerfile). Changes Nethermind 2.x forced:
 
 | Nethermind 2.x | Plugin change |
 |---|---|

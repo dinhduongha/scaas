@@ -7,20 +7,40 @@
     "test": "npm run build && jest",
     "shim": "tsc -p tsconfig.shim.json && node build/shim/shim/server.js"
   },
+  "//": [
+    "Held (ARCH-POS-30 exceptions, review 2027-02-28):",
+    "@tact-lang/compiler 1.6.13 is the newest release; npm deprecates every version ('learn Tolk instead'); the successor @ton/tolk-js compiles another language, so it ends only with a port of the contracts to Tolk (owner).",
+    "typescript stays on 6.0.3 (7.0.2 exists): ts-jest 29.4.15, its newest release, declares peer typescript >=4.3 <7; ends with a ts-jest that accepts 7.",
+    "overrides: zod 4.6.7 over @tact-lang/compiler's and @ton/ton's ^3 (GHSA-mrhx-c7xc-m3w5: no 3.x fix); protobufjs 8.8.1 over ipfs-unixfs 6.0.9's ^6.10.2 (GHSA-wcpc-wj8m-hjx6, -jggg-4jg4-v7c6, -f38q-mgvj-vph7, -j3f2-48v5-ccww); the tact build is byte-identical with both. glob 14.0.6 / minimatch 11.0.9 over jest 30.5.2's glob 13 / 10 and test-exclude 7.0.2's glob 10 / minimatch 10 (GHSA-g3hv-75wg-m249 and the glob advisory of 9.0.0 - 14.0.1); tact's own glob 8 is left alone."
+  ],
   "devDependencies": {
     "@tact-lang/compiler": "1.6.13",
     "@ton/core": "0.63.1",
     "@ton/crypto": "3.3.0",
     "@ton/sandbox": "0.45.0",
-    "@ton/test-utils": "^0.11.0",
+    "@ton/test-utils": "^0.12.0",
     "@ton/ton": "16.3.0",
-    "@types/jest": "^29.5.14",
-    "jest": "^29.7.0",
-    "ts-jest": "^29.2.5",
-    "typescript": "^5.6.3"
+    "@types/jest": "^30.0.0",
+    "jest": "^30.5.2",
+    "ts-jest": "^29.4.15",
+    "typescript": "^6.0.3"
   },
   "overrides": {
     "handlebars": "4.7.10",
-    "protobufjs": "7.5.6"
+    "protobufjs": "8.8.1",
+    "zod": "4.6.7",
+    "@jest/reporters": {
+      "glob": "14.0.6"
+    },
+    "jest-config": {
+      "glob": "14.0.6"
+    },
+    "jest-runtime": {
+      "glob": "14.0.6"
+    },
+    "test-exclude": {
+      "glob": "14.0.6",
+      "minimatch": "11.0.9"
+    }
   }
 }

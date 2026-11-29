@@ -280,8 +280,8 @@ pub(crate) fn k1(seed: u8) -> k256::ecdsa::SigningKey {
 
 /// `r ‖ s ‖ v` (v = 27 / 28) of a low-s secp256k1 signature over a 32-byte prehash.
 pub(crate) fn k1_sign(sk: &k256::ecdsa::SigningKey, h: &[u8; 32]) -> StdVec<u8> {
-    let (sig, rid) = sk.sign_prehash_recoverable(h).unwrap();
-    assert!(sig.normalize_s().is_none(), "k256 signs low-s");
+    let (sig, rid) = sk.sign_prehash_recoverable(h);
+    assert_eq!(sig.normalize_s(), sig, "k256 signs low-s");
     let mut v = sig.to_bytes().to_vec();
     v.push(27 + rid.to_byte());
     v
@@ -297,11 +297,7 @@ fn webauthn_sig(env: &Env, sk: &p256::ecdsa::SigningKey, m: &[u8; 32], ext: usiz
     let mut signed = auth_data.clone();
     signed.extend_from_slice(&env.crypto().sha256(&b(env, cdj.as_bytes())).to_array());
     let sig: p256::ecdsa::Signature = sk.sign(&signed);
-    abi_encode_webauthn(
-        &auth_data,
-        cdj.as_bytes(),
-        &sig.normalize_s().unwrap_or(sig).to_bytes(),
-    )
+    abi_encode_webauthn(&auth_data, cdj.as_bytes(), &sig.normalize_s().to_bytes())
 }
 
 impl Sk {
@@ -317,13 +313,13 @@ impl Sk {
     pub(crate) fn key_data(&self, env: &Env) -> Bytes {
         let v = match self {
             Sk::Ed(k) => k.verifying_key().to_bytes().to_vec(),
-            Sk::P256(k) => k.verifying_key().to_encoded_point(false).as_bytes()[1..].to_vec(),
+            Sk::P256(k) => k.verifying_key().to_sec1_point(false).as_bytes()[1..].to_vec(),
             Sk::Wa(k) => [
-                &k.verifying_key().to_encoded_point(false).as_bytes()[1..],
+                &k.verifying_key().to_sec1_point(false).as_bytes()[1..],
                 &RP[..],
             ]
             .concat(),
-            Sk::K1(k) => k.verifying_key().to_encoded_point(false).as_bytes()[1..].to_vec(),
+            Sk::K1(k) => k.verifying_key().to_sec1_point(false).as_bytes()[1..].to_vec(),
             Sk::Ml(k) => k.verifying_key().encode().as_slice().to_vec(),
         };
         b(env, &v)
@@ -337,7 +333,7 @@ impl Sk {
             Sk::Ed(k) => k.sign(m).to_bytes().to_vec(),
             Sk::P256(k) => {
                 let s: p256::ecdsa::Signature = k.sign(m);
-                s.normalize_s().unwrap_or(s).to_bytes().to_vec()
+                s.normalize_s().to_bytes().to_vec()
             }
             Sk::Wa(k) => webauthn_sig(env, k, m, 0),
             Sk::K1(k) => k1_sign(k, m),
@@ -1125,7 +1121,7 @@ fn msig_soroban_native_member_host_auth() {
 
 /// An EOA key's 20-byte address as a native-space id.
 pub(crate) fn eoa(env: &Env, sk: &k256::ecdsa::SigningKey) -> [u8; 32] {
-    let pt = sk.verifying_key().to_encoded_point(false);
+    let pt = sk.verifying_key().to_sec1_point(false);
     let h = env
         .crypto()
         .keccak256(&b(env, &pt.as_bytes()[1..]))

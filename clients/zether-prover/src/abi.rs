@@ -13,8 +13,10 @@ pub enum Tok {
 
 /// The 32-byte words of `b` (`b.len()` a multiple of 32) as static tokens.
 pub fn words(b: &[u8]) -> Vec<Tok> {
-    b.chunks_exact(32)
-        .map(|c| Tok::Word(c.try_into().unwrap()))
+    b.as_chunks::<32>()
+        .0
+        .iter()
+        .map(|c| Tok::Word(*c))
         .collect()
 }
 

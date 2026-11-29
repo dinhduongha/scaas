@@ -6,7 +6,7 @@
 //! prime-order subgroup (BLS12-381 G1 has a cofactor).
 
 use ark_ec::short_weierstrass::{Affine, Projective, SWCurveConfig};
-use ark_ec::{CurveConfig, CurveGroup};
+use ark_ec::{AffineRepr, CurveConfig, CurveGroup};
 use ark_ff::{BigInteger, PrimeField, Zero};
 
 use crate::elgamal::BsgsSlot;
@@ -147,7 +147,7 @@ pub fn encode_point<C: ZCurve>(p: &G<C>) -> Vec<u8> {
     let a = p.into_affine();
     let l = C::COORD_LEN;
     let mut out = vec![0u8; 2 * l];
-    if a.infinity {
+    if a.is_zero() {
         return out;
     }
     put_be(&mut out[..l], &a.x.into_bigint().to_bytes_be());
@@ -259,6 +259,31 @@ mod tests {
         *bad.last_mut().unwrap() ^= 1;
         assert!(decode_point::<C>(&bad).is_err());
         assert!(decode_scalar::<C>(&order_be::<C>()).is_err());
+    }
+
+    /// arkworks 0.6 reads `(0, 0)` as the identity (`ZeroFlag = ()`): `decode_point` keeps its verdicts of 0.5, the all-zero
+    /// encoding is the identity (its explicit branch, ZetherCurves' encoding) and encodes back to zeros; a point with one
+    /// zero coordinate stays off the curve.
+    fn identity_verdicts<C: ZCurve>() {
+        let l = C::COORD_LEN;
+        assert_eq!(decode_point::<C>(&vec![0; 2 * l]).unwrap(), G::<C>::zero());
+        assert_eq!(encode_point::<C>(&G::<C>::zero()), vec![0; 2 * l]);
+        let mut y_only = vec![0; 2 * l];
+        y_only[2 * l - 1] = 1;
+        let mut x_only = vec![0; 2 * l];
+        x_only[l - 1] = 1;
+        assert!(decode_point::<C>(&y_only).is_err() && decode_point::<C>(&x_only).is_err());
+    }
+
+    #[test]
+    fn identity_verdicts_bls() {
+        identity_verdicts::<Bls12381>();
+    }
+
+    #[cfg(feature = "bn254")]
+    #[test]
+    fn identity_verdicts_bn254() {
+        identity_verdicts::<Bn254>();
     }
 
     #[cfg(feature = "bn254")]

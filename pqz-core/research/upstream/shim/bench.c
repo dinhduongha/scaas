@@ -104,13 +104,13 @@ static void setup(void) {
     short8(r0, 2048, 1, 36), short16(e10, 2048, 20, 164), short16(e20[0], 16, 20, 64);
     digits(mT[0], B);
     const uint8_t *pkf[1] = {KF.pk};
-    pqz_encrypt(pkf, 1, (const uint8_t(*)[16])mT, r0, e10, (const int16_t(*)[16])e20, uT, vT);
+    pqz_encrypt(pkf, 1, (const uint8_t (*)[16])mT, r0, e10, (const int16_t (*)[16])e20, uT, vT);
     short8(r, 2048, 1, 36), short16(e1, 2048, 20, 164);
     for (int k = 0; k < 3; k++)
         short16(e2[k], 16, 20, 64);
     digits(m[0], v), digits(m[1], bp), digits(m[2], v);
     const uint8_t *pks[3] = {KT.pk, KF.pk, KA.pk};
-    pqz_encrypt(pks, 3, (const uint8_t(*)[16])m, r, e1, (const int16_t(*)[16])e2, u, vs);
+    pqz_encrypt(pks, 3, (const uint8_t (*)[16])m, r, e1, (const int16_t (*)[16])e2, u, vs);
 
     uint8_t *p = tx_stmt;
 #ifdef PQZ_HEADER_BYTES /* rel3 layout (pq-zero-knowledge.md §7.7): 640 B header, fee a be32 word at PQZ_HDR_FEE */

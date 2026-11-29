@@ -4,9 +4,13 @@
 # by the next unrelated pull request. Weekly on the default branch and on demand (Actions tab > deps-weekly > Run workflow, or
 # `gh workflow run deps-weekly.yml --ref <branch>`), whatever the paths: every lock with a policy (each committed deny.toml
 # outside legacy/, and the five locks checked by clients/ua-rs/deny.toml, as job ua-deps), then the dated exits of the
-# accepted advisories (scripts/check_advisory_exits.py), and a report of a new frost-secp256k1 release (ua-rs FROST accept).
-# Every lock is checked before the job fails, so one run lists all.
-# Tools as scaas-ci: cargo-deny 0.20.2, cargo-audit 0.22.2, after scripts/vendor.sh install.
+# accepted advisories (scripts/check_advisory_exits.py), a report of a new frost-secp256k1 release (ua-rs FROST accept),
+# and ARCH-POS-30's check (scripts/deps_current.py: every direct dependency of every ecosystem against the newest release at
+# least 14 days old, the newest LTS where the upstream publishes one (owner 2026-11-29: .NET, Node.js, Java, Ubuntu, the
+# Android NDK); exceptions in scripts/deps_exceptions.toml; red on a major or minor behind without one, on a passed
+# review date, or when a registry does not answer; a patch behind only warns). Every lock is checked before the job
+# fails, so one run lists all; each step runs even when an earlier one is red.
+# Tools as scaas-ci: cargo-deny 0.22.1, cargo-audit 0.23.0, after scripts/vendor.sh install.
 name: deps-weekly
 
 on:
@@ -18,15 +22,15 @@ permissions:
   contents: read
 
 env:
-  RUST_TOOLCHAIN: "1.97.1" # the root rust-toolchain.toml (ARCH-POS-12)
-  RUSTUP_TOOLCHAIN: "1.97.1"
+  RUST_TOOLCHAIN: "1.100.1" # the root rust-toolchain.toml (ARCH-POS-12)
+  RUSTUP_TOOLCHAIN: "1.100.1"
 
 jobs:
   deps:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      # cargo metadata needs vendor/falcon-rs-0.3.1 for every crate over ua-rs (ARCH-POS-24, scripts/vendor.sh)
+      # cargo metadata needs vendor/falcon-rs-0.4.0 (and the 0.3.1 it re-exports) for every crate over ua-rs (ARCH-POS-24, scripts/vendor.sh)
       - name: vendor/ at its pins
         run: |
           scripts/vendor.sh install
@@ -34,9 +38,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
-      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3 (2026-11-08, >= 14 days); its manifests pin each tool's sha256
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11 (2026-11-26); its manifests pin each tool's sha256
         with:
-          tool: cargo-deny@0.20.2,cargo-audit@0.22.2
+          tool: cargo-deny@0.22.1,cargo-audit@0.23.0
       - name: cargo deny and cargo audit, every lock with a policy
         run: |
           fail=
@@ -68,3 +72,12 @@ jobs:
           if [ "$v" != 3.0.0 ]; then
             echo "::warning::frost-secp256k1 $v is out: if it is on k256 >= 0.14, move ua-rs to it and drop RUSTSEC-2026-0387's FROST accept"
           fi
+      # ARCH-POS-30 (Rule "Checked, not remembered", Change (4)): its offline tests first, then the registries (one request
+      # per package, crates.io one a second; GITHUB_TOKEN for the GitHub releases API's rate limit, nothing else is sent)
+      - name: every direct dependency on the newest release (ARCH-POS-30)
+        if: ${{ !cancelled() }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 -I scripts/test_deps_current.py
+          python3 -I scripts/deps_current.py

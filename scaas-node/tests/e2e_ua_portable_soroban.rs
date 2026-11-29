@@ -543,7 +543,7 @@ async fn simulate_rpc(
         .extend(extra.as_object().unwrap().clone());
     let body =
         json!({"jsonrpc": "2.0", "id": 1, "method": "simulateTransaction", "params": params});
-    reqwest::Client::new()
+    scaas_rpc::tls::client()
         .post(rpc_url())
         .json(&body)
         .send()
@@ -1004,7 +1004,8 @@ impl Evm {
     }
 
     async fn view<C: SolCall>(&self, c: C) -> C::Return {
-        let p = ProviderBuilder::new().connect_http(self.rpc.parse().unwrap());
+        let p = ProviderBuilder::new()
+            .connect_reqwest(scaas_rpc::tls::client(), self.rpc.parse().unwrap());
         C::abi_decode_returns(
             &p.call(
                 TransactionRequest::default()
@@ -1022,7 +1023,7 @@ impl Evm {
         let from: PrivateKeySigner = DEPLOYER_KEY.parse().unwrap();
         let p = ProviderBuilder::new()
             .wallet(EthereumWallet::from(from))
-            .connect_http(self.rpc.parse().unwrap());
+            .connect_reqwest(scaas_rpc::tls::client(), self.rpc.parse().unwrap());
         let r = p
             .send_transaction(
                 TransactionRequest::default()
@@ -1085,7 +1086,8 @@ impl Evm {
     /// Owner 2026-11-03: an `msig` keeps `keccak256(pop)` (`popOf`'s 32 bytes) and a hash per slot, not the `pop`: it is rebuilt from the
     /// registry's `UAMemberSig` events of purpose `pop`, in index order, each slot checked against `memberSigHashOf`, the whole against `hash`.
     async fn msig_pop(&self, ua: &[u8; 32], key_data: &[u8], hash: &[u8]) -> Vec<u8> {
-        let p = ProviderBuilder::new().connect_http(self.rpc.parse().unwrap());
+        let p = ProviderBuilder::new()
+            .connect_reqwest(scaas_rpc::tls::client(), self.rpc.parse().unwrap());
         let f = Filter::new()
             .address(self.registry)
             .event_signature(UAMemberSig::SIGNATURE_HASH)
@@ -1140,7 +1142,8 @@ impl Evm {
     /// `(key, pqz_pop_hash, sig)` of a `setPqzKey` key: the key is the SSTORE2 pointer's code, past its STOP byte.
     async fn pqz(&self, ua: &[u8; 32]) -> (Vec<u8>, [u8; 32], Vec<u8>) {
         let k = self.view(pqzKeyOfCall { ua: ua.into() }).await;
-        let p = ProviderBuilder::new().connect_http(self.rpc.parse().unwrap());
+        let p = ProviderBuilder::new()
+            .connect_reqwest(scaas_rpc::tls::client(), self.rpc.parse().unwrap());
         let code = p.get_code_at(k.ptr).await.unwrap();
         (
             code[1..].to_vec(),
@@ -1234,7 +1237,8 @@ impl EvmLane {
                 .unwrap()
                 .to_string()
         };
-        let p = ProviderBuilder::new().connect_http(e.rpc.parse().unwrap());
+        let p = ProviderBuilder::new()
+            .connect_reqwest(scaas_rpc::tls::client(), e.rpc.parse().unwrap());
         let hash: B256 = tx.parse().unwrap();
         println!(
             "COPY evm {} {what}: gas_used {} (call job)",
@@ -1747,7 +1751,8 @@ async fn ua_portable_copy_evm_soroban_evm() {
     let (m1, m2) = ("mldsa65#2", "msig-pq/n2816-kmax65536");
     copy_registration(c, m1, &none).await;
     let r = Rec::of_row(&row("registrations", m2));
-    let p = ProviderBuilder::new().connect_http(c.a.rpc.parse().unwrap());
+    let p =
+        ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), c.a.rpc.parse().unwrap());
     let e = p
         .call(
             TransactionRequest::default()

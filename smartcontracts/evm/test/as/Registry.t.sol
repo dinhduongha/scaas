@@ -25,9 +25,11 @@ contract RegistryTest is RegFixture {
     /// The canonical registry runtime's code hash (a pin: it moves with the registry's source, its interface or the
     /// compiler settings, old -> new in the commit).
     ///      Fix3 CTR-GOV-28 (`setKycProvider` and `setCompliance` take `chainUid_`): 0x1dc2f8a7…8da4 -> 0x368a66a3…0383.
-    ///      code-format F2 (`bytecode_hash = "none"`: the metadata hash leaves the runtime; its code unchanged) -> this.
+    ///      code-format F2 (`bytecode_hash = "none"`: the metadata hash leaves the runtime; its code unchanged):
+    ///      0xfed7b10b…e225. Contract toolchain round 2026-11-29 (solc 0.8.38, OpenZeppelin 5.7.0, the rebuilt
+    ///      `RescueVault`'s `SCAAS_DEV_RESCUE`): 0xfed7b10b…e225 -> this.
     bytes32 internal constant COMPLIANCE_REGISTRY_CODEHASH =
-        0xfed7b10bb56d6e48e0edd634cc61d7960686cb10a2c1479cd64fe5ee59cde225;
+        0x7eadec22d85a9a492093f9bc207404c7a35e70b9692cea287784b5b560228295;
     uint64 internal constant ACCR = 2;
     uint64 internal constant MAX = type(uint64).max;
     bytes32 internal constant ACC = bytes32(uint256(0xACC));

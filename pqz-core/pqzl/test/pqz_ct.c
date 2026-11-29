@@ -62,7 +62,7 @@ int main(int argc, char **argv) {
         VALGRIND_MAKE_MEM_UNDEFINED(seed_enc, 32);
         VALGRIND_MAKE_MEM_UNDEFINED(msgs, sizeof msgs);
         const uint8_t *pks[2] = {pk[0], pk[1]};
-        rc |= pqz_enc_seed(pks, 2, (const uint8_t(*)[16])msgs, seed_enc, ct, vs, r, e1, e2, &ctr2);
+        rc |= pqz_enc_seed(pks, 2, (const uint8_t (*)[16])msgs, seed_enc, ct, vs, r, e1, e2, &ctr2);
         VALGRIND_MAKE_MEM_DEFINED(ct, PQZ_POLYVEC_BYTES); /* the ciphertext */
         VALGRIND_MAKE_MEM_DEFINED(vs, sizeof vs);
         VALGRIND_MAKE_MEM_DEFINED(msgs, sizeof msgs);

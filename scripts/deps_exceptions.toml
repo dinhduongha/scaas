@@ -1,0 +1,231 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+# Written exceptions of ARCH-POS-30 (docs/decisions.md#ARCH-POS-30), read by scripts/deps_current.py. A dependency held
+# below the line has one row here AND a comment beside its pin. Fields (all required except `path`):
+#   name       the row's name as deps_current.py prints it (a glob: p3-*)
+#   ecosystem  cargo, npm, pub, go, pypi, nuget, dotnet, cmake, actions, vendor, toolchain
+#   line       the held version line: a prefix of the version in use (0.31, 1.97, 3330e48)
+#   reason     an owner ruling id, or the upstream crate@version that holds it
+#   ends       the release or event that ends the exception
+#   review     YYYY-MM-DD; the check fails once this date has passed
+#   path       optional: only manifests under this path
+# No row is needed for an LTS line (owner 2026-11-29): for .NET, Node.js, Java, Ubuntu and the Android NDK the check's
+# target is already the newest LTS (deps_current.py LTS_KEYS), so .NET 10 (LTS) is current while 11 (STS) exists.
+# The check fails on a row behind without an exception (a patch behind only warns) and on a passed review date; it reports
+# a row here that holds nothing as STALE. Changes move only with the reason in the commit.
+# Qt has no row either: the check reads no Qt pin; Qt follows its LTS line, 6.12 at its newest patch until 6.16 (owner
+# 2026-11-29). Holds on pins the check does not read (the Nethermind base image 2.2.0, cargo-deny 0.22.1, clang 18 of the
+# pqz jobs, stellar-cli 30.0.0, the CI tool wasm-bindgen-cli's rouille) are written in docs/decisions.md (ARCH-POS-30,
+# the Changes of 2026-11-29) and beside each pin, not here: a row would only print STALE.
+
+[[exception]]
+name = "solc"
+ecosystem = "toolchain"
+line = "0.8.38"
+reason = "ARCH-POS-30 Change (owner 2026-11-28) (2): the contract round moves solc to 0.8.38, not the newest"
+ends = "the next contract-toolchain ruling (bytecode, gas pins and size baseline move with solc)"
+review = "2027-02-28"
+
+[[exception]]
+name = "foundry"
+ecosystem = "toolchain"
+line = "1.9"
+reason = "ARCH-POS-30 Change (owner 2026-11-28) (2): the contract round moves Foundry to 1.9.0, not the newest"
+ends = "the next contract-toolchain ruling (the forge every gas figure and KAT is made with)"
+review = "2027-02-28"
+
+[[exception]]
+name = "lazer-3330e48"
+ecosystem = "vendor"
+line = "3330e48"
+reason = "the golden-KAT reference commit (params/sets/<set>/lazer-3330e48-kat.json) and the base of the pqzl fork"
+ends = "a LaZer release that touches the pqzl subset: a new fork base with new goldens and a full gate"
+review = "2027-02-28"
+
+[[exception]]
+name = "lattice-estimator-53da598"
+ecosystem = "vendor"
+line = "53da598"
+reason = "research only: the PQZ parameter sets' security estimates of record were made with this commit"
+ends = "a re-estimate run (make.sh e_s1) before mainnet, by owner order"
+review = "2027-02-28"
+
+[[exception]]
+name = "p3-*"
+ecosystem = "cargo"
+line = "0.9.0-rc"
+path = "pqz-core/pqzh/stark-backup/"
+reason = "controller call 2026-11-28: Plonky3 has no stable release above 0.9.0-rc.1 (the newest stable is 0.8.0)"
+ends = "Plonky3 0.9.0"
+review = "2027-02-28"
+
+[[exception]]
+name = "slh-dsa"
+ecosystem = "cargo"
+line = "0.2.0-rc"
+reason = "NET-SOR-17 (docs/networks/soroban.md, Clients): exact pin =0.2.0-rc.5, a release candidate to re-pin before the mainnet freeze; no stable release above it (the newest stable is 0.1.0)"
+ends = "slh-dsa 0.2.0"
+review = "2027-02-28"
+
+[[exception]]
+name = "uniffi"
+ecosystem = "cargo"
+line = "0.31"
+reason = "upstream: uniffi-bindgen-go v0.7.1+v0.31.0 and uniffi-bindgen-cpp v0.10.0+v0.31.0 generate for uniffi 0.31 only"
+ends = "uniffi-bindgen-go and uniffi-bindgen-cpp releases on the newest uniffi"
+review = "2027-02-28"
+
+[[exception]]
+name = "curve25519-dalek"
+ecosystem = "cargo"
+line = "4"
+reason = "ARCH-POS-25; upstream schnorrkel 0.11.5 (its newest release, curve25519-dalek ^4.1.3, ua-rs feature fam-dot) and the one curve25519-dalek of ua-rs deny.toml; pqz-ffi is in scaas-ua's graph and its sealed opening's X25519 is ua-rs wallet/kem.rs's ladder"
+ends = "a schnorrkel release on curve25519-dalek 5 (ua-rs and pqz-ffi move together)"
+review = "2027-02-28"
+
+[[exception]]
+name = "ed25519-dalek"
+ecosystem = "cargo"
+line = "2"
+reason = "ARCH-POS-25; upstream schnorrkel 0.11.5 (curve25519-dalek ^4) and one curve25519-dalek per lock (ua-rs and scaas-node deny.toml)"
+ends = "a schnorrkel release on curve25519-dalek 5"
+review = "2027-02-28"
+
+[[exception]]
+name = "rand_core"
+ecosystem = "cargo"
+line = "0.6"
+reason = "the rand_core 0.6 generation: upstream frost-core 3.0.0 (rand_core ^0.6) and ark-std 0.6.0 (rand ^0.8), both newest (ua-rs, zether-prover, scaas-ct); upstream eth-keystore 0.5.0 (rand ^0.8, newest) for the scaas-pqz-verifier keystore test"
+ends = "releases of frost-core and ark-std (and eth-keystore for the verifier) on rand_core >= 0.9"
+review = "2027-02-28"
+
+[[exception]]
+name = "rand_chacha"
+ecosystem = "cargo"
+line = "0.3"
+reason = "the rand_core 0.6 generation: upstream frost-core 3.0.0 and ark-std 0.6.0"
+ends = "releases of frost-core and ark-std on rand_core >= 0.9"
+review = "2027-02-28"
+
+[[exception]]
+name = "getrandom"
+ecosystem = "cargo"
+line = "0.2"
+reason = "the rand_core 0.6 generation's getrandom (its wasm32 `js` backend is set here): upstream frost-core 3.0.0, ark-std 0.6.0 and alloy 2.6.1 (k256 0.13 / elliptic-curve 0.13, rand_core 0.6); pqchat-core and scaas-sdk also draw their UUID v4 ids from it"
+ends = "releases of frost-core, ark-std and alloy on rand_core >= 0.9"
+review = "2027-02-28"
+
+[[exception]]
+name = "rand"
+ecosystem = "cargo"
+line = "0.8"
+path = "scaas-node/"
+reason = "upstream eth-keystore 0.5.0 (its newest, rand ^0.8): keys.rs hands it a rand 0.8 rng"
+ends = "an eth-keystore release on rand_core >= 0.9"
+review = "2027-02-28"
+
+[[exception]]
+name = "sha2"
+ecosystem = "cargo"
+line = "0.10"
+reason = "sha2-for-ark: upstream ark-ff 0.6.0 (its newest release), whose DefaultFieldHasher takes digest ^0.10 (BLS12-381 hash to curve in ua-rs and zether-prover)"
+ends = "an ark-ff release on digest 0.11"
+review = "2027-02-28"
+
+[[exception]]
+name = "wasm-streams"
+ecosystem = "cargo"
+line = "0.5"
+path = "clients/scaas-rpc/"
+reason = "CLI-SDK-33 (exact pin, restated =0.5.0 by the ARCH-POS-30 controller Change of 2026-11-29); upstream reqwest 0.13.5 takes wasm-streams ^0.5"
+ends = "a reqwest release on a newer wasm-streams line"
+review = "2027-02-28"
+
+[[exception]]
+name = "solana-*"
+ecosystem = "cargo"
+line = "3"
+path = "smartcontracts/solana/"
+reason = "upstream litesvm 0.18.2 (newest): solana-keypair ^3.1.2, solana-signer ^3.0.1, solana-clock ~3.2.0, the types LiteSVM takes and returns"
+ends = "a LiteSVM release on solana-keypair 4, solana-signer 4, solana-clock 4"
+review = "2027-02-28"
+
+[[exception]]
+name = "solana-*"
+ecosystem = "cargo"
+line = "4"
+path = "smartcontracts/solana/"
+reason = "upstream litesvm 0.18.2 (newest): solana-transaction ^4.1.5, solana-message ^4.2.4, solana-account ^4.3.0"
+ends = "a LiteSVM release on solana-transaction 6, solana-message 6, solana-account 5"
+review = "2027-02-28"
+
+[[exception]]
+name = "typescript"
+ecosystem = "npm"
+line = "6"
+path = "smartcontracts/ton/"
+reason = "upstream ts-jest 29.4.15 (newest) declares peer typescript >=4.3 <7"
+ends = "a ts-jest release that accepts typescript 7"
+review = "2027-02-28"
+
+[[exception]]
+name = "attrs"
+ecosystem = "pypi"
+line = "25"
+path = "smartcontracts/algorand/"
+reason = "upstream puyapy 5.10.1 (newest) pins attrs<26"
+ends = "a puyapy release that lifts the pin"
+review = "2027-02-28"
+
+[[exception]]
+name = "cattrs"
+ecosystem = "pypi"
+line = "25"
+path = "smartcontracts/algorand/"
+reason = "upstream puyapy 5.10.1 (newest) pins cattrs<26"
+ends = "a puyapy release that lifts the pin"
+review = "2027-02-28"
+
+[[exception]]
+name = "mypy"
+ecosystem = "pypi"
+line = "2.1"
+path = "smartcontracts/algorand/"
+reason = "upstream puyapy 5.10.1 (newest) pins mypy==2.1.0"
+ends = "a puyapy release that lifts the pin"
+review = "2027-02-28"
+
+[[exception]]
+name = "packaging"
+ecosystem = "pypi"
+line = "24"
+path = "smartcontracts/algorand/"
+reason = "upstream puyapy 5.10.1 (newest) pins packaging~=24.0"
+ends = "a puyapy release that lifts the pin"
+review = "2027-02-28"
+
+[[exception]]
+name = "structlog"
+ecosystem = "pypi"
+line = "25"
+path = "smartcontracts/algorand/"
+reason = "upstream puyapy 5.10.1 (newest) pins structlog<26"
+ends = "a puyapy release that lifts the pin"
+review = "2027-02-28"
+
+[[exception]]
+name = "ubuntu"
+ecosystem = "toolchain"
+line = "24.04"
+path = "pqz-core/artifact/"
+reason = "the measured toolchain of the results the artifact image reproduces (24.04 snapshot: clang-18 / lld-18 18.1.3, gcc-13 13.3.0, cmake 3.28.3; expected-results.json)"
+ends = "an owner re-measure on Ubuntu 26.04 that rewrites expected-results.json"
+review = "2027-01-31"
+
+[[exception]]
+name = "node"
+ecosystem = "toolchain"
+line = "26.8"
+path = "pqz-core/artifact/"
+reason = "the measured toolchain of the artifact image: node v26.8.1 is what expected-results.json was made with"
+ends = "an owner re-measure on the newest Node 26 LTS patch that rewrites expected-results.json"
+review = "2027-01-31"

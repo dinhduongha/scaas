@@ -28,7 +28,7 @@ impl K1 {
     fn pk(&self) -> Vec<u8> {
         self.0
             .verifying_key()
-            .to_encoded_point(true)
+            .to_sec1_point(true)
             .as_bytes()
             .to_vec()
     }
@@ -39,7 +39,7 @@ impl K1 {
     }
     fn sign_hash(&self, h: &[u8; 32]) -> Vec<u8> {
         let s: k256::ecdsa::Signature = self.0.sign_prehash(h).unwrap();
-        s.normalize_s().unwrap_or(s).to_bytes().to_vec()
+        s.normalize_s().to_bytes().to_vec()
     }
     fn auth(&self, payload: &[u8], from: &str) -> Auth {
         Auth {
@@ -304,12 +304,12 @@ fn passkey_auth(sk: &p256::ecdsa::SigningKey, payload: &[u8]) -> Auth {
     let mut msg = ad.clone();
     msg.extend_from_slice(&sha256(cdj.as_bytes()));
     let sig: p256::ecdsa::Signature = sk.sign_prehash(&sha256(&msg)).unwrap();
-    let sig = sig.normalize_s().unwrap_or(sig);
+    let sig = sig.normalize_s();
     Auth {
         scheme: "passkey".into(),
         pubkey: sk
             .verifying_key()
-            .to_encoded_point(false)
+            .to_sec1_point(false)
             .as_bytes()
             .to_vec()
             .into(),
@@ -323,11 +323,7 @@ fn passkey_auth(sk: &p256::ecdsa::SigningKey, payload: &[u8]) -> Auth {
 fn passkey_scheme_pays_from_its_derived_address() {
     let mut w = world();
     let sk = p256::ecdsa::SigningKey::from_bytes(&[3u8; 32].into()).unwrap();
-    let pk = sk
-        .verifying_key()
-        .to_encoded_point(false)
-        .as_bytes()
-        .to_vec();
+    let pk = sk.verifying_key().to_sec1_point(false).as_bytes().to_vec();
     let from = w
         .app
         .api()
@@ -354,7 +350,7 @@ fn passkey_scheme_pays_from_its_derived_address() {
     let mut compressed = auth.clone();
     compressed.pubkey = sk
         .verifying_key()
-        .to_encoded_point(true)
+        .to_sec1_point(true)
         .as_bytes()
         .to_vec()
         .into();
@@ -1660,11 +1656,7 @@ fn relay_fee_passkey_payer() {
     let mut w = world();
     let r = rf(&mut w);
     let sk = p256::ecdsa::SigningKey::from_bytes(&[5u8; 32].into()).unwrap();
-    let pk = sk
-        .verifying_key()
-        .to_encoded_point(false)
-        .as_bytes()
-        .to_vec();
+    let pk = sk.verifying_key().to_sec1_point(false).as_bytes().to_vec();
     let from = w
         .app
         .api()

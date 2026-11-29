@@ -576,7 +576,7 @@ The rejected backends' code and runs are kept in `pqzh/stark-backup/` as the rec
 
 ## 6. Build, test, run
 
-**Requirements:** clang / lld 18 (`wasm-ld-18`), node ≥ 26 for wasm32, Rust 1.97.1 (pinned for the repository by the root
+**Requirements:** clang / lld 18 (`wasm-ld-18`), node ≥ 26 for wasm32, Rust 1.100.1 (pinned for the repository by the root
 `rust-toolchain.toml`), Python 3 (stdlib only, run with `-I`).
 
 > **Run every heavy step under `scripts/capped`**, the repository's machine lock (at most two heavy jobs at a time by
@@ -612,7 +612,7 @@ run on that tree is the gate.
   (all four sets; works before the workflow is on the default branch), or, once it is on the default branch, Actions >
   pqz-gate > Run workflow (input `sets`: `all` or one set), `gh workflow run pqz-gate.yml -f sets=all --ref <branch>`.
   A newer push to the same branch cancels the run in progress.
-- **Jobs:** two per set on `ubuntu-24.04` (6 h each at most): part `a` runs `kat tbox sv ct ub diff`, part `b` runs
+- **Jobs:** two per set on `ubuntu-26.04` (6 h each at most): part `a` runs `kat tbox sv ct ub diff`, part `b` runs
   `fnv vectors ffi rust cargo xcheck fuzz`. One set's whole gate does not fit 6 h: the 2026-10-26 runs (four sets at once on
   the owner's 8-core machine) took about 5 h at `n2816-kmax65536` before `ct` and `ub` existed (`diff` 2 h 23 min,
   `vectors` 53 min, `rust` 46 min, `fnv` 33 min), and the 2026-11-27 `n2304-kmax4096` run's steps took about 4 h 20 min with them

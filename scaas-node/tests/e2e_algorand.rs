@@ -140,7 +140,7 @@ fn arr_hdr(n: usize) -> Vec<u8> {
 // their own runtimes, the world is shared)
 
 async fn http(method: reqwest::Method, url: String, body: Option<(Vec<u8>, &str)>) -> (u16, Value) {
-    let c = reqwest::Client::new();
+    let c = scaas_rpc::tls::client();
     let mut r = c
         .request(method, &url)
         .header("X-Algo-API-Token", api_token())

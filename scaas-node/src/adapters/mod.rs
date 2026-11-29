@@ -111,7 +111,7 @@ pub(crate) mod testkit {
                             .into_response();
                     }
                     let pq = uri.path_and_query().map_or("", |p| p.as_str());
-                    let mut r = reqwest::Client::new()
+                    let mut r = scaas_rpc::tls::client()
                         .request(m, format!("{origin}{pq}"))
                         .body(b.to_vec());
                     if let Some(c) = h.get("content-type") {

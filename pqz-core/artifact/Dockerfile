@@ -10,6 +10,10 @@
 # the Ubuntu snapshot archive (APT_SNAPSHOT), node by version + sha256, LaZer (for --upstream) by commit, rustup-init
 # by version + sha256 and the Rust toolchain by version (rustup checks each component against the channel manifest's
 # sha256), the crates by Cargo.lock (fetched here with --locked; the runs are offline and need no network).
+# Base ubuntu:24.04 and node 26.8.1 held (deps round 2026-11-29, LTS lines: Ubuntu 26.04, Node 26.13.1): the apt pins
+# below (clang-18 / lld-18 1:18.1.3-1ubuntu1, gcc-13 13.3.0, cmake 3.28.3 from the 24.04 snapshot) and node v26.8.1
+# (expected-results.json) are the measured toolchain of the results this image reproduces; a move re-measures them and
+# rewrites expected-results.json (owner). Review by 2027-01-31.
 FROM ubuntu:24.04@sha256:534baea6a22c03a63003dbc8dbe78fe34bc0d7e595d9a9dc9834884ff530eb55
 
 ARG APT_SNAPSHOT=20261013T000000Z
@@ -18,8 +22,8 @@ ARG NODE_SHA256=3e301118d7df53d563b7e96c1617545f26e2f76f9724be668d6cab65c15dda5d
 ARG LAZER_COMMIT=3330e487228f633eceb322807b13a596b516770f
 ARG RUSTUP_VERSION=1.29.1
 ARG RUSTUP_SHA256=dda7234360b7f578ca8b0ddcb80145646fa61a67c1720a5abc7051b35c9fcb71
-# = the root rust-toolchain.toml (PQZH-Ligero, pqz-stmt): 1.97.1 + wasm32-unknown-unknown; clippy for the float lint
-ARG RUST_VERSION=1.97.1
+# = the root rust-toolchain.toml (PQZH-Ligero, pqz-stmt): 1.100.1 + wasm32-unknown-unknown; clippy for the float lint
+ARG RUST_VERSION=1.100.1
 
 # clang 18 + lld 18 (wasm-ld-18): the measured toolchain (host: Ubuntu 24.04, clang 18.1.3); gcc 13, cmake, GMP /
 # MPFR headers and libraries: only for --upstream (upstream LaZer, built from source in the container)

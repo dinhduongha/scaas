@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.join(HERE, "onchain"))
 import deploybook as d  # noqa: E402
 import basebook  # noqa: E402
 
-SCAAS = (22779, "0x9693692C4FFC3BDCA7D4181DBAAB179ADE3FE010975F8DD0B51FF7C3DFF5BE86")  # case does not matter
+SCAAS = (22779, "0x4FAE525491C41B2C772F48D7FEA006D095A53434D6A70CD22521361A9C601AB2")  # case does not matter
 HOODI = (560048, "0xbbe312868b376a3001692a646dd2d7d1e4406380dfd86b98aa8a34d1557c971b")
 OTHER = "0x" + "01" * 32
 

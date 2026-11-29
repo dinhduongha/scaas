@@ -395,7 +395,7 @@ u64 ‖ gas_unit_price u64 ‖ expiration_timestamp_secs u64 ‖ chain_id u8`; p
 BCS). The lane signs `sha3_256("APTOS::RawTransaction") ‖ bcs(raw)`; authenticator `Ed25519{pk, sig}` (variant 0).
 `tx_id` = the Aptos hash `sha3_256(sha3_256("APTOS::Transaction") ‖ 0x00 ‖ bcs(SignedTransaction))` (variant 0 =
 `UserTransaction`) as `0x` + 64 hex, computed **before** sending so the signed journal entry exists. Byte-exact with
-`@aptos-labs/ts-sdk` 7.3.0 (`scripts/tx_vector.mjs`, Rust test `tx_matches_the_ts_sdk`, `generateUserTransactionHash`)
+`@aptos-labs/ts-sdk` 7.5.0 (`scripts/tx_vector.mjs`, Rust test `tx_matches_the_ts_sdk`, `generateUserTransactionHash`)
 and equal to the REST `hash` in end-to-end runs. `expiration_timestamp_secs = min(valid_until, now + params.tx_ttl_s)`
 (default 600 s): a transaction never outlives the payload. BUILT.
 

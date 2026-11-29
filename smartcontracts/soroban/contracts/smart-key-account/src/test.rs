@@ -231,7 +231,7 @@ fn rp_hash() -> [u8; 32] {
 }
 
 fn add_passkey(t: &T) -> u32 {
-    let pk = p256_key().verifying_key().to_encoded_point(false);
+    let pk = p256_key().verifying_key().to_sec1_point(false);
     let key = Key::Passkey(Passkey {
         public_key: BytesN::from_array(&t.env, pk.as_bytes().try_into().unwrap()),
         rp_id_hash: BytesN::from_array(&t.env, &rp_hash()),
@@ -280,7 +280,7 @@ fn webauthn(
     let mut msg = ad.clone();
     msg.extend_from_slice(&Sha256::digest(cd.as_bytes()));
     let sig: P256Sig = p256_key().sign(&msg);
-    let sig = sig.normalize_s().unwrap_or(sig);
+    let sig = sig.normalize_s();
     let mut pr = soroban_sdk::Vec::new(&t.env);
     for p in proof {
         pr.push_back(BytesN::from_array(&t.env, &p));

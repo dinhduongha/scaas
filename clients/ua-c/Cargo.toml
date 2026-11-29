@@ -2,7 +2,7 @@
 name = "scaas-ua-c"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.97.1"
+rust-version = "1.100.1"
 publish = false
 description = "C ABI (cbindgen header) over scaas-ua. UNAUDITED."
 
@@ -45,7 +45,8 @@ scaas-ua = { path = "../ua-rs", default-features = false, features = [
 ] }
 
 [dev-dependencies]
-cbindgen = { version = "=0.28.0", default-features = false }
+# exact: the generator of the committed include/scaas_ua.h, which the header check compares byte for byte (dev-dependency only)
+cbindgen = { version = "=0.29.4", default-features = false }
 
 # Every export runs in catch_unwind, which does nothing under panic = "abort" (spec §9.2): keep unwinding in every profile.
 [profile.release]

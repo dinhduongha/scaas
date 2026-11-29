@@ -3,7 +3,7 @@
 name = "scaas-sdk"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.97.1"
+rust-version = "1.100.1"
 publish = false
 license-file = "../../LICENSE"
 description = "SCaaS SDK: the one API apps call (CLI-SDK-01). Signs only through scaas-ua, talks only through scaas-rpc; no cryptography of its own. UNAUDITED."
@@ -114,20 +114,25 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 async-trait = "0.1"
 # the keystore label's NFC check (spec §6.1), the pin of scaas-ua
-unicode-normalization = "=0.1.26"
-zeroize = "=1.9.1"
+unicode-normalization = "0.1.26"
+zeroize = "1.9.2"
 # ids (seed, account, operation): a UUID v4 from 16 bytes of the OS generator (not a key)
 uuid = { version = "1", default-features = false }
 getrandom = "0.2"
 # T24: the non-EVM families' encodings (the versions in the graph already: bs58 by scaas-ua, base64 by scaas-rpc)
-bs58 = { version = "=0.5.1", default-features = false, features = ["alloc"], optional = true }
-base64 = { version = "0.22", optional = true }
+bs58 = { version = "0.5.1", default-features = false, features = ["alloc"], optional = true }
+base64 = { version = "0.23", optional = true }
 # feature `uniffi` (T20b): the one UniFFI version of every generator (uniffi-bindgen-cpp v0.10.0+v0.31.0, -cs v0.11.1+v0.31.0,
-# -go v0.7.1+v0.31.0, -java 0.4.2, the official Python / Kotlin / Swift of 0.31.0)
-uniffi = { version = "=0.31.0", optional = true }
+# -go v0.7.1+v0.31.0, -java 0.4.2, the official Python / Kotlin / Swift of 0.31.2); `=` because the crate and every
+# uniffi-bindgen must be one UniFFI line.
+# ARCH-POS-30 exception (deps round 2026-11-29): uniffi stays on the 0.31 line (0.31.2, its newest patch; newest 0.33.0).
+# Held by uniffi-bindgen-go v0.7.1+v0.31.0 (its newest release; main still on 0.31.0) and uniffi-bindgen-cpp
+# v0.10.0+v0.31.0 (its newest release; main on 0.32.2, untagged). Ends when both publish a release on uniffi >= 0.32
+# (then uniffi, the CLI and all four generators move together: -cs v0.12.0+v0.32.0, -java 0.5.2 exist). Review by 2027-02-28.
+uniffi = { version = "=0.31.2", optional = true }
 # T9: the EVM reads of `account` (the restore scan); T10: the operations of `wallet` (logs, blocks, `U256`); the version and
 # features scaas-rpc takes
-alloy = { version = "~1.6", default-features = false, features = [
+alloy = { version = "~2.6", default-features = false, features = [
   "std",
   "rpc-types",
   "network",
@@ -156,11 +161,11 @@ serde-wasm-bindgen = { version = "0.6", optional = true }
 # "net", "io-util": tests/account.rs's fake JSON-RPC endpoints on 127.0.0.1:0
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "sync", "time", "macros", "net", "io-util"] }
 # the tests' mnemonics of every length (the reference outside the SDK; the pin of scaas-ua)
-bip39 = { version = "=2.2.2", default-features = false, features = ["alloc"] }
+bip39 = { version = "3.0.0", default-features = false, features = ["alloc"] }
 # the test device's passkey and secure-element keys (plan T13, S1); scaas-ua's pin
-p256 = { version = "=0.14.0", default-features = false, features = ["arithmetic", "ecdsa"] }
+p256 = { version = "0.14.0", default-features = false, features = ["arithmetic", "ecdsa"] }
 # the NEAR fake's view arguments, the Algorand fake's boxes (plan T24)
-base64 = "0.22"
+base64 = "0.23"
 
 # scrypt (N = 2^17) and the ML-KEM / arkworks code crawl unoptimised: the dependencies built at opt-level 3, as ua-rs
 [profile.dev.package."*"]

@@ -5,10 +5,11 @@ resolver = "3"
 members = ["ua-spike", "ua-spike-token"]
 
 [workspace.package]
-rust-version = "1.97.1"
+rust-version = "1.100.1"
 
 [workspace.dependencies]
-soroban-sdk = "=30.0.0-rc.1"
+# NET-SOR-24: exact pin, the whole workspace on one SDK release (=30.0.0-rc.1 until the 2026-11-29 bump round).
+soroban-sdk = "=30.0.0"
 serde_json = "1"
 
 [profile.release]

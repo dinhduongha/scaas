@@ -41,16 +41,19 @@ step() {
                 r=$?
                 rm -rf test-m3p-top
                 exit $r
-            ) ;;
+            )
+            ;;
         forge-modules) # T66b §10: the differential against the pre-split releases (out/t66b-legacy, legacy_artifacts.py build once);
             # the imported fixtures' own suites run in their own directories
             (cd $EVM && { [ -f out/t66b-legacy/dex.json ] || python3 script/modules/legacy_artifacts.py build; } && FOUNDRY_TEST=test/modules \
                 FOUNDRY_SCRIPT=test/modules FOUNDRY_OUT=out/t66a-test-modules FOUNDRY_CACHE_PATH=cache/t66a-test-modules "$C" forge test -j 2 \
-                --match-contract '^(Diff|Modules|Paths|Groups)') ;;
+                --match-contract '^(Diff|Modules|Paths|Groups)')
+            ;;
         liquidity-mldsa) # the CI clientkeys job's ffi case: an mldsa65 UA's two SCaaS inputs, signed by clientkeys' ML-DSA-65
             (cd $EVM && MLDSA_CLIENTKEYS=../../clients/clientkeys FOUNDRY_TEST=test/liquidity FOUNDRY_SCRIPT=test/liquidity \
                 FOUNDRY_OUT=out/t66a-test-liquidity FOUNDRY_CACHE_PATH=cache/t66a-test-liquidity "$C" forge test -j 2 --ffi \
-                --match-path test/liquidity/DexLiquidityMldsa.t.sol -vv) ;;
+                --match-path test/liquidity/DexLiquidityMldsa.t.sol -vv)
+            ;;
         forge-*)
             d=test/${1#forge-}
             n=t66a-test-${1#forge-} # the T66a per-directory builds, reused incrementally

@@ -5,11 +5,11 @@
 #   scripts/format.sh --check    change nothing; exit 1 if any file differs (the CI `format` job runs exactly this)
 #   scripts/format.sh [--check] <part>...   only these parts: rust sol js yaml py go cs dart c move tact sh toml lint
 # Settings live in the committed configs (rustfmt.toml, foundry.toml [fmt], .prettierrc, pyproject.toml, .editorconfig,
-# analysis_options.yaml, .clang-format, taplo.toml), never here. Pins: rustfmt by rust-toolchain.toml, forge 1.8.5,
-# Prettier 3.3.3 (clients/clientkeys/package.json), ruff 0.16.4 (pyproject.toml), clang-format 19.1.7, movefmt 1.5.3,
-# tact-fmt of @tact-lang/compiler 1.6.13 (smartcontracts/ton/package.json), shfmt 3.10.0, taplo 0.9.3,
-# actionlint 1.7.12, hadolint 2.15.1; the CI job installs each at that version. Locally the tools come from PATH, then
-# from the git-ignored scratchpad/tools/bin.
+# analysis_options.yaml, .clang-format, taplo.toml), never here. Pins: rustfmt by rust-toolchain.toml, forge 1.9.0,
+# Prettier 3.10.1 (clients/clientkeys/package.json), ruff 0.17.6 (pyproject.toml), clang-format 23.1.5, movefmt 1.5.4,
+# tact-fmt of @tact-lang/compiler 1.6.13 (smartcontracts/ton/package.json), shfmt 3.14.1, taplo 0.10.0,
+# actionlint 1.7.12 with shellcheck 0.11.0, hadolint 2.15.1; the CI job installs each at that version. Locally the tools
+# come from PATH, then from the git-ignored scratchpad/tools/bin.
 # Scope: the components formatted so far. Left out: generated, vendored (vendor/) and legacy/ files (.rustfmt-ignore,
 # .clang-format-ignore, .prettierignore, foundry.toml [fmt] ignore, taplo.toml exclude), and runs/ except its shell,
 # YAML and TOML. Not covered yet: Python and JavaScript under docs/ (research and history notes). Left out by owner
@@ -174,9 +174,12 @@ if want toml; then
     taplo fmt $([ $check = 1 ] && echo --check) $(ls_all '*.toml') 2>/dev/null && say "toml ok" || fail toml
 fi
 
-# Lints (no formatter exists): the workflows (actionlint), the Dockerfiles (hadolint: fails on errors, shows warnings)
+# Lints (no formatter exists): the workflows (actionlint with shellcheck over every `run:` script), the Dockerfiles
+# (hadolint: fails on errors, shows warnings). actionlint without a shellcheck skips those rules silently, so a missing
+# one fails here (SHELLCHECK names another binary; scripts/test_format_lint.py is the control)
 if want lint; then
-    actionlint && say "actionlint ok" || fail actionlint
+    sc=${SHELLCHECK:-shellcheck}
+    need "$sc" actionlint && { actionlint -shellcheck "$sc" && say "actionlint ok" || fail actionlint; }
     hadolint --failure-threshold error $(ls_all '*Dockerfile') && say "hadolint ok" ||
         fail hadolint
 fi

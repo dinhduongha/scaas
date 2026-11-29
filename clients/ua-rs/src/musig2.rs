@@ -170,10 +170,10 @@ impl Curve for Secp256k1 {
 
 /// `x ‖ y`, 32-byte big-endian each; the identity as 64 zero bytes.
 pub fn bn_ser(p: &ark_bn254::G1Projective) -> Vec<u8> {
-    use ark_ec::CurveGroup;
+    use ark_ec::{AffineRepr, CurveGroup};
     use ark_ff::{BigInteger, PrimeField};
     let a = p.into_affine();
-    if a.infinity {
+    if a.is_zero() {
         return vec![0; 64];
     }
     [

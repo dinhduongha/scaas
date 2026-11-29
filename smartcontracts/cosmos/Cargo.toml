@@ -6,10 +6,10 @@ resolver = "2"
 cosmwasm-std = { version = "3.0", features = ["cosmwasm_2_1"] }
 cw-storage-plus = "3.0"
 serde = { version = "1", default-features = false, features = ["derive"] }
-sha2 = "0.10"
+sha2 = "0.11"
 # Keccak-256 for CTR-MTX-26 / -27 (`cosmwasm-std` has none; controller call, spec §6.2).
-sha3 = "0.10"
-ripemd = "0.1"
+sha3 = "0.12"
+ripemd = "0.2"
 scaas-metaop = { path = "metaop" }
 
 [profile.release]

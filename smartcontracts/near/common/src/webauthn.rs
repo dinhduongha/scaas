@@ -4,7 +4,7 @@
 use near_sdk::env;
 use p256::ecdsa::signature::hazmat::PrehashVerifier;
 use p256::ecdsa::{Signature, VerifyingKey};
-use p256::EncodedPoint;
+use p256::Sec1Point;
 
 /// UP (0x01) and UV (0x04).
 const FLAGS_UP_UV: u8 = 0x05;
@@ -37,11 +37,11 @@ pub fn verify(
         return Err(AuthError::ClientData);
     }
     let sig = Signature::from_slice(sig).map_err(|_| AuthError::BadSignature)?;
-    if sig.normalize_s().is_some() {
+    if sig.normalize_s() != sig {
         return Err(AuthError::HighS);
     }
-    let point = EncodedPoint::from_untagged_bytes(key.into());
-    let vk = VerifyingKey::from_encoded_point(&point).map_err(|_| AuthError::BadKey)?;
+    let point = Sec1Point::from_untagged_bytes(key.into());
+    let vk = VerifyingKey::from_sec1_point(&point).map_err(|_| AuthError::BadKey)?;
     let mut msg = Vec::with_capacity(ad.len() + 32);
     msg.extend_from_slice(ad);
     msg.extend_from_slice(&env::sha256_array(cd));

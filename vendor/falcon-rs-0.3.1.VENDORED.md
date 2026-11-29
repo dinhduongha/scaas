@@ -13,9 +13,10 @@
   directory's git tree id `315fb462132276c5cdf64dca2ee094f9652c5f85`. This file sat in that directory until then; the tree
   the audit names, `57a1aa39f980835a94100cf0b0d81bf8b221752e`, is that tree plus this file as it was at `5120ac3c5` (blob
   `c0866a60d826f57b50928e65231c55b57d47910e`), which `check` recomputes.
-- Use: `ua-rs` on wasm32 only (feature `pq`, `default-features = false, features = ["fpemu"]`), the Falcon-padded-512 /
-  -1024 key pairs, signatures and verification of `src/falcon/soft.rs` (CLI-UAL-66); native builds keep
-  `vendor/pqclean-falcon-seeded` beside it ([its record](pqclean-falcon-seeded.VENDORED.md)).
+- Use: since 2026-11-29 through [falcon-rs 0.4.0](falcon-rs-0.4.0.VENDORED.md), whose feature `round3` re-exports this
+  crate (its `Cargo.toml` points that dependency here): `ua-rs` on every target (feature `pq`, `fpemu`), the Falcon-padded-512 /
+  -1024 key pairs, signatures and verification of `src/falcon/soft.rs` (CLI-UAL-66). Until then `ua-rs` named it directly, on
+  wasm32 only; native builds used the PQClean C (`clients/ua-rs/legacy/pqclean-falcon-seeded/`).
 - Status: **UNAUDITED.** A Fable audit read this tree (read-only, no build or timing run) and the `ua-rs` glue on
   2026-11-26, at commit `5120ac3c5cfc671217bb561f5e9834c15ec02dd3`, git tree id
   `57a1aa39f980835a94100cf0b0d81bf8b221752e`: approve with fixes, 0 P0, 0 P1, 3 P2, 9 P3. By reading, the round-3 code

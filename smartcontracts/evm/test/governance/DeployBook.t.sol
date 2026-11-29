@@ -47,7 +47,7 @@ contract BookHarness is DeployBook {
 /// header first, then the rest in forge's pretty form; a reader checks `network` against the key's suffix.
 /// `script/test_deploybook.py` is the Python twin.
 contract DeployBookTest is Test {
-    bytes32 constant SCAAS_UID = 0x9693692c4ffc3bdca7d4181dbaab179ade3fe010975f8dd0b51ff7c3dff5be86;
+    bytes32 constant SCAAS_UID = 0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2;
     bytes32 constant HOODI_UID = 0xbbe312868b376a3001692a646dd2d7d1e4406380dfd86b98aa8a34d1557c971b;
     bytes32 constant AVAX_UID = 0x31ced5b9beb7f8782b014660da0cb18cc409f121f408186886e1ca3e8eeca96b; // 43114 and 43113
     // fixtures under forge's git-ignored cache, never beside the books in deployments/ (review P3-9)

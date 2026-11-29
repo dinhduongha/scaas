@@ -1,4 +1,4 @@
-// Ghim tx v1 viết tay của adapter (scaas-node/src/adapters/solana.rs) vào @solana/kit 8.4.0: message v1 encode bằng
+// Ghim tx v1 viết tay của adapter (scaas-node/src/adapters/solana.rs) vào @solana/kit 8.6.0: message v1 encode bằng
 // codec của kit, ký bằng khoá lane qua kit, tx trên dây bằng getTransactionEncoder (message trước, chữ ký sau).
 // Thứ tự account (fee payer, signer ghi/đọc, ghi/đọc; trong nhóm theo lần xuất hiện đầu) là lựa chọn của adapter —
 // validator không đòi thứ tự; e2e đối chiếu chữ ký với RPC.

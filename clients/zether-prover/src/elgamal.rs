@@ -8,7 +8,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use ark_ec::CurveGroup;
+use ark_ec::{AffineRepr, CurveGroup};
 use ark_ff::{BigInteger, PrimeField, Zero};
 
 use crate::curve::{generator, secret_mul, Fr, ZCurve, G};
@@ -221,7 +221,7 @@ pub struct BsgsTable<C: ZCurve> {
 fn key<C: ZCurve>(p: &ark_ec::short_weierstrass::Affine<C>) -> u64 {
     // 64-bit x-limb key; a colliding key is resolved by the equality check in `dlog`.
     let b = p.x.into_bigint().to_bytes_le();
-    u64::from_le_bytes(b[..8].try_into().unwrap()) ^ (p.infinity as u64)
+    u64::from_le_bytes(b[..8].try_into().unwrap()) ^ (p.is_zero() as u64)
 }
 
 const CHUNK: usize = 1 << 12;
@@ -341,7 +341,7 @@ impl<C: ZCurve> BsgsTable<C> {
         }
         let mut baby = Vec::with_capacity(n);
         let mut seen = vec![0u64; n / 64];
-        for e in b[head..].chunks_exact(12) {
+        for e in b[head..].as_chunks::<12>().0 {
             let (k, j) = (
                 u64::from_le_bytes(e[..8].try_into().unwrap()),
                 u32::from_le_bytes(e[8..].try_into().unwrap()),
@@ -359,8 +359,8 @@ impl<C: ZCurve> BsgsTable<C> {
         let g = generator::<C>();
         let mut rnd = [0u8; 8 * 64];
         rand_core::RngCore::fill_bytes(&mut rand_core::OsRng, &mut rnd);
-        for c in rnd.chunks_exact(8) {
-            let (k, j) = baby[(u64::from_le_bytes(c.try_into().unwrap()) as usize) % n];
+        for c in rnd.as_chunks::<8>().0 {
+            let (k, j) = baby[(u64::from_le_bytes(*c) as usize) % n];
             if key::<C>(&(g * Fr::<C>::from(j as u64)).into_affine()) != k {
                 return bad("table entry does not match its multiple of G");
             }
@@ -494,7 +494,7 @@ mod tests {
         assert!(BsgsTable::<Bls12381>::from_bytes(&swap).is_err());
         // Every key replaced by a sorted fake: the sampled recomputation catches it.
         let mut fake = bytes.clone();
-        for (i, e) in fake[head..].chunks_exact_mut(12).enumerate() {
+        for (i, e) in fake[head..].as_chunks_mut::<12>().0.iter_mut().enumerate() {
             e[..8].copy_from_slice(&(i as u64).to_le_bytes());
             e[8..].copy_from_slice(&(i as u32).to_le_bytes());
         }

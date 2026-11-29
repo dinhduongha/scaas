@@ -2,7 +2,7 @@
 name = "scaas-ua-cxx"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.97.1"
+rust-version = "1.100.1"
 publish = false
 description = "C++ (cxx) bridge over scaas-ua. UNAUDITED."
 # ua-rs-sign T13b: also an rlib, so ua-qt links this bridge (its C++ side is ua-cxx); `links` exports the generated headers
@@ -36,8 +36,9 @@ scaas-ua = { path = "../ua-rs", default-features = false, features = [
   "fam-btc",
   "fam-arweave",
 ] }
-cxx = "=1.0.202"
-zeroize = "=1.9.1"
+# exact (owner 2026-11-29 keeps `=` for a generator / runtime pair): cxx = cxx-build, the bridge's code generator
+cxx = "=1.0.205"
+zeroize = "1.9.2"
 
 # every call runs in catch_unwind (src/lib.rs `guard`): keep unwinding (pqz-ffi refuses panic = "abort")
 [profile.release]
@@ -48,4 +49,5 @@ panic = "unwind"
 opt-level = 3
 
 [build-dependencies]
-cxx-build = "=1.0.202"
+# exact: the same release as cxx (the generated bridge code must match the runtime)
+cxx-build = "=1.0.205"
