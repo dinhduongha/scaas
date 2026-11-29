@@ -32,7 +32,7 @@ view; a token kind's body module). Each group is one script with its own book (a
 
 ## Before any target
 
-From `smartcontracts/evm`: Foundry 1.8.5 on `PATH`, python3, node with `clients/clientkeys/node_modules`, a built
+From `smartcontracts/evm`: Foundry 1.9.0 on `PATH`, python3, node with `clients/clientkeys/node_modules`, a built
 `zether-cli` (release, `--features hazmat`: `matrix.sh` builds it for the zether group, `zether.sh` refuses a missing, stale or
 non-hazmat one: `ZETHER_CLI_MISSING`, `ZETHER_CLI_STALE`, `ZETHER_CLI_NO_HAZMAT`) and `pqz_prove` (their READMEs), `lib/` (`../scripts/evm_libs.sh install`), and for the PQ groups a build at
 the default set in `EVM_OUT` (default `out/t66b-e2e`: `FOUNDRY_OUT=out/t66b-e2e forge build src test/helpers/Mocks.sol

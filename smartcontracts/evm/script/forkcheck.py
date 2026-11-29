@@ -82,7 +82,7 @@ CANCUN = frozenset(
 )
 # The compile target: Cancun, Prague (no opcode), Osaka's CLZ 0x1e (EIP-7939), Amsterdam's SLOTNUM 0x4b (EIP-7843); both
 # without an immediate. Amsterdam's DUPN / SWAPN / EXCHANGE (0xe6-0xe8, EIP-8024) carry an immediate whose bytes the jump
-# analysis does not skip, and solc 0.8.37 emits none (its binary names neither): they are left out, so the walk cannot place
+# analysis does not skip, and solc 0.8.38 emits none (its binary names neither): they are left out, so the walk cannot place
 # them and refuses (FORKCHECK_UNPLACED), as every byte outside this table.
 AMSTERDAM = CANCUN | {0x1E, 0x4B}
 FORKS = {"cancun": CANCUN, "amsterdam": AMSTERDAM}

@@ -280,13 +280,16 @@ contract HolderChainWordTest is Test {
     function _token(string memory name, uint8 kind) internal {
         Entry[] memory es = _entries();
         uint256 n;
+        // one deploy per kind, each entry from the state right after it (Foundry 1.9.0's `vm.deployCode` charges its
+        // creation to the test: a deploy per entry and per case ran the largest kinds past the test gas limit)
+        address t = kind == 255 ? _dex() : _kind(name, kind);
+        uint256 s = vm.snapshotState();
         for (uint256 i; i < es.length; ++i) {
             if (!_has(kind, i)) continue;
-            uint256 s = vm.snapshotState();
-            _entry(name, kind == 255 ? _dex() : _kind(name, kind), es[i]);
+            _entry(name, t, es[i]);
             vm.revertToState(s);
             // no limited grant of `ALLOWLIST` where the bit is outside the kind's mask (10-13: `NoSuchRole(8)`)
-            if (!(i == 7 && kind >= 10)) _limited(name, kind == 255 ? _dex() : _kind(name, kind), es[i]);
+            if (!(i == 7 && kind >= 10)) _limited(name, t, es[i]);
             vm.revertToState(s);
             ++n;
         }
