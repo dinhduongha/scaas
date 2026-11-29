@@ -628,22 +628,22 @@ pub fn trade_forward_floor(params: &Arc<Cell>) -> Result<u128> {
     Ok(f)
 }
 
-/// Jetton wallet of `owner` for `master` without RPC — `walletInit` of jetton.tact, same as ExternalPull's
-/// `fam_ton.jetton_wallet_address` (R20). The wallet code is known by hash and depth only.
+/// Jetton wallet of `owner` for `master` without RPC — `walletData` of smartcontracts/ton/contracts/common.tolk, the
+/// derivation the transitional ERP connector (R20) uses too. The wallet code is known by hash and depth only. The data is
+/// one cell (flattened in round ton-tolk; Tact had put the last five fields in a ref cell).
 pub fn jetton_wallet_address(
     owner: &Addr,
     master: &Addr,
     code_hash: &[u8; 32],
     code_depth: u16,
 ) -> Result<Addr> {
-    let tail = Builder::new().uint(0, 2 + 3 * 32).end()?; // lanes oldLanes rotatedAt laneCount oldCount
     let data = Builder::new()
         .addr(Some(owner))
         .addr(Some(master))
-        .uint(0, 4)
-        .bytes(&[0; 32])
-        .bit(false)
-        .reference(tail)
+        .uint(0, 4) // balance: coins 0
+        .bytes(&[0; 32]) // pubkey: none bound
+        .bit(false) // passkey: none
+        .uint(0, 2 + 3 * 32) // lanes oldLanes (empty) rotatedAt laneCount oldCount
         .end()?;
     // StateInit `00110 ^code ^data`: 2 refs, 5 bits + completion tag.
     let mut h = Sha256::new();

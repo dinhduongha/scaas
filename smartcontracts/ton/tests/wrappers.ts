@@ -188,7 +188,7 @@ export class ScaasJettonMaster extends Base {
   }
 }
 
-/// The wallet's init data: `owner master balance pubkey passkey ^[lanes oldLanes rotatedAt laneCount oldCount]`.
+/// The wallet's init data, one cell: `owner master balance pubkey passkey lanes oldLanes rotatedAt laneCount oldCount`.
 export function walletData(
   owner: Address,
   master: Address,
@@ -207,15 +207,11 @@ export function walletData(
     .storeCoins(balance)
     .storeUint(pubkey, 256)
     .storeMaybeRef(passkey)
-    .storeRef(
-      beginCell()
-        .storeDict(lanes, Dictionary.Keys.BigUint(256), Dictionary.Values.BigUint(64))
-        .storeDict(oldLanes, Dictionary.Keys.BigUint(256), Dictionary.Values.BigUint(64))
-        .storeUint(rotatedAt, 32)
-        .storeUint(laneCount, 32)
-        .storeUint(oldCount, 32)
-        .endCell(),
-    )
+    .storeDict(lanes, Dictionary.Keys.BigUint(256), Dictionary.Values.BigUint(64))
+    .storeDict(oldLanes, Dictionary.Keys.BigUint(256), Dictionary.Values.BigUint(64))
+    .storeUint(rotatedAt, 32)
+    .storeUint(laneCount, 32)
+    .storeUint(oldCount, 32)
     .endCell();
 }
 

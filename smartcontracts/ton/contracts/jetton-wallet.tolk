@@ -21,42 +21,14 @@ struct Wallet {
     oldCount: uint32
 }
 
-// Storage layout (Tact's, kept by the port): `owner master balance pubkey passkey ^[lanes oldLanes rotatedAt laneCount oldCount]`.
-struct WalletTail {
-    lanes: map<uint256, uint64>
-    oldLanes: map<uint256, uint64>
-    rotatedAt: uint32
-    laneCount: uint32
-    oldCount: uint32
-}
-
-struct WalletStorage {
-    owner: address
-    master: address
-    balance: coins
-    pubkey: uint256
-    passkey: cell?
-    tail: Cell<WalletTail>
-}
-
-fun Wallet.load(): Wallet {
-    val s = WalletStorage.fromCell(contract.getData());
-    val t = s.tail.load();
-    return {
-        owner: s.owner, master: s.master, balance: s.balance, pubkey: s.pubkey, passkey: s.passkey,
-        lanes: t.lanes, oldLanes: t.oldLanes, rotatedAt: t.rotatedAt, laneCount: t.laneCount, oldCount: t.oldCount,
-    };
+// Storage: the struct above in one cell (1,013 bits at most, three refs: passkey, lanes, oldLanes); flattened in round
+// ton-tolk (Tact put lanes..oldCount in a ref cell). `walletData` in common.tolk writes a new wallet's.
+fun Wallet.load() {
+    return Wallet.fromCell(contract.getData());
 }
 
 fun Wallet.save(self) {
-    val t: WalletTail = {
-        lanes: self.lanes, oldLanes: self.oldLanes, rotatedAt: self.rotatedAt, laneCount: self.laneCount, oldCount: self.oldCount,
-    };
-    val s: WalletStorage = {
-        owner: self.owner, master: self.master, balance: self.balance, pubkey: self.pubkey, passkey: self.passkey,
-        tail: t.toCell(),
-    };
-    contract.setData(s.toCell());
+    contract.setData(self.toCell());
 }
 
 /// StateInit of `owner`'s wallet for our master: our own code, a new wallet's data.

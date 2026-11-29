@@ -504,7 +504,8 @@ fun forwardBody(payload: slice): slice {
 
 /// Init data of `owner`'s jetton wallet for `master` (a new wallet: zero balance, no key, no lanes). The single
 /// derivation every party uses (master, sibling wallets, DEX, Mandate, router, node, connector).
-/// Layout (Tact's, kept): `owner master balance:coins pubkey:uint256 passkey:Maybe^ ^[lanes oldLanes rotatedAt laneCount oldCount]`.
+/// Layout, one cell (flattened in round ton-tolk; Tact put the last five fields in a ref cell):
+/// `owner master balance:coins pubkey:uint256 passkey:Maybe^ lanes:HashmapE oldLanes:HashmapE rotatedAt:uint32 laneCount:uint32 oldCount:uint32`.
 fun walletData(owner: address, master: address): cell {
     return beginCell()
         .storeAddress(owner)
@@ -512,7 +513,9 @@ fun walletData(owner: address, master: address): cell {
         .storeCoins(0)
         .storeUint(0, 256)
         .storeMaybeRef(null)
-        .storeRef(beginCell().storeDict(null).storeDict(null).storeUint(0, 32 * 3).endCell())
+        .storeDict(null)
+        .storeDict(null)
+        .storeUint(0, 32 * 3)
         .endCell();
 }
 
