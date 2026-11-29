@@ -591,7 +591,7 @@ green: a new SDK call gets a command or an `EXCLUDED` row with its reason, a cha
 | `pqc` | `cd clients/pqchat-core && $cap cargo test C && $cap cargo test C --features user-profile --test profile_store && $cap cargo clippy C --all-targets --features user-profile -- -D warnings && $cap cargo check C --target wasm32-unknown-unknown && $cap cargo test C --test deps` |
 | `pqc-bind` | `bash clients/pqchat-core/runs/2026-11-17-pqchat-core-bind.sh` |
 | `mtx` | `cd clients/scaas-matrix && $cap cargo test C --features testing && $cap cargo clippy C --all-targets --features testing -- -D warnings` |
-| `cli` | `cd clients/scaas-cli && $cap cargo test C --features test-hooks && $cap cargo clippy C --all-targets --features test-hooks -- -D warnings` |
+| `cli` | `cd clients/scaas-cli && $cap cargo test C && $cap cargo test C --features dev-chain-profiles && $cap cargo clippy C --all-targets --features dev-chain-profiles -- -D warnings` (scaas-cli has no feature `test-hooks`: its tests reach the SDK's test KDF set through the SDK's own; review F-11, E-13) |
 | `binding` | `cd clients/scaas-sdk && $cap cargo test C --test binding` |
 | `bind-<lang>` | the SDK gate runner's steps (`clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gates.sh`: `bind-cpp`, `bind-cs` (then `dotnet build-server shutdown`), `bind-python`, `bind-kotlin`, `bind-swift`, `bind-java`, `bind-go`, `bind-dart`) |
 | `rename` | `python3 scripts/chain_profile_rename_check.py` (W5: spec §15's gate, the exemption list read as paths and patterns) |
@@ -619,7 +619,7 @@ built).
 **Closes:** §17 "re-seal writes" (the pqchat-core writer), G11 (pqchat-core's `StoreFault` code); review E-1; CLI-UPR-22,
 CLI-UPR-25, CLI-PQC-09's Change, CLI-PQC-18 (F5).
 
-- [ ] Tests first: `scaas-profile` `raw_round_trip_keeps_the_callers_revision` (positive control), `raw_two_writers_one_refused`
+- [x] Tests first: `scaas-profile` `raw_round_trip_keeps_the_callers_revision` (positive control), `raw_two_writers_one_refused`
       (two threads `put_raw(n, 0, …)`: one `Ok`, one `StoreConflict`, the manifest lists one rev), `raw_part_bound_to_its_part`;
       SDK `w1_part_store_refuses_pqchat`, `w1_pqchat_part_after_lock_profile_locked`; pqchat-core `profile_store_round_trip`,
       `concurrent_take_counter_never_reuses_a_position` (16 tasks take the own chain's counter through the profile face: 16
@@ -627,9 +627,9 @@ CLI-UPR-25, CLI-PQC-09's Change, CLI-PQC-18 (F5).
       (present after the commit, the counter never backwards), `store_fault_carries_profile_locked` (after `UserProfile::lock`
       a PqChat call is `ProfileLocked`, not `StoreIo`), `draft_sealed_round_trip_and_refused_on_memory_store`,
       `g1_draft_and_session_keys_not_on_disk` (topic id, UA and room id in no file name or plain byte).
-- [ ] Mutants (`w1`): `put_raw` not comparing `expected`; `put_raw` reading the rev from the bytes; `StoreFault`'s code collapsed
+- [x] Mutants (`w1`): `put_raw` not comparing `expected`; `put_raw` reading the rev from the bytes; `StoreFault`'s code collapsed
       to `StoreIo`; a draft accepted on an unsealed store; `part_store(PqChat)` allowed.
-- [ ] Gates: `prof`, `sdk-up`, `sdk-clippy`, `pqc`, `pqc-bind`, `cli`, `features`, `fmt`, `docs`. Depends on: nothing.
+- [x] Gates: `prof`, `sdk-up`, `sdk-clippy`, `pqc`, `pqc-bind`, `cli`, `features`, `fmt`, `docs`. Depends on: nothing.
       Commits `user-profiles W1: explicit-revision put and the pqchat-core store adapter`, `… W1: mutants`.
 
 **Built (W1):** `81f80d238` (the raw face, `pqchat_part`), `5934d8267` (pqchat-core's adapter, async `Items`, codes, drafts), mutants w1 6/6 (summary rows `W1`). Controller calls: (1) `Core::{get_raw, put_raw}` keep the caller's revision as
@@ -663,14 +663,14 @@ the bindings: `UserProfiles::{new, list, open}` and `UserProfile::{sdk, lock}` b
 **Closes:** CLI-UPR-29's "one client per open profile, closed at lock and switch" (the profile layer's part); CLI-UPR-07's
 "the Matrix client closed at lock"; the controller call of 2026-11-27 (the bindings get `UserProfile::lock`).
 
-- [ ] Tests first: SDK `w2_on_lock_closers_run_before_the_stores_close` (the closer sees `matrix_store()` still open; after lock
+- [x] Tests first: SDK `w2_on_lock_closers_run_before_the_stores_close` (the closer sees `matrix_store()` still open; after lock
       `ProfileLocked`; positive: no closer, lock as before), `w2_switch_closes_before_the_next_open` (profile A's closer done
       before B's `open` returns), `w2_matrix_key_stable_per_profile_and_apart` (two profiles: two keys, two directories, each key
       stable across lock and reopen); scaas-matrix `two_profiles_two_stores_no_shared_file` (B's key opens nothing of A's,
       `MatrixStore`); `binding` (the five calls with blocking twins).
-- [ ] Mutants (`w2`): the closers not run at lock; the closers run after `Sdk::close` and the store close; one `matrix/`
+- [x] Mutants (`w2`): the closers not run at lock; the closers run after `Sdk::close` and the store close; one `matrix/`
       directory for every profile.
-- [ ] Gates: `prof`, `sdk-up`, `sdk-clippy`, `mtx`, `binding`, `bind-gen`, `bind-python` (one smoke row: open, lock, open again),
+- [x] Gates: `prof`, `sdk-up`, `sdk-clippy`, `mtx`, `binding`, `bind-gen`, `bind-python` (one smoke row: open, lock, open again),
       `cli`, `fmt`, `docs`. Depends on: W1 (same files).
 
 **Built (W2):** `fd3808b3d` (the key as `Zeroizing<[u8; 32]>`, `UserProfile::on_lock`, the tests), mutants w2 6/6 (summary rows
@@ -708,7 +708,7 @@ SDK has no backup or link call today, so nothing is wired; `Wallet::backup_left_
 wrap), "name hint" (platform open after `rename`), "settings" (the platform-unlock-only case); review B-1's reverse order; CLI-UPR-23,
 CLI-UPR-24, CLI-UPR-05's platform part.
 
-- [ ] Tests first (SDK `tests/user_profile.rs` and `src/vault/tests.rs`): `kl_import_with_key_passphrase_is_pin_only`,
+- [x] Tests first (SDK `tests/user_profile.rs` and `src/vault/tests.rs`): `kl_import_with_key_passphrase_is_pin_only`,
       `kl_not_opened_by_seed_unlock` (passphrase, passkey, platform, and the profile's platform unlock), `kl_sign_locked_is_key_locked`,
       `kl_unlock_key_opens_and_lock_key_drops`, `kl_unlock_key_refuses_passkey_and_platform`, `kl_seed_change_leaves_locked_vault_identical`
       (R6's test extended), `kl_lock_key_separately_no_plain_vault_in_keystore_or_prev`, `kl_lock_key_separately_drops_the_held_key`
@@ -717,14 +717,17 @@ CLI-UPR-24, CLI-UPR-05's platform part.
       `g6_enable_on_hidden_argument`, `g6_hide_change_passphrase_and_raise_drop_the_wrap_and_key`, `g6_disable_drops_wrap_and_key`,
       `name_hint_platform_open_after_rename`, `settings_platform_unlock_cannot_weaken`; positive controls: the same key without a
       lock opens with the seed; the enabled wrap opens its own profile.
-- [ ] Mutants (`w3`): the key vault sealed with the seed's PRF envelope; `keystore.prev` not rewritten by `lock_key_separately`;
+- [x] Mutants (`w3`): the key vault sealed with the seed's PRF envelope; `keystore.prev` not rewritten by `lock_key_separately`;
       the held key kept at the mark; `unlock_key` accepting `Unlock::Platform`; the policy check removed; the platform wrap kept at
       a passphrase change.
-- [ ] Gates: `ua-vault`, `ua-clippy`, `ua-profile`, `kh-nm`, `prof`, `sdk-up`, `sdk-reg`, `sdk-clippy`, `binding`, `bind-gen`, `cli`,
+- [x] Gates: `ua-vault`, `ua-clippy`, `ua-profile`, `kh-nm`, `prof`, `sdk-up`, `sdk-reg`, `sdk-clippy`, `binding`, `bind-gen`, `cli`,
       `fmt`, `docs`. Depends on: W2 (same files).
 
 **Built (W3):** `e7f464f05` (W3a: the key lock's calls, `ua-rs` `Wallet::forget_import`, B-1's reverse order), W3b (platform
-unlock of a profile), mutants w3 (summary rows `W3`). Controller calls: (1) `ImportKey` is a binding record, and the bindings
+unlock of a profile), mutants w3 (summary rows `W3`). The planned `kl_sign_locked_is_key_locked` and
+`kl_seed_change_leaves_locked_vault_identical` were not written under those names: their checks sit in `kl_not_opened_by_seed_unlock`
+(a locked key not held, so a signature with it is `KeyLocked`) and in R6's `key_locked_vault_skipped_by_seed_wide_loops` (a seed
+change leaves the locked vault as stored), both in `src/vault/tests.rs` (review F-11). Controller calls: (1) `ImportKey` is a binding record, and the bindings
 are regenerated once in W7: the key passphrase is `Vault::import_key_locked(req, key_passphrase)`'s argument until W7 folds it
 into `ImportKey.key_passphrase`; `import_key_locked`, `unlock_key`, `lock_key`, `lock_key_separately`,
 `UserProfile::{enable_platform_unlock, disable_platform_unlock}` and `ProfileUnlock::Platform` are Rust-only (W7 binds them;
@@ -806,7 +809,7 @@ CLI-UPR-01's Change of 2026-11-28.
 
 ### W6 — The CLI's profile commands
 
-**Files:** `clients/scaas-cli/{Cargo.toml (scaas-sdk `user-profile`; feature `test-hooks`), src/main.rs (globals `--profile`,
+**Files:** `clients/scaas-cli/{Cargo.toml (scaas-sdk `user-profile`; no feature `test-hooks` was needed, review E-13), src/main.rs (globals `--profile`,
 `--profile-name-fd`, `--profile-hidden`, `--profile-passphrase-fd`, `--new-profile-passphrase-fd`, `--key-passphrase-fd`,
 `--export-passphrase-fd`; `--overlay` withdrawn), src/config.rs (the root per spec §5, `--data-dir` overriding it; `legacy` and
 `legacy_overlay` from today's paths; `write_last: false`), src/calls.rs (the group `profile`: one command per `UserProfiles` /

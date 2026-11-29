@@ -285,7 +285,9 @@ directory, a cloned phone) makes a new device id, and so does a lost store
 ([CTR-CHAT-12](../contracts/pqchat.md#CTR-CHAT-12)); a counter is never used twice. **No plaintext** is stored until the
 sealed local history lands (spec §13 O7 (b), owner 2026-11-23: under an app-scoped storage key the SDK derives, a handle never
 exported; built with scaas-app after the pre-freeze tag; PLANNED); a topic draft (CLI-PQC-18 F5) is the one plaintext kept, and
-only in a user profile's sealed store. **With user profiles** (feature `user-profile`; user-profiles spec §7.2, plan W1) the store
+only in a user profile's sealed store. A draft is the one item that is **not rebuildable**: no chain or Matrix copy exists, and
+the PqChat store is left out of a profile export (user-profiles spec §10.1, Q-UP11), so a draft is lost with the store, at a
+restore, an import or a new device (review C-9). **With user profiles** (feature `user-profile`; user-profiles spec §7.2, plan W1) the store
 is `ProfileStore` over the profile's part `pqchat` (`UserProfile::pqchat_part()`, the store's raw face: its stored revision is the
 crate's), its calls run on Tokio's blocking threads, and a fault carries the store's code (`ProfileLocked`, `VaultFormat`,
 `ProfileRollback`, `ProfileDamaged`, `ProfilePartFull`, `ProfileBusy`, `ProfilePassphraseRequired`, `Argument`, by the SDK's

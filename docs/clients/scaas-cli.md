@@ -69,7 +69,11 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   and `set-settings` still repair settings the `Sdk` cannot apply. The key lock: `vault import-key-locked`, `unlock-key`,
   `lock-key`, `lock-key-separately`; `op follow-imported` follows an imported operation, and `op resend-imported --contract
   <address>` resends a followed one by a payer's self-relay, its confirm naming the contract and the calldata's origin
-  (`imported`; review B-2).
+  (`imported`; review B-2). The group's confirm flags (review E-13): `set-passphrase --keep-settings true | false` keeps or
+  drops the stored settings (§5); `set-passphrase --migrated <n>` confirms the `n` migrated seeds it seals (`migrated-seeds`
+  lists them, §5); `delete-locked --unreadable true` is the word that the locked profile's data cannot be opened and is lost
+  (without it `ConfirmationMissing`); `delete --unbacked true` also deletes seeds without a backup (`delete-preview` counts
+  them).
 - **Confirm classes.** `op` (130 commands): the call returns an operation object (a prepared operation, registry writes, a
   DEX order, a native send quote); the command quotes it, prints the review and the quote, asks, submits and waits up to 30 s
   for the send's state. `sign` (45 commands): the command signs with a held key or submits (submits and resends, hand-offs,
@@ -105,7 +109,9 @@ SDK's own types) or a named result (`{"ok": true}`, `{"op": …, "state": …}`,
 <a id="CLI-CMD-02"></a>**CLI-CMD-02** — **The CLI's `--json` is the SDK's API, versioned by `Sdk::api_version()`'s minor**
 (owner 2026-11-27; SPECIFIED). There is no separate CLI schema. Any change to the JSON's shape (a field added, renamed or
 removed, or a type changed) moves the minor of `Sdk::api_version()` and is listed in the commit; the major moves only on an
-explicit owner decision for a large change. A script reads `sdk api-version` first. **The version is a pair**
+explicit owner decision for a large change. A script reads `sdk api-version` first; that command opens the user profile like
+every other outside the `profile` group's list (§5: one Argon2id and the instance lock; `ProfileInUse` beside a TUI on the
+same user profile). **The version is a pair**
 (owner 2026-11-27): `Sdk::api_version()` returns `{major, minor}`, starting at `1.0` (`sdk api-version` prints `1.0`); it stays
 `1.0` until the first release (the 2026-11-18 ruling that kept it at 1), and this rule applies from that release on; a binding
 refuses only a different major, the minor is information (a binding is generated in the same build as the SDK). Not built yet:
@@ -118,7 +124,8 @@ retyped field unless the minor moved with it.
 A refusal prints `error: <Code> <detail>` on stderr, or with `--json` `{"error": "<Code>", "detail": "<detail>"}`; nothing of it
 goes to stdout. `<Code>` is the SDK's stable code (`SdkError::code`) or one of the CLI's own: `Argument`, `UnknownCommand`,
 `UnknownFlag`, `NotConfirmed`, `NoTerminal`, `SecretUnreadable`, `SecretFdReused`, `OutputTooLarge`, `ChainProfilesPinned`,
-`ChainProfilesRefused`, `DataDirMissing`, `AppMissing`, `Internal`; the profile's refusals are the SDK's (`ProfileUnknown`,
+`ChainProfilesRefused`, `DataDirMissing`, `AppMissing`, `FileUnreadable` and `FileTooLarge` (a file named by
+`set-settings --file`, `--app` or `--chain-profiles`), `Internal`; the profile's refusals are the SDK's (`ProfileUnknown`,
 `ProfileInUse`, `ProfileOpen`, `ProfileRootUnsafe`, …; plan W6). The detail of a CLI code names a flag, a file or a count, at
 most 64 characters, escaped as table output; an SDK refusal prints no detail, so no secret or remote text reaches the
 terminal. Exit codes: 0 success; 1 a refusal; 2 an unknown command or flag; 70 the runtime cannot start.
@@ -144,6 +151,11 @@ environment. One line, at most 4,096 bytes; a key or a signature is `0x` + hex. 
 `--passphrase-fd` (or the terminal) before the command. A new
 seed's words are shown once, after the typed word `reveal`, never on `--yes`; without an answer they stay hidden. No secret is
 printed otherwise: an app key is a handle that is never readable, and `vault signature-from-compact` reports only validity.
+**A session is one unlocked-profile scope** (owner 2026-11-28, [CLI-UPR-16](scaas-sdk.md#CLI-UPR-16)'s Change, review G-5 (b)):
+inside `scaas session` the profile passphrase typed at its start is remembered for the whole session and stands in for the
+re-asks of the user-profiles spec §7.7 (a weakening `set-settings`, `export`, `hide`, `change-passphrase`,
+`enable-platform-unlock` take it and ask nothing). The cost: a session left open acts as an unlocked user profile, so whoever can
+type into it can weaken the settings or export the user profile without the passphrase; end a session when its work is done.
 
 ## 5. Chain profiles, user profiles and the profile root
 
@@ -184,7 +196,16 @@ printed otherwise: an app key is a handle that is never readable, and `vault sig
 - **Which profile** (CLI-UPR-16). `--profile <name>`, else `--profile-name-fd`, else "default"; never `last`, which the CLI never
   writes either; a name no visible profile has is `ProfileUnknown` before any prompt; `--profile-hidden` by name and passphrase.
   The profile is named on stderr (`profile: <name>`, `profile: hidden`, and when it is unprotected); one instance per profile
-  (`ProfileInUse`), locked at the command's end.
+  (`ProfileInUse`), locked at the command's end. Two visible profiles named "default" (one planted by whoever can write the
+  root) make every command that opens one `ProfileNameTaken`, `delete-locked` included: the way out is to remove the planted
+  directory under `p/` by hand (review H-16).
+- **The cost per command** (review E-14). Every command that opens a profile (all but the `profile` group's list above, so
+  `sdk api-version` and `sdk features` too) takes the profile's instance lock for its run and, on a protected profile, reads
+  its passphrase and pays one Argon2id run of its KDF parameters (64 MiB and 3 passes at the default), so it is `ProfileInUse`
+  beside a TUI or the app on that user profile. A script of many commands runs them in one `scaas session` to pay that once.
+- **A legacy data directory must be `0700`** (review E-11). A data directory of the old binary that is wider (`0755`) holds
+  neither `profiles.json` nor `p/`, so it is `ProfileRootUnsafe` at every command: `chmod 700 <dir>`, then run again; the
+  migration then runs.
 
 ## 6. Features
 

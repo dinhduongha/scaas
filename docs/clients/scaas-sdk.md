@@ -689,13 +689,13 @@ its `Sdk` opens with, `user_profile::apply`; decisions CLI-UPR-02's Change of 20
 
 <a id="CLI-UPR-03"></a>**CLI-UPR-03** — **A machine holds many profiles, each its own data directory** (owner 2026-11-27;
 BUILT: one directory `p/<id>/` per profile with its keystore, `sdk.state`, settings and the parts `pqchat` and `pqvault`,
-`scaas-profile` `tests/profiles.rs`, `tests/settings.rs`; SPECIFIED: the pqchat-core and pqvault-core store adapters, wave 2): its encrypted store (many seeds, many native secret keys, hidden sets: the keystore of §3 unchanged), its chat and vault
+`scaas-profile` `tests/profiles.rs`, `tests/settings.rs`; BUILT (plan W1): pqchat-core's adapter, `ProfileStore` over `UserProfile::pqchat_part`, pqchat-core `tests/profile_store.rs`; pqvault-core has no adapter (no store or cache of its own: its cache is the app's, through `part_store(PqVault)`; plan W1, open point 4; review B-11, F-11)): its encrypted store (many seeds, many native secret keys, hidden sets: the keystore of §3 unchanged), its chat and vault
 state, and its own settings, its chain-profile settings included. The release chain profiles stay the build's (CLI-TUI-11); a
 profile only selects and overlays them under CLI-TUI-06.
 
 <a id="CLI-UPR-04"></a>**CLI-UPR-04** — **Each profile is protected separately; opening one unlocks nothing of another** (owner
 2026-11-27; BUILT: each profile's own data key, passphrase wrap and KDF parameters, `ua-rs` `ProfileKeys` (`tests/profile.rs`),
-`scaas-profile` `tests/profiles.rs`, `tests/reseal.rs`; SPECIFIED: the biometric unlock, wave 2): its own passphrase and KDF parameters, an optional biometric unlock, opt-in (the pattern of PqVault's
+`scaas-profile` `tests/profiles.rs`, `tests/reseal.rs`; BUILT in the SDK (plan W3): the biometric unlock, as platform unlock ([CLI-UPR-23](#CLI-UPR-23)), the SDK's `g6_*`; review F-11): its own passphrase and KDF parameters, an optional biometric unlock, opt-in (the pattern of PqVault's
 O7 (b)). Each seed keeps its own vault passphrase inside (CLI-SDK-03).
 
 <a id="CLI-UPR-05"></a>**CLI-UPR-05** — **A first run with no profile creates "default"; its passphrase is asked when its first
@@ -924,8 +924,8 @@ the general bounds `ProfileFormat`, above this device's maximum `ProfileKdfTooLa
 <a id="CLI-UPR-22"></a>**CLI-UPR-22** — **The profile layer fits the SDK: its own config, its own `Sdk` closed at lock, named store
 errors, a sealed size bound and a synchronous store face for pqchat-core** (controller call; BUILT: `ProfilesConfig`, `UserProfile::sdk`, `Sdk::close`, the
 `StoreError` codes, `rev_of`'s sealed bound, the synchronous core in `scaas-profile`, the SDK's face, the SDK's `secure_store_face`,
-`store_codes_are_the_sdks`, `g11_*`; SPECIFIED: pqchat-core's `PqChatStore` face and `StoreFault`, wave 2; the browser's core
-PLANNED; the crate is CLI-UPR-02's Change). `UserProfiles` takes a root
+`store_codes_are_the_sdks`, `g11_*`; BUILT (plan W1): pqchat-core's `PqChatStore` face and `StoreFault`, `profile_store_round_trip`,
+`store_fault_carries_profile_locked` (review F-11); the browser's core PLANNED; the crate is CLI-UPR-02's Change). `UserProfiles` takes a root
 directory, the app's keychain interface, an authenticator and its own heavy limiter; a profile opens and keeps its `Sdk` (a second
 call returns it), and its lock calls the new `Sdk::close` (tasks stopped, pools dropped, a closed flag) and leaves a state every later
 call meets (`ProfileLocked`); `StoreError` gains `VaultFormat`, `ProfileLocked`, `ProfilePassphraseRequired`, `ProfileRollback`,
@@ -975,8 +975,9 @@ alone from `lock_key_separately`, `Ok`; residual stated: until that call, or any
 hold the plain vault.
 
 <a id="CLI-UPR-25"></a>**CLI-UPR-25** — **A re-seal holds the profile's exclusive store write lock for its whole run; no write is
-lost** (controller call; BUILT: `scaas-profile` `writer_waits_then_busy`, `writer_through_change_waits_and_lands`; SPECIFIED: the
-pqchat-core and pqvault-core writers through their adapters, wave 2). Every writer of every part (the SDK, pqchat-core, pqvault-core) takes the store write lock for a
+lost** (controller call; BUILT: `scaas-profile` `writer_waits_then_busy`, `writer_through_change_waits_and_lands`; BUILT (plan W1): the
+pqchat-core writer through its adapter, `writer_through_change_passphrase_waits`; pqvault-core has no writer of its own (its cache is
+the app's, through `part_store(PqVault)`; review F-11)). Every writer of every part (the SDK, pqchat-core, pqvault-core) takes the store write lock for a
 write; a re-seal takes it from before its journal to its commit, so writers wait (never `StoreConflict`), at most 120 s, then
 `ProfileBusy` with nothing written, and otherwise write into the new generation; a pqchat counter never goes backwards.
 **Change (controller 2026-11-28, review H-5 = F-9; BUILT, `scaas-profile` `lock_waits_for_a_reseal_in_flight`):** a lock waits

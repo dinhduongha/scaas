@@ -320,8 +320,8 @@ shown, without a terminator; integers big-endian at the width shown.
   name continues **above** its tombstone: the core stores `rev = tombstone rev + the caller's revision`, and the face shows the caller
   its own revision (pqchat-core's 0 = absent, then 1), so a re-created item is never a false rollback. **Tombstones are dropped at a
   re-seal**: the new generation's key opens no item of the old one, so nothing deleted can be put back. Bound: at most 65,536 entries
-  per part, tombstones included (a write that would pass it is refused, `ProfilePartFull`; pqchat-core prunes what it no longer needs;
-  a re-seal retires the tombstones) and the 16 MiB plain bound. **Part `pqchat`** (controller 2026-11-28 call 3, review C-1;
+  per part, tombstones included (a write that would pass it is refused, `ProfilePartFull`; pqchat-core prunes the epochs it no longer keeps, part
+  `pqchat` below; a re-seal retires the tombstones) and the 16 MiB plain bound. **Part `pqchat`** (controller 2026-11-28 call 3, review C-1;
   BUILT on branch `user-profiles`): its raw face's delete keeps no tombstone (the name leaves the manifest; an old copy of a
   deleted item put back reads as present, so pqchat-core deletes only a cleared draft); its manifest keeps instead one
   monotonic **pruned-epoch watermark** per session (`pruned`, `[session, epoch]` pairs, absent when empty, each an entry under
@@ -372,9 +372,10 @@ shown, without a terminator; integers big-endian at the width shown.
 - **One store core, two faces.** The sealed store is one synchronous core (file I/O and AEAD are blocking work), holding the store
   write lock and the manifests for every part. The SDK's `SecureStore` face runs it on `spawn_blocking`; **pqchat-core's
   `PqChatStore` face is synchronous** and pqchat-core calls it from a blocking task: the one helper is pqchat-core's `Items`
-  (`store.rs:91`), whose `get` and `update` become `async` and run the synchronous store call on `spawn_blocking`; its 33
-  construction sites in 9 files (`chain_state.rs`, `chain_store.rs`, `consent.rs`, `device.rs`, `matrix.rs`, `message.rs`,
-  `reads.rs`, `signed.rs`, `stores.rs`, counted at `9f2ee89b7`) gain an `.await` and nothing else.
+  (`store.rs:91`), whose `get` and `update` become `async` and run the synchronous store call on `spawn_blocking`; its
+  construction sites (53 at `7763350a4`, in `chain_state.rs`, `chain_store.rs`, `consent.rs`, `device.rs`, `matrix.rs`,
+  `message.rs`, `reads.rs`, `signed.rs`, `stores.rs`, `topics.rs`, `tree.rs`; 33 in 9 files at `9f2ee89b7`) gain an `.await`, and
+  fifteen public methods of `PqChat` that read the store became `async` (plan W1, Built (5); review C-9).
   Chosen over an async adapter because a synchronous face never waits on a future, so it cannot deadlock or panic on a
   current-thread runtime, and pqchat-core's trait, its other stores and its tests stay as they are. pqchat-core's revision (0 =
   absent, then +1) is the item's `rev`. `StoreFault` **carries the code** (`ProfileLocked`, `VaultFormat`, `ProfileRollback`,
@@ -606,7 +607,7 @@ re-seal or a dialog; work inside a profile runs under its instance lock.
 | **create hidden** | name and passphrase, no duplicate, fewer than 16 hidden (§8) | as create, protected and without a public name from the first write, no row |
 | **open** (by id) | the instance lock; the passphrase, or the platform unlock if enabled | the profile's own clean-up (§7.3); `*.tmp.*` files of its generation removed; envelope bounded and refused by state (§7.1), `DEK_p` unwrapped, the anchor compared, the row checked against the envelope (§6), `last` written if it changed, settings read |
 | **open** (hidden) | name and passphrase | §8 |
-| **lock** | — | `vault.lock_all()` on the profile's `Sdk` (every seed and hidden set; it relies on review A-8's code fix, `lock_all` also walking hidden sets on seeds that are not unlocked, branch `fix-lock-all-hidden`), key-locked keys closed, then **`Sdk::close()`** (new: watchers, followers and operation trackers stopped, RPC and gateway pools dropped with the credential values they hold, a closed flag every later call meets), the profile's stores refuse every call (`ProfileLocked`), the profile arena destroyed, the Matrix client closed, the instance lock released; the client clears its view models and what it put on the clipboard (CLI-TUI-14). The `Sdk` object may outlive the lock in a binding's `Arc`; every call on it then fails `ProfileLocked` and no request leaves on it |
+| **lock** | — | `vault.lock_all()` on the profile's `Sdk` (every seed and hidden set; it relies on review A-8's code fix, `lock_all` also walking hidden sets on seeds that are not unlocked, branch `fix-lock-all-hidden`), key-locked keys closed, then **`Sdk::close()`** (new: watchers, followers and operation trackers stopped, RPC and gateway pools dropped with the credential values they hold, a closed flag every later call meets), the profile's stores refuse every call (`ProfileLocked`), the profile arena destroyed, the instance lock released; the Matrix client is closed first, before `lock_all` (its closer registered by `UserProfile::on_lock`, CLI-UPR-07, plan W2 call 1; review F-11); the client clears its view models and what it put on the clipboard (CLI-TUI-14). The `Sdk` object may outlive the lock in a binding's `Arc`; every call on it then fails `ProfileLocked` and no request leaves on it |
 | **switch** | — | lock, then open the other (O7); nothing is carried over |
 | **rename** | open; for a hidden profile no duplicate (§8); no passphrase | the sealed label re-sealed under `DEK_p`, and for a visible profile its public hint and row; the wraps untouched; the anchor rewritten |
 | **hide / show** | open, protected | §8 |
@@ -732,7 +733,7 @@ pub struct ProfileSdkConfig { pub chain_profiles: Vec<ChainProfile>, pub rp_id: 
 impl UserProfile {
     pub async fn sdk(&self, config: ProfileSdkConfig) -> Result<Arc<Sdk>, SdkError>;  // the store, authenticator and limits are the profile's; a second call returns the same Sdk
     pub fn part_store(&self, part: ProfilePart) -> Result<Arc<dyn SecureStore>, SdkError>;   // pqvault
-    pub fn pqchat_store(&self) -> Result<Arc<dyn PqChatStore>, SdkError>;                   // the synchronous face (§7.2)
+    pub fn pqchat_part(&self) -> Result<RawPart, SdkError>;                                 // part `pqchat`'s raw face; pqchat-core's `ProfileStore` over it is the synchronous face (§7.2)
     pub fn matrix_store(&self) -> Result<MatrixStore, SdkError>;                            // its directory and its store key (the one key that crosses)
     pub fn on_lock(&self, closer: impl Future<Output = ()> + Send + 'static) -> Result<(), SdkError>;  // the Matrix client's close, run first at lock (plan W2)
     pub async fn settings(&self) -> Result<ProfileSettings, SdkError>;
@@ -762,7 +763,8 @@ hidden profile's duplicate search; decisions CLI-UPR-13's Change); `set_passphra
 the settings bytes the user kept; `ImportChoices { confirm, kdf }` (the confirmed item ids and the new profile's KDF parameters);
 `ProfilesConfig` adds `kdf_max_kib`, `legacy` and `legacy_overlay` (the migration's sources, computed by the caller; the SDK reads
 no environment); `ProfileUnlock` has `Passphrase` only; `ProfileKeychain` is synchronous as sketched (decisions CLI-UPR-22's
-Change); `pqchat_store`, platform unlock and the `Vault` key-lock calls are wave 2. Added by the owner's rulings of
+Change); `pqchat_store`, platform unlock and the `Vault` key-lock calls are wave 2 (built: `pqchat_part`, plan W1, with
+pqchat-core's `ProfileStore` over it; review C-9). Added by the owner's rulings of
 2026-11-28 (§1 O16 to O23): `set_passphrase(…, migrated: Option<ConfirmMigratedSeeds>)` and `migrated_seeds()` (O18),
 `UserProfiles::purge_tombstones(ConfirmPurgeTombstones)` (O17), `UserProfiles::hidden_matches` and `open_hidden_match` (O20). Added
 by the review's fix round (2026-11-28): `UserProfile::accept_rollback(part, name)` (§7.2), `ProfilesConfig.write_last` (an open
@@ -850,7 +852,11 @@ Every chain is test-only, so **a one-time move into "default" is enough**; no ol
     its own secrets, and descriptor 0 is refused in a session (review E-1, H-7). **One descriptor is never read for two
     secrets:** a descriptor this process read once is refused for any further secret (`SecretFdReused`, nothing read), in one
     command and in a session. The profile passphrase is read once, at the open, and
-    serves every call of that command that takes it.
+    serves every call of that command that takes it. **In `scaas session`** the profile passphrase typed at the session's start
+    is remembered for the whole session and stands in for §7.7's re-asks (owner 2026-11-28, decisions CLI-UPR-16's Change of
+    that date, review G-5 (b)): a session is one unlocked-profile scope, and a session left open acts as an unlocked profile (a
+    weakening `set-settings`, `export`, `hide`, `change-passphrase` and `enable-platform-unlock` take the remembered passphrase,
+    never ask it again).
   - **Commands** (owner 2026-11-28, decisions CLI-UPR-16's Change of that date: the CLI's built rule, one command per SDK call
     named after it): `scaas profile list | create | create-hidden | hidden-matches | delete-locked | rebuild-index |
     purge-tombstones | import-preview | import | migrated-seeds | set-passphrase | change-passphrase | hide | show | rename |
