@@ -464,18 +464,22 @@ fn session_created_reviewed_signed_on_confirm() {
             f = d.frame(120, 60);
         }
         assert!(f.contains(HOME), "the home in the review: {f}");
+        let first = d.app.review().unwrap().prepared.id.clone();
         d.ms += 600;
         let c = d.input(&[ctrl_y()]).await;
         assert!(names(&c).contains(&"pqchat confirm"), "{:?}", names(&c));
         assert_eq!(d.signs(), 1, "signed once, on the confirm");
         // the reviewed quote held no figure (the fake's): the fresh createSession is not within it, so it waits for its
         // second review (CLI-PQV-18); nothing sent on the first confirm
-        let f = d.frame(120, 60);
-        assert!(f.contains("second review"), "{f}");
+        let again = d.app.review().map(|r| r.prepared.id.clone());
         assert!(
-            matches!(&d.app.dialog, Some(Dialog::Review { .. })),
-            "{:?}",
-            d.app.dialog
+            again.as_ref().is_some_and(|id| *id != first),
+            "a new review of the fresh call: {again:?} after {first}"
+        );
+        assert!(d.frame(120, 60).contains("the fresh quote is not within"));
+        assert!(
+            !names(&c).contains(&"op submit"),
+            "nothing sent on the first confirm"
         );
     });
 }
