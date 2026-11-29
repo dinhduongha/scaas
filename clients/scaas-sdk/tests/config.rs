@@ -181,6 +181,9 @@ fn profile_codes_appended() {
         "ProfileDamaged",
         // owner 2026-11-28: two or more hidden matches
         "ProfileHiddenAmbiguous",
+        // review B-3 (plan W7): a credential reference the settings name that cannot be read
+        "CredentialMissing",
+        "CredentialFileReadable",
     ];
     let at = OWN_CODES.iter().position(|c| *c == "Cancelled").unwrap();
     assert_eq!(&OWN_CODES[at + 1..], &new[..]);
@@ -191,6 +194,10 @@ fn profile_codes_appended() {
         ),
         (scaas_sdk::Event::ProfileRollback, "ProfileRollback"),
         (scaas_sdk::Event::ProfileDamaged, "ProfileDamaged"),
+        (
+            scaas_sdk::Event::ProfileKeychainStale,
+            "ProfileKeychainStale",
+        ),
     ] {
         assert_eq!(serde_json::to_value(&e).unwrap(), serde_json::json!(name));
     }

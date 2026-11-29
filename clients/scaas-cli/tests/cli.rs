@@ -2559,7 +2559,7 @@ fn key_lock_commands() {
 }
 
 /// Review B-3 (a build that holds the chain profile): a credential reference that cannot be read keeps the `Sdk` from
-/// opening (`Argument` until W7's named codes, controller call 6), and the `profile` commands still run: `settings` shows it,
+/// opening (`CredentialMissing`, plan W7's named code, controller call 6), and the `profile` commands still run: `settings` shows it,
 /// `set-settings` removes it, and the `Sdk` opens again.
 #[cfg(feature = "dev-chain-profiles")]
 #[test]
@@ -2589,7 +2589,7 @@ fn profile_commands_without_the_sdk() {
     let o = w(&["profile", "set-settings", "--file", f.to_str().unwrap()]);
     assert!(o.status.success(), "{}", err(&o));
     let o = w(&["sdk", "limits"]);
-    assert!(err(&o).contains("Argument"), "{}", err(&o));
+    assert!(err(&o).contains("CredentialMissing"), "{}", err(&o));
     let o = w(&["profile", "settings"]);
     assert!(o.status.success(), "{}", err(&o));
     assert_eq!(

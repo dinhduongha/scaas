@@ -780,7 +780,8 @@ at its new revision; an older envelope written back with its revision raised ope
 `platform_rows`, `scaas-profile` `platform_enable_and_disable`, `platform_key_left_by_a_reseal_is_removed_at_open`):** the
 platform secret is exactly 32 bytes (the platform key's output; another length `Argument`, as an all-zero one), and a protected
 open of an envelope with no `platform` wrap removes the keychain item `scaas.profile.<id>.unlock` best-effort (a delete that
-failed at a re-seal or a `hide()` leaves no item for good). **Change (controller 2026-11-28, review H-8, A-4; BUILT, vectors
+failed at a re-seal or a `hide()` leaves no item for good); a re-seal whose delete fails says so with `Event::ProfileKeychainStale`
+(no field; plan W7, `platform_key_left_by_a_reseal_is_removed_at_open`). **Change (controller 2026-11-28, review H-8, A-4; BUILT, vectors
 first: `envelope.json` `platform`, `labels`, `wrap_refusals`, `platform_refusals`; `scaas-profile`
 `platform_wrap_put_back_after_disable_is_refused`, `platform_checked_at_parse`, `platform_survives_a_rename_not_a_hide`):** the
 envelope's `platform` is `{id, salt, wrap}`, `id` 16 random bytes fresh at each enable and in the platform wrap's associated data
@@ -1003,7 +1004,12 @@ are a plain file anyone who writes the root can plant, so `UserProfile::sdk` app
 protected. On any profile a credential's label names exactly one endpoint of its list after the merge (else `Argument`), and an
 `http://` endpoint takes a credential only when local: an IP literal in 127.0.0.0/8 or `::1`, or the literal host `localhost`
 (no DNS lookup decides it); a credential file is a regular file. No verifier endpoint is added from settings (CLI-TUI-06), and
-`strict_majority` sets the verifier policy too.
+`strict_majority` sets the verifier policy too. A reference that cannot be read keeps the `Sdk` closed with its own code (review
+B-3, controller call 6; BUILT in plan W7, `apply::tests::{e7_credential_refusals, b8_credential_fifo_refused}`):
+`CredentialMissing` for an environment variable that is not set, `CredentialFileReadable` for a file that is not a regular file,
+cannot be read, is above 64 KiB or is group- or world-readable; a reference naming neither or both stays `Argument`. Neither code
+carries the label or the path (CLI-SDK-13: the SDK's own codes carry nothing); the client names the reference from the settings
+it shows.
 
 <a id="CLI-UPR-27"></a>**CLI-UPR-27** — **An import is two calls: a preview of everything in the file, then the import of the user's
 choices** (controller call; BUILT: `scaas-profile` `preview_then_import`, `import_temporary_directory`, the SDK's

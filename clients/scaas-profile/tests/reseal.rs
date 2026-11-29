@@ -13,8 +13,8 @@
 )]
 
 use scaas_profile::{
-    uuid7, Error, KdfParams, OpenProfile, ProfileKeychain, ProfilePart, Profiles, ProfilesConfig,
-    Step,
+    uuid7, Error, KdfParams, OpenProfile, ProfileEvent, ProfileKeychain, ProfilePart, Profiles,
+    ProfilesConfig, Step,
 };
 use scaas_ua::wallet::ProfileKeys;
 use std::collections::HashMap;
@@ -490,8 +490,9 @@ fn lock_waits_for_a_reseal_in_flight() {
 }
 
 /// Review A-7 (spec §7.3, §7.6): a passphrase change drops the platform wrap and the keychain's `unlock` item; when that
-/// delete fails the change still commits, and the next protected open of an envelope with no wrap removes the item
-/// (best-effort, as the `protected` marker is repaired there). Twin: a delete that works removes it at the change.
+/// delete fails the change still commits, says so (`ProfileKeychainStale`, plan W7), and the next protected open of an
+/// envelope with no wrap removes the item (best-effort, as the `protected` marker is repaired there). Twin: a delete that
+/// works removes it at the change, no event.
 #[test]
 fn platform_key_left_by_a_reseal_is_removed_at_open() {
     let _k = kdf_lock();
@@ -503,8 +504,13 @@ fn platform_key_left_by_a_reseal_is_removed_at_open() {
         o.enable_platform(from, &[1; 32], &[2; 32]).unwrap();
         kc.put(&unlock, b"k").unwrap();
         kc.1.store(fail, SeqCst);
+        p.drain_events();
         o.change_passphrase(from, to, Some(TEST)).unwrap();
         assert_eq!(kc.get(&unlock).unwrap().is_some(), fail, "{fail}");
+        let stale = p
+            .drain_events()
+            .contains(&ProfileEvent::ProfileKeychainStale);
+        assert_eq!(stale, fail, "the event iff the delete failed");
     }
     kc.1.store(false, SeqCst);
     drop(o);

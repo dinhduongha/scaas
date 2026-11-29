@@ -15,7 +15,9 @@
 //!   the settings, never a value; in a chain profile the build holds, the label must name exactly one endpoint of its list
 //!   after the merge (review B-4), and an `http://` one only when local: an IP literal in 127.0.0.0/8 or `::1`, or the
 //!   literal host `localhost`, as the HTTP client's URL parser reads the host, no DNS lookup (controller 2026-11-28, review
-//!   H-1); else `Argument`. A reference that cannot be read is `Argument` (fail closed: the `Sdk` does not open).
+//!   H-1); else `Argument`. A reference that cannot be read is refused (fail closed: the `Sdk` does not open) by its own code
+//!   (review B-3, plan W7): `CredentialMissing` (the environment variable is not set), `CredentialFileReadable` (the file is not a
+//!   regular file, cannot be read, is above 64 KiB or is group- or world-readable); neither or both named `Argument`.
 //! - The default chain profile, the idle lock and the clipboard are the client's (a TUI session); nothing here.
 use super::{Caps, CredentialKind, CredentialRef, EndpointList, ProfileSettings};
 use crate::{ChainProfile, EndpointConfig, Limits, SdkError};
@@ -140,6 +142,7 @@ fn takes_credential(url: &str) -> bool {
 /// A credential's value from the one file (refused when group- or world-readable) or environment variable it names.
 fn secret_of(c: &CredentialRef) -> Result<Secret, SdkError> {
     use std::io::Read;
+    const UNREADABLE: SdkError = SdkError::CredentialFileReadable;
     match (&c.file, &c.env) {
         (Some(f), None) => {
             // review B-8: a FIFO or device would block the open (under the `sdk` mutex): a regular file only, before the open
@@ -147,33 +150,33 @@ fn secret_of(c: &CredentialRef) -> Result<Secret, SdkError> {
             // ponytail: no `O_NONBLOCK` (no libc in the SDK), so a FIFO swapped in between the two checks still blocks (the
             // path's directory writer's denial); `O_NONBLOCK` through libc if that residual matters
             if !std::fs::metadata(f).is_ok_and(|m| m.is_file()) {
-                return Err(SdkError::Argument);
+                return Err(UNREADABLE);
             }
-            let file = std::fs::File::open(f).map_err(|_| SdkError::Argument)?;
-            let m = file.metadata().map_err(|_| SdkError::Argument)?;
+            let file = std::fs::File::open(f).map_err(|_| UNREADABLE)?;
+            let m = file.metadata().map_err(|_| UNREADABLE)?;
             if !m.is_file() {
-                return Err(SdkError::Argument);
+                return Err(UNREADABLE);
             }
             #[cfg(unix)]
             {
                 use std::os::unix::fs::PermissionsExt;
                 if m.permissions().mode() & 0o077 != 0 {
-                    return Err(SdkError::Argument);
+                    return Err(UNREADABLE);
                 }
             }
             // review G-6 (c): the whole bound allocated once, so the read never reallocates (no unwiped copy left)
             let mut v = zeroize::Zeroizing::new(String::with_capacity(FILE_MAX as usize + 1));
             file.take(FILE_MAX + 1)
                 .read_to_string(&mut v)
-                .map_err(|_| SdkError::Argument)?;
+                .map_err(|_| UNREADABLE)?;
             if v.len() as u64 > FILE_MAX {
-                return Err(SdkError::Argument);
+                return Err(UNREADABLE);
             }
             Ok(Secret::new(v.trim_end_matches(['\n', '\r'])))
         }
         (None, Some(name)) => std::env::var(name)
             .map(Secret::new)
-            .map_err(|_| SdkError::Argument),
+            .map_err(|_| SdkError::CredentialMissing),
         _ => Err(SdkError::Argument),
     }
 }
@@ -319,8 +322,9 @@ mod tests {
         );
     }
 
-    /// A credential reference that cannot be used is `Argument` (fail closed), each beside the control that applies: an
-    /// environment variable not set, a file group- or world-readable, neither or both named.
+    /// A credential reference that cannot be used is refused (fail closed), each beside the control that applies: an
+    /// environment variable not set `CredentialMissing`, a file group- or world-readable or missing `CredentialFileReadable`
+    /// (review B-3), neither or both named `Argument`.
     #[cfg(unix)]
     #[test]
     fn e7_credential_refusals() {
@@ -347,10 +351,18 @@ mod tests {
             _ => panic!("no credential"),
         }
         std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o640)).unwrap();
-        assert_eq!(with(cred("a", file.clone(), None)).err(), Some("Argument"));
+        assert_eq!(
+            with(cred("a", file.clone(), None)).err(),
+            Some("CredentialFileReadable")
+        );
+        let gone = Some(d.join("none").to_string_lossy().into_owned());
+        assert_eq!(
+            with(cred("a", gone, None)).err(),
+            Some("CredentialFileReadable")
+        );
         assert_eq!(
             with(cred("a", None, Some("SCAAS_E7_TEST_UNSET"))).err(),
-            Some("Argument")
+            Some("CredentialMissing")
         );
         std::env::set_var("SCAAS_E7_TEST_SET", "t");
         assert!(with(cred("a", None, Some("SCAAS_E7_TEST_SET"))).is_ok());
@@ -484,7 +496,8 @@ mod tests {
         assert!(matches!(chains[0].rpc_policy, Policy::StrictMajority));
     }
 
-    /// Review B-8: a credential path that is not a regular file (a FIFO at 0600) is refused (`Argument`) at once, never
+    /// Review B-8: a credential path that is not a regular file (a FIFO at 0600) is refused (`CredentialFileReadable`, review
+    /// B-3) at once, never
     /// blocking the open; the control is `e7_credential_refusals`' regular file.
     #[cfg(unix)]
     #[test]
@@ -516,6 +529,10 @@ mod tests {
             let _ = std::fs::OpenOptions::new().write(true).open(&f);
         }
         std::fs::remove_dir_all(&d).unwrap();
-        assert_eq!(got, Ok(Err("Argument")), "refused, not blocked");
+        assert_eq!(
+            got,
+            Ok(Err("CredentialFileReadable")),
+            "refused, not blocked"
+        );
     }
 }

@@ -214,6 +214,7 @@ fn event(e: ProfileEvent) -> Event {
         ProfileEvent::ProfileIndexMismatch => Event::ProfileIndexMismatch,
         ProfileEvent::ProfileRollback => Event::ProfileRollback,
         ProfileEvent::ProfileDamaged => Event::ProfileDamaged,
+        ProfileEvent::ProfileKeychainStale => Event::ProfileKeychainStale,
     }
 }
 

@@ -106,6 +106,9 @@ pub enum ProfileEvent {
     ProfileRollback,
     /// a UUID-named directory without a usable envelope (never removed)
     ProfileDamaged,
+    /// a keychain item the profile no longer uses (a platform key a re-seal dropped) could not be removed; the next protected
+    /// open removes it (review A-7)
+    ProfileKeychainStale,
 }
 
 /// The heavy limiter: at most `max` Argon2id runs at once.

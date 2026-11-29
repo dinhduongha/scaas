@@ -778,8 +778,10 @@ profile), `ProfileNameTaken`, `ProfileNameInvalid`, `ProfileLimit`, `ProfileHidd
 `ProfilePassphraseRequired`, `ProfilePassphraseWeak`, `ProfileFormat`, `ProfileVersion`, `ProfileKdfTooLarge`,
 `ProfileKdfOutOfMemory`, `ProfileSearchTooLarge`, `ProfileImportOpen`, `ProfileExportTooLarge`, `ProfileHiddenAmbiguous` (two or
 more hidden matches, O20), `ProfileLocked`, `ProfileBusy` (a
-writer that waited 120 s on a re-seal), `KeyLocked`; events
-`ProfileIndexMismatch`, `ProfileRollback`, `ProfileDamaged`. No code, event or `Debug` carries an id, a name, a passphrase or a path.
+writer that waited 120 s on a re-seal), `KeyLocked`, `CredentialMissing` and `CredentialFileReadable` (a setting's credential
+reference that cannot be read, review B-3, plan W7); events
+`ProfileIndexMismatch`, `ProfileRollback`, `ProfileDamaged`, `ProfileKeychainStale` (a keychain item a re-seal dropped that could
+not be removed, review A-7, plan W7). No code, event or `Debug` carries an id, a name, a passphrase or a path.
 The `ua-rs` calls (the profile arena, the Argon2id wraps, the item seal and HMAC name, the label seal, the export chunk seal, the
 dummy run) and the two formats need vector rows in clientkeys and `ua-rs` before code (AGENTS.md: byte formats everywhere at once);
 the dummy run has no known answer and is checked by a count test.

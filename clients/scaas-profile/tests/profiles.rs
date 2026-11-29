@@ -19,19 +19,16 @@ use scaas_profile::{
 use serde_json::Value;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-#[cfg(feature = "test-hooks")]
-use std::sync::MutexGuard;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 const SDK: ProfilePart = ProfilePart::Sdk;
 #[cfg(feature = "test-hooks")]
 const PASS: &str = "correct horse battery staple";
 
-/// Every test that runs or counts an Argon2id run.
-#[cfg(feature = "test-hooks")]
+/// Every test that runs or counts an Argon2id run, with or without `test-hooks`: a run of one test inside another's count is
+/// that count's (the flaky `g8_bounds_before_any_kdf` beside `platform_enable_and_disable`'s default-set runs).
 static KDF: Mutex<()> = Mutex::new(());
 
-#[cfg(feature = "test-hooks")]
 fn kdf_lock() -> MutexGuard<'static, ()> {
     KDF.lock().unwrap_or_else(|e| e.into_inner())
 }
@@ -875,6 +872,7 @@ fn platform_vector_file_opens_by_its_secret() {
 #[test]
 fn platform_enable_and_disable() {
     const PW: &[u8] = b"a passphrase for the platform test";
+    let _k = kdf_lock();
     let kc = Arc::new(Keychain::default());
     let root = tmp();
     let mut c = cfg(&root);

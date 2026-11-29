@@ -208,6 +208,11 @@ own_codes! {
     ProfileDamaged,
     /// a hidden name and passphrase that open two or more hidden profiles (owner 2026-11-28): `hidden_matches` lists them
     ProfileHiddenAmbiguous,
+    /// a user profile setting's credential names an environment variable that is not set (review B-3, plan W7)
+    CredentialMissing,
+    /// a user profile setting's credential file is not a regular file, cannot be read, is above 64 KiB or is group- or
+    /// world-readable (review B-3, plan W7)
+    CredentialFileReadable,
 }
 
 /// Own codes that are also a lower layer's code, with the same meaning (the test holds every other own code apart from theirs).

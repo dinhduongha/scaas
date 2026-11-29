@@ -2690,7 +2690,11 @@ async fn e7_settings_applied_at_sdk() {
         .unwrap();
     let mut profile = local("http://127.0.0.1:9".into());
     profile.rpc[0].label = Some("a".into());
-    assert_eq!(code(up.sdk(sdk_config(vec![profile])).await), "Argument");
+    // review B-3 (plan W7): the unset environment variable by its own code
+    assert_eq!(
+        code(up.sdk(sdk_config(vec![profile])).await),
+        "CredentialMissing"
+    );
     up.set_settings(ProfileSettings::default(), Some(sec(PASS)))
         .await
         .unwrap();
