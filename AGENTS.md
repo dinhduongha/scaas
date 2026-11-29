@@ -12,7 +12,7 @@ when mainnet 22777 launches, which only the owner may touch.
 
 | Path | What it is | Toolchain |
 |---|---|---|
-| `smartcontracts/evm/` | Tokens, UA registry, meta-tx, DEX, PQZ, Zether, factory, wallets | Foundry 1.8.5, solc 0.8.37, Amsterdam |
+| `smartcontracts/evm/` | Tokens, UA registry, meta-tx, DEX, PQZ, Zether, factory, wallets | Foundry 1.9.0, solc 0.8.38, Amsterdam |
 | `smartcontracts/{soroban,solana,near,algorand,move,ton,cosmos}/` | The same functions per family | `smartcontracts/scripts/{build,test}.sh <family>` |
 | `smartcontracts/vectors/` | Cross-language known answers: the authority for bytes | generated, then checked |
 | `scaas-node/` | One Rust binary: submit lanes, indexer, gateway, mesh, adapters per family | rustc 1.97.1, alloy 1.6 |
@@ -20,7 +20,7 @@ when mainnet 22777 launches, which only the owner may touch.
 | `clients/` | `clientkeys` (JS reference), `ua-{rs,c,cxx,qt,cs,py,go,dart,dart-frb}`, `zether-prover` | one per language |
 | `docs/` | Rules by component, `decisions.md`, `research/`, `history/` | `scripts/docs_check.py` |
 | `*/legacy/` | Superseded code, not built | do not edit |
-| `vendor/` | Third-party sources, unedited and git-ignored: core `pqclean-falcon-seeded`, `falcon-rs-0.3.1` (`ua-rs`), `openzeppelin-contracts-fda6b85f`, `forge-std-88c8a288` (`smartcontracts/evm/lib/<name>` link to them); kat `lazer-3330e48`; research `leaky-LWE-Estimator-0a9caf8`, `lattice-estimator-53da598`; ours beside them tracked (`README.md`, `*.VENDORED.md`, `*.local/`) | `scripts/vendor.sh install [group...]`, then `check`; in a worktree `link <main checkout>`; do not edit; not formatted |
+| `vendor/` | Third-party sources, unedited and git-ignored: core `pqclean-falcon-seeded`, `falcon-rs-0.3.1` (`ua-rs`), `openzeppelin-contracts-5.7.0`, `forge-std-1.17.0` (`smartcontracts/evm/lib/<name>` link to them); kat `lazer-3330e48`; research `leaky-LWE-Estimator-0a9caf8`, `lattice-estimator-53da598`; ours beside them tracked (`README.md`, `*.VENDORED.md`, `*.local/`) | `scripts/vendor.sh install [group...]`, then `check`; in a worktree `link <main checkout>`; do not edit; not formatted |
 | `TODO.md`, `COMPLETED.md` | Work order, done work | |
 | `.agents/skills/` | Agent skills: `scaas-review` (any spec or code review), `scaas-audit` (an AI audit round). Codex, Gemini and Copilot read this path; Claude Code reads it through the committed link `.claude/skills` | |
 

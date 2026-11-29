@@ -27,7 +27,7 @@ V="$root/vendor"
 PINS='
 core|falcon-rs-0.3.1|crate|falcon-rs|0.3.1|97afa6b3e692aa0c332b883f18e3f999e99df06331ac93196b60805950b0f65f|315fb462132276c5cdf64dca2ee094f9652c5f85
 core|pqclean-falcon-seeded|pqclean|-|-|-|ae0932f272cdf58f2eefa9188b121e86abf32547
-core|openzeppelin-contracts-fda6b85f|git|https://github.com/OpenZeppelin/openzeppelin-contracts|fda6b85f2c65d146b86d513a604554d15abd6679|95afdb2052758a3a3ca153d07a328747f732af516651b231f6154322b775085c|ca37933ccdf02f8d8d549e86deac97239ec7516f
+core|openzeppelin-contracts-5.7.0|git|https://github.com/OpenZeppelin/openzeppelin-contracts|cab19933c33c2ad1d4c7a84864a3601dddfd16f3|6a7825498359344ddde5fbc5e97707b18b78f863dd5dff8aaa46fea8572046b9|81034bc575199aa38658327f1c7643cbb94bd541
 core|forge-std-1.17.0|git|https://github.com/foundry-rs/forge-std|f3dae6e6ee381f25eb6a246f7da9b85c91a68219|4cc0357be33802a624b60da9a18726628190a0fc8ff7e3de16d60c7f5231226a|1b681a9fd4f2eb68670e529082b158903abde81e
 kat|lazer-3330e48|git|https://github.com/lazer-crypto/lazer|3330e487228f633eceb322807b13a596b516770f|d84efa27e9da25602dc844e561582c37e79c8c25405350fc3842e8a5dff02d4a|930143bfdf00172100a2c6ca8a0df4f6e7e7d2d2
 research|leaky-LWE-Estimator-0a9caf8|git|https://github.com/lducas/leaky-LWE-Estimator|0a9caf8bf0f80097724e0c6147194c52c6b90f86|200aa5fd0f441e120cf31cd6926789b2ac4b9ff03136709048259f8512fafcf0|ff8f143c948362d60c6c49f8b3be7bc9dfb62bee
@@ -38,7 +38,7 @@ research|lattice-estimator-53da598|git|https://github.com/malb/lattice-estimator
 # (4b)). install writes each link of its groups (relative, inside this tree) and replaces an old
 # link; a real directory there is refused (LINK_IS_A_DIRECTORY: the copy the old evm_libs.sh installed; remove it).
 LINKS='
-smartcontracts/evm/lib/openzeppelin-contracts|openzeppelin-contracts-fda6b85f
+smartcontracts/evm/lib/openzeppelin-contracts|openzeppelin-contracts-5.7.0
 smartcontracts/evm/lib/forge-std|forge-std-1.17.0
 '
 # falcon-rs-0.3.1 as the Fable audit read it (docs/audit/audited/vendor-falcon-rs.md): the package's tree plus the

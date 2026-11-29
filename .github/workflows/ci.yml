@@ -43,7 +43,7 @@
 #                  ! git grep -nE '(^|[^[:alnum:]_.-])/[t]mp/' -- . ':!*/legacy/*' ':!docs/history/*' (no temp path, AGENTS.md Security; a URL segment such as npm's package `tmp` is not a path)
 #                  python3 -I smartcontracts/evm/script/pqz/gas-inputs.py --check (the PQZ gas table's inputs = the calibrated or
 #                  provisional precompile rows and each set's proofs; T21 L67)
-#   format:        scripts/format.sh --check (check only, at the pinned versions: rustfmt of rust-toolchain.toml, forge 1.8.5, clientkeys'
+#   format:        scripts/format.sh --check (check only, at the pinned versions: rustfmt of rust-toolchain.toml, forge 1.9.0, clientkeys'
 #                  Prettier 3.3.3, ruff 0.16.4, gofmt, dotnet format whitespace, dart format, clang-format 19.1.7, movefmt 1.5.3 (Aptos Move),
 #                  tact-fmt (Tact 1.6.13), shfmt 3.10.0, taplo 0.9.3,
 #                  actionlint 1.7.12, hadolint 2.15.1 on errors; .rustfmt-ignore, .clang-format-ignore and foundry.toml [fmt] keep
@@ -108,7 +108,7 @@
 #   [dart]:                SCAAS_GEN=dart clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh --check (flutter_rust_bridge_codegen 2.13.0 with cargo-expand 1.0.127: the
 #                          generated FRB Dart surface of the whole SDK equals the committed one); in clients/scaas-sdk/ffi: cargo clippy --locked --all-targets
 #                          -- -D warnings; cargo build --locked; in clients/scaas-sdk/bindings/dart: dart pub get --enforce-lockfile; dart test (the load check,
-#                          the vault and keystore rows, the e2e smoke on a local anvil: foundry v1.8.5)
+#                          the vault and keystore rows, the e2e smoke on a local anvil: foundry v1.9.0)
 #   [cpp]:                 uniffi-bindgen-cpp v0.10.0+v0.31.0 (cargo install --git --tag --locked); bash clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh
 #                          --check (its C++ part: the generated sync surface equals the committed one; FRB skipped by SCAAS_GEN=cpp); in
 #                          clients/scaas-sdk/bindings/cpp: python3 -I test_same_blocks.py (the drift check's comparison, review T26 C-4);
@@ -333,7 +333,7 @@ jobs:
           fetch-depth: 0 # legacy_artifacts.py exports the pre-split src (d142b57c) with git archive
       - uses: foundry-rs/foundry-toolchain@v1
         with:
-          version: v1.8.5 # the forge every local build, gas figure and KAT was made with (stable drifts; Amsterdam since F185)
+          version: v1.9.0 # the forge every local build, gas figure and KAT was made with (stable drifts; Amsterdam since F185)
       # lib/ is not committed: vendor.sh installs the pinned commits under vendor/ and links lib/<name> to them
       # (CTR-GEN-01, ARCH-POS-24), then checks their commit, sha256 and tree.
       - name: Libraries at pinned commits
@@ -584,7 +584,7 @@ jobs:
           cargo audit
       - uses: foundry-rs/foundry-toolchain@v1
         with:
-          version: v1.8.5
+          version: v1.9.0
       - name: cargo test
         run: cargo test --locked --all-features
       - name: cargo clippy
@@ -670,7 +670,7 @@ jobs:
           cargo audit
       - uses: foundry-rs/foundry-toolchain@v1
         with:
-          version: v1.8.5 # the forge every local build, gas figure and KAT was made with (stable drifts; Amsterdam since F185)
+          version: v1.9.0 # the forge every local build, gas figure and KAT was made with (stable drifts; Amsterdam since F185)
       - name: Contract libraries for the e2e deploy script
         working-directory: smartcontracts/evm
         run: |
@@ -744,7 +744,7 @@ jobs:
           components: rustfmt
       - uses: foundry-rs/foundry-toolchain@v1
         with:
-          version: v1.8.5
+          version: v1.9.0
       - uses: actions/setup-node@v7
         with:
           node-version: 26.8.1
@@ -843,7 +843,7 @@ jobs:
       # skipped by the default profile, run here (ua-mtx-liquidity L1d: an mldsa65 UA's two SCaaS inputs within 2^24).
       - uses: foundry-rs/foundry-toolchain@v1
         with:
-          version: v1.8.5
+          version: v1.9.0
       - name: ML-DSA-65 liquidity plan against the DEX (DexLiquidityMldsa, ffi)
         run: |
           cd ../../smartcontracts/evm
@@ -974,7 +974,7 @@ jobs:
         run: ZETHER_HAZMAT=1 WASM_BINDGEN=wasm-bindgen ./wasm-smoke.sh
       - uses: foundry-rs/foundry-toolchain@v1
         with:
-          version: v1.8.5
+          version: v1.9.0
       - name: prover against the tokens (statement differential)
         run: |
           cargo build --release --features hazmat --bin zether-cli
@@ -1091,7 +1091,7 @@ jobs:
       - uses: foundry-rs/foundry-toolchain@v1
         if: matrix.cell == 'default'
         with:
-          version: v1.8.5
+          version: v1.9.0
       # pqz-read, the PQZ reading layer (R1-R7), against a local anvil the tests start and stop (ANVIL, default on PATH)
       - name: pqz-read against anvil
         if: matrix.cell == 'default'
@@ -1883,7 +1883,7 @@ jobs:
       - uses: foundry-rs/foundry-toolchain@v1
         if: matrix.lang == 'dart'
         with:
-          version: v1.8.5
+          version: v1.9.0
       - uses: actions/setup-dotnet@v6
         if: matrix.lang == 'cs'
         with:

@@ -119,7 +119,7 @@ assert v.env_addrs("0x" + env) == ["0x" + "11" * 20, "0x" + "22" * 20, f"0x{a1 +
 page = w(64) + w(2) + w(2) + w(a1) + w(0) * 7 + w(a2) + w(0) * 7
 assert v.page_addrs("0x" + page) == ["0x" + "11" * 20, "0x" + "22" * 20]
 assert v.addr_words("0x" + w(a1) + w(5) + w(0)) == ["0x" + "11" * 20]
-assert v.COMPILES.search("Compiling 3 files with Solc 0.8.37") and not v.COMPILES.search(
+assert v.COMPILES.search("Compiling 3 files with Solc 0.8.38") and not v.COMPILES.search(
     "No files changed, compilation skipped"
 )
 

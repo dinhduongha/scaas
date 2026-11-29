@@ -354,7 +354,7 @@ block cannot rotate (a 60 M chain is in practice an `n2304-kmax4096` chain).
 
 <a id="NET-EVM-06"></a>**NET-EVM-06** — **Every Foundry profile compiles for the `amsterdam` EVM: every chain that runs these contracts
 requires Glamsterdam, and a public chain is deployed only after its own fork.** Owner ruling 2026-10-21; status **BUILT**.
-The SCaaS testnet (22779) runs Nethermind 2.2.0 with Amsterdam from block 1, and the test suite runs on Foundry 1.8.5,
+The SCaaS testnet (22779) runs Nethermind 2.2.0 with Amsterdam from block 1, and the test suite runs on Foundry 1.9.0,
 which needs `experimental = true` for `evm_version = "amsterdam"`; the profiles `default`, `scaas-testnet`, `zether`,
 `gnosis`, `celo`, `bsc`, `polygon` and `base` all set it, with one set of gas bounds. No contract reads `block.slotnum`
 (EIP-7843): Clique has no slot, so the opcode is off on the testnet. The bytecode equals the earlier `osaka` build apart
@@ -400,7 +400,7 @@ least one case; else `FORKCHECK_CASES`); the scan places code by the compiler's 
 init code), then the data sections the compiler's legacy assembly lists (`forge build --extra-output evm.legacyAssembly`; none
 without it), then the CBOR metadata (in the runtime), and refuses anything else, a second sub-assembly (code the walk does not
 reach) included; `DUPN`, `SWAPN` and `EXCHANGE`
-(EIP-8024), which solc 0.8.37 does not emit, are bytes the walk cannot place; chain reads take the strict majority of the node
+(EIP-8024), which solc 0.8.38 does not emit, are bytes the walk cannot place; chain reads take the strict majority of the node
 list on the value used, never a whole answer (a block's hash and gas limit at a number 16 below the head a strict majority
 reaches, a code, a call's answer, a receipt's consensus fields; a height, an estimate or a fee is the number a strict majority
 reports at least). Each refusal is named `FORKCHECK_*`.
