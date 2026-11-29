@@ -49,16 +49,38 @@ pub fn dialog(
         }
     };
     let mut lines = lines;
-    // a form taller than the view (plan T7's longest) scrolls to keep its focused field on screen; its fields are its last
-    // lines
+    // a form taller than the view (plan T7's longest) scrolls to keep its focused field on screen (on the payer field, the
+    // payer picker's list under the fields too); its fields come before the picker's lines, at the end. A send or pay form's
+    // title and state lines stay at the top; its long values wrap (`Wrap` below), so its lines are counted in rows at the
+    // view's width
     if let Dialog::Form(x) = d {
-        let at = lines
-            .len()
-            .saturating_sub(x.fields.len() + payer_lines(x, look).len())
-            + x.focus;
-        let shown = super::layout::scroll(lines.len(), usize::from(area.height), 0, at..at + 1);
-        if x.op.is_some() && shown.start > 0 {
-            lines.drain(..shown.start);
+        let picker = payer_lines(x, look).len();
+        let at = lines.len().saturating_sub(x.fields.len() + picker) + x.focus;
+        if x.op.is_some() {
+            let w = usize::from(area.width).max(1);
+            // ponytail: a line's rows as its width over the view's, which a word wrap may exceed by a row; ratatui's own
+            // count (`Paragraph::line_count`) is behind an unstable feature
+            let rows = |l: &Line| l.width().max(1).div_ceil(w);
+            let end = if send::on_payer(x) {
+                lines.len()
+            } else {
+                at + 1
+            };
+            let pinned = 1 + usize::from(x.busy) + usize::from(x.note.is_some());
+            let tall = |cut: usize| {
+                let top = lines
+                    .get(..pinned)
+                    .map_or(0, |v| v.iter().map(rows).sum::<usize>());
+                let rest = lines
+                    .get(pinned + cut..end)
+                    .map_or(0, |v| v.iter().map(rows).sum::<usize>());
+                top + rest > usize::from(area.height)
+            };
+            let mut cut = 0;
+            while pinned + cut < at && tall(cut) {
+                cut += 1;
+            }
+            lines.drain(pinned..pinned + cut);
         }
     }
     let n = lines.len().min(usize::from(area.height));

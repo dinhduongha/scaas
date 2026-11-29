@@ -1691,6 +1691,21 @@ fn payer_picker_default() {
     assert_eq!(payer_field(&t), PAYER, "picked: kept");
 }
 
+/// At 80 x 24 the pay form on its payer field keeps the field and the picker's list in view: the view counts the rows a long
+/// value wraps to (the `to` field here), so the last payer's line is drawn, not cut at the box.
+#[test]
+fn payer_list_in_view() {
+    let mut t = payers();
+    t.h = 24;
+    t.press(KeyCode::Char('p'));
+    fill(&mut t, &PAY);
+    balance(&mut t, PAYER, Ok("0"));
+    balance(&mut t, PAYER2, Ok("5000"));
+    let text = form_text(&mut t);
+    assert!(text.contains(&format!(">payer{PAYER2}")), "{text}");
+    assert!(text.contains(&format!("*{PAYER2}5000wei")), "{text}");
+}
+
 /// A payer whose balance is below the last quote's `max_cost` is marked, on the review's payer row and on the form the review
 /// returns to; one above it is not.
 #[test]
