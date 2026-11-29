@@ -277,7 +277,7 @@ impl ExternalPull {
 
     pub fn with_key(cfg: &ExternalPullCfg, key: String) -> Result<Self> {
         Ok(Self {
-            http: reqwest::Client::builder()
+            http: scaas_rpc::tls::client_builder()
                 .timeout(std::time::Duration::from_secs(30))
                 .build()?,
             base: cfg.url.trim_end_matches('/').to_string(),

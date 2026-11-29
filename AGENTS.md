@@ -15,7 +15,7 @@ when mainnet 22777 launches, which only the owner may touch.
 | `smartcontracts/evm/` | Tokens, UA registry, meta-tx, DEX, PQZ, Zether, factory, wallets | Foundry 1.8.5, solc 0.8.37, Amsterdam |
 | `smartcontracts/{soroban,solana,near,algorand,move,ton,cosmos}/` | The same functions per family | `smartcontracts/scripts/{build,test}.sh <family>` |
 | `smartcontracts/vectors/` | Cross-language known answers: the authority for bytes | generated, then checked |
-| `scaas-node/` | One Rust binary: submit lanes, indexer, gateway, mesh, adapters per family | rustc 1.97.1, alloy 1.6 |
+| `scaas-node/` | One Rust binary: submit lanes, indexer, gateway, mesh, adapters per family | rustc 1.97.1, alloy 2.6 |
 | `pqz-core/` | PQ proofs: `pqzl` (lattice; Rust production, C oracle), `pqzh` (Ligero), `stmt`, `ffi`, Nethermind plugin, `params/sets` | `pqz-core/gate.sh` |
 | `clients/` | `clientkeys` (JS reference), `ua-{rs,c,cxx,qt,cs,py,go,dart,dart-frb}`, `zether-prover` | one per language |
 | `docs/` | Rules by component, `decisions.md`, `research/`, `history/` | `scripts/docs_check.py` |
