@@ -21,10 +21,12 @@ def rs(test):
 
 
 def sol(test):
+    # forge exits 0 when no test matches: the run must show its one test ran, else rc 3
     return (
         "cd smartcontracts/evm && T=$(mktemp -d) && FOUNDRY_SRC=test/research/zether-anonymity "
         "FOUNDRY_TEST=test/research/zether-anonymity FOUNDRY_OUT=$T/out FOUNDRY_CACHE_PATH=$T/cache "
-        f"../../scripts/capped forge test --match-test '^{test}$'; rc=$?; rm -rf $T; exit $rc"
+        f"../../scripts/capped forge test --match-test '{test}' > $T/o 2>&1; rc=$?; cat $T/o; "
+        "grep -q 'Ran 1 test for' $T/o || rc=3; rm -rf $T; exit $rc"
     )
 
 
