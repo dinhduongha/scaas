@@ -1,5 +1,5 @@
 # TOML formatting (Cargo.toml and other configs). Keys are never reordered: feature lists and pins keep their order.
-# The same settings as the scaas-app repository's taplo.toml. Pinned: taplo 0.9.3.
+# The same settings as the scaas-app repository's taplo.toml. Pinned: taplo 0.10.0.
 exclude = ["**/legacy/**", "**/node_modules/**", "**/target/**", "smartcontracts/evm/lib/**"]
 
 [formatting]

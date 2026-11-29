@@ -45,7 +45,7 @@
 #                  provisional precompile rows and each set's proofs; T21 L67)
 #   format:        scripts/format.sh --check (check only, at the pinned versions: rustfmt of rust-toolchain.toml, forge 1.8.5, clientkeys'
 #                  Prettier 3.3.3, ruff 0.16.4, gofmt, dotnet format whitespace, dart format, clang-format 19.1.7, movefmt 1.5.3 (Aptos Move),
-#                  tact-fmt (Tact 1.6.13), shfmt 3.14.1, taplo 0.9.3,
+#                  tact-fmt (Tact 1.6.13), shfmt 3.14.1, taplo 0.10.0,
 #                  actionlint 1.7.12 with shellcheck 0.11.0 (missing: the part fails; python3 scripts/test_format_lint.py is its
 #                  control), hadolint 2.15.1 on errors; .rustfmt-ignore, .clang-format-ignore and foundry.toml [fmt] keep
 #                  generated and harness-read files out)
@@ -804,9 +804,9 @@ jobs:
           chmod +x "$b/shfmt" "$b/hadolint" "$b/actionlint" "$b/shellcheck" "$b/movefmt"
           "$b/shellcheck" --version | grep -qx 'version: 0.11.0'
           echo "$b" >> "$GITHUB_PATH"
-      # the taplo 0.9.3 release publishes no checksums: built from crates.io with its lockfile
-      - name: taplo 0.9.3
-        run: cargo install taplo-cli --version 0.9.3 --locked
+      # the taplo 0.10.0 release publishes no checksums: built from crates.io with its lockfile
+      - name: taplo 0.10.0
+        run: cargo install taplo-cli --version 0.10.0 --locked
       - name: format check (scripts/format.sh --check), after the control of its lint part
         run: |
           python3 scripts/test_format_lint.py
