@@ -30,8 +30,8 @@ flutter_rust_bridge = "=2.13.0"
 tokio = { version = "1", features = ["rt", "time"] }
 # the SDK's records holding a JSON value (an opaque handle across the binding)
 serde_json = "1"
-# the UniFFI surface (plan T20b-T20h): the SDK's pin, for the test hook of src/hook.rs
-uniffi = { version = "=0.31.0", optional = true }
+# the UniFFI surface (plan T20b-T20h): the SDK's pin, for the test hook of src/hook.rs (its exception: ../Cargo.toml)
+uniffi = { version = "=0.31.2", optional = true }
 
 # the SDK's UniFFI surface in this library (spec §16.1): `uniffi` the async API, `sync-api` the sync one (C++)
 [features]

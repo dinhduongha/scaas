@@ -736,569 +736,569 @@ internal object IntegrityCheckingUniffiLib {
         uniffiCheckApiChecksums(this)
     }
     external fun uniffi_scaas_sdk_checksum_func_accounts_json(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_api_version(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_features(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_gas_rows_default(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_gas_table_parse(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_is_uuid4(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_label_ok(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_limits_default(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_msig_structure(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_msig_structure_ua(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_new_label_ok(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_op_state_is_terminal(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_open(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_register_attrs_default(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_registration_blob_from_json(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_registration_blob_to_json(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_rev_of(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_secret_id(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_secret_len(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_secret_new(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_signed_op_blob_from_json(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_signed_op_blob_to_json(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_smart_account_address(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_store_policy_default(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_subject_key_args_secp256k1(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_ua_line_key_target(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_func_ua_line_pqz_target(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_registrywrite_calldata(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_registrywrite_chain(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_registrywrite_entry(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_registrywrite_id(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_registrywrite_payer(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_registrywrite_registration_gas(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_registrywrite_review(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_registrywrite_ua(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_accounts(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_add_native(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_add_ua(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_add_watch(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_create_passkey_key(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_create_se_key(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_marks(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_msig_state(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_next_account(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_pqz_decoy_candidates(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_accept_membership(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_complete_recovery(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_initiate_recovery(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_kem_repair(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_msig_register(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_register(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_set_kem_key(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_smart_add_key(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_smart_cancel_nonce(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_smart_cancel_recovery(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_smart_deploy(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_smart_execute(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_smart_remove_key(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_smart_rotate_key(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_smart_set_guardian(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_submit_registration(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_prepare_update_msig(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_quote_registry_write(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_register_target(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_registration_blob(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_registration_of(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_restore(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_signs(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_submit_registry_write(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_account_ua_line(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_accept_admin(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_approve_dex_release(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_approve_release(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_approve_token_release(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_cancel_grant(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_cancel_nonce(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_cancel_nonce_for(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_cancel_rate(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_create_dex(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_create_instance(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_create_token(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_deprecate_dex(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_deprecate_release(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_deprecate_token(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_disable_feature(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_disable_wrap(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_enable_feature(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_execute_rate(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_force_transfer(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_freeze(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_grant_role(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_mint(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_mint_to_ua(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_operator_transfer(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_pause(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_pqz_cancel_verifier(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_pqz_revoke_verifier(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_pqz_set_verifier(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_propose_rate(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_publish_class_env(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_publish_dex_env(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_publish_token_env(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_record_order(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_renounce_admin(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_renounce_role(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_revoke_approval(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_revoke_order(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_revoke_role(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_allowed(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_auditor_key(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_auditor_ua(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_chain_entries(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_class_kind_enabled(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_compliance(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_denied(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_exchange_target(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_fee_split(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_grant(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_kyc_provider(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_listed_only(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_market(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_max_supply(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_max_wrap_supply(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_proof_store(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_tax_rate(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_tax_recipient(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_token_kind_enabled(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_verifier_fee(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_wrap_limits(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_wrap_member(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_transfer_admin(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_unfreeze(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_admin_ua_unpause(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_create3_address(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_governance_delay(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_sign_pqz_auditor_consent(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_sign_rescue_vault(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_sign_zether_auditor_consent(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_balance(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_balance_all(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_prepare_acc(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_roll_over(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_shield(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_transfer(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_transfer_compact(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_transfer_multi(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_transfer_multi_compact(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_unshield(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_unshield_unwrap(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_wrap_shield(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_owner_roll_over(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_owner_set_mode(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_roll_over(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_roll_over_batch(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_roll_over_signed(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_set_roll_over_mode(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_shield(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_transfer(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_transfer_compact(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_transfer_multi(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_unshield(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_unshield_unwrap(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_wrap_shield(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_request_verdict(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_zether_balance(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_zether_key(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_dex_cancel_all(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_dex_depth(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_dex_markets(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_dex_orders(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_dex_place(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_dex_prepare_cancel_order(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_dex_prepare_cancel_wrap_order(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_dex_prepare_liquidity_order(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_dex_prepare_trade_order(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_dex_prepare_wrap_order(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_dex_sign_order(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_dex_ticker(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_dex_trades(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_foreignauthenticator_create_passkey(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_foreignauthenticator_get_assertion(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_foreignauthenticator_platform_secret(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_foreignauthenticator_p256_generate(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_foreignauthenticator_p256_sign(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_foreignstore_get(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_foreignstore_put_if(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_foreignstore_delete(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_foreignstore_lock(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_foreignstore_unlock(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_bls_multi_part(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_bls_multi_part_ok(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_hand_off(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_import_signed(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_member_sign(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_quote(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_quote_register_bls_multi(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_quote_with_gas(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_register_bls_multi(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_resend(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_resume(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_state(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_submit(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_submit_bls_multi(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_sdk_account(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_sdk_admin(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_sdk_confidential(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_sdk_dex(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_sdk_limits(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_sdk_op(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_sdk_state_rev(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_sdk_subscribe(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_sdk_vault(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_sdk_wallet(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_sdk_watch(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_subscription_next(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_accept_rollback(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_change_passphrase(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_confirm_backup(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_derive_child(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_derive_from_key(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_derive_from_signature(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_disable_prf_unlock(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_enable_passkey_unlock(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_enable_platform_unlock(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_generate(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_import_key(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_import_words(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_key_derivation_typed_data(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_keystore_rollback(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_lock(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_lock_all(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_memory_protection(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_open_hidden(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_remove(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_rename(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_seed(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_seeds(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_signature_from_compact(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_unlock(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_word_in_list(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_balances(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_history(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_native_address(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_add_reserve(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_burn(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_cancel_nonce(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_delegate_revoke(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_execute(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_native_send(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_pay(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_pay_under_mandate(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_pay_with_tax(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_payee_fee(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_relay_fee(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_revoke_mandate(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_set_mandate(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_set_payee(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_transfer(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_unwrap(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_unwrap_leg(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_unwrap_to_ua(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap_leg(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap_to_ua(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_submit_native_send(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_wallet_tokens(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_preparedorder_chain(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_preparedorder_id(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_preparedorder_review(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_preparedorder_signer(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_prepared_chain(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_prepared_entry(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_prepared_expires_at(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_prepared_id(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_prepared_opaque(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_prepared_review(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_prepared_signer(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_seedbackup_challenge(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_seedbackup_reveal(
-): Short
+): Int
 external fun uniffi_scaas_sdk_checksum_method_seedbackup_verify(
-): Short
+): Int
 external fun ffi_scaas_sdk_uniffi_contract_version(
 ): Int
 
@@ -1966,7 +1966,7 @@ external fun ffi_scaas_sdk_rust_future_cancel_u8(`handle`: Long,
 external fun ffi_scaas_sdk_rust_future_free_u8(`handle`: Long,
 ): Unit
 external fun ffi_scaas_sdk_rust_future_complete_u8(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
-): Byte
+): Int
 external fun ffi_scaas_sdk_rust_future_poll_i8(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
 ): Unit
 external fun ffi_scaas_sdk_rust_future_cancel_i8(`handle`: Long,
@@ -1982,7 +1982,7 @@ external fun ffi_scaas_sdk_rust_future_cancel_u16(`handle`: Long,
 external fun ffi_scaas_sdk_rust_future_free_u16(`handle`: Long,
 ): Unit
 external fun ffi_scaas_sdk_rust_future_complete_u16(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
-): Short
+): Int
 external fun ffi_scaas_sdk_rust_future_poll_i16(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
 ): Unit
 external fun ffi_scaas_sdk_rust_future_cancel_i16(`handle`: Long,
@@ -2070,850 +2070,850 @@ private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
 }
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
-    if (lib.uniffi_scaas_sdk_checksum_func_accounts_json() != 19917.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_accounts_json() != 19917) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_api_version() != 34391.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_api_version() != 34391) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_features() != 2727.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_features() != 2727) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_gas_rows_default() != 10931.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_gas_rows_default() != 10931) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_gas_table_parse() != 32837.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_gas_table_parse() != 32837) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_is_uuid4() != 36740.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_is_uuid4() != 36740) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_label_ok() != 33971.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_label_ok() != 33971) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_limits_default() != 40089.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_limits_default() != 40089) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_msig_structure() != 10986.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_msig_structure() != 10986) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_msig_structure_ua() != 56327.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_msig_structure_ua() != 56327) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_new_label_ok() != 42888.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_new_label_ok() != 42888) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_op_state_is_terminal() != 39308.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_op_state_is_terminal() != 39308) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_open() != 20993.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_open() != 20993) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_register_attrs_default() != 65161.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_register_attrs_default() != 65161) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_registration_blob_from_json() != 22501.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_registration_blob_from_json() != 22501) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_registration_blob_to_json() != 5195.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_registration_blob_to_json() != 5195) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_rev_of() != 58940.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_rev_of() != 58940) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_secret_id() != 27399.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_secret_id() != 27399) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_secret_len() != 20677.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_secret_len() != 20677) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_secret_new() != 26347.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_secret_new() != 26347) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_signed_op_blob_from_json() != 43577.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_signed_op_blob_from_json() != 43577) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_signed_op_blob_to_json() != 49602.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_signed_op_blob_to_json() != 49602) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_smart_account_address() != 22486.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_smart_account_address() != 22486) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_store_policy_default() != 49095.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_store_policy_default() != 49095) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_subject_key_args_secp256k1() != 20622.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_subject_key_args_secp256k1() != 20622) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_ua_line_key_target() != 60856.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_ua_line_key_target() != 60856) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_func_ua_line_pqz_target() != 29446.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_func_ua_line_pqz_target() != 29446) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_registrywrite_calldata() != 7040.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_registrywrite_calldata() != 7040) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_registrywrite_chain() != 41334.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_registrywrite_chain() != 41334) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_registrywrite_entry() != 40467.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_registrywrite_entry() != 40467) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_registrywrite_id() != 10055.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_registrywrite_id() != 10055) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_registrywrite_payer() != 40740.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_registrywrite_payer() != 40740) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_registrywrite_registration_gas() != 6697.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_registrywrite_registration_gas() != 6697) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_registrywrite_review() != 57538.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_registrywrite_review() != 57538) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_registrywrite_ua() != 49442.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_registrywrite_ua() != 49442) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_accounts() != 44679.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_accounts() != 44679) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_add_native() != 12150.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_add_native() != 12150) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_add_ua() != 52581.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_add_ua() != 52581) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_add_watch() != 34206.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_add_watch() != 34206) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_create_passkey_key() != 59069.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_create_passkey_key() != 59069) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_create_se_key() != 56282.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_create_se_key() != 56282) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_marks() != 5356.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_marks() != 5356) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_msig_state() != 50219.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_msig_state() != 50219) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_next_account() != 28699.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_next_account() != 28699) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_pqz_decoy_candidates() != 49782.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_pqz_decoy_candidates() != 49782) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_accept_membership() != 50844.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_accept_membership() != 50844) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_complete_recovery() != 42468.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_complete_recovery() != 42468) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_initiate_recovery() != 13971.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_initiate_recovery() != 13971) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_kem_repair() != 27628.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_kem_repair() != 27628) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_msig_register() != 28431.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_msig_register() != 28431) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_register() != 55685.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_register() != 55685) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_set_kem_key() != 57031.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_set_kem_key() != 57031) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_smart_add_key() != 63709.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_smart_add_key() != 63709) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_smart_cancel_nonce() != 45340.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_smart_cancel_nonce() != 45340) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_smart_cancel_recovery() != 60438.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_smart_cancel_recovery() != 60438) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_smart_deploy() != 49247.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_smart_deploy() != 49247) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_smart_execute() != 30602.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_smart_execute() != 30602) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_smart_remove_key() != 21776.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_smart_remove_key() != 21776) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_smart_rotate_key() != 39777.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_smart_rotate_key() != 39777) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_smart_set_guardian() != 63662.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_smart_set_guardian() != 63662) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_submit_registration() != 8777.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_submit_registration() != 8777) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_update_msig() != 56707.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_prepare_update_msig() != 56707) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_quote_registry_write() != 20576.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_quote_registry_write() != 20576) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_register_target() != 38916.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_register_target() != 38916) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_registration_blob() != 44041.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_registration_blob() != 44041) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_registration_of() != 3989.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_registration_of() != 3989) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_restore() != 54884.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_restore() != 54884) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_signs() != 33018.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_signs() != 33018) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_submit_registry_write() != 40795.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_submit_registry_write() != 40795) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_account_ua_line() != 3220.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_account_ua_line() != 3220) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_accept_admin() != 54249.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_accept_admin() != 54249) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_approve_dex_release() != 10230.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_approve_dex_release() != 10230) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_approve_release() != 39167.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_approve_release() != 39167) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_approve_token_release() != 8898.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_approve_token_release() != 8898) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_cancel_grant() != 48751.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_cancel_grant() != 48751) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_cancel_nonce() != 48105.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_cancel_nonce() != 48105) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_cancel_nonce_for() != 20110.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_cancel_nonce_for() != 20110) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_cancel_rate() != 38309.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_cancel_rate() != 38309) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_create_dex() != 41403.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_create_dex() != 41403) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_create_instance() != 46504.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_create_instance() != 46504) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_create_token() != 5350.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_create_token() != 5350) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_deprecate_dex() != 1043.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_deprecate_dex() != 1043) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_deprecate_release() != 22212.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_deprecate_release() != 22212) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_deprecate_token() != 18802.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_deprecate_token() != 18802) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_disable_feature() != 61764.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_disable_feature() != 61764) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_disable_wrap() != 10593.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_disable_wrap() != 10593) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_enable_feature() != 57431.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_enable_feature() != 57431) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_execute_rate() != 9664.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_execute_rate() != 9664) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_force_transfer() != 40247.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_force_transfer() != 40247) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_freeze() != 58766.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_freeze() != 58766) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_grant_role() != 2079.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_grant_role() != 2079) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_mint() != 51979.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_mint() != 51979) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_mint_to_ua() != 62178.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_mint_to_ua() != 62178) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_operator_transfer() != 16398.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_operator_transfer() != 16398) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_pause() != 2042.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_pause() != 2042) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_pqz_cancel_verifier() != 62967.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_pqz_cancel_verifier() != 62967) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_pqz_revoke_verifier() != 58285.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_pqz_revoke_verifier() != 58285) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_pqz_set_verifier() != 51198.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_pqz_set_verifier() != 51198) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_propose_rate() != 41845.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_propose_rate() != 41845) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_publish_class_env() != 38595.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_publish_class_env() != 38595) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_publish_dex_env() != 17034.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_publish_dex_env() != 17034) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_publish_token_env() != 12922.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_publish_token_env() != 12922) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_record_order() != 51417.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_record_order() != 51417) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_renounce_admin() != 31034.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_renounce_admin() != 31034) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_renounce_role() != 28231.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_renounce_role() != 28231) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_revoke_approval() != 10694.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_revoke_approval() != 10694) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_revoke_order() != 53962.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_revoke_order() != 53962) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_revoke_role() != 33162.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_revoke_role() != 33162) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_allowed() != 24815.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_allowed() != 24815) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_auditor_key() != 45885.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_auditor_key() != 45885) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_auditor_ua() != 11024.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_auditor_ua() != 11024) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_chain_entries() != 12947.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_chain_entries() != 12947) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_class_kind_enabled() != 32245.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_class_kind_enabled() != 32245) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_compliance() != 30905.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_compliance() != 30905) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_denied() != 25199.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_denied() != 25199) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_exchange_target() != 19396.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_exchange_target() != 19396) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_fee_split() != 3481.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_fee_split() != 3481) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_grant() != 49207.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_grant() != 49207) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_kyc_provider() != 55021.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_kyc_provider() != 55021) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_listed_only() != 45056.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_listed_only() != 45056) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_market() != 24100.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_market() != 24100) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_max_supply() != 54643.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_max_supply() != 54643) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_max_wrap_supply() != 23392.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_max_wrap_supply() != 23392) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_proof_store() != 31913.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_proof_store() != 31913) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_tax_rate() != 64833.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_tax_rate() != 64833) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_tax_recipient() != 30913.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_tax_recipient() != 30913) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_token_kind_enabled() != 56306.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_token_kind_enabled() != 56306) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_verifier_fee() != 34067.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_verifier_fee() != 34067) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_wrap_limits() != 40520.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_wrap_limits() != 40520) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_wrap_member() != 37505.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_set_wrap_member() != 37505) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_transfer_admin() != 13036.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_transfer_admin() != 13036) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_unfreeze() != 24740.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_unfreeze() != 24740) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_unpause() != 15496.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_admin_ua_unpause() != 15496) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_create3_address() != 27184.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_create3_address() != 27184) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_governance_delay() != 64722.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_governance_delay() != 64722) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_sign_pqz_auditor_consent() != 60535.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_sign_pqz_auditor_consent() != 60535) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_sign_rescue_vault() != 43593.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_sign_rescue_vault() != 43593) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_admin_sign_zether_auditor_consent() != 37655.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_sign_zether_auditor_consent() != 37655) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_balance() != 484.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_balance() != 484) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_balance_all() != 48493.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_balance_all() != 48493) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_prepare_acc() != 32978.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_prepare_acc() != 32978) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_roll_over() != 48040.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_roll_over() != 48040) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_shield() != 32576.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_shield() != 32576) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_transfer() != 50550.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_transfer() != 50550) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_transfer_compact() != 21553.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_transfer_compact() != 21553) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_transfer_multi() != 24534.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_transfer_multi() != 24534) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_transfer_multi_compact() != 17661.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_transfer_multi_compact() != 17661) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_unshield() != 50012.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_unshield() != 50012) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_unshield_unwrap() != 49206.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_unshield_unwrap() != 49206) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_wrap_shield() != 9875.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_pqz_wrap_shield() != 9875) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_owner_roll_over() != 57236.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_owner_roll_over() != 57236) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_owner_set_mode() != 22389.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_owner_set_mode() != 22389) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_roll_over() != 6527.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_roll_over() != 6527) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_roll_over_batch() != 19372.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_roll_over_batch() != 19372) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_roll_over_signed() != 58259.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_roll_over_signed() != 58259) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_set_roll_over_mode() != 62087.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_set_roll_over_mode() != 62087) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_shield() != 26147.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_shield() != 26147) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_transfer() != 37591.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_transfer() != 37591) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_transfer_compact() != 37693.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_transfer_compact() != 37693) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_transfer_multi() != 52426.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_transfer_multi() != 52426) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_unshield() != 62213.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_unshield() != 62213) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_unshield_unwrap() != 13879.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_unshield_unwrap() != 13879) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_wrap_shield() != 22002.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_prepare_zether_wrap_shield() != 22002) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_request_verdict() != 36043.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_request_verdict() != 36043) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_zether_balance() != 55337.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_zether_balance() != 55337) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_confidential_zether_key() != 57834.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_zether_key() != 57834) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_dex_cancel_all() != 54752.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_dex_cancel_all() != 54752) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_dex_depth() != 39012.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_dex_depth() != 39012) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_dex_markets() != 22708.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_dex_markets() != 22708) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_dex_orders() != 27424.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_dex_orders() != 27424) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_dex_place() != 49277.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_dex_place() != 49277) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_dex_prepare_cancel_order() != 39441.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_dex_prepare_cancel_order() != 39441) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_dex_prepare_cancel_wrap_order() != 12323.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_dex_prepare_cancel_wrap_order() != 12323) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_dex_prepare_liquidity_order() != 53973.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_dex_prepare_liquidity_order() != 53973) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_dex_prepare_trade_order() != 2804.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_dex_prepare_trade_order() != 2804) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_dex_prepare_wrap_order() != 63215.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_dex_prepare_wrap_order() != 63215) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_dex_sign_order() != 4336.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_dex_sign_order() != 4336) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_dex_ticker() != 3090.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_dex_ticker() != 3090) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_dex_trades() != 31897.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_dex_trades() != 31897) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_foreignauthenticator_create_passkey() != 14769.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_foreignauthenticator_create_passkey() != 14769) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_foreignauthenticator_get_assertion() != 16153.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_foreignauthenticator_get_assertion() != 16153) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_foreignauthenticator_platform_secret() != 25032.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_foreignauthenticator_platform_secret() != 25032) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_foreignauthenticator_p256_generate() != 21302.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_foreignauthenticator_p256_generate() != 21302) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_foreignauthenticator_p256_sign() != 45943.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_foreignauthenticator_p256_sign() != 45943) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_foreignstore_get() != 59252.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_foreignstore_get() != 59252) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_foreignstore_put_if() != 32664.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_foreignstore_put_if() != 32664) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_foreignstore_delete() != 12174.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_foreignstore_delete() != 12174) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_foreignstore_lock() != 58987.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_foreignstore_lock() != 58987) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_foreignstore_unlock() != 44840.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_foreignstore_unlock() != 44840) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_op_bls_multi_part() != 62133.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_bls_multi_part() != 62133) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_op_bls_multi_part_ok() != 62102.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_bls_multi_part_ok() != 62102) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part() != 56760.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part() != 56760) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok() != 1443.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok() != 1443) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_op_hand_off() != 2688.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_hand_off() != 2688) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_op_import_signed() != 37279.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_import_signed() != 37279) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_op_member_sign() != 30667.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_member_sign() != 30667) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_op_quote() != 16358.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_quote() != 16358) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_op_quote_register_bls_multi() != 14540.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_quote_register_bls_multi() != 14540) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_op_quote_with_gas() != 30578.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_quote_with_gas() != 30578) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_op_register_bls_multi() != 57695.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_register_bls_multi() != 57695) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_op_resend() != 18971.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_resend() != 18971) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_op_resume() != 6435.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_resume() != 6435) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_op_state() != 3893.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_state() != 3893) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_op_submit() != 38006.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_submit() != 38006) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_op_submit_bls_multi() != 27762.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_op_submit_bls_multi() != 27762) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_sdk_account() != 4122.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_sdk_account() != 4122) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_sdk_admin() != 6895.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_sdk_admin() != 6895) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_sdk_confidential() != 20051.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_sdk_confidential() != 20051) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_sdk_dex() != 11988.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_sdk_dex() != 11988) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_sdk_limits() != 28914.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_sdk_limits() != 28914) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_sdk_op() != 23915.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_sdk_op() != 23915) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_sdk_state_rev() != 41622.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_sdk_state_rev() != 41622) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_sdk_subscribe() != 50230.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_sdk_subscribe() != 50230) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_sdk_vault() != 47802.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_sdk_vault() != 47802) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_sdk_wallet() != 61223.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_sdk_wallet() != 61223) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_sdk_watch() != 24897.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_sdk_watch() != 24897) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_subscription_next() != 46941.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_subscription_next() != 46941) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_accept_rollback() != 51021.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_accept_rollback() != 51021) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_change_passphrase() != 63580.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_change_passphrase() != 63580) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_confirm_backup() != 1424.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_confirm_backup() != 1424) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_derive_child() != 2120.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_derive_child() != 2120) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_derive_from_key() != 59484.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_derive_from_key() != 59484) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_derive_from_signature() != 23563.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_derive_from_signature() != 23563) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_disable_prf_unlock() != 57962.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_disable_prf_unlock() != 57962) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_enable_passkey_unlock() != 25572.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_enable_passkey_unlock() != 25572) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_enable_platform_unlock() != 20819.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_enable_platform_unlock() != 20819) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_generate() != 48629.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_generate() != 48629) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_import_key() != 51962.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_import_key() != 51962) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_import_words() != 55937.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_import_words() != 55937) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_key_derivation_typed_data() != 65074.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_key_derivation_typed_data() != 65074) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_keystore_rollback() != 2571.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_keystore_rollback() != 2571) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_lock() != 6366.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_lock() != 6366) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_lock_all() != 17781.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_lock_all() != 17781) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_memory_protection() != 33961.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_memory_protection() != 33961) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_open_hidden() != 52823.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_open_hidden() != 52823) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_remove() != 29815.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_remove() != 29815) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_rename() != 57815.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_rename() != 57815) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_seed() != 398.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_seed() != 398) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_seeds() != 24242.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_seeds() != 24242) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_signature_from_compact() != 23931.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_signature_from_compact() != 23931) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_unlock() != 7239.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_unlock() != 7239) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_vault_word_in_list() != 54946.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_word_in_list() != 54946) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_balances() != 21473.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_balances() != 21473) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_history() != 49308.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_history() != 49308) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_native_address() != 63834.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_native_address() != 63834) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_add_reserve() != 12179.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_add_reserve() != 12179) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_burn() != 67.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_burn() != 67) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_cancel_nonce() != 49272.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_cancel_nonce() != 49272) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_delegate_revoke() != 23531.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_delegate_revoke() != 23531) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_execute() != 52236.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_execute() != 52236) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_native_send() != 45223.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_native_send() != 45223) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_pay() != 42397.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_pay() != 42397) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_pay_under_mandate() != 10015.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_pay_under_mandate() != 10015) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_pay_with_tax() != 29249.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_pay_with_tax() != 29249) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_payee_fee() != 46083.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_payee_fee() != 46083) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_relay_fee() != 20519.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_relay_fee() != 20519) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_revoke_mandate() != 48384.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_revoke_mandate() != 48384) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_set_mandate() != 36323.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_set_mandate() != 36323) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_set_payee() != 13925.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_set_payee() != 13925) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_transfer() != 45946.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_transfer() != 45946) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_unwrap() != 57827.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_unwrap() != 57827) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_unwrap_leg() != 40563.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_unwrap_leg() != 40563) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_unwrap_to_ua() != 59872.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_unwrap_to_ua() != 59872) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap() != 32644.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap() != 32644) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap_leg() != 39046.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap_leg() != 39046) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap_to_ua() != 61311.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_prepare_wrap_to_ua() != 61311) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_submit_native_send() != 10412.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_submit_native_send() != 10412) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_wallet_tokens() != 2224.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_wallet_tokens() != 2224) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_preparedorder_chain() != 63561.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_preparedorder_chain() != 63561) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_preparedorder_id() != 29042.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_preparedorder_id() != 29042) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_preparedorder_review() != 34494.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_preparedorder_review() != 34494) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_preparedorder_signer() != 48042.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_preparedorder_signer() != 48042) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_prepared_chain() != 53667.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_prepared_chain() != 53667) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_prepared_entry() != 41890.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_prepared_entry() != 41890) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_prepared_expires_at() != 37608.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_prepared_expires_at() != 37608) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_prepared_id() != 41875.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_prepared_id() != 41875) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_prepared_opaque() != 22691.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_prepared_opaque() != 22691) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_prepared_review() != 44659.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_prepared_review() != 44659) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_prepared_signer() != 9876.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_prepared_signer() != 9876) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_seedbackup_challenge() != 21191.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_seedbackup_challenge() != 21191) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_seedbackup_reveal() != 3344.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_seedbackup_reveal() != 3344) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_seedbackup_verify() != 53176.toShort()) {
+    if (lib.uniffi_scaas_sdk_checksum_method_seedbackup_verify() != 53176) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
 }
@@ -3241,6 +3241,10 @@ public object FfiConverterUByte: FfiConverter<UByte, Byte> {
         return value.toUByte()
     }
 
+    fun lift(value: Int): UByte {
+        return value.toUByte()
+    }
+
     override fun read(buf: ByteBuffer): UByte {
         return lift(buf.get())
     }
@@ -3261,6 +3265,10 @@ public object FfiConverterUByte: FfiConverter<UByte, Byte> {
  */
 public object FfiConverterUShort: FfiConverter<UShort, Short> {
     override fun lift(value: Short): UShort {
+        return value.toUShort()
+    }
+
+    fun lift(value: Int): UShort {
         return value.toUShort()
     }
 
