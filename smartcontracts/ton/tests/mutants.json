@@ -1,621 +1,478 @@
 [
- {
-  "id": "NULL-C1",
-  "file": "contracts/common.tolk",
-  "edits": [
-   [
-    "    val c = blockchain.configParam(n);\n    assert (c != null) throw E_NULL; // NULL-C1 (19) / NULL-R1 (21)",
-    "    val c = blockchain.configParam(n)!;"
-   ]
-  ],
-  "spec": "tests/nullchecks.spec.ts",
-  "test": "NULL-C1 / NULL-R1"
- },
- {
-  "id": "NULL-C2",
-  "file": "contracts/common.tolk",
-  "edits": [
-   [
-    "    if (m.relayer != null) { // NULL-C2: an unbound op (relayer none) takes any relayer\n        assert (m.relayer == relayer) throw E_RELAYER;",
-    "    if (true) {\n        assert (m.relayer! == relayer) throw E_RELAYER;"
-   ]
-  ],
-  "spec": "tests/jetton.spec.ts",
-  "test": "relayer pays a signed transfer; payer never sends a tx; events carry digest and payRef"
- },
- {
-  "id": "NULL-M1",
-  "file": "contracts/jetton-master.tolk",
-  "edits": [
-   [
-    "            val response = msg.responseDestination;\n            if (response != null) { // NULL-M1",
-    "            val response = msg.responseDestination!;\n            if (true) { // NULL-M1"
-   ]
-  ],
-  "spec": "tests/nullchecks.spec.ts",
-  "test": "NULL-M1 / NULL-J2"
- },
- {
-  "id": "NULL-J2",
-  "file": "contracts/jetton-wallet.tolk",
-  "edits": [
-   [
-    "            val response = msg.responseDestination;\n            if (response != null) { // NULL-J2",
-    "            val response = msg.responseDestination!;\n            if (true) { // NULL-J2"
-   ]
-  ],
-  "spec": "tests/nullchecks.spec.ts",
-  "test": "NULL-M1 / NULL-J2"
- },
- {
-  "id": "NULL-J3",
-  "file": "contracts/jetton-wallet.tolk",
-  "edits": [
-   [
-    "        val si = t.stateInit;\n        assert (si != null) throw E_NO_KEY; // NULL-J3",
-    "        val si = t.stateInit!;"
-   ]
-  ],
-  "spec": "tests/jetton.spec.ts",
-  "test": "rejects replay, expiry, wrong network/contract/relayer/from, foreign key, missing key, bad domain cell"
- },
- {
-  "id": "NULL-J4",
-  "file": "contracts/jetton-wallet.tolk",
-  "edits": [
-   [
-    "        val passkey = self.passkey;\n        assert (passkey != null) throw E_NO_KEY; // NULL-J4",
-    "        val passkey = self.passkey!;"
-   ]
-  ],
-  "spec": "tests/nullchecks.spec.ts",
-  "test": "NULL-J4"
- },
- {
-  "id": "NULL-J5",
-  "file": "contracts/jetton-wallet.tolk",
-  "edits": [
-   [
-    "        val params = t.params;\n        if (params != null) { // NULL-J5",
-    "        val params = t.params!;\n        if (true) { // NULL-J5"
-   ]
-  ],
-  "spec": "tests/jetton.spec.ts",
-  "test": "pay without params unchanged"
- },
- {
-  "id": "NULL-J6",
-  "file": "contracts/jetton-wallet.tolk",
-  "edits": [
-   [
-    "        val params = t.params;\n        assert (params != null) throw E_PARAMS; // NULL-J6",
-    "        val params = t.params!; // NULL-J6"
-   ]
-  ],
-  "spec": "tests/nullchecks.spec.ts",
-  "test": "NULL-J6 / NULL-J7"
- },
- {
-  "id": "NULL-J7",
-  "file": "contracts/jetton-wallet.tolk",
-  "edits": [
-   [
-    "            val params = t.params;\n            assert (params != null) throw E_PARAMS; // NULL-J7",
-    "            val params = t.params!; // NULL-J7"
-   ]
-  ],
-  "spec": "tests/nullchecks.spec.ts",
-  "test": "NULL-J6 / NULL-J7"
- },
- {
-  "id": "NULL-J8",
-  "file": "contracts/jetton-wallet.tolk",
-  "edits": [
-   [
-    "    if (n.isFound) { // NULL-J8",
-    "    if (true) { // NULL-J8"
-   ]
-  ],
-  "spec": "tests/jetton.spec.ts",
-  "test": "same lane, increasing nonces; nonce gap refused"
- },
- {
-  "id": "NULL-J9",
-  "file": "contracts/jetton-wallet.tolk",
-  "edits": [
-   [
-    "return o.isFound ? o.loadValue() as int : 0; // NULL-J9",
-    "return o.loadValue() as int; // NULL-J9"
-   ]
-  ],
-  "spec": "tests/jetton.spec.ts",
-  "test": "relayer pays a signed transfer; payer never sends a tx; events carry digest and payRef"
- },
- {
-  "id": "NULL-MD1",
-  "file": "contracts/mandate.tolk",
-  "edits": [
-   [
-    "return used.isFound ? used.loadValue() as int : 0; // NULL-MD1",
-    "return used.loadValue() as int; // NULL-MD1"
-   ]
-  ],
-  "spec": "tests/mandate.spec.ts",
-  "test": "owner revokes (signed op); delegate stops; owner withdraws the rest"
- },
- {
-  "id": "NULL-MD2",
-  "file": "contracts/mandate.tolk",
-  "edits": [
-   [
-    "    if (!found.isFound) { // NULL-MD2",
-    "    if (false) { // NULL-MD2"
-   ]
-  ],
-  "spec": "tests/nullchecks.spec.ts",
-  "test": "NULL-MD2"
- },
- {
-  "id": "NULL-D1",
-  "file": "contracts/dex.tolk",
-  "edits": [
-   [
-    "            if (!ours.isFound) { // NULL-D1",
-    "            if (false) { // NULL-D1"
-   ]
-  ],
-  "spec": "tests/nullchecks.spec.ts",
-  "test": "NULL-D1 / NULL-D4"
- },
- {
-  "id": "NULL-D2",
-  "file": "contracts/dex.tolk",
-  "edits": [
-   [
-    "            if (order == null || d.orders.exists(leg.digest as uint256)) { // NULL-D2",
-    "            if (d.orders.exists(leg.digest as uint256)) { // NULL-D2"
-   ],
-   [
-    "            d.orders.set(leg.digest as uint256, order.toCell());",
-    "            d.orders.set(leg.digest as uint256, order!.toCell());"
-   ]
-  ],
-  "spec": "tests/dex.spec.ts",
-  "test": "an under-funded copy of a signed leg is refused at the payer wallet: nothing is stranded (review H2)"
- },
- {
-  "id": "NULL-D3",
-  "file": "contracts/dex.tolk",
-  "edits": [
-   [
-    "    if (!c.isFound) { // NULL-D3",
-    "    if (false) { // NULL-D3"
-   ]
-  ],
-  "spec": "tests/nullchecks.spec.ts",
-  "test": "NULL-D3"
- },
- {
-  "id": "NULL-D4",
-  "file": "contracts/dex.tolk",
-  "edits": [
-   [
-    "    if (ours.isFound) { // NULL-D4",
-    "    if (true) { // NULL-D4"
-   ]
-  ],
-  "spec": "tests/nullchecks.spec.ts",
-  "test": "NULL-D1 / NULL-D4"
- },
- {
-  "id": "NULL-D5",
-  "file": "contracts/dex.tolk",
-  "edits": [
-   [
-    "            assert (c.isFound) throw 732; // NULL-D5",
-    "            // NULL-D5 removed"
-   ]
-  ],
-  "spec": "tests/dex.spec.ts",
-  "test": "unmatched legs refund to their owner after expiry, by anyone; not before"
- },
- {
-  "id": "NULL-D6",
-  "file": "contracts/dex.tolk",
-  "edits": [
-   [
-    "            assert (f.isFound) throw E_BALANCE; // NULL-D6",
-    "            // NULL-D6 removed"
-   ]
-  ],
-  "spec": "tests/nullchecks.spec.ts",
-  "test": "NULL-D6 / NULL-D9"
- },
- {
-  "id": "NULL-D7",
-  "file": "contracts/dex.tolk",
-  "edits": [
-   [
-    "        if (!mk.isFound) { // NULL-D7",
-    "        if (false) { // NULL-D7"
-   ]
-  ],
-  "spec": "tests/nullchecks.spec.ts",
-  "test": "NULL-D7",
-  "equivalent": "the lookup sits inside parseLeg's try (as in Tact): without the check the load throws, the catch returns the failed leg, and the leg is refunded exactly as with it"
- },
- {
-  "id": "NULL-D9",
-  "file": "contracts/dex.tolk",
-  "edits": [
-   [
-    "    if (!ca.isFound || !cb.isFound) { // NULL-D9",
-    "    if (false) { // NULL-D9"
-   ]
-  ],
-  "spec": "tests/nullchecks.spec.ts",
-  "test": "NULL-D6 / NULL-D9"
- },
- {
-  "id": "NULL-D10",
-  "file": "contracts/dex.tolk",
-  "edits": [
-   [
-    "    if (!found.isFound) { // NULL-D10",
-    "    if (false) { // NULL-D10"
-   ]
-  ],
-  "spec": "tests/nullchecks.spec.ts",
-  "test": "NULL-D10"
- },
- {
-  "id": "NULL-D11",
-  "file": "contracts/dex.tolk",
-  "edits": [
-   [
-    "    if (cpa != null && cpa != b.owner) { // NULL-D11",
-    "    if (cpa! != b.owner) { // NULL-D11"
-   ]
-  ],
-  "spec": "tests/dex.spec.ts",
-  "test": "two signed legs settle with maker/taker fees; fees accrue; nobody needs an allowance"
- },
- {
-  "id": "NULL-D12",
-  "file": "contracts/dex.tolk",
-  "edits": [
-   [
-    "    if (cpb != null && cpb != a.owner) { // NULL-D12",
-    "    if (cpb! != a.owner) { // NULL-D12"
-   ]
-  ],
-  "spec": "tests/dex.spec.ts",
-  "test": "two signed legs settle with maker/taker fees; fees accrue; nobody needs an allowance"
- },
- {
-  "id": "NULL-D15",
-  "file": "contracts/dex.tolk",
-  "edits": [
-   [
-    "(f.isFound ? f.loadValue() as int : 0) + amount); // NULL-D15",
-    "(f.loadValue() as int) + amount); // NULL-D15"
-   ]
-  ],
-  "spec": "tests/dex.spec.ts",
-  "test": "two signed legs settle with maker/taker fees; fees accrue; nobody needs an allowance"
- },
- {
-  "id": "NULL-D16",
-  "file": "contracts/dex.tolk",
-  "edits": [
-   [
-    "    if (!c.isFound) { // NULL-D16",
-    "    if (false) { // NULL-D16"
-   ]
-  ],
-  "spec": "tests/dex.spec.ts",
-  "test": "two signed legs settle with maker/taker fees; fees accrue; nobody needs an allowance"
- },
- {
-  "id": "NULL-D17",
-  "file": "contracts/dex.tolk",
-  "edits": [
-   [
-    "return f.isFound ? f.loadValue() as int : 0; // NULL-D17",
-    "return f.loadValue() as int; // NULL-D17"
-   ]
-  ],
-  "spec": "tests/nullchecks.spec.ts",
-  "test": "NULL-D1 / NULL-D4"
- },
- {
-  "id": "NULL-R2",
-  "file": "contracts/relayfee.tolk",
-  "edits": [
-   [
-    "            val toUs = bound != null && bound == contract.getAddress(); // NULL-R2",
-    "            val toUs = bound! == contract.getAddress(); // NULL-R2"
-   ]
-  ],
-  "spec": "tests/nullchecks.spec.ts",
-  "test": "NULL-R2"
- },
- {
-  "id": "NULL-R3",
-  "file": "contracts/relayfee.tolk",
-  "edits": [
-   [
-    "    assert (!(bound != null && bound == contract.getAddress())) throw E_RELAYER; // NULL-R3",
-    "    assert (!(bound! == contract.getAddress())) throw E_RELAYER; // NULL-R3"
-   ]
-  ],
-  "spec": "tests/relayfee.spec.ts",
-  "test": "release on the served entry's acknowledgment, before the probe's bounce"
- },
- {
-  "id": "NULL-R4",
-  "file": "contracts/relayfee.tolk",
-  "edits": [
-   [
-    "                if (found.isFound) { // NULL-R4",
-    "                if (true) { // NULL-R4"
-   ]
-  ],
-  "spec": "tests/nullchecks.spec.ts",
-  "test": "NULL-R4"
- },
- {
-  "id": "NULL-R5",
-  "file": "contracts/relayfee.tolk",
-  "edits": [
-   [
-    "        if (!found.isFound) { // NULL-R5",
-    "        if (false) { // NULL-R5"
-   ]
-  ],
-  "spec": "tests/nullchecks.spec.ts",
-  "test": "NULL-R5 / NULL-R6 / NULL-R8"
- },
- {
-  "id": "NULL-R6",
-  "file": "contracts/relayfee.tolk",
-  "edits": [
-   [
-    "    if (!k.isFound) { // NULL-R6",
-    "    if (false) { // NULL-R6"
-   ]
-  ],
-  "spec": "tests/nullchecks.spec.ts",
-  "test": "NULL-R5 / NULL-R6 / NULL-R8"
- },
- {
-  "id": "NULL-R7",
-  "file": "contracts/relayfee.tolk",
-  "edits": [
-   [
-    "    if (found.isFound) { // NULL-R7",
-    "    if (true) { // NULL-R7"
-   ]
-  ],
-  "spec": "tests/nullchecks.spec.ts",
-  "test": "NULL-R7 / NULL-R10"
- },
- {
-  "id": "NULL-R8",
-  "file": "contracts/relayfee.tolk",
-  "edits": [
-   [
-    "            if (!found.isFound) { // NULL-R8",
-    "            if (false) { // NULL-R8"
-   ]
-  ],
-  "spec": "tests/nullchecks.spec.ts",
-  "test": "NULL-R5 / NULL-R6 / NULL-R8"
- },
- {
-  "id": "NULL-R9",
-  "file": "contracts/relayfee.tolk",
-  "edits": [
-   [
-    "            assert (found.isFound) throw E_RELAY_UNKNOWN; // NULL-R9",
-    "            // NULL-R9 removed"
-   ]
-  ],
-  "spec": "tests/relayfee.spec.ts",
-  "test": "refund by RelayRefund after deadline, refused before or below the settle TON; permissionless"
- },
- {
-  "id": "NULL-R10",
-  "file": "contracts/relayfee.tolk",
-  "edits": [
-   [
-    "if (b.isFound && b.loadValue() == key) { // NULL-R10",
-    "if (b.loadValue() == key) { // NULL-R10"
-   ]
-  ],
-  "spec": "tests/nullchecks.spec.ts",
-  "test": "NULL-R7 / NULL-R10"
- },
- {
-  "id": "NULL-R11",
-  "file": "contracts/relayfee.tolk",
-  "edits": [
-   [
-    "        if (!found.isFound) { // NULL-R11",
-    "        if (false) { // NULL-R11"
-   ]
-  ],
-  "spec": "tests/relayfee.spec.ts",
-  "test": "release on the served entry's acknowledgment, before the probe's bounce"
- },
- {
-  "id": "NULL-R12",
-  "file": "contracts/relayfee.tolk",
-  "edits": [
-   [
-    "return found.isFound ? found.loadValue().load().stage + 1 : 0; // NULL-R12",
-    "return found.loadValue().load().stage + 1; // NULL-R12"
-   ]
-  ],
-  "spec": "tests/relayfee.spec.ts",
-  "test": "a settlement transfer that bounces restores the escrow; RelayRefund sends it again (important 3)"
- },
- {
-  "id": "NULL-E1",
-  "file": "contracts/relay-executor.tolk",
-  "edits": [
-   [
-    "            if (live != null) { // NULL-E1\n                var l = live.load();",
-    "            if (true) { // NULL-E1\n                var l = live!.load();"
-   ]
-  ],
-  "spec": "tests/nullchecks.spec.ts",
-  "test": "NULL-E1 / NULL-E2 / NULL-E4"
- },
- {
-  "id": "NULL-E2",
-  "file": "contracts/relay-executor.tolk",
-  "edits": [
-   [
-    "    if (live == null) { // NULL-E2: not started, so no call of ours bounced\n        return;\n    }\n    var l = live.load();",
-    "    var l = live!.load();"
-   ]
-  ],
-  "spec": "tests/nullchecks.spec.ts",
-  "test": "NULL-E1 / NULL-E2 / NULL-E4"
- },
- {
-  "id": "NULL-E4",
-  "file": "contracts/relay-executor.tolk",
-  "edits": [
-   [
-    "    if (live == null) { // NULL-E4: never started, no relayer to flush to\n        return;\n    }\n    val l = live.load();",
-    "    val l = live!.load();"
-   ]
-  ],
-  "spec": "tests/nullchecks.spec.ts",
-  "test": "NULL-E1 / NULL-E2 / NULL-E4"
- },
- {
-  "id": "LAYOUT-signedop-tail-swap",
-  "file": "contracts/common.tolk",
-  "edits": [
-   [
-    "    forwardTon: coins\n    matchWith: uint256\n}",
-    "    matchWith: uint256\n    forwardTon: coins\n}"
-   ]
-  ],
-  "spec": "tests/layouts.spec.ts",
-  "test": "contract parse golden: node-built bodies in the frozen layout are accepted, misplaced fields refused"
- },
- {
-  "id": "LAYOUT-signedop-tail-inline",
-  "file": "contracts/common.tolk",
-  "edits": [
-   [
-    "    auth: cell\n    tail: Cell<SignedOpTail>\n}",
-    "    auth: cell\n    tail: SignedOpTail\n}"
-   ]
-  ],
-  "spec": "tests/layouts.spec.ts",
-  "test": "contract parse golden: node-built bodies in the frozen layout are accepted, misplaced fields refused",
-  "build": [
-   "jetton-wallet"
-  ],
-  "extra": [
-   [
-    "contracts/jetton-wallet.tolk",
-    "    val t = msg.tail.load();",
-    "    val t = msg.tail;"
-   ]
-  ]
- },
- {
-  "id": "LAYOUT-forwardton-out-of-tail",
-  "file": "contracts/common.tolk",
-  "edits": [
-   [
-    "    auth: cell\n    tail: Cell<SignedOpTail>\n}",
-    "    auth: cell\n    forwardTon: coins\n    tail: Cell<SignedOpTail>\n}"
-   ],
-   [
-    "    responseDestination: address\n    forwardTon: coins\n    matchWith: uint256\n}",
-    "    responseDestination: address\n    matchWith: uint256\n}"
-   ]
-  ],
-  "spec": "tests/layouts.spec.ts",
-  "test": "contract parse golden: node-built bodies in the frozen layout are accepted, misplaced fields refused",
-  "build": [
-   "jetton-wallet"
-  ],
-  "extra": [
-   [
-    "contracts/jetton-wallet.tolk",
-    "t.forwardTon",
-    "msg.forwardTon",
-    "all"
-   ]
-  ]
- },
- {
-  "id": "LAYOUT-address-opt-as-maybe",
-  "file": "contracts/common.tolk",
-  "edits": [
-   [
-    "    to: address\n    amount: coins\n    responseDestination: address?\n}",
-    "    to: address\n    amount: coins\n    responseDestination: Cell<address>?\n}"
-   ]
-  ],
-  "spec": "tests/layouts.spec.ts",
-  "test": "contract parse golden: node-built bodies in the frozen layout are accepted, misplaced fields refused",
-  "build": [
-   "jetton-master"
-  ],
-  "extra": [
-   [
-    "contracts/jetton-master.tolk",
-    "                    responseDestination: msg.responseDestination,",
-    "                    responseDestination: msg.responseDestination == null ? null : msg.responseDestination!.load(),"
-   ]
-  ]
- },
- {
-  "id": "PARSE-no-assert-end",
-  "file": "contracts/jetton-wallet.tolk",
-  "edits": [
-   [
-    "WalletMessage.fromSlice(in.body, { throwIfOpcodeDoesNotMatch: E_NO_RECEIVER })",
-    "WalletMessage.fromSlice(in.body, { throwIfOpcodeDoesNotMatch: E_NO_RECEIVER, assertEndAfterReading: false })"
-   ]
-  ],
-  "spec": "tests/nullchecks.spec.ts",
-  "test": "a body with bits after its last field is refused, at the root and in a tail cell"
- },
- {
-  "id": "EVENT-paymentsettled-amount-width",
-  "file": "contracts/common.tolk",
-  "edits": [
-   [
-    "    to: address\n    amount: coins\n    payRef: uint256\n}",
-    "    to: address\n    amount: uint128\n    payRef: uint256\n}"
-   ]
-  ],
-  "spec": "tests/layouts.spec.ts",
-  "test": "emit golden: every event decodes strictly in its frozen layout and re-encodes to the same bytes",
-  "build": [
-   "jetton-wallet"
-  ]
- },
- {
-  "id": "EVENT-refunded-payer-relayer-swap",
-  "file": "contracts/relay-shared.tolk",
-  "edits": [
-   [
-    "    payer: address\n    relayer: address\n    amount: coins\n}",
-    "    relayer: address\n    payer: address\n    amount: coins\n}"
-   ]
-  ],
-  "spec": "tests/relayfee.spec.ts",
-  "test": "refund on call bounce: payer refunded, nothing to the relayer"
- }
+  {
+    "id": "NULL-C1",
+    "file": "contracts/common.tolk",
+    "edits": [
+      [
+        "    val c = blockchain.configParam(n);\n    assert (c != null) throw E_NULL; // NULL-C1 (19) / NULL-R1 (21)",
+        "    val c = blockchain.configParam(n)!;"
+      ]
+    ],
+    "spec": "tests/nullchecks.spec.ts",
+    "test": "NULL-C1 / NULL-R1"
+  },
+  {
+    "id": "NULL-C2",
+    "file": "contracts/common.tolk",
+    "edits": [
+      [
+        "    if (m.relayer != null) { // NULL-C2: an unbound op (relayer none) takes any relayer\n        assert (m.relayer == relayer) throw E_RELAYER;",
+        "    if (true) {\n        assert (m.relayer! == relayer) throw E_RELAYER;"
+      ]
+    ],
+    "spec": "tests/jetton.spec.ts",
+    "test": "relayer pays a signed transfer; payer never sends a tx; events carry digest and payRef"
+  },
+  {
+    "id": "NULL-M1",
+    "file": "contracts/jetton-master.tolk",
+    "edits": [
+      [
+        "            val response = msg.responseDestination;\n            if (response != null) { // NULL-M1",
+        "            val response = msg.responseDestination!;\n            if (true) { // NULL-M1"
+      ]
+    ],
+    "spec": "tests/nullchecks.spec.ts",
+    "test": "NULL-M1 / NULL-J2"
+  },
+  {
+    "id": "NULL-J2",
+    "file": "contracts/jetton-wallet.tolk",
+    "edits": [
+      [
+        "            val response = msg.responseDestination;\n            if (response != null) { // NULL-J2",
+        "            val response = msg.responseDestination!;\n            if (true) { // NULL-J2"
+      ]
+    ],
+    "spec": "tests/nullchecks.spec.ts",
+    "test": "NULL-M1 / NULL-J2"
+  },
+  {
+    "id": "NULL-J3",
+    "file": "contracts/jetton-wallet.tolk",
+    "edits": [
+      [
+        "        val si = t.stateInit;\n        assert (si != null) throw E_NO_KEY; // NULL-J3",
+        "        val si = t.stateInit!;"
+      ]
+    ],
+    "spec": "tests/jetton.spec.ts",
+    "test": "rejects replay, expiry, wrong network/contract/relayer/from, foreign key, missing key, bad domain cell"
+  },
+  {
+    "id": "NULL-J4",
+    "file": "contracts/jetton-wallet.tolk",
+    "edits": [
+      [
+        "        val passkey = self.passkey;\n        assert (passkey != null) throw E_NO_KEY; // NULL-J4",
+        "        val passkey = self.passkey!;"
+      ]
+    ],
+    "spec": "tests/nullchecks.spec.ts",
+    "test": "NULL-J4"
+  },
+  {
+    "id": "NULL-J5",
+    "file": "contracts/jetton-wallet.tolk",
+    "edits": [
+      [
+        "        val params = t.params;\n        if (params != null) { // NULL-J5",
+        "        val params = t.params!;\n        if (true) { // NULL-J5"
+      ]
+    ],
+    "spec": "tests/jetton.spec.ts",
+    "test": "pay without params unchanged"
+  },
+  {
+    "id": "NULL-J6",
+    "file": "contracts/jetton-wallet.tolk",
+    "edits": [
+      [
+        "        val params = t.params;\n        assert (params != null) throw E_PARAMS; // NULL-J6",
+        "        val params = t.params!; // NULL-J6"
+      ]
+    ],
+    "spec": "tests/nullchecks.spec.ts",
+    "test": "NULL-J6 / NULL-J7"
+  },
+  {
+    "id": "NULL-J7",
+    "file": "contracts/jetton-wallet.tolk",
+    "edits": [
+      [
+        "            val params = t.params;\n            assert (params != null) throw E_PARAMS; // NULL-J7",
+        "            val params = t.params!; // NULL-J7"
+      ]
+    ],
+    "spec": "tests/nullchecks.spec.ts",
+    "test": "NULL-J6 / NULL-J7"
+  },
+  {
+    "id": "NULL-J8",
+    "file": "contracts/jetton-wallet.tolk",
+    "edits": [["    if (n.isFound) { // NULL-J8", "    if (true) { // NULL-J8"]],
+    "spec": "tests/jetton.spec.ts",
+    "test": "same lane, increasing nonces; nonce gap refused"
+  },
+  {
+    "id": "NULL-J9",
+    "file": "contracts/jetton-wallet.tolk",
+    "edits": [["return o.isFound ? o.loadValue() as int : 0; // NULL-J9", "return o.loadValue() as int; // NULL-J9"]],
+    "spec": "tests/jetton.spec.ts",
+    "test": "relayer pays a signed transfer; payer never sends a tx; events carry digest and payRef"
+  },
+  {
+    "id": "NULL-MD1",
+    "file": "contracts/mandate.tolk",
+    "edits": [
+      ["return used.isFound ? used.loadValue() as int : 0; // NULL-MD1", "return used.loadValue() as int; // NULL-MD1"]
+    ],
+    "spec": "tests/mandate.spec.ts",
+    "test": "owner revokes (signed op); delegate stops; owner withdraws the rest"
+  },
+  {
+    "id": "NULL-MD2",
+    "file": "contracts/mandate.tolk",
+    "edits": [["    if (!found.isFound) { // NULL-MD2", "    if (false) { // NULL-MD2"]],
+    "spec": "tests/nullchecks.spec.ts",
+    "test": "NULL-MD2"
+  },
+  {
+    "id": "NULL-D1",
+    "file": "contracts/dex.tolk",
+    "edits": [["            if (!ours.isFound) { // NULL-D1", "            if (false) { // NULL-D1"]],
+    "spec": "tests/nullchecks.spec.ts",
+    "test": "NULL-D1 / NULL-D4"
+  },
+  {
+    "id": "NULL-D2",
+    "file": "contracts/dex.tolk",
+    "edits": [
+      [
+        "            if (order == null || d.orders.exists(leg.digest as uint256)) { // NULL-D2",
+        "            if (d.orders.exists(leg.digest as uint256)) { // NULL-D2"
+      ],
+      [
+        "            d.orders.set(leg.digest as uint256, order.toCell());",
+        "            d.orders.set(leg.digest as uint256, order!.toCell());"
+      ]
+    ],
+    "spec": "tests/dex.spec.ts",
+    "test": "an under-funded copy of a signed leg is refused at the payer wallet: nothing is stranded (review H2)"
+  },
+  {
+    "id": "NULL-D3",
+    "file": "contracts/dex.tolk",
+    "edits": [["    if (!c.isFound) { // NULL-D3", "    if (false) { // NULL-D3"]],
+    "spec": "tests/nullchecks.spec.ts",
+    "test": "NULL-D3"
+  },
+  {
+    "id": "NULL-D4",
+    "file": "contracts/dex.tolk",
+    "edits": [["    if (ours.isFound) { // NULL-D4", "    if (true) { // NULL-D4"]],
+    "spec": "tests/nullchecks.spec.ts",
+    "test": "NULL-D1 / NULL-D4"
+  },
+  {
+    "id": "NULL-D5",
+    "file": "contracts/dex.tolk",
+    "edits": [["            assert (c.isFound) throw 732; // NULL-D5", "            // NULL-D5 removed"]],
+    "spec": "tests/dex.spec.ts",
+    "test": "unmatched legs refund to their owner after expiry, by anyone; not before"
+  },
+  {
+    "id": "NULL-D6",
+    "file": "contracts/dex.tolk",
+    "edits": [["            assert (f.isFound) throw E_BALANCE; // NULL-D6", "            // NULL-D6 removed"]],
+    "spec": "tests/nullchecks.spec.ts",
+    "test": "NULL-D6 / NULL-D9"
+  },
+  {
+    "id": "NULL-D7",
+    "file": "contracts/dex.tolk",
+    "edits": [["        if (!mk.isFound) { // NULL-D7", "        if (false) { // NULL-D7"]],
+    "spec": "tests/nullchecks.spec.ts",
+    "test": "NULL-D7",
+    "equivalent": "the lookup sits inside parseLeg's try (as in Tact): without the check the load throws, the catch returns the failed leg, and the leg is refunded exactly as with it"
+  },
+  {
+    "id": "NULL-D9",
+    "file": "contracts/dex.tolk",
+    "edits": [["    if (!ca.isFound || !cb.isFound) { // NULL-D9", "    if (false) { // NULL-D9"]],
+    "spec": "tests/nullchecks.spec.ts",
+    "test": "NULL-D6 / NULL-D9"
+  },
+  {
+    "id": "NULL-D10",
+    "file": "contracts/dex.tolk",
+    "edits": [["    if (!found.isFound) { // NULL-D10", "    if (false) { // NULL-D10"]],
+    "spec": "tests/nullchecks.spec.ts",
+    "test": "NULL-D10"
+  },
+  {
+    "id": "NULL-D11",
+    "file": "contracts/dex.tolk",
+    "edits": [["    if (cpa != null && cpa != b.owner) { // NULL-D11", "    if (cpa! != b.owner) { // NULL-D11"]],
+    "spec": "tests/dex.spec.ts",
+    "test": "two signed legs settle with maker/taker fees; fees accrue; nobody needs an allowance"
+  },
+  {
+    "id": "NULL-D12",
+    "file": "contracts/dex.tolk",
+    "edits": [["    if (cpb != null && cpb != a.owner) { // NULL-D12", "    if (cpb! != a.owner) { // NULL-D12"]],
+    "spec": "tests/dex.spec.ts",
+    "test": "two signed legs settle with maker/taker fees; fees accrue; nobody needs an allowance"
+  },
+  {
+    "id": "NULL-D15",
+    "file": "contracts/dex.tolk",
+    "edits": [
+      ["(f.isFound ? f.loadValue() as int : 0) + amount); // NULL-D15", "(f.loadValue() as int) + amount); // NULL-D15"]
+    ],
+    "spec": "tests/dex.spec.ts",
+    "test": "two signed legs settle with maker/taker fees; fees accrue; nobody needs an allowance"
+  },
+  {
+    "id": "NULL-D16",
+    "file": "contracts/dex.tolk",
+    "edits": [["    if (!c.isFound) { // NULL-D16", "    if (false) { // NULL-D16"]],
+    "spec": "tests/dex.spec.ts",
+    "test": "two signed legs settle with maker/taker fees; fees accrue; nobody needs an allowance"
+  },
+  {
+    "id": "NULL-D17",
+    "file": "contracts/dex.tolk",
+    "edits": [["return f.isFound ? f.loadValue() as int : 0; // NULL-D17", "return f.loadValue() as int; // NULL-D17"]],
+    "spec": "tests/nullchecks.spec.ts",
+    "test": "NULL-D1 / NULL-D4"
+  },
+  {
+    "id": "NULL-R2",
+    "file": "contracts/relayfee.tolk",
+    "edits": [
+      [
+        "            val toUs = bound != null && bound == contract.getAddress(); // NULL-R2",
+        "            val toUs = bound! == contract.getAddress(); // NULL-R2"
+      ]
+    ],
+    "spec": "tests/nullchecks.spec.ts",
+    "test": "NULL-R2"
+  },
+  {
+    "id": "NULL-R3",
+    "file": "contracts/relayfee.tolk",
+    "edits": [
+      [
+        "    assert (!(bound != null && bound == contract.getAddress())) throw E_RELAYER; // NULL-R3",
+        "    assert (!(bound! == contract.getAddress())) throw E_RELAYER; // NULL-R3"
+      ]
+    ],
+    "spec": "tests/relayfee.spec.ts",
+    "test": "release on the served entry's acknowledgment, before the probe's bounce"
+  },
+  {
+    "id": "NULL-R4",
+    "file": "contracts/relayfee.tolk",
+    "edits": [["                if (found.isFound) { // NULL-R4", "                if (true) { // NULL-R4"]],
+    "spec": "tests/nullchecks.spec.ts",
+    "test": "NULL-R4"
+  },
+  {
+    "id": "NULL-R5",
+    "file": "contracts/relayfee.tolk",
+    "edits": [["        if (!found.isFound) { // NULL-R5", "        if (false) { // NULL-R5"]],
+    "spec": "tests/nullchecks.spec.ts",
+    "test": "NULL-R5 / NULL-R6 / NULL-R8"
+  },
+  {
+    "id": "NULL-R6",
+    "file": "contracts/relayfee.tolk",
+    "edits": [["    if (!k.isFound) { // NULL-R6", "    if (false) { // NULL-R6"]],
+    "spec": "tests/nullchecks.spec.ts",
+    "test": "NULL-R5 / NULL-R6 / NULL-R8"
+  },
+  {
+    "id": "NULL-R7",
+    "file": "contracts/relayfee.tolk",
+    "edits": [["    if (found.isFound) { // NULL-R7", "    if (true) { // NULL-R7"]],
+    "spec": "tests/nullchecks.spec.ts",
+    "test": "NULL-R7 / NULL-R10"
+  },
+  {
+    "id": "NULL-R8",
+    "file": "contracts/relayfee.tolk",
+    "edits": [["            if (!found.isFound) { // NULL-R8", "            if (false) { // NULL-R8"]],
+    "spec": "tests/nullchecks.spec.ts",
+    "test": "NULL-R5 / NULL-R6 / NULL-R8"
+  },
+  {
+    "id": "NULL-R9",
+    "file": "contracts/relayfee.tolk",
+    "edits": [
+      ["            assert (found.isFound) throw E_RELAY_UNKNOWN; // NULL-R9", "            // NULL-R9 removed"]
+    ],
+    "spec": "tests/relayfee.spec.ts",
+    "test": "refund by RelayRefund after deadline, refused before or below the settle TON; permissionless"
+  },
+  {
+    "id": "NULL-R10",
+    "file": "contracts/relayfee.tolk",
+    "edits": [["if (b.isFound && b.loadValue() == key) { // NULL-R10", "if (b.loadValue() == key) { // NULL-R10"]],
+    "spec": "tests/nullchecks.spec.ts",
+    "test": "NULL-R7 / NULL-R10"
+  },
+  {
+    "id": "NULL-R11",
+    "file": "contracts/relayfee.tolk",
+    "edits": [["    if (!found.isFound) { // NULL-R11", "    if (false) { // NULL-R11"]],
+    "spec": "tests/relayfee.spec.ts",
+    "test": "release on the served entry's acknowledgment, before the probe's bounce"
+  },
+  {
+    "id": "NULL-R12",
+    "file": "contracts/relayfee.tolk",
+    "edits": [
+      [
+        "return found.isFound ? found.loadValue().load().stage + 1 : 0; // NULL-R12",
+        "return found.loadValue().load().stage + 1; // NULL-R12"
+      ]
+    ],
+    "spec": "tests/relayfee.spec.ts",
+    "test": "a settlement transfer that bounces restores the escrow; RelayRefund sends it again (important 3)"
+  },
+  {
+    "id": "NULL-E1",
+    "file": "contracts/relay-executor.tolk",
+    "edits": [
+      [
+        "            if (live != null) { // NULL-E1\n                var l = live.load();",
+        "            if (true) { // NULL-E1\n                var l = live!.load();"
+      ]
+    ],
+    "spec": "tests/nullchecks.spec.ts",
+    "test": "NULL-E1 / NULL-E2 / NULL-E4"
+  },
+  {
+    "id": "NULL-E2",
+    "file": "contracts/relay-executor.tolk",
+    "edits": [
+      [
+        "    if (live == null) { // NULL-E2: not started, so no call of ours bounced\n        return;\n    }\n    var l = live.load();",
+        "    var l = live!.load();"
+      ]
+    ],
+    "spec": "tests/nullchecks.spec.ts",
+    "test": "NULL-E1 / NULL-E2 / NULL-E4"
+  },
+  {
+    "id": "NULL-E4",
+    "file": "contracts/relay-executor.tolk",
+    "edits": [
+      [
+        "    if (live == null) { // NULL-E4: never started, no relayer to flush to\n        return;\n    }\n    val l = live.load();",
+        "    val l = live!.load();"
+      ]
+    ],
+    "spec": "tests/nullchecks.spec.ts",
+    "test": "NULL-E1 / NULL-E2 / NULL-E4"
+  },
+  {
+    "id": "LAYOUT-signedop-tail-swap",
+    "file": "contracts/common.tolk",
+    "edits": [["    forwardTon: coins\n    matchWith: uint256\n}", "    matchWith: uint256\n    forwardTon: coins\n}"]],
+    "spec": "tests/layouts.spec.ts",
+    "test": "contract parse golden: node-built bodies in the frozen layout are accepted, misplaced fields refused"
+  },
+  {
+    "id": "LAYOUT-signedop-tail-inline",
+    "file": "contracts/common.tolk",
+    "edits": [["    auth: cell\n    tail: Cell<SignedOpTail>\n}", "    auth: cell\n    tail: SignedOpTail\n}"]],
+    "spec": "tests/layouts.spec.ts",
+    "test": "contract parse golden: node-built bodies in the frozen layout are accepted, misplaced fields refused",
+    "build": ["jetton-wallet"],
+    "extra": [["contracts/jetton-wallet.tolk", "    val t = msg.tail.load();", "    val t = msg.tail;"]]
+  },
+  {
+    "id": "LAYOUT-forwardton-out-of-tail",
+    "file": "contracts/common.tolk",
+    "edits": [
+      [
+        "    auth: cell\n    tail: Cell<SignedOpTail>\n}",
+        "    auth: cell\n    forwardTon: coins\n    tail: Cell<SignedOpTail>\n}"
+      ],
+      [
+        "    responseDestination: address\n    forwardTon: coins\n    matchWith: uint256\n}",
+        "    responseDestination: address\n    matchWith: uint256\n}"
+      ]
+    ],
+    "spec": "tests/layouts.spec.ts",
+    "test": "contract parse golden: node-built bodies in the frozen layout are accepted, misplaced fields refused",
+    "build": ["jetton-wallet"],
+    "extra": [["contracts/jetton-wallet.tolk", "t.forwardTon", "msg.forwardTon", "all"]]
+  },
+  {
+    "id": "LAYOUT-address-opt-as-maybe",
+    "file": "contracts/common.tolk",
+    "edits": [
+      [
+        "    to: address\n    amount: coins\n    responseDestination: address?\n}",
+        "    to: address\n    amount: coins\n    responseDestination: Cell<address>?\n}"
+      ]
+    ],
+    "spec": "tests/layouts.spec.ts",
+    "test": "contract parse golden: node-built bodies in the frozen layout are accepted, misplaced fields refused",
+    "build": ["jetton-master"],
+    "extra": [
+      [
+        "contracts/jetton-master.tolk",
+        "                    responseDestination: msg.responseDestination,",
+        "                    responseDestination: msg.responseDestination == null ? null : msg.responseDestination!.load(),"
+      ]
+    ]
+  },
+  {
+    "id": "PARSE-no-assert-end",
+    "file": "contracts/jetton-wallet.tolk",
+    "edits": [
+      [
+        "WalletMessage.fromSlice(in.body, { throwIfOpcodeDoesNotMatch: E_NO_RECEIVER })",
+        "WalletMessage.fromSlice(in.body, { throwIfOpcodeDoesNotMatch: E_NO_RECEIVER, assertEndAfterReading: false })"
+      ]
+    ],
+    "spec": "tests/nullchecks.spec.ts",
+    "test": "a body with bits after its last field is refused, at the root and in a tail cell"
+  },
+  {
+    "id": "EVENT-paymentsettled-amount-width",
+    "file": "contracts/common.tolk",
+    "edits": [
+      [
+        "    to: address\n    amount: coins\n    payRef: uint256\n}",
+        "    to: address\n    amount: uint128\n    payRef: uint256\n}"
+      ]
+    ],
+    "spec": "tests/layouts.spec.ts",
+    "test": "emit golden: every event decodes strictly in its frozen layout and re-encodes to the same bytes",
+    "build": ["jetton-wallet"],
+    "extra": [
+      [
+        "contracts/jetton-wallet.tolk",
+        "amount: msg.amount, payRef: body.loadUint(256) }",
+        "amount: msg.amount as uint128, payRef: body.loadUint(256) }"
+      ]
+    ]
+  },
+  {
+    "id": "EVENT-refunded-payer-relayer-swap",
+    "file": "contracts/relay-shared.tolk",
+    "edits": [
+      [
+        "    payer: address\n    relayer: address\n    amount: coins\n}",
+        "    relayer: address\n    payer: address\n    amount: coins\n}"
+      ]
+    ],
+    "spec": "tests/relayfee.spec.ts",
+    "test": "refund on call bounce: payer refunded, nothing to the relayer"
+  }
 ]

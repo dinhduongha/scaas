@@ -65,14 +65,18 @@ describe("golden layouts (frozen from Tact 1.6.13)", () => {
     const { bc, relayer, network, aw, alice, bob } = w;
     const ok = (txs: any[], to: Address) => expect(txs).toHaveTransaction({ to, success: true });
     const no = (txs: any[], to: Address) => expect(txs).toHaveTransaction({ to, success: false });
-    // SignedOp: positive control, then the tail inline (no ref), then two tail fields swapped
+    // SignedOp: positive control, then the tail inline (no ref), then two tail fields swapped. The tail's forwardTon and
+    // matchWith are non-zero: two zero fields read the same in either order, so a contract that swapped them would pass.
     const pay = (lane = randomU256()) =>
       signedPay(
         alice,
         { contract: aw.address, to: bob.address, amount: 1n, network, lane },
-        { responseDestination: relayer.address },
+        { responseDestination: relayer.address, forwardTon: toNano("0.01"), matchWith: BigInt("0x" + "ff".repeat(32)) },
       ).body;
-    ok((await w.raw(relayer.address, aw.address, encode("SignedOp", pay()))).transactions, aw.address);
+    const first = (await w.raw(relayer.address, aw.address, encode("SignedOp", pay()))).transactions;
+    ok(first, aw.address);
+    // the payee is notified with exactly the forwardTon of the tail (a contract reading the tail out of order would not)
+    expect(first).toHaveTransaction({ to: bob.address, op: 0x7362d09c, value: toNano("0.01") });
     const p = pay();
     const inline = beginCell()
       .storeUint(SCHEMAS.SignedOp.op, 32)

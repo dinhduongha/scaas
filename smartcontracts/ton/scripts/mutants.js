@@ -22,6 +22,14 @@ function apply(text, from, to, all, id, file) {
   return all ? text.split(from).join(to) : text.replace(from, to);
 }
 
+// Every edit must apply before anything runs: a mutant whose text no longer matches its source fails the run at once.
+for (const m of list) {
+  let t = fs.readFileSync(path.join(ROOT, m.file), "utf8");
+  for (const [from, to] of m.edits) t = apply(t, from, to, false, m.id, m.file);
+  for (const [f, from, to, all] of m.extra ?? [])
+    apply(fs.readFileSync(path.join(ROOT, f), "utf8"), from, to, all === "all", m.id, f);
+}
+
 for (const m of list) {
   // edits: [from, to] in m.file; extra: [file, from, to, "all"?] elsewhere. Each `from` occurs once (or, with "all", at least once).
   const files = {};
