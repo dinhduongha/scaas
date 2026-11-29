@@ -2,6 +2,9 @@
   <!-- P6f: every project here builds against the base image's assemblies (ref/, ref.sh). Tools that run outside the
        node (tests, harness, calibration) copy them into their output; the plugin never does. -->
   <PropertyGroup>
+    <!-- ARCH-POS-30 exception (deps round 2026-11-29): net10.0, not net11.0. Held by upstream: the plugin compiles against
+         and loads into the assemblies of the pinned Nethermind 2.2.x image (ref.sh), which runs .NET 10. Ends with the
+         Nethermind release whose image runs .NET 11. Review by 2027-02-28. -->
     <TargetFramework>net10.0</TargetFramework>
     <LangVersion>14</LangVersion>
     <Nullable>enable</Nullable>
