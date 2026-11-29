@@ -18,7 +18,8 @@ set parameters changes (that would trigger the full gate).
 **Spec:** none yet. Direction: [decisions.md ARCH-POS-31](../../decisions.md#ARCH-POS-31) (owner, 2026-11-29: fixed, not
 reopened here); research: [2026-11-28-pqz-anonymity.md](../../research/2026-11-28-pqz-anonymity.md) §4–§6, §9, §14.
 
-**Status (2026-11-30):** PLANNED. Branch `pqz-anonymity` from `origin/dev` `0db2bc1e0`, worktree
+**Status (2026-11-30):** DONE: P `789af8568`, H1 `942aeca1d` (+ `f4fceab84`, the gas evidence under the pinned Foundry
+1.9.0), H2 `4128fb718`, R1 `8ebc469ec`, R2 (the commit that sets this line). The next steps are "After the spike" below. Branch `pqz-anonymity` from `origin/dev` `0db2bc1e0`, worktree
 `.claude/worktrees/pqz-anonymity`. Commits local, staged by explicit path; no push, no merge. Every line this spike writes
 is research code and UNAUDITED.
 

@@ -35,7 +35,8 @@ Solidity `smartcontracts/evm/test/research/pool/` (`Poseidon2Q.sol` generated, `
    into a storage tree (frontier + 30 roots) [measured, `runs/2026-11-30-h1-forge.txt`]. That is 2–4× the note's
    estimate of 35–60 k: the 11 dense 16 × 16 products of the MDS layer are about half of it (§6).
 4. **Circuit**: 576 committed slots per permutation in Ligero (input, square and cube of each of the 192 S-boxes; the
-   other state words stay linear forms) [computed; R1 measures it in the relations].
+   other state words stay linear forms) [computed]; the measured relations (R1) are in the anonymity note §6 and §9:
+   a public depth-32 withdraw is 41 rows, 170,998 B, 11.53 M regular gas, the insert's 5.35 M of execution binding.
 5. **SIS hash (H2)**, sized in §7 [estimate]: ring rank 1 already gives BKZ block size 774, but a tree level costs
    ≈ 13,440 Ligero slots, ≈ 22× the algebraic hash, so a depth-32 withdraw path alone is ≈ 594 KB of proof, over the
    2^24 calldata ceiling (only ≈ 8 levels fit). It helps only the contract side, as a precompile.
@@ -194,8 +195,10 @@ Where the Solidity gas goes [estimate from the code's shape]: 11 products by the
 built: (a) Poseidon2's external matrix would cut the full-round products ≈ 4× but reopens the round skipping of §4.2;
 (b) a hash precompile op (the same permutation natively: microseconds) would make the insert a few hundred thousand
 gas; (c) **a proof-checked insert**: the withdraw circuit proves the new root from the stored frontier (+32
-permutations, ≈ +18,400 slots ≈ +27 rows ≈ +19.6 KB of proof ≈ +1.25 M calldata floor [estimate from R1's 726 B per
-row]) and the contract writes the root without hashing, against ≈ 5.3 M of execution. R1's gas rows show which binds.
+permutations) and the contract writes the root without hashing, against ≈ 5.3 M of execution. Measured in R1
+(`runs/2026-11-30-r1-measure.txt`): +27 rows, 190,280 B against 170,998 B, 12.23 M regular against 11.53 M for the
+plain insert [measured bytes, computed gas]: the calldata floor it adds outweighs the execution it saves, so (c) is not
+a gain at this hash cost.
 
 ## 7. The SIS (Ajtai) hash, the second choice: sizing (H2)
 
