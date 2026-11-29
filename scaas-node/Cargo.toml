@@ -26,7 +26,7 @@ alloy = { version = "~2.6", default-features = false, features = [
 anyhow = "1"
 async-trait = "0.1"
 axum = "0.8"
-base64 = "0.22"
+base64 = "0.23"
 blake2 = "0.11"
 bs58 = "0.5"
 # 0.17 (k256 0.14, out of RUSTSEC-2026-0387) for the mnemonic's BIP-32 derivation (keys.rs); alloy-signer-local 2.6 keeps its own 0.14

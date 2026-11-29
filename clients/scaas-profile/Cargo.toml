@@ -28,7 +28,7 @@ scaas-ua = { path = "../ua-rs", default-features = false, features = ["user-prof
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # base64 (an encoding) for the sealed items (plan pinned format 6); zeroize the plaintexts, the pin of scaas-ua
-base64 = "0.22"
+base64 = "0.23"
 zeroize = "=1.9.1"
 # the profile id (spec §4): UUIDv7 by `Builder::from_unix_timestamp_millis` (no feature; its 10 random bytes and the Matrix store
 # key's from `scaas-ua`'s `ProfileKeys::random_bytes`, CLI-SDK-01); `name_key` and the name check (NFKC / NFC), the pin of

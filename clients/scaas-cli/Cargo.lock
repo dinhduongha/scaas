@@ -3875,7 +3875,7 @@ dependencies = [
 name = "scaas-profile"
 version = "0.1.0"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "scaas-ua",
  "serde",
  "serde_json",
@@ -3889,7 +3889,7 @@ name = "scaas-rpc"
 version = "0.1.0"
 dependencies = [
  "alloy",
- "base64 0.22.1",
+ "base64 0.23.1",
  "futures",
  "getrandom 0.2.17",
  "hmac 0.13.0",
@@ -3912,7 +3912,7 @@ version = "0.1.0"
 dependencies = [
  "alloy",
  "async-trait",
- "base64 0.22.1",
+ "base64 0.23.1",
  "bs58",
  "getrandom 0.2.17",
  "scaas-profile",
