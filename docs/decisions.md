@@ -1118,7 +1118,9 @@ trust in its verifier) turns out unacceptable to an issuer and needs a token-pro
   own over a phase 1 large enough for it. The Σ link to the Zether ciphertext is the same for both.
 - **PQZ pool hash:** both external-matrix variants, chosen at token creation: the Cauchy MDS matrix in the full rounds,
   and Poseidon2's own matrix with full rounds added to cover the skipped-round attack (ePrint 2026/306). Each needs its
-  cryptanalysis review before a spec; the default between them is not ruled yet.
+  cryptanalysis review before a spec; the Cauchy MDS variant is the default.
+- **PQZ hidden withdraw at the default set `n2304-kmax4096`:** one transaction (the merged circuit, 15.79 M regular gas
+  [computed from measured bytes], 0.99 M under 2^24); the ≈ 1 M headroom asked above is met at that figure.
 - **PQZ SIS hash:** infeasible for the pool at depth 32 (a path is ≈ 594 KB of Ligero proof [estimate], over the calldata
   ceiling; about 8 levels fit), so it is no longer the second choice: the algebraic hash over `F_q` is the pool's only hash.
   A precompile for the algebraic permutation (a depth-32 insert is ≈ 5.3–5.6 M gas in Solidity [measured]) stays a later
