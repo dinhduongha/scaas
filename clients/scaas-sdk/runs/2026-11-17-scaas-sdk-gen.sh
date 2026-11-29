@@ -14,7 +14,7 @@
 #         (bindings/lib.sh): bindings/cpp/generated/ (compared block by block: the generator's type order varies by run)
 #   cs    the C# binding (uniffi-bindgen-cs v0.11.1+v0.31.0, its renames in bindings/cs/uniffi.toml) over the reference library
 #         with the async API (`uniffi`): bindings/cs/generated/
-#   python  the Python binding (official UniFFI's uniffi-bindgen 0.31.0) over the same library: bindings/python/generated/;
+#   python  the Python binding (official UniFFI's uniffi-bindgen 0.31.2) over the same library: bindings/python/generated/;
 #           one generator defect fixed after it by bindings/python/fix_generated.py (call_soon from a foreign thread)
 #   kotlin  the Kotlin binding (the same generator, ktlint not run) over the same library: bindings/kotlin/generated/
 #   swift   the Swift binding (the same generator, swiftformat not run) over the same library: bindings/swift/generated/
@@ -110,7 +110,7 @@ if [[ $PARTS == *,cs,* ]]; then
 fi
 if [[ $PARTS == *,python,* ]]; then
     echo "[gen] start: Python (uniffi)"
-    pin uniffi-bindgen "0.31.0" uniffi
+    pin uniffi-bindgen "0.31.2" uniffi
     bash "$D/bindings/lib.sh" uniffi >/dev/null
     rm -rf "$D/bindings/python/generated"
     (cd "$D/ffi" && uniffi-bindgen generate --library "$(lib uniffi)" --language python \
@@ -120,7 +120,7 @@ if [[ $PARTS == *,python,* ]]; then
 fi
 if [[ $PARTS == *,kotlin,* ]]; then
     echo "[gen] start: Kotlin (uniffi)"
-    pin uniffi-bindgen "0.31.0" uniffi
+    pin uniffi-bindgen "0.31.2" uniffi
     bash "$D/bindings/lib.sh" uniffi >/dev/null
     rm -rf "$D/bindings/kotlin/generated"
     (cd "$D/ffi" && uniffi-bindgen generate --library "$(lib uniffi)" --language kotlin --no-format \
@@ -129,7 +129,7 @@ if [[ $PARTS == *,kotlin,* ]]; then
 fi
 if [[ $PARTS == *,swift,* ]]; then
     echo "[gen] start: Swift (uniffi)"
-    pin uniffi-bindgen "0.31.0" uniffi
+    pin uniffi-bindgen "0.31.2" uniffi
     bash "$D/bindings/lib.sh" uniffi >/dev/null
     rm -rf "$D/bindings/swift/generated"
     (cd "$D/ffi" && uniffi-bindgen generate --library "$(lib uniffi)" --language swift --no-format \

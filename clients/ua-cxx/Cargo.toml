@@ -37,7 +37,7 @@ scaas-ua = { path = "../ua-rs", default-features = false, features = [
   "fam-arweave",
 ] }
 # exact (owner 2026-11-29 keeps `=` for a generator / runtime pair): cxx = cxx-build, the bridge's code generator
-cxx = "=1.0.202"
+cxx = "=1.0.205"
 zeroize = "1.9.2"
 
 # every call runs in catch_unwind (src/lib.rs `guard`): keep unwinding (pqz-ffi refuses panic = "abort")
@@ -50,4 +50,4 @@ opt-level = 3
 
 [build-dependencies]
 # exact: the same release as cxx (the generated bridge code must match the runtime)
-cxx-build = "=1.0.202"
+cxx-build = "=1.0.205"

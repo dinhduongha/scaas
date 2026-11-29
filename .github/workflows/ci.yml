@@ -112,7 +112,7 @@
 #                          user_profile; cargo clippy --locked --all-targets --features user-profile,test-hooks -- -D warnings
 #   scaas-sdk-wasm:        in clients/scaas-sdk: cargo check --locked --target wasm32-unknown-unknown --no-default-features --features vault,account,wallet,evm
 #   scaas-sdk-bindings     one matrix cell per language of clients/scaas-sdk/bindings/langs (decisions CLI-SDK-33 (102)):
-#   [dart]:                SCAAS_GEN=dart clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh --check (flutter_rust_bridge_codegen 2.13.0 with cargo-expand 1.0.127: the
+#   [dart]:                SCAAS_GEN=dart clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh --check (flutter_rust_bridge_codegen 2.13.0 with cargo-expand 1.0.128: the
 #                          generated FRB Dart surface of the whole SDK equals the committed one); in clients/scaas-sdk/ffi: cargo clippy --locked --all-targets
 #                          -- -D warnings; cargo build --locked; in clients/scaas-sdk/bindings/dart: dart pub get --enforce-lockfile; dart test (the load check,
 #                          the vault and keystore rows, the e2e smoke on a local anvil: foundry v1.8.5)
@@ -126,17 +126,17 @@
 #                          the committed one; it builds the reference library with `uniffi`); in clients/scaas-sdk/bindings/cs:
 #                          dotnet test (the keystore and vault rows, a C# async store and authenticator, the PRF by the copy call,
 #                          a panic as Internal, C# exceptions as the SDK's errors)
-#   [python]:              uniffi 0.31.0 (cargo install uniffi --version =0.31.0 --features cli --locked: uniffi-bindgen);
+#   [python]:              uniffi 0.31.2 (cargo install uniffi --version =0.31.2 --features cli --locked: uniffi-bindgen);
 #                          SCAAS_GEN=python clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh --check (the generated Python over
 #                          the async API equals the committed one; it builds the reference library with `uniffi`); in
 #                          clients/scaas-sdk/bindings/python: python3 -I test_smoke.py (the keystore and vault rows, a Python
 #                          async store and authenticator, the PRF by the copy call, a panic as Internal, Python exceptions)
-#   [kotlin]:              uniffi 0.31.0 (as [python]); SCAAS_GEN=kotlin clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh
+#   [kotlin]:              uniffi 0.31.2 (as [python]); SCAAS_GEN=kotlin clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh
 #                          --check; JDK 25, kotlinc 2.4.21 (the compiler zip of its GitHub release, KOTLINC); in
 #                          clients/scaas-sdk/bindings/kotlin: bash run.sh (JNA 5.17.0 and kotlinx-coroutines-core-jvm 1.10.2 from
 #                          Maven Central by sha256; the keystore and vault rows, a Kotlin async store and authenticator, the PRF
 #                          by the copy call, a panic as Internal, Kotlin exceptions as the SDK's errors)
-#   [swift]:               uniffi 0.31.0 (as [python]); SCAAS_GEN=swift clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh
+#   [swift]:               uniffi 0.31.2 (as [python]); SCAAS_GEN=swift clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh
 #                          --check; Swift 6.4.3 (swift.org's Ubuntu 26.04 tarball, SWIFTC); in clients/scaas-sdk/bindings/swift:
 #                          bash run.sh (the keystore and vault rows, a Swift async store and authenticator, the PRF by the copy
 #                          call, a panic as Internal, Swift errors as the SDK's errors)
@@ -1921,20 +1921,20 @@ jobs:
             clients/scaas-sdk/ffi
             clients/scaas-sdk/bindings/js
       # the generators at their pins
-      - name: flutter_rust_bridge_codegen 2.13.0 and cargo-expand 1.0.127 (its scan of the scaas-sdk crate)
+      - name: flutter_rust_bridge_codegen 2.13.0 and cargo-expand 1.0.128 (its scan of the scaas-sdk crate)
         if: matrix.lang == 'dart'
         run: |
           cargo install flutter_rust_bridge_codegen --version 2.13.0 --locked
-          cargo install cargo-expand --version 1.0.127 --locked
+          cargo install cargo-expand --version 1.0.128 --locked
       - name: uniffi-bindgen-cpp v0.10.0+v0.31.0
         if: matrix.lang == 'cpp'
         run: cargo install --git https://github.com/NordSecurity/uniffi-bindgen-cpp --rev c592133cac069d4e870744c1cdf09558b148c9fc --locked uniffi-bindgen-cpp
       - name: uniffi-bindgen-cs v0.11.1+v0.31.0
         if: matrix.lang == 'cs'
         run: cargo install --git https://github.com/NordSecurity/uniffi-bindgen-cs --rev 7b1aaae16388a8d1e739114a632f357e1926296e --locked uniffi-bindgen-cs
-      - name: uniffi-bindgen 0.31.0
+      - name: uniffi-bindgen 0.31.2
         if: contains(fromJSON('["python","kotlin","swift"]'), matrix.lang)
-        run: cargo install uniffi --version =0.31.0 --features cli --locked
+        run: cargo install uniffi --version =0.31.2 --features cli --locked
       - name: uniffi-bindgen-java 0.4.2
         if: matrix.lang == 'java'
         run: cargo install uniffi-bindgen-java --version =0.4.2 --locked

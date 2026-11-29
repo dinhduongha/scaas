@@ -7,8 +7,10 @@ import '../../frb_generated.dart';
 import 'account/smart.dart';
 import 'error.dart';
 import 'events.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
+
 import 'wallet.dart';
 part 'op.freezed.dart';
 

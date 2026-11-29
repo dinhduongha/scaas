@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'smart.dart';
@@ -9,6 +9,7 @@ part of 'smart.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
@@ -20,7 +21,7 @@ mixin _$SmartCall {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SmartCall);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SmartCall);
 }
 
 
@@ -29,7 +30,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'SmartCall()';
+    return 'SmartCall()';
 }
 
 
@@ -198,16 +199,18 @@ $SmartCall_TransferCopyWith<SmartCall_Transfer> get copyWith => _$SmartCall_Tran
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SmartCall_Transfer&&(identical(other.token, token) || other.token == token)&&(identical(other.to, to) || other.to == to)&&(identical(other.amount, amount) || other.amount == amount));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SmartCall_Transfer&&(identical(other.token, token) || other.token == token)&&(identical(other.to, to) || other.to == to)&&(identical(other.amount, amount) || other.amount == amount));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,token,to,amount);
+int get hashCode {
+    return Object.hash(runtimeType,token,to,amount);
+}
 
 @override
 String toString() {
-  return 'SmartCall.transfer(token: $token, to: $to, amount: $amount)';
+    return 'SmartCall.transfer(token: $token, to: $to, amount: $amount)';
 }
 
 
@@ -267,16 +270,18 @@ $SmartCall_InitiateRecoveryCopyWith<SmartCall_InitiateRecovery> get copyWith => 
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SmartCall_InitiateRecovery&&(identical(other.account, account) || other.account == account)&&(identical(other.key, key) || other.key == key));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SmartCall_InitiateRecovery&&(identical(other.account, account) || other.account == account)&&(identical(other.key, key) || other.key == key));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,account,key);
+int get hashCode {
+    return Object.hash(runtimeType,account,key);
+}
 
 @override
 String toString() {
-  return 'SmartCall.initiateRecovery(account: $account, key: $key)';
+    return 'SmartCall.initiateRecovery(account: $account, key: $key)';
 }
 
 
@@ -337,16 +342,18 @@ $SmartCall_OpaqueCopyWith<SmartCall_Opaque> get copyWith => _$SmartCall_OpaqueCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SmartCall_Opaque&&(identical(other.target, target) || other.target == target)&&(identical(other.value, value) || other.value == value)&&(identical(other.data, data) || other.data == data)&&(identical(other.allow, allow) || other.allow == allow));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is SmartCall_Opaque&&(identical(other.target, target) || other.target == target)&&(identical(other.value, value) || other.value == value)&&(identical(other.data, data) || other.data == data)&&(identical(other.allow, allow) || other.allow == allow));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,target,value,data,allow);
+int get hashCode {
+    return Object.hash(runtimeType,target,value,data,allow);
+}
 
 @override
 String toString() {
-  return 'SmartCall.opaque(target: $target, value: $value, data: $data, allow: $allow)';
+    return 'SmartCall.opaque(target: $target, value: $value, data: $data, allow: $allow)';
 }
 
 
