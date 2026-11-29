@@ -287,7 +287,7 @@ const DEV0: &str = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4
 
 async fn transfer(nonce: u64) -> (Vec<u8>, Address) {
     use alloy::eips::eip2718::Encodable2718;
-    use alloy::network::{EthereumWallet, TransactionBuilder};
+    use alloy::network::{EthereumWallet, NetworkTransactionBuilder, TransactionBuilder};
     let signer: alloy::signers::local::PrivateKeySigner = DEV0.parse().unwrap();
     let from = signer.address();
     let tx = alloy::rpc::types::TransactionRequest::default()

@@ -28,7 +28,7 @@ zeroize = "=1.9.1"
 async-trait = "0.1"
 # ids, the wrap hash and the AAD (keccak256 and `abi.encode`, no key), the contract entries' JSON ABI items: the version and
 # features the SDK takes (no crate added to the graph)
-alloy = { version = "~1.6", default-features = false, features = ["std", "sol-types", "dyn-abi", "json-abi"] }
+alloy = { version = "~2.6", default-features = false, features = ["std", "sol-types", "dyn-abi", "json-abi"] }
 
 [dev-dependencies]
 # the tests' chain profiles name scaas-rpc's endpoint class and policy (never a dependency of the library: tests/deps.rs)
