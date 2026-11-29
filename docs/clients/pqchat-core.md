@@ -314,7 +314,18 @@ topic id and parent are `0x` and 64 hex digits and its body at most `BODY_MAX` (
 written; the draft's plaintext is copied out of the store's wiped buffer into a plain `Item.value` and `String` (recorded
 against user-profiles spec §7.2's zeroisation). The store's calls leave the async thread only inside a Tokio runtime: polled
 outside one (a binding's own executor) a call runs in place and can block the caller up to the 120 s write-lock wait
-(`PqChatStore::blocking`; taking the SDK's runtime handle is W7's).
+(`PqChatStore::blocking`; taking the SDK's runtime handle is W7's). **Change (controller 2026-11-29 call 5, review C2: a
+rolled-back item that is not an epoch item; BUILT on branch `user-profiles`, UNAUDITED: `unread_delete_takes_only_rebuilt_items`,
+`a_rolled_back_rebuilt_item_is_reset_and_its_old_bytes_refused`, `a_rolled_back_session_list_is_rebuilt_from_the_chain`):** an item
+the crate rebuilds from other data is deleted unread when the store reports it rolled back (`ProfileRollback`), and only such an
+item: a closed list in the crate (`store::rebuilt`), `sessions` (rebuilt from the chain by recovery, `sessionsOf` /
+`latestEpoch`: every session pending again, as on a fresh device) and `prefs/<session>` (the defaults: stores confirmed again,
+the chain spend and receipts asked again). `Items::delete_unread` refuses any other name (`Argument`, nothing removed): `device`,
+a counter and every epoch item stay fail closed (a new anchor at `start_device`, or a fresh profile). The crate does it by
+itself on a read or a write of such an item, then goes on from its absence, and tells the app every time by `Event::ItemReset`
+(`session: None` the session list, `Some` that session's choices), never silently. In a profile the delete is the raw face's
+unread delete ([CLI-UPR-19](scaas-sdk.md#CLI-UPR-19)), whose tombstone refuses the rolled-back bytes put back, before and after
+the rebuild; `accept_rollback(PqChat)` stays refused.
 
 <a id="CLI-PQC-10"></a>**CLI-PQC-10** — **An envelope that arrives while the seed is locked is kept and processed at unlock: never
 dropped, never answered** (the SDK review's finding F27, moved with the chat module to `pqchat-core`, 2026-11-17; BUILT). The

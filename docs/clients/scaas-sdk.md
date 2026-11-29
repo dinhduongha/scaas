@@ -880,8 +880,9 @@ writes, and also a keychain item where there is one; a covered set put back toge
 key and plaintext buffer zeroized at the end of its call; `DEK_p` in a new profile arena of `ua-rs`. **Change (controller
 2026-11-28, review A-6 = F-12, F-3, H-2; BUILT in `scaas-profile`, `raw_face_one_part_one_face`,
 `raw_old_item_put_back_fails_closed`):** part `pqchat` has one face, the raw one (`Core::{get_raw, put_raw}`, `RawPart`):
-`put_if`, `delete` and `accept_rollback` refuse it (`Argument`), the raw face refuses every other part (`Argument`), and a raw
-write over a name with a tombstone is `VaultFormat`; a rolled-back raw item is `ProfileRollback` on read as on write (its
+`put_if`, `delete` and `accept_rollback` refuse it (`Argument`), the raw face refuses every other part (`Argument`), and a name
+with a tombstone is absent, its first raw write stored above it (call 5 below; it was `VaultFormat` while no call left one); a
+rolled-back raw item is `ProfileRollback` on read as on write (its
 reader keeps no other copy, so it fails closed), and since `accept_rollback` refuses the part a counter is never re-anchored
 below what was used; the way out is pqchat-core's (a new device id, CTR-CHAT-12). **Change (controller 2026-11-28 call 3,
 review C-1 = F-1; BUILT in `scaas-profile`, `raw_delete_leaves_no_tombstone`, `pruned_epochs_are_gone_and_refused`,
@@ -892,6 +893,18 @@ put back reads as present, so pqchat-core deletes only a cleared draft), and par
 `Core::prune_raw(part, session, epoch)` / `RawPart::prune` removes every epoch item `e/<session>/<epoch>/<rest>` at or below it
 in the same manifest write, then its file, and those names are `Argument` on read, write and delete from then on, so a pruned
 item put back is never read as live; the watermark only rises and a re-seal carries it (`Core::pruned_raw` reads it).
+**Change (controller 2026-11-29 call 5, review C2; BUILT in `scaas-profile`, `raw_unread_delete_moves_the_store_forward`,
+`raw_face_one_part_one_face`; UNAUDITED):** the raw face has one delete that keeps a tombstone, the **unread delete**
+(`Core::delete_raw_unread(part, name)`, `RawPart::delete_unread`): it opens nothing, so it removes a rolled-back or damaged item
+too, and moves the store forward: a tombstone at the name's last rev (its manifest entry's, an earlier tombstone's, or its
+file's rev when higher, the file not opened; a rev above 2^53 is no item's and is not taken) in the manifest first, the anchor,
+then the file. The old bytes put back then read as rolled back (`ProfileRollback`), and the name's next raw write (`expected`
+0) is stored at the tombstone's rev + 1, which replaces the tombstone, so the old bytes stay below it. The store takes the name
+as given and refuses only an epoch item's name (`e/…`, `Argument`: an epoch's items are pruned, never deleted unread) and
+another part (`Argument`); which names it is used for is pqchat-core's closed list (`sessions`, `prefs/…`;
+[CLI-PQC-09](pqchat-core.md#CLI-PQC-09)), never the store's. Bound: a tombstone takes its name's place in the manifest, so part
+`pqchat` holds at most one per name deleted so (`sessions` and the `prefs/…` names), under the 65,536 entries; a re-seal drops
+them. `accept_rollback(PqChat)` stays refused (H-2).
 
 <a id="CLI-UPR-20"></a>**CLI-UPR-20** — **No crash loses a profile: re-seals by a journal written as protected and a new generation,
 generations removed only when lower or journaled, root work under a briefly held root lock, deletes by tombstone** (controller call;

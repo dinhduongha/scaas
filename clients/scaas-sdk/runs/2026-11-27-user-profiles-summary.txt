@@ -446,3 +446,14 @@ RV H-1 B-4 F-7 B-8 G-6(c) C-2 H-2 B-5 H-8 D-4 D-5 B-9 D-7 D-8 B-11 B-1 B-2 B-10 
 RV H-1 B-4 F-7 B-8 G-6(c) C-2 H-2 B-5 H-8 D-4 D-5 B-9 D-7 D-8 B-11 B-1 B-2 B-10 B-7 | mutants rv (18 new rows), one at a time | fcd82a745 | 0 | 82 mutants, 82 killed
 RV H-1 B-4 F-7 B-8 G-6(c) C-2 H-2 B-5 H-8 D-4 D-5 B-9 D-7 D-8 B-11 B-1 B-2 B-10 B-7 | mutants w2 (D-7 (3): 3 new rows; 3 moved anchors), one at a time | fcd82a745 | 0 | 9 mutants, 9 killed
 RV H-1 B-4 F-7 B-8 G-6(c) C-2 H-2 B-5 H-8 D-4 D-5 B-9 D-7 D-8 B-11 B-1 B-2 B-10 B-7 | moved anchors re-run alone: w4 "follow_imported sending instead of following", w6 "the settings not applied at sdk()" | fcd82a745 | 0 | killed (w4 10/10, w6 16/16)
+RV C2 (call 5) | scaas-profile cargo test default; --features test-hooks | 59e00a8bc | 0 | 53 passed; 133 passed
+RV C2 (call 5) | scaas-profile clippy --all-targets -D warnings, default and test-hooks | 59e00a8bc | 0 | clean
+RV C2 (call 5) | pqchat-core cargo test | 59e00a8bc | 0 | 181 passed, 9 ignored
+RV C2 (call 5) | pqchat-core --features test-hooks --test profile_store; --features vectors --test vectors --test tree_scenarios | 59e00a8bc | 0 | 14 passed; 40 passed
+RV C2 (call 5) | pqchat-core clippy --all-targets -D warnings default, user-profile, test-hooks,vectors; check wasm32 | 59e00a8bc | 0 | clean; ok
+RV C2 (call 5) | pqchat-core check_reads; bind script | 59e00a8bc | 0 | reads 61 (50 trusted), writes 19, R2 50, 0 refused; 114 Dart classes, 94 symbols, surface 0 refused
+RV C2 (call 5) | pqchat-core chain_ (anvil, --ignored --test-threads 1) | 59e00a8bc | 0 | 9 passed, no anvil left
+RV C2 (call 5) | SDK --features user-profile,test-hooks --test user_profile | 59e00a8bc | 0 | 47 passed
+RV C2 (call 5) | format.sh --check rust py; docs_check check; paths; test_docs_check | 59e00a8bc | 0 | clean; 0 errors, 8 warnings (old budgets); 0; ok
+RV C2 (call 5) | mutants rv (19 new rows, A-6 "a raw write over a tombstone" moved), one at a time | 59e00a8bc | 0 | 101 mutants, 101 killed
+RV C2 (call 5) | moved anchors re-run alone: w1 "put_raw does not compare expected", "put_raw reads the rev from the bytes" | 59e00a8bc | 0 | killed (w1 6/6)

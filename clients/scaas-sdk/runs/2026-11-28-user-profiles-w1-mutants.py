@@ -24,10 +24,10 @@ PQC = "cd clients/pqchat-core && " + CAP + "--features test-hooks --test profile
 TS = "cd clients/scaas-sdk && " + CAP + "--features user-profile,test-hooks --test user_profile "
 MUTANTS = [
     ("put_raw does not compare expected",
-     [(S, "            match cur.map_or(0, |(rev, _)| rev) == expected {\n", "            match true {\n")],
+     [(S, "            if cur.map_or(0, |(rev, _)| rev) != expected {\n", "            if false {\n")],
      PROF + "raw_two_writers_one_refused"),
     ("put_raw reads the rev from the bytes",
-     [(S, "                true => Ok(expected + 1),\n", "                true => Ok(rev_of(bytes)),\n")],
+     [(S, "                _ => Ok(expected + 1),\n", "                _ => Ok(rev_of(bytes)),\n")],
      PROF + "raw_round_trip_keeps_the_callers_revision"),
     ("StoreFault's ProfileLocked collapsed to StoreIo (Items)",
      [(Q, "        StoreFault::ProfileLocked => PqChatError::Sdk(SdkError::ProfileLocked),\n",

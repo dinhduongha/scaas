@@ -327,7 +327,12 @@ shown, without a terminator; integers big-endian at the width shown.
   monotonic **pruned-epoch watermark** per session (`pruned`, `[session, epoch]` pairs, absent when empty, each an entry under
   the bound): a prune removes every epoch item `e/<session>/<epoch>/<rest>` at or below it in the same manifest write, then its
   file; those names are refused (`Argument`) on read, write and delete from then on, so a pruned item put back is never read
-  as live; the watermark only rises and a re-seal carries it. Cost per call (stated, not measured; review C-4): a read opens
+  as live; the watermark only rises and a re-seal carries it. Its one delete that keeps a tombstone (controller 2026-11-29
+  call 5) is the **unread delete**: it opens nothing, so it removes a rolled-back item, writes a tombstone at the name's last
+  rev (manifest, earlier tombstone or file, whichever is highest), and the name's next write lands above it, so the
+  rolled-back bytes put back are refused before and after the rebuild; never an epoch item (`e/…`, `Argument`). pqchat-core
+  uses it only for the items it rebuilds from other data, a closed list of its own (`sessions` from the chain, `prefs/…`
+  reset to the defaults, the app told), so the part holds at most one such tombstone per such name. Cost per call (stated, not measured; review C-4): a read opens
   the part's whole manifest once, a write reads it twice and makes three atomic file writes and a keychain write (CLI-UPR-25);
   the manifest grows linearly with the part (about 1 MiB at 5,000 entries), and pruning bounds what one session keeps.
 - **Writes.** Under the profile's **store write lock** (§7.3): the item (`put_if` as today), then the part's manifest with that item's
