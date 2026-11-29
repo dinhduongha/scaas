@@ -14,8 +14,6 @@ version = 2
 yanked = "deny"
 unsound = "all"
 ignore = [
-  # owner 2026-11-05 (plan "Owner answers after T0"): `paste` 1.0.15 is a proc macro of ark-ff 0.5 (unmaintained)
-  { id = "RUSTSEC-2024-0436", reason = "build-time only, not in the runtime" },
   # owner 2026-11-05 (ua-rs-sign T3c, option (a)) and 2026-11-28 (owner: yes, CLI-UAL-51's Change): `crypto-bigint` 0.5.5
   # (timing variability in constant-time operations: subtraction, zero counting, division and Montgomery multiplication may
   # branch on secrets depending on compiler and CPU) reaches the graph through ZF `frost-secp256k1` =3.0.0 (k256 0.13.4 ->
