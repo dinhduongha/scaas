@@ -144,7 +144,7 @@
 #                          run.sh (the keystore and vault rows, a Java async store and authenticator, the PRF by the copy call, a
 #                          panic as Internal, Java exceptions as the SDK's errors)
 #   [go]:                  uniffi-bindgen-go v0.7.1+v0.31.0 (cargo install --git --tag --locked); SCAAS_GEN=go
-#                          clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh --check; Go 1.22; in clients/scaas-sdk/bindings/go:
+#                          clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh --check; Go 1.27.4; in clients/scaas-sdk/bindings/go:
 #                          bash run.sh (go vet, go test ./smoke with cgo over the reference library: the keystore and vault rows, a
 #                          Go store and authenticator, the PRF by the copy call, a panic as Internal, Go errors as the SDK's)
 #   scaas-cli:             in clients/scaas-cli: cargo test --locked; cargo test --locked --features dev-chain-profiles (the review and the quote
@@ -770,7 +770,7 @@ jobs:
           pip install --require-hashes --only-binary :all: -r "$RUNNER_TEMP/format-req.txt"
       - uses: actions/setup-go@v7.0.0 # v7.1.0 (2026-11-17) is under 14 days old: @v7 from 2026-12-01
         with:
-          go-version: "1.25"
+          go-version: "1.27.4"
           cache: false
       - uses: actions/setup-dotnet@v6
         with:
@@ -1437,7 +1437,7 @@ jobs:
         run: cargo build --release --locked
       - uses: actions/setup-go@v7.0.0 # v7.1.0 (2026-11-17) is under 14 days old: @v7 from 2026-12-01
         with:
-          go-version: "1.25"
+          go-version: "1.27.4"
           cache-dependency-path: clients/ua-go/go.sum
       - name: vet
         run: go vet ./...
@@ -1916,7 +1916,7 @@ jobs:
       - uses: actions/setup-go@v7.0.0 # v7.1.0 (2026-11-17) is under 14 days old: @v7 from 2026-12-01
         if: matrix.lang == 'go'
         with:
-          go-version: "1.22"
+          go-version: "1.27.4"
       - uses: actions/setup-node@v7
         if: matrix.lang == 'js'
         with:
