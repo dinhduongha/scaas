@@ -21,3 +21,8 @@ cargo deny --locked --all-features check: ua-rs; with ua-rs/deny.toml: zether-pr
 cargo audit --no-fetch with deny.toml's ignores: ua-rs, ua-c, zether-prover | c9974322a | 0 | ok
 cargo tree --locked -e normal over 21 manifests whose locks were re-resolved | c9974322a | 0 | 21 ok
 mutant: verify::g1 without the identity guard | 517241ee8 | killed | all_zero_points_refused fails; lib, ua_portable, bls_multi, groups_verify, pq, wallet_pairing all still pass (no older test covered it)
+# follow-up: the arkworks 0.6 identity class (every bn254 / BLS12-381 point decode in scaas-ua, zether-prover, scaas-ct)
+mutants, one guard removed at a time (g1, keydata bn_g1 / bls_g1 / bn_g2 / bls_g2, musig2::bn_parse, FROST-BN254 deserialize, g2_key) | d44a281f2 | killed | all 8 by the new tests; the keydata four also by kinds.json; zether decode_point's all-zero branch equivalent under 0.6 (identity either way)
+ua-rs 18 cells, clippy + test | d44a281f2 | 0 | 647 / 755 / 91 / 5 / 8 / 40 / 506 / 76 / 4 / 19 / 31 / 88 / 67 / 4 / 60 / 4 / 94 / 21 passed, 0 failed
+ua-c clippy, build, test; ua-py; ua-go; ua-cs | d44a281f2 | 0 | 9 passed; 106 OK; 2 packages ok; 66 passed
+zether-prover clippy default + hazmat; test + test hazmat; --features bn254 curve::tests | d44a281f2 | 0 | 190 passed, 4 ignored; 7 passed
