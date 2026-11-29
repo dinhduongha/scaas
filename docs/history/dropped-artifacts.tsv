@@ -1277,3 +1277,4 @@ sealPqKey({account, index})	renamed	P6h (3), 2026-11-22: the key version is an a
 openPqKey({account, index})	renamed	P6h (3), 2026-11-22: the key version is an argument, `openPqKey({account, index, version})`: clients/signers-clientkeys.md#CLI-SGN-55
 evm:7622	renamed	owner 2026-11-26 (NET-EVM-21): the SCaaS testnet is chain id 22779, `evm:22779`: networks/evm.md#NET-EVM-02
 chainid == 7622	renamed	owner 2026-11-26 (NET-EVM-21): `chainid == 22779` does not prove "our chain": contracts/pq-zero-knowledge.md#chain-integration
+0.17	upgraded	deps round 2026-11-29 (ARCH-POS-30): LiteSVM 0.17.0 -> 0.18.2 for the Solana host tests (and Agave 4.3.0 -> 4.4.2): networks/solana.md
