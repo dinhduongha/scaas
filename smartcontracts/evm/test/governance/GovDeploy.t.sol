@@ -1029,8 +1029,10 @@ contract GovDeployTest is Test {
         // 3zh-mldsa (the metadata hash: `IUARegistry`'s `UAKeyNotCached` and `expandedKeyOf` returning `address[3]`, owner
         // 2026-11-15; its code unchanged): 0x93690B9A678b7D37221D41625563fe3f2939c1be; pqvault R1 (the metadata hash: `IUARegistry`
         // gains `requirePortableApp`, CTR-UA-46; its code unchanged): 0x4321eD19C728Ad11767c4514a5f089E876D7De73; code-format F2
-        // (`bytecode_hash = "none"`: the metadata hash leaves the creation code; its code unchanged): -> this
-        assertEq(rf, 0x0426BdbC5334305366A944b80dC739809e24CF3E, "RelayFeeRouter");
+        // (`bytecode_hash = "none"`: the metadata hash leaves the creation code; its code unchanged):
+        // 0x0426BdbC5334305366A944b80dC739809e24CF3E; contract toolchain round 2026-11-29 (solc 0.8.38, OpenZeppelin 5.7.0,
+        // the rebuilt `RescueVault`'s `SCAAS_DEV_RESCUE`): -> this
+        assertEq(rf, 0xE7364F2Cd8C4feADF00711C259FC5f412cCA8b75, "RelayFeeRouter");
         // ua-mtx-merge T24: 0x2AEfB2af419765600eC00a7D0CfC4dE30f2d3750 -> 0xAb151Df7DC7CbbD9755028a27Ad0bc55a34b5b53 (the
         // router's metadata hash: `IGovernance`); T26: -> this (the two empty hooks `UAMetaTxBase` adds, its
         // `mtxCancelNonce` seats); T32: 0xBc8Df1a828dA586e5ccB8Db8942bbCC9c130cC34 -> this (the eight regulated control ops)
@@ -1115,8 +1117,10 @@ contract GovDeployTest is Test {
         // `registryFor`, `mtxNonceFor`, the keyed nonces): 0xc9c9D1fCB3143fE165F8a6DcE2A0fB29e157ea1d; router-g1 (the keyed path
         // asks the registry itself): 0xC38E54fEf338e3428525939040Ddb14BE976F5bb; router-cancel (CTR-GOV-33 Change: the keyed
         // cancel `mtxCancelNonceFor`, the shared `_pre`): 0xe59e41aa13dc0658B7B252106563EbeF931f0501; G-7 of the re-review of
-        // 2026-11-25 (`TargetHasNoCode` at the head of `mtxCancelNonceFor`) -> this
-        assertEq(router, 0x7e3FbA18C2E807206A33b61176c87a5314625F87, "GovernanceRouter");
+        // 2026-11-25 (`TargetHasNoCode` at the head of `mtxCancelNonceFor`): 0x7e3FbA18C2E807206A33b61176c87a5314625F87;
+        // contract toolchain round 2026-11-29 (solc 0.8.38, OpenZeppelin 5.7.0, the rebuilt `RescueVault`'s
+        // `SCAAS_DEV_RESCUE`): -> this
+        assertEq(router, 0x4a95459be8D974daFf7D3694cE9152043F5C1fb1, "GovernanceRouter");
     }
 
     /// A kind's init code with the factory's append: chain-neutral releases (plan T72), `abi.encode(factory, implArgs)`;

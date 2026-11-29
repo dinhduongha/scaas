@@ -3,22 +3,22 @@
   "private": true,
   "version": "0.1.0",
   "scripts": {
-    "build": "tact --config tact.config.json",
+    "build": "node scripts/build.js",
     "test": "npm run build && jest",
     "shim": "tsc -p tsconfig.shim.json && node build/shim/shim/server.js"
   },
   "//": [
     "Held (ARCH-POS-30 exceptions, review 2027-02-28):",
-    "@tact-lang/compiler 1.6.13 is the newest release; npm deprecates every version ('learn Tolk instead'); the successor @ton/tolk-js compiles another language, so it ends only with a port of the contracts to Tolk (owner).",
     "typescript stays on 6.0.3 (7.0.2 exists): ts-jest 29.4.15, its newest release, declares peer typescript >=4.3 <7; ends with a ts-jest that accepts 7.",
-    "overrides: zod 4.6.7 over @tact-lang/compiler's and @ton/ton's ^3 (GHSA-mrhx-c7xc-m3w5: no 3.x fix); protobufjs 8.8.1 over ipfs-unixfs 6.0.9's ^6.10.2 (GHSA-wcpc-wj8m-hjx6, -jggg-4jg4-v7c6, -f38q-mgvj-vph7, -j3f2-48v5-ccww); the tact build is byte-identical with both. glob 14.0.6 / minimatch 11.0.9 over jest 30.5.2's glob 13 / 10 and test-exclude 7.0.2's glob 10 / minimatch 10 (GHSA-g3hv-75wg-m249 and the glob advisory of 9.0.0 - 14.0.1); tact's own glob 8 is left alone."
+    "overrides: zod 4.6.7 over @ton/ton's ^3 (GHSA-mrhx-c7xc-m3w5: no 3.x fix). glob 14.0.6 / minimatch 11.0.9 over jest 30.5.2's glob 13 / 10 and test-exclude 7.0.2's glob 10 / minimatch 10 (GHSA-g3hv-75wg-m249 and the glob advisory of 9.0.0 - 14.0.1).",
+    "@ton/tolk-js is pinned exactly (1.5.0, the newest): Tolk 1.5 removed bytesN and announced 2.0, so a move to 2.0 is a round of its own (docs/networks/ton.md NET-TON-01). @tact-lang/compiler left with the port to Tolk (round ton-tolk, owner 2026-11-29); the Tact sources are kept in legacy/tact/, not built."
   ],
   "devDependencies": {
-    "@tact-lang/compiler": "1.6.13",
     "@ton/core": "0.63.1",
     "@ton/crypto": "3.3.0",
     "@ton/sandbox": "0.45.0",
     "@ton/test-utils": "^0.12.0",
+    "@ton/tolk-js": "1.5.0",
     "@ton/ton": "16.3.0",
     "@types/jest": "^30.0.0",
     "jest": "^30.5.2",
@@ -27,7 +27,6 @@
   },
   "overrides": {
     "handlebars": "4.7.10",
-    "protobufjs": "8.8.1",
     "zod": "4.6.7",
     "@jest/reporters": {
       "glob": "14.0.6"

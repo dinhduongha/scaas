@@ -90,7 +90,7 @@ contract RescueVaultTest is Test {
     /// and keeps a counterfactual balance.
     function test_addressIsTheConstant() public {
         bytes memory init = vm.parseBytes(vm.readFile(INIT));
-        assertEq(keccak256(init), 0xd42ad5b70d9fb69e4881bcb241d6053df3da0b7818a21e635d92d549d1dcd4fd, "init code pin");
+        assertEq(keccak256(init), 0xb1b6e85f947e53a49c191b664a5edb563df540c71075a808942d0ae93fc663c6, "init code pin");
         address a = vm.computeCreate2Address(SALT, keccak256(init), DEPLOYER);
         assertEq(a, RescueLib.SCAAS_DEV_RESCUE, "the constant");
         vm.deal(a, 3 ether); // counterfactual: funds before the vault exists

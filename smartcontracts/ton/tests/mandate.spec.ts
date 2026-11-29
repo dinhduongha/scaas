@@ -1,7 +1,7 @@
 import { Address, Dictionary, toNano } from "@ton/core";
 import { keyPairFromSeed, sign } from "@ton/crypto";
 import "@ton/test-utils";
-import { Mandate } from "../build/mandate/mandate_Mandate";
+import { Mandate } from "./wrappers";
 import { events, setup, signedPay } from "./fixture";
 import { metaOpCell, OP, randomU256, subject } from "./helpers";
 
@@ -265,7 +265,7 @@ describe("Mandate (R25 on TON)", () => {
     expect([st.balance, st.spent]).toEqual([60n, 40n]);
     const { internal } = require("@ton/sandbox");
     const { beginCell } = require("@ton/core");
-    const { storeJettonTransfer } = require("../build/mandate/mandate_Mandate");
+    const { storeJettonTransfer } = require("./wrappers");
     const payouts = 3n; // queryId = payout counter: two withdrawals, then this pay
     const bouncedBody = beginCell()
       .storeUint(0xffffffff, 32)

@@ -545,9 +545,11 @@ contract SmartKeyAccountTest is WebAuthnSoft {
 
     /// L2: on a chain without the P256VERIFY precompile the Solidity verifier needs about 280k, so the account's own
     /// signature check must stay the uncapped static self-call; `SigCheck`'s 50k cap would kill every passkey owner
-    /// call there. `0x100` answers like a missing precompile (a failed call: OZ `P256` then runs `verifySolidity`).
+    /// call there. `0x100` answers like a missing precompile: an address without code, a successful call with no return
+    /// data, also for OZ's probe signature, so OZ `P256` then runs `verifySolidity`. (OpenZeppelin 5.7.0: a failing call to
+    /// `0x100` is `invalid()`, not an absent precompile; the mock before it, a revert, modelled OZ `fda6b85f`.)
     function test_passkeyOwnerCallWithoutPrecompile() public {
-        vm.mockCallRevert(address(0x100), bytes(""), bytes(""));
+        vm.mockCall(address(0x100), bytes(""), bytes(""));
         bytes memory sig = _pk(0, PASSKEY, D);
         uint256 g = gasleft();
         assertTrue(_valid(acct, D, sig));

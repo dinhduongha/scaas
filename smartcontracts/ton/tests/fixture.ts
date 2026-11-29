@@ -1,12 +1,7 @@
 import { Blockchain, SandboxContract, TreasuryContract } from "@ton/sandbox";
 import { Address, beginCell, Cell, toNano } from "@ton/core";
-import { ScaasJettonMaster } from "../build/jetton/jetton_ScaasJettonMaster";
-import {
-  ScaasJettonWallet,
-  loadMetaTransactionExecuted,
-  loadPaymentMeta,
-  loadPaymentSettled,
-} from "../build/jetton/jetton_ScaasJettonWallet";
+import { ScaasJettonMaster } from "./wrappers";
+import { ScaasJettonWallet, loadMetaTransactionExecuted, loadPaymentMeta, loadPaymentSettled } from "./wrappers";
 import { metaOpCell, MetaOpFields, OP, randomU256, subject, tonConnectAuth } from "./helpers";
 
 export const DOMAIN = "pay.scaas.example";

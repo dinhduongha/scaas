@@ -3,9 +3,9 @@
 import { Address, beginCell, Cell, Dictionary, toNano } from "@ton/core";
 import { internal } from "@ton/sandbox";
 import "@ton/test-utils";
-import { ScaasJettonWallet, storeSignedOp } from "../build/jetton/jetton_ScaasJettonWallet";
-import { ScaasDex } from "../build/dex/dex_ScaasDex";
-import { RelayExecutor } from "../build/relayfee/relayfee_RelayExecutor";
+import { ScaasJettonWallet, storeSignedOp } from "./wrappers";
+import { ScaasDex } from "./wrappers";
+import { RelayExecutor } from "./wrappers";
 import {
   ScaasRelayFee,
   loadRelayFeePaid,
@@ -17,9 +17,9 @@ import {
   storeRelayExec,
   storeRelayOutcome,
   storeRelayProbe,
-} from "../build/relayfee/relayfee_ScaasRelayFee";
-import { ActFail } from "../build/testkit/testkit_ActFail";
-import { Mandate } from "../build/mandate/mandate_Mandate";
+} from "./wrappers";
+import { ActFail } from "./wrappers";
+import { Mandate } from "./wrappers";
 import { DOMAIN, setup, signedPay, Subject } from "./fixture";
 import { metaOpCell, MetaOpFields, OP, randomU256, stateInitCell, subject, tonConnectAuth } from "./helpers";
 

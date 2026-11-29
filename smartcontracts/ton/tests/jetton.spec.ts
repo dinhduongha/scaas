@@ -2,7 +2,7 @@ import { Address, beginCell, internal, SendMode, toNano } from "@ton/core";
 import { keyPairFromSeed } from "@ton/crypto";
 import { WalletContractV5R1 } from "@ton/ton";
 import "@ton/test-utils";
-import { storeSignedOp } from "../build/jetton/jetton_ScaasJettonWallet";
+import { storeSignedOp } from "./wrappers";
 import { DOMAIN, events, globalIdOf, setup, signedPay, Subject } from "./fixture";
 import {
   domainCell,
@@ -332,7 +332,7 @@ describe("ScaasJettonWallet meta-tx (R30, R67)", () => {
     });
     const fw = await walletOf(fake, alice.address);
     const { internal } = require("@ton/sandbox");
-    const { storeJettonTransferInternal } = require("../build/jetton/jetton_ScaasJettonWallet");
+    const { storeJettonTransferInternal } = require("./wrappers");
     const r = await bc.sendMessage(
       internal({
         from: fw.address,

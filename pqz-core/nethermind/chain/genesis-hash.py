@@ -14,8 +14,9 @@ EIP-7928 active, EIP-1559 or EIP-4844 not) is refused with GENESIS_SHAPE_NOT_VAL
 only the header and the alloc move the hash (NET-ALL-25: a private chain's new genesis carries a unique extraData nonce).
 
 --check: the committed scaas-testnet/genesis.json (chain id 22779) gives its pinned hash; with the extraData nonce
-zeroed it gives 0x9ae9…5b13, the hash the SCaaS testnet's RPC reported after reset 4 (2026-11-15, the same header and
-alloc) -- the positive control; one storage value changed gives another hash; a shape outside the validated one is
+zeroed and reset 4's RescueVault account (scaas-testnet/reset4-rescue-vault.json) in place of today's vault (rebuilt
+2026-11-29, owner) it gives 0x9ae9…5b13, the hash the SCaaS testnet's RPC reported after reset 4 (2026-11-15, the same
+header and alloc) -- the positive control; one storage value changed gives another hash; a shape outside the validated one is
 refused."""
 
 import json
@@ -27,9 +28,9 @@ from eth import keccak256, rlp  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GENESIS = os.path.join(HERE, "scaas-testnet", "genesis.json")
-PINNED = (
-    "0x9693692c4ffc3bdca7d4181dbaab179ade3fe010975f8dd0b51ff7c3dff5be86"  # scaas-testnet/genesis.json, chain id 22779
-)
+RESET4_VAULT = os.path.join(HERE, "scaas-testnet", "reset4-rescue-vault.json")
+# scaas-testnet/genesis.json, chain id 22779: 0x9693692c…5be86 (2026-11-26) -> this (2026-11-29, the rebuilt RescueVault)
+PINNED = "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2"
 RESET4 = (
     "0x9ae9048bfd6165d6b25290fa9295ad14e38c3e158371b80049d9a554341e5b13"  # chain-uids.json, eth_getBlockByNumber 0x0
 )
@@ -132,8 +133,15 @@ def check():
     print(f"  scaas-testnet/genesis.json (chain id {_num(g['params']['chainId'])}): {got} (pinned)")
     z = json.loads(json.dumps(g))
     z["genesis"]["extraData"] = "0x" + "00" * 32 + g["genesis"]["extraData"][66:]
+    r4 = json.load(open(RESET4_VAULT))
+    vault = [k for k, v in z["accounts"].items() if v.get("code") and v.get("storage") and k != r4["address"]]
+    assert len(vault) == 1 and r4["address"] not in z["accounts"], vault
+    z["accounts"] = {
+        (r4["address"] if k == vault[0] else k): (r4["account"] if k == vault[0] else v)
+        for k, v in z["accounts"].items()
+    }
     assert genesis_hash(z) == RESET4, genesis_hash(z)
-    print(f"  extraData nonce zeroed: {RESET4} = reset 4's live genesis hash (positive control)")
+    print(f"  extraData nonce zeroed, reset 4's vault: {RESET4} = reset 4's live genesis hash (positive control)")
     m = json.loads(json.dumps(z))
     a = next(k for k, v in m["accounts"].items() if v.get("storage"))
     s = next(iter(m["accounts"][a]["storage"]))

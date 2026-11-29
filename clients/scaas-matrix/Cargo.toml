@@ -14,11 +14,7 @@ description = "The Matrix client crate for every chat front-end: one matrix-rust
 # matrix-rust-sdk 0.20.0 (2026-11-25; the round of 2026-11-29 waived the 14-day wait, ARCH-POS-30), its defaults off: no
 # aws-lc-rs TLS provider, no automatic room-key forwarding; the SQLite stores compiled in (bundled) and encrypted by the
 # caller's key
-matrix-sdk = { version = "0.20.0", default-features = false, features = [
-  "e2e-encryption",
-  "sqlite",
-  "bundled-sqlite",
-] }
+matrix-sdk = { version = "0.20.0", default-features = false, features = ["e2e-encryption", "sqlite", "bundled-sqlite"] }
 # the room-key recipient strategy type (CollectStrategy), not re-exported by matrix-sdk; the same release
 matrix-sdk-base = { version = "0.20.0", default-features = false }
 # the record cipher that seals the crate's own records (session, settings, marks): matrix-sdk's own store cipher

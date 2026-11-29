@@ -532,7 +532,7 @@ fn b32(hex: &str) -> Result<[u8; 32]> {
     v.try_into().map_err(|_| anyhow!("expected 32 bytes"))
 }
 
-// ====================================================================== protocol (§2, common.tact)
+// ====================================================================== protocol (§2, common.tolk)
 
 pub const SIGN_DATA_PREFIX: u128 = 0x75569022;
 pub const SCHEMA_CRC: u128 = 0x45ba8d70;
@@ -540,7 +540,7 @@ pub const OP_SIGNED: u128 = 0x5b0a1d01;
 pub const OP_MANDATE_PAY: u128 = 0x5b0a1d10;
 pub const EV_MTE: u128 = 0x9b1c0d01;
 pub const EV_PAID: u128 = 0x9b1c0d02;
-/// Floors the wallet adds under the signed ones (jetton.tact `MIN_LEG_TON`, `CANCEL_TON`).
+/// Floors the wallet adds under the signed ones (common.tolk `MIN_LEG_TON`, `CANCEL_TON`).
 const MIN_LEG_TON: u128 = 100_000_000;
 const CANCEL_TON: u128 = 100_000_000;
 const E_NONCE: i64 = 706;
@@ -615,7 +615,7 @@ pub fn parse_metaop(c: &Arc<Cell>) -> Result<MetaOp> {
     })
 }
 
-/// `TradeParams.forwardTon` (common.tact): the forward TON floor the payer signed for a DEX leg.
+/// `TradeParams.forwardTon` (common.tolk): the forward TON floor the payer signed for a DEX leg.
 pub fn trade_forward_floor(params: &Arc<Cell>) -> Result<u128> {
     let mut s = params.parser();
     s.addr()?;
@@ -628,22 +628,22 @@ pub fn trade_forward_floor(params: &Arc<Cell>) -> Result<u128> {
     Ok(f)
 }
 
-/// Jetton wallet of `owner` for `master` without RPC — `walletInit` of jetton.tact, same as ExternalPull's
-/// `fam_ton.jetton_wallet_address` (R20). The wallet code is known by hash and depth only.
+/// Jetton wallet of `owner` for `master` without RPC — `walletData` of smartcontracts/ton/contracts/common.tolk, the
+/// derivation the transitional ERP connector (R20) uses too. The wallet code is known by hash and depth only. The data is
+/// one cell (flattened in round ton-tolk; Tact had put the last five fields in a ref cell).
 pub fn jetton_wallet_address(
     owner: &Addr,
     master: &Addr,
     code_hash: &[u8; 32],
     code_depth: u16,
 ) -> Result<Addr> {
-    let tail = Builder::new().uint(0, 2 + 3 * 32).end()?; // lanes oldLanes rotatedAt laneCount oldCount
     let data = Builder::new()
         .addr(Some(owner))
         .addr(Some(master))
-        .uint(0, 4)
-        .bytes(&[0; 32])
-        .bit(false)
-        .reference(tail)
+        .uint(0, 4) // balance: coins 0
+        .bytes(&[0; 32]) // pubkey: none bound
+        .bit(false) // passkey: none
+        .uint(0, 2 + 3 * 32) // lanes oldLanes (empty) rotatedAt laneCount oldCount
         .end()?;
     // StateInit `00110 ^code ^data`: 2 refs, 5 bits + completion tag.
     let mut h = Sha256::new();
@@ -703,7 +703,7 @@ pub fn envelope_hash(
         .hash())
 }
 
-/// Owner key from the owner's wallet StateInit (same rule as `pubkeyFromStateInit` in common.tact).
+/// Owner key from the owner's wallet StateInit (same rule as `pubkeyFromStateInit` in common.tolk).
 pub fn pubkey_from_state_init(si: &Arc<Cell>, owner: &Addr) -> Result<[u8; 32]> {
     if owner.wc != 0 || si.hash() != owner.hash {
         bail!("StateInit does not belong to {}", owner.raw());
@@ -789,7 +789,7 @@ pub fn parse_auth(sig: &str) -> Result<Auth> {
 
 const CDJ_PREFIX: &str = "{\"type\":\"webauthn.get\",\"challenge\":\"";
 
-/// `auth` cell of common.tact (kind 0 / kind 1).
+/// `auth` cell of common.tolk (kind 0 / kind 1).
 pub fn auth_cell(auth: &Auth) -> Result<Arc<Cell>> {
     match auth {
         Auth::TonConnect {
@@ -847,12 +847,12 @@ fn keccak(parts: &[&[u8]]) -> [u8; 32] {
     alloy::primitives::keccak256(parts.concat()).0
 }
 
-/// `keccak256("scaas.pay.meta" ‖ salt ‖ keccak256(meta))` (common.tact `metaPayId`).
+/// `keccak256("scaas.pay.meta" ‖ salt ‖ keccak256(meta))` (common.tolk `metaPayId`).
 pub fn meta_pay_id(salt: &[u8], meta: &[u8]) -> [u8; 32] {
     keccak(&[b"scaas.pay.meta", salt, &keccak(&[meta])])
 }
 
-/// `keccak256("scaas.pay.lane" ‖ p)` (common.tact `payLane`).
+/// `keccak256("scaas.pay.lane" ‖ p)` (common.tolk `payLane`).
 pub fn pay_lane(p: &[u8]) -> [u8; 32] {
     keccak(&[b"scaas.pay.lane", p])
 }
@@ -904,7 +904,7 @@ pub fn pay_params(m: &MetaOp, o: &Value, max_meta: usize) -> Result<Option<Arc<C
     }
 }
 
-/// `SignedOp` body exactly as Tact lays it out (trailing fields in a ref cell).
+/// `SignedOp` body exactly as the contract lays it out (Tact's split, kept by the Tolk port: trailing fields in a ref cell).
 pub fn signed_op_body(
     op: &Arc<Cell>,
     auth: &Arc<Cell>,
@@ -951,17 +951,17 @@ pub const OP_RELAY_REFUND: u128 = 0x5b0a1d31;
 // row reached ExternalPull (T17, recorded).
 pub const EV_RELAY_FEE_PAID: u128 = 0x9b1c0d05;
 pub const EV_RELAY_FEE_REFUNDED: u128 = 0x9b1c0d06;
-/// The served fee-less entries (relayfee.tact `servedCall`): the wallet's `revoke` / `set_key`, the Mandate's `revoke`.
+/// The served fee-less entries (relayfee.tolk `servedCall`): the wallet's `revoke` / `set_key`, the Mandate's `revoke`.
 const SERVED_OPS: [u8; 2] = [4, 5];
 /// The `deadline` the node sets on a `RelayCall`: inside the router's `RELAY_TIMEOUT` (3,600 s).
 const RELAY_DEADLINE_S: u64 = 600;
 /// A sent `RelayRefund` that has not settled the escrow after this long is sent again.
 const RELAY_REFUND_RETRY_S: u64 = 120;
 
-/// common.tact `LANE_TTL`: the jetton wallet refuses a MetaOp valid further ahead (`E_TTL`).
+/// common.tolk `LANE_TTL`: the jetton wallet refuses a MetaOp valid further ahead (`E_TTL`).
 const LANE_TTL_S: u64 = 2_592_000;
 
-/// The `SignedOp` fields (Tact layout, `signed_op_body`): `(op, auth, params, state_init, responseDestination, forwardTon)`.
+/// The `SignedOp` fields (the contract's layout, `signed_op_body`): `(op, auth, params, state_init, responseDestination, forwardTon)`.
 pub type SignedOpFields = (
     Arc<Cell>,
     Arc<Cell>,
@@ -1034,7 +1034,7 @@ pub fn auth_of_cell(c: &Arc<Cell>, state_init: Option<Arc<Cell>>) -> Result<Auth
 }
 
 /// `keccak256("scaas.relayfee" ‖ global id:int32 ‖ target wc:int8 ‖ target hash ‖ cellHash(call) ‖ salt)`
-/// (relayfee.tact `relayRef`): the call by its representation hash, so every ref counts.
+/// (relayfee.tolk `relayRef`): the call by its representation hash, so every ref counts.
 pub fn relay_ref(global_id: i32, target: &Addr, call: &Arc<Cell>, salt: &[u8; 32]) -> [u8; 32] {
     keccak(&[
         b"scaas.relayfee",
@@ -1051,7 +1051,7 @@ pub fn escrow_key(from: &Addr, r: &[u8; 32]) -> Result<[u8; 32]> {
     Ok(Builder::new().addr(Some(from)).bytes(r).end()?.hash())
 }
 
-/// `RelayCall` exactly as Tact lays it out: `op target ^code ^data ^[ ^call salt payWallet ^payOp ^payAuth
+/// `RelayCall` exactly as the contract lays it out (Tact's split, kept): `op target ^code ^data ^[ ^call salt payWallet ^payOp ^payAuth
 /// payStateInit:Maybe ^Cell master deadline:uint32 ]` (`code`, `data` = the target's StateInit).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RelayCall {
@@ -1465,7 +1465,7 @@ pub enum TonEvent {
 }
 
 /// The bytes of a snake chain (each cell whole bytes, at most one ref). A cell with more than one ref is refused:
-/// Tact's `keccak256(Slice)` (the `payId` commitment) follows only the first ref, so further refs would be unsigned
+/// The contract's `keccakSnake` (Tact's `keccak256(Slice)`; the `payId` commitment) follows only the first ref, so further refs would be unsigned
 /// bytes the event shows (T15).
 pub fn snake_bytes(c: &Arc<Cell>) -> Result<Vec<u8>> {
     let mut out = Vec::new();
@@ -3395,7 +3395,7 @@ mod tests {
         let Auth::TonConnect { state_init, .. } = &auth else {
             panic!()
         };
-        // SignedOp body (Tact layout) equals the @ton/core one
+        // SignedOp body (the contract's layout) equals the @ton/core one
         let lane = Addr::parse(s(&v, "/lane_w5/address")).unwrap();
         let body = signed_op_body(
             &op,
@@ -4538,7 +4538,7 @@ mod tests {
         (key, w5)
     }
 
-    /// A target of `code` owned by the payer (data `owner master …`, the owner first as Tact lays it out), at the
+    /// A target of `code` owned by the payer (data `owner master …`, the owner first as the contracts lay it out), at the
     /// address its StateInit derives.
     fn target_of(code: Arc<Cell>) -> (Arc<Cell>, Arc<Cell>, Addr) {
         let data = Builder::new()
@@ -4829,7 +4829,7 @@ mod tests {
         }
     }
 
-    /// Rule 2: the router's `ref`, escrow key and message bodies, byte for byte the Tact contract's (@ton/core vectors).
+    /// Rule 2: the router's `ref`, escrow key and message bodies, byte for byte the contract's (@ton/core vectors).
     #[test]
     fn ton_relay_fee_vectors() {
         let v = vectors();
@@ -4853,7 +4853,7 @@ mod tests {
         assert_eq!(
             hex0x(&rc.body().unwrap().hash()),
             rf["relay_call_hash"].as_str().unwrap(),
-            "our RelayCall layout = Tact's"
+            "our RelayCall layout = the contract's"
         );
         assert_eq!(parse_metaop(&rc.pay_op).unwrap().pay_ref, r);
         assert_eq!(
@@ -5182,7 +5182,7 @@ mod tests {
             .unwrap()
     }
 
-    /// The router's event layouts, byte for byte the Tact contract's (@ton/core vectors).
+    /// The router's event layouts, byte for byte the contract's (@ton/core vectors).
     #[test]
     fn ton_relay_fee_event_vectors() {
         let v = vectors();
@@ -5522,7 +5522,7 @@ mod tests {
             wc: 0,
             hash: [0x99; 32],
         };
-        // a passkey record: pubkey:264 rpIdHash:256 ^origin (jetton.tact set_key)
+        // a passkey record: pubkey:264 rpIdHash:256 ^origin (jetton-wallet.tolk set_key)
         let record = Builder::new()
             .bytes(&[2; 33])
             .bytes(&[3; 32])
