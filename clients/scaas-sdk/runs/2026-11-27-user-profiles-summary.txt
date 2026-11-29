@@ -513,3 +513,14 @@ W7F | cli (default; dev-chain-profiles; clippy dev-chain-profiles) | 86aa4802a |
 W7F | fmt (format.sh --check, every part, pinned ruff 0.17.6 / clang-format 23.1.5 / Prettier 3.10.1) | 86aa4802a | 0 | smoke.cpp reflowed (one line over 120); dart part not checked locally (local Dart 3.12.2 under the pin; files W7 does not touch), CI checks it
 W7F | docs (check; test_docs_check; paths), rename gate | 86aa4802a | 0 | 0 errors (8 old budgets); ok; 0; 0 hits
 W7F | not re-run on the merged tree: bind-<lang>, bind-gen --check (the merge moved no SDK source or binding input: only gas/reference.json, deny/audit files) | - | - | ran green at df551cd88
+W8 | fallout (4707b9aed): reqwest 0.13 rustls provider (both scaas-matrix e2e tests panicked) and `query` (pqchat-core e2e E0599) | 4707b9aed | 0 | mtx-e2e 2 passed; pqchat-core e2e builds
+W8 | mtx-e2e (scaas-matrix --test e2e --ignored --test-threads 1; Synapse --memory 1g --cpus 1; no container left) | 0f2a3f2f8 | 0 | 2 passed (matrix_per_profile_against_synapse, scaas_matrix_against_synapse)
+W8 | mtx (scaas-matrix test --features testing; clippy --all-targets --features testing) | 0f2a3f2f8 | 0 | 31 passed, 2 ignored; clean
+W8 | pqc (test default; --features user-profile,test-hooks --test profile_store; clippy --all-targets user-profile and vectors,user-profile; wasm32 check; --test deps) | 0f2a3f2f8 | 0 | 181 passed, 9 ignored; 14 passed; clean x2; ok; 2 passed
+W8 | pqc-e2e-p (--features vectors,user-profile --test e2e --ignored e2e_two_instances), anvil 1.9.0 (pinned) | 0f2a3f2f8 | 101 | red before W8's steps: GasAboveTxCap at the fixture's UA registration (tests/common/chain.rs:709; anvil 1.9.0's estimate counts EIP-8037 state gas, no gas table opted in): open
+W8 | pqc-e2e-p, anvil 1.8.5 with forge / cast 1.9.0 (diagnostic) | 0f2a3f2f8 | 0 | 2 passed: ProfileInUse; a message each way; A's message after its lock and reopen read by B, 0 Counter drops (reds first: Extra not Sync; `@b` lines after libtest's `test … ` prefix; MatrixDetached x2; Duplicate taken for a counter reuse)
+W8 | pqc-e2e (--features vectors --test e2e --ignored), anvil 1.9.0 (pinned) | 0f2a3f2f8 | 101 | e2e_matrix_conformance ok; e2e_run red: GasAboveTxCap at the same registration: open
+W8 | pqc-e2e e2e_run, anvil 1.8.5 with forge / cast 1.9.0 (diagnostic) | 0f2a3f2f8 | 0 | 1 passed (311 s)
+W8 | mutants w8 (runner check, then one row per call) | 0f2a3f2f8 | 0 | 3/3 killed
+W8 | pqchat-core e2e mutant rows 6, 7 | 0f2a3f2f8 | 2 | not run: the runner puts ~/.foundry/bin (anvil 1.9.0) first, its e2e_run baseline red (GasAboveTxCap), nothing written
+W8 | fmt (format.sh --check, every part, pinned tools first in PATH); docs (check; paths; test_docs_check); rename gate | 0f2a3f2f8 + docs | 0 | 37 parts ok; 0 errors (8 old budgets); 0; ok; 0 hits

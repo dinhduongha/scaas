@@ -13499,7 +13499,7 @@ Change (controller calls of plan W6, review E-7, 2026-11-28; owner: no, owner ma
 - old: — · status: current · owner: yes · date: 2026-11-27 · normative: clients/scaas-sdk.md#CLI-UPR-06 · superseded-by: —
 
 **Rule.** (Summary; normative [scaas-sdk.md](clients/scaas-sdk.md#CLI-UPR-06).) A lock file in the profile's directory; a second instance opening the same profile is refused with `ProfileInUse`. Instances on different profiles work together only over PqChat, Matrix and the node, with no local side channel.
-**Status.** BUILT: the instance lock and `ProfileInUse` (plan UP6; commit aa921c1f7); SPECIFIED: the two-instance PqChat end-to-end test (wave 2). UNAUDITED.
+**Status.** BUILT: the instance lock and `ProfileInUse` (plan UP6; commit aa921c1f7); the two-instance PqChat end-to-end test (`pqchat-core` `e2e_two_instances_two_profiles`, plan W8, commit 0f2a3f2f8; local: green on anvil 1.8.5, stopped on anvil 1.9.0 at its fixture's UA registration, `GasAboveTxCap`, open). UNAUDITED.
 **Why.** Two writers of one profile's state, and a local shortcut that tests would take instead of the real paths.
 **Cost if wrong.** A corrupted profile store, or two-person chat that works on one machine and fails across two.
 **Source.** Owner ruling 2026-11-27, point 4; [spec](superpowers/specs/2026-11-27-user-profiles.md) §1 O6, §9.
@@ -13843,7 +13843,9 @@ device id; nothing shared between profiles; one `scaas-matrix` client per open p
 ([CLI-PQC-09](clients/pqchat-core.md#CLI-PQC-09)); its device anchor stays in the platform's non-backed-up secret storage.
 scaas-app's contract §11.4, which put the store key in the OS secret storage, is corrected to match (scaas-app's item).
 **Status.** BUILT: the store key as a sealed item, `matrix_store()` (plan UP6; commits aa921c1f7, 7fea4c179); the profile
-layer's close at lock and switch, `UserProfile::on_lock` (plan W2); SPECIFIED: each client registering its one `scaas-matrix`
+layer's close at lock and switch, `UserProfile::on_lock` (plan W2); the per-profile Matrix e2e over Synapse (two profiles, two
+logins, two device ids, two stores under two keys, the switch closing the first client: `scaas-matrix`
+`matrix_per_profile_against_synapse`, plan W8, local); SPECIFIED: each client registering its one `scaas-matrix`
 client's `close` there (the TUI's T15, the apps). UNAUDITED.
 **Why.** A profile holds its own chat state (CLI-UPR-03), and every secret of it opens only with the profile; a store key in
 the OS secret storage would open one profile's Matrix store without that profile's passphrase.

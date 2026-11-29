@@ -703,7 +703,9 @@ secret is created** (owner 2026-11-27; BUILT: `scaas-profile` `first_run_default
 (every secret-creating call refused until `set_passphrase`); SPECIFIED: the clients' prompt, wave 2).
 
 <a id="CLI-UPR-06"></a>**CLI-UPR-06** — **A profile is open in at most one instance; instances meet only over the network** (owner
-2026-11-27; BUILT: the instance lock, `scaas-profile` `tests/lock.rs`; SPECIFIED: the two-instance PqChat end-to-end test, wave 2). A lock file in the profile's directory; a second instance opening the same profile is refused with
+2026-11-27; BUILT: the instance lock, `scaas-profile` `tests/lock.rs`; the two-instance PqChat end-to-end test, `pqchat-core`
+`e2e_two_instances_two_profiles`, plan W8, local: green on anvil 1.8.5; on anvil 1.9.0 it stops at its fixture's UA
+registration, `GasAboveTxCap`, as `e2e_run` does: open). A lock file in the profile's directory; a second instance opening the same profile is refused with
 `ProfileInUse`. Instances with different profiles work together only over PqChat, Matrix and the node, with no local side channel,
 so two-person chat is tested on one machine.
 
@@ -1047,7 +1049,8 @@ keychain item, and both are compared by this rule, so the CLI and the desktop ap
 **The Matrix store key** (owner 2026-11-27; BUILT: the sealed item, `matrix_store()` (`MatrixStore { dir, key }`, the key a
 `Zeroizing<[u8; 32]>` for `StoreKey::from_bytes`), `scaas-profile` `matrix_store_key_per_profile`, the SDK's
 `w2_matrix_key_stable_per_profile_and_apart` (across reopen and re-seal), `scaas-matrix` `two_profiles_two_stores_no_shared_file`;
-the client closed at lock and switch by `UserProfile::on_lock`, plan W2; SPECIFIED: the clients registering it, wave 2): a sealed item of the profile that owns the Matrix client, not an OS
+the client closed at lock and switch by `UserProfile::on_lock`, plan W2; the per-profile Matrix e2e over Synapse, `scaas-matrix`
+`matrix_per_profile_against_synapse`, plan W8; SPECIFIED: the clients registering it, wave 2): a sealed item of the profile that owns the Matrix client, not an OS
 secret-storage item; `scaas-matrix` holds it until the profile locks: [CLI-UPR-29](../decisions.md#CLI-UPR-29). Each profile has its
 own Matrix (logins, session, store, keys, device id), one `scaas-matrix` client per open profile, closed at a switch before the
 other opens ([CLI-PQC-20](../decisions.md#CLI-PQC-20)).

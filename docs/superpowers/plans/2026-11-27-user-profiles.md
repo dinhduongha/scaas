@@ -885,16 +885,29 @@ graph); the runners' e2e mutants. Synapse in Docker as the harness starts it (`-
 
 **Closes:** §17 "end-to-end" and "Matrix per profile"; CLI-UPR-06's two-instance test, CLI-UPR-29.
 
-- [ ] Tests first: two instances: a message each way, B's open of A's profile `ProfileInUse`, A's counter never reused after a
+- [x] Tests first: two instances: a message each way, B's open of A's profile `ProfileInUse`, A's counter never reused after a
       lock and reopen; Matrix: two profiles, two logins, two device ids, two stores under two keys, no file or key of one read by
       the other, a switch closes the first client (its directory lock free) before the second opens; positive control: one
       profile's session survives its lock and reopen.
-- [ ] Mutants (`w8`): one `matrix/` store shared by two profiles; the store key outside the profile's sealed store (made anew per
+- [x] Mutants (`w8`): one `matrix/` store shared by two profiles; the store key outside the profile's sealed store (made anew per
       open); the client left open at a switch (the `on_lock` closer dropped).
 - [ ] Gates: `pqc-e2e-p` (`cd clients/pqchat-core && $cap cargo test C --features vectors,user-profile --test e2e -- --ignored
       --test-threads 1 e2e_two_instances`), `mtx-e2e` (`cd clients/scaas-matrix && $cap cargo test C --test e2e -- --ignored
       --test-threads 1`), the existing `pqc-e2e`, `pqc`, `mtx`, `fmt`, `docs`. Depends on: W1, W2, W6 (none of its code: the root
       paths). No container left after a run.
+
+**Built (W8):** `4707b9aed` (deps-bump fallout in the local e2e: reqwest 0.13's `rustls-no-provider`, ring installed by the
+Synapse helper's one `http()`; `query` replaced by `Url::set_query`), `0f2a3f2f8` (W8's tests built: `Extra` `Sync`, the
+parent's read of B's lines, B's own Matrix login through `login_at`, A's login again after its reopen, the counter assertion
+on `Counter` drops); mutants w8 3/3 (summary rows `W8`). `mtx-e2e`, `mtx`, `pqc`, `fmt`, `docs` green. **Open:** `pqc-e2e-p` and
+`pqc-e2e`'s `e2e_run` are red on the pinned anvil 1.9.0 before any W8 step: `GasAboveTxCap` at the fixture's UA registration
+(`tests/common/chain.rs` `register_kind`). anvil 1.9.0's `eth_estimateGas` counts EIP-8037's state gas; the fixture's chain
+profile opts into no gas table, so the SDK holds the whole estimate to 2^24 (spec §13.3 "Registry writes"); the
+reference table's `register` `ua-0x0131` + `kem` rows are 15,230,000 + 2,888,000 whole, 5,998,000 + 58,000 regular [cited
+`clients/scaas-sdk/gas/reference.json`]; with the table opted in, `Limits::max_gas` (2^24 by default) refuses the same
+write (`FeeAboveCap`). Both pass on anvil 1.8.5 (forge and cast 1.9.0): `pqc-e2e-p` 2 passed, `e2e_run` 1 passed (311 s).
+pqchat-core's e2e mutant rows 6 and 7 wait for it (their runner puts `~/.foundry/bin`, anvil 1.9.0, first; its baseline is
+red, nothing written). The fixture's gas configuration is the opt-in anvil tests' fallout, out of W8's scope.
 
 ### Wave 2 review
 
