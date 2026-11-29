@@ -44,7 +44,7 @@
 #                  python3 -I smartcontracts/evm/script/pqz/gas-inputs.py --check (the PQZ gas table's inputs = the calibrated or
 #                  provisional precompile rows and each set's proofs; T21 L67)
 #   format:        scripts/format.sh --check (check only, at the pinned versions: rustfmt of rust-toolchain.toml, forge 1.8.5, clientkeys'
-#                  Prettier 3.3.3, ruff 0.16.4, gofmt, dotnet format whitespace, dart format, clang-format 19.1.7, movefmt 1.5.3 (Aptos Move),
+#                  Prettier 3.3.3, ruff 0.17.6, gofmt, dotnet format whitespace, dart format, clang-format 19.1.7, movefmt 1.5.3 (Aptos Move),
 #                  tact-fmt (Tact 1.6.13), shfmt 3.10.0, taplo 0.9.3,
 #                  actionlint 1.7.12, hadolint 2.15.1 on errors; .rustfmt-ignore, .clang-format-ignore and foundry.toml [fmt] keep
 #                  generated and harness-read files out)
@@ -761,10 +761,10 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: ruff 0.16.4 and clang-format 19.1.7 (pinned wheels, hashes checked)
+      - name: ruff 0.17.6 and clang-format 19.1.7 (pinned wheels, hashes checked)
         run: |
           printf '%s\n' \
-            'ruff==0.16.4 --hash=sha256:f2d812e482f5a7e02eee26cd73d2a37ebbdf47d795ea63ba1b89110ae93e9fb3' \
+            'ruff==0.17.6 --hash=sha256:aa3b08254a732acba246891089a152c47c5733dc36b8ecb76ce8602f8326e5e4' \
             'clang-format==19.1.7 --hash=sha256:f4906fb463dd2033032978f56962caab268c9428a384126b9400543eb667f11c' \
             > "$RUNNER_TEMP/format-req.txt"
           pip install --require-hashes --only-binary :all: -r "$RUNNER_TEMP/format-req.txt"
