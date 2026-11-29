@@ -31,6 +31,9 @@ sha2 = { version = "0.11.2", optional = true }
 # ladder) and UA-7's one-shot AES-256-GCM; no RNG (the coins come from the leg seed). ml-kem's `zeroize`: the
 # decapsulation key is cleared on drop (review 3w-delta U2-1)
 ml-kem = { version = "0.3.4", default-features = false, features = ["zeroize"], optional = true }
+# held at 4 (5.1.0 is out; ARCH-POS-30 exception): pqz-ffi is in scaas-ua's graph, whose deny.toml allows one
+# curve25519-dalek (ARCH-POS-25) and whose schnorrkel 0.11.5 (newest) needs ^4.1.3; ends with a schnorrkel release on
+# curve25519-dalek 5, both crates moving together; review 2027-02-28
 curve25519-dalek = { version = "4", default-features = false, features = ["zeroize"], optional = true }
 aes-gcm = { version = "0.11.1", default-features = false, features = ["aes", "alloc", "zeroize"], optional = true }
 # feature `prove` only: SHAKE256 of the sealed opening's coins and the vectors (sha3 0.12 moved SHAKE to `shake`; the
