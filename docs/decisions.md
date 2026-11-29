@@ -823,6 +823,13 @@ PQZ:
 - **Hidden withdraw step B** (`R_NOTE_OUT`, ≈ 15–16 M regular gas [estimate]): measure first; split into two
   transactions only if it does not fit 2^24 with ≈ 1 M headroom.
 
+- **The hidden-amount deposit is two transactions, one action.** Step 1 (op 1 to the sink, ≈ 9.17 M regular gas
+  [measured]) and step 2 (`R_NOTE_IN`, ≈ 13.5–14.8 M [estimate], bound by the calldata floor of a ≈ 210–230 KB Ligero
+  proof, not by the precompile's ≈ 3.3 M verify) do not fit one transaction under 2^24, precompile or not. The SDK sends
+  both as one user operation: step 2 refers to the step-1 credit (`entryRef`) and consumes it once; until step 2 lands the
+  value waits in the sink and step 2 may be retried. The spike also measures smaller Ligero parameters (rate, rows, opened
+  columns); if step 2 falls far enough that both fit one transaction, a single entry is considered then.
+
 Zether:
 - **Withdraw proof: PLONK / KZG over BLS12-381** with our own universal multi-party ceremony, open to contributors (sound
   if one participant is honest, so no dependency on an outside group).
