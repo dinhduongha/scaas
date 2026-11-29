@@ -56,7 +56,7 @@ and [NET-ALL-01](README.md#NET-ALL-01) hold by construction. Working state that 
 and the DEX's settle entries, each with its deposit returned to whoever staked it. BUILT.
 
 <a id="NET-NEAR-12"></a>**NET-NEAR-12** — **Contracts are Rust on near-sdk 5.30.0, built with `opt-level = 3`.**
-cargo-near 0.22.0 (`target/near/<crate>/<crate>.wasm`), near-workspaces 0.24.0 for the sandbox tests, RustCrypto `p256`
+cargo-near 0.23.0 (`target/near/<crate>/<crate>.wasm`), near-workspaces 0.24.0 for the sandbox tests, RustCrypto `p256`
 0.13.2 for passkeys. `opt-level = 3` instead of `"z"`: a P-256 verify costs 20.005 Tgas instead of 29.0 (31 % less)
 for about 11 KB more wasm (`smartcontracts/near/runs/2026-10-28-p256-spike.txt`). BUILT.
 

@@ -3,7 +3,7 @@
 name = "scaas-sdk"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.97.1"
+rust-version = "1.100.1"
 publish = false
 license-file = "../../LICENSE"
 description = "SCaaS SDK: the one API apps call (CLI-SDK-01). Signs only through scaas-ua, talks only through scaas-rpc; no cryptography of its own. UNAUDITED."

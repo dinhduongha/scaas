@@ -5,7 +5,7 @@
 name = "scaas-cli"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.97.1"
+rust-version = "1.100.1"
 publish = false
 license-file = "../../LICENSE"
 description = "scaas: the command line over scaas-sdk (CLI-SDK-17). UNAUDITED."

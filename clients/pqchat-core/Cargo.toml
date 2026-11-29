@@ -3,7 +3,7 @@
 name = "pqchat-core"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.97.1"
+rust-version = "1.100.1"
 publish = false
 license-file = "../../LICENSE"
 description = "PqChat's client core above scaas-sdk (CLI-PQC-01): sessions, epochs, checks, order, recovery, topics. No cryptography of its own. UNAUDITED."

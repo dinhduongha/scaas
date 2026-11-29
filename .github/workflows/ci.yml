@@ -10,7 +10,7 @@
 #   contract-<family>: smartcontracts/scripts/test.sh <family> (unit and in-process tests; localnet e2e stays local), toolchains as local:
 #   contract-soroban:  test.sh soroban (cargo test)
 #   contract-solana:   test.sh solana (build.sh solana = cargo build-sbf, Agave 4.3.0 / platform-tools v1.57; cargo test on LiteSVM)
-#   contract-near:     test.sh near (check_no_authority.sh, cargo near build, cargo test: unit + near-sandbox; cargo-near 0.22.0)
+#   contract-near:     test.sh near (check_no_authority.sh, cargo near build, cargo test: unit + near-sandbox; cargo-near 0.23.0)
 #   contract-algorand: ALGORAND_ARTIFACTS_CHECK=1 smartcontracts/scripts/build.sh algorand; gen_vectors.py --check; scripts/test_deploy.py
 #                      (test.sh algorand without its last step: pytest on the localnet and the node e2e of both are local only, the gate runner)
 #   contract-aptos:    test.sh aptos (aptos move test --dev; check_entry_visibility.sh; aptos CLI 9.6.0)
@@ -173,7 +173,7 @@
 #   UA-8 portable registrations: smartcontracts/vectors/ua/portable.json is read by ua-rs, ua-py, ua-go, ua-cs, ua-c, ua-cxx, ua-qt, ua-dart, ua-dart-frb,
 #                  clientkeys and forge (UARegistryUaPortable.t.sol); the jobs above already run them, so no new job. The old chain-bound vectors are in
 #                  smartcontracts/vectors/ua/legacy/. The local closing gate: smartcontracts/evm/runs/2026-10-30-ua8-gates.sh (its logs are runs/2026-10-30-ua8-*.txt)
-# Rust: one toolchain for every job (ARCH-POS-12): env RUST_TOOLCHAIN (default 1.97.1 = the root rust-toolchain.toml; a manual
+# Rust: one toolchain for every job (ARCH-POS-12): env RUST_TOOLCHAIN (default 1.100.1 = the root rust-toolchain.toml; a manual
 #   run may set input rust_toolchain), installed by every dtolnay/rust-toolchain step and exported as RUSTUP_TOOLCHAIN.
 # Force a group on whatever the paths: (1) a pull-request label ci-full-contracts | ci-full-node | ci-full-clients | ci-full-pqz | ci-full;
 #   (2) Actions tab > scaas-ci > Run workflow, or `gh workflow run ci.yml -f full=ci-full-node --ref <branch>` (runs that group and docs only).
@@ -248,13 +248,13 @@ on:
       rust_toolchain:
         description: the Rust toolchain of every job (ARCH-POS-12)
         type: string
-        default: "1.97.1"
+        default: "1.100.1"
 
-# One Rust toolchain for every job (ARCH-POS-12): 1.97.1 = the root rust-toolchain.toml unless a manual run names another.
+# One Rust toolchain for every job (ARCH-POS-12): 1.100.1 = the root rust-toolchain.toml unless a manual run names another.
 # RUSTUP_TOOLCHAIN makes every cargo / rustc call use it (workflow env cannot read env, hence the expression twice).
 env:
-  RUST_TOOLCHAIN: ${{ inputs.rust_toolchain || '1.97.1' }}
-  RUSTUP_TOOLCHAIN: ${{ inputs.rust_toolchain || '1.97.1' }}
+  RUST_TOOLCHAIN: ${{ inputs.rust_toolchain || '1.100.1' }}
+  RUSTUP_TOOLCHAIN: ${{ inputs.rust_toolchain || '1.100.1' }}
 
 jobs:
   # Which jobs this run needs (.github/ci_changes.py: a job runs when a path it reads changed, or when a ci-full-* label
@@ -448,7 +448,7 @@ jobs:
       # cargo-near depends on hidapi, whose build script needs libudev
       - run: sudo apt-get update && sudo apt-get install -y libudev-dev pkg-config
       - name: cargo-near
-        run: cargo install cargo-near --version 0.22.0 --locked
+        run: cargo install cargo-near --version 0.23.0 --locked
       # build + unit + near-workspaces tests on near-sandbox (fetched by near-workspaces; one sandbox at a time)
       - name: test.sh near
         run: smartcontracts/scripts/test.sh near
@@ -740,7 +740,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: ${{ env.RUST_TOOLCHAIN }} # rustfmt of the root rust-toolchain.toml (1.97.1: rustfmt 1.9.0)
+          toolchain: ${{ env.RUST_TOOLCHAIN }} # rustfmt of the root rust-toolchain.toml (1.100.1: rustfmt 1.11.0)
           components: rustfmt
       - uses: foundry-rs/foundry-toolchain@v1
         with:

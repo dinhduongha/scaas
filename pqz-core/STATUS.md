@@ -642,7 +642,7 @@ because this worktree had no `lib/`, `l13-forge-failed-nolib.txt`).
 `pqz-stmt` is the one small Rust crate that parses and builds every statement form and accepts exactly one
 encoding of each (rule R2: one statement codec, no dependencies). Merged with Task 2 as `9f55013`.
 
-**What is in `stmt/`** (Rust 1.97.1, `no_std` + `alloc`, no dependencies, no `unsafe`, no floats):
+**What is in `stmt/`** (Rust 1.100.1, `no_std` + `alloc`, no dependencies, no `unsafe`, no floats):
 
 - `parse(op, stmt)` for every form: `TRANSFER` 83,072 B and `TRANSFER0` 66,560 B (told apart by length), `BURN` /
   `REFRESH`, `REGISTER`, `DISCLOSE-SENDER` / `-RECEIVER` / `-AUDITOR`, `SELFTEST` (empty). It applies the D15 / R6
@@ -696,7 +696,7 @@ The Ligero crate moves onto it in Part B Task 6.
 and never crashes the node on bad input. Merged as `072bec1` on 2026-10-14. (D10 sets its scope: decode + verify
 for both systems, plus a `prove` feature.)
 
-**Interface** (`ffi/`, Rust 1.97.1; `ffi/README.md`):
+**Interface** (`ffi/`, Rust 1.100.1; `ffi/README.md`):
 
 - C ABI `pqz_precompile(input, len, out, out_len) -> status` (`ffi/pqz_ffi.h`, for P6f's P/Invoke):
 
