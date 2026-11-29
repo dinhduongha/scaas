@@ -9,13 +9,13 @@
 //! measured through `sampler`, `sign_dyn` and `soft::sign`. Keygen (variable time by design) is not measured. UNAUDITED.
 use super::soft;
 use core::hint::black_box;
-use falcon::codec::{trim_i8_decode, MAX_FG_BITS, MAX_FG_BITS_UPPER};
-use falcon::fft;
-use falcon::fpr::*;
-use falcon::rng::{prng_init, prng_refill, Prng};
-use falcon::shake::{i_shake256_flip, i_shake256_init, i_shake256_inject, InnerShake256Context};
-use falcon::sign::{gaussian0_sampler, sampler, sign_dyn, SamplerContext};
-use falcon::vrfy::complete_private;
+use falcon::round3::codec::{trim_i8_decode, MAX_FG_BITS, MAX_FG_BITS_UPPER};
+use falcon::round3::fft;
+use falcon::round3::fpr::*;
+use falcon::round3::rng::{prng_init, prng_refill, Prng};
+use falcon::round3::shake::{i_shake256_flip, i_shake256_init, i_shake256_inject, InnerShake256Context};
+use falcon::round3::sign::{gaussian0_sampler, sampler, sign_dyn, SamplerContext};
+use falcon::round3::vrfy::complete_private;
 
 const LOGN: u32 = 9;
 const N: usize = 512;
@@ -452,7 +452,7 @@ pub fn run(now: &dyn Fn() -> f64, scale: usize) -> String {
         ),
     );
     let mut hm = vec![0u16; N];
-    falcon::common::hash_to_point_vartime(&mut shake(b"ua-rs fndsa timing"), &mut hm, LOGN);
+    falcon::round3::common::hash_to_point_vartime(&mut shake(b"ua-rs fndsa timing"), &mut hm, LOGN);
     row(
         "sign_dyn (key)",
         measure(

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The signing half of the Falcon gate (CLI-UAL-66): every mnemonic of keys.json, both Falcon kinds, three account / index
 //! pairs and two messages each, through the wallet (`ua_key`, its arena secret, `vectors_sign_ua_msg` with fixed randomness):
-//! PQClean natively, falcon-rs on wasm32. Each signature must verify (`pq::verify`), and keccak256 over `pk ‖ sk ‖ sig` of
-//! every case must equal [`DIGEST`] on both, so a wasm32 key or signature differing in one byte from PQClean's fails.
+//! falcon-rs on every target (PQClean natively until 2026-11-29). Each signature must verify (`pq::verify`), and keccak256 over `pk ‖ sk ‖ sig` of
+//! every case must equal [`DIGEST`], PQClean's, so a key or signature differing in one byte from PQClean's fails.
 //! [`keys_digest`]: the key pairs of [`SEEDS`] seeds per degree (Fable audit FR-5), the same digest natively (PQClean) and on
-//! wasm32 (falcon-rs). Shared by tests/fndsa_vrfy.rs and tests/fndsa/wasm.
+//! wasm32. Shared by tests/fndsa_vrfy.rs and tests/fndsa/wasm.
 use scaas_ua::pq;
 use scaas_ua::wallet::{UaKey, Wallet};
 use serde_json::Value;
@@ -33,8 +33,8 @@ pub fn parity_seed(kind: u16, i: u32) -> Vec<u8> {
     seed
 }
 
-/// The key pair of each [`parity_seed`], `SEEDS` per Falcon kind, through the wallet's keygen (`derive::ua_key`: PQClean
-/// natively, falcon-rs on wasm32); `each` sees the kind, the seed and the key pair. Returns the count and keccak256 over every
+/// The key pair of each [`parity_seed`], `SEEDS` per Falcon kind, through the wallet's keygen (`derive::ua_key`: falcon-rs;
+/// PQClean natively until 2026-11-29); `each` sees the kind, the seed and the key pair. Returns the count and keccak256 over every
 /// `pk ‖ sk`.
 pub fn keys_digest(mut each: impl FnMut(u16, &[u8], &[u8], &[u8])) -> (usize, String) {
     let (mut n, mut d) = (0, Keccak256::new());

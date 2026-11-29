@@ -2169,6 +2169,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "falcon-rs"
+version = "0.4.0"
+dependencies = [
+ "falcon-rs 0.3.1",
+ "zeroize",
+]
+
+[[package]]
 name = "fastrand"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4300,10 +4308,9 @@ dependencies = [
  "ark-bn254",
  "ark-ec",
  "ark-ff 0.6.0",
- "cc",
  "curve25519-dalek",
  "ed25519-dalek",
- "falcon-rs",
+ "falcon-rs 0.4.0",
  "hmac 0.13.0",
  "k256 0.14.0",
  "ml-dsa",

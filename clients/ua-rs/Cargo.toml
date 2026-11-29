@@ -37,6 +37,13 @@ frost-secp256k1 = { version = "=3.0.0", default-features = false, optional = tru
 # ^0.6, its newest release) and ark-std 0.6.0 (rand ^0.8); ends with releases of both on rand_core >= 0.9; review by 2027-02-28
 rand_core = { version = "0.6", optional = true }
 rand_chacha = { version = "=0.3.1", optional = true }
+# feature `pq` (owner 2026-11-26 CLI-UAL-66; owner 2026-11-28 ARCH-POS-30): Falcon-padded-512 / -1024 key pairs, signatures and
+# verification on every target through falcon-rs 0.4.0 feature `round3`, which re-exports the published falcon-rs 0.3.1 (the
+# round-3 port the Fable read covers), both vendored in vendor/ at the repository root (scripts/vendor.sh; their VENDORED.md),
+# in src/falcon/soft.rs. `fpemu` (controller 2026-11-26): integer IEEE-754 emulation instead of hardware f64 + libm::sqrt,
+# PQClean clean's approach (libm 0.2, MIT, stays: a fixed dependency of 0.3.1, unused under `fpemu`). No `std` (getrandom 0.2
+# is not taken: every call passes its own seed and randomness).
+falcon-rs = { path = "../../vendor/falcon-rs-0.4.0", default-features = false, features = ["round3", "fpemu"], optional = true }
 # `secret_mul` (spec §12; owner 2026-11-05, option (c): a shared crate): every secret multiplication on arkworks curves in
 # this crate (the pairing kinds' keys and signatures, MuSig2-bn254 nonces, FROST-BN254 through its element newtype)
 scaas-ct = { path = "../scaas-ct", optional = true }
@@ -44,8 +51,8 @@ scaas-ct = { path = "../scaas-ct", optional = true }
 # (=1.0.154, CLI-UAL-67: the highest release at least 14 days old; scaas-matrix's matrix-sdk needs ^1.0.151)
 serde_json = { version = "=1.0.154", optional = true }
 # feature `pq`: the off-chain verifier's PQ kinds (src/pq.rs): the relayer's and the node's only check of what Soroban stores unverified.
-# Falcon (ua-rs-sign T3b, MD-8): PQClean vendored in vendor/pqclean-falcon-seeded at the repository root, built by build.rs (`cc`); pqcrypto-falcon
-# =0.4.1 / pqcrypto-traits =0.3.5 (and pqcrypto-internals 0.2.11, getrandom 0.3.4) left the graph (RUSTSEC-2026-0162/-0163/-0165).
+# Falcon: falcon-rs above (CLI-UAL-66); the PQClean C of ua-rs-sign T3b (MD-8) left on 2026-11-29 (legacy/pqclean-falcon-seeded/);
+# pqcrypto-falcon =0.4.1 / pqcrypto-traits =0.3.5 left the graph before (RUSTSEC-2026-0162/-0163/-0165).
 ml-dsa = { version = "=0.1.1", default-features = false, features = ["alloc"], optional = true }
 slh-dsa = { version = "=0.2.0-rc.5", default-features = false, optional = true }
 # feature `wallet` (ua-rs-sign T2): BIP-39, BIP-32, HKDF / HMAC (SLIP-10, EIP-2333, the PQ seeds), zeroize; pins of T0
@@ -105,12 +112,6 @@ libc = { version = "0.2", optional = true }
 getrandom = { version = "=0.2.17", features = ["js"], optional = true }
 # ua-rs-sign T8: the link window clock (`js_sys::Date::now`; `SystemTime::now` panics on wasm32-unknown-unknown)
 js-sys = { version = "=0.3.107", optional = true }
-# feature `pq` on wasm32 (owner 2026-11-26, CLI-UAL-66): Falcon-padded-512 / -1024 key pairs, signatures and verification through
-# falcon-rs 0.3.1 (lattice-safe, MIT, the round-3 port), vendored as published in vendor/falcon-rs-0.3.1 at the repository root (scripts/vendor.sh; vendor/falcon-rs-0.3.1.VENDORED.md), in
-# src/falcon/soft.rs; native builds keep the vendored PQClean (build.rs). `fpemu` (controller 2026-11-26): integer IEEE-754
-# emulation instead of hardware f64 + libm::sqrt, PQClean clean's approach (libm 0.2, MIT, stays: a fixed dependency of the
-# package, unused under `fpemu`). No `std` (getrandom 0.2 is not taken: every call passes its own seed and randomness).
-falcon-rs = { path = "../../vendor/falcon-rs-0.3.1", default-features = false, features = ["fpemu"], optional = true }
 
 [features]
 # MD-5 (owner: the facades on by default). `--no-default-features` keeps the verify-only identity layer (+ `pq` / `json` /
@@ -239,21 +240,13 @@ fam-btc = ["wallet"]
 # seal stays in the core
 fam-arweave = []
 # `zeroize` (the wallet's pin, already in falcon-rs's graph): src/falcon/soft.rs clears its buffers with it (Fable audit FR-10)
-pq = ["dep:ml-dsa", "dep:slh-dsa", "dep:cc", "dep:falcon-rs", "dep:zeroize"]
-
-[build-dependencies]
-# feature `pq`: the vendored PQClean Falcon (build.rs); any 1.x, so a dependent keeps its own (ua-rs locks 1.10.0)
-cc = { version = "1", optional = true }
+pq = ["dep:ml-dsa", "dep:slh-dsa", "dep:falcon-rs", "dep:zeroize"]
 
 [dev-dependencies]
 hex = "0.4"
 # ua-rs-native: the tests' independent sr25519 verify of the wallet's signatures (the same pin)
 schnorrkel = { version = "=0.11.5", default-features = false, features = ["getrandom"] }
 serde_json = { version = "1", features = ["preserve_order"] }
-# owner 2026-11-26 (CLI-UAL-66): the wasm32 Falcon gate (tests/fndsa_vrfy.rs) runs src/falcon/soft.rs natively beside PQClean,
-# with the features wasm32 uses
-falcon-rs = { path = "../../vendor/falcon-rs-0.3.1", default-features = false, features = ["fpemu"] }
-
 # ua-rs-sign T10: tests/wallet_memory.rs lowers RLIMIT_MEMLOCK (libc was in the lock)
 [target.'cfg(unix)'.dev-dependencies]
 libc = "0.2"
@@ -554,7 +547,7 @@ required-features = ["app-core"]
 name = "profile"
 required-features = ["test-hooks", "vectors"]
 
-# owner 2026-11-26: the wasm32 Falcon verifier's gate, every FN-DSA row through falcon-rs 0.3.1 beside PQClean
+# owner 2026-11-26: the Falcon gate, every FN-DSA row and the wallet's Falcon through falcon-rs against PQClean's pinned digests
 [[test]]
 name = "fndsa_vrfy"
 required-features = ["pq"]

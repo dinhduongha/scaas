@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      # cargo metadata needs vendor/falcon-rs-0.3.1 for every crate over ua-rs (ARCH-POS-24, scripts/vendor.sh)
+      # cargo metadata needs vendor/falcon-rs-0.4.0 (and the 0.3.1 it re-exports) for every crate over ua-rs (ARCH-POS-24, scripts/vendor.sh)
       - name: vendor/ at its pins
         run: |
           scripts/vendor.sh install

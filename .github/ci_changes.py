@@ -23,7 +23,7 @@ SC = ["smartcontracts/scripts/", "smartcontracts/vectors/"]
 RT = ["rust-toolchain.toml"]
 # ua-rs and every crate it builds (ua-rs-sign T18): scaas-ct, zether-prover (the Zether facade), pqz-ffi, pqzl, pqz-stmt, Ligero
 # and the parameter sets (the PQZ facade, MD-5); a job over ua-rs reads them all; vendor/ (the third-party sources it builds:
-# PQClean Falcon natively, falcon-rs 0.3.1 on wasm32, CLI-UAL-66) and scripts/vendor.sh, which installs and checks it (ARCH-POS-24)
+# falcon-rs 0.4.0 `round3` and the 0.3.1 it re-exports, every target, CLI-UAL-66) and scripts/vendor.sh, which installs and checks it (ARCH-POS-24)
 VENDOR = ["vendor/", "scripts/vendor.sh"]
 UARS = (
     [
