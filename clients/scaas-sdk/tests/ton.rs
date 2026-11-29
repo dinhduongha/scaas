@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Plan T24.ton (spec §8.7 TON row; decisions CLI-SDK-15's Change of 2026-11-22, T24.ton): `wallet().balances` on a TON
-//! profile, against a fake TON Center (`tests/common/fake_http.rs`, local only) answering in the shapes recorded from the public
+//! chain profile, against a fake TON Center (`tests/common/fake_http.rs`, local only) answering in the shapes recorded from the public
 //! testnet TON Center on 2026-11-21 (`clients/scaas-rpc/tests/fixtures/ton-v2/`, seqno 99410094): v3's `masterchainInfo` and
 //! `blocks` (the head and a block's root hash), v2's `getAddressInformation` and `runGetMethod` with `seqno`. The recorded
 //! jetton master, its owner and that owner's wallet are the first token's; their getters answer with the recorded stacks. Every
@@ -252,7 +252,7 @@ fn token(address: &str, symbol: &str, decimals: u8) -> ListedToken {
     }
 }
 
-fn profile(rpc: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
+fn chain_profile(rpc: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
     ChainProfile {
         key: "ton-testnet".into(),
         family: Family::Ton,
@@ -283,7 +283,7 @@ fn profile(rpc: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
 
 async fn open(p: ChainProfile) -> Result<Arc<Sdk>, SdkError> {
     Sdk::open(SdkConfig {
-        profiles: vec![p],
+        chain_profiles: vec![p],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -304,7 +304,7 @@ async fn read(p: ChainProfile, id: &str) -> Result<Balances, SdkError> {
 }
 
 async fn balances(urls: &[&str], id: &str) -> Result<Balances, SdkError> {
-    read(profile(urls, scaas_rpc::Policy::Failover), id).await
+    read(chain_profile(urls, scaas_rpc::Policy::Failover), id).await
 }
 
 fn code<T>(r: Result<T, SdkError>) -> &'static str {
@@ -317,7 +317,7 @@ fn amounts(b: &Balances) -> Vec<&str> {
 
 /// The positive control: the holder's nanoton and each listed jetton's balance (the master's `get_wallet_address`, that
 /// wallet's state and its `get_wallet_data`, the recorded answers for the first), every read at the answering endpoint's last
-/// masterchain seqno, which is `block`; the tokens as the profile lists them. The holder's wallet of the second master is not
+/// masterchain seqno, which is `block`; the tokens as the chain profile lists them. The holder's wallet of the second master is not
 /// initialized: 0 without asking it. A masterchain holder (workchain -1) reads alike.
 #[tokio::test(flavor = "multi_thread")]
 async fn ton_balances_at_one_masterchain_block() {
@@ -374,7 +374,7 @@ async fn ton_holder_and_token_forms() {
         assert_eq!(code(balances(&[&u], &id).await), "Argument", "{id}");
     }
     assert!(f.lock().unwrap().reads.is_empty(), "nothing read");
-    let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+    let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
     p.tokens.push(token("0x01", "X", 0));
     assert_eq!(
         code(read(p, OWNER).await),
@@ -545,7 +545,7 @@ async fn ton_oversized_answer_is_refused() {
     f.lock().unwrap().raw = Some(body.clone());
     let u = up(&f).await;
     let one = |u: &[&str]| {
-        let mut p = profile(u, scaas_rpc::Policy::Failover);
+        let mut p = chain_profile(u, scaas_rpc::Policy::Failover);
         p.tokens.truncate(1);
         p
     };
@@ -588,7 +588,7 @@ async fn ton_two_endpoints_one_down() {
     assert_eq!(r.native.as_deref(), Some("2"), "the second endpoint");
 }
 
-/// Endpoint 0 is this network by the profile constant; a later TON Center whose masterchain block at endpoint 0's seqno has
+/// Endpoint 0 is this network by the chain profile constant; a later TON Center whose masterchain block at endpoint 0's seqno has
 /// another root hash is another network, dropped, nothing read from it. Control: one of the same network behind it answers.
 #[tokio::test(flavor = "multi_thread")]
 async fn ton_endpoint_of_another_network_is_dropped() {
@@ -615,7 +615,11 @@ async fn ton_endpoint_of_another_network_is_dropped() {
 }
 
 async fn majority(urls: &[&str]) -> Result<Balances, SdkError> {
-    read(profile(urls, scaas_rpc::Policy::StrictMajority), OWNER).await
+    read(
+        chain_profile(urls, scaas_rpc::Policy::StrictMajority),
+        OWNER,
+    )
+    .await
 }
 
 /// `strict_majority`: the other TON Centers read the set at endpoint 0's seqno (their own head further, the holder's balance

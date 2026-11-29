@@ -26,19 +26,22 @@ bn254 = ["dep:ark-bn254"]
 hazmat = []
 
 [dependencies]
-ark-ff = "0.5"
-ark-ec = "0.5"
-ark-serialize = "0.5"
-ark-std = "0.5"
-ark-bn254 = { version = "0.5", optional = true }
-ark-bls12-381 = "0.5"
+ark-ff = "0.6"
+ark-ec = "0.6"
+ark-serialize = "0.6"
+ark-std = "0.6"
+ark-bn254 = { version = "0.6", optional = true }
+ark-bls12-381 = "0.6"
 sha2 = "0.11"
-# ark-ff 0.5's `DefaultFieldHasher` (hash to curve, `curve.rs`) takes a digest 0.10 hasher: sha2 0.10 there only
+# ark-ff's `DefaultFieldHasher` (hash to curve, `curve.rs`) takes a digest 0.10 hasher: sha2 0.10 there only. ARCH-POS-30
+# exception: held by ark-ff 0.6.0 (digest ^0.10, its newest release); ends with an ark-ff release on digest 0.11; review by 2027-02-28
 sha2-for-ark = { package = "sha2", version = "0.10" }
 sha3 = "0.12"
 hmac = "0.13"
 hkdf = "0.13"
-bip39 = { version = "2", default-features = false, features = ["std", "unicode-normalization"] }
+bip39 = { version = "3", default-features = false, features = ["std", "unicode-normalization"] }
+# ARCH-POS-30 exception (with rand_chacha, getrandom 0.2): the rand_core 0.6 generation, held by ark-std 0.6.0 (rand ^0.8) and
+# scaas-ct's (frost-core =3.0.0 in scaas-ua); ends with an arkworks release on rand_core >= 0.9; review by 2027-02-28
 rand_core = { version = "0.6", features = ["getrandom"] }
 rand_chacha = "0.3"
 zeroize = "1"
@@ -55,10 +58,12 @@ aes-gcm = { version = "=0.11.1", default-features = false, features = ["aes", "a
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = "0.2"
+# ARCH-POS-30 exception: getrandom 0.4.3 is out; held with rand_core 0.6 (above); review by 2027-02-28
 getrandom = { version = "0.2", features = ["js"] }
 
 [dev-dependencies]
-bip32 = { version = "0.5", features = ["secp256k1"] }
+# 0.6 (k256 0.14, out of RUSTSEC-2026-0387): `derive_from_path` sits behind `alloc`
+bip32 = { version = "0.6.0", features = ["secp256k1", "alloc"] }
 # tests/secret_mul.rs: the ladder's record (test-only feature; never in a release build, check_test_features.py)
 scaas-ct = { path = "../scaas-ct", features = ["vectors"] }
 

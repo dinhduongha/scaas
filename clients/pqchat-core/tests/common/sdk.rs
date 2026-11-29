@@ -37,6 +37,14 @@ pub const HOME: &str = "0x5ca00000000000000000000000000000000000c1";
 pub const REPLICA: &str = "0x5ca00000000000000000000000000000000000c2";
 pub const UNLISTED: &str = "0x5ca00000000000000000000000000000000000c3";
 pub const CHAIN: &str = "local";
+/// A second chain profile of the SDK on the same fake chain, a test chain of another chain id (C-Chain and Fuji share `chain_uid`,
+/// so a store entry names its chain by the pair, UA-7 §4.2 O3 (a)); no `ChainConf` serves it unless a test lists it.
+pub const TESTNET: &str = "fuji-testnet";
+pub const TESTNET_ID: u64 = 43113;
+/// the `PqChatStore` address the tests' chain pins (an app takes it from the release data)
+pub const STORE: &str = "0x5ca00000000000000000000000000000000000d1";
+/// the `PqChatStore` runtime code hash the tests' chain pins (an app takes it from the release data)
+pub const STORE_CODE: &str = "0xc0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0de";
 pub const KIND: u16 = 0x0131;
 /// One live scope declares PqChat's prefix at a time (the SDK refuses overlapping live prefixes): every test holds this.
 pub static ONE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
@@ -45,7 +53,7 @@ fn sec(s: &str) -> Arc<SecretBytes> {
     Arc::new(SecretBytes::from_zeroizing(Zeroizing::new(s.as_bytes().to_vec())).unwrap())
 }
 
-pub fn profile(rpc: Vec<EndpointConfig>, genesis: String) -> ChainProfile {
+pub fn chain_profile(rpc: Vec<EndpointConfig>, genesis: String) -> ChainProfile {
     ChainProfile {
         key: CHAIN.into(),
         family: Family::Evm,
@@ -94,8 +102,11 @@ pub fn discovered(url: String) -> EndpointConfig {
 
 /// The SDK over `rpc` (the fake chains' URLs), the repository mnemonic imported; its seed id.
 pub async fn sdk_on(rpc: Vec<EndpointConfig>, genesis: String) -> (Arc<Sdk>, String) {
+    let mut testnet = chain_profile(rpc.clone(), genesis.clone());
+    testnet.key = TESTNET.into();
+    testnet.chain_id = Some(TESTNET_ID);
     let s = Sdk::open(SdkConfig {
-        profiles: vec![profile(rpc, genesis)],
+        chain_profiles: vec![chain_profile(rpc, genesis), testnet],
         store: Vaults::new(),
         authenticator: None,
         rp_id: None,
@@ -207,15 +218,20 @@ pub struct Acc {
 }
 
 pub fn acc(seed: &str, account: u32) -> Acc {
+    acc_of(seed, account, KIND)
+}
+
+/// [`acc`] of the UA key kind `kind`.
+pub fn acc_of(seed: &str, account: u32, kind: u16) -> Acc {
     let wl = Wallet::from_mnemonic(REPO, "").unwrap();
-    let k = wl.ua_key(KIND, account, 0).unwrap();
+    let k = wl.ua_key(kind, account, 0).unwrap();
     let id = k.ua().unwrap();
     Acc {
         ua: hex(&id),
         id,
         key: KeyRef::Ua {
             seed: seed.into(),
-            kind: KIND,
+            kind,
             account,
             index: 0,
         },
@@ -226,10 +242,10 @@ pub fn acc(seed: &str, account: u32) -> Acc {
 /// `a` registered on the fake registry with its own key data (`with` another UA's: a signature of another key).
 pub fn register(c: &Fake, a: &Acc, with: &Acc) {
     let wl = Wallet::from_mnemonic(REPO, "").unwrap();
-    let KeyRef::Ua { account, .. } = with.key else {
+    let KeyRef::Ua { account, kind, .. } = with.key else {
         panic!()
     };
-    let k = wl.ua_key(KIND, account, 0).unwrap();
+    let k = wl.ua_key(kind, account, 0).unwrap();
     let scaas_ua::wallet::KeyRef::Ua { kind, key_data, .. } = k.key_ref() else {
         panic!()
     };
@@ -255,6 +271,8 @@ pub fn conf() -> PqChatConfig {
         chains: vec![ChainConf {
             chain: CHAIN.into(),
             chain_uid: hex(&[7; 32]),
+            chainstore_code_hash: Some(STORE_CODE.into()),
+            chainstore_address: Some(STORE.into()),
             registry: REGISTRY.into(),
             factory: FACTORY.into(),
             tree_gas: None,
@@ -265,6 +283,8 @@ pub fn conf() -> PqChatConfig {
 
 pub async fn world() -> World {
     let chain = fake();
+    // block 0's hash is the tests' `chain_uid` (the `ChainConf` and the store entries name `[7; 32]`; review R-8)
+    chain.lock().unwrap().genesis = hex(&[7; 32]);
     let url = serve(chain.clone()).await;
     let genesis = chain.lock().unwrap().genesis.clone();
     let (sdk, seed) = sdk_on(vec![named(url)], genesis).await;
@@ -573,4 +593,11 @@ pub fn child(net: &FakeNet, contract: &str, parent: &str, child: &str) {
         json!({ "parentEpochId": parent }),
         json!({ "0": child }),
     );
+}
+
+/// A payload under `hint` that decodes to no envelope (`decode` drop), a store's junk.
+pub fn empty_payload(hint: &[u8]) -> String {
+    let mut h = hint.to_vec();
+    h.resize(32, 0);
+    format!("0x{}{}{}{}", w(1), &hex(&h)[2..], w(0x60), w(0))
 }

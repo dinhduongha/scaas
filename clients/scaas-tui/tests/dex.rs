@@ -409,7 +409,7 @@ async fn setup(dead: usize, live: usize, extra: &[String]) -> S {
         gws.push(endpoint(&serve(chain.clone()).await));
     }
     gws.extend(extra.iter().map(|u| endpoint(u)));
-    let profile = ChainProfile {
+    let chain_profile = ChainProfile {
         key: CHAIN.into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
@@ -447,7 +447,7 @@ async fn setup(dead: usize, live: usize, extra: &[String]) -> S {
         family_params: None,
     };
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![profile],
+        chain_profiles: vec![chain_profile],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -553,7 +553,7 @@ async fn min_fill_as_signed() {
     }
 }
 
-/// CLI-SGN-35: a DEX off the profile's list is the SDK's `DexNotListed`, before anything is read; the form shows it by code
+/// CLI-SGN-35: a DEX off the chain profile's list is the SDK's `DexNotListed`, before anything is read; the form shows it by code
 /// and no review opens. Control: the listed DEX opens the review.
 #[tokio::test(flavor = "multi_thread")]
 async fn unlisted_dex_refused_by_code() {
@@ -576,7 +576,7 @@ async fn unlisted_dex_refused_by_code() {
 }
 
 /// CLI-TUI-08 (8): the review shows the DEX and the pair's tokens each with its address whole and its mark (`listed VND`
-/// for the profile's token, `unlisted` for the other), as the SDK's review gives them.
+/// for the chain profile's token, `unlisted` for the other), as the SDK's review gives them.
 #[tokio::test(flavor = "multi_thread")]
 async fn pair_marked_on_review() {
     let mut s = setup(0, 1, &[]).await;
@@ -600,7 +600,7 @@ async fn pair_marked_on_review() {
     assert!(!shows("listed VND", RECEIVE));
 }
 
-/// The view's pairs: each token's address whole and its mark, `listed` only on the profile's list (`wallet tokens`); before
+/// The view's pairs: each token's address whole and its mark, `listed` only on the chain profile's list (`wallet tokens`); before
 /// that list came, every token `unlisted` (fail closed).
 #[test]
 fn pair_marked_in_view() {

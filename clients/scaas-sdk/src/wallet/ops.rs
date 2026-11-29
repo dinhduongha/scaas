@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! `wallet` operations (spec §8.3, §21; plan T12): one `prepare_<op>` per `(struct, domain kind)` pair of the wallet's rows, the
 //! request's named fields the struct's, then `Op::quote` and `Op::submit` (spec §13). The domain kind is the contract's own:
-//! its ERC-5267 `eip712Domain()` names it, and its chain id, address and salt must be the profile's (`ProfileMismatch`). The
+//! its ERC-5267 `eip712Domain()` names it, and its chain id, address and salt must be the chain profile's (`ChainProfileMismatch`). The
 //! subject (`from`) is the signer's id: a UA key's UA, a native or imported EVM key's address (zero-padded where the struct
 //! takes an id). Each is signed under its `scaas-ua` check: `Expect::Op` over the whole message by default, a transfer on ids
 //! `Expect::Transfer`, a pay `Expect::PayMeta`, a payee fee `Expect::PayeeFee`. `UAExecute` takes a decoded call only, signed
@@ -257,15 +257,15 @@ pub struct Execute {
 
 // --- the shared parts ---
 
-/// The domain kind of `contract` by its `eip712Domain()` (ERC-5267), one of `name`'s rows' kinds: `ProfileMismatch` when its
-/// chain id, address or salt is not the profile's; `Argument` for another struct's domain.
+/// The domain kind of `contract` by its `eip712Domain()` (ERC-5267), one of `name`'s rows' kinds: `ChainProfileMismatch` when its
+/// chain id, address or salt is not the chain profile's; `Argument` for another struct's domain.
 pub(crate) async fn kind_of(
     sdk: &Sdk,
     chain: &str,
     name: &str,
     contract: [u8; 20],
 ) -> Result<&'static str, SdkError> {
-    let (profile, chain_id, pool) = evm(sdk, chain)?;
+    let (chain_profile, chain_id, pool) = evm(sdk, chain)?;
     let tx = alloy::rpc::types::TransactionRequest::default()
         .with_to(Address::from(contract))
         .with_input(Bytes::from(super::tokens::selector("eip712Domain()")));
@@ -274,9 +274,9 @@ pub(crate) async fn kind_of(
     let id = U256::from_be_slice(word(&b, 3)?);
     if id != U256::from(chain_id)
         || word(&b, 4)?.get(12..) != Some(&contract[..])
-        || hex(word(&b, 5)?) != profile.chain_uid.to_ascii_lowercase()
+        || hex(word(&b, 5)?) != chain_profile.chain_uid.to_ascii_lowercase()
     {
-        return Err(SdkError::ProfileMismatch);
+        return Err(SdkError::ChainProfileMismatch);
     }
     let kind = KINDS
         .into_iter()
@@ -580,7 +580,7 @@ macro_rules! plain_ops {
         )*
         impl Wallet {
             $(
-                #[doc = concat!("Prepares `", $name, "` (spec §21): `ProfileMismatch`, `Argument`, `WalletLocked`.")]
+                #[doc = concat!("Prepares `", $name, "` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.")]
                 pub async fn $f(&self, req: $req) -> Result<Arc<Prepared>, SdkError> {
                     #[allow(unused_mut)]
                     let mut fields = Map::new();
@@ -944,7 +944,8 @@ impl Wallet {
             .await
     }
 
-    /// `UARelayFee`: a fee bound to the relayed call by its hash; the review lists the call's target and length.
+    /// `UARelayFee`: a fee bound to the relayed call by its hash; the review lists the call's target and length. A call that
+    /// is an `imported` operation not yet followed ([`crate::op::Op::follow_imported`]) is `Argument` (review B-1).
     pub async fn prepare_relay_fee(&self, req: RelayFee) -> Result<Arc<Prepared>, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
@@ -952,7 +953,12 @@ impl Wallet {
                 let token = addr20(&req.token.to_ascii_lowercase())?;
                 let kind = kind_of(&sdk, &req.chain, "UARelayFee", token).await?;
                 let paid = crate::op::state::row(&sdk, &req.call).await?;
-                if paid.chain != req.chain || paid.op_json.is_null() || paid.kind == "native" {
+                // review B-1: an `imported` operation is neither read nor sent before `follow_imported` (CLI-UPR-18)
+                if paid.chain != req.chain
+                    || paid.op_json.is_null()
+                    || paid.kind == "native"
+                    || paid.state == "imported"
+                {
                     return Err(SdkError::Argument);
                 }
                 let call = unhex(&paid.calldata)?;

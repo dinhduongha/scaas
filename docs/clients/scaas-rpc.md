@@ -51,12 +51,12 @@ log line, an error or a `Debug` output (§5). A list also names its read policy:
 <a id="CLI-RPC-03"></a>**CLI-RPC-03** — **An endpoint answers only for the configured chain** (BUILT for EVM and Hedera, plan T3, T4,
 T13 point 6 and S16: `the_first_endpoint_is_identity_checked_too`, `a_wrong_chain_endpoint_is_dropped_for_good`,
 `chain_uid_is_block_zero_and_a_wrong_pin_is_refused`; for Soroban, Solana, NEAR, Algorand, Aptos and Sui by their network id
-(Sui's chain identifier compared with `params.chain_identifier` when configured, every endpoint the first included, else with the first endpoint's: T24.11, owner 2026-11-18), TON's endpoint 0 by the profile constant and a later endpoint by its masterchain root hash at the seqno endpoint 0 last showed (T24.6, owner 2026-11-18), plan
+(Sui's chain identifier compared with `params.chain_identifier` when configured, every endpoint the first included, else with the first endpoint's: T24.11, owner 2026-11-18), TON's endpoint 0 by the chain profile constant and a later endpoint by its masterchain root hash at the seqno endpoint 0 last showed (T24.6, owner 2026-11-18), plan
 T15–T22 (`the_failover_drops_another_network_and_skips_an_endpoint_behind` per family), Cosmos's REST gateways by `node_info`'s network (T21) and its first CometBFT endpoint by `status`'s `node_info.network`; endpoint 0's own reads, outside the failover, in every family too (T24.8: `<family>_endpoint_0_of_another_network_answers_no_read`); lifted from the node,
 [submit-lanes.md](../node/submit-lanes.md#rpc-failover), and [NET-ALL-22](../networks/README.md#NET-ALL-22)). Before any endpoint,
 the first included, answers its first read, its identity is read and compared with the configuration: EVM and Hedera
 `eth_chainId` and the block 0 hash (the pinned `chain_uid`, else the first endpoint's block 0); another family its network id where
-the RPC exposes it, else the profile constant (NET-ALL-22). Equal: kept for the process. Different: the endpoint is dropped from
+the RPC exposes it, else the chain profile constant (NET-ALL-22). Equal: kept for the process. Different: the endpoint is dropped from
 every read, with one log line. Unreadable: that read fails over, the identity is asked again next time. An endpoint that serves
 no block 0 (a pruned node) is refused by name (`ChainIdentityUnreadable`), for the process, unless its list entry names a
 checkpoint (a block number and its hash) that it then matches; it is never trusted on the pinned `chain_uid` alone. `strict_majority` and every
@@ -86,8 +86,8 @@ the first endpoint only and never fail over; what fails over is the building of 
 rules above.
 
 **The sticky read** (owner 2026-11-23, decisions CLI-SDK-33 (160); BUILT:
-`EvmPool::read_sticky`, test `a_sticky_read_stays_on_one_endpoint_and_retries_a_moved_head` in `tests/evm_profiles.rs`,
-UNAUDITED). On a pool built `with_pinned_reads(false)` (the profile's `"pinnedReads": false`: Moonbeam, Moonbase) a logical read
+`EvmPool::read_sticky`, test `a_sticky_read_stays_on_one_endpoint_and_retries_a_moved_head` in `tests/evm_chain_profiles.rs`,
+UNAUDITED). On a pool built `with_pinned_reads(false)` (the chain profile's `"pinnedReads": false`: Moonbeam, Moonbase) a logical read
 of several calls cannot be pinned by hash, so every call of it goes to the **same** endpoint at its latest block (each request
 names `latest`, never a hash). The endpoint's head (number and header hash) is read before the calls and again after them; if it
 moved, the whole read is retried, at most `STICKY_TRIES` = 3 times, then refused, `HeadMoving`. Each try is one endpoint and fails
@@ -260,7 +260,7 @@ Named, stable codes; the names shared with the app's endpoint lists are the same
 | `EndpointNoMajority` | strict majority: no ⌊n/2⌋ + 1 equal complete answers at one block after the fallback round (`n`, `need`, the largest group's size) |
 | `NoTrustedEndpoint` | a read that feeds a decryption with no `named` or `default` endpoint in the list (failover: only discovered endpoints; strict majority: Q6 (b)) |
 | `AgreementNeedsThree` | the same under strict majority with a discovered endpoint and `n < 3` |
-| `PinnedReadsUntrusted` | a pinned read (CLI-RPC-05; a read feeding a decryption included) on a pool built `with_pinned_reads(false)`: the chain's profile states `"pinnedReads": false` (Moonbeam, Moonbase: a read pinned by a made-up hash is answered; owner 2026-11-22, [ARCH-POS-20](../decisions.md#ARCH-POS-20)); refused before any request, plain reads and the sticky read ([CLI-RPC-04](#CLI-RPC-04)) still work; BUILT, the SDK reads the line by the sticky read there (decisions CLI-SDK-33 (160)) |
+| `PinnedReadsUntrusted` | a pinned read (CLI-RPC-05; a read feeding a decryption included) on a pool built `with_pinned_reads(false)`: the chain profile states `"pinnedReads": false` (Moonbeam, Moonbase: a read pinned by a made-up hash is answered; owner 2026-11-22, [ARCH-POS-20](../decisions.md#ARCH-POS-20)); refused before any request, plain reads and the sticky read ([CLI-RPC-04](#CLI-RPC-04)) still work; BUILT, the SDK reads the line by the sticky read there (decisions CLI-SDK-33 (160)) |
 | `HeadMoving` | a sticky read ([CLI-RPC-04](#CLI-RPC-04)) whose endpoint's head moved during each of its `STICKY_TRIES` = 3 tries; BUILT |
 | `Revert` | the first endpoint's revert (failover), or the agreed revert (strict majority), with its data as bytes |
 | `NodeRefused` | a scaas-node's error contract: `code`, `detail`, `revert_data` |
@@ -279,7 +279,7 @@ endpoint inside `EndpointAllFailed` or `EndpointNoMajority` is one of `Transport
 Status: **SPECIFIED**, nothing built (owner 2026-11-21, [ARCH-POS-19](../decisions.md#ARCH-POS-19) (3) and Q5; the rules below
 controller calls of [ARCH-POS-20](../decisions.md#ARCH-POS-20); the [spec](../superpowers/specs/2026-11-21-avax-polkadot-arweave.md) part D). A module `arweave` behind the feature
 `arweave`, under CLI-RPC-01 to CLI-RPC-11: no key, no signing, no payment; compiles for wasm32. The Avalanche and Polkadot EVM
-profiles need no new rule here: they are configuration of the EVM reader ([NET-EVM-16](../networks/evm.md#NET-EVM-16),
+chain profiles need no new rule here: they are configuration of the EVM reader ([NET-EVM-16](../networks/evm.md#NET-EVM-16),
 [NET-EVM-17](../networks/evm.md#NET-EVM-17)).
 
 <a id="CLI-RPC-13"></a>**CLI-RPC-13** — **Arweave reads go to a list of gateways, streamed within an exact length; every

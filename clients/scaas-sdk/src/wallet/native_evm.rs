@@ -160,6 +160,7 @@ impl Wallet {
                     state: "signed".into(),
                     detail: "Signed".into(),
                     landed: None,
+                    imported: false,
                     relayer_bound: false,
                     extra: serde_json::Value::Null,
                     gas_limit: Some(q.quote.gas_limit),

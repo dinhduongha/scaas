@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Watching (spec §14, §8.4; R17): `watch(account, chains)` polls every `Limits::watch_poll_ms`, at most `Limits::max_watch`
 //! `(account, chain, token)` triples per poll (round robin: the rest next poll). A triple's poll reads the token's balance at
-//! the profile's final block (`BalanceChanged` when it moved) and one span window of its logs past the triple's cursor
+//! the chain profile's final block (`BalanceChanged` when it moved) and one span window of its logs past the triple's cursor
 //! (`HistoryAdded`); the cursor lives in `sdk.state`. Only an account a keystore row names is watched, so no event and no
 //! cursor names a hidden set's account (a hidden set is never written). Each poll first reads `sdk.state`'s `rev`:
 //! `StateChanged` when another process moved it. No websockets. A watched Zether UA (a row of kind `0x0141`) also has each
@@ -52,7 +52,7 @@ fn rows_id(r: &AccountRow) -> &str {
 
 #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl Sdk {
-    /// Watches `account` (a `0x` address or UA that an account row of the keystore names) on `chains` (EVM profiles) and
+    /// Watches `account` (a `0x` address or UA that an account row of the keystore names) on `chains` (EVM chain profiles) and
     /// starts the poll loop once. `Argument`: an id no row names (a hidden set's account is never watched) or a bad id;
     /// `ChainUnknown`.
     pub async fn watch(
@@ -106,12 +106,14 @@ impl Sdk {
 
     /// `sdk.state`'s `rev` now (R17; 0 when none is written).
     pub async fn state_rev(&self) -> Result<u64, SdkError> {
+        self.live()?;
         state::rev(self).await
     }
 
     /// One watch poll now (the loop runs one every `Limits::watch_poll_ms`; Rust-only). A triple whose read fails is read again
     /// next poll; the first failure is returned after the others ran.
     pub async fn poll(&self) -> Result<(), SdkError> {
+        self.live()?;
         let rev = state::rev(self).await?;
         let seen = self.state_seen.swap(rev, SeqCst);
         if seen != REV_UNSEEN && seen != rev {
@@ -153,23 +155,27 @@ impl Sdk {
         token: Address,
     ) -> Result<(), SdkError> {
         let (word, _) = id_word(account)?;
-        let (profile, _, pool) = evm(self, chain)?;
+        let (chain_profile, _, pool) = evm(self, chain)?;
         let key = format!("{chain}|{account}|{}", crate::op::hex(token.as_slice()));
         let mut data = selector("balanceOfUA(bytes32)");
         data.extend_from_slice(&word);
         let (p, data) = (&pool, &data);
         let a = pool
-            .read_at_block(final_block(&profile), Purpose::Plain, |at| async move {
-                let w = p.call_at(&at, token, Bytes::from(data.clone())).await?;
-                if w.len() != 32 {
-                    return Err(ReadError::Failure(scaas_rpc::EndpointFailure::new(
-                        at.endpoint,
-                        scaas_rpc::FailureKind::AnswerMalformed,
-                        "a balance of no word",
-                    )));
-                }
-                Ok(U256::from_be_slice(&w))
-            })
+            .read_at_block(
+                final_block(&chain_profile),
+                Purpose::Plain,
+                |at| async move {
+                    let w = p.call_at(&at, token, Bytes::from(data.clone())).await?;
+                    if w.len() != 32 {
+                        return Err(ReadError::Failure(scaas_rpc::EndpointFailure::new(
+                            at.endpoint,
+                            scaas_rpc::FailureKind::AnswerMalformed,
+                            "a balance of no word",
+                        )));
+                    }
+                    Ok(U256::from_be_slice(&w))
+                },
+            )
             .await?;
         let moved = {
             let mut w = self.watching.lock().unwrap_or_else(PoisonError::into_inner);
@@ -252,7 +258,8 @@ impl Sdk {
     }
 }
 
-/// The poll loop on the SDK's runtime, holding the SDK weakly (it ends when the SDK goes).
+/// The poll loop on the SDK's runtime, holding the SDK weakly (it ends when the SDK goes, or is closed: `Sdk::close` aborts
+/// it, and on wasm32 it ends at its first `ProfileLocked`).
 fn start_loop(sdk: &Arc<Sdk>) {
     let weak = Arc::downgrade(sdk);
     let ms = sdk.limits.watch_poll_ms.max(1);
@@ -264,13 +271,13 @@ fn start_loop(sdk: &Arc<Sdk>) {
             wasmtimer::tokio::sleep(std::time::Duration::from_millis(ms)).await;
             let Some(sdk) = weak.upgrade() else { return };
             // a failed poll is read again at the next one
-            let _ = sdk.poll().await;
+            if matches!(sdk.poll().await, Err(SdkError::ProfileLocked)) {
+                return;
+            }
         }
     };
     #[cfg(not(target_arch = "wasm32"))]
-    if let Some(rt) = &sdk.rt {
-        rt.handle.spawn(run);
-    }
+    let _ = sdk.task(run);
     #[cfg(target_arch = "wasm32")]
     wasm_bindgen_futures::spawn_local(run);
 }

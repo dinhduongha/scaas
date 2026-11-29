@@ -42,7 +42,7 @@ fn endpoint(url: &str) -> EndpointConfig {
     }
 }
 
-/// An SDK whose profile's router is the rows' router (and a token of the rows' token domain), with the rows' key imported.
+/// An SDK whose chain profile's router is the rows' router (and a token of the rows' token domain), with the rows' key imported.
 /// structures.json context A's registry (the typed_ops rows' `UAAuth` domain).
 const REGISTRY: &str = "0x5ca0000000000000000000000000000000000001";
 
@@ -80,7 +80,7 @@ async fn setup() -> (Arc<Sdk>, KeyRef, Value) {
         ));
     }
     let url = serve(chain).await;
-    let profile = ChainProfile {
+    let chain_profile = ChainProfile {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
@@ -107,7 +107,7 @@ async fn setup() -> (Arc<Sdk>, KeyRef, Value) {
         family_params: None,
     };
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![profile],
+        chain_profiles: vec![chain_profile],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,

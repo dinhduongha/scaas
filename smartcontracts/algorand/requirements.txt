@@ -1,38 +1,39 @@
-# Algorand toolchain (near-algorand T11), every package pinned (pip freeze of the working venv). Created by
+# Algorand toolchain (near-algorand T11), every package pinned (pip freeze of the working venv;
+# re-resolved 2026-11-29 from the five direct packages, `pip check` clean). Created by
 # scripts/venv.sh: python3 -m venv .venv && .venv/bin/pip install -r requirements.txt   (Python 3.12)
 # Direct: puyapy (compiler), algorand-python (algopy stubs), py-algorand-sdk (tests), pytest, cryptography (vectors).
 algorand-python==4.0.0
 ast_serialize==0.13.1
-attrs==25.4.0
-cattrs==25.3.0
+attrs==25.4.0  # held: puyapy 5.10.1 pins attrs<26 (26.1.0 out) until its next release; review 2027-02-28
+cattrs==25.3.0  # held: puyapy 5.10.1 pins cattrs<26 (26.2.1 out) until its next release; review 2027-02-28
 cffi==2.1.1
 cryptography==50.0.2
-cyclopts==5.3.2
+cyclopts==5.5.3
 docstring_parser==0.18.0
 immutabledict==4.3.1
 iniconfig==2.3.1
-librt==0.16.0
+librt==0.17.0
 lsprotocol==2025.0.0
-markdown-it-py==4.2.0
+markdown-it-py==4.3.0
 mdurl==0.1.2
 msgpack==1.2.4
-mypy==2.1.0
-mypy_extensions==1.1.0
+mypy==2.1.0  # held: puyapy 5.10.1 pins mypy==2.1.0 (2.4.1 out) until its next release; review 2027-02-28
+mypy_extensions==1.2.0
 networkx==3.7
-packaging==24.2
+packaging==24.2  # held: puyapy 5.10.1 pins packaging~=24.0 (26.4 out) until its next release; review 2027-02-28
 pathspec==1.1.1
 pluggy==1.7.0
-prettytable==3.18.0
+prettytable==3.19.0
 puyapy==5.10.1
 py-algorand-sdk==2.12.0
 pycparser==3.12
-pycryptodomex==3.24.1
+pycryptodomex==3.24.2
 pygls==2.1.1
 Pygments==2.21.0
 PyNaCl==1.6.2
 pytest==9.2.0
 rich==15.0.0
 rich-rst==2.2.0
-structlog==25.5.0
+structlog==25.5.0  # held: puyapy 5.10.1 pins structlog<26 (26.1.0 out) until its next release; review 2027-02-28
 typing_extensions==4.16.0
-wcwidth==0.9.4
+wcwidth==0.9.5

@@ -28,18 +28,18 @@ specified in detail).
 
 The family taxonomy is an owner decision: EVM (Hedera is an EVM chain with its own page; tier 3), Cosmos (CosmWasm), Soroban
 (Stellar and Pi Network), Move (Sui and Aptos), GRAM (formerly TON), Solana, NEAR (owner 2026-10-17; built on branch `near-algorand`, [near.md](near.md)), Algorand (owner
-2026-10-17; built on the same branch, [algorand.md](algorand.md)). Planned: TRON as an EVM profile (Base is already a draft EVM profile). EVM chains come in three tiers, each chain classified once in
+2026-10-17; built on the same branch, [algorand.md](algorand.md)). Planned: TRON as an EVM chain profile (Base is already a draft EVM chain profile). EVM chains come in three tiers, each chain classified once in
 [evm.md](evm.md#NET-EVM-20) ([NET-EVM-20](evm.md#NET-EVM-20)): **tier 1, supports Glamsterdam (the SCaaS testnet, Sepolia)**;
 tier 2, deployable once the chain raises its code size (Ethereum mainnet, Polygon PoS, BNB Smart Chain, Avalanche C-Chain, …);
 *tier 3, not yet eligible (Hedera among them)*.
 
 Pay-meta ([CTR-MTX-26](../contracts/metatx.md#CTR-MTX-26)) and the relay fee ([CTR-MTX-27](../contracts/metatx.md#CTR-MTX-27)) are built on the EVM, Hedera, Soroban, Solana, Cosmos, Sui, Aptos and GRAM families (see each family's "Pay-meta and relay fee" section). NEAR carries the same two rules from its first build (wrappers and an escrow router, [near.md](near.md#paymeta-relayfee)); so does Algorand (one atomic group with an executor LogicSig, [algorand.md](algorand.md#paymeta-relayfee)). Work item owner 2026-10-27, spec approved 2026-10-28, branch `near-algorand`. The picture below predates the two.
 
-<p align="center"><img src="../assets/chain-families.svg" width="860" alt="Chain families: EVM in three tiers, with the SCaaS testnet (tier 1, built, first target) and anvil 31337 (built, dev only), Hedera 295 to 298 (tier 3, not yet eligible: code built behind IS_HEDERA, nothing deployed, own page), BNB Smart Chain 56 and Polygon PoS 137 (tier 2), Gnosis 100, Celo 42220 and Base 8453 (tier 3), all seeded as draft until the operator gate passes; Cosmos (CosmWasm), Soroban (Stellar, Pi Network; not on the mesh), Move (Sui, Aptos), GRAM (built, blocked for every path but the ERP pull path until the forward-TON cap lands) and Solana, all built. Planned, no code yet: TRON (an EVM profile on TVM), NEAR and Algorand. GRAM is the former TON."></p>
+<p align="center"><img src="../assets/chain-families.svg" width="860" alt="Chain families: EVM in three tiers, with the SCaaS testnet (tier 1, built, first target) and anvil 31337 (built, dev only), Hedera 295 to 298 (tier 3, not yet eligible: code built behind IS_HEDERA, nothing deployed, own page), BNB Smart Chain 56 and Polygon PoS 137 (tier 2), Gnosis 100, Celo 42220 and Base 8453 (tier 3), all seeded as draft until the operator gate passes; Cosmos (CosmWasm), Soroban (Stellar, Pi Network; not on the mesh), Move (Sui, Aptos), GRAM (built, blocked for every path but the ERP pull path until the forward-TON cap lands) and Solana, all built. Planned, no code yet: TRON (an EVM chain profile on TVM), NEAR and Algorand. GRAM is the former TON."></p>
 
 | Family | Chains | Meta-tx mechanism | Subject signature | Relayer lane key | Mesh v1 | Status |
 |---|---|---|---|---|---|---|
-| EVM | **SCaaS testnet**, **Sepolia**; the public profiles by tier ([NET-EVM-20](evm.md#NET-EVM-20)); anvil 31337 | contract-level EIP-712 (`ERC20MetaTx`) | ECDSA secp256k1 (EOA) / ERC-1271 (`SmartKeyAccount`: P-256 WebAuthn, secp256k1) | secp256k1 `m/44'/60'/0'/0/i` | yes | BUILT |
+| EVM | **SCaaS testnet**, **Sepolia**; the public chain profiles by tier ([NET-EVM-20](evm.md#NET-EVM-20)); anvil 31337 | contract-level EIP-712 (`ERC20MetaTx`) | ECDSA secp256k1 (EOA) / ERC-1271 (`SmartKeyAccount`: P-256 WebAuthn, secp256k1) | secp256k1 `m/44'/60'/0'/0/i` | yes | BUILT |
 | *Hedera* | 295 / 296 / 297 / 298 | the same Solidity on HSCS through a JSON-RPC relay | ECDSA (EVM alias) or ED25519 through HIP-632 `isAuthorizedRaw` | secp256k1 `m/44'/3030'/0'/0/i` | yes (family `hedera`) | code BUILT; *tier 3, not yet eligible*: nothing deployed ([hedera.md](hedera.md)) |
 | Cosmos | CosmWasm chains (`cosmos:<chain-id>`) | contract-level `Relay{payload, auth}` | ADR-036 secp256k1 (Keplr/Leap `signArbitrary`) / WebAuthn P-256 | secp256k1 `m/44'/118'/0'/0/i` | yes | BUILT |
 | Soroban | Stellar (`pubnet`, `testnet`, `standalone`), Pi Network (`pi-mainnet`, `pi-testnet`) | native Soroban authorization (`SorobanAddressCredentials`, nonce + ledger expiry) | ed25519 (Freighter `signAuthEntry`) / custom account `__check_auth` with `secp256r1_verify` | ed25519 `m/44'/148'/i'`; Pi `m/44'/314159'/i'` | **no** | BUILT |
@@ -328,7 +328,7 @@ and the deploy gate and the node require each contract's `chainUid()` = the RPC'
 A wrong value makes correct signatures
 fail; it is unsafe only if it equals another chain's `chain_uid`, which that comparison excludes. The guarantee is that
 honest contracts on two chains sharing a chain id (22779 or any other) never accept each other's signatures, whichever
-wallet produced them. A replica deployed elsewhere from a copy of our profile is trusted by nothing of ours: tokens
+wallet produced them. A replica deployed elsewhere from a copy of our chain profile is trusted by nothing of ours: tokens
 bind the registry address at `initialize`, and the node binds every contract's `chainUid()` and the RPC's genesis hash
 per chain profile and refuses a mismatch. On a chain id shared by several live chains the factory is configured on each
 of them before any other registrar transaction there, so a replayed configuration cannot bind one to the other's
@@ -352,20 +352,20 @@ Testnet, which is why the private chain moved to the SCaaS testnet ([NET-EVM-02]
 
 <a id="chain-profile"></a><a id="NET-ALL-24"></a>**NET-ALL-24** — **A chain profile carries the chain's `chain_uid`
 and its list of SCaaS DEX contracts.** Status: **SPECIFIED**. Every EVM and Hedera chain profile — the node's chain row
-with its registered contracts ([store.md](../node/store.md)), the signer's own pinned profile
+with its registered contracts ([store.md](../node/store.md)), the signer's own pinned chain profile
 ([CLI-SGN-08](../clients/signers-clientkeys.md#CLI-SGN-08)) and the app's chain configuration — holds `chain_uid` and
 the list of DEX contracts deployed by SCaaS on that chain (each with its `chainUid()` checked), each DEX row with its
 liquidity mark (a module of group 11 among its `modules()`, [CTR-DEX-30](../contracts/dex.md#CTR-DEX-30): the node reads it
-before a `mtxLiquidity` job, BUILT; the profile's published mark SPECIFIED).
+before a `mtxLiquidity` job, BUILT; the chain profile's published mark SPECIFIED).
 
 Clients fill
 `domain.salt` from `chain_uid` and refuse to build or sign a trade order whose `dex` is not on the list
 ([CLI-SGN-33](../clients/signers-clientkeys.md#CLI-SGN-33), [CLI-SGN-35](../clients/signers-clientkeys.md#CLI-SGN-35));
 the node routes and settles orders only for listed DEXes ([NODE-DEX-16](../node/dex-venue.md#NODE-DEX-16)). A
-client takes both values from its own pinned profile (built in, or pinned by the user) and uses a server's
+client takes both values from its own pinned chain profile (built in, or pinned by the user) and uses a server's
 `/v1/gateway` answer only to detect a disagreement, never as the source. Why: the token requires only that a trade
 order's `dex` is a contract (owner, 2026-10-08), so the list of genuine DEXes has to live where the signer and the
-relayer can check it. Cost: a new DEX reaches users only with a profile update.
+relayer can check it. Cost: a new DEX reaches users only with a chain profile update.
 Change (2026-11-09, group 3i): a chain profile also lists its services, the `chain_contract` rows of kind `service` (the
 node's `[[chains.services]]` today, [NODE-JOB-25](../node/job-api.md#NODE-JOB-25)), advisory as the DEX list is: a client
 warns for a service off the list.
@@ -373,26 +373,26 @@ warns for a service off the list.
 <a id="chain-forks"></a><a id="NET-ALL-25"></a>**NET-ALL-25** — **A chain we run that forks becomes a new chain, and
 no two chain profiles share the pair `(chainId, chain_uid)`.** Owner ruling 2026-10-08; the pair wording is a controller call
 of 2026-11-21 ([ARCH-POS-19](../decisions.md#ARCH-POS-19) Q8; the pair check BUILT on branch `chains-arweave` (plan T1): `script/deploybook.py`, `script/DeployBook.sol` and the node's start check `CHAIN_PAIR_TAKEN` / `CHAIN_UID_PRIVATE`, run again at lane start over the pair the RPC resolves, so a
-profile without `chain_uid` is checked too). Two branches of a fork share their
+chain profile without `chain_uid` is checked too). Two branches of a fork share their
 genesis block, so `chain_uid` cannot tell them apart and a signature made on one replays on the other. For chains SCaaS runs,
-a fork is a new chain: a new chain id (EIP-155 practice) and a new `chain_key`, with its own profile; the deploy gate
+a fork is a new chain: a new chain id (EIP-155 practice) and a new `chain_key`, with its own chain profile; the deploy gate
 enforces it. A private chain re-created from the **same** genesis file would also repeat its genesis hash, so every
 private chain's genesis carries a unique `extraData` nonce, and the deploy gate and the node refuse a private chain whose
 genesis hash is already present in any chain profile. Public chains may share a genesis (Avalanche C-Chain and Fuji,
-Ethereum and ETC): their profiles are told apart by the chain id, and the deploy gate and the node refuse a profile whose
+Ethereum and ETC): their chain profiles are told apart by the chain id, and the deploy gate and the node refuse a chain profile whose
 pair is already present. A digest that binds the chain id beside `chain_uid` (an EIP-712 domain with `chainId`) is told
 apart on a shared genesis; a record that names its chain by `chain_uid` alone is not: PqChat's `PqChatSession` and `PqTopic`
 and PqVault's records name their home by `homeChain` (a `chain_uid`) and a contract address, and on a shared genesis with a
 deterministic factory both hold on both chains; the UA registry's `UAMsigUpdate` and scoped PQZ keys (`UAPqzScopedKey`,
 `UAPqzScopedKeyRecord`) bind `chain_uid` under the portable domain, with no chain id, and replay to the registry of the
 other chain. So the deploy gate refuses a kind that keeps or checks such records (`PqChat`, `OpenFactory`, `PqVault`,
-`UARegistry`, and any later kind with such a record) on a profile whose `chain_uid` another profile shares, until those
+`UARegistry`, and any later kind with such a record) on a chain profile whose `chain_uid` another chain profile shares, until those
 records carry the chain id; clients refuse such a home as well. A portable record binds no chain by
 design. Which digests bind the chain id is listed, per digest, by [the audit of the spec's plan T1](../superpowers/specs/2026-11-21-avax-polkadot-arweave.md#t1-digest-audit). A chain is private
 (ours) when its `chain-uids.json` row says `"private": true`; every row carries the field, and the table's `homeChainKinds` is the deploy gate's list of kinds refused on a shared genesis (`HOME_CHAIN_SHARED_GENESIS`). (This paragraph's wording after the pair is a
 controller call of 2026-11-21, [ARCH-POS-20](../decisions.md#ARCH-POS-20) C18.) On public chains SCaaS relies on the fork's own chain-id change; a fork without one is a documented
-residual (signatures replay on both branches until the profile is withdrawn). Cost: a fork of our own chain needs fresh
-deployments and profiles.
+residual (signatures replay on both branches until the chain profile is withdrawn). Cost: a fork of our own chain needs fresh
+deployments and chain profiles.
 
 ## 5. Passkeys (WebAuthn P-256)
 

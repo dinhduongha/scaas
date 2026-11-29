@@ -915,7 +915,7 @@ struct World {
 
 async fn world() -> World {
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![],
+        chain_profiles: vec![],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -1396,7 +1396,7 @@ fn value_of<'a>(f: &'a [ReviewField], name: &str) -> Option<&'a str> {
 async fn classical_seed_refused_() {
     let _h = HEAVY.lock().await;
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![],
+        chain_profiles: vec![],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -2129,7 +2129,7 @@ fn vault_goldens() {
 }
 
 /// Each UA a vault row names (the creator, the admins, the members) drawn with its registry kind: one `account ua-line` read
-/// of the distinct UAs on the view's chain, through the Runner (here a chain the SDK has no profile for: the read's code
+/// of the distinct UAs on the view's chain, through the Runner (here a chain the SDK has no chain profile for: the read's code
 /// drawn); the kind, or the code of its read, under each UA; "reading" before an answer; an answer for another chain kept
 /// nowhere.
 async fn member_kinds_drawn_() {

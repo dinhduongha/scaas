@@ -13,9 +13,9 @@ members = [
 ]
 
 [workspace.dependencies]
-near-sdk = { version = "5.30.0", default-features = false }                               # no `wee_alloc` (unmaintained, GHSA-rc23-xxgq-x27g): std's wasm32 allocator
-near-contract-standards = "5.30.0"
-p256 = { version = "0.13", default-features = false, features = ["arithmetic", "ecdsa"] }
+near-sdk = { version = "5.30.2", default-features = false }                               # no `wee_alloc` (unmaintained, GHSA-rc23-xxgq-x27g): std's wasm32 allocator
+near-contract-standards = "5.30.2"
+p256 = { version = "0.14", default-features = false, features = ["arithmetic", "ecdsa"] }
 
 # Gas on NEAR is charged per wasm op and per loaded contract byte. Task 1 measured the spike (73 KB at "z": 29.0 Tgas per
 # P-256 verify, 60.2 Tgas the two-passkey call; 84 KB at 3: 20.0 / 42.3; 3 only on the p256 crates: 22.9 / 48.1),

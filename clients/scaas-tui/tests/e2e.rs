@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Plan T11: the TUI end to end on `anvil` through the real SDK (gate `tui-e2e`, ignored by default: needs `anvil`, `forge` and
-//! `cast` in PATH and `smartcontracts/evm/lib`; a `dev-profiles` build, which takes the anvil profile from a file, with
+//! `cast` in PATH and `smartcontracts/evm/lib`; a `dev-chain-profiles` build, which takes the anvil chain profile from a file, with
 //! `test-hooks` for the PTY harness's input marks and the Runner's operation count). The SDK e2e's chain
 //! (`clients/scaas-sdk/tests/common/anvil.rs`: the contracts' own `script/Deploy.s.sol`, a demo `NormalToken` holding half its
 //! supply for the repository seed's EVM key 0, no scaas-node: the pay is self-relayed by that key). The repository seed is
@@ -10,7 +10,7 @@
 //! confirm refused before the end, the review scrolled, the self-relay quote with its payer row, the confirm, the activity row
 //! in flight then `landed`, the balance moved by the amount, lock all, quit. Then the byte stream: no canary byte, nothing
 //! outside the allow-list (no OSC, DCS, APC, PM), and no replayed screen shows the canary. Local only.
-#![cfg(all(feature = "dev-profiles", feature = "test-hooks"))]
+#![cfg(all(feature = "dev-chain-profiles", feature = "test-hooks"))]
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -132,7 +132,7 @@ async fn tui_pay_on_anvil() {
     );
     let token = dep["demo_token"].as_str().unwrap().to_ascii_lowercase();
     let uid = cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]);
-    // the SDK e2e's profile: Depth(0) (anvil mines a block per transaction), its measured mtxPay row
+    // the SDK e2e's chain profile: Depth(0) (anvil mines a block per transaction), its measured mtxPay row
     let gas = scaas_sdk::GasRows {
         base: vec![
             scaas_sdk::GasBase {
@@ -173,14 +173,14 @@ async fn tui_pay_on_anvil() {
             per_item: None,
         }],
     };
-    let profile = json!({"profiles": [{"key": "anvil", "family": "Evm", "chain_id": 31337, "chain_uid": uid,
+    let chain_profile = json!({"chain_profiles": [{"key": "anvil", "family": "Evm", "chain_id": 31337, "chain_uid": uid,
         "rpc": [{"url": rpc}], "finality": {"Depth": 0}, "tx_gas_cap": 16777216, "registry": null, "factory": null,
         "router": null, "max_valid_secs": null, "tokens": [{"address": token, "symbol": "DEMO", "decimals": 0}],
         "gas": serde_json::to_value(&gas).unwrap()}]})
     .to_string();
     let d = dirs();
-    let pf = d.path().join("profiles.json");
-    std::fs::write(&pf, &profile).unwrap();
+    let pf = d.path().join("chain profiles.json");
+    std::fs::write(&pf, &chain_profile).unwrap();
     let opsf = d.path().join("ops");
     let to = format!("0x{}{}", "00".repeat(12), "cafe".repeat(10));
     let valid = (std::time::SystemTime::now()
@@ -194,7 +194,7 @@ async fn tui_pay_on_anvil() {
     // with its EVM key 0; the same pay prepared there for the review's reference (prepared, never signed nor sent)
     let reference = {
         let sdk = Sdk::open(SdkConfig {
-            profiles: scaas_tui::profiles::parse(&profile)
+            chain_profiles: scaas_tui::chain_profiles::parse(&chain_profile)
                 .map_err(|r| r.code)
                 .unwrap(),
             store: FileStore::new(d.path().join("data").join("scaas")).unwrap(),
@@ -263,7 +263,7 @@ async fn tui_pay_on_anvil() {
 
     // step 1: the real binary; the seed unlocked by its passphrase in the secret field
     let mut p = Pty::spawn(
-        &["--profiles", pf.to_str().unwrap()],
+        &["--chain-profiles", pf.to_str().unwrap()],
         &[("SCAAS_TUI_TEST_OPS", opsf.to_str().unwrap())],
         d,
     );
@@ -426,7 +426,7 @@ async fn tui_pay_on_anvil() {
 
     // step 4: the pay fixture holds no confidential token; the SDK's Zether e2e (`DEPLOY_ZETHER`, two UA registrations, a
     // factory token) quotes its writes with an app gas figure (`quote_with_gas`), which the TUI does not offer, and no gas row
-    // of the profile covers them
+    // of the chain profile covers them
     println!(
         "\nNOT RUN step 4 (confidential shield and transfer): no Zether or PQZ token in the pay fixture; \
          the SDK's Zether fixture quotes by an app gas figure the TUI does not offer"

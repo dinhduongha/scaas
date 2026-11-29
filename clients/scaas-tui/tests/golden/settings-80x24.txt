@@ -7,7 +7,7 @@ scaas-tui  Seeds  Accounts  Activity  Endpoints [Settings]
 │ASCII             off (on under ascii = true or a non-UTF-8 locale)           │
 │key map           vim                                                         │
 │clipboard         on (when on: y copies an id or an address, by OSC 52)       │
-│default profile   local                                                       │
+│chain profile     local                                                       │
 │                                                                              │
 │caps in force (tui.toml may lower each, never raise it):                      │
 │  max_fee_per_gas 1000000000000  (the build's)                                │

@@ -3,7 +3,7 @@
 //! (`unverified` for a locked seed's rows, `delegated` from `account marks` on the chosen chain), its name, kind and id whole;
 //! the selection follows the row's id, never its index (CLI-TUI-08 (7)); `/` filters the rows by a substring of their drawn
 //! (inert) text, Esc clears it (CLI-TUI-18). From a row: its balances on the chosen chain ([`super::balances`]) and its
-//! receive view ([`super::receive`]). The chains are the EVM profiles in use; with none, the screens say so. UNAUDITED.
+//! receive view ([`super::receive`]). The chains are the EVM chain profiles in use; with none, the screens say so. UNAUDITED.
 
 use super::balances::Bal;
 use super::seeds::Seeds;
@@ -22,7 +22,7 @@ pub enum Mark {
     Unverified,
     /// an EVM row whose code is an EIP-7702 designator (`account marks`)
     Delegated,
-    /// a token off the profile's reviewed list
+    /// a token off the chain profile's reviewed list
     Unlisted,
 }
 

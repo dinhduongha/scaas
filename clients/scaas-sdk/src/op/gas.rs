@@ -4,8 +4,8 @@
 //! base rows keyed by the entry, the domain kind and whether the lane is used for the first time, measured with the reference
 //! signer (a native EVM key); verify rows keyed by the signer's kind, what it adds over the reference. The figure is base +
 //! verify. The SDK carries no gas figure in code. Base and verify are looked up independently, each in the order: the
-//! chain's measured rows ([`crate::ChainProfile::gas`]) → the module tables the profile opts in to, in its order → the SCaaS
-//! reference table (`gas/reference.json`, data beside the SDK) if the profile opts in. Without both, the figure the app passes
+//! chain's measured rows ([`crate::ChainProfile::gas`]) → the module tables the chain profile opts in to, in its order → the SCaaS
+//! reference table (`gas/reference.json`, data beside the SDK) if the chain profile opts in. Without both, the figure the app passes
 //! on the call (one total, at most `Limits::max_gas`) → none. The quote names both sources ([`GasSources`]). Without a figure
 //! a self-relay is `GasUnquoted`; a relayed (gateway) quote reports the gas as unquoted and is not refused for it. EVM only
 //! today; every family follows the same principle with its own row shape (spec §13.3).
@@ -14,7 +14,7 @@ use crate::{GasPerItem, GasRows, GasTable, GasVerify, SdkError};
 /// A native EVM key's signer kind in the table: the reference signer.
 pub const NATIVE_EVM: u16 = 0;
 
-/// The name a profile opts in to for the SCaaS reference table.
+/// The name a chain profile opts in to for the SCaaS reference table.
 pub const REFERENCE: &str = "reference";
 
 /// The SCaaS reference table's file, generated from the forge measurement; data, not code.
@@ -28,9 +28,9 @@ pub(crate) const REFERENCE_FILE: &str = include_str!("../../gas/reference.json")
 pub enum GasFrom {
     /// a row of the chain profile, measured on that chain
     Chain,
-    /// a row of the named module table, the profile having opted in
+    /// a row of the named module table, the chain profile having opted in
     Module(String),
-    /// a row of the SCaaS reference table, the profile having opted in; not measured on this chain
+    /// a row of the SCaaS reference table, the chain profile having opted in; not measured on this chain
     Reference,
     /// the figure the app passed on the call
     App,
@@ -167,7 +167,7 @@ fn data_dependent_row(kind: &str) -> bool {
         .is_some_and(|k| DATA_DEPENDENT.contains(&k))
 }
 
-/// One part's figure and source, in the lookup order: the chain's rows → the module tables opted in (profile order) → the
+/// One part's figure and source, in the lookup order: the chain's rows → the module tables opted in (chain profile order) → the
 /// reference table if opted in; `find` reads the part's row of a table.
 fn part<T>(
     chain: &GasRows,
@@ -223,7 +223,7 @@ pub(crate) struct OpGas<'a> {
     /// a third party the entry debits besides its signer and the attached signature's owner (PR A review, finding 4:
     /// [`holder_derived`]) is, or may be, a derived UA
     pub holder: bool,
-    /// the registry the operation's contract binds (spec 2026-11-19-registry-verify-only-kinds §12: the profile's
+    /// the registry the operation's contract binds (spec 2026-11-19-registry-verify-only-kinds §12: the chain profile's
     /// `registry`), whose verify rows a table answers first ([`verify_row`]); `None`: no registry's rows
     pub registry: Option<&'a str>,
 }
@@ -895,7 +895,7 @@ mod tests {
         GasFrom::Module(n.into())
     }
 
-    /// Each part's order: chain → module (opted in, in the profile's order) → reference (opted in); each step only when the
+    /// Each part's order: chain → module (opted in, in the chain profile's order) → reference (opted in); each step only when the
     /// earlier ones have no row of that part, and a table not opted in is never read. The figure is base + verify.
     #[test]
     fn gas_lookup_order_and_opt_in() {
@@ -918,7 +918,7 @@ mod tests {
         assert_eq!(
             l(&none, &all(&["other", "vault"]), None),
             Some((3_030, src(module("other"), module("other")))),
-            "modules in the profile's order"
+            "modules in the chain profile's order"
         );
         assert_eq!(
             l(&none, &all(&[REFERENCE]), Some(9)),
@@ -1149,7 +1149,7 @@ mod tests {
         );
     }
 
-    /// CTR-UA-65: the quote takes the verify row of the registry the operation binds (the profile's), the dearest of its
+    /// CTR-UA-65: the quote takes the verify row of the registry the operation binds (the chain profile's), the dearest of its
     /// rows (the fallback worst); without one, the holder's row (no registry, no path, depth 0); a write row (W1) and a
     /// registry-less line row (the reference's) never answer; in the chain's rows and a table's alike.
     #[test]

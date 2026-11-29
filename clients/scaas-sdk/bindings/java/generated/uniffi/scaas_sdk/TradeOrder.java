@@ -9,7 +9,7 @@ public class TradeOrder {
     private java.lang.String chain;
     private java.lang.String sellToken;
     /**
-     * a DEX of the profile's list (CLI-SGN-35)
+     * a DEX of the chain profile's list (CLI-SGN-35)
      */
     private java.lang.String dex;
     private java.lang.String receiveToken;

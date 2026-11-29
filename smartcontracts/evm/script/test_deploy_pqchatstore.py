@@ -6,7 +6,9 @@ never the real deployments/. `cast keccak` hashes.
   python3 -I script/test_deploy_pqchatstore.py [<test name>…]      (from smartcontracts/evm)
 A failing test prints `FAIL <name>` and exits 1. UNAUDITED tooling."""
 
+import contextlib
 import hashlib
+import io
 import json
 import os
 import sys
@@ -131,16 +133,16 @@ def refused(name, fn, *a, **k):
     raise AssertionError(f"{name} expected")
 
 
-def setup(t, a, rel=None, profile=None):
+def setup(t, a, rel=None, chain_profile=None):
     write(t, "out/PqChatStore.sol/PqChatStore.json", a)
     write(t, "release-data/PqChatStore.json", rel or release_of(a))
-    if profile:
-        write(t, "src/chains/local-testnet/profile.json", profile)
+    if chain_profile:
+        write(t, "src/chains/local-testnet/chain-profile.json", chain_profile)
     return {
         "out": os.path.join(t, "out"),
         "release": os.path.join(t, "release-data/PqChatStore.json"),
         "books": t,
-        "profiles": t,
+        "chain_profiles": t,
         "env": ENV,
         "say": lambda s: None,
         "run4": lambda *x: 1,
@@ -246,10 +248,10 @@ def forkcheck_runs_before_the_send():
     a = artifact()
     with tempfile.TemporaryDirectory() as t:
         ran = []
-        o = setup(t, a, profile=CANCUN)
+        o = setup(t, a, chain_profile=CANCUN)
         ch = Chain(release_of(a)["address"], a["deployedBytecode"]["object"])
         run(ch, o, run4=lambda *x: ran.append((x[0], len(ch.sent))) or 1)
-        assert ran == [("cancun", 0)], ran  # check (4) at the profile's fork, nothing sent yet
+        assert ran == [("cancun", 0)], ran  # check (4) at the chain profile's fork, nothing sent yet
 
         def red(*x):
             raise f.ForkError("FORKCHECK_EXEC: red")
@@ -266,8 +268,8 @@ FUJI = (
 
 
 def fuji_dry_run_needs_a_profile():
-    """A Fuji deploy (its key from chain-uids.json) with no profile is refused by name before any send; with the committed
-    profile (cancun) the five checks run, each its line, before the send (ARCH-POS-20, review P1-1)."""
+    """A Fuji deploy (its key from chain-uids.json) with no chain profile is refused by name before any send; with the committed
+    chain profile (cancun) the five checks run, each its line, before the send (ARCH-POS-20, review P1-1)."""
     a = artifact()
     with tempfile.TemporaryDirectory() as t:
         o = setup(t, a)
@@ -275,7 +277,14 @@ def fuji_dry_run_needs_a_profile():
         e = refused("CHATSTORE_FORKCHECK", run, ch, o, env={})
         assert "FORKCHECK_PROFILE: avalanche-testnet" in e and not ch.sent, e
         lines, ran = [], []
-        run(ch, o, env={}, profiles=None, say=lines.append, run4=lambda *x: ran.append((x[0], x[2], len(ch.sent))) or 1)
+        run(
+            ch,
+            o,
+            env={},
+            chain_profiles=None,
+            say=lines.append,
+            run4=lambda *x: ran.append((x[0], x[2], len(ch.sent))) or 1,
+        )
         assert ran == [("cancun", 24576, 0)], ran
         for n in ("(1) runtime", "(3) cancun scan ok", "(4) 1 rows at cancun", "(5) 0 precompiles", "(2) gas"):
             assert any(n in s for s in lines), (n, lines)
@@ -431,7 +440,7 @@ def book_entry_under_the_chain_key():
         refused("CHATSTORE_BOOK", run, ch, dict(o, env={}))  # a chain outside chain-uids.json without DEPLOY_NAME
 
 
-# ---- the probes before a profile lists the store
+# ---- the probes before a chain profile lists the store
 
 
 def probes_write_and_read():
@@ -478,6 +487,22 @@ def the_ipqchat_id_is_the_forge_pin():
     assert "7b7acc12" not in pins
 
 
+def local_rpc_refusals():
+    """`local --out <dir> --rpc <url>` (review C-2, C-3): an empty <url> or a fifth argument other than `--rpc` is the usage,
+    nothing started; a node that answers no account (none listening) is CHATSTORE_SEND, rc 1, no traceback."""
+    for argv in (["local", "--out", "x", "--rpc", ""], ["local", "--out", "x", "--url", "http://127.0.0.1:9"]):
+        try:
+            d.main(argv)
+        except SystemExit as e:
+            assert e.code == d.__doc__, argv
+        else:
+            raise AssertionError(f"{argv}: not refused")
+    err = io.StringIO()
+    with tempfile.TemporaryDirectory() as t, contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+        rc = d.main(["local", "--out", t, "--rpc", "http://127.0.0.1:9"])
+    assert rc == 1 and "CHATSTORE_SEND" in err.getvalue(), (rc, err.getvalue())
+
+
 TESTS = [
     release_pins_the_create2_address,
     salt_is_zero,
@@ -497,6 +522,7 @@ TESTS = [
     probes_write_and_read,
     abi_encoding,
     the_ipqchat_id_is_the_forge_pin,
+    local_rpc_refusals,
 ]
 
 

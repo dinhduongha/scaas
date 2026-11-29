@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The endpoints screen (spec §7, CLI-TUI-06, CLI-RPC-04, CLI-RPC-05, CLI-RPC-11): per profile in use, its RPC policy with
+//! The endpoints screen (spec §7, CLI-TUI-06, CLI-RPC-04, CLI-RPC-05, CLI-RPC-11): per chain profile in use, its RPC policy with
 //! `n` and what it tolerates, the RPC list and the gateway list apart, per endpoint its index, label, class, host (userinfo,
 //! port, path and query dropped; an IDN as punycode) or the label only (`show = "label"`), "decides" on the first of each
 //! list, and its health as the SDK reports it. The model holds no URL: the host is cut out when it is built. UNAUDITED.
@@ -22,7 +22,7 @@ pub struct Endpoint {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Profile {
+pub struct ChainProfileView {
     pub key: String,
     pub name: Inert,
     pub chain_id: Option<u64>,
@@ -33,7 +33,7 @@ pub struct Profile {
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Endpoints {
-    pub profiles: Vec<Profile>,
+    pub chain_profiles: Vec<ChainProfileView>,
     /// the first document line the last completed frame drew
     pub top: usize,
 }
@@ -106,7 +106,7 @@ fn rows(
         .enumerate()
         .map(|(i, e)| {
             let label_only = added.iter().any(|a| {
-                a.profile == key && a.list == which && a.index == i && a.show == Show::Label
+                a.chain_profile == key && a.list == which && a.index == i && a.show == Show::Label
             });
             Endpoint {
                 index: i,
@@ -123,12 +123,12 @@ fn rows(
 }
 
 impl Endpoints {
-    /// The profiles in use, after the overlay (`added`: where it put its endpoints and how each is shown).
-    pub fn of(profiles: &[ChainProfile], added: &[Added]) -> Endpoints {
+    /// The chain profiles in use, after the overlay (`added`: where it put its endpoints and how each is shown).
+    pub fn of(chain_profiles: &[ChainProfile], added: &[Added]) -> Endpoints {
         Endpoints {
-            profiles: profiles
+            chain_profiles: chain_profiles
                 .iter()
-                .map(|p| Profile {
+                .map(|p| ChainProfileView {
                     key: p.key.clone(),
                     name: inert_name(&p.key),
                     chain_id: p.chain_id,
@@ -144,7 +144,7 @@ impl Endpoints {
     /// The SDK's error named endpoint `index` of `chain`'s RPC list as failed with `kind`.
     pub fn failed(&mut self, chain: &str, index: usize, kind: FailureKind) {
         let e = self
-            .profiles
+            .chain_profiles
             .iter_mut()
             .find(|p| p.key == chain)
             .and_then(|p| p.rpc.get_mut(index));
@@ -154,9 +154,11 @@ impl Endpoints {
     }
 }
 
-/// Per profile, its gateways' labels in its order (the quote names them by index; CLI-TUI-06: the fan-out is the profile's).
-pub fn gateway_labels(profiles: &[ChainProfile]) -> std::collections::BTreeMap<String, Vec<Inert>> {
-    profiles
+/// Per chain profile, its gateways' labels in its order (the quote names them by index; CLI-TUI-06: the fan-out is the chain profile's).
+pub fn gateway_labels(
+    chain_profiles: &[ChainProfile],
+) -> std::collections::BTreeMap<String, Vec<Inert>> {
+    chain_profiles
         .iter()
         .map(|p| {
             let labels = p

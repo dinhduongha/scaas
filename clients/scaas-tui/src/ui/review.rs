@@ -334,7 +334,7 @@ fn quote_rows(
                 .map(|i| {
                     let label = gateways
                         .get(*i as usize)
-                        .map_or("(not in the profile)", |l| l.text(look.ascii));
+                        .map_or("(not in the chain profile)", |l| l.text(look.ascii));
                     format!("#{i} {label}")
                 })
                 .collect();
@@ -344,7 +344,11 @@ fn quote_rows(
                 to.join(", ")
             };
             out.extend(row("gateways", &v(&to), look, width));
-            let fan = format!("{} of the profile's {}", q.gateways.len(), gateways.len());
+            let fan = format!(
+                "{} of the chain profile's {}",
+                q.gateways.len(),
+                gateways.len()
+            );
             out.extend(row("fan-out", &v(&fan), look, width));
         }
     }

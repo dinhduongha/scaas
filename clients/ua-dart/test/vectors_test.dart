@@ -808,9 +808,8 @@ void main() {
         final t = byKey(regs, 'ua', set['ua']);
         expect(_kind(t), m['kind'], reason: '$name');
         expect(
-          _err(
-            () => kemRecordMessage(_kind(t), _b(set['ua']), BigInt.from(k['version'] as int), _b(set['kemPk'])),
-          ).code,
+          _err(() => kemRecordMessage(_kind(t), _b(set['ua']), BigInt.from(k['version'] as int), _b(set['kemPk'])))
+              .code,
           err,
           reason: '$name',
         );

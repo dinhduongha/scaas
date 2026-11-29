@@ -320,7 +320,7 @@ pub fn ua_key_data(kind: u16, s: &[u8]) -> Result<Vec<u8>> {
         0x0104..=0x0107 | 0x0112 => super::pairing::key_data(kind, s),
         // a bls12381-multi member: its individual 0x0106-format key (spec 2026-11-19 §0 B10)
         0x0121 => super::pairing::key_data(0x0106, s),
-        // Falcon: PQClean's seeded keygen (MD-8, equal to clientkeys' per T0), vendored
+        // Falcon: the seeded round-3 keygen (MD-8, equal to clientkeys' per T0; falcon-rs, CLI-UAL-66)
         0x0130..=0x0135 => Ok(super::pqsign::keypair(kind, s)?.1),
         _ => Err(Error::Argument),
     }

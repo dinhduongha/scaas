@@ -7,9 +7,17 @@
 #   node  - the node image (default)
 #   calib - the node image + /opt/pqz-calibrate (Calibrate.dll, fresh proofs, the corpus): Task 6 only, never run as a node
 # BuildKit runs outside scripts/capped, so the stages cap themselves: cargo -j 2, dotnet -m:2.
+# BASE held below the owner .NET floor (deps round 2026-11-29: runtime >= 10.0.15): 2.2.0 ships .NET 10.0.13, 2.2.1
+# 10.0.13, 2.2.2 (newest stable) 10.0.14, 2.3.0-rc (pre-release) 11.0.0; no stable Nethermind image ships >= 10.0.15.
+# Moves to the first stable Nethermind release on the 10 line whose runtime is >= 10.0.15 (ref.sh, harness.sh,
+# leak/run.sh, NOTICE-pqz.txt with it). Review by 2026-12-31.
 ARG BASE=nethermind/nethermind:2.2.0@sha256:5cc0061e6a317e9249e1e1f537a0a40a2036525c62f1cb250943432f4c000a38
+# RUST held on bookworm (Debian 12), not trixie (deps round 2026-11-29): the same tree's n2304-kmax4096 libpqz_ffi.so
+# is b6ff9c8c... on rust:1.97.1-bookworm (clang 14.0.6) and 8cdcfb19... on rust:1.97.1-trixie@sha256:b1b3c9c0 (clang 19.1.7);
+# SelfTest.cs pins every set's reviewed library sha256, so the move is a library change: new reviewed hashes for the
+# four sets and an image rebuild (owner / review step). Review with the next reviewed library change, by 2026-12-31.
 ARG RUST=rust:1.97.1-bookworm@sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97
-ARG SDK=mcr.microsoft.com/dotnet/sdk:10.0.402-resolute@sha256:6924c5c6564690089a67509f5a6ae85d7afa28d7f0f6466ec1b8a5439764ca92
+ARG SDK=mcr.microsoft.com/dotnet/sdk:10.0.404-resolute@sha256:2d64f50ba64d62b05c0154d81a219f18f0dc5e71cb6c852199d4022edf4daec9
 ARG PQZ_SET=n2304-kmax4096
 
 FROM ${BASE} AS base

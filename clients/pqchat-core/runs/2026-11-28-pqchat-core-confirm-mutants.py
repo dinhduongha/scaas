@@ -52,7 +52,7 @@ MUTANTS = [
         "a creation accepts its session before the review",
         [(SE, "        let k = self.app.pqchat_epoch_key(seed)?;\n        let w = self\n            .wrap_members(&r.chain, &k, &sid, &sid, &members)",
           "        self.set_consent(&SessionRef { chain: r.chain.clone(), home: r.home.to_ascii_lowercase(), session_id: sid.clone() },\n"
-          "            crate::consent::Consent::Accepted, true)?;\n"
+          "            crate::consent::Consent::Accepted, true).await?;\n"
           "        let k = self.app.pqchat_epoch_key(seed)?;\n        let w = self\n            .wrap_members(&r.chain, &k, &sid, &sid, &members)")],
         SES + "nothing_is_signed_before_the_confirm",
     ),
@@ -180,7 +180,7 @@ MUTANTS += [
     ),
     (
         "a creation's room kept after its call was refused (A-1)",
-        [(SE, "                    chat.release_created(room, sid)?;", "                    let _ = (room, sid);")],
+        [(SE, "                    chat.release_created(room, sid).await?;", "                    let _ = (room, sid);")],
         MFAKE + "created_room_unencrypted_and_bound_by_create",
     ),
     (

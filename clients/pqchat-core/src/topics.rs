@@ -12,6 +12,7 @@
 //! author: `MsigAuthorPlanned`.
 //! Nothing here is encrypted; bodies are public, untrusted Markdown (rendered by the front-end, P46).
 use crate::confirm::{Path, Prepared, RecordWrite};
+use crate::content::BODY_MAX;
 use crate::model::{self, at, ZERO32};
 use crate::net::Unsigned;
 use crate::session::{seed_of, Me};
@@ -32,6 +33,22 @@ pub const FOLD_DEFAULT: u64 = 5;
 /// The most ids one `entryRows` call takes (`PqChat.ENTRY_ROWS_MAX`, CTR-CHAT-30).
 pub const ROWS_MAX: usize = 64;
 
+/// The store item of a draft (CLI-PQC-18 F5): a reply to `parent`'s in `topic_id`, or a post's (`parent` `None`). Each id
+/// `0x` and 64 hex digits (any case), else `Argument` (review C-5 (a): a name in the part's manifest, as the chain's `bytes32`).
+fn draft_key(topic_id: &str, parent: Option<&str>) -> Result<String, PqChatError> {
+    let id = |s: &str| {
+        let s = s.to_ascii_lowercase();
+        crate::content::id_ok(&s)
+            .then_some(s)
+            .ok_or(PqChatError::Sdk(scaas_sdk::SdkError::Argument))
+    };
+    Ok(format!(
+        "draft:{}:{}",
+        id(topic_id)?,
+        id(parent.unwrap_or(ZERO32))?
+    ))
+}
+
 /// The review line of every topic record (review E-2): once signed it may land whenever a relayer or anyone sends it, until
 /// its nonce or `seq` is used.
 pub const NO_DEADLINE: &str =
@@ -44,7 +61,7 @@ pub const MARKDOWN: &str = "text/markdown";
 pub const PAGE_MAX: u64 = 64;
 const ZERO20: &str = "0x0000000000000000000000000000000000000000";
 
-/// Where a topic write goes: the SDK profile's chain and the `PqChat` instance.
+/// Where a topic write goes: the SDK chain profile's chain and the `PqChat` instance.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct At {
     pub chain: String,
@@ -375,6 +392,52 @@ impl PqChat {
             .await?;
         self.topic_write(on, me, "IPqChat.setTopicWriter", "w", r, prepared, path)
             .await
+    }
+
+    /// The draft of a post (`parent` `None`) or of a reply to `parent` in `topic_id` (CLI-PQC-18 F5): local only, kept in
+    /// the user profile's sealed store, never synced or sent. `Argument` on a store that is not sealed.
+    pub async fn draft(
+        &self,
+        topic_id: &str,
+        parent: Option<String>,
+    ) -> Result<Option<String>, PqChatError> {
+        let key = self.draft_item(topic_id, parent.as_deref())?;
+        Ok(crate::Items(&*self.store)
+            .get::<Option<String>>(&key)
+            .await?
+            .flatten())
+    }
+
+    /// Keeps `body` as the draft of a post or reply (see [`PqChat::draft`]); `None` clears it: the item is removed, not kept
+    /// empty (review C-5 (b)). `Argument` on a store that is not sealed, and for a body above [`BODY_MAX`] bytes (review C-5
+    /// (c)), nothing written.
+    // ponytail: the draft's text is a plain `String` (not wiped), as the post's body the user sends from it; so are its copies
+    // on the way out of the store (`Item.value`, `ProfileStore::load`'s `to_vec`; review C-5 (d), user-profiles spec §7.2)
+    pub async fn set_draft(
+        &self,
+        topic_id: &str,
+        parent: Option<String>,
+        body: Option<String>,
+    ) -> Result<(), PqChatError> {
+        let key = self.draft_item(topic_id, parent.as_deref())?;
+        if body.as_ref().is_some_and(|b| b.len() > BODY_MAX) {
+            return Err(PqChatError::Sdk(scaas_sdk::SdkError::Argument));
+        }
+        let items = crate::Items(&*self.store);
+        match body {
+            None => items.delete(&key).await,
+            Some(b) => items
+                .update::<Option<String>, _>(&key, |_| Ok(Some(b.clone())))
+                .await
+                .map(drop),
+        }
+    }
+
+    fn draft_item(&self, topic_id: &str, parent: Option<&str>) -> Result<String, PqChatError> {
+        match self.store.sealed() {
+            true => draft_key(topic_id, parent),
+            false => Err(PqChatError::Sdk(scaas_sdk::SdkError::Argument)),
+        }
     }
 
     /// A post (`parent` `None`) or a reply to `parent` in `topic_id` (P41), Markdown, with an optional `ref` (stored as

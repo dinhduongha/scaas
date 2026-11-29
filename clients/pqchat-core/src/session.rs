@@ -42,12 +42,14 @@ pub enum StoreEntry {
     },
     #[serde(rename_all = "camelCase")]
     Chain {
+        #[serde(deserialize_with = "decimal")]
         chain_id: String,
         chain_uid: String,
         contract: String,
     },
     #[serde(rename_all = "camelCase")]
     Chainstore {
+        #[serde(deserialize_with = "decimal")]
         chain_id: String,
         chain_uid: String,
         contract: String,
@@ -62,14 +64,61 @@ pub enum StoreEntry {
     Libp2p,
 }
 
+/// A store entry's `chainId` (UA-7 §4.2, spec 2026-11-21 §5.5: `<decimal u64>`) read as a JSON number or a decimal string;
+/// written as the string. A string that is not the canonical decimal names no chain (the entry is not served).
+fn decimal<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    #[derive(serde::Deserialize)]
+    #[serde(untagged)]
+    enum Id {
+        Text(String),
+        Number(u64),
+    }
+    Ok(match <Id as serde::Deserialize>::deserialize(d)? {
+        Id::Text(t) => t,
+        Id::Number(n) => n.to_string(),
+    })
+}
+
 impl StoreEntry {
+    /// The identity of a chain entry (UA-7 §4.2: distinct by `(chainId, chainUid, contract)`), as it resolves: its kind, its
+    /// chain id (a JSON number read as its decimal), `chain_uid` and `contract` in lower case.
+    fn chain_identity(&self) -> Option<(bool, String, String, String)> {
+        match self {
+            StoreEntry::Chain {
+                chain_id,
+                chain_uid,
+                contract,
+            }
+            | StoreEntry::Chainstore {
+                chain_id,
+                chain_uid,
+                contract,
+            } => Some((
+                matches!(self, StoreEntry::Chainstore { .. }),
+                chain_id.clone(),
+                chain_uid.to_ascii_lowercase(),
+                contract.to_ascii_lowercase(),
+            )),
+            _ => None,
+        }
+    }
     /// A store that holds messages (`libp2p` signals calls only).
     pub fn holds_messages(&self) -> bool {
         !matches!(self, StoreEntry::Libp2p)
     }
-    /// A store this build reads and writes (CLI-PQC-02: Matrix and `PqChat` chain stores).
+    /// A store this build reads and writes (CLI-PQC-02: Matrix, `PqChat` chain stores and `PqChatStore`s).
     pub fn implemented(&self) -> bool {
-        matches!(self, StoreEntry::Matrix { .. } | StoreEntry::Chain { .. })
+        matches!(
+            self,
+            StoreEntry::Matrix { .. } | StoreEntry::Chain { .. } | StoreEntry::Chainstore { .. }
+        )
+    }
+    /// A store on a chain, written by `storeMessage` (gas under the session's spend consent): `chain` or `chainstore`.
+    pub fn on_chain(&self) -> bool {
+        matches!(
+            self,
+            StoreEntry::Chain { .. } | StoreEntry::Chainstore { .. }
+        )
     }
 }
 
@@ -85,7 +134,7 @@ pub struct Info {
 }
 
 /// UA-7 §4.2's list rules (`StoreListInvalid`): at least one message store; at most one Matrix, HCS, Waku and `libp2p`
-/// entry; chain entries distinct; the Matrix map only with a Matrix store. Then every kind implemented (`StoreUnsupported`).
+/// entry; chain entries distinct by their identity (not their spelling); the Matrix map only with a Matrix store. Then every kind implemented (`StoreUnsupported`).
 pub fn check_stores(i: &Info) -> Result<(), PqChatError> {
     let count = |f: fn(&StoreEntry) -> bool| i.stores.iter().filter(|s| f(s)).count();
     let matrix = count(|s| matches!(s, StoreEntry::Matrix { .. }));
@@ -95,10 +144,10 @@ pub fn check_stores(i: &Info) -> Result<(), PqChatError> {
         count(|s| matches!(s, StoreEntry::Waku { .. })),
         count(|s| matches!(s, StoreEntry::Libp2p)),
     ];
-    let mut chains: Vec<&StoreEntry> = i
+    let mut chains: Vec<_> = i
         .stores
         .iter()
-        .filter(|s| matches!(s, StoreEntry::Chain { .. } | StoreEntry::Chainstore { .. }))
+        .filter_map(StoreEntry::chain_identity)
         .collect();
     let n = chains.len();
     chains.sort();
@@ -198,7 +247,7 @@ impl Then for EpochWrite {
         // anything leaves the device (CLI-PQC-05); released when the first write cannot be prepared (review A-1)
         let room = match &self.create {
             Some((s, Some(room))) => {
-                chat.bind_created(room, &s.session_id)?;
+                chat.bind_created(room, &s.session_id).await?;
                 Some((room, &s.session_id))
             }
             _ => None,
@@ -220,14 +269,15 @@ impl Then for EpochWrite {
             Ok(x) => x,
             Err(e) => {
                 if let Some((room, sid)) = room {
-                    chat.release_created(room, sid)?;
+                    chat.release_created(room, sid).await?;
                 }
                 return Err(e);
             }
         };
         if let Some((s, _)) = &self.create {
             // the creator's own session: accepted on this device
-            chat.set_consent(s, crate::consent::Consent::Accepted, true)?;
+            chat.set_consent(s, crate::consent::Consent::Accepted, true)
+                .await?;
         }
         Ok(Built {
             session_id: self.session_id,
@@ -798,7 +848,7 @@ impl PqChat {
     }
 
     /// The write `item` with the most of `n` wraps whose quote the SDK accepts, found by bisection: a quote refused as a
-    /// transaction that does not fit (`GasAboveTxCap`: regular gas above the profile's cap or the whole above the block's
+    /// transaction that does not fit (`GasAboveTxCap`: regular gas above the chain profile's cap or the whole above the block's
     /// limit; `Revert`: the simulation out of gas, which the SDK's endpoint layer gives as a revert without data) bounds it from
     /// above, an accepted one from below; when not even one wrap fits, that refusal. No limit of ours assumed (UA-7 P11).
     pub(crate) async fn fit<F: Fn(usize) -> Value>(

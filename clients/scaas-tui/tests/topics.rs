@@ -430,7 +430,7 @@ fn sec(b: &[u8]) -> Arc<SecretBytes> {
 
 async fn world() -> World {
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![],
+        chain_profiles: vec![],
         store: scaas_sdk::vault::MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -460,6 +460,8 @@ async fn world() -> World {
             registry: REGISTRY.into(),
             factory: FACTORY.into(),
             tree_gas: None,
+            chainstore_code_hash: None,
+            chainstore_address: None,
         }],
         ..PqChatConfig::default()
     };

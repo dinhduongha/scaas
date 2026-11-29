@@ -38,6 +38,8 @@ macro_rules! frb_hint {
 compile_error!("scaas-sdk needs the feature `vault` (every module does)");
 #[cfg(all(feature = "vectors", not(debug_assertions)))]
 compile_error!("scaas-sdk's feature `vectors` is test-only: never in a release build");
+#[cfg(all(feature = "test-hooks", not(debug_assertions)))]
+compile_error!("scaas-sdk's feature `test-hooks` is test-only: never in a release build");
 
 // decisions CLI-SDK-33 (100): the UniFFI surface is built over `evm` (the reference library's default features); UniFFI's
 // `#[uniffi::export]` on an impl block exports every method whatever its `#[cfg]`, so a list entry under `evm` cannot drop out
@@ -76,8 +78,12 @@ pub mod frb;
 pub mod line;
 #[cfg(feature = "evm")]
 pub mod op;
-/// Without `evm`: the operation rows alone (spec §13.4), which the families' operations write ahead (plan T41.soroban)
-#[cfg(all(feature = "soroban", not(feature = "evm")))]
+/// Without `evm`: the operation rows alone (spec §13.4), which the families' operations write ahead (plan T41.soroban) and an
+/// import's preview reads (user-profiles review C-5)
+#[cfg(all(
+    any(feature = "soroban", feature = "user-profile"),
+    not(feature = "evm")
+))]
 pub(crate) mod op {
     pub(crate) mod state;
 }
@@ -93,6 +99,8 @@ pub mod surface;
 #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 pub mod sync_cpp;
 pub(crate) mod text;
+#[cfg(feature = "user-profile")]
+pub mod user_profile;
 pub mod vault;
 #[cfg(feature = "wallet")]
 pub mod wallet;
@@ -120,7 +128,7 @@ use scaas_rpc::endpoint::{READ_TIMEOUT_MS, SLOW_TIMEOUT_MS, TIMEOUT_MS};
 use scaas_rpc::{Endpoint, NodeList};
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use tokio::sync::{broadcast, Semaphore};
 
 /// The binding surface's version (§16.3): starts at 1, raised by any change a generated binding could misread.
@@ -163,8 +171,12 @@ pub mod bits {
     pub const EVM: u64 = 1 << 30;
     /// T41.arweave: Arweave uploads and reads (CLI-SDK-21)
     pub const ARWEAVE: u64 = 1 << 31;
-    /// development profiles: `Finality::Depth(0)` on any chain (owner 2026-11-23, T26 B-22); never in a release build
-    pub const DEV_PROFILES: u64 = 1 << 32;
+    /// development chain profiles: `Finality::Depth(0)` on any chain (owner 2026-11-23, T26 B-22); never in a release build
+    pub const DEV_CHAIN_PROFILES: u64 = 1 << 32;
+    /// user-profiles: many protected local profiles (spec 2026-11-27-user-profiles §11)
+    pub const USER_PROFILE: u64 = 1 << 33;
+    /// user-profiles spec §7.5: the test KDF set and hooks; never in a release build nor a binding
+    pub const TEST_HOOKS: u64 = 1 << 34;
 }
 
 /// The load check of a binding (spec §16.3): `AbiMismatch` unless this library's `api_version` is `expect_api`, it has every
@@ -227,58 +239,60 @@ pub fn features() -> u64 {
         (cfg!(feature = "substrate"), SUBSTRATE),
         (cfg!(feature = "evm"), EVM),
         (cfg!(feature = "arweave"), ARWEAVE),
-        (cfg!(feature = "dev-profiles"), DEV_PROFILES),
+        (cfg!(feature = "dev-chain-profiles"), DEV_CHAIN_PROFILES),
+        (cfg!(feature = "user-profile"), USER_PROFILE),
+        (cfg!(feature = "test-hooks"), TEST_HOOKS),
     ];
     on.iter()
         .filter(|(enabled, _)| *enabled)
         .fold(0, |acc, (_, bit)| acc | bit)
 }
 
-/// The local development chain's id (anvil's and Hardhat's default): the one profile `Finality::Depth(0)` opens on outside a
-/// `dev-profiles` build (owner 2026-11-23, T26 B-22).
+/// The local development chain's id (anvil's and Hardhat's default): the one chain profile `Finality::Depth(0)` opens on outside a
+/// `dev-chain-profiles` build (owner 2026-11-23, T26 B-22).
 pub(crate) const LOCAL_CHAIN_ID: u64 = 31337;
 
-/// A chain as the SDK holds it once its profile passed `Sdk::open`'s checks: the profile, its EVM pool, its gateway list.
+/// A chain as the SDK holds it once its chain profile passed `Sdk::open`'s checks: the chain profile, its EVM pool, its gateway list.
 pub(crate) struct Chain {
-    // read by the chain calls of `account` and `wallet`; a build of `vault` alone holds the profile and reads none of it
+    // read by the chain calls of `account` and `wallet`; a build of `vault` alone holds the chain profile and reads none of it
     #[cfg_attr(not(any(feature = "account", feature = "wallet")), allow(dead_code))]
-    pub(crate) profile: ChainProfile,
+    pub(crate) chain_profile: ChainProfile,
     /// an EVM chain's one pool for the session (closing review P2-3): its identity checks, head floors and failover counts
-    /// hold across calls; pinned to the profile's `chain_uid`
+    /// hold across calls; pinned to the chain profile's `chain_uid`
     #[cfg(feature = "evm")]
     pub(crate) pool: Option<Arc<scaas_rpc::evm::EvmPool>>,
-    #[allow(dead_code)] // the gateways of a profile without the `wallet` feature
+    #[allow(dead_code)] // the gateways of a chain profile without the `wallet` feature
     pub(crate) gateways: Option<NodeList>,
-    /// the profile's PQZ verifiers (spec §9.3; owner 2026-11-19, T16-a)
+    /// the chain profile's PQZ verifiers (spec §9.3; owner 2026-11-19, T16-a)
     #[cfg(feature = "pqz")]
     pub(crate) verifiers: Option<scaas_rpc::node::VerifierClient>,
-    /// a NEAR profile's family client (plan T24), named by its genesis hash: `chain_uid`'s 32 bytes in base58
+    /// a NEAR chain profile's family client (plan T24), named by its genesis hash: `chain_uid`'s 32 bytes in base58
     #[cfg(all(feature = "wallet", feature = "near"))]
     pub(crate) near: Option<Arc<scaas_rpc::near::Near>>,
-    /// an Algorand profile's family client (plan T24), named by its genesis hash: `chain_uid`'s 32 bytes in base64
+    /// an Algorand chain profile's family client (plan T24), named by its genesis hash: `chain_uid`'s 32 bytes in base64
     #[cfg(all(feature = "wallet", feature = "algorand"))]
     pub(crate) algorand: Option<Arc<scaas_rpc::algorand::Algorand>>,
-    /// a Cosmos profile's family client (plan T24), named by its params' chain id
+    /// a Cosmos chain profile's family client (plan T24), named by its params' chain id
     #[cfg(all(feature = "wallet", feature = "cosmos"))]
     pub(crate) cosmos: Option<Arc<scaas_rpc::cosmos::Cosmos>>,
-    /// an Aptos profile's family client (plan T24), named by its params' chain id
+    /// an Aptos chain profile's family client (plan T24), named by its params' chain id
     #[cfg(all(feature = "wallet", feature = "aptos"))]
     pub(crate) aptos: Option<Arc<scaas_rpc::aptos::Aptos>>,
-    /// a Solana profile's family client (plan T24.solana), named by its genesis hash (`chain_uid`'s 32 bytes in base58), and
+    /// a Solana chain profile's family client (plan T24.solana), named by its genesis hash (`chain_uid`'s 32 bytes in base58), and
     /// its params' program
     #[cfg(all(feature = "wallet", feature = "solana"))]
     pub(crate) solana: Option<(Arc<scaas_rpc::solana::Solana>, [u8; 32])>,
-    /// a Soroban profile's family client (plan T24.soroban), named by its params' passphrase, and the XLM SAC's contract id
+    /// a Soroban chain profile's family client (plan T24.soroban), named by its params' passphrase, and the XLM SAC's contract id
     #[cfg(all(feature = "wallet", feature = "soroban"))]
     pub(crate) soroban: Option<(Arc<scaas_rpc::soroban::Soroban>, [u8; 32])>,
-    /// a Sui profile's GraphQL client (plan T24.sui), named by `chain_uid` (the genesis checkpoint's digest) in base58
+    /// a Sui chain profile's GraphQL client (plan T24.sui), named by `chain_uid` (the genesis checkpoint's digest) in base58
     #[cfg(all(feature = "wallet", feature = "sui"))]
     pub(crate) sui: Option<Arc<scaas_rpc::sui::SuiGraphql>>,
-    /// a TON profile's family client (plan T24.ton): its TON Center endpoints (`rpc`); endpoint 0 is this network by the
-    /// profile constant, the later ones by its masterchain block's root hash (scaas-rpc T24.6)
+    /// a TON chain profile's family client (plan T24.ton): its TON Center endpoints (`rpc`); endpoint 0 is this network by the
+    /// chain profile constant, the later ones by its masterchain block's root hash (scaas-rpc T24.6)
     #[cfg(all(feature = "wallet", feature = "ton"))]
     pub(crate) ton: Option<Arc<scaas_rpc::ton::Ton>>,
-    /// a profile's Substrate side (T32's read part: Polkadot Hub), named by its params' genesis, and its SS58 prefix
+    /// a chain profile's Substrate side (T32's read part: Polkadot Hub), named by its params' genesis, and its SS58 prefix
     #[cfg(all(feature = "wallet", feature = "substrate"))]
     pub(crate) substrate: Option<(Arc<scaas_rpc::substrate::Substrate>, u16)>,
 }
@@ -304,11 +318,20 @@ impl Drop for Rt {
 
 /// The top object (spec §4).
 pub struct Sdk {
+    /// the chains with their pools and gateway lists; emptied by [`Sdk::close`] (the pools dropped with the credentials they
+    /// hold); read through [`Sdk::chain_where`]
     #[allow(dead_code)]
-    pub(crate) chains: Vec<Chain>,
+    chains: RwLock<Vec<Arc<Chain>>>,
+    /// the tasks this SDK spawned (exported calls, detached sends, the watch loop), aborted by [`Sdk::close`]; `None`: closed,
+    /// every later call `ProfileLocked` (user-profiles spec §10 "lock")
+    tasks: Mutex<Option<Vec<tokio::task::AbortHandle>>>,
+    /// held (read) by every task of [`Sdk::task`] until its future ends or is dropped; [`Sdk::close`] takes it (write) to wait
+    /// for the tasks it aborted
+    #[cfg(not(target_arch = "wasm32"))]
+    running: Arc<tokio::sync::RwLock<()>>,
     pub(crate) limits: Limits,
     /// the module gas tables of the configuration and the SCaaS reference table (`reference`); a chain reads one only when its
-    /// profile opts in (spec §13.3)
+    /// chain profile opts in (spec §13.3)
     #[allow(dead_code)] // read by the quote (`wallet`)
     pub(crate) gas_tables: Vec<GasTable>,
     #[cfg_attr(not(feature = "evm"), allow(dead_code))] // read by the EVM operations
@@ -357,7 +380,18 @@ pub struct Sdk {
     /// the tests' count of SCaaS signatures made (`op::submit::sign`)
     #[cfg(all(test, feature = "evm"))]
     pub(crate) signs: std::sync::atomic::AtomicU32,
+    /// a user profile's `Sdk` (`UserProfile::sdk`): the open profile, held as long as this `Sdk` lives (review C-4: its instance
+    /// lock with it), its core read by [`Sdk::secrets_allowed`]; unset for a plain [`Sdk::open`]
+    #[cfg(feature = "user-profile")]
+    pub(crate) profile: std::sync::OnceLock<Arc<scaas_profile::OpenProfile>>,
+    /// test-only (feature `test-hooks`): called at the named points of an unlock, a hidden open and [`Sdk::close`] (review C-1)
+    #[cfg(feature = "test-hooks")]
+    pub(crate) test_hook: Mutex<Option<TestHook>>,
 }
+
+/// Test-only (feature `test-hooks`): a hook called with a point's name ([`Sdk::close`], the unlocks).
+#[cfg(feature = "test-hooks")]
+pub(crate) type TestHook = Arc<dyn Fn(&'static str) + Send + Sync>;
 
 /// The configuration's module gas tables, then the SCaaS reference table: `Argument` for a module named `reference`, two of one
 /// name, or a family other than `evm` (the only one with a table today).
@@ -377,16 +411,16 @@ fn gas_tables(modules: Vec<GasTable>) -> Result<Vec<GasTable>, SdkError> {
 
 #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl Sdk {
-    /// Checks the configuration and builds the endpoint lists; no network I/O. Refuses: a profile without a `0x` + 64 hex
-    /// `chain_uid` and two profiles with one `key` (`Argument`); an empty RPC list (`EndpointListEmpty`); `strict_majority` with
+    /// Checks the configuration and builds the endpoint lists; no network I/O. Refuses: a chain profile without a `0x` + 64 hex
+    /// `chain_uid` and two chain profiles with one `key` (`Argument`); an empty RPC list (`EndpointListEmpty`); `strict_majority` with
     /// one endpoint, a scheme other than `http` / `https`, or two equal endpoints (`scaas-rpc`'s codes); a gas opt-in naming a
     /// table the SDK does not hold (or one twice), a module gas table named `reference`, of a family other than `evm`, or two of
     /// one name (`Argument`).
     pub async fn open(config: SdkConfig) -> Result<Arc<Sdk>, SdkError> {
         let gas_tables = gas_tables(config.gas_tables)?;
         let mut keys = HashSet::new();
-        let mut chains = Vec::with_capacity(config.profiles.len());
-        for p in config.profiles {
+        let mut chains = Vec::with_capacity(config.chain_profiles.len());
+        for p in config.chain_profiles {
             if !config::is_word_hex(&p.chain_uid) {
                 return Err(SdkError::Argument);
             }
@@ -396,10 +430,10 @@ impl Sdk {
             if p.family_params.as_ref().is_some_and(|f| !f.fits(p.family)) {
                 return Err(SdkError::Argument);
             }
-            // the head as final (`Depth(0)`) only on a local chain (anvil's chain id) or in a `dev-profiles` build (owner
+            // the head as final (`Depth(0)`) only on a local chain (anvil's chain id) or in a `dev-chain-profiles` build (owner
             // 2026-11-23, T26 B-22): on a real chain it would make decisive and decryption reads rest on the head
             if p.finality == Finality::Depth(0)
-                && !cfg!(feature = "dev-profiles")
+                && !cfg!(feature = "dev-chain-profiles")
                 && !(p.family == Family::Evm && p.chain_id == Some(LOCAL_CHAIN_ID))
             {
                 return Err(SdkError::Argument);
@@ -475,7 +509,7 @@ impl Sdk {
                 }
                 _ => None,
             };
-            // a Cosmos profile's family client (plan T24.cosmos): its CometBFT endpoints (`rpc`) and its REST gateways, named by
+            // a Cosmos chain profile's family client (plan T24.cosmos): its CometBFT endpoints (`rpc`) and its REST gateways, named by
             // the chain id of its params
             #[cfg(all(feature = "wallet", feature = "cosmos"))]
             let cosmos = match &p.family_params {
@@ -491,7 +525,7 @@ impl Sdk {
                 ))),
                 _ => None,
             };
-            // an Aptos profile's family client (plan T24.aptos): its REST endpoints (`rpc`), named by the chain id of its
+            // an Aptos chain profile's family client (plan T24.aptos): its REST endpoints (`rpc`), named by the chain id of its
             // params; the reads use no Indexer API, so the indexer slot holds the same list, never asked
             #[cfg(all(feature = "wallet", feature = "aptos"))]
             let aptos = match &p.family_params {
@@ -504,7 +538,7 @@ impl Sdk {
                 }
                 _ => None,
             };
-            // a Solana profile's family client (plan T24.solana): its JSON-RPC endpoints (`rpc`), named by the genesis hash;
+            // a Solana chain profile's family client (plan T24.solana): its JSON-RPC endpoints (`rpc`), named by the genesis hash;
             // the params' program decoded to its 32 bytes, else `Argument`
             #[cfg(all(feature = "wallet", feature = "solana"))]
             let solana = match &p.family_params {
@@ -524,7 +558,7 @@ impl Sdk {
                 }
                 _ => None,
             };
-            // a Soroban profile's family client (plan T24.soroban): its RPC endpoints (`rpc`), named by the params' passphrase,
+            // a Soroban chain profile's family client (plan T24.soroban): its RPC endpoints (`rpc`), named by the params' passphrase,
             // whose SHA-256 (`ua-rs`'s) must be `chain_uid`; the XLM SAC decoded from its strkey, else `Argument`
             #[cfg(all(feature = "wallet", feature = "soroban"))]
             let soroban = match &p.family_params {
@@ -548,7 +582,7 @@ impl Sdk {
                 }
                 _ => None,
             };
-            // a Sui profile's GraphQL client (plan T24.sui): its params' endpoints, pinned to `chain_uid` in base58
+            // a Sui chain profile's GraphQL client (plan T24.sui): its params' endpoints, pinned to `chain_uid` in base58
             #[cfg(all(feature = "wallet", feature = "sui"))]
             let sui = match &p.family_params {
                 Some(FamilyParams::Sui {
@@ -564,7 +598,7 @@ impl Sdk {
                 }
                 _ => None,
             };
-            // a TON profile's family client (plan T24.ton): its TON Center endpoints (`rpc`)
+            // a TON chain profile's family client (plan T24.ton): its TON Center endpoints (`rpc`)
             #[cfg(all(feature = "wallet", feature = "ton"))]
             let ton = match p.family {
                 Family::Ton => Some(Arc::new(scaas_rpc::ton::Ton::new(
@@ -572,7 +606,7 @@ impl Sdk {
                 ))),
                 _ => None,
             };
-            // a profile's Substrate side (T32's read part): its params' endpoints, named by the params' genesis
+            // a chain profile's Substrate side (T32's read part): its params' endpoints, named by the params' genesis
             #[cfg(all(feature = "wallet", feature = "substrate"))]
             let substrate = match &p.family_params {
                 Some(FamilyParams::Substrate {
@@ -589,7 +623,7 @@ impl Sdk {
                 )),
                 _ => None,
             };
-            // T41.evm step 0: a well-formed EVM profile needs the feature `evm` (the shared `FeatureMissing`; `open` reads
+            // T41.evm step 0: a well-formed EVM chain profile needs the feature `evm` (the shared `FeatureMissing`; `open` reads
             // nothing and derives no key)
             if p.family == Family::Evm && !cfg!(feature = "evm") {
                 return Err(SdkError::FeatureMissing);
@@ -618,7 +652,7 @@ impl Sdk {
                 )?)?)
             };
             chains.push(Chain {
-                profile: p,
+                chain_profile: p,
                 #[cfg(feature = "evm")]
                 pool,
                 gateways,
@@ -646,14 +680,21 @@ impl Sdk {
         }
         let rt = runtime(config.runtime)?;
         let keystore = vault::KeystoreFile::new(config.store.clone());
-        // the keystore is read once here: a container this build refuses is refused at open
-        keystore.load().await?;
+        // the keystore is read once here: a container this build refuses is refused at open; a migrated user profile's store
+        // refuses it until it is sealed (user-profiles spec §12), and its first vault call after the seal reads it
+        match keystore.load().await {
+            Err(SdkError::ProfilePassphraseRequired) | Ok(_) => {}
+            Err(e) => return Err(e),
+        }
         let (events, _) = broadcast::channel(config.limits.event_queue.max(1) as usize);
         let heavy = Arc::new(Semaphore::new(
             config.limits.max_concurrent_heavy.max(1) as usize
         ));
         Ok(Arc::new(Sdk {
-            chains,
+            chains: RwLock::new(chains.into_iter().map(Arc::new).collect()),
+            tasks: Mutex::new(Some(vec![])),
+            #[cfg(not(target_arch = "wasm32"))]
+            running: Arc::default(),
             limits: config.limits,
             gas_tables,
             clock: config.clock,
@@ -684,31 +725,140 @@ impl Sdk {
             state_seen: std::sync::atomic::AtomicU64::new(watch::REV_UNSEEN),
             #[cfg(all(test, feature = "evm"))]
             signs: std::sync::atomic::AtomicU32::new(0),
+            #[cfg(feature = "user-profile")]
+            profile: std::sync::OnceLock::new(),
+            #[cfg(feature = "test-hooks")]
+            test_hook: Mutex::new(None),
         }))
     }
 
     /// Runs `f` on the SDK's runtime and waits for it (spec §14): a generator that polls the caller's future from a foreign
     /// executor never runs I/O outside a reactor, a dropped caller future leaves the task to complete, and a panic inside it is
     /// `Internal`. Rust-only (outside the binding surface).
+    /// After [`Sdk::close`] it is `ProfileLocked`, and a task the close aborted ends `ProfileLocked`; a task cancelled otherwise
+    /// (an adopted runtime shut down under it) is `Internal` (review C-8).
     #[cfg(not(target_arch = "wasm32"))]
     pub async fn spawn<T: Send + 'static>(
         &self,
         f: impl Future<Output = Result<T, SdkError>> + Send + 'static,
     ) -> Result<T, SdkError> {
-        match &self.rt {
-            Some(rt) => rt.handle.spawn(f).await.map_err(|_| SdkError::Internal)?,
-            None => f.await,
+        match self.task(f)?.await {
+            Ok(r) => r,
+            Err(e) if e.is_cancelled() && self.live().is_err() => Err(SdkError::ProfileLocked),
+            Err(_) => Err(SdkError::Internal),
         }
     }
 
     /// wasm32: one thread, the page's event loop; `f` is awaited where it is called (the RPC transport's futures are not
-    /// `Send` there, so no runtime handle could take them).
+    /// `Send` there, so no runtime handle could take them), so [`Sdk::close`] aborts nothing: a call in flight runs to its end.
     #[cfg(target_arch = "wasm32")]
     pub async fn spawn<T: 'static>(
         &self,
         f: impl Future<Output = Result<T, SdkError>> + 'static,
     ) -> Result<T, SdkError> {
+        self.live()?;
         f.await
+    }
+
+    /// `f` as a task of the SDK's runtime (else of the current one), its abort handle kept for [`Sdk::close`]: the check and
+    /// the push under one lock, so no task starts after the close (`ProfileLocked`).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn task<F>(&self, f: F) -> Result<tokio::task::JoinHandle<F::Output>, SdkError>
+    where
+        F: Future + Send + 'static,
+        F::Output: Send + 'static,
+    {
+        let mut tasks = self.tasks.lock().unwrap_or_else(PoisonError::into_inner);
+        live(&tasks)?;
+        // `close` waits for this guard: it goes with the future, at its end or its abort
+        let running = self
+            .running
+            .clone()
+            .try_read_owned()
+            .map_err(|_| SdkError::ProfileLocked)?;
+        let f = async move {
+            let _running = running;
+            f.await
+        };
+        let h = match &self.rt {
+            Some(rt) => rt.handle.spawn(f),
+            None => tokio::spawn(f),
+        };
+        if let Some(t) = tasks.as_mut() {
+            t.retain(|a| !a.is_finished());
+            t.push(h.abort_handle());
+        }
+        Ok(h)
+    }
+
+    /// `ProfilePassphraseRequired` on an unprotected user profile's `Sdk` (user-profiles spec §7.6, §12): the first check of
+    /// every call that would create a secret, before any work; a migrated "default" is unprotected until `set_passphrase` too.
+    /// A plain [`Sdk::open`] is not a profile's: always `Ok`.
+    pub(crate) fn secrets_allowed(&self) -> Result<(), SdkError> {
+        #[cfg(feature = "user-profile")]
+        if self.profile.get().is_some_and(|p| !p.core().protected()) {
+            return Err(SdkError::ProfilePassphraseRequired);
+        }
+        Ok(())
+    }
+
+    /// `ProfileLocked` once [`Sdk::close`] ran.
+    pub(crate) fn live(&self) -> Result<(), SdkError> {
+        live(&self.tasks.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+
+    /// Closes the SDK for good (user-profiles spec §10 "lock", §11): the closed flag first, so every later call is
+    /// `ProfileLocked`; its tasks (exported calls in flight, detached sends, the watch loop) aborted; every seed and hidden set
+    /// locked, as `Vault::lock_all` (an unlock or a hidden open checks the flag under its map's lock before it keeps a wallet,
+    /// so none is kept after the flag: review C-1); its chains' pools and gateway lists dropped; then it waits for the aborted
+    /// tasks to end (one polled at the abort runs to its next await), so no request leaves on it once `close` returned.
+    /// Returns the abandoned hidden operations, as `lock_all`. wasm32: nothing is aborted or waited for (a call runs where it is
+    /// awaited, a detached send on the page's event loop): those in flight finish after the close (review C-8). Again: nothing.
+    pub async fn close(&self) -> Vec<String> {
+        let tasks = self
+            .tasks
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        tasks.into_iter().flatten().for_each(|t| t.abort());
+        #[cfg(feature = "test-hooks")]
+        self.hook("close");
+        let out = self.lock_every().await;
+        let chains =
+            std::mem::take(&mut *self.chains.write().unwrap_or_else(PoisonError::into_inner));
+        drop(chains);
+        #[cfg(not(target_arch = "wasm32"))]
+        drop(self.running.write().await);
+        out
+    }
+
+    /// Test-only (feature `test-hooks`): the hook at `point`, when one is set.
+    #[cfg(feature = "test-hooks")]
+    pub(crate) fn hook(&self, point: &'static str) {
+        let h = self
+            .test_hook
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        if let Some(h) = h {
+            h(point);
+        }
+    }
+
+    /// The first chain `pred` takes (`ChainUnknown`; `ProfileLocked` after [`Sdk::close`]).
+    #[cfg(feature = "wallet")]
+    pub(crate) fn chain_where(
+        &self,
+        pred: impl Fn(&Chain) -> bool,
+    ) -> Result<Arc<Chain>, SdkError> {
+        self.live()?;
+        self.chains
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .iter()
+            .find(|c| pred(c))
+            .cloned()
+            .ok_or(SdkError::ChainUnknown)
     }
 
     /// `f` off the async workers, at most `Limits::max_concurrent_heavy` at once (scrypt, Argon2id, proofs, slow keygen).
@@ -717,6 +867,7 @@ impl Sdk {
         f: impl FnOnce() -> Result<T, SdkError> + Send + 'static,
     ) -> Result<T, SdkError> {
         use std::sync::atomic::Ordering::SeqCst;
+        self.live()?;
         let _permit = self.heavy.acquire().await.map_err(|_| SdkError::Internal)?;
         let (now, max) = (self.heavy_now.clone(), self.heavy_max.clone());
         let job = move || {
@@ -788,53 +939,49 @@ impl Sdk {
         t.map_or(0, |d| d.as_secs())
     }
 
-    /// The signing window of chain `chain`: its profile's, else `Limits::max_valid_secs`.
+    /// The signing window of chain `chain`: its chain profile's, else `Limits::max_valid_secs`.
     #[cfg(feature = "evm")]
     pub(crate) fn window(&self, chain: &str) -> u64 {
-        self.chains
-            .iter()
-            .find(|c| c.profile.key == chain)
-            .and_then(|c| c.profile.max_valid_secs)
+        self.chain(chain)
+            .ok()
+            .and_then(|c| c.chain_profile.max_valid_secs)
             .unwrap_or(self.limits.max_valid_secs)
     }
 
-    /// The verifier client of chain `chain`'s PQZ verifiers (`ChainUnknown`; `VerdictRefused`: the profile lists none).
+    /// The verifier client of chain `chain`'s PQZ verifiers (`ChainUnknown`; `VerdictRefused`: the chain profile lists none).
     #[cfg(feature = "pqz")]
     pub(crate) fn verifiers(
         &self,
         chain: &str,
     ) -> Result<scaas_rpc::node::VerifierClient, SdkError> {
-        let c = self
-            .chains
-            .iter()
-            .find(|c| c.profile.key == chain)
-            .ok_or(SdkError::ChainUnknown)?;
+        let c = self.chain(chain)?;
         c.verifiers.clone().ok_or(SdkError::VerdictRefused)
     }
 
-    /// The chain of profile `chain` (`ChainUnknown`).
+    /// The chain of chain profile `chain` (`ChainUnknown`; `ProfileLocked` after [`Sdk::close`]).
     #[cfg(feature = "wallet")]
-    pub(crate) fn chain(&self, chain: &str) -> Result<&Chain, SdkError> {
-        self.chains
-            .iter()
-            .find(|c| c.profile.key == chain)
-            .ok_or(SdkError::ChainUnknown)
+    pub(crate) fn chain(&self, chain: &str) -> Result<Arc<Chain>, SdkError> {
+        self.chain_where(|c| c.chain_profile.key == chain)
     }
 
-    /// An EVM chain's profile, chain id and the session's pool (`ChainUnknown`; `Argument`: not an EVM profile with a chain id).
+    /// An EVM chain's chain profile, chain id and the session's pool (`ChainUnknown`; `Argument`: not an EVM chain profile with a chain id).
     #[cfg(feature = "evm")]
     pub(crate) fn evm(
         &self,
         chain: &str,
     ) -> Result<(ChainProfile, u64, Arc<scaas_rpc::evm::EvmPool>), SdkError> {
-        let c = self
-            .chains
-            .iter()
-            .find(|c| c.profile.key == chain)
-            .ok_or(SdkError::ChainUnknown)?;
-        let id = c.profile.chain_id.ok_or(SdkError::Argument)?;
+        let c = self.chain(chain)?;
+        let id = c.chain_profile.chain_id.ok_or(SdkError::Argument)?;
         let pool = c.pool.clone().ok_or(SdkError::Argument)?;
-        Ok((c.profile.clone(), id, pool))
+        Ok((c.chain_profile.clone(), id, pool))
+    }
+}
+
+/// The closed flag of [`Sdk::tasks`]: `ProfileLocked` once closed.
+fn live(tasks: &Option<Vec<tokio::task::AbortHandle>>) -> Result<(), SdkError> {
+    match tasks {
+        Some(_) => Ok(()),
+        None => Err(SdkError::ProfileLocked),
     }
 }
 

@@ -37,7 +37,7 @@ sealed class Event with _$Event {
   const factory Event.opState({required String op, required OpState state}) =
       Event_OpState;
 
-  /// A watched token's balance moved at the profile's final block (spec §14).
+  /// A watched token's balance moved at the chain profile's final block (spec §14).
   const factory Event.balanceChanged({
     required String account,
     required String chain,
@@ -53,6 +53,13 @@ sealed class Event with _$Event {
 
   /// Another process changed `sdk.state` (R17): its `rev` now.
   const factory Event.stateChanged({required BigInt rev}) = Event_StateChanged;
+
+  /// user-profiles spec §6, §7.2, §11: an index row or name hint that differs from the profile's envelope; an item, a
+  /// manifest, an envelope or a generation below its manifest or anchor; an item its manifest lists but whose file is
+  /// missing. No field: no id, name or path.
+  const factory Event.profileIndexMismatch() = Event_ProfileIndexMismatch;
+  const factory Event.profileRollback() = Event_ProfileRollback;
+  const factory Event.profileDamaged() = Event_ProfileDamaged;
 }
 
 /// What is known of an operation in flight (spec §13.5): none of it ends the operation.
@@ -85,6 +92,10 @@ enum InFlight {
   /// by this SDK (owner 2026-11-19, ruling A). It is signed and may still land by another relayer until its nonce is spent or
   /// `validUntil` passes; `resend` tries again, a cancel of the lane's nonce ends it.
   simRefused,
+
+  /// imported with a profile (user-profiles spec §10.1, CLI-UPR-18): its stored state only, never read on the chain or sent
+  /// until the user's word, `Op::follow_imported`
+  imported,
 }
 
 @freezed

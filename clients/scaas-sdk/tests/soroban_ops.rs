@@ -120,6 +120,8 @@ struct Node {
     oldest: u64,
     /// review T26 B-3: the next `getTransaction` answers first, then the transaction lands (its status and spends) behind it
     land_on_status: bool,
+    /// every JSON-RPC request answered (user-profiles plan W4)
+    reads: usize,
 }
 
 impl Node {
@@ -138,6 +140,7 @@ impl Node {
             close_time: NOW,
             oldest: 1,
             land_on_status: false,
+            reads: 0,
         }
     }
 }
@@ -172,6 +175,7 @@ fn source_auth() -> Vec<u8> {
 
 fn answer(n: &mut Node, body: &[u8]) -> (u16, Vec<u8>) {
     let r: Value = serde_json::from_slice(body).unwrap();
+    n.reads += 1;
     let nr = file("native/soroban-tx.json");
     let nid = hexb(nr["networkId"].as_str().unwrap());
     let result = match r["method"].as_str().unwrap() {
@@ -267,6 +271,10 @@ struct T {
     /// the `chain_uid` the gateway announces for its Soroban chain (`GET /v1/gateway`)
     gw_uid: Arc<Mutex<String>>,
     clock: Arc<AtomicU64>,
+    /// the SDK's store (user-profiles plan W4: a row marked as a profile import marks it)
+    // read only by the evm-gated `mark_imported`
+    #[cfg_attr(not(feature = "evm"), allow(dead_code))]
+    store: Arc<MemoryStore>,
 }
 
 fn key(t: &T, index: u32) -> NativeKeyRef {
@@ -352,7 +360,7 @@ async fn setup_class(
         (202, br#"{"status":"queued","intent_id":"0x01"}"#.to_vec())
     }))
     .await;
-    let profile = ChainProfile {
+    let chain_profile = ChainProfile {
         key: CHAIN.into(),
         family: Family::Soroban,
         chain_id: None,
@@ -387,9 +395,10 @@ async fn setup_class(
     };
     let clock = Arc::new(AtomicU64::new(NOW));
     let c2 = clock.clone();
+    let store = MemoryStore::new();
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![profile],
-        store: MemoryStore::new(),
+        chain_profiles: vec![chain_profile],
+        store: store.clone(),
         authenticator: None,
         rp_id: None,
         runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
@@ -429,6 +438,7 @@ async fn setup_class(
         gateway: bodies,
         gw_uid,
         clock,
+        store,
     }
 }
 
@@ -511,7 +521,7 @@ async fn prepare_refusals_beside_their_control() {
     r.contract = fam()["sac"].as_str().unwrap().into();
     assert_eq!(
         code(t.w.soroban_prepare(r).await),
-        "ProfileMismatch",
+        "ChainProfileMismatch",
         "an unlisted token"
     );
     let mut r = pay(&t);
@@ -664,13 +674,13 @@ async fn a_handed_off_pay_imports_with_each_check_and_lands() {
     // each check in its order
     let mut b = blob.clone();
     b.chain_uid = format!("0x{}", "11".repeat(32));
-    assert_eq!(import(b, me.clone()).await, "ProfileMismatch");
+    assert_eq!(import(b, me.clone()).await, "ChainProfileMismatch");
     let mut b = blob.clone();
     b.contract = fam()["sac"].as_str().unwrap().into();
     b.message["invocation"]["contract"] = json!(b.contract);
     assert_eq!(
         import(b, me.clone()).await,
-        "ProfileMismatch",
+        "ChainProfileMismatch",
         "an unlisted contract"
     );
     let mut b = blob.clone();
@@ -1075,7 +1085,7 @@ async fn an_own_landing_between_the_reads_is_never_consumed() {
 }
 
 /// Review T26 B-4 (CLI-SDK-08, CLI-SDK-09): a `SorobanPrepared` is a plain record a caller can build, so `soroban_submit` and
-/// `soroban_hand_off` run `prepare`'s checks again before the subject signs: an unlisted token (`ProfileMismatch`), another
+/// `soroban_hand_off` run `prepare`'s checks again before the subject signs: an unlisted token (`ChainProfileMismatch`), another
 /// `from` (`Argument`), an expiry ledger beyond the window (`Argument`), a `valid_until` past or beyond the window
 /// (`ValidUntilRefused`); nothing is signed or sent. The twins: the prepared op as `prepare` gave it submits and hands off.
 #[tokio::test(flavor = "multi_thread")]
@@ -1088,7 +1098,7 @@ async fn submit_and_hand_off_check_a_handed_back_op_again() {
                 contract: fam()["sac"].as_str().unwrap().into(),
                 ..p.clone()
             },
-            "ProfileMismatch",
+            "ChainProfileMismatch",
         ),
         (
             SorobanPrepared {
@@ -1142,7 +1152,7 @@ async fn submit_and_hand_off_check_a_handed_back_op_again() {
 }
 
 /// Spec §4 (the sibling of review T26 B-7, controller call): the gateway path posts only to a gateway that announces the
-/// profile's `chain_uid` for its Soroban chain; one of another chain is not used, none left is `ProfileMismatch` at the quote
+/// chain profile's `chain_uid` for its Soroban chain; one of another chain is not used, none left is `ChainProfileMismatch` at the quote
 /// and at the submit, nothing posted. The twin: `a_pay_through_the_gateways_is_the_vectors_signed_op`.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_gateway_of_another_chain_takes_no_op() {
@@ -1155,8 +1165,65 @@ async fn a_gateway_of_another_chain_takes_no_op() {
     *t.gw_uid.lock().unwrap() = format!("0x{}", "61".repeat(32));
     assert_eq!(
         code(t.w.soroban_quote(p.clone(), SorobanPath::Gateway).await),
-        "ProfileMismatch"
+        "ChainProfileMismatch"
     );
-    assert_eq!(code(t.w.soroban_submit(p, q).await), "ProfileMismatch");
+    assert_eq!(code(t.w.soroban_submit(p, q).await), "ChainProfileMismatch");
     assert!(t.gateway.lock().unwrap().is_empty(), "nothing posted");
+}
+
+#[cfg(feature = "evm")]
+/// Row `op` of `sdk.state` marked `imported`, as a profile import marks it (user-profiles spec §10.1; `scaas-profile`
+/// `export.rs` `mark_imported`).
+async fn mark_imported(t: &T, op: &str) {
+    use scaas_sdk::vault::{SecureStore, StorePolicy};
+    let item = t
+        .store
+        .get("sdk.state".into(), String::new())
+        .await
+        .unwrap()
+        .unwrap();
+    let mut v: Value = serde_json::from_slice(&item.bytes).unwrap();
+    v["rev"] = json!(item.rev + 1);
+    for r in v["ops"].as_array_mut().unwrap() {
+        if r["op"] == op {
+            r["state"] = json!("imported");
+        }
+    }
+    t.store
+        .put_if(
+            "sdk.state".into(),
+            Some(item.rev),
+            serde_json::to_vec(&v).unwrap(),
+            StorePolicy::default(),
+        )
+        .await
+        .unwrap();
+}
+
+/// User-profiles plan W4 (spec §10.1, §14; CLI-UPR-18): a Soroban op marked `imported` is not followed or wrapped again without
+/// the user's word: `soroban_follow` answers `imported` with no request and `soroban_resend` is `Argument`; after
+/// `Op::follow_imported` it is followed as a sent row. The controls first: the row `sent` reads, and its resend is built.
+#[cfg(feature = "evm")]
+#[tokio::test(flavor = "multi_thread")]
+async fn w4_imported_soroban_op_not_followed_without_the_word() {
+    let t = setup(None, scaas_rpc::Policy::Failover, None).await;
+    let p = t.w.soroban_prepare(pay(&t)).await.unwrap();
+    let q =
+        t.w.soroban_quote(p.clone(), SorobanPath::Gateway)
+            .await
+            .unwrap();
+    let id = t.w.soroban_submit(p, q).await.unwrap();
+    let reads = |t: &T| t.node.lock().unwrap().reads;
+    let n = reads(&t);
+    assert_eq!(t.w.soroban_follow(id.clone()).await.unwrap(), "sent");
+    assert!(reads(&t) > n, "control: a sent row reads");
+    assert_eq!(code(t.w.soroban_resend(id.clone()).await), "Ok", "control");
+    mark_imported(&t, &id).await;
+    let n = reads(&t);
+    assert_eq!(t.w.soroban_follow(id.clone()).await.unwrap(), "imported");
+    assert_eq!(code(t.w.soroban_resend(id.clone()).await), "Argument");
+    assert_eq!(reads(&t), n, "no request without the word");
+    t.sdk.op().follow_imported(id.clone()).await.unwrap();
+    assert_eq!(t.w.soroban_follow(id).await.unwrap(), "sent");
+    assert!(reads(&t) > n, "followed: the chain read");
 }

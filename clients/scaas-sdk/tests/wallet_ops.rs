@@ -96,7 +96,7 @@ async fn setup(gateways: usize) -> T {
     for _ in 0..gateways {
         gws.push(endpoint(&serve(chain.clone()).await));
     }
-    let profile = ChainProfile {
+    let chain_profile = ChainProfile {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
@@ -128,7 +128,7 @@ async fn setup(gateways: usize) -> T {
     };
     let store = MemoryStore::new();
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![profile],
+        chain_profiles: vec![chain_profile],
         store: store.clone(),
         authenticator: None,
         rp_id: None,
@@ -180,12 +180,17 @@ async fn setup(gateways: usize) -> T {
 /// A signed operation of another party as a row of `sdk.state` (public data, the row's own form): its contract and calldata,
 /// its job `op` naming `token` (a relay fee's paid call). Returns its id.
 async fn plant_row(t: &T, contract: &str, calldata: &str) -> String {
+    plant_row_in(t, contract, calldata, "sent").await
+}
+
+/// [`plant_row`] with the row's state `state` (`imported`: as a user profile import marks it).
+async fn plant_row_in(t: &T, contract: &str, calldata: &str, state: &str) -> String {
     use scaas_sdk::vault::{SecureStore, StorePolicy};
     let op = "0f0f0f0f-0f0f-4f0f-8f0f-0f0f0f0f0f0f";
     let row = json!({"op": op, "chain": "local", "entry": "mtxBurn", "struct": "UABurn", "kind": "token", "contract": contract,
         "from": "", "batch": "", "nonce": "", "valid_until": 0, "digest": format!("0x{}", "00".repeat(32)),
         "op_json": {"entry": "mtxBurn", "contract": "token", "token": contract, "struct": "UABurn"}, "calldata": calldata,
-        "raw": null, "tx_id": null, "tx_nonce": null, "path": "gateway", "payer": null, "from_block": 0, "state": "sent",
+        "raw": null, "tx_id": null, "tx_nonce": null, "path": "gateway", "payer": null, "from_block": 0, "state": state,
         "detail": "Queued", "landed": null, "relayer_bound": false});
     // under the store's lock, as the SDK's own writes of `sdk.state` (a send task may be writing a row)
     let _lock = t.store.lock("sdk.state".into()).await.unwrap();
@@ -540,7 +545,7 @@ fn leaves(prefix: &str, m: &Value, out: &mut Vec<(String, String)>) {
 
 /// The bodies the fake got, JSON-RPC and gateway, that carry `hex` (no `0x`).
 /// A gas row for every entry and domain kind (the transfer on ids too), signed by a native EVM key (the tests' imported key),
-/// on a fresh lane or not (owner 2026-11-19, ruling B: the profile's own rows).
+/// on a fresh lane or not (owner 2026-11-19, ruling B: the chain profile's own rows).
 fn gas_rows() -> GasRows {
     let mut keys: Vec<(String, String)> = scaas_ua::wallet::entries::entry_rows()
         .into_iter()
@@ -1106,6 +1111,34 @@ async fn relay_fee_job_carries_its_call() {
     );
 }
 
+/// Review B-1 (CLI-UPR-18, owner 2026-11-28 (4)): a relay fee's paid call that is an `imported` operation is `Argument`
+/// before `follow_imported` (its job would ride to the gateways inside the fee's); after the word it is prepared.
+#[tokio::test(flavor = "multi_thread")]
+async fn b1_relay_fee_refuses_an_imported_call() {
+    let t = setup(1).await;
+    let v = load("smartcontracts/vectors/typed/typed_ops.json");
+    let d = &v["ops"]["UARelayFee"]["domains"]["token"];
+    let m = &v["ops"]["UARelayFee"]["message"];
+    let call = plant_row_in(&t, &s(&m["target"]), &s(&d["relayedCall"]), "imported").await;
+    let req = || RelayFee {
+        signer: t.signer.clone(),
+        chain: "local".into(),
+        token: s(&d["domain"]["verifyingContract"]),
+        call: call.clone(),
+        payee: s(&m["payee"]),
+        value: s(&m["value"]),
+        batch: s(&m["batch"]),
+        valid_until: s(&m["validUntil"]).parse().unwrap(),
+        relayer: s(&m["relayer"]),
+    };
+    assert_eq!(
+        code(t.sdk.wallet().prepare_relay_fee(req()).await),
+        "Argument"
+    );
+    t.sdk.op().follow_imported(call.clone()).await.unwrap();
+    assert_eq!(code(t.sdk.wallet().prepare_relay_fee(req()).await), "Ok");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn ua_execute_decoded_only() {
     let t = setup(0).await;
@@ -1228,7 +1261,7 @@ async fn domain_kind_from_the_contract() {
     t.chain.lock().unwrap().domains.get_mut(zether).unwrap().1 = format!("0x{}", "61".repeat(32));
     assert_eq!(
         code(t.sdk.wallet().prepare_burn(burn(zether)).await),
-        "ProfileMismatch"
+        "ChainProfileMismatch"
     );
 }
 

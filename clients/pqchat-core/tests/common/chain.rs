@@ -171,6 +171,20 @@ fn sec(s: &str) -> Arc<SecretBytes> {
     Arc::new(SecretBytes::from_zeroizing(Zeroizing::new(s.as_bytes().to_vec())).unwrap())
 }
 
+/// `PqChatStore`'s runtime code hash as its release data pins it (`smartcontracts/evm/release-data/PqChatStore.json`).
+pub fn store_code_hash() -> String {
+    release("runtimeCodeHash")
+}
+
+/// The field `k` of `release-data/PqChatStore.json`, lower case.
+pub fn release(k: &str) -> String {
+    let rel: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(format!("{}/release-data/PqChatStore.json", sc())).unwrap(),
+    )
+    .unwrap();
+    rel[k].as_str().unwrap().to_ascii_lowercase()
+}
+
 /// A deployed local chain with the SDK over it: anvil, or (the path-less delta P8, P8b) a node the runner started and
 /// deployed to, named by `PQCHAT_CHAIN_RPC` with its book `PQCHAT_CHAIN_BOOK` and a funded key `PQCHAT_CHAIN_FUNDER`
 /// (runs/2026-11-27-treekem-pathless-nethermind.sh: the local copy of the SCaaS testnet's chain, chain id 31337).
@@ -192,6 +206,9 @@ impl Local {
             chains: vec![ChainConf {
                 chain: CHAIN.into(),
                 chain_uid: self.uid.clone(),
+                // the release data's `PqChatStore` runtime code hash and address (spec 2026-11-21 §5.5, C4)
+                chainstore_code_hash: Some(store_code_hash()),
+                chainstore_address: Some(release("address")),
                 registry: self.registry.clone(),
                 factory: self.factory.clone(),
                 // the chain's TreeKEM gas rows, the release data an app ships (the path-less delta P8: on a node that
@@ -226,7 +243,7 @@ impl Local {
     }
 }
 
-/// The chain's profile `key` over the endpoints `rpc` (`(url, class)`, in order) with `finality`.
+/// The chain profile `key` over the endpoints `rpc` (`(url, class)`, in order) with `finality`.
 pub fn profile_of(
     key: &str,
     rpc: &[(&str, scaas_rpc::Class)],
@@ -271,11 +288,11 @@ pub fn profile_of(
     }
 }
 
-/// More profiles of the same chain beside [`CHAIN`]'s, from `(rpc, uid, registry, factory)` (the e2e's: another finality,
+/// More chain profiles of the same chain beside [`CHAIN`]'s, from `(rpc, uid, registry, factory)` (the e2e's: another finality,
 /// another endpoint list).
 pub type Extra<'a> = &'a dyn Fn(&str, &str, &str, &str) -> Vec<ChainProfile>;
 
-/// The SDK over the anvil at `rpc` (profile [`CHAIN`], its final block the latest) and `extra`, with the repository seed
+/// The SDK over the anvil at `rpc` (chain profile [`CHAIN`], its final block the latest) and `extra`, with the repository seed
 /// imported; its seed id.
 async fn sdk_at(
     rpc: &str,
@@ -284,7 +301,7 @@ async fn sdk_at(
     factory: &str,
     extra: Vec<ChainProfile>,
 ) -> (Arc<Sdk>, String) {
-    let mut profiles = vec![profile_of(
+    let mut chain_profiles = vec![profile_of(
         CHAIN,
         &[(rpc, scaas_rpc::Class::Named)],
         uid,
@@ -292,9 +309,9 @@ async fn sdk_at(
         factory,
         Finality::Depth(0),
     )];
-    profiles.extend(extra);
+    chain_profiles.extend(extra);
     let sdk = Sdk::open(SdkConfig {
-        profiles,
+        chain_profiles,
         store: Vaults::new(),
         authenticator: None,
         rp_id: None,
@@ -371,7 +388,7 @@ pub async fn local_with(
     local_with_extra(accounts, instances, &|_, _, _, _| vec![]).await
 }
 
-/// [`local_with`] with `extra` profiles in the SDK the tests write through.
+/// [`local_with`] with `extra` chain profiles in the SDK the tests write through.
 pub async fn local_with_extra(
     accounts: &[(u32, bool, u16)],
     instances: usize,

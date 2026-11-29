@@ -134,7 +134,7 @@ pub fn offers(row: &Row) -> Vec<ChatOp> {
 /// The Matrix client's state as the view knows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Client {
-    /// the profile's stored session asked for
+    /// the Matrix profile's stored session asked for
     Opening,
     /// no stored session (or it failed by this code): the login is offered
     SignedOut(Option<&'static str>),

@@ -24,7 +24,7 @@ pub struct Entry {
     pub fields: &'static [(&'static str, &'static str)],
 }
 
-/// The chain word field (`chain_uid`; empty: the profile's).
+/// The chain word field (`chain_uid`; empty: the chain profile's).
 pub const CHAIN_UID: &str = "chain uid";
 /// A `b` field's words and a `v` field's separator.
 pub const YES_NO: &str = "a yes / no field takes yes or no";

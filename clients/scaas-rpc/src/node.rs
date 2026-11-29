@@ -206,7 +206,7 @@ impl NodeClient {
     }
 
     /// `GET /v1/gateway` of gateway `i` alone (NODE-GW-05): what it announces, never another gateway's answer (a client checks
-    /// each gateway's `chain_uid` against its own pinned profile before it posts there).
+    /// each gateway's `chain_uid` against its own pinned chain profile before it posts there).
     pub async fn gateway_at(&self, i: usize) -> Result<Value, RpcError> {
         let failed = |f| RpcError::EndpointAllFailed {
             last: Some(f),

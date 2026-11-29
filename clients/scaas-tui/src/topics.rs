@@ -89,9 +89,9 @@ impl std::fmt::Debug for TopicReq {
 }
 
 /// The chains `pqchat-core` serves: each EVM chain profile with a registry and a factory.
-pub fn conf(profiles: &[ChainProfile]) -> PqChatConfig {
+pub fn conf(chain_profiles: &[ChainProfile]) -> PqChatConfig {
     PqChatConfig {
-        chains: profiles
+        chains: chain_profiles
             .iter()
             .filter(|p| p.family == Family::Evm)
             .filter_map(|p| {
@@ -101,6 +101,9 @@ pub fn conf(profiles: &[ChainProfile]) -> PqChatConfig {
                     registry: p.registry.clone()?,
                     factory: p.factory.clone()?,
                     tree_gas: None,
+                    // no `chainstore` entry served: the topics keep nothing on a chain store
+                    chainstore_code_hash: None,
+                    chainstore_address: None,
                 })
             })
             .collect(),

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T24.algorand (spec §8.7; decisions CLI-SDK-15's Change of 2026-11-21): `wallet().balances` on an Algorand profile,
+//! Plan T24.algorand (spec §8.7; decisions CLI-SDK-15's Change of 2026-11-21): `wallet().balances` on an Algorand chain profile,
 //! against a fake algod (`tests/common/fake_http.rs`, local only) answering in algod's shapes (`/v2/transactions/params`,
 //! `/v2/status`, `/v2/accounts/{a}?exclude=all`, `/v2/applications/{app}/box?name=b64:…`). One token app's boxes, `"b" ‖ pk32`
 //! for an address and `"u" ‖ id32` for a UA id, each a 32-byte big-endian amount (NET-ALG; kept apart from NEAR's per-token
@@ -178,7 +178,7 @@ fn token(address: &str, symbol: &str, decimals: u8) -> ListedToken {
     }
 }
 
-fn profile(rpc: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
+fn chain_profile(rpc: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
     ChainProfile {
         key: "algorand-testnet".into(),
         family: Family::Algorand,
@@ -212,7 +212,7 @@ fn profile(rpc: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
 
 async fn sdk(p: ChainProfile) -> Arc<Sdk> {
     Sdk::open(SdkConfig {
-        profiles: vec![p],
+        chain_profiles: vec![p],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -234,7 +234,7 @@ async fn read(p: ChainProfile, id: &str) -> Result<Balances, SdkError> {
 }
 
 async fn balances(rpc: &[&str], id: &str) -> Result<Balances, SdkError> {
-    read(profile(rpc, scaas_rpc::Policy::Failover), id).await
+    read(chain_profile(rpc, scaas_rpc::Policy::Failover), id).await
 }
 
 fn code<T>(r: Result<T, SdkError>) -> &'static str {
@@ -246,7 +246,7 @@ fn amounts(b: &Balances) -> Vec<&str> {
 }
 
 /// The positive control: the account's `amount` (microalgos) and each token app's `"b" ‖ pk` box, all naming one round, which
-/// is `block`; the tokens as the profile lists them.
+/// is `block`; the tokens as the chain profile lists them.
 #[tokio::test(flavor = "multi_thread")]
 async fn algorand_balances_at_one_round() {
     let f = node();
@@ -336,7 +336,7 @@ async fn algorand_holder_and_token_forms() {
     }
     assert!(seen.lock().unwrap().is_empty(), "nothing read");
     for t in ["01001", "0", "usdc", "18446744073709551616", ""] {
-        let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+        let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
         p.tokens.push(token(t, "X", 0));
         assert_eq!(code(read(p, ALICE).await), "Argument", "{t:?}");
     }
@@ -426,7 +426,7 @@ async fn algorand_two_endpoints_one_down() {
     assert_eq!(r.native.as_deref(), Some("2500000"), "endpoint 0 first");
 }
 
-/// The profile's `chain_uid` is the genesis hash, base64 as algod names it: an endpoint of another genesis is dropped.
+/// The chain profile's `chain_uid` is the genesis hash, base64 as algod names it: an endpoint of another genesis is dropped.
 #[tokio::test(flavor = "multi_thread")]
 async fn algorand_endpoint_of_another_genesis_is_dropped() {
     let (other, good) = (node(), node());
@@ -458,7 +458,7 @@ async fn algorand_strict_majority_agrees_at_one_round() {
     }
     let maj = |l: Vec<&String>| {
         let l: Vec<&str> = l.iter().map(|s| s.as_str()).collect();
-        read(profile(&l, scaas_rpc::Policy::StrictMajority), ALICE)
+        read(chain_profile(&l, scaas_rpc::Policy::StrictMajority), ALICE)
     };
     let r = maj(vec![&u[0], &u[2], &u[1]]).await.unwrap();
     assert_eq!((r.block, r.native.as_deref()), (ROUND, Some("2500000")));

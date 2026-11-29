@@ -85,7 +85,12 @@ fn open_entry(e: &SeedEntry, key: &Key, bip39: Option<&SecretBytes>) -> Result<W
             }
             // a PRF unlock opens the manifest and keeps the PRF key; the other vaults open on first use (owner 2026-11-18 (b))
             let prf = matches!(unlock, scaas_ua::wallet::Unlock::Prf(_));
-            for label in e.vaults.keys().filter(|l| l.as_str() != "seed") {
+            // a key-locked vault opens by its own passphrase only (CLI-UPR-24): never by the seed's unlock
+            for label in e
+                .vaults
+                .keys()
+                .filter(|l| l.as_str() != "seed" && !l.starts_with(super::KEY_LOCKED))
+            {
                 if prf && label.as_str() != "manifest" {
                     continue;
                 }
@@ -125,15 +130,25 @@ impl Vault {
                     }
                     other => other?,
                 };
-                {
+                let seed = Arc::new(OpenSeed { wallet });
+                #[cfg(feature = "test-hooks")]
+                sdk.hook("unlock");
+                let kept = {
                     let mut open = sdk.open.lock().unwrap_or_else(PoisonError::into_inner);
-                    // two unlocks at once: the first session stays, the second wallet is locked unused
-                    if open.contains_key(&id) {
-                        drop(open);
-                        wallet.lock();
-                        return Ok(());
+                    // review C-1: the closed flag read under the lock `Sdk::close` takes after setting it, so no wallet stays
+                    // open after a close (`ProfileLocked`); two unlocks at once: the first session stays, the second wallet is
+                    // locked unused
+                    let first = sdk.live().map(|()| !open.contains_key(&id));
+                    if matches!(first, Ok(true)) {
+                        open.insert(id.clone(), seed.clone());
                     }
-                    open.insert(id.clone(), Arc::new(OpenSeed { wallet }));
+                    first
+                };
+                #[cfg(feature = "test-hooks")]
+                sdk.hook("unlock.done");
+                if !matches!(kept, Ok(true)) {
+                    seed.wallet.lock();
+                    return kept.map(drop);
                 }
                 sdk.emit(Event::SeedUnlocked { seed: id });
                 Ok(())
@@ -158,10 +173,21 @@ impl Vault {
                     .heavy(move || open_entry(&e, &key, Some(&bip39_passphrase)))
                     .await?;
                 let id = super::seeds::uuid4()?;
-                sdk.hidden
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .insert(id.clone(), (seed, Arc::new(OpenSeed { wallet })));
+                let set = Arc::new(OpenSeed { wallet });
+                #[cfg(feature = "test-hooks")]
+                sdk.hook("unlock");
+                let kept = {
+                    let mut hidden = sdk.hidden.lock().unwrap_or_else(PoisonError::into_inner);
+                    // review C-1, as `unlock`
+                    sdk.live()
+                        .map(|()| hidden.insert(id.clone(), (seed, set.clone())))
+                };
+                #[cfg(feature = "test-hooks")]
+                sdk.hook("unlock.done");
+                if let Err(e) = kept {
+                    set.wallet.lock();
+                    return Err(e);
+                }
                 Ok(SessionSet { id })
             })
             .await
@@ -180,27 +206,59 @@ impl Vault {
     /// Locks every seed: each seed with an open main set or a hidden set (one `lock` each), so a hidden set opened on a locked
     /// seed is locked too.
     pub async fn lock_all(&self) -> Vec<String> {
-        let mut ids: BTreeSet<String> = self
-            .sdk
-            .open
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .keys()
-            .cloned()
-            .collect();
-        ids.extend(
-            self.sdk
-                .hidden
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .values()
-                .map(|(seed, _)| seed.clone()),
-        );
-        let mut out = vec![];
-        for id in ids {
-            out.extend(self.lock(id).await);
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move { Ok(sdk.lock_every().await) })
+            .await
+            .unwrap_or_default()
+    }
+
+    /// Opens the key-locked import `key` of the unlocked seed (user-profiles spec §7.4, CLI-UPR-24): its vault
+    /// `native-import-locked:<network>:<n>` by its own passphrase, typed; `Unlock::Passkey` and `Unlock::Platform` are
+    /// `Argument` (no PRF envelope opens it). Open until [`Vault::lock_key`], the seed's lock or the profile's. `VaultOpen` for a
+    /// wrong passphrase, `VaultFormat` for a vault that does not parse (one with a PRF envelope), `Argument` for an import with
+    /// no key-locked vault, `WalletLocked`. Rust-only until plan W7's bindings.
+    pub async fn unlock_key(
+        &self,
+        seed: String,
+        key: super::ImportedKey,
+        unlock: Unlock,
+    ) -> Result<(), SdkError> {
+        let Unlock::Passphrase(p) = unlock else {
+            return Err(SdkError::Argument);
+        };
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move {
+                let open = sdk.open_seed(&seed)?;
+                let e = sdk.entry(&seed).await?;
+                let label = format!("{}{}:{}", super::KEY_LOCKED, key.network, key.index);
+                if !e.vaults.contains_key(&label) {
+                    return Err(SdkError::Argument);
+                }
+                let v = vault_of(&e, &label)?;
+                sdk.heavy(move || {
+                    passphrase(&p, |p| {
+                        Ok(open
+                            .wallet
+                            .open_label_vault(&v, scaas_ua::wallet::Unlock::VaultPassphrase(p))?)
+                    })
+                })
+                .await
+            })
+            .await
+    }
+
+    /// Locks the key-locked import `key` again (user-profiles spec §7.4): its secret dropped from the seed's session, so a
+    /// signature by it is `KeyLocked` until [`Vault::unlock_key`]. `Argument` for an import that is not key-locked,
+    /// `WalletLocked`. Rust-only until plan W7's bindings.
+    pub async fn lock_key(&self, seed: String, key: super::ImportedKey) -> Result<(), SdkError> {
+        let open = self.sdk.open_seed(&seed)?;
+        let e = super::seeds::import_entry(&key)?;
+        if !open.wallet.manifest().key_locked.contains(&e) {
+            return Err(SdkError::Argument);
         }
-        out
+        Ok(open.wallet.forget_import(e.network, e.n)?)
     }
 
     /// The seed's info as listed now.
@@ -220,6 +278,7 @@ impl Sdk {
     /// The stored keystore; an older container put back (the anchor's verdict) is shown as `Event::KeystoreRollback` on every
     /// read (closing review P2-2; spec §6.3), never fatal.
     pub(crate) async fn load_keystore(&self) -> Result<super::Loaded, SdkError> {
+        self.live()?;
         let l = self.keystore.load().await?;
         if l.rollback {
             self.emit(Event::KeystoreRollback);
@@ -239,13 +298,6 @@ impl Sdk {
     /// Opens label vault `label` of the open seed on its first use (spec §6.10, owner 2026-11-18 (b)): a no-op when it is open;
     /// else through the PRF key the unlock kept (`Argument` when the seed opened by passphrase, which opens every vault at
     /// unlock). `WalletLocked`, `VaultFormat` for a label the entry has not.
-    #[cfg_attr(
-        not(any(test, feature = "evm")),
-        expect(
-            dead_code,
-            reason = "its callers sign with an imported key (`wallet`, T12) or a pqz-held one (T16)"
-        )
-    )]
     pub(crate) async fn open_on_use(&self, seed: &str, label: &str) -> Result<(), SdkError> {
         let open = self.open_seed(seed)?;
         if open.wallet.label_open(label) {
@@ -263,6 +315,30 @@ impl Sdk {
             .get(seed)
             .cloned()
             .ok_or(SdkError::Ua(scaas_ua::wallet::Error::WalletLocked))
+    }
+
+    /// `Vault::lock_all`'s work, also `Sdk::close`'s (after its closed flag): `lock_seed` for each seed with an open main set
+    /// or a hidden set.
+    pub(crate) async fn lock_every(&self) -> Vec<String> {
+        let mut ids: BTreeSet<String> = self
+            .open
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .keys()
+            .cloned()
+            .collect();
+        ids.extend(
+            self.hidden
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .values()
+                .map(|(seed, _)| seed.clone()),
+        );
+        let mut out = vec![];
+        for id in ids {
+            out.extend(self.lock_seed(&id).await);
+        }
+        out
     }
 
     /// Takes the seed and its hidden sets out of the session first (new calls are `WalletLocked` at once), then locks their

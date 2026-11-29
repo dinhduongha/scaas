@@ -111,7 +111,7 @@ A named target `<name>` reads `ONCHAIN_RPC_<NAME>`, `PRIVATE_KEY_<NAME>`, `ONCHA
 - **The chain must have:** the Amsterdam rules (NET-EVM-06, EIP-8037 included); a code size limit and a block gas limit
   that take the releases (`CHAIN_CODE_LIMIT`, default 131072; a release is one transaction, regular + state gas within
   the block, NET-EVM-11), and every transaction here asks at most 60 M; the deterministic CREATE2 deployer
-  `0x4e59b44847b379578588920cA78FbF26c0B4956C` (NET-EVM-05); its `chain_uid` profile (a `chain-uids.json` row, or
+  `0x4e59b44847b379578588920cA78FbF26c0B4956C` (NET-EVM-05); its `chain_uid` chain profile (a `chain-uids.json` row, or
   `CHAIN_UID` for `deploy.sh`); funded accounts.
 - **Deploy first:** `MATRIX_DEPLOY=1` runs `deploy.sh evm` as for local when `deployments/<key>.json` is missing (a chain not in `chain-uids.json`
   needs `DEPLOY_NAME`).

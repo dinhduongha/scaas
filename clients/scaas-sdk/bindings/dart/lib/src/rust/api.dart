@@ -95,7 +95,7 @@ Limits limitsDefault() => ScaasSdk.instance.api.crateApiLimitsDefault();
 Future<SdkHandle> sdkOpen({
   required int expectApi,
   required BigInt needFeatures,
-  required List<ChainProfile> profiles,
+  required List<ChainProfile> chainProfiles,
   String? rpId,
   required Limits limits,
   required List<GasTable> gasTables,
@@ -128,7 +128,7 @@ Future<SdkHandle> sdkOpen({
 }) => ScaasSdk.instance.api.crateApiSdkOpen(
   expectApi: expectApi,
   needFeatures: needFeatures,
-  profiles: profiles,
+  chainProfiles: chainProfiles,
   rpId: rpId,
   limits: limits,
   gasTables: gasTables,

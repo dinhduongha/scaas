@@ -1,7 +1,7 @@
 package uniffi.scaas_sdk;
 
 /**
- * One endpoint of a profile's RPC or gateway list (CLI-RPC-02): `{url, class, label, auth}`; `auth` belongs to this endpoint
+ * One endpoint of a chain profile's RPC or gateway list (CLI-RPC-02): `{url, class, label, auth}`; `auth` belongs to this endpoint
  * only and is built by the app from its own secret source.
  */
 public class EndpointConfig {

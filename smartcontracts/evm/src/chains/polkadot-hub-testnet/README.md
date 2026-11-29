@@ -5,7 +5,7 @@ Public EVM testnet. Row `polkadot-hub-testnet` of [`chain-uids.json`](../../../c
 
 **EVM tier** ([NET-EVM-20](../../../../../docs/networks/evm.md#NET-EVM-20), owner 2026-11-26): *Tier 3: not yet eligible.* REVM's hard 24,576-B runtime cap with no plan to raise it; its gas is no Ethereum gas.
 
-Profile [`profile.json`](profile.json) (`draft`, chains-arweave plan T11; the format of SDK plan T40), from the probes of
+Chain profile [`chain-profile.json`](chain-profile.json) (`draft`, chains-arweave plan T11; the format of SDK plan T40), from the probes of
 2026-11-22 (`clients/scaas-rpc/runs/2026-11-22-evm-probes.py`, chains-arweave T12; summary `2026-11-22-evm-probes-summary.txt`
 beside it; **one sample each**: the 24-h and 7-day windows of NET-EVM-19 are the operator's scheduler's, still to run):
 
@@ -21,7 +21,7 @@ beside it; **one sample each**: the 24-h and 7-day windows of NET-EVM-19 are the
 - **Caps:** runtime 24,576 B, init code 49,152 B (measured; REVM's hard cap). The header's gas limit is u64::MAX: no block cap.
   Hub gas folds `ref_time`, `proof_size` and the storage deposit into one figure; the per-transaction limit is 50 % of the
   maximum extrinsic weight, with no Ethereum gas figure, and an `eth_call` without a sender carried 2^30 gas. So the PQ fit
-  table of the other profiles does not apply here: `max_tx_gas` and the per-op verdict wait for chains-arweave T13 (the Paseo
+  table of the other chain profiles does not apply here: `max_tx_gas` and the per-op verdict wait for chains-arweave T13 (the Paseo
   measurement, on the owner's word) and T14. Nothing is disabled.
 - **Sender balance:** an `eth_call` naming a `from` is refused unless that account holds gas × price (the probe asks without a
   sender for that reason).

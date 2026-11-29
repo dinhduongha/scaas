@@ -28,7 +28,7 @@ vault = [
 ]
 # T41.evm step 0 (owner 2026-11-22, decisions CLI-SDK-32): `account` and `wallet` carry no chain code of their own (the rows,
 # the native keys, the non-EVM families' reads); every EVM call (alloy's providers, network, rpc-types, the operations, the
-# registry, the restore scan) is `evm`'s, which needs `wallet`. Without it an EVM profile is `FeatureMissing` at `Sdk::open`
+# registry, the restore scan) is `evm`'s, which needs `wallet`. Without it an EVM chain profile is `FeatureMissing` at `Sdk::open`
 account = ["vault"]
 wallet = ["vault"]
 evm = ["wallet", "scaas-rpc/evm", "scaas-rpc/node-client", "dep:alloy", "scaas-ua/fam-evm"]
@@ -61,7 +61,7 @@ sui = ["scaas-rpc/sui", "dep:bs58", "scaas-ua/fam-sui"]
 cosmos = ["scaas-rpc/cosmos", "dep:base64", "scaas-ua/fam-cosmos"]
 ton = ["scaas-rpc/ton", "scaas-ua/fam-ton"]
 # T32's read part (decisions CLI-SDK-32's Change of 2026-11-22): native DOT on Polkadot Hub's Substrate side; the SS58 form
-# and the storage key are scaas-ua's; the side is a part of Hub's profile, an EVM one, so it needs `evm`
+# and the storage key are scaas-ua's; the side is a part of Hub's chain profile, an EVM one, so it needs `evm`
 substrate = ["evm", "scaas-rpc/substrate", "scaas-ua/fam-dot"]
 file-store = ["vault"]
 # roots (c) and (d) (spec §6.6; T6): scaas-ua's Argon2id roots
@@ -81,9 +81,15 @@ native-networks = ["wallet", "scaas-ua/fam-btc", "scaas-ua/fam-near", "scaas-ua/
 raw-native = ["wallet"]
 # T41.arweave (chains-arweave plan T20; CLI-SDK-21): Arweave uploads, settlement, re-posts and reads (`src/arweave.rs`), without
 # the EVM part; the seal and the open are the app core's (`app-core`); bit 31
-# owner 2026-11-23 (T26 B-22): a development build whose profiles may take `Finality::Depth(0)` on any chain; never a release
-dev-profiles = []
+# owner 2026-11-23 (T26 B-22): a development build whose chain profiles may take `Finality::Depth(0)` on any chain; never a release
+dev-chain-profiles = []
 arweave = ["vault", "scaas-rpc/arweave", "scaas-rpc/node-client", "scaas-ua/fam-arweave"]
+# user-profiles plan UP4 (spec 2026-11-27-user-profiles §11; bit 33): many protected local profiles over `ua-rs`'s profile arena;
+# the store is the crate `scaas-profile` (owner 2026-11-27, decisions CLI-UPR-02's Change)
+user-profile = ["vault", "file-store", "scaas-ua/user-profile", "dep:scaas-profile"]
+# user-profiles spec §7.5 (bit 34): the test KDF set (8 MiB / 1 / 4) and the test hooks; refused in a release build
+# (`compile_error!` without `debug_assertions`), never in a binding (scripts/check_test_features.py, the bind-gen check)
+test-hooks = ["user-profile", "scaas-ua/test-hooks", "scaas-profile/test-hooks"]
 # the Dart adapter (src/frb.rs): the platform interfaces as records of async closures; no dependency of its own
 frb = []
 # T20b-T20h (spec §16.1): the UniFFI surface (src/binding.rs), async (Python, Kotlin, Swift, Java, C# and Go where their
@@ -100,6 +106,8 @@ wasm = ["dep:wasm-bindgen", "dep:js-sys", "dep:serde-wasm-bindgen"]
 # default-features = false: scaas-ua's defaults enable `pqz` with one set, so a build asking for another would carry two (§3.2)
 scaas-ua = { path = "../ua-rs", default-features = false }
 scaas-rpc = { path = "../scaas-rpc", default-features = false }
+# feature `user-profile`: the profile store (owner 2026-11-27), which depends on `scaas-ua` only
+scaas-profile = { path = "../scaas-profile", optional = true }
 # feature `zether` (T15): the storage layout of `scaas.zether` only (`state::ROOT`, `state::LAYOUT`); no cryptography is called
 zether-prover = { path = "../zether-prover", default-features = false, optional = true }
 serde = { version = "1", features = ["derive"] }
@@ -107,7 +115,7 @@ serde_json = "1"
 async-trait = "0.1"
 # the keystore label's NFC check (spec §6.1), the pin of scaas-ua
 unicode-normalization = "=0.1.26"
-zeroize = "=1.9.1"
+zeroize = "=1.9.2"
 # ids (seed, account, operation): a UUID v4 from 16 bytes of the OS generator (not a key)
 uuid = { version = "1", default-features = false }
 getrandom = "0.2"
@@ -148,7 +156,7 @@ serde-wasm-bindgen = { version = "0.6", optional = true }
 # "net", "io-util": tests/account.rs's fake JSON-RPC endpoints on 127.0.0.1:0
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "sync", "time", "macros", "net", "io-util"] }
 # the tests' mnemonics of every length (the reference outside the SDK; the pin of scaas-ua)
-bip39 = { version = "=2.2.2", default-features = false, features = ["alloc"] }
+bip39 = { version = "=3.0.0", default-features = false, features = ["alloc"] }
 # the test device's passkey and secure-element keys (plan T13, S1); scaas-ua's pin
 p256 = { version = "=0.14.0", default-features = false, features = ["arithmetic", "ecdsa"] }
 # the NEAR fake's view arguments, the Algorand fake's boxes (plan T24)
@@ -191,7 +199,7 @@ name = "wallet"
 required-features = ["evm"]
 
 [[test]]
-name = "evm_profiles"
+name = "evm_chain_profiles"
 required-features = ["account", "evm"]
 
 [[test]]
@@ -261,6 +269,10 @@ required-features = ["wallet", "soroban"]
 [[test]]
 name = "binding"
 required-features = ["uniffi", "account", "wallet", "zether", "pqz", "dex", "admin", "classical-roots"]
+
+[[test]]
+name = "user_profile"
+required-features = ["user-profile", "test-hooks"]
 
 [[test]]
 name = "governance_delay"

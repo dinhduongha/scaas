@@ -20,7 +20,7 @@ one program. Rules marked owner below carry the owner's words only; every means 
 1. [Scope](#1-scope)
 2. [Review and operations](#2-review-and-operations)
 3. [The terminal](#3-the-terminal)
-4. [Endpoints, profiles and limits](#4-endpoints-profiles-and-limits)
+4. [Endpoints, chain profiles and limits](#4-endpoints-chain-profiles-and-limits)
 5. [Accessibility](#5-accessibility)
 6. [Keys, clipboard and reveal](#6-keys-clipboard-and-reveal)
 7. [View models the contract lacks (Q-T3)](#7-view-models-the-contract-lacks-q-t3)
@@ -134,7 +134,7 @@ input, the draw path's own copies of the reveal.
 
 <a id="CLI-TUI-05"></a>**CLI-TUI-05** — **Text the TUI did not write is drawn through an allow-list, typed so no screen can skip it**
 (controller call; BUILT, UNAUDITED: `tests/text.rs`, `hidden_characters_escaped`, `errors_by_code`, `dex_read_text_inert`,
-`confidential_view_inert`). Outside text (from a chain, a node, a profile, the keystore's labels) has its own type, and render
+`confidential_view_inert`). Outside text (from a chain, a node, a chain profile, the keystore's labels) has its own type, and render
 functions take no other string from outside. Names and symbols from a chain or a node pass printable ASCII only; anything else is
 drawn as a visible escape (`\u{202E}`). Seed and account labels may keep letters, numbers, punctuation, symbols and spaces of known
 width, no format characters. Every such text is bounded (64 bytes for a name, 256 for a node's `detail`). A review or quote value is
@@ -144,18 +144,18 @@ outside string at a fixed column. A node `code` is shown only when it matches `[
 shown by the SDK's `code` with the TUI's own message ([CLI-SDK-13](scaas-sdk.md#CLI-SDK-13)); a node's `detail` only on request,
 marked as raw text from the node. Text printed outside the screen (start-up refusals) goes through the same filter.
 
-## 4. Endpoints, profiles and limits
+## 4. Endpoints, chain profiles and limits
 
-<a id="CLI-TUI-11"></a>**CLI-TUI-11** — **Release profiles are integrity-pinned; a profile file from the command line exists only in a
+<a id="CLI-TUI-11"></a>**CLI-TUI-11** — **Release chain profiles are integrity-pinned; a chain profile file from the command line exists only in a
 development build, under a banner** (controller call; BUILT, UNAUDITED: `profiles_pinned`). The release's chain profiles
-([CLI-SDK-15](scaas-sdk.md#CLI-SDK-15)) are compiled into the binary, or shipped beside it with a digest the binary pins; a profile
-that does not match is refused. The option `--profiles <file>` exists only in a build with the feature `dev-profiles`; such a session
+([CLI-SDK-15](scaas-sdk.md#CLI-SDK-15)) are compiled into the binary, or shipped beside it with a digest the binary pins; a chain profile
+that does not match is refused. The option `--chain-profiles <file>` exists only in a build with the feature `dev-chain-profiles`; such a session
 draws a fixed banner with the file's digest on every screen and on the review.
 
 <a id="CLI-TUI-12"></a>**CLI-TUI-12** — **Fee and gas caps come from the build, may be lowered and never raised, and are shown on the
-quote** (controller call; BUILT except per-profile caps (the SDK holds one `Limits` per `Sdk`: one `[caps]` table for every profile),
+quote** (controller call; BUILT except per-chain-profile caps (the SDK holds one `Limits` per `Sdk`: one `[caps]` table for every chain profile),
 UNAUDITED: `caps_lower_only`, `quote_shown_whole`, `settings_shown`). The SDK's `Limits` (`max_fee_per_gas`, `max_gas`, `max_cost`) are
-compiled defaults per profile; the TUI's config may lower each, never raise it, and never takes one from an endpoint. The quote shows
+compiled defaults per chain profile; the TUI's config may lower each, never raise it, and never takes one from an endpoint. The quote shows
 the caps that apply beside the quoted values; above them the SDK refuses (`FeeAboveCap`). Forward note (SPECIFIED, with user profiles,
 [CLI-UPR-11](scaas-sdk.md#CLI-UPR-11)): the lowered caps live in the profile's settings, not `tui.toml`.
 
@@ -163,10 +163,10 @@ the caps that apply beside the quoted values; above them the SDK refuses (`FeeAb
 [ARCH-POS-15](../decisions.md#ARCH-POS-15); the no-discovery narrowing is a proposal, owner may override; BUILT except the health
 counts (answers, failovers, the gateway lists' health: the SDK has no `EndpointDropped` event or counters) and the one overlay file for
 the CLI and the TUI (Q-T8 open: the TUI reads its own), UNAUDITED: `tests/endpoints.rs`, `config_refuses`). A local overlay, one file
-for the CLI and the TUI (spec Q-T8), holds separate RPC and gateway lists of `named` endpoints, appended to a profile's list unless an
+for the CLI and the TUI (spec Q-T8), holds separate RPC and gateway lists of `named` endpoints, appended to a chain profile's list unless an
 endpoint is marked `first`, which the endpoints screen shows as "decides" ([CLI-RPC-04](scaas-rpc.md#CLI-RPC-04)). The overlay may
-strengthen a profile's policy (`failover` to `strict_majority`, [CLI-RPC-05](scaas-rpc.md#CLI-RPC-05)), never weaken it, and cannot
-remove a pinned endpoint, change a contract or `chain_uid`, or add a token, DEX or verifier. Fan-out to gateways is the profile's
+strengthen a chain profile's policy (`failover` to `strict_majority`, [CLI-RPC-05](scaas-rpc.md#CLI-RPC-05)), never weaken it, and cannot
+remove a pinned endpoint, change a contract or `chain_uid`, or add a token, DEX or verifier. Fan-out to gateways is the chain profile's
 value, shown on the quote. The TUI finds no endpoint at run time, which narrows ARCH-POS-15's three classes to `named` and `default`.
 An endpoint is shown by its index, label, class and host (userinfo dropped, an IDN as punycode, or the label only), never its full URL
 ([CLI-RPC-11](scaas-rpc.md#CLI-RPC-11)). A credential is named by a file (preferred; refused when group- or world-readable) or an
@@ -217,7 +217,7 @@ native network. The native send stays out of the build until the SDK reports its
 not the digest, [decisions.md](../decisions.md) §42 under CLI-TUI-14). Off by default. When turned on in the config, a key copies one
 public value (a UA id, an address, an operation's digest) by OSC 52; no other value can be copied. Forward note (SPECIFIED, with user profiles,
 [CLI-UPR-16](scaas-sdk.md#CLI-UPR-16)): the opt-in lives in the profile's settings, and a value the TUI copied is cleared when the
-profile locks or switches.
+user profile locks or switches.
 
 <a id="CLI-TUI-15"></a>**CLI-TUI-15** — **A seed's words are revealed only after the user types `reveal`, with a warning where the
 screen may be recorded** (owner 2026-11-24, spec Q-T7; BUILT except the alternate screen's confirmation on xterm, VTE and GNU `screen`

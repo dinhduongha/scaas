@@ -25,7 +25,7 @@ public class Limits {
     private int maxConcurrentHeavy;
     /**
      * the longest an operation's `validUntil` may lie ahead of the SDK's clock, in seconds (the signing check's window), where
-     * a profile names none
+     * a chain profile names none
      */
     private long maxValidSecs;
     private int eventQueue;

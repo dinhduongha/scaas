@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Plan T22 (a): TON Center v3 on the family client (spec §5.3): the adapter's GET with its query, its JSON POST and the
 //! status class copied onto `scaas_rpc::ton::Ton`, the API key to the endpoint it goes to today (the first) and no other, the
-//! bounds; the failover's identity (the profile constant) and floor.
+//! bounds; the failover's identity (the chain profile constant) and floor.
 #![cfg(feature = "ton")]
 mod common;
 use common::*;
@@ -123,7 +123,7 @@ async fn a_ton_answer_above_16_mib_is_refused() {
     );
 }
 
-/// (b) the failover's checks: the identity is the profile constant (every listed endpoint), one behind the head endpoint 0
+/// (b) the failover's checks: the identity is the chain profile constant (every listed endpoint), one behind the head endpoint 0
 /// showed is skipped.
 #[tokio::test]
 async fn the_failover_skips_an_endpoint_behind() {

@@ -5,20 +5,20 @@ Public EVM mainnet. Row `moonbeam-mainnet` of [`chain-uids.json`](../../../chain
 
 **EVM tier** ([NET-EVM-20](../../../../../docs/networks/evm.md#NET-EVM-20), owner 2026-11-26): Tier 2: deployable once the chain raises its code size. Block 60 M, a transaction at most 52 M, every kind fits; runtime 24,576 B (controller classification, owner may move it).
 
-Profile [`profile.json`](profile.json) (`draft`, chains-arweave plan T11; the format of SDK plan T40), from the probes of
+Chain profile [`chain-profile.json`](chain-profile.json) (`draft`, chains-arweave plan T11; the format of SDK plan T40), from the probes of
 2026-11-22 (`clients/scaas-rpc/runs/2026-11-22-evm-probes.py`, chains-arweave T12; summary `2026-11-22-evm-probes-summary.txt`
 beside it; **one sample each**: the 24-h and 7-day windows of NET-EVM-19 are the operator's scheduler's, still to run):
 
 - **Sources:** `moonbeam.api.onfinality.io` over TLS; `rpc.api.moonbeam.network` refused this client's TLS handshake that day and
   answered over plain HTTP through a third-party metered gateway (its headers name one), so it is no independent provider: H1's
-  second source is weak. The profile stays `draft`, and **an independent second source must be found before any deploy**
+  second source is weak. The chain profile stays `draft`, and **an independent second source must be found before any deploy**
   (after the freeze; owner 2026-11-22, decisions ARCH-POS-20).
 
 - **H2 FAIL:** on both providers, a read pinned by a **made-up** block hash (`{blockHash, requireCanonical: true}`) is answered
   (balance 0, empty code) instead of refused: CLI-RPC-05's pinned reads cannot tell a wrong hash here. **Pinned reads are not
-  trusted on this chain** (owner 2026-11-22, decisions ARCH-POS-20): `profile.json` `"pinnedReads": false`; `scaas-rpc` refuses
+  trusted on this chain** (owner 2026-11-22, decisions ARCH-POS-20): `chain-profile.json` `"pinnedReads": false`; `scaas-rpc` refuses
   every pinned read on such a pool, by name (`PinnedReadsUntrusted`), a decryption feed included; plain reads still work. The
-  SDK's wiring of the field is a T41-family follow-up. The profile stays `draft`.
+  SDK's wiring of the field is a T41-family follow-up. The chain profile stays `draft`.
 - **Fork:** `osaka` by opcodes (CLZ answered); no `blockAccessListHash`. No SCaaS set deploys before NET-EVM-06 holds here.
 - **Caps:** runtime 24,576 B, init code 49,152 B (measured); block gas limit 60,000,000 (read 2026-11-22); per-transaction cap
   52,000,000 (moonbeam-docs, the research note §3.2; an `eth_call` does not apply it). Gas adds storage growth (366 gas per byte,

@@ -53,8 +53,8 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ("AuthenticatorRefused", "the authenticator refused"),
     ("ChainUnknown", "no chain profile of that key in this build"),
     (
-        "ProfileMismatch",
-        "an endpoint answers for another chain than the profile",
+        "ChainProfileMismatch",
+        "an endpoint answers for another chain than the chain profile",
     ),
     ("FeatureMissing", "this build leaves that feature out"),
     (
@@ -92,7 +92,7 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ),
     (
         "KindDisabled",
-        "this kind is disabled on this chain's profile",
+        "this kind is disabled on this chain profile",
     ),
     ("RawDigestRefused", "signing a raw digest is refused"),
     ("AppDomainRefused", "an app record under a SCaaS domain"),
@@ -193,7 +193,7 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ),
     (
         "DexNotListed",
-        "the DEX or wrapped token is not on the profile's list",
+        "the DEX or wrapped token is not on the chain profile's list",
     ),
     (
         "PqzAuditorNative",
@@ -379,7 +379,7 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ),
     (
         "OverlayProfileUnknown",
-        "endpoints.toml names a profile the build has not",
+        "endpoints.toml names a chain profile the build has not",
     ),
     (
         "OverlayRefused",
@@ -387,16 +387,16 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ),
     (
         "PolicyWeakened",
-        "endpoints.toml weakens a profile's policy",
+        "endpoints.toml weakens a chain profile's policy",
     ),
     (
-        "ProfilesDigest",
-        "the profiles differ from the build's digest",
+        "ChainProfilesDigest",
+        "the chain profiles differ from the build's digest",
     ),
-    ("ProfilesRefused", "the profile file is refused"),
+    ("ChainProfilesRefused", "the chain profile file is refused"),
     (
-        "ProfileUnknown",
-        "tui.toml names a profile the build has not",
+        "ChainProfileUnknown",
+        "tui.toml names a chain profile the build has not",
     ),
     ("RuntimeFailed", "the async runtime could not start"),
     ("SignalSetup", "the signal handlers could not be set"),
@@ -440,12 +440,95 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ("NotMember", "this account is not a member of the vault"),
     ("Conflict", "the item changed meanwhile: review the merge"),
     (
+        "FileNotRead",
+        "a file item not yet read and checked by a gateway: nothing signed",
+    ),
+    (
         "PqVaultNoInstance",
         "no PqVault instance: none in the catalogue, none in tui.toml",
     ),
     (
         "PqVaultNoIndex",
         "no index vault: accept and decline write into it",
+    ),
+    // the user profiles' store (user-profiles spec §11, CLI-UPR-22): the SDK's codes; the TUI opens none yet (plan T15)
+    (
+        "ProfileInUse",
+        "the user profile is in use by another process",
+    ),
+    ("ProfileOpen", "a user profile is already open"),
+    ("ProfileUnknown", "no user profile of that name or id"),
+    ("ProfileNameTaken", "another user profile has this name"),
+    ("ProfileNameInvalid", "the user profile name is not valid"),
+    (
+        "ProfileLimit",
+        "the root holds the most user profiles it may",
+    ),
+    (
+        "ProfileHiddenLimit",
+        "the root holds the most hidden user profiles it may",
+    ),
+    ("ProfilePartFull", "this part of the user profile is full"),
+    (
+        "ProfileRootUnsafe",
+        "the user profiles' root is readable or writable by others",
+    ),
+    (
+        "ProfilePassphraseRequired",
+        "this user profile needs its passphrase",
+    ),
+    (
+        "ProfilePassphraseWeak",
+        "the user profile passphrase is too weak",
+    ),
+    (
+        "ProfileFormat",
+        "the user profile's files are not in a known format",
+    ),
+    (
+        "ProfileVersion",
+        "the user profile is of a version this build does not read",
+    ),
+    (
+        "ProfileKdfTooLarge",
+        "the user profile's KDF needs more than this device allows",
+    ),
+    (
+        "ProfileKdfOutOfMemory",
+        "the user profile's KDF ran out of memory",
+    ),
+    (
+        "ProfileSearchTooLarge",
+        "too many directories to search for a hidden user profile",
+    ),
+    (
+        "ProfileImportOpen",
+        "close the user profile before importing into it",
+    ),
+    (
+        "ProfileExportTooLarge",
+        "the user profile is too large to export",
+    ),
+    (
+        "ProfileLocked",
+        "the user profile is locked: unlock it first",
+    ),
+    (
+        "ProfileBusy",
+        "the user profile stayed busy re-sealing: try again",
+    ),
+    ("KeyLocked", "the key is locked: unlock it first"),
+    (
+        "ProfileRollback",
+        "the user profile's files are older than it last saw",
+    ),
+    (
+        "ProfileDamaged",
+        "the user profile's files are damaged or missing",
+    ),
+    (
+        "ProfileHiddenAmbiguous",
+        "that name and passphrase open more than one hidden user profile",
     ),
     // pqchat-core (`PqChatError`, the public topics' codes; feature `pqchat`)
     (

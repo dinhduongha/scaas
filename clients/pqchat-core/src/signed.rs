@@ -88,6 +88,7 @@ impl PqChat {
                 Some(s) if s != got => Err(crate::PqChatError::Internal),
                 _ => Ok(got),
             })
+            .await
             .map_err(|_| DropReason::Control)
     }
 

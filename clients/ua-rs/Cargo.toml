@@ -8,7 +8,7 @@ description = "SCaaS Universal Account identity layer: kind table, ids, keyHash,
 
 [dependencies]
 # rustcrypto-next (owner 2026-11-26, ARCH-POS-25): the RustCrypto next generation (digest 0.11, hybrid-array) for every
-# direct use; SHAKE from `shake` (sha3 0.12 moved it there), the versions ml-kem 0.3.4 / ml-dsa 0.1.1 take
+# direct use; SHAKE from `shake` (sha3 0.12 moved it there), the versions ml-kem 0.3.4 / ml-dsa 0.1.2 take
 sha3 = { version = "=0.12.0", default-features = false }
 shake = { version = "=0.1.0", default-features = false }
 # ua-rs-sign T3a (owner 2026-11-05, RUSTSEC-2026-0387): k256 / p256 0.13 -> 0.14 (elliptic-curve 0.14.3, ecdsa 0.17.0,
@@ -16,24 +16,42 @@ shake = { version = "=0.1.0", default-features = false }
 # crypto-bigint 0.5.5: ZF frost-secp256k1 =3.0.0 (k256 0.13, its latest release), feature `signers` only.
 k256 = { version = "=0.14.0", default-features = false, features = ["arithmetic", "ecdsa", "schnorr", "hash2curve"] }
 p256 = { version = "=0.14.0", default-features = false, features = ["arithmetic", "ecdsa"] }
+# ARCH-POS-30 exception: sha2 0.11.2 is out; held at =0.11.1 by pqz-ffi's exact pin `sha2 = "=0.11.1"` (pqz-core/ffi, in this
+# graph through `pqz`; pqz-core is its own round); ends when pqz-ffi moves to 0.11.2; review by 2027-02-28
 sha2 = "=0.11.1"
-# ark-ff 0.5's `DefaultFieldHasher` (BLS12-381 hash to curve, src/verify.rs) takes a digest 0.10 hasher: SHA-256 of
-# sha2 0.10 there only (the version ed25519-dalek 2 / frost-secp256k1 / schnorrkel keep in the lock)
+# ark-ff's `DefaultFieldHasher` (BLS12-381 hash to curve, src/verify.rs) takes a digest 0.10 hasher: SHA-256 of
+# sha2 0.10 there only (the version ed25519-dalek 2 / frost-secp256k1 / schnorrkel keep in the lock). ARCH-POS-30 exception:
+# held by ark-ff 0.6.0 (digest ^0.10, its newest release); ends with an ark-ff release on digest 0.11; review by 2027-02-28
 sha2-for-ark = { package = "sha2", version = "=0.10.9" }
 # the three-key model's HKDF-SHA256 (src/pqz3k.rs; the version already in the lockfile); feature `wallet` uses it too (SLIP-10,
 # EIP-2333, the PQ seeds), so it is no longer optional there
 hmac = "=0.13.0"
+# ARCH-POS-30 exception (ARCH-POS-25): curve25519-dalek 5.0.0 / ed25519-dalek 3.0.0 are out; held by schnorrkel 0.11.5 (its
+# newest release, curve25519-dalek ^4.1.3; `fam-dot`) and deny.toml's one curve25519-dalek; ends with a schnorrkel release on
+# curve25519-dalek 5; review by 2027-02-28
 curve25519-dalek = "4"
 ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["fast"] }
-ark-ff = "0.5"
-ark-ec = "0.5"
-ark-bn254 = "0.5"
-ark-bls12-381 = "0.5"
+ark-ff = "0.6"
+ark-ec = "0.6"
+ark-bn254 = "0.6"
+ark-bls12-381 = "0.6"
 # feature `signers`: BIP-327 MuSig2 (+ the bn254 port) and RFC 9591 FROST with the DKG (ZF frost-core), for groups.json
 frost-core = { version = "=3.0.0", default-features = false, optional = true }
 frost-secp256k1 = { version = "=3.0.0", default-features = false, optional = true }
+# ARCH-POS-30 exception (with rand_chacha, getrandom 0.2): the rand_core 0.6 generation, held by frost-core =3.0.0 (rand_core
+# ^0.6, its newest release) and ark-std 0.6.0 (rand ^0.8); ends with releases of both on rand_core >= 0.9; review by 2027-02-28
 rand_core = { version = "0.6", optional = true }
 rand_chacha = { version = "=0.3.1", optional = true }
+# feature `pq` (owner 2026-11-26 CLI-UAL-66; owner 2026-11-28 ARCH-POS-30): Falcon-padded-512 / -1024 key pairs, signatures and
+# verification on every target through falcon-rs 0.4.0 feature `round3`, which re-exports the published falcon-rs 0.3.1 (the
+# round-3 port the Fable read covers), both vendored in vendor/ at the repository root (scripts/vendor.sh; their VENDORED.md),
+# in src/falcon/soft.rs. `fpemu` (controller 2026-11-26): integer IEEE-754 emulation instead of hardware f64 + libm::sqrt,
+# PQClean clean's approach (libm 0.2, MIT, stays: a fixed dependency of 0.3.1, unused under `fpemu`). No `std` (getrandom 0.2
+# is not taken: every call passes its own seed and randomness).
+falcon-rs = { path = "../../vendor/falcon-rs-0.4.0", default-features = false, features = [
+  "round3",
+  "fpemu",
+], optional = true }
 # `secret_mul` (spec §12; owner 2026-11-05, option (c): a shared crate): every secret multiplication on arkworks curves in
 # this crate (the pairing kinds' keys and signatures, MuSig2-bn254 nonces, FROST-BN254 through its element newtype)
 scaas-ct = { path = "../scaas-ct", optional = true }
@@ -41,16 +59,18 @@ scaas-ct = { path = "../scaas-ct", optional = true }
 # (=1.0.154, CLI-UAL-67: the highest release at least 14 days old; scaas-matrix's matrix-sdk needs ^1.0.151)
 serde_json = { version = "=1.0.154", optional = true }
 # feature `pq`: the off-chain verifier's PQ kinds (src/pq.rs): the relayer's and the node's only check of what Soroban stores unverified.
-# Falcon (ua-rs-sign T3b, MD-8): PQClean vendored in vendor/pqclean-falcon-seeded at the repository root, built by build.rs (`cc`); pqcrypto-falcon
-# =0.4.1 / pqcrypto-traits =0.3.5 (and pqcrypto-internals 0.2.11, getrandom 0.3.4) left the graph (RUSTSEC-2026-0162/-0163/-0165).
-ml-dsa = { version = "=0.1.1", default-features = false, features = ["alloc"], optional = true }
+# Falcon: falcon-rs above (CLI-UAL-66); the PQClean C of ua-rs-sign T3b (MD-8) left on 2026-11-29 (legacy/pqclean-falcon-seeded/);
+# pqcrypto-falcon =0.4.1 / pqcrypto-traits =0.3.5 left the graph before (RUSTSEC-2026-0162/-0163/-0165).
+ml-dsa = { version = "=0.1.2", default-features = false, features = ["alloc"], optional = true }
+# ARCH-POS-30 exception (ruling NET-SOR-17): slh-dsa stays on the =0.2.0-rc.5 pre-release (no stable release above 0.1.0); ends
+# with slh-dsa 0.2.0 stable; review by 2027-02-28
 slh-dsa = { version = "=0.2.0-rc.5", default-features = false, optional = true }
-# feature `wallet` (ua-rs-sign T2): BIP-39, BIP-32, HKDF / HMAC (SLIP-10, EIP-2333, the PQ seeds), zeroize; pins of T0
-# (runs/2026-11-05-ua-rs-sign-t0.md)
-bip39 = { version = "=2.2.2", default-features = false, features = ["alloc", "zeroize"], optional = true }
+# feature `wallet` (ua-rs-sign T2): BIP-39, BIP-32, HKDF / HMAC (SLIP-10, EIP-2333, the PQ seeds), zeroize; pins of T0, bip39
+# 2.2.2 -> 3.0.0 (ARCH-POS-30) (runs/2026-11-05-ua-rs-sign-t0.md)
+bip39 = { version = "=3.0.0", default-features = false, features = ["alloc", "zeroize"], optional = true }
 bip32 = { version = "=0.6.0", default-features = false, features = ["alloc", "secp256k1"], optional = true }
 hkdf = { version = "=0.13.0", optional = true }
-zeroize = { version = "=1.9.1", optional = true }
+zeroize = { version = "=1.9.2", optional = true }
 unicode-normalization = { version = "=0.1.26", optional = true }
 # ua-rs-sign T3a: the native addresses of clientkeys `describe` (cosmos RIPEMD-160 + bech32, Solana base58, Sui BLAKE2b-256);
 # `ripemd` and `bs58` were in the graph already (bip32 0.6), `blake2` is new (RustCrypto, MIT OR Apache-2.0)
@@ -97,17 +117,12 @@ subtle = { version = "=2.6.1", default-features = false, optional = true }
 [target.'cfg(unix)'.dependencies]
 libc = { version = "0.2", optional = true }
 
-# wasm32-unknown-unknown: `rand_core` 0.6's `OsRng` through getrandom 0.2's JS backend (T0: features only, no --cfg)
+# wasm32-unknown-unknown: `rand_core` 0.6's `OsRng` through getrandom 0.2's JS backend (T0: features only, no --cfg). ARCH-POS-30
+# exception: getrandom 0.4.3 is out; held with rand_core 0.6 (see `rand_core` above: frost-core =3.0.0, ark-std 0.6.0)
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 getrandom = { version = "=0.2.17", features = ["js"], optional = true }
 # ua-rs-sign T8: the link window clock (`js_sys::Date::now`; `SystemTime::now` panics on wasm32-unknown-unknown)
 js-sys = { version = "=0.3.107", optional = true }
-# feature `pq` on wasm32 (owner 2026-11-26, CLI-UAL-66): Falcon-padded-512 / -1024 key pairs, signatures and verification through
-# falcon-rs 0.3.1 (lattice-safe, MIT, the round-3 port), vendored as published in vendor/falcon-rs-0.3.1 at the repository root (scripts/vendor.sh; vendor/falcon-rs-0.3.1.VENDORED.md), in
-# src/falcon/soft.rs; native builds keep the vendored PQClean (build.rs). `fpemu` (controller 2026-11-26): integer IEEE-754
-# emulation instead of hardware f64 + libm::sqrt, PQClean clean's approach (libm 0.2, MIT, stays: a fixed dependency of the
-# package, unused under `fpemu`). No `std` (getrandom 0.2 is not taken: every call passes its own seed and randomness).
-falcon-rs = { path = "../../vendor/falcon-rs-0.3.1", default-features = false, features = ["fpemu"], optional = true }
 
 [features]
 # MD-5 (owner: the facades on by default). `--no-default-features` keeps the verify-only identity layer (+ `pq` / `json` /
@@ -166,13 +181,36 @@ pqz-set-n2304-kmax4096 = ["pqz-ffi?/set-n2304-kmax4096"]
 pqz-set-n2560-kmax16384 = ["pqz-ffi?/set-n2560-kmax16384"]
 pqz-set-n2816-kmax65536 = ["pqz-ffi?/set-n2816-kmax65536"]
 vectors = ["wallet", "scaas-ct/vectors", "ml-kem/hazmat", "zether-prover?/hazmat"]
-# T10: the arena's chunks `mlock`ed and no-dump (Linux, Android), best effort, reported by `Wallet::memory_protection`; a no-op
-# off Unix (wasm32: compiled out)
-mlock = ["wallet", "dep:libc"]
+# T10: the arena's chunks `mlock`ed and no-dump (Linux, Android), best effort, reported by `Wallet::memory_protection` and
+# `ProfileKeys::memory_protection`; a no-op off Unix (wasm32: compiled out). It locks the arena of `wallet` or `key-handles`,
+# whichever the build has (owner 2026-11-27, user-profiles O15: was `["wallet", "dep:libc"]`; every dependent that enables it
+# names `wallet` too)
+mlock = ["dep:libc"]
 # scaas-sdk T6: roots (c) and (d) (src/wallet/roots.rs): scaas-sdk's `classical-roots`
 roots = ["wallet", "dep:argon2"]
-# scaas-sdk T21: app-core key handles (src/wallet/appkey.rs; spec §12.2, §23.1 item 9)
-app-core = ["wallet", "dep:argon2"]
+# Owner 2026-11-27 (user-profiles spec O15): the key handles with no signing code, no seed and no UA kind: the arena
+# (`SecretStore`, `MemoryProtection`, `mlock`), `KeyHandle`, `KeyUsage`, `AppKeys` over an arena of its own, AEAD / HKDF /
+# HMAC, Argon2id, `seal_key`, the OS RNG, `passphrase_bytes`, `Nonce`, and the profile arena `ProfileKeys` and `ExportKey`
+# (src/wallet/appkey.rs, profile.rs). No `wallet`, `pq`, `signers`, `fam-*`, `zether`, `pqz`; `wallet` does not enable it.
+key-handles = [
+  "dep:hkdf",
+  "dep:zeroize",
+  "dep:unicode-normalization",
+  "dep:aes-gcm",
+  "dep:aes-gcm-siv",
+  "dep:argon2",
+  "rand_core/getrandom",
+  "dep:getrandom",
+]
+# scaas-sdk T21: app-core key handles (src/wallet/appkey.rs; spec §12.2, §23.1 item 9): `key-handles` and what needs a seed
+# or a UA kind (`Wallet::app_keys`, the app root key, the KEM wrap to a UA's key, the PqChat keys, the tree)
+app-core = ["key-handles", "wallet"]
+# user-profiles plan UP2 (spec 2026-11-27-user-profiles §7.1, §7.2, §7.5, §10.1): the profile arena `ProfileKeys` and the export
+# key (src/wallet/profile.rs); owner 2026-11-27 (O15): `key-handles` only, no signing code (was `["app-core"]`)
+user-profile = ["key-handles"]
+# user-profiles spec §7.5: the test-only KDF set (8 MiB / 1 / 4), the forced out-of-memory hook and the Argon2id run counter;
+# never in a release build
+test-hooks = ["user-profile"]
 # PqVault plan V1 (spec §6.5, CLI-PQV-10; owner 2026-11-21, O8): the vault passphrase's Argon2id set 1 (64 MiB / 3 / 4), the same
 # `argon2` 0.6.0 pin as `roots` (MIT OR Apache-2.0, `alloc` + `zeroize`, no `password-hash`; its blake2 0.11.0 is ua-rs's), so no
 # second version enters the lock. Today only tests/pqvault_pass.rs reads it (the reproducer of vectors/pqvault/pass.json); the key
@@ -213,21 +251,13 @@ fam-btc = ["wallet"]
 # seal stays in the core
 fam-arweave = []
 # `zeroize` (the wallet's pin, already in falcon-rs's graph): src/falcon/soft.rs clears its buffers with it (Fable audit FR-10)
-pq = ["dep:ml-dsa", "dep:slh-dsa", "dep:cc", "dep:falcon-rs", "dep:zeroize"]
-
-[build-dependencies]
-# feature `pq`: the vendored PQClean Falcon (build.rs); any 1.x, so a dependent keeps its own (ua-rs locks 1.10.0)
-cc = { version = "1", optional = true }
+pq = ["dep:ml-dsa", "dep:slh-dsa", "dep:falcon-rs", "dep:zeroize"]
 
 [dev-dependencies]
 hex = "0.4"
 # ua-rs-native: the tests' independent sr25519 verify of the wallet's signatures (the same pin)
 schnorrkel = { version = "=0.11.5", default-features = false, features = ["getrandom"] }
 serde_json = { version = "1", features = ["preserve_order"] }
-# owner 2026-11-26 (CLI-UAL-66): the wasm32 Falcon gate (tests/fndsa_vrfy.rs) runs src/falcon/soft.rs natively beside PQClean,
-# with the features wasm32 uses
-falcon-rs = { path = "../../vendor/falcon-rs-0.3.1", default-features = false, features = ["fpemu"] }
-
 # ua-rs-sign T10: tests/wallet_memory.rs lowers RLIMIT_MEMLOCK (libc was in the lock)
 [target.'cfg(unix)'.dev-dependencies]
 libc = "0.2"
@@ -523,7 +553,12 @@ required-features = ["app-core", "fam-arweave", "vectors"]
 name = "file_seal"
 required-features = ["app-core"]
 
-# owner 2026-11-26: the wasm32 Falcon verifier's gate, every FN-DSA row through falcon-rs 0.3.1 beside PQClean
+# user-profiles plan UP2: every envelope, label, item, file-name and export-chunk row of vectors/profile, the bounds, G2, G8, G15
+[[test]]
+name = "profile"
+required-features = ["test-hooks", "vectors"]
+
+# owner 2026-11-26: the Falcon gate, every FN-DSA row and the wallet's Falcon through falcon-rs against PQClean's pinned digests
 [[test]]
 name = "fndsa_vrfy"
 required-features = ["pq"]

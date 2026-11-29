@@ -33,10 +33,10 @@ pub fn draw(f: &mut Frame, area: Rect, s: &Settings, look: Look) -> Range<usize>
         Keymap::Basic => "basic",
         Keymap::Vim => "vim",
     };
-    let profile = s
-        .default_profile
+    let chain_profile = s
+        .default_chain_profile
         .as_ref()
-        .map_or("none (the first EVM profile)", |p| p.text(look.ascii));
+        .map_or("none (the first EVM chain profile)", |p| p.text(look.ascii));
     let lines = vec![
         Line::from("Read from tui.toml in the configuration directory at start; edit it there."),
         Line::from(""),
@@ -57,7 +57,7 @@ pub fn draw(f: &mut Frame, area: Rect, s: &Settings, look: Look) -> Range<usize>
             "clipboard         {} (when on: y copies an id or an address, by OSC 52)",
             on(s.clipboard)
         )),
-        Line::from(format!("default profile   {profile}")),
+        Line::from(format!("chain profile     {chain_profile}")),
         Line::from(""),
         Line::from("caps in force (tui.toml may lower each, never raise it):"),
         cap(

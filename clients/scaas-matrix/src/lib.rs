@@ -117,15 +117,17 @@ fn lk<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 /// The profile's Matrix store key (CLI-MTX-03, CLI-UPR-29): 32 bytes from the profile's sealed item, wiped on drop, never
-/// printed. The crate hands it to matrix-sdk's stores and to its record cipher at open and keeps no copy of its own.
-pub struct StoreKey(Zeroizing<[u8; 32]>);
+/// printed. The crate hands it to matrix-sdk's stores and to its record cipher at open and keeps no copy of its own. One heap
+/// buffer, filled in place, so a move of the key moves a pointer and leaves no stack copy (review A-8 = G-6 (e)).
+pub struct StoreKey(Box<Zeroizing<[u8; 32]>>);
 
 impl StoreKey {
     /// The key copied out of `bytes`, which is wiped.
     pub fn from_bytes(bytes: &mut [u8; 32]) -> Self {
-        let k = StoreKey(Zeroizing::new(*bytes));
+        let mut k = Box::new(Zeroizing::new([0u8; 32]));
+        k.copy_from_slice(&bytes[..]);
         bytes.zeroize();
-        k
+        StoreKey(k)
     }
 }
 
@@ -416,12 +418,41 @@ async fn record_cipher<S: StateStore + ?Sized>(s: &S, key: &StoreKey) -> R<Store
     }
 }
 
-/// The state the client and its transport share. `close` takes the client, the lock and the update sender out: every
-/// later call, the transport's too, fails (`MatrixSession`, CLI-MTX-02).
-pub(crate) struct Inner {
-    client: Mutex<Option<Client>>,
-    lock: Mutex<Option<File>>,
+/// What `close` takes out (CLI-MTX-02, CLI-MTX-03): matrix-sdk's client and the record cipher.
+pub(crate) struct Live {
+    client: Client,
     cipher: StoreCipher,
+}
+
+/// A call's hold on the open client (D-1): `close` waits until no call holds one, and none is handed out once it began.
+pub(crate) type Held = tokio::sync::OwnedRwLockReadGuard<Option<Live>, Client>;
+
+/// The session record and the record cipher of a state store (`MatrixSession`: none in it).
+async fn session_of(s: &SqliteStateStore, key: &StoreKey) -> R<(SessionRecord, StoreCipher)> {
+    let cb = s
+        .get_custom_value(CIPHER_KEY.as_bytes())
+        .await
+        .map_err(|_| MatrixError::MatrixStore)?
+        .ok_or(MatrixError::MatrixSession)?;
+    let cipher =
+        StoreCipher::import_with_key(&key.0[..], &cb).map_err(|_| MatrixError::MatrixStore)?;
+    let b = s
+        .get_custom_value(SESSION_KEY.as_bytes())
+        .await
+        .map_err(|_| MatrixError::MatrixStore)?
+        .ok_or(MatrixError::MatrixSession)?;
+    Ok((
+        unseal(&cipher, SESSION_KEY, &b, policy::SESSION_MAX)?,
+        cipher,
+    ))
+}
+
+/// The state the client and its transport share. `close` takes the client, the record cipher, the lock and the update
+/// sender out: every later call, the transport's too, fails (`MatrixSession`, CLI-MTX-02).
+pub(crate) struct Inner {
+    /// behind the gate every call holds for its length (a read guard); `close` takes the write side
+    live: Arc<tokio::sync::RwLock<Option<Live>>>,
+    lock: Mutex<Option<File>>,
     hidden: bool,
     /// the records persist (a store key was given)
     persist: bool,
@@ -437,11 +468,33 @@ pub(crate) struct Inner {
     flows: Mutex<VecDeque<(Flow, Step)>>,
     syncing: AtomicBool,
     fails: AtomicU32,
+    /// tests only: dead once matrix-sdk's client (its stores, ciphers and Olm account) is dropped
+    #[cfg(feature = "testing")]
+    probe: std::sync::Weak<()>,
 }
 
 impl Inner {
-    pub(crate) fn client(&self) -> R<Client> {
-        lk(&self.client).clone().ok_or(MatrixError::MatrixSession)
+    /// The open client and the record cipher, held while the guard lives (`MatrixSession` once `close` began).
+    fn live(&self) -> R<tokio::sync::OwnedRwLockReadGuard<Option<Live>, Live>> {
+        let g = self
+            .live
+            .clone()
+            .try_read_owned()
+            .map_err(|_| MatrixError::MatrixSession)?;
+        tokio::sync::OwnedRwLockReadGuard::try_map(g, |l| l.as_ref())
+            .map_err(|_| MatrixError::MatrixSession)
+    }
+
+    /// The open client, held while the guard lives: a call keeps it for as long as it uses the client or anything taken
+    /// from it (a room, a verification).
+    pub(crate) fn client(&self) -> R<Held> {
+        Ok(tokio::sync::OwnedRwLockReadGuard::map(self.live()?, |l| {
+            &l.client
+        }))
+    }
+
+    fn closed(&self) -> bool {
+        matches!(self.live.try_read().as_deref(), Ok(None))
     }
 
     fn push(&self, u: Update) {
@@ -470,11 +523,12 @@ impl Inner {
     }
 
     async fn put<T: Serialize>(&self, name: &str, v: &T, max: usize) -> R<()> {
-        let b = seal(&self.cipher, name, v, max)?;
+        let l = self.live()?;
+        let b = seal(&l.cipher, name, v, max)?;
         if !self.persist {
             return Ok(());
         }
-        self.client()?
+        l.client
             .state_store()
             .set_custom_value(name.as_bytes(), b)
             .await
@@ -483,13 +537,14 @@ impl Inner {
     }
 
     async fn get<T: serde::de::DeserializeOwned>(&self, name: &str, max: usize) -> R<Option<T>> {
-        match self
-            .client()?
+        let l = self.live()?;
+        match l
+            .client
             .state_store()
             .get_custom_value(name.as_bytes())
             .await
         {
-            Ok(Some(b)) => unseal(&self.cipher, name, &b, max).map(Some),
+            Ok(Some(b)) => unseal(&l.cipher, name, &b, max).map(Some),
             Ok(None) => Ok(None),
             Err(_) => Err(MatrixError::MatrixStore),
         }
@@ -559,7 +614,8 @@ impl Inner {
 }
 
 /// One profile's Matrix client (CLI-MTX-02). Dropping it without [`MatrixClient::close`] also stops the sync loop; the
-/// client, its stores and the lock go when the last transport handle goes too.
+/// client, its stores and the lock go when the last transport handle goes too, their files closed in the background:
+/// call `close` to know they are.
 pub struct MatrixClient {
     inner: Arc<Inner>,
     rx: tokio::sync::Mutex<mpsc::Receiver<Update>>,
@@ -607,6 +663,65 @@ fn lock(dir: &Path) -> R<File> {
 
 fn store_dir(dir: &Path) -> PathBuf {
     dir.join("store")
+}
+
+/// The longest `close` waits for matrix-sdk's own setup task (D-3), then for the store's files to be let go (D-1).
+const E2EE_WAIT: Duration = Duration::from_secs(5);
+const SETTLE: Duration = Duration::from_secs(5);
+
+/// Whether a file under `store` is open in this process, where the OS lists them (`/proc/self/fd`: Linux, Android; else
+/// `false`): matrix-sdk-sqlite closes its connections on blocking threads after the store let them go. SQLite's `-wal` /
+/// `-shm` files tell nothing: a closed database may keep them.
+fn in_use(store: &Path) -> bool {
+    let Ok(store) = std::fs::canonicalize(store) else {
+        return false;
+    };
+    std::fs::read_dir("/proc/self/fd")
+        .into_iter()
+        .flatten()
+        .flatten()
+        .any(|e| std::fs::read_link(e.path()).is_ok_and(|t| t.starts_with(&store)))
+}
+
+/// Waits, at most [`SETTLE`], until no store under `store` is in use; whether none is.
+async fn settle(store: &Path) -> bool {
+    let until = tokio::time::Instant::now() + SETTLE;
+    while in_use(store) {
+        if tokio::time::Instant::now() >= until {
+            return false;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    true
+}
+
+/// The directory's stores deleted (the caller holds its lock).
+fn remove_store(dir: &Path) -> R<()> {
+    #[cfg(feature = "testing")]
+    if testing::wipe_refused(dir) {
+        return Err(MatrixError::MatrixStore);
+    }
+    if store_dir(dir).exists() {
+        std::fs::remove_dir_all(store_dir(dir)).map_err(|_| MatrixError::MatrixStore)?;
+    }
+    Ok(())
+}
+
+/// A client's end (CLI-MTX-02, CLI-MTX-03): matrix-sdk's setup task awaited (at most [`E2EE_WAIT`]: one still waiting for
+/// the homeserver then goes on alone until its request ends, its store calls failing), the stores closed (`pause`: store
+/// calls in flight finish first, later ones of any clone fail), this handle dropped, then the store's files let go (at most
+/// [`SETTLE`]); whether they were.
+async fn shut(client: Client, store: &Path) -> bool {
+    let _ = tokio::time::timeout(
+        E2EE_WAIT,
+        client.encryption().wait_for_e2ee_initialization_tasks(),
+    )
+    .await;
+    let _ = client.pause().await;
+    drop(client);
+    #[cfg(feature = "testing")]
+    testing::held_past_pause(store);
+    settle(store).await
 }
 
 /// ring as the process's rustls provider, unless one is installed already (matrix-sdk's reqwest has none of its own).
@@ -686,12 +801,14 @@ async fn build(dir: &Path, key: Option<&StoreKey>, hs: &Server<'_>) -> R<Client>
         _ => MatrixError::MatrixLogin,
     })?;
     // a discovered homeserver is `https` (no loopback exception for what a server name points to)
-    match hs {
-        Server::Name(_) if c.homeserver().scheme() != "https" => {
-            return Err(MatrixError::EndpointScheme)
-        }
-        _ => policy::homeserver(c.homeserver().as_str())?,
+    let ok = match hs {
+        Server::Name(_) if c.homeserver().scheme() != "https" => Err(MatrixError::EndpointScheme),
+        _ => policy::homeserver(c.homeserver().as_str()).map(|_| ()),
     };
+    if let Err(e) = ok {
+        let _ = c.pause().await;
+        return Err(e);
+    }
     Ok(c)
 }
 
@@ -710,17 +827,22 @@ fn send_error(e: matrix_sdk::Error) -> MatrixError {
 impl MatrixClient {
     async fn wrap(
         dir: &Path,
-        lock: File,
         client: Client,
         cipher: StoreCipher,
         persist: bool,
         opts: Options,
     ) -> R<MatrixClient> {
         let (tx, rx) = mpsc::channel(UPDATES_MAX);
+        #[cfg(feature = "testing")]
+        let probe = {
+            let a = Arc::new(());
+            let w = Arc::downgrade(&a);
+            client.add_event_handler_context(testing::Probe(a));
+            w
+        };
         let inner = Arc::new(Inner {
-            client: Mutex::new(Some(client)),
-            lock: Mutex::new(Some(lock)),
-            cipher,
+            live: Arc::new(tokio::sync::RwLock::new(Some(Live { client, cipher }))),
+            lock: Mutex::new(None),
             hidden: opts.hidden,
             persist,
             settings: Mutex::new(Settings::default()),
@@ -734,6 +856,8 @@ impl MatrixClient {
             flows: Mutex::new(VecDeque::new()),
             syncing: AtomicBool::new(false),
             fails: AtomicU32::new(0),
+            #[cfg(feature = "testing")]
+            probe,
         });
         if let Some(s) = inner
             .get::<Settings>(SETTINGS_KEY, policy::SETTINGS_MAX)
@@ -786,28 +910,34 @@ impl MatrixClient {
     ) -> R<MatrixClient> {
         let hs = server(login.homeserver)?;
         let l = lock(dir)?;
-        if store_dir(dir).exists() {
+        let store = store_dir(dir);
+        if store.exists() {
             return Err(MatrixError::MatrixSession);
         }
-        let client = build(dir, key.as_ref(), &hs).await;
-        let client = match client {
+        let client = match build(dir, key.as_ref(), &hs).await {
             Ok(c) => c,
             Err(e) => {
-                let _ = std::fs::remove_dir_all(store_dir(dir));
+                settle(&store).await;
+                remove_store(dir)?;
                 return Err(e);
             }
         };
-        let r = Self::login_on(dir, l, client, key, opts, &login).await;
-        if r.is_err() {
-            // under the lock again (a refused wipe leaves the store to whoever holds the directory now)
-            let _ = Self::wipe(dir);
+        match Self::login_on(dir, client.clone(), key, opts, &login).await {
+            Ok(c) => {
+                *lk(&c.inner.lock) = Some(l);
+                Ok(c)
+            }
+            Err(e) => {
+                // the stores closed, then deleted under the same lock (D-2); a store left behind is the error
+                shut(client, &store).await;
+                remove_store(dir)?;
+                Err(e)
+            }
         }
-        r
     }
 
     async fn login_on(
         dir: &Path,
-        l: File,
         client: Client,
         key: Option<StoreKey>,
         opts: Options,
@@ -852,7 +982,7 @@ impl MatrixClient {
             }
         };
         drop(key);
-        let c = match Self::wrap(dir, l, client.clone(), cipher, persist, opts).await {
+        let c = match Self::wrap(dir, client.clone(), cipher, persist, opts).await {
             Ok(c) => c,
             Err(e) => {
                 undo(client).await;
@@ -860,8 +990,8 @@ impl MatrixClient {
             }
         };
         if let Err(e) = c.inner.put(SESSION_KEY, &rec, policy::SESSION_MAX).await {
-            c.close().await;
             undo(client).await;
+            c.close().await;
             return Err(e);
         }
         client
@@ -875,65 +1005,79 @@ impl MatrixClient {
     /// session in it).
     pub async fn restore(dir: &Path, key: StoreKey, opts: Options) -> R<MatrixClient> {
         let l = lock(dir)?;
-        if !store_dir(dir).exists() {
+        let store = store_dir(dir);
+        if !store.exists() {
             return Err(MatrixError::MatrixStore);
         }
-        let (rec, cipher): (SessionRecord, StoreCipher) = {
-            let s = SqliteStateStore::open_with_key(store_dir(dir), Some(&key.0[..]))
-                .await
-                .map_err(|_| MatrixError::MatrixStore)?;
-            let Some(cb) = s
-                .get_custom_value(CIPHER_KEY.as_bytes())
-                .await
-                .map_err(|_| MatrixError::MatrixStore)?
-            else {
-                return Err(MatrixError::MatrixSession);
-            };
-            let cipher = StoreCipher::import_with_key(&key.0[..], &cb)
-                .map_err(|_| MatrixError::MatrixStore)?;
-            let b = s
-                .get_custom_value(SESSION_KEY.as_bytes())
-                .await
-                .map_err(|_| MatrixError::MatrixStore)?
-                .ok_or(MatrixError::MatrixSession)?;
-            (
-                unseal(&cipher, SESSION_KEY, &b, policy::SESSION_MAX)?,
-                cipher,
-            )
+        // the probe store closed on every path before the client opens (D-1); on a refusal its files let go first
+        let probe = match SqliteStateStore::open_with_key(&store, Some(&key.0[..])).await {
+            Ok(s) => {
+                let r = session_of(&s, &key).await;
+                let _ = s.close().await;
+                r
+            }
+            Err(_) => Err(MatrixError::MatrixStore),
         };
-        let hs = policy::homeserver(&rec.homeserver)?;
-        let client = build(dir, Some(&key), &Server::Url(hs)).await?;
+        let first = probe.and_then(|(rec, c)| Ok((policy::homeserver(&rec.homeserver)?, rec, c)));
+        let (hs, rec, cipher) = match first {
+            Ok(x) => x,
+            Err(e) => {
+                settle(&store).await;
+                return Err(e);
+            }
+        };
+        let client = match build(dir, Some(&key), &Server::Url(hs)).await {
+            Ok(c) => c,
+            Err(e) => {
+                settle(&store).await;
+                return Err(e);
+            }
+        };
         drop(key);
-        client
-            .restore_session(rec.session)
-            .await
-            .map_err(|_| MatrixError::MatrixSession)?;
-        Self::wrap(dir, l, client, cipher, true, opts).await
+        let r = match client.restore_session(rec.session).await {
+            Ok(()) => Self::wrap(dir, client.clone(), cipher, true, opts).await,
+            Err(_) => Err(MatrixError::MatrixSession),
+        };
+        match r {
+            Ok(c) => {
+                *lk(&c.inner.lock) = Some(l);
+                Ok(c)
+            }
+            Err(e) => {
+                shut(client, &store).await;
+                Err(e)
+            }
+        }
     }
 
     /// The profile directory's stores deleted, under its lock (`MatrixProfileBusy` while a client holds it): a fresh start
     /// after an invalid session or a damaged store.
     pub fn wipe(dir: &Path) -> R<()> {
         let _l = lock(dir)?;
-        if store_dir(dir).exists() {
-            std::fs::remove_dir_all(store_dir(dir)).map_err(|_| MatrixError::MatrixStore)?;
-        }
-        Ok(())
+        remove_store(dir)
     }
 
-    /// Stops the sync loop, ends the update queue and drops the client and its stores, the transport's handle included
-    /// (every later call fails `MatrixSession`); the profile directory's lock is free when it returns.
+    /// Stops the sync loop and ends the update queue; waits for every call in flight (a later one, the transport's too,
+    /// fails `MatrixSession`); then matrix-sdk's setup task (at most 5 s), closes the stores and drops the client, the
+    /// record cipher with it, and waits until the store's files are let go (at most 5 s): the profile directory's lock is
+    /// free when it returns. Stores that did not let go in time keep the lock until the last handle goes (fail closed).
+    /// What may outlive it: CLI-MTX-03.
     pub async fn close(&self) {
         let h = lk(&self.sync).take();
         if let Some(h) = h {
             h.abort();
             let _ = h.await;
         }
-        let client = lk(&self.inner.client).take();
         lk(&self.inner.tx).take();
+        let live = self.inner.live.write().await.take();
         self.inner.wake.notify_waiters();
-        drop(client);
-        lk(&self.inner.lock).take();
+        let Some(Live { client, cipher }) = live else {
+            return;
+        };
+        drop(cipher);
+        if shut(client, &store_dir(&self.dir)).await {
+            lk(&self.inner.lock).take();
+        }
     }
 
     /// The token invalidated on the server (at most 30 s), the client closed and the directory's stores deleted under the
@@ -984,7 +1128,7 @@ impl MatrixClient {
             tokio::select! {
                 u = rx.recv() => return u,
                 _ = self.inner.wake.notified() => {
-                    if lk(&self.inner.client).is_none() {
+                    if self.inner.closed() {
                         return None;
                     }
                 }
@@ -1028,12 +1172,12 @@ impl MatrixClient {
         }
     }
 
-    fn room(&self, room: &str) -> R<matrix_sdk::Room> {
+    /// A room of the client, with the client's hold (a room is a client handle).
+    fn room(&self, room: &str) -> R<(Held, matrix_sdk::Room)> {
         let id = RoomId::parse(room).map_err(|_| MatrixError::MatrixArgument)?;
-        self.inner
-            .client()?
-            .get_room(&id)
-            .ok_or(MatrixError::MatrixRoom)
+        let c = self.inner.client()?;
+        let r = c.get_room(&id).ok_or(MatrixError::MatrixRoom)?;
+        Ok((c, r))
     }
 
     /// The kind of a room (CLI-MTX-06).
@@ -1092,6 +1236,7 @@ impl MatrixClient {
     pub async fn accept_invite(&self, room: &str) -> R<()> {
         policy::matrix_action(self.inner.kind(room))?;
         self.room(room)?
+            .1
             .join()
             .await
             .map_err(|_| MatrixError::MatrixRoom)
@@ -1101,6 +1246,7 @@ impl MatrixClient {
     /// a PqChat room's mark stays).
     pub async fn leave(&self, room: &str) -> R<()> {
         self.room(room)?
+            .1
             .leave()
             .await
             .map_err(|_| MatrixError::MatrixRoom)
@@ -1109,7 +1255,7 @@ impl MatrixClient {
     /// A page of a Matrix room's timeline before `before`, at most `limit` (at most 100) events, newest last.
     pub async fn messages(&self, room: &str, before: Option<String>, limit: u32) -> R<Page> {
         policy::matrix_action(self.inner.kind(room))?;
-        let r = self.room(room)?;
+        let (_c, r) = self.room(room)?;
         let enc = r.encryption_state().is_encrypted();
         let mut o = MessagesOptions::backward().from(before.as_deref());
         o.limit = UInt::from(limit.clamp(1, policy::PAGE_MAX));
@@ -1127,7 +1273,7 @@ impl MatrixClient {
     pub async fn send_text(&self, room: &str, text: &str) -> R<String> {
         policy::matrix_action(self.inner.kind(room))?;
         policy::text(text)?;
-        let r = self.room(room)?;
+        let (_c, r) = self.room(room)?;
         let res = r
             .send(RoomMessageEventContent::text_plain(text))
             .await
@@ -1168,6 +1314,7 @@ impl MatrixClient {
         };
         let e = EventId::parse(event).map_err(|_| MatrixError::MatrixArgument)?;
         self.room(room)?
+            .1
             .send_single_receipt(rt, ReceiptThread::Unthreaded, e)
             .await
             .map_err(|_| MatrixError::MatrixSend)
@@ -1179,6 +1326,7 @@ impl MatrixClient {
             return Ok(false);
         }
         self.room(room)?
+            .1
             .typing_notice(on)
             .await
             .map_err(|_| MatrixError::MatrixSend)?;
@@ -1196,9 +1344,8 @@ impl MatrixClient {
     pub async fn request_verification(&self, user: &str, device: &str) -> R<Flow> {
         let v = MatrixError::MatrixVerification;
         let u = UserId::parse(user).map_err(|_| MatrixError::MatrixArgument)?;
-        let d = self
-            .inner
-            .client()?
+        let c = self.inner.client()?;
+        let d = c
             .encryption()
             .get_device(&u, device.into())
             .await
@@ -1215,6 +1362,7 @@ impl MatrixClient {
 
     /// Accepts the other side's request, or the SAS it started (emoji only: a decimal-only SAS cannot be shown).
     pub async fn accept(&self, f: &Flow) -> R<()> {
+        let _c = self.inner.client()?;
         let v = MatrixError::MatrixVerification;
         if let Some(s) = sas_of(&self.inner, f).await? {
             return s
@@ -1234,6 +1382,7 @@ impl MatrixClient {
 
     /// Starts SAS on a ready request.
     pub async fn start_sas(&self, f: &Flow) -> R<()> {
+        let _c = self.inner.client()?;
         let v = MatrixError::MatrixVerification;
         request_of(&self.inner, f)
             .await?
@@ -1247,6 +1396,7 @@ impl MatrixClient {
 
     /// The seven emoji to compare, once both sides have them: `(symbol, description)`.
     pub async fn sas_emoji(&self, f: &Flow) -> R<Option<Vec<(String, String)>>> {
+        let _c = self.inner.client()?;
         Ok(sas_of(&self.inner, f)
             .await?
             .and_then(|s| s.emoji())
@@ -1259,6 +1409,7 @@ impl MatrixClient {
 
     /// The emoji matched.
     pub async fn confirm(&self, f: &Flow) -> R<()> {
+        let _c = self.inner.client()?;
         let v = MatrixError::MatrixVerification;
         sas_of(&self.inner, f)
             .await?
@@ -1270,6 +1421,7 @@ impl MatrixClient {
 
     /// The emoji did not match: the flow cancelled as a mismatch.
     pub async fn mismatch(&self, f: &Flow) -> R<()> {
+        let _c = self.inner.client()?;
         let v = MatrixError::MatrixVerification;
         sas_of(&self.inner, f)
             .await?
@@ -1280,6 +1432,7 @@ impl MatrixClient {
     }
 
     pub async fn cancel(&self, f: &Flow) -> R<()> {
+        let _c = self.inner.client()?;
         let v = MatrixError::MatrixVerification;
         if let Some(s) = sas_of(&self.inner, f).await? {
             return s.cancel().await.map_err(|_| v);
@@ -1295,6 +1448,7 @@ impl MatrixClient {
     /// Where a flow stands; a flow matrix-sdk no longer holds answers its last step seen here (`MatrixVerification` only for
     /// a flow never seen by this client).
     pub async fn step(&self, f: &Flow) -> R<Step> {
+        let _c = self.inner.client()?;
         step_of(&self.inner, f).await
     }
 
@@ -1743,6 +1897,52 @@ async fn sync_round(i: &Inner, timeout: Duration) -> R<()> {
 pub mod testing {
     use super::*;
 
+    /// Held by matrix-sdk's client as an event-handler context: it goes when the client's last handle goes.
+    #[derive(Clone)]
+    pub struct Probe(#[allow(dead_code)] pub(crate) Arc<()>); // held for its drop only
+
+    /// Whether matrix-sdk's client of `c` (its stores, their ciphers, the Olm account) is still alive.
+    pub fn client_alive(c: &MatrixClient) -> bool {
+        c.inner.probe.strong_count() > 0
+    }
+
+    static REFUSE_WIPE: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+    /// The stores of `dir` refused deletion (`MatrixStore`) until called again with `None`.
+    pub fn refuse_wipe(dir: Option<&Path>) {
+        *lk(&REFUSE_WIPE) = dir.map(Path::to_path_buf);
+    }
+
+    pub(crate) fn wipe_refused(dir: &Path) -> bool {
+        lk(&REFUSE_WIPE).as_deref() == Some(dir)
+    }
+
+    static HOLD: Mutex<Option<(PathBuf, Duration)>> = Mutex::new(None);
+
+    /// At the next close of the client of `dir`, one file of its store kept open past `pause` for `hold`, then let go on
+    /// a thread of its own: a store whose last file closes late, as matrix-sdk-sqlite's blocking close may (review D-1,
+    /// A-8: the test of `close`'s wait for the store's files then does not hang on that timing).
+    pub fn hold_store_file(dir: &Path, hold: Duration) {
+        *lk(&HOLD) = Some((store_dir(dir), hold));
+    }
+
+    pub(crate) fn held_past_pause(store: &Path) {
+        let Some((_, hold)) = lk(&HOLD).take_if(|(s, _)| s == store) else {
+            return;
+        };
+        let f = std::fs::read_dir(store)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .find(|p| p.is_file())
+            .and_then(|p| std::fs::File::open(p).ok());
+        std::thread::spawn(move || {
+            std::thread::sleep(hold);
+            drop(f);
+        });
+    }
+
     pub async fn seed_session(
         dir: &Path,
         key: &mut [u8; 32],
@@ -1752,10 +1952,28 @@ pub mod testing {
         access_token: &str,
     ) -> R<()> {
         let key = StoreKey::from_bytes(key);
-        let s = SqliteStateStore::open_with_key(store_dir(dir), Some(&key.0[..]))
-            .await
-            .map_err(|_| MatrixError::MatrixStore)?;
-        let c = record_cipher(&s, &key).await?;
+        let s = SqliteStateStore::open_with_key(store_dir(dir), Some(&key.0[..])).await;
+        let r = match s {
+            Ok(s) => {
+                let r = seed(&s, &key, homeserver, user_id, device_id, access_token).await;
+                let _ = s.close().await;
+                r
+            }
+            Err(_) => Err(MatrixError::MatrixStore),
+        };
+        settle(&store_dir(dir)).await;
+        r
+    }
+
+    async fn seed(
+        s: &SqliteStateStore,
+        key: &StoreKey,
+        homeserver: &str,
+        user_id: &str,
+        device_id: &str,
+        access_token: &str,
+    ) -> R<()> {
+        let c = record_cipher(s, key).await?;
         let session: MatrixSession = serde_json::from_value(serde_json::json!({
             "user_id": user_id, "device_id": device_id, "access_token": access_token,
         }))
@@ -1919,7 +2137,7 @@ mod tests {
         let mut b = [7u8; 32];
         let k = StoreKey::from_bytes(&mut b);
         assert_eq!(b, [0u8; 32]);
-        assert_eq!(*k.0, [7u8; 32]);
+        assert_eq!(**k.0, [7u8; 32]);
         assert_eq!(format!("{k:?}"), "StoreKey(..)");
     }
 }

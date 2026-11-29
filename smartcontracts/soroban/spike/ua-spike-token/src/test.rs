@@ -50,7 +50,7 @@ fn webauthn_auth(env: &Env, sk: &SigningKey, rp: &[u8; 32], m: &BytesN<32>) -> S
             .to_array(),
     );
     let sig: Signature = sk.sign(&signed); // ECDSA-P256-SHA256: the host verifies sha256(signed)
-    let sig = sig.normalize_s().unwrap_or(sig).to_bytes();
+    let sig = sig.normalize_s().to_bytes();
     let (a, c) = (dyn_(&ad), dyn_(cdj.as_bytes()));
     [
         &w(128)[..],
@@ -72,7 +72,7 @@ fn spike_ua_pay_passkey_model_budget() {
     let tok = UaSpikeTokenClient::new(&env, &env.register(UaSpikeToken, (&reg_id,)));
 
     let sk = SigningKey::from_slice(&[0x5a; 32]).unwrap();
-    let pt = sk.verifying_key().to_encoded_point(false);
+    let pt = sk.verifying_key().to_sec1_point(false);
     let rp = env
         .crypto()
         .sha256(&Bytes::from_slice(&env, b"scaas.example"))

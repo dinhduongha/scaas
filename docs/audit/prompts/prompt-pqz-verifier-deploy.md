@@ -236,7 +236,7 @@ number (section 9).
 | 5 | Secrets and privacy | The service's keystore and password variable; deploy keys never in a script, a book or a log; books hold addresses and hashes only. |
 | 6 | Robustness and denial of service | Bounded request bodies and JSON depth; caches bounded; a request flood against the verifier. |
 | 7 | Failure handling | The service refuses by name and signs nothing on any error; a deploy that fails halfway leaves a book that says so, never a book that claims a release that did not land. |
-| 8 | Consistency across languages and layers | The verdict digest equal to the contract's check and the SDK's `confidential/verdict.rs`; the books' addresses equal what clients and the node read (profiles, `node.example.toml` names). |
+| 8 | Consistency across languages and layers | The verdict digest equal to the contract's check and the SDK's `confidential/verdict.rs`; the books' addresses equal what clients and the node read (chain profiles, `node.example.toml` names). |
 | 9 | Contract specifics | Immutability, `initialize` once, the catalogue, the init-code hash, the size gate and `_above64KiB` as deployed. |
 | 10 | Performance and cost | Deploy gas per release against the books and `DeployGas.sol`; who pays the verifier fee (CTR-PQZ-36). |
 | 11 | Interfaces and misuse | The verifier's HTTP API (named fields, stable error codes); the scripts' environment hard to misuse (a dev default refused on a public chain). |

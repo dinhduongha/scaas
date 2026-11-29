@@ -5732,7 +5732,7 @@
    "digest": "0xed5da96626ff392549077e70b027f02e8f93c2a7fadd58c4b4ad912be8f560c0"
   },
   {
-   "id": "trade order: a DEX off the profile",
+   "id": "trade order: a DEX off the chain profile",
    "td": {
     "types": {
      "EIP712Domain": [
@@ -5988,7 +5988,7 @@
    "digest": "0x72080ad06b4def65ec40f7d373d0f0acb9000ef11cfc2456170fff0cfec5665d"
   },
   {
-   "id": "wrap order: a wrapper off the profile",
+   "id": "wrap order: a wrapper off the chain profile",
    "td": {
     "types": {
      "EIP712Domain": [

@@ -267,7 +267,8 @@ where
         return None;
     }
     let p = Affine::<P>::new_unchecked(coord(&b[..w], w)?, coord(&b[w..], w)?);
-    (p.is_on_curve() && p.is_in_correct_subgroup_assuming_on_curve()).then_some(p)
+    // arkworks 0.6: (0, 0) is these curves' identity (`ZeroFlag = ()`) and passes `is_on_curve`; 0.5 refused it as off the curve
+    (!p.is_zero() && p.is_on_curve() && p.is_in_correct_subgroup_assuming_on_curve()).then_some(p)
 }
 
 /// The scaas 512-bit map `hashToScalar(s) = (keccak(s ‖ 0x02) · 2^256 + keccak(s ‖ 0x03)) mod r` (accounts.md §1.9): the one
@@ -360,7 +361,7 @@ fn bls_bn254_minsig(key_data: &[u8], message: &[u8; 32], sig: &[u8], pop: bool) 
         return false;
     };
     let pk = G2Affine::new_unchecked(Fq2::new(xr, xi), Fq2::new(yr, yi)); // EIP-197: imaginary part first
-    if !pk.is_on_curve() || !pk.is_in_correct_subgroup_assuming_on_curve() {
+    if pk.is_zero() || !pk.is_on_curve() || !pk.is_in_correct_subgroup_assuming_on_curve() {
         return false;
     }
     let h = map_to_g1_bn254(
@@ -403,7 +404,7 @@ fn bls12381_minsig(key_data: &[u8], message: &[u8; 32], sig: &[u8], pop: bool) -
         return false;
     };
     let pk = G2Affine::new_unchecked(Fq2::new(x0, x1), Fq2::new(y0, y1)); // EIP-2537: c0 first
-    if !pk.is_on_curve() || !pk.is_in_correct_subgroup_assuming_on_curve() {
+    if pk.is_zero() || !pk.is_on_curve() || !pk.is_in_correct_subgroup_assuming_on_curve() {
         return false;
     }
     let h = hash_to_g1_bls12381(
@@ -428,6 +429,29 @@ mod tests {
         assert_eq!(base64url(b"fo"), "Zm8");
         assert_eq!(base64url(b"foo"), "Zm9v");
         assert_eq!(base64url(&[0xfb, 0xff]), "-_8");
+    }
+
+    /// arkworks 0.6 reads `(0, 0)` as the identity of bn254 and BLS12-381 (`ZeroFlag = ()`), which passes `is_on_curve`:
+    /// all-zero keys and signatures stay refused, as under 0.5 (a zero BLS key with a zero signature pairs to 1 = 1).
+    #[test]
+    fn all_zero_points_refused() {
+        for kind in [0x0104u16, 0x0105, 0x0106, 0x0107, 0x0141] {
+            for (k, s) in [
+                (64, 96),
+                (128, 160),
+                (256, 128),
+                (128, 64),
+                (64, 64),
+                (128, 128),
+            ] {
+                for pop in [false, true] {
+                    assert!(
+                        !verify(kind, &vec![0; k], &[7; 32], &vec![0; s], pop, false),
+                        "{kind:#06x} {k} {s}"
+                    );
+                }
+            }
+        }
     }
 
     /// RFC 9380 Appendix J.9.1 (BLS12381G1_XMD:SHA-256_SSWU_RO_), msg = "": pins the arkworks hasher to the RFC.

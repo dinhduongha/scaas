@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Aptos's balances (spec §8.7, Aptos row; docs/networks/aptos.md NET-APT-05): through the profile's REST endpoints, each
+//! Aptos's balances (spec §8.7, Aptos row; docs/networks/aptos.md NET-APT-05): through the chain profile's REST endpoints, each
 //! named by the params' chain id (ledger info's `chain_id`). The set is pinned at the answering endpoint's `ledger_version`
 //! (ledger info; a committed version is final), every view of the set asked `?ledger_version=` that version (pinned in the
 //! request, as NEAR's `block_id`: no retry); the failover's floor stays ledger info's `block_height`. The native balance is the
@@ -134,11 +134,16 @@ async fn set_at(
 
 pub(crate) async fn balances(c: &Chain, id: &str) -> Result<Balances, SdkError> {
     let (Some(apt), Some(FamilyParams::Aptos { package, .. })) =
-        (c.aptos.as_deref(), c.profile.family_params.as_ref())
+        (c.aptos.as_deref(), c.chain_profile.family_params.as_ref())
     else {
         return Err(SdkError::Argument);
     };
-    let tokens: Vec<String> = c.profile.tokens.iter().map(|t| t.address.clone()).collect();
+    let tokens: Vec<String> = c
+        .chain_profile
+        .tokens
+        .iter()
+        .map(|t| t.address.clone())
+        .collect();
     if !is_aptos_address(id) || !tokens.iter().all(|t| is_aptos_address(t)) {
         return Err(SdkError::Argument);
     }
@@ -161,7 +166,7 @@ pub(crate) async fn balances(c: &Chain, id: &str) -> Result<Balances, SdkError> 
         block,
         native,
         tokens: c
-            .profile
+            .chain_profile
             .tokens
             .iter()
             .zip(amounts)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! `msig` (spec §7 "msig"; plan T13; CTR-UA-09, CTR-UA-37, CTR-UA-38, CTR-UA-44): the structure, its state on the profile's
+//! `msig` (spec §7 "msig"; plan T13; CTR-UA-09, CTR-UA-37, CTR-UA-38, CTR-UA-44): the structure, its state on the chain profile's
 //! registry, the three registry writes (`registerMsig`, `acceptMembership`, `updateMsig`) as [`RegistryWrite`]s landed by the
 //! record (`isRegistered`; `msigStateOf(ua).accepted` bit `i`; `msigStateOf(ua).version` at or past the update's), and signing
 //! as an `msig` (`KeyRef::Msig`). `scaas-ua`'s lookups are synchronous, so every record a signature needs is read first: the
@@ -142,7 +142,7 @@ pub struct MsigSlotState {
     pub sig_hash: String,
 }
 
-/// An `msig` on the profile's registry (`msig_state`).
+/// An `msig` on the chain profile's registry (`msig_state`).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
@@ -478,8 +478,8 @@ fn structure(kd: &[u8]) -> Result<MsigStructure, SdkError> {
 /// The domain a native member of the `msig` `v` signs `UAAuth` in (F2, CTR-UA-60): the generation that holds it, at its
 /// generation on `line`.
 fn domain(sdk: &Sdk, chain: &str, line: &Line, v: &View) -> Result<scaas_ua::Domain, SdkError> {
-    let (profile, chain_id, _) = evm(sdk, chain)?;
-    Ok(line.domain(Some(v.holder), chain_id, id32(&profile.chain_uid)?))
+    let (chain_profile, chain_id, _) = evm(sdk, chain)?;
+    Ok(line.domain(Some(v.holder), chain_id, id32(&chain_profile.chain_uid)?))
 }
 
 /// A `MemberSig` from its JSON (`{index, members: [{index, sig}], sig}`, `0x` hex), as [`members_json`] writes one: bounded
@@ -1064,7 +1064,7 @@ impl Account {
         self.sdk
             .spawn(async move {
                 let ua = id32(&req.ua)?;
-                let (profile, _, _) = evm(&sdk, &req.chain)?;
+                let (chain_profile, _, _) = evm(&sdk, &req.chain)?;
                 // one read (F2, A2-2): the views and whether the `msig` holds a PQZ key, at its holder
                 let ((views, key), _) = read_line(&sdk, &req.chain, BlockChoice::Latest, Purpose::Plain, |pool, at, line| async move {
                     let Some(views) = views_at(&pool, &at, &line, &[ua]).await? else {
@@ -1097,7 +1097,7 @@ impl Account {
                     verifier: req.verifier,
                     family_without_update: req.family_without_update,
                 };
-                let chain_uid = id32(&profile.chain_uid)?;
+                let chain_uid = id32(&chain_profile.chain_uid)?;
                 let (u, warnings) = plan_msig_update(
                     &state,
                     &ua,

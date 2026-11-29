@@ -9,6 +9,10 @@
 //! `--no-default-features` keeps this verify-only layer. UNAUDITED.
 use sha3::{Digest, Keccak256};
 
+// user-profiles spec §7.5: the test KDF set (8 MiB / 1 / 4) and the forced out-of-memory hook never reach a release build
+#[cfg(all(feature = "test-hooks", not(debug_assertions)))]
+compile_error!("scaas-ua's feature `test-hooks` is test-only: never in a release build");
+
 #[cfg(feature = "fam-algorand")]
 pub mod algorand;
 #[cfg(feature = "fam-arweave")]
@@ -39,7 +43,8 @@ pub mod frost;
 mod groups;
 #[cfg(feature = "signers")]
 pub mod musig2;
-#[cfg(feature = "wallet")]
+// the module holds `wallet` and, without it, the key handles alone (`key-handles`, owner 2026-11-27, user-profiles O15)
+#[cfg(any(feature = "wallet", feature = "key-handles"))]
 pub mod wallet;
 /// Test-only (feature `vectors`): the ladder's record of `secret_mul` (the structural test, spec §12).
 #[cfg(feature = "vectors")]
@@ -51,12 +56,8 @@ pub use scaas_ct;
 pub mod build {
     pub const WALLET: bool = cfg!(feature = "wallet");
     pub const PQ: bool = cfg!(feature = "pq");
-    /// `0x0132`, `0x0135` sign and verify: the vendored PQClean Falcon was built (`build.rs`), or falcon-rs on wasm32
-    /// (CLI-UAL-66).
-    pub const FALCON: bool = cfg!(all(
-        feature = "pq",
-        any(scaas_falcon, target_arch = "wasm32")
-    ));
+    /// `0x0132`, `0x0135` sign and verify: falcon-rs, every target with `pq` (CLI-UAL-66).
+    pub const FALCON: bool = cfg!(feature = "pq");
     pub const ZETHER: bool = cfg!(feature = "zether");
     pub const PQZ: bool = cfg!(feature = "pqz");
     /// The `pqz-set-*` features, in this order: `n2048-kmax1024`, `n2304-kmax4096`, `n2560-kmax16384`, `n2816-kmax65536`.

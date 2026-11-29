@@ -2,7 +2,8 @@
 """Gate `pqc-reads` (plan T4, CLI-PQC-13): every read the crate makes, with its mark, held to the spec's §5 R2.
   python3 -I clients/pqchat-core/runs/check_reads.py
 Lists each read item and its mark from src/net.rs's READS; refuses an item a call site names outside READS or WRITES, a
-trusted item the spec's R2 row does not name, and an R2 name read without the trusted mark."""
+trusted item the spec's R2 row does not name, and an R2 name read without the trusted mark. The code read (C4's code hash,
+not an ABI item) is the SDK's trusted `code_hash_app`, called in net.rs only."""
 import json
 import re
 import sys
@@ -11,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 SRC = ROOT / "clients/pqchat-core/src"
 SPEC = ROOT / "docs/superpowers/specs/2026-11-17-pqchat-core.md"
-ITEM = r"I(?:PqChatTreeViews|PqChat|UARegistry|OpenFactory)\.\w+"
+ITEM = r"(?:I(?:PqChatTreeViews|PqChat|UARegistry|OpenFactory)|PqChatStore)\.\w+"
 
 
 def main():
@@ -19,9 +20,13 @@ def main():
     reads = dict(re.findall(rf'\("({ITEM})", (Trusted|Plain)\)', net))
     writes = set(re.findall(rf'^\s+"({ITEM})",$', net.split("pub const WRITES")[1].split("];")[0], re.M))
     bad = []
+    if "code_hash_app(" not in net:
+        bad.append("net.rs: the code read is not the SDK's code_hash_app")
     for f in sorted(SRC.glob("*.rs")):
         if f.name == "net.rs":
             continue
+        if "code_hash_app(" in f.read_text():
+            bad.append(f"{f.name}: code_hash_app outside net.rs")
         for item in re.findall(rf'"({ITEM})"', f.read_text()):
             if item not in reads and item not in writes:
                 bad.append(f"{f.name}: {item} has no mark")

@@ -758,7 +758,7 @@ fn runner_opens_and_closes_the_client() {
         .unwrap();
     rt.block_on(async {
         let sdk = Sdk::open(SdkConfig {
-            profiles: vec![],
+            chain_profiles: vec![],
             store: scaas_sdk::vault::MemoryStore::new(),
             authenticator: None,
             rp_id: None,

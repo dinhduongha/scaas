@@ -953,7 +953,7 @@ fn sec(b: &[u8]) -> Arc<SecretBytes> {
 }
 
 async fn open(dir: &std::path::Path, rpc: &str) -> Arc<Sdk> {
-    let profile = ChainProfile {
+    let chain_profile = ChainProfile {
         key: CHAIN.into(),
         family: Family::Evm,
         chain_id: Some(fake_chain::CHAIN_ID),
@@ -985,7 +985,7 @@ async fn open(dir: &std::path::Path, rpc: &str) -> Arc<Sdk> {
         family_params: None,
     };
     Sdk::open(SdkConfig {
-        profiles: vec![profile],
+        chain_profiles: vec![chain_profile],
         store: FileStore::new(dir).unwrap(),
         authenticator: None,
         rp_id: None,

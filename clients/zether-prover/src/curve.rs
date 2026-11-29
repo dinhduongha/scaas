@@ -6,7 +6,7 @@
 //! prime-order subgroup (BLS12-381 G1 has a cofactor).
 
 use ark_ec::short_weierstrass::{Affine, Projective, SWCurveConfig};
-use ark_ec::{CurveConfig, CurveGroup};
+use ark_ec::{AffineRepr, CurveConfig, CurveGroup};
 use ark_ff::{BigInteger, PrimeField, Zero};
 
 use crate::elgamal::BsgsSlot;
@@ -147,7 +147,7 @@ pub fn encode_point<C: ZCurve>(p: &G<C>) -> Vec<u8> {
     let a = p.into_affine();
     let l = C::COORD_LEN;
     let mut out = vec![0u8; 2 * l];
-    if a.infinity {
+    if a.is_zero() {
         return out;
     }
     put_be(&mut out[..l], &a.x.into_bigint().to_bytes_be());

@@ -4,12 +4,12 @@
 
 use scaas_rpc::{EndpointAuth, Policy};
 use scaas_sdk::Limits;
+use scaas_tui::chain_profiles;
 use scaas_tui::config::{
     apply_caps, apply_overlay, parse_tui, read_bounded, Caps, Keymap, FILE_MAX,
 };
-use scaas_tui::profiles;
 
-const P: &str = r#"{"profiles":[{"key":"local","family":"Evm","chain_id":31337,"chain_uid":"0x0000000000000000000000000000000000000000000000000000000000000001","rpc":[{"url":"http://127.0.0.1:1","label":"a"}],"finality":"Finalized","tx_gas_cap":null,"registry":null,"factory":null,"router":null,"max_valid_secs":null}]}"#;
+const P: &str = r#"{"chain_profiles":[{"key":"local","family":"Evm","chain_id":31337,"chain_uid":"0x0000000000000000000000000000000000000000000000000000000000000001","rpc":[{"url":"http://127.0.0.1:1","label":"a"}],"finality":"Finalized","tx_gas_cap":null,"registry":null,"factory":null,"router":null,"max_valid_secs":null}]}"#;
 
 fn code<T: std::fmt::Debug>(r: Result<T, scaas_tui::Refused>) -> &'static str {
     match r {
@@ -76,7 +76,7 @@ fn config_refuses() {
     use std::os::unix::fs::PermissionsExt;
     // the control: a valid tui.toml
     let t = parse_tui(
-        "idle_secs = 60\ncolour = false\nascii = true\nclipboard = true\nkeymap = \"vim\"\ndefault_profile = \"local\"\n",
+        "idle_secs = 60\ncolour = false\nascii = true\nclipboard = true\nkeymap = \"vim\"\ndefault_chain_profile = \"local\"\n",
     )
     .unwrap();
     assert_eq!(
@@ -107,19 +107,19 @@ fn config_refuses() {
     // the overlay; the control: a valid one adds named endpoints (first in front) and strengthens the policy
     std::env::set_var("SCAAS_TUI_TEST_TOKEN", "t");
     let ok = r#"
-[profiles.local]
+[chain_profiles.local]
 rpc_policy = "strict_majority"
-[[profiles.local.rpc]]
+[[chain_profiles.local.rpc]]
 url = "https://rpc.example/x"
 label = "mine"
 first = true
 show = "label"
 credential = { kind = "bearer", env = "SCAAS_TUI_TEST_TOKEN" }
-[[profiles.local.gateways]]
+[[chain_profiles.local.gateways]]
 url = "https://gw.example"
 label = "gw"
 "#;
-    let mut p = profiles::parse(P).unwrap();
+    let mut p = chain_profiles::parse(P).unwrap();
     let added = apply_overlay(ok, &mut p).unwrap();
     assert_eq!(added.len(), 2);
     assert_eq!(p[0].rpc.len(), 2);
@@ -127,9 +127,9 @@ label = "gw"
     assert!(matches!(p[0].rpc[0].auth, Some(EndpointAuth::Bearer(_))));
     assert_eq!(p[0].rpc_policy, Policy::StrictMajority);
     assert_eq!(p[0].gateways.len(), 1);
-    let ov = |s: &str| code(apply_overlay(s, &mut profiles::parse(P).unwrap()));
+    let ov = |s: &str| code(apply_overlay(s, &mut chain_profiles::parse(P).unwrap()));
     let ep = |cred: &str| {
-        format!("[[profiles.local.rpc]]\nurl = \"https://rpc.example/x\"\nlabel = \"m\"\ncredential = {cred}\n")
+        format!("[[chain_profiles.local.rpc]]\nurl = \"https://rpc.example/x\"\nlabel = \"m\"\ncredential = {cred}\n")
     };
     // a credential value instead of a name
     assert_eq!(
@@ -168,28 +168,31 @@ label = "gw"
         assert_eq!(ov(&by_file), "CredentialFileReadable", "{mode:o}");
     }
     // what the overlay cannot hold or do
-    assert_eq!(ov("[profiles.other]\n"), "OverlayProfileUnknown");
+    assert_eq!(ov("[chain_profiles.other]\n"), "OverlayProfileUnknown");
     assert_eq!(
-        ov("[profiles.local]\nchain_uid = \"0x00\"\n"),
+        ov("[chain_profiles.local]\nchain_uid = \"0x00\"\n"),
         "OverlayRefused"
     );
-    assert_eq!(ov("[profiles.local]\ntokens = []\n"), "OverlayRefused");
-    let mut sm = profiles::parse(&P.replace(
+    assert_eq!(
+        ov("[chain_profiles.local]\ntokens = []\n"),
+        "OverlayRefused"
+    );
+    let mut sm = chain_profiles::parse(&P.replace(
         r#""finality""#,
         r#""rpc_policy":"strict_majority","finality""#,
     ))
     .unwrap();
     assert_eq!(
         code(apply_overlay(
-            "[profiles.local]\nrpc_policy = \"failover\"\n",
+            "[chain_profiles.local]\nrpc_policy = \"failover\"\n",
             &mut sm
         )),
         "PolicyWeakened"
     );
     // a refusal never quotes the file: no URL in it
     let r = apply_overlay(
-        "[[profiles.local.rpc]]\nurl = \"https://secret.example/k=1\"\nlabel = 5\n",
-        &mut profiles::parse(P).unwrap(),
+        "[[chain_profiles.local.rpc]]\nurl = \"https://secret.example/k=1\"\nlabel = 5\n",
+        &mut chain_profiles::parse(P).unwrap(),
     )
     .unwrap_err();
     assert!(!format!("{r:?}").contains("secret.example"), "{r:?}");

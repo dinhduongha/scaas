@@ -77,7 +77,7 @@ public sealed interface Event {
   }
   
     /**
-     * A watched token's balance moved at the profile's final block (spec §14).
+     * A watched token's balance moved at the chain profile's final block (spec §14).
      */
   record BalanceChanged(
     java.lang.String account, 
@@ -112,6 +112,35 @@ public sealed interface Event {
     
 
   }
+  
+    /**
+     * user-profiles spec §6, §7.2, §11: an index row or name hint that differs from the profile's envelope; an item, a
+     * manifest, an envelope or a generation below its manifest or anchor; an item its manifest lists but whose file is
+     * missing. No field: no id, name or path.
+     */
+  record ProfileIndexMismatch() implements Event {
+    
+    
+    
+
+  }
+  
+  
+  record ProfileRollback() implements Event {
+    
+    
+    
+
+  }
+  
+  
+  record ProfileDamaged() implements Event {
+    
+    
+    
+
+  }
+  
   
 
   

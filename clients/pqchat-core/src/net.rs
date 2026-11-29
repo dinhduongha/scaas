@@ -4,7 +4,7 @@
 //! the factory's listing feeds a decryption or chooses a key, a recipient or an epoch, so it is made under
 //! `Purpose::FeedsDecryption`, and so is a topic view a signed record's `seq` or `version` comes from (CLI-PQC-21); the
 //! discovery and the other topic views choose nothing. The gate `pqc-reads` holds every call site to the
-//! table. [`SdkNet`] is the port over the SDK (`read_app` at the profile's final block, `prepare_app_call`, the wallet's send);
+//! table. [`SdkNet`] is the port over the SDK (`read_app` at the chain profile's final block, `prepare_app_call`, the wallet's send);
 //! the tests put recording fakes in its place.
 use crate::PqChatError;
 use async_trait::async_trait;
@@ -90,6 +90,8 @@ pub const READS: &[(&str, Trust)] = &[
     ("IUARegistry.msigOf", Trusted),
     ("IUARegistry.msigStateOf", Trusted),
     ("IUARegistry.registrationOf", Trusted),
+    // a `chainstore` entry's identity (owner 2026-11-28, CLI-PQC-02): its contract a `PqChatStore`
+    ("PqChatStore.supportsInterface", Trusted),
 ];
 
 /// Every write of the crate, by ABI item.
@@ -242,6 +244,13 @@ pub trait Net: Send + Sync {
         let _ = (chain, contract, item, args);
         Err(PqChatError::RelayUnavailable)
     }
+    /// The keccak-256 of `contract`'s runtime code on `chain` at the final block (`eth_getCode`), `0x` + 64 hex: a trusted read
+    /// (`Purpose::FeedsDecryption`), agreed where the port's trusted instance reads are (CLI-PQC-16); spec 2026-11-21 §5.5 (C4)
+    /// pins a `PqChatStore` by it. A port without one answers `Internal`.
+    async fn code_hash(&self, chain: &str, contract: &str) -> Result<String, PqChatError> {
+        let _ = (chain, contract);
+        Err(PqChatError::Internal)
+    }
     /// R13 (CLI-PQC-17): the view `item` read by a strict majority of the chain's **named** endpoints at the final block
     /// (CLI-RPC-05 over the named ones only: discovered and default endpoints do not count), with how many named endpoints the
     /// chain lists. A port without an agreed read answers `TreeInfoUnconfirmed`.
@@ -264,12 +273,16 @@ pub struct SdkNet {
 }
 
 /// CLI-PQC-16 (`PqChatConfig.agreed_reads`): [`SdkNet`] with every trusted `IPqChat` and `IPqChatTreeViews` read (the control
-/// plane at an instance) an agreed read, the SDK's `read_app_agreed`; every other read and every write as [`SdkNet`]'s.
+/// plane at an instance) and a `PqChatStore`'s identity reads an agreed read, the SDK's `read_app_agreed`; every other read and
+/// every write as [`SdkNet`]'s.
 pub struct AgreedNet(pub SdkNet);
 
-/// Whether [`AgreedNet`] reads `item` agreed: a trusted read of an instance (CLI-PQC-16), its tree views included.
+/// Whether [`AgreedNet`] reads `item` agreed: a trusted read of an instance (CLI-PQC-16), its tree views included, or of a
+/// `PqChatStore` (its `supportsInterface`, beside the agreed code hash).
 pub fn agreed_item(item: &str) -> bool {
-    (item.starts_with("IPqChat.") || item.starts_with("IPqChatTreeViews."))
+    ["IPqChat.", "IPqChatTreeViews.", "PqChatStore."]
+        .iter()
+        .any(|p| item.starts_with(p))
         && matches!(trust(item), Ok(Trusted))
 }
 
@@ -323,6 +336,13 @@ impl Net for SdkNet {
 
     async fn submit(&self, call: AppCall) -> Result<String, PqChatError> {
         Ok(self.sdk.wallet().submit_native_send(call.quote).await?)
+    }
+
+    async fn code_hash(&self, chain: &str, contract: &str) -> Result<String, PqChatError> {
+        Ok(self
+            .app
+            .code_hash_app(chain.into(), contract.into(), false)
+            .await?)
     }
 
     async fn quote(
@@ -460,6 +480,15 @@ impl Net for AgreedNet {
 
     async fn submit(&self, call: AppCall) -> Result<String, PqChatError> {
         self.0.submit(call).await
+    }
+
+    /// agreed, as the trusted instance reads (CLI-PQC-16)
+    async fn code_hash(&self, chain: &str, contract: &str) -> Result<String, PqChatError> {
+        Ok(self
+            .0
+            .app
+            .code_hash_app(chain.into(), contract.into(), true)
+            .await?)
     }
 
     async fn quote(

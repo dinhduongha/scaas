@@ -16,7 +16,7 @@ scaas-tui [Seeds] Accounts  Activity  Endpoints  Settings
 │cap: cost             500000000000000007 wei                                  │
 │fee to relayer        0                                                       │
 │gateways              #0 gw-alpha, #1 gw-beta                                 │
-│fan-out               2 of the profile's 2                                    │
+│fan-out               2 of the chain profile's 2                              │
 │                                                                              │
 │Ctrl-Y: sign and send this operation.  Esc: back, nothing signed.             │
 └──────────────────────────────────────────────────────────────────────────────┘

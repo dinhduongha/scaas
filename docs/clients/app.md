@@ -120,9 +120,9 @@ Libraries (the direct allowlist, [CLI-APP-15](#CLI-APP-15)):
 | Cosmos | `cosmjs-types` + clientkeys secp256k1 (preferred); `@cosmjs/*` only if vetting shows no `libsodium`/`elliptic` | — |
 | Soroban | `@stellar/stellar-base` (XDR, auth entries) + `fetch` JSON-RPC; `@stellar/freighter-api` 6.0.1 | no Horizon client |
 | Sui | `@mysten/sui` (`bcs`, `Transaction`, client with a guarded `fetch`) | — |
-| Aptos | `@aptos-labs/ts-sdk` 7.3.0 (`AptosConfig({client})` guarded) | as `smartcontracts/move/aptos/scripts` |
+| Aptos | `@aptos-labs/ts-sdk` 7.5.0 (`AptosConfig({client})` guarded) | as `smartcontracts/move/aptos/scripts` |
 | GRAM | `@ton/core` 0.63.1 + `fetch` against toncenter **v3** (the shim speaks v3) | `@ton/ton` dropped: its client is v2 |
-| Solana | `@solana/kit` 8.4.0, HTTP transport only, no subscriptions | as `smartcontracts/solana/scripts` |
+| Solana | `@solana/kit` 8.6.0, HTTP transport only, no subscriptions | as `smartcontracts/solana/scripts` |
 | Polyfill | `buffer` (feross), imported **only** inside the Soroban and GRAM adapter chunks (`globalThis.Buffer ??= Buffer` there) | `stellar-base` and `@ton/core` need it |
 
 Unpinned versions are fixed in `package-lock.json` by the size spike and recorded in `clients/app/README`. Package layout:
@@ -288,7 +288,7 @@ trusted.** (a) Once per RPC at adapter load the chain identity is checked; a mis
 
 | Family | Call | Must equal |
 |---|---|---|
-| EVM, Hedera | `eth_chainId`; block 0 hash | the id in `key`; the profile's `chain_uid` (genesis hash; a chain id such as 22779 is not assumed unique, [NET-ALL-22](../networks/README.md#NET-ALL-22)) |
+| EVM, Hedera | `eth_chainId`; block 0 hash | the id in `key`; the chain profile's `chain_uid` (genesis hash; a chain id such as 22779 is not assumed unique, [NET-ALL-22](../networks/README.md#NET-ALL-22)) |
 | Sui | `sui_getChainIdentifier` | the configured `chainIdentifier` (from the `key` network: mainnet/testnet/devnet known values; localnet: first-run pinned in dev only) |
 | Solana | `getGenesisHash` | `<genesis>` in `key` |
 | Soroban | `getNetwork().passphrase` | `networkPassphrase` |

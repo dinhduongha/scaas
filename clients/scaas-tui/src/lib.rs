@@ -11,13 +11,13 @@
 )]
 
 pub mod app;
+pub mod chain_profiles;
 pub mod config;
 pub mod idle;
 pub mod input;
 pub mod log;
 #[cfg(feature = "pqchat")]
 pub mod matrix;
-pub mod profiles;
 pub mod runner;
 pub mod term;
 #[cfg(feature = "pqchat")]
@@ -465,15 +465,15 @@ mod hooks {
 }
 
 struct Args {
-    #[cfg_attr(not(feature = "dev-profiles"), allow(dead_code))]
-    profiles: Option<PathBuf>,
+    #[cfg_attr(not(feature = "dev-chain-profiles"), allow(dead_code))]
+    chain_profiles: Option<PathBuf>,
     /// `--log <file>` (spec §8)
     log: Option<PathBuf>,
 }
 
 fn parse_args(args: impl IntoIterator<Item = OsString>) -> Result<Args, Refused> {
     let mut out = Args {
-        profiles: None,
+        chain_profiles: None,
         log: None,
     };
     let mut it = args.into_iter();
@@ -485,12 +485,12 @@ fn parse_args(args: impl IntoIterator<Item = OsString>) -> Result<Args, Refused>
             out.log = Some(PathBuf::from(f));
             continue;
         }
-        #[cfg(feature = "dev-profiles")]
-        if a == "--profiles" {
+        #[cfg(feature = "dev-chain-profiles")]
+        if a == "--chain-profiles" {
             let f = it
                 .next()
-                .ok_or_else(|| Refused::new("ArgumentMissing", "--profiles <file>"))?;
-            out.profiles = Some(PathBuf::from(f));
+                .ok_or_else(|| Refused::new("ArgumentMissing", "--chain-profiles <file>"))?;
+            out.chain_profiles = Some(PathBuf::from(f));
             continue;
         }
         let _ = a;
@@ -502,23 +502,23 @@ fn parse_args(args: impl IntoIterator<Item = OsString>) -> Result<Args, Refused>
     Ok(out)
 }
 
-/// The profiles and the banner: the release's, digest-checked; in a `dev-profiles` build `--profiles <file>` instead, with the
+/// The chain profiles and the banner: the release's, digest-checked; in a `dev-chain-profiles` build `--chain-profiles <file>` instead, with the
 /// file's SHA-256 in the banner.
-fn load_profiles(args: &Args) -> Result<(Vec<ChainProfile>, Vec<Inert>), Refused> {
-    #[cfg(feature = "dev-profiles")]
-    if let Some(f) = &args.profiles {
-        let text = config::read_bounded(f, "--profiles")?
-            .ok_or_else(|| Refused::new("FileUnreadable", "--profiles"))?;
+fn load_chain_profiles(args: &Args) -> Result<(Vec<ChainProfile>, Vec<Inert>), Refused> {
+    #[cfg(feature = "dev-chain-profiles")]
+    if let Some(f) = &args.chain_profiles {
+        let text = config::read_bounded(f, "--chain-profiles")?
+            .ok_or_else(|| Refused::new("FileUnreadable", "--chain-profiles"))?;
         let banner = vec![
-            inert_value("DEVELOPMENT BUILD (dev-profiles): profiles from a file"),
-            inert_value(&format!("sha256 {}", profiles::sha256_hex(&text))),
+            inert_value("DEVELOPMENT BUILD (dev-chain-profiles): chain profiles from a file"),
+            inert_value(&format!("sha256 {}", chain_profiles::sha256_hex(&text))),
         ];
-        return Ok((profiles::parse(&text)?, banner));
+        return Ok((chain_profiles::parse(&text)?, banner));
     }
     let _ = args;
-    let p = profiles::pinned(profiles::RELEASE, profiles::RELEASE_SHA256)?;
-    let banner = cfg!(feature = "dev-profiles")
-        .then(|| inert_value("DEVELOPMENT BUILD (dev-profiles): the release profiles"));
+    let p = chain_profiles::pinned(chain_profiles::RELEASE, chain_profiles::RELEASE_SHA256)?;
+    let banner = cfg!(feature = "dev-chain-profiles")
+        .then(|| inert_value("DEVELOPMENT BUILD (dev-chain-profiles): the release chain profiles"));
     Ok((p, banner.into_iter().collect()))
 }
 
@@ -556,24 +556,27 @@ fn start() -> Result<ExitCode, Refused> {
         },
         None => config::TuiConfig::default(),
     };
-    let (mut profiles, banner) = load_profiles(&args)?;
+    let (mut chain_profiles, banner) = load_chain_profiles(&args)?;
     let mut added = vec![];
     if let Some(f) = cfg_dir.map(|d| d.join("endpoints.toml")) {
         if let Some(t) = config::read_bounded(&f, "endpoints.toml")? {
-            added = config::apply_overlay(&t, &mut profiles)?;
+            added = config::apply_overlay(&t, &mut chain_profiles)?;
         }
     }
-    if let Some(k) = &tui.default_profile {
-        if !profiles.iter().any(|p| &p.key == k) {
-            return Err(Refused::new("ProfileUnknown", "tui.toml default_profile"));
+    if let Some(k) = &tui.default_chain_profile {
+        if !chain_profiles.iter().any(|p| &p.key == k) {
+            return Err(Refused::new(
+                "ChainProfileUnknown",
+                "tui.toml default_chain_profile",
+            ));
         }
     }
     if tui
         .pqvault
         .keys()
-        .any(|k| !profiles.iter().any(|p| &p.key == k))
+        .any(|k| !chain_profiles.iter().any(|p| &p.key == k))
     {
-        return Err(Refused::new("ProfileUnknown", "tui.toml pqvault"));
+        return Err(Refused::new("ChainProfileUnknown", "tui.toml pqvault"));
     }
     let mut limits = Limits::default();
     config::apply_caps(&tui.caps, &Limits::default(), &mut limits)?;
@@ -593,12 +596,12 @@ fn start() -> Result<ExitCode, Refused> {
         ascii: tui.ascii || !ui::utf8_locale(|k| std::env::var(k).ok()),
     };
     let mut app = App::new(banner, look, tui.keymap);
-    app.endpoints = vm::endpoints::Endpoints::of(&profiles, &added);
+    app.endpoints = vm::endpoints::Endpoints::of(&chain_profiles, &added);
     app.settings = vm::settings::Settings::of(&tui, look, &limits);
     app.idle = idle::Idle::new(tui.idle_secs);
     app.remote = vm::backup::remote(|k| std::env::var_os(k).is_some());
-    // the chains the accounts screen offers: the EVM profiles in use, the default profile first chosen
-    app.accounts.chains = profiles
+    // the chains the accounts screen offers: the EVM chain profiles in use, the default chain profile first chosen
+    app.accounts.chains = chain_profiles
         .iter()
         .filter(|p| p.family == scaas_sdk::Family::Evm)
         .map(|p| vm::accounts::Chain {
@@ -607,13 +610,13 @@ fn start() -> Result<ExitCode, Refused> {
         })
         .collect();
     app.accounts.chain = tui
-        .default_profile
+        .default_chain_profile
         .clone()
         .filter(|k| app.accounts.chains.iter().any(|c| &c.key == k))
         .or_else(|| app.accounts.chains.first().map(|c| c.key.clone()));
     // plan T14 part A (owner 2026-11-27): each EVM chain profile's PqVault inputs, `tui.toml`'s instance over the catalogue's
     #[cfg(feature = "pqvault")]
-    for p in profiles
+    for p in chain_profiles
         .iter()
         .filter(|p| p.family == scaas_sdk::Family::Evm)
     {
@@ -628,11 +631,11 @@ fn start() -> Result<ExitCode, Refused> {
     }
     // the quote's caps in force and the gateways it names by index (CLI-TUI-12, CLI-TUI-06)
     app.limits = limits.clone();
-    app.gateways = vm::endpoints::gateway_labels(&profiles);
+    app.gateways = vm::endpoints::gateway_labels(&chain_profiles);
     let handle = rt.handle().clone();
     rt.block_on(session(
         SdkConfig {
-            profiles,
+            chain_profiles,
             store,
             authenticator: None,
             rp_id: None,
@@ -734,7 +737,7 @@ async fn session(
 
     // plan T14 part C: the chains `pqchat-core` serves (the EVM chain profiles with a registry and a factory)
     #[cfg(feature = "pqchat")]
-    let chat = topics::conf(&cfg.profiles);
+    let chat = topics::conf(&cfg.chain_profiles);
     let sdk = Sdk::open(cfg)
         .await
         .map_err(|e| Refused::new(e.code(), "Sdk::open"))?;

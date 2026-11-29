@@ -145,7 +145,7 @@ where
 }
 
 /// The family client of one Sui network over GraphQL (SDK plan rpc T24.sui-graphql): its identity is `chainIdentifier`, the
-/// genesis checkpoint's digest in base58 (32 bytes: the profile's `chain_uid`; JSON-RPC's `sui_getChainIdentifier` is its
+/// genesis checkpoint's digest in base58 (32 bytes: the chain profile's `chain_uid`; JSON-RPC's `sui_getChainIdentifier` is its
 /// first 4 bytes in hex), its head the latest checkpoint's `sequenceNumber` (a JSON number, `UInt53`), a header a
 /// checkpoint's `digest`.
 pub struct SuiGraphql {

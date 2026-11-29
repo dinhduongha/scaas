@@ -192,8 +192,9 @@ docker image rm pqz-core-artifact                                     # when don
 
 **The image is pinned:**
 
-- `ubuntu:24.04` by digest; apt packages from the Ubuntu snapshot archive (`APT_SNAPSHOT`), with the measured
-  toolchain pinned by version (clang / lld 18.1.3, gcc 13.3.0, cmake 3.28.3);
+- `ubuntu:26.04` by digest (the newest Ubuntu LTS, owner 2026-11-29); apt packages from the Ubuntu snapshot archive
+  (`APT_SNAPSHOT`), with the toolchain pinned by version (clang / lld 18.1.8, gcc 13.4.0, cmake 4.2.3); the
+  measurements below were made on Ubuntu 24.04 with clang / lld 18.1.3, gcc 13.3.0, cmake 3.28.3;
 - node 26.8.1 by sha256;
 - LaZer `3330e48` by commit (source only, for `--upstream`);
 - `rustup-init` 1.29.1 by sha256 and Rust 1.97.1 (minimal profile + `wasm32-unknown-unknown` + clippy; rustup checks

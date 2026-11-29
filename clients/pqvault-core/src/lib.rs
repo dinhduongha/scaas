@@ -17,6 +17,7 @@
 )]
 
 pub mod content;
+pub mod file;
 pub mod item;
 pub mod keys;
 pub mod records;
@@ -87,6 +88,8 @@ pub enum Error {
     NotMember,
     /// The version the edit started from is not the latest any more: the merge against the latest.
     Conflict(Merge),
+    /// A `file` item confirmed before one gateway read of its object passed the `ctSha256` check (C14): nothing signed.
+    FileNotRead,
     Sdk(SdkError),
 }
 
@@ -112,7 +115,7 @@ pub trait Net: Send + Sync {
         args: Value,
     ) -> Result<Value, SdkError>;
     /// `AppCore::prepare_pqvault_record`, then `AppPrepared::sign` (pqvault-core builds the typed data from its own named fields);
-    /// `chain` the instance's profile (where an `msig` signer's records are read on the
+    /// `chain` the instance's chain profile (where an `msig` signer's records are read on the
     /// portable path: the SDK's explicit `records`).
     async fn sign(
         &self,

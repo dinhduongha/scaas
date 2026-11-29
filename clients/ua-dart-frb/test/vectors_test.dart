@@ -1263,10 +1263,7 @@ void main() {
   test('governance bits rows', () {
     final v = jsonDecode(File('$vectors/../governance/governance_bits.json').readAsStringSync()) as Map;
     final rows = v['bits'] as List;
-    expect(
-      rows.length,
-      33,
-    ); // round 3s: bit 28 KYC; CTR-DEX-32: bit 29 CLOSED_MARKETS; round 3zb + 3zc: bits 30 BURNER, 31 SUPPLY_CAP_ADJUSTABLE; CTR-GOV-31: bit 32 AUDITOR
+    expect(rows.length, 33); // round 3s: bit 28 KYC; CTR-DEX-32: bit 29 CLOSED_MARKETS; round 3zb + 3zc: bits 30 BURNER, 31 SUPPLY_CAP_ADJUSTABLE; CTR-GOV-31: bit 32 AUDITOR
     for (final r in rows) {
       expect(jsonDecode(governanceBit(bit: r['bit'] as int)), r, reason: 'bit ${r['bit']}');
     }
@@ -1316,17 +1313,15 @@ void main() {
       ])
         k: r[k],
     };
-    final got =
-        jsonDecode(
-              payDigest(
-                input: jsonEncode({
-                  'struct': 'UAPayWithTax',
-                  'domain': r['domain'],
-                  'message': {'payment': payment, 'taxMode': r['taxMode'], 'tax': r['tax']},
-                }),
-              ),
-            )
-            as Map;
+    final got = jsonDecode(
+      payDigest(
+        input: jsonEncode({
+          'struct': 'UAPayWithTax',
+          'domain': r['domain'],
+          'message': {'payment': payment, 'taxMode': r['taxMode'], 'tax': r['tax']},
+        }),
+      ),
+    ) as Map;
     expect(got['digest'], r['digest']);
     expect(got['structHash'], r['structHash']);
     // T80 (CLI-SGN-48): servicepull.json's Note row through servicePull: entryRef, digest, calldata, job, the relay-fee wrap

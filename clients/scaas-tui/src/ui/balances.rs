@@ -80,7 +80,7 @@ pub fn draw(
                 None => doc.push(Line::from("native: none (a UA holds no native coin)")),
             }
             if rows.is_empty() {
-                doc.push(Line::from("no token on this chain's profile"));
+                doc.push(Line::from("no token on this chain profile"));
             }
             for t in rows {
                 doc.push(Line::from(""));

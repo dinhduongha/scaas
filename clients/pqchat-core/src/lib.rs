@@ -38,6 +38,9 @@ pub mod model;
 #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 pub mod net;
 pub mod order;
+#[cfg(feature = "user-profile")]
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
+pub mod profile_store;
 pub mod reads;
 pub mod recovery;
 pub mod session;
@@ -83,12 +86,22 @@ pub fn scope(sdk: &Arc<Sdk>) -> Result<Arc<AppCore>, PqChatError> {
     )?)
 }
 
-/// One chain the app serves PqChat on: the SDK profile's key and the contracts the crate reads there.
+/// One chain the app serves PqChat on: the SDK chain profile's key and the contracts the crate reads there.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ChainConf {
-    /// the SDK profile's key
+    /// the SDK chain profile's key
     pub chain: String,
     pub chain_uid: String,
+    /// the `PqChatStore` runtime code hash the chain's release data pins (`release-data/PqChatStore.json` `runtimeCodeHash`,
+    /// spec 2026-11-21 §5.5 C4): a `chainstore` contract is trusted only with this code; absent, no `chainstore` entry is served
+    /// here
+    #[serde(default)]
+    pub chainstore_code_hash: Option<String>,
+    /// the `PqChatStore` address the chain's release data pins (`release-data/PqChatStore.json` `address`: CREATE2 from the
+    /// deterministic deployer, salt 0, so it binds the init code and the empty storage it starts with, and is one address on
+    /// every chain of that build): a `chainstore` entry names this contract or is not served; absent, none is served here
+    #[serde(default)]
+    pub chainstore_address: Option<String>,
     pub registry: String,
     pub factory: String,
     /// The chain's TreeKEM gas rows (release data, the SDK's `PqTreeGas` as JSON; spec §13): the plan of a tree commit and the
@@ -158,6 +171,10 @@ pub enum Event {
     },
     /// `missed` events dropped, the queue full
     Lagged { missed: u64 },
+    /// a rolled-back item the crate rebuilds from other data was deleted unread (CLI-PQC-09): `None` the session list (the
+    /// next recovery, [`PqChat::sessions`], rebuilds it from the chain and asks again for every session), `Some` that
+    /// session's choices, back to the defaults (its stores confirmed again, the chain spend and receipts asked again)
+    ItemReset { session: Option<String> },
 }
 
 /// Events kept until the app pulls them.

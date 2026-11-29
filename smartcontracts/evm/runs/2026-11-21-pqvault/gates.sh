@@ -51,7 +51,8 @@ step() {
                 r=$?
                 rm -rf test-pvv-top
                 exit $r
-            ) ;;
+            )
+            ;;
         forge-modules)
             (cd $EVM && { [ -f out/t66b-legacy/dex.json ] || python3 script/modules/legacy_artifacts.py build; } && FOUNDRY_TEST=test/modules \
                 FOUNDRY_SCRIPT=test/modules FOUNDRY_OUT=out/t66a-test-modules FOUNDRY_CACHE_PATH=cache/t66a-test-modules "$C" forge test -j 1 \

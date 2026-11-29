@@ -57,7 +57,7 @@ MUTANTS = [
      [("clients/pqchat-core/src/lib.rs", "        let net: Arc<dyn net::Net> = if conf.agreed_reads {", "        let net: Arc<dyn net::Net> = if false {")],
      T + "pqchat_new_wires_the_agreed_option"),
     ("the agreed option over every read",
-     [(NT, "    (item.starts_with(\"IPqChat.\") || item.starts_with(\"IPqChatTreeViews.\"))\n        && matches!(trust(item), Ok(Trusted))", "    item.starts_with(\"I\")")],
+     [(NT, "    [\"IPqChat.\", \"IPqChatTreeViews.\", \"PqChatStore.\"]\n        .iter()\n        .any(|p| item.starts_with(p))\n        && matches!(trust(item), Ok(Trusted))", "    item.starts_with(\"I\") || item.starts_with(\"P\")")],
      T + "agreed_reads_cover_the_control_plane_only"),
     # owner (M) 2026-11-23 (CTR-CHAT-24): several KEM keys per member
     ("(M) keys of a member in any order",

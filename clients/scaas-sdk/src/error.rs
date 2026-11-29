@@ -60,7 +60,7 @@ own_codes! {
     OriginSignature,
     AuthenticatorRefused,
     ChainUnknown,
-    ProfileMismatch,
+    ChainProfileMismatch,
     FeatureMissing,
     PreparedStale,
     PreparedUnknown,
@@ -97,7 +97,7 @@ own_codes! {
     /// An operation's `validUntil` already past on the SDK's clock, or further ahead than the chain's window (owner 2026-11-19,
     /// T13b ruling 1).
     ValidUntilRefused,
-    /// A confidential token the profile's factory does not catalogue as a token of the family, or whose code is not the
+    /// A confidential token the chain profile's factory does not catalogue as a token of the family, or whose code is not the
     /// factory's clone (spec §9.4 R5; owner 2026-11-19, C4).
     TokenUncatalogued,
     /// A UA whose registry record does not hold the key the read expects: the holder's leg not the handle's key, or a recipient's
@@ -179,13 +179,42 @@ own_codes! {
     FileHashMismatch,
     /// a `*_blocking` call whose cancel token fired (spec §16.1, feature `sync-api`); the work goes on as a dropped future
     Cancelled,
+    // user-profiles spec §11 "New codes" (CLI-UPR-22); none carries an id, a name, a passphrase or a path
+    ProfileInUse,
+    ProfileOpen,
+    /// a `--profile` name or id with no visible profile
+    ProfileUnknown,
+    ProfileNameTaken,
+    ProfileNameInvalid,
+    ProfileLimit,
+    ProfileHiddenLimit,
+    ProfilePartFull,
+    ProfileRootUnsafe,
+    ProfilePassphraseRequired,
+    ProfilePassphraseWeak,
+    ProfileFormat,
+    ProfileVersion,
+    ProfileKdfTooLarge,
+    ProfileKdfOutOfMemory,
+    ProfileSearchTooLarge,
+    ProfileImportOpen,
+    ProfileExportTooLarge,
+    ProfileLocked,
+    /// a writer that waited 120 s on a re-seal
+    ProfileBusy,
+    KeyLocked,
+    /// user-profiles spec §7.2 "Errors": the store codes `StoreError::ProfileRollback` and `ProfileDamaged`, by name
+    ProfileRollback,
+    ProfileDamaged,
+    /// a hidden name and passphrase that open two or more hidden profiles (owner 2026-11-28): `hidden_matches` lists them
+    ProfileHiddenAmbiguous,
 }
 
 /// Own codes that are also a lower layer's code, with the same meaning (the test holds every other own code apart from theirs).
 pub const SHARED_CODES: &[&str] = &[
     "Argument",
     "VaultVersion",
-    // the app-core refusals (spec §12, T21): `scaas-ua` raises them for its checks, the SDK for the profile's
+    // the app-core refusals (spec §12, T21): `scaas-ua` raises them for its checks, the SDK for the chain profile's
     "AppDomainRefused",
     "AppPurposeRefused",
     "AppSaltMismatch",

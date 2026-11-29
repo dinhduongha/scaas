@@ -122,7 +122,7 @@ pub(crate) async fn balances(c: &Chain, id: &str) -> Result<Balances, SdkError> 
     let sui = sui.as_ref();
     let owner = bytes32(id)?;
     let tokens = c
-        .profile
+        .chain_profile
         .tokens
         .iter()
         .map(|t| {
@@ -145,7 +145,7 @@ pub(crate) async fn balances(c: &Chain, id: &str) -> Result<Balances, SdkError> 
         block,
         native,
         tokens: c
-            .profile
+            .chain_profile
             .tokens
             .iter()
             .zip(amounts)

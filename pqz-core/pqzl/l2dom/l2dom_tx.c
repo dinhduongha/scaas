@@ -101,7 +101,7 @@ int main(int argc, char **argv) {
     uint8_t mT[1][16], m[3][16];
     digits(mT[0], B);
     const uint8_t *pf1[1] = {pkf};
-    pqz_encrypt(pf1, 1, (const uint8_t(*)[16])mT, r0, e10, (const int16_t(*)[16])e20, uT, vT);
+    pqz_encrypt(pf1, 1, (const uint8_t (*)[16])mT, r0, e10, (const int16_t (*)[16])e20, uT, vT);
 
     /* x = (e_t, -s_t); y = (r, e1) = c * aligned(x), ||y||^2 just under the pooled budget left by s_f, e_f */
     for (int j = 0; j < PQZ_N; j++)
@@ -120,7 +120,7 @@ int main(int argc, char **argv) {
     memset(e2, 0, sizeof e2);
     digits(m[0], v), digits(m[1], bp), digits(m[2], v);
     const uint8_t *pks[3] = {pkt, pkf, pka};
-    pqz_encrypt(pks, 3, (const uint8_t(*)[16])m, r8, e1, (const int16_t(*)[16])e2, u, vs);
+    pqz_encrypt(pks, 3, (const uint8_t (*)[16])m, r8, e1, (const int16_t (*)[16])e2, u, vs);
 
     /* statement (§7.7 header, fee word at 256) and witness, as test/pqz_bench.c */
     uint8_t *p = stmt;

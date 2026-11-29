@@ -12,7 +12,7 @@ build, through the deterministic deployer 0x4e59b448…956c with salt 0, so one 
   CHATSTORE_NO_DEPLOYER  the deployer's code is absent or not the deployer's (on Polkadot Hub it may be absent);
   CHATSTORE_CODE_HASH    the code at the pinned address is not the pinned runtime: before the send (someone deployed other
                          code there), after it, or at the probe; the pinned code already there is done, with no send;
-  CHATSTORE_FORKCHECK    NET-EVM-18's five checks (forkcheck.py) refuse, before any send, on a profile without amsterdam;
+  CHATSTORE_FORKCHECK    NET-EVM-18's five checks (forkcheck.py) refuse, before any send, on a chain profile without amsterdam;
   CHATSTORE_SEND         no strict majority on the chain id, nonce or fees; the signed bytes are not the transaction asked;
                          no node took them, the nodes answered other hashes, the receipt failed or never came;
   CHATSTORE_FEE          the majority's priority fee is above the max fee (FEE_FACTOR x the majority's gas price);
@@ -21,22 +21,28 @@ The book is written from reads at the `finalized` block once the transaction's b
 decided at latest, the code hash and the probe's read taken at the final block; not final within the wait: CHATSTORE_SEND,
 no entry, and a rerun sends nothing.
   CHATSTORE_BOOK         the chain's key (deploybook.py: chain-uids.json by (chainId, chain_uid), else DEPLOY_NAME).
-The chain's key names both its profile (src/chains/<key>/profile.json) and its book (deployments/<key>.json, the deploybook
+The chain's key names both its chain profile (src/chains/<key>/chain-profile.json) and its book (deployments/<key>.json, the deploybook
 header, the entry under `PqChatStore`). Reads take the strict majority of the node list; a write sends the same signed bytes
 to every node (ARCH-POS-15). Signing is cast's (`cast mktx`, its wallet options after `--`, e.g. `--account <name>`), the
 chain id, nonce and fees given explicitly from the majority's reads, the signed bytes decoded and compared before any send.
   python3 -I script/deploy_pqchatstore.py deploy <rpc>[,<rpc>…] --out <forge out> [-- <cast wallet options>]
   python3 -I script/deploy_pqchatstore.py probe <rpc>[,<rpc>…] --out <forge out> [-- <cast wallet options>]
-      the probes before a profile lists the store: the deployer's code, eth_getCode equal to the pinned bytes, an SSTORE2
+      the probes before a chain profile lists the store: the deployer's code, eth_getCode equal to the pinned bytes, an SSTORE2
       write and read (one storeMessage under PROBE_HINT, read back by storedAt); recorded as the book entry's `probe`
   scripts/capped python3 -I script/deploy_pqchatstore.py local --out <forge out>
-      the gate: a fresh `anvil --hardfork cancun --code-size-limit 24576` as a cancun profile `local-testnet`: deploy (sent),
+      the gate: a fresh `anvil --hardfork cancun --code-size-limit 24576` as a cancun chain profile `local-testnet`: deploy (sent),
       deploy again (done, no send), probe; books in a temp dir
+  python3 -I script/deploy_pqchatstore.py local --out <forge out> --rpc <url>
+      the same three steps on a running local anvil at amsterdam (a client's chain test, e.g. pqchat-core's), the key
+      `local-pqchatstore-testnet` with no chain-profile file (forkcheck: amsterdam, nothing to check), its first account signing;
+      the pinned code already there (a rerun on the same chain) is done with no send; an empty <url> is refused (the usage),
+      a node that answers no account CHATSTORE_SEND
   python3 -I script/deploy_pqchatstore.py cases     prints the cases NET-EVM-18 (4) runs at the chain's fork on the
       amsterdam artifact's bytes (generated here at each deploy, never a file edited by hand)
 <forge out>: `forge build src/pqchat/PqChatStore.sol test/forkcheck --extra-output evm.legacyAssembly --out <dir>`.
 UNAUDITED tooling."""
 
+import contextlib
 import json
 import os
 import re
@@ -338,7 +344,7 @@ def deploy(
     out,
     release=os.path.join(EVM, RELEASE),
     books=EVM,
-    profiles=None,
+    chain_profiles=None,
     env=os.environ,
     say=print,
     run4=None,
@@ -356,13 +362,13 @@ def deploy(
     if have is None:
         data = "0x" + SALT + a["bytecode"]["object"][2:]
         gas = _number(nodes, "eth_estimateGas", [{"to": DEPLOYER, "data": data}])
-        try:  # NET-EVM-18 on a profile without amsterdam, before any send; (4) runs the generated cases
+        try:  # NET-EVM-18 on a chain profile without amsterdam, before any send; (4) runs the generated cases
             with tempfile.TemporaryDirectory() as t:
                 cs = os.path.join(t, "cases.json")
                 with open(cs, "w") as fh:
                     json.dump(cases(), fh)
                 f.deploy_gate(
-                    key, os.path.join(out, ARTIFACT), nodes, cs, "0x", gas, release, say, EVM, run4, out, profiles
+                    key, os.path.join(out, ARTIFACT), nodes, cs, "0x", gas, release, say, EVM, run4, out, chain_profiles
                 )
         except f.ForkError as e:
             raise StoreError(f"CHATSTORE_FORKCHECK: {e}") from None
@@ -402,7 +408,7 @@ def probe(
     final_wait=1800,
     **_,
 ):
-    """The probes before a profile lists the store; returns the book entry's `probe`, written from reads at the `final`
+    """The probes before a chain profile lists the store; returns the book entry's `probe`, written from reads at the `final`
     block once the store's block is final."""
     rel, a = _load(out, release)
     key, header = chain_key(nodes, env)
@@ -436,31 +442,51 @@ def probe(
 # ---- the gate: a local anvil at cancun
 
 
-def local(out, say=print):
+def local(out, say=print, url=None):
+    """The gate on a fresh cancun anvil, or (`url`) on a running local amsterdam anvil the caller started and stops."""
     cancun = {"evmFork": "cancun", "codeSizeLimit": 24576, "initCodeSizeLimit": 49152}
-    with tempfile.TemporaryDirectory() as t, f.Anvil("cancun", cancun["codeSizeLimit"]) as rpc:
-        os.makedirs(os.path.join(t, "src/chains/local-testnet"))
-        with open(os.path.join(t, "src/chains/local-testnet/profile.json"), "w") as fh:
-            json.dump(cancun, fh)
-        frm = rpc("eth_accounts", [])["result"][0]
+    key = "local-pqchatstore-testnet" if url is not None else "local-testnet"
+    with (
+        tempfile.TemporaryDirectory() as t,
+        _running(url) if url is not None else f.Anvil("cancun", cancun["codeSizeLimit"]) as rpc,
+    ):
+        if url is None:
+            os.makedirs(os.path.join(t, "src/chains/local-testnet"))
+            with open(os.path.join(t, "src/chains/local-testnet/chain-profile.json"), "w") as fh:
+                json.dump(cancun, fh)
+        try:
+            frm = rpc("eth_accounts", [])["result"][0]
+        except f.BAD_ANSWER:
+            raise StoreError("CHATSTORE_SEND: the node answered no account to sign with (eth_accounts)") from None
         sign = cast_signer(rpc.url, ["--ethsign", "--from", frm])
         o = {
             "out": out,
             "books": t,
-            "profiles": t,
-            "env": {"DEPLOY_NAME": "local-testnet"},
+            "chain_profiles": t,
+            "env": {"DEPLOY_NAME": key},
             "say": say,
             "final": "latest",
         }
         first = deploy([rpc], sign, **o)
         if not first["tx"]:
-            raise StoreError("CHATSTORE_SEND: a fresh chain had code at the pinned address")
+            # the caller's running chain may hold the store already (a rerun); the script's own fresh anvil may not
+            if url is None:
+                raise StoreError("CHATSTORE_SEND: a fresh chain had code at the pinned address")
+            say("the pinned code already there: no send")
         if deploy([rpc], sign, **o)["tx"] is not None:
             raise StoreError("CHATSTORE_SEND: a second deploy sent")
         say("deploy again: done, no send")
         probe([rpc], sign, **o)
-        say(json.dumps(json.load(open(os.path.join(t, "deployments/local-testnet.json")))[NAME]))
+        say(json.dumps(json.load(open(os.path.join(t, f"deployments/{key}.json")))[NAME]))
     return 3
+
+
+@contextlib.contextmanager
+def _running(url):
+    """A running node at `url`, as `f.Anvil` yields one (left running)."""
+    rpc = f.http_node(url)
+    rpc.url = url
+    yield rpc
 
 
 # ---- NET-EVM-18 (4)'s cases for PqChatStore
@@ -574,8 +600,10 @@ def main(argv):
             print(json.dumps(cases(), indent=1))
             return 0
         say = lambda s: print(f"[chatstore] {s}", flush=True)  # noqa: E731
-        if argv[:1] == ["local"] and argv[1:2] == ["--out"] and len(argv) == 3:
-            n = local(os.path.abspath(argv[2]), say)
+        if argv[:1] == ["local"] and argv[1:2] == ["--out"] and len(argv) in (3, 5):
+            if len(argv) == 5 and (argv[3] != "--rpc" or not argv[4]):
+                sys.exit(__doc__)
+            n = local(os.path.abspath(argv[2]), say, argv[4] if len(argv) == 5 else None)
             print(f"ok {n}/{n}")
             return 0
         if argv[:1] in (["deploy"], ["probe"]) and len(argv) >= 4 and argv[2] == "--out":

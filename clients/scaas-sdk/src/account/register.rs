@@ -56,7 +56,7 @@ pub struct Register {
     pub payer: KeyRef,
 }
 
-/// The record that shows a registry write landed (read at the profile's final block).
+/// The record that shows a registry write landed (read at the chain profile's final block).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Landed {
     /// `isRegistered(ua)`
@@ -144,7 +144,7 @@ pub(crate) struct GasShape {
 }
 
 /// A registry write as the user reviews it (spec §7, §13.1): opaque, kept in the SDK's table; it holds public data only
-/// (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the profile's registry.
+/// (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the chain profile's registry.
 #[cfg_attr(feature = "uniffi", derive(uniffi::Object))]
 pub struct RegistryWrite {
     id: String,
@@ -222,8 +222,8 @@ pub struct RegistrationState {
 }
 
 pub(crate) fn registry_of(sdk: &Sdk, chain: &str) -> Result<Address, SdkError> {
-    let (profile, _, _) = evm(sdk, chain)?;
-    profile
+    let (chain_profile, _, _) = evm(sdk, chain)?;
+    chain_profile
         .registry
         .as_deref()
         .and_then(|r| r.parse().ok())
@@ -494,14 +494,10 @@ fn table_figure(
     shape: &GasShape,
     len: usize,
 ) -> Result<Option<Figure>, SdkError> {
-    let c = sdk
-        .chains
-        .iter()
-        .find(|c| c.profile.key == chain)
-        .ok_or(SdkError::ChainUnknown)?;
+    let c = sdk.chain(chain)?;
     crate::op::gas::registry_gas(
-        &c.profile.gas,
-        &c.profile.gas_opt_in,
+        &c.chain_profile.gas,
+        &c.chain_profile.gas_opt_in,
         &sdk.gas_tables,
         &shape.rows,
         shape.members,
@@ -510,7 +506,7 @@ fn table_figure(
     )
 }
 
-/// What a registration step is held to (owner 2026-11-20): its regular gas to the profile's per-transaction cap, its whole to
+/// What a registration step is held to (owner 2026-11-20): its regular gas to the chain profile's per-transaction cap, its whole to
 /// half the block gas limit (the node's latest block, the read the quote does) and to `Limits::max_gas`.
 struct Caps {
     tx: Option<u64>,
@@ -520,10 +516,10 @@ struct Caps {
 
 impl Caps {
     async fn of(sdk: &Sdk, chain: &str, pool: &EvmPool) -> Result<Caps, SdkError> {
-        let (profile, _, _) = evm(sdk, chain)?;
+        let (chain_profile, _, _) = evm(sdk, chain)?;
         let block = pool.block_gas().await.map_err(sim)?;
         Ok(Caps {
-            tx: profile.tx_gas_cap,
+            tx: chain_profile.tx_gas_cap,
             half: block.limit / 2,
             max: sdk.limits.max_gas,
         })
@@ -684,21 +680,21 @@ pub(crate) async fn writes(
     args: &Value,
     kem_fill: Option<&Value>,
 ) -> Result<Vec<Arc<RegistryWrite>>, SdkError> {
-    let (profile, _, pool) = evm(sdk, chain)?;
-    // a kind the chain's profile disables (owner 2026-11-22): the key's kind, a PQZ key attachment, before anything is signed
+    let (chain_profile, _, pool) = evm(sdk, chain)?;
+    // a kind the chain profile disables (owner 2026-11-22): the key's kind, a PQZ key attachment, before anything is signed
     if let Some(k) = args
         .get("kind")
         .and_then(Value::as_u64)
         .and_then(|k| u16::try_from(k).ok())
     {
-        crate::op::ua_kind_enabled(&profile, k)?;
+        crate::op::ua_kind_enabled(&chain_profile, k)?;
     }
     if args
         .pointer("/attrs/pqzKey")
         .and_then(Value::as_str)
         .is_some_and(|k| k != "0x")
     {
-        crate::op::kind_enabled(&profile, "pqz")?;
+        crate::op::kind_enabled(&chain_profile, "pqz")?;
     }
     let registry = registry_of(sdk, chain)?;
     let entry = args
@@ -1114,7 +1110,7 @@ impl Account {
     /// Prepares the registration of `req.key` (spec §7): the arguments and the PoP by `scaas-ua`, then the writes (the
     /// registration, `storePqzPop` when split, `setKemKey` for a hash-committed KEM key), in the order they must land; an
     /// already registered UA gives only what it misses. `WalletLocked`; `Argument` (a key other than a seed's UA key, a KEM
-    /// key on a kind that holds none, a profile without a registry); `FeatureMissing` (`attrs.pqz_key` without feature
+    /// key on a kind that holds none, a chain profile without a registry); `FeatureMissing` (`attrs.pqz_key` without feature
     /// `pqz`; a PQZ key on a kind that holds none is `Argument`); `GasAboveTxCap`.
     pub async fn prepare_register(
         &self,
@@ -1209,9 +1205,9 @@ impl Account {
                 {
                     return Err(SdkError::Argument);
                 }
-                let (profile, chain_id, pool) = evm(&sdk, &write.chain)?;
+                let (chain_profile, chain_id, pool) = evm(&sdk, &write.chain)?;
                 let registry = write.to;
-                let from_block = crate::op::final_number(&pool, &profile).await?;
+                let from_block = crate::op::final_number(&pool, &chain_profile).await?;
                 // one submit of a write: taken out of the table before it is signed, put back when the signing fails (owner
                 // 2026-11-19, R4: as `Op::submit`)
                 take(&sdk, &write)?;
@@ -1257,6 +1253,7 @@ impl Account {
                     state: "signed".into(),
                     detail: "Signed".into(),
                     landed: None,
+                    imported: false,
                     relayer_bound: false,
                     gas_limit: Some(quote.gas_limit),
                     signer_kind: None,

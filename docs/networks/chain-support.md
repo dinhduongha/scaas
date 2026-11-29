@@ -30,7 +30,7 @@ Status: SPECIFIED.
 - **EVM tiers** ([NET-EVM-20](evm.md#NET-EVM-20), owner 2026-11-26): each EVM row names its chains' tier, **tier 1 in bold**
   (supports Glamsterdam: the SCaaS testnet, Sepolia), tier 2 plain (deployable once the chain raises its code size), *tier 3
   in italics* (not yet eligible). The tier is evm.md's; this table only repeats it.
-- One row per chain, never a group; every EVM profile of `smartcontracts/evm/chain-uids.json` has its own row, its testnets in the
+- One row per chain, never a group; every EVM chain profile of `smartcontracts/evm/chain-uids.json` has its own row, its testnets in the
   same row, but Ethereum Classic, dropped by the owner on 2026-11-22 (decisions CLI-SDK-32).
 
 ## 2. Legend
@@ -79,7 +79,7 @@ Status: SPECIFIED.
 | 12 | *Hedera* (295; 296; tier 3, not yet eligible) | B‡ | B | B | B | B | B | B | M ARCH-POS-18 | M ARCH-POS-18 | M ARCH-POS-18 | B T41.evm (EVM side, a `hedera_ecdsa` payer; the native side's: after the freeze (owner 2026-11-22)) | B (EVM side; native side: after the freeze (owner 2026-11-22), T41.hedera read and ed25519 sends, gRPC-web by default, `tonic` under `fam-hedera-grpc`, owner Q-R5) |
 | 13 | Avalanche C-Chain (43114; tier 2); *Fuji* (43113; tier 3) | B‡ | B | B | B | B | B | B | M ARCH-POS-18 | B‡ (`mldsa44`, `mldsa65`, `mldsa87` disabled on Fuji) | B‡ (disabled on Fuji) | B T41.evm | B |
 | 14 | *Polkadot Hub* (EVM and Substrate sides; *Paseo*; tier 3; Westend dropped, owner 2026-11-22) | B‡ | P CA-T14 | B | B | B (`max_tx_gas`: P CA-T14) | B | B (`max_tx_gas`: P CA-T14) | M ARCH-POS-18 (no EIP-2537, CA-T12) | P CA-T13 | P CA-T14 | P CA-T14 (its `max_tx_gas` from T13's Paseo measurement, on the owner's word) | after the freeze (owner 2026-11-22) (read B; T41.dot's sends) |
-| 15 | Moonbeam (Moonbase Alpha; tier 2) | B‡ | B | B | B | B (pinned reads refused: `pinnedReads` false) | B | B (pinned reads refused: the profile's `pinned_reads` false, owner 2026-11-22) | B‡ | B‡ (T15 checks its storage gas) | B‡ (T15) | B T41.evm (pinned reads refused, plain reads) | B |
+| 15 | Moonbeam (Moonbase Alpha; tier 2) | B‡ | B | B | B | B (pinned reads refused: `pinnedReads` false) | B | B (pinned reads refused: the chain profile's `pinned_reads` false, owner 2026-11-22) | B‡ | B‡ (T15 checks its storage gas) | B‡ (T15) | B T41.evm (pinned reads refused, plain reads) | B |
 | 16 | NEAR (SCaaS family) | B | B | B | B | B | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) | M family round | P `ua-near` | M family round | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) (read B) |
 | 17 | Algorand | B | B | B | B | B | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) | M family round | P `ua-algorand` | M family round | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) (read B) |
 | 18 | Cosmos (CosmWasm) | B | B | B | after the freeze (owner 2026-11-22) | B | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) | M family round | M family round | M family round | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) (read B) |
@@ -93,7 +93,7 @@ Status: SPECIFIED.
 
 
 Row 8 (Ethereum Classic, 61; Mordor 63) is removed: the owner dropped ETC on 2026-11-22 (decisions CLI-SDK-32: ETC has no
-finalized block); its profiles are in `smartcontracts/evm/legacy/chains/`. The other rows keep their numbers.
+finalized block); its chain profiles are in `smartcontracts/evm/legacy/chains/`. The other rows keep their numbers.
 
 Counts (24 rows): Contract B 22 (13 B‡), n/a 2. Relay B 21, P 1, n/a 2. Index B 22, n/a 2. Signing B 18, after the freeze 5, n/a 1. rpc read B 23, n/a 1. rpc write B 16, after the freeze 7, n/a 1. SDK B 16, after the freeze 7, n/a 1. Zether B 11 (10 B‡), P 1, M 10, n/a 2. PQ B 12 (11 B‡; on 5 of them kinds disabled), P 3, M 7, n/a 2. PQZ B 9 (8 B‡; on 2 of them disabled on one network), P 1, M 9, disabled 3, n/a 2. Self-relay B 14, P 1, after the freeze 7, n/a 2. Native B 15, after the freeze 9 (8 of them with the read built).
 
@@ -119,12 +119,12 @@ registry line, so it adds no cell and moves none; on the other families it waits
 Status: SPECIFIED.
 
 - **EVM rows 2–15.** The contracts, the node's EVM runner and indexer, `ua-rs`'s `EvmTx` and `scaas-rpc`'s EVM reader serve every
-  EVM chain by profile values. Base, Celo and OP charge the OP Stack L1 data fee: the node prices it (`params.l1_fee =
-  "op-stack"`) and the SDK's quote adds it (SDK plan T38: the profile's `l1_fee = OpStack`, `GasPriceOracle.getL1Fee` over the
+  EVM chain by chain profile values. Base, Celo and OP charge the OP Stack L1 data fee: the node prices it (`params.l1_fee =
+  "op-stack"`) and the SDK's quote adds it (SDK plan T38: the chain profile's `l1_fee = OpStack`, `GasPriceOracle.getL1Fee` over the
   unsigned transaction read at the quote's block, again over the signed calldata at `submit`; `FeeAboveCap` counts it); their
-  `profile.json` files carry `"l1Fee": "op-stack"`.
-- **Rows 2 and 9–11 (SDK plan T40).** `draft` profiles in `smartcontracts/evm/src/chains/<key>/profile.json` ([evm.md](evm.md));
-  `scaas-rpc` tests per profile (the chain pair check, a `finalized` read pinned by hash) and the SDK's (each profile loads, a
+  `chain-profile.json` files carry `"l1Fee": "op-stack"`.
+- **Rows 2 and 9–11 (SDK plan T40).** `draft` chain profiles in `smartcontracts/evm/src/chains/<key>/chain-profile.json` ([evm.md](evm.md));
+  `scaas-rpc` tests per chain profile (the chain pair check, a `finalized` read pinned by hash) and the SDK's (each chain profile loads, a
   native send's type follows the base fee, a disabled kind refused). The probes' first sample (2026-11-22,
   `clients/scaas-rpc/runs/2026-11-22-evm-probes-summary.txt`) decides Zether, PQ and PQZ: EIP-2537 is present on 2, 9, 10 and 11
   (`B‡`, the precompile path). PQ by accounts.md's MD-5 rule (regular × 1.05 < 2^24, (regular + state) × 1.05 within the
@@ -132,10 +132,10 @@ Status: SPECIFIED.
   Linea (2,000 M); on OP (block 40 M) and Arbitrum (a transaction at most 32 M) the ML-DSA cache's largest part does not
   (`mldsa44` 41.5 M, `mldsa65` 43.5 M, `mldsa87` 45.6 M with state gas) and PQZ does not (an operation about 43 M,
   `storePqzPop` 49.1 M at `n2304-kmax4096`): the owner disabled exactly those there on 2026-11-22 (ARCH-POS-18 confirmed,
-  decisions CLI-SDK-32; each profile's `disabledKinds`, the SDK's `KindDisabled`); `fndsa512`, `slhdsa128s` and `fndsa1024`
+  decisions CLI-SDK-32; each chain profile's `disabledKinds`, the SDK's `KindDisabled`); `fndsa512`, `slhdsa128s` and `fndsa1024`
   fit and stay. The same rule and ruling on Base mainnet (block 40 M) and Celo (block 30 M, mainnet and Sepolia): `mldsa44`,
   `mldsa65`, `mldsa87` and PQZ disabled; on Base Sepolia (block 120 M) every kind fits and none is disabled. Row 8 (ETC) was dropped by the owner the same day. OP's SDK and Native cells take T38's L1 fee. Arbitrum's and Linea's
-  (rows 10, 11; T26 B2-1, decisions (140)): the profile's `"l1Fee": "in-estimate"` is `L1Fee::InEstimate` (a table-quoted
+  (rows 10, 11; T26 B2-1, decisions (140)): the chain profile's `"l1Fee": "in-estimate"` is `L1Fee::InEstimate` (a table-quoted
   self-relay's gas limit adds `NodeInterface.gasEstimateL1Component` over its calldata, with the margin; a native send's
   `eth_estimateGas` holds the L1 part already) and `"linea"` is `L1Fee::Linea` (the fees are `linea_estimateGas`'s over the
   transaction, never below the chain's own); `tests/l1_fee.rs`, `src/op/tests.rs`.
@@ -146,11 +146,11 @@ Status: SPECIFIED.
   `0x167`, `HederaMandateWallet`) stays unchanged (owner 2026-11-26). HCS is outside the EVM and has no code here. Classical Zether needs EIP-2537 ([CTR-ZTH-32](../contracts/zether.md#CTR-ZTH-32)),
   PQZ is refused there ([CTR-PQZ-27](../contracts/pq-zero-knowledge.md#CTR-PQZ-27)) and `mldsa87` does not fit the 10.5 M verify
   budget: none of the three is a confirmed disablement under ARCH-POS-18, so each waits for its numbers.
-- **Avalanche, Polkadot Hub, Moonbeam (rows 13–15).** Draft profiles (chains-arweave T2, T11; `src/chains/<key>/`) with their
-  `scaas-rpc` and SDK profile tests, the node's lanes and indexer audited (T3: `max_inflight` and the in-flight cost alert
+- **Avalanche, Polkadot Hub, Moonbeam (rows 13–15).** Draft chain profiles (chains-arweave T2, T11; `src/chains/<key>/`) with their
+  `scaas-rpc` and SDK chain profile tests, the node's lanes and indexer audited (T3: `max_inflight` and the in-flight cost alert
   built; the rest held), and one sample of every probe (T12; `clients/scaas-rpc/runs/2026-11-22-evm-probes-summary.txt`).
-  Relay, Index, rpc and SDK are the chain-neutral EVM code on these profiles, tested against fakes answering each profile's
-  identity, no deploy: every profile stays `draft` until NET-EVM-19's windows pass. The owner's answers of 2026-11-22
+  Relay, Index, rpc and SDK are the chain-neutral EVM code on these chain profiles, tested against fakes answering each chain profile's
+  identity, no deploy: every chain profile stays `draft` until NET-EVM-19's windows pass. The owner's answers of 2026-11-22
   ([ARCH-POS-20](../decisions.md#ARCH-POS-20)): Hub's identity is its Substrate genesis (its eth-rpc serves no block 0 on
   mainnet and Paseo, so each endpoint needs a checkpoint); Moonbeam's pinned reads are not trusted (H2: a made-up block hash
   answered), so `scaas-rpc` refuses them there; Westend Hub is dropped; Moonbeam mainnet needs an independent second source
@@ -165,11 +165,11 @@ Status: SPECIFIED.
   owner's rule of 2026-11-21). Its Native cell: `ua-rs` `BitcoinTx` (SDK plan T35), the `scaas-rpc` `bitcoin` module (T36: Esplora
   reads, Bitcoin Core sends and cross-checks), the SDK's balance, UTXOs, history and send (T37).
 - **Native (column 12).** EVM rows: the native coin through the EVM account, `balances`' `native` and `prepare_native_send`
-  (BUILT, SDK spec §8.5) wherever the row's profile and SDK are (rows 1–7, 9–12; HBAR through the JSON-RPC Relay with an
+  (BUILT, SDK spec §8.5) wherever the row's chain profile and SDK are (rows 1–7, 9–12; HBAR through the JSON-RPC Relay with an
   `hedera_ecdsa` account; Hedera's native side, `0.0.x` accounts with ed25519 keys, HBAR and HTS under `fam-hedera`: mirror-node
-  reads and the HAPI format PLANNED (SDK plan T41.hedera, HCS T43), its broadcast gRPC-web by default and `tonic` gRPC under `fam-hedera-grpc`, the owner's answer to SDK spec Q-R5), else the row's profile task (T38, T40, chains-arweave CA-T2,
+  reads and the HAPI format PLANNED (SDK plan T41.hedera, HCS T43), its broadcast gRPC-web by default and `tonic` gRPC under `fam-hedera-grpc`, the owner's answer to SDK spec Q-R5), else the row's chain profile task (T38, T40, chains-arweave CA-T2,
   CA-T11). Polkadot Hub (row 14): the Substrate side, plain sr25519 accounts (`ua-rs` sr25519, CLI-SGN-53), `System.Account`
-  reads (BUILT: SDK plan T32's read part, before T36, owner 2026-11-22; `scaas-rpc` `substrate`, the profile's
+  reads (BUILT: SDK plan T32's read part, before T36, owner 2026-11-22; `scaas-rpc` `substrate`, the chain profile's
   `FamilyParams::Substrate`, `balances` of an SS58 id; tested on answers recorded from Westend Asset Hub, the public Paseo Hub
   endpoints answering no plain HTTP JSON-RPC that day) and a Substrate transfer extrinsic (T33, T34: deferred, owner
   2026-11-22); this is DOT's native account, and the former native DOT row now lives here. NEAR (row 16): the former native NEAR row, `view_account`'s `amount` (BUILT, T24.near) and
@@ -187,7 +187,7 @@ Status: SPECIFIED.
   source); TON `relayer` = `addr_none` or the sending wallet. So no contract change is needed. On EVM the SDK self-relays the
   holder's **own** operations (`SubmitPath::SelfRelay`) and, since T41.evm, the hand-off: `Op::hand_off` signs and writes the
   row, `Op::import_signed` checks the blob in order and relays it by the payee's key, an `evm` or `hedera_ecdsa` payer
-  (decisions CLI-SDK-33 (49)); BUILT on every EVM row whose profile and SDK are. On Soroban the self-relay, the hand-off and the native XLM send are BUILT (T41.soroban); on the other seven families the SDK has
+  (decisions CLI-SDK-33 (49)); BUILT on every EVM row whose chain profile and SDK are. On Soroban the self-relay, the hand-off and the native XLM send are BUILT (T41.soroban); on the other seven families the SDK has
   the native balance read (T24) and no native transaction and no self-relay path: after the freeze (owner 2026-11-22;
   T41.<family>, which also builds the Native column's send on the same builder). Design: SDK spec §27.5.
 - **Arweave (row 25).** A store: no SCaaS contract, and a client posts its signed item to a bundler and reads from gateways itself,

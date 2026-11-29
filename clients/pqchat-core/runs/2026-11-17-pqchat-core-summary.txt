@@ -158,3 +158,55 @@ confirm-merged | bind | 5feb86838 | 0 | -
 # clippy --all-targets clean; scaas-node e2e --ignored 27 passed (zether-cli built --release --features hazmat); scaas-sdk
 # app_core 15 passed; scaas-cli cargo test 11 + 13 (dev-profiles) and clippy --all-targets --features dev-profiles clean at
 # 3252b5b2b; format.sh --check every part but tact (unchanged from dev) clean.
+chainstore | pqc-reads | 5e268b138 | 0 | reads 61 (50 trusted), writes 19, R2 50; 0 refused
+chainstore | docs | 5e268b138 | 0 | -
+chainstore | pqc-clippy | 5e268b138 | 0 | -
+chainstore | pqc-wasm | 5e268b138 | 0 | -
+chainstore | pqc-tree | 5e268b138 | 0 | 2 passed, 0 failed, 0 ignored (1 binaries)
+chainstore | pqc-test | 5e268b138 | 0 | 156 passed, 0 failed, 9 ignored (24 binaries)
+chainstore | mutants-check | 605060077 | 0 | -
+chainstore | bind | 605060077 | 0 | -
+chainstore | pqc-chain | 605060077 | 0 | 9 passed, 0 failed, 0 ignored (24 binaries)
+chainstore-merge | pqc-test | c6bdf53c5 | 0 | 156 passed, 0 failed, 9 ignored (24 binaries)
+chainstore-merge | bind | c6bdf53c5 | 0 | -
+chainstore-c4 | pqc-reads | d902e84c2 | 0 | reads 61 (50 trusted), writes 19, R2 50; 0 refused
+chainstore-c4 | docs | d902e84c2 | 0 | -
+chainstore-c4 | mutants-check | d902e84c2 | 0 | -
+chainstore-c4 | pqc-clippy | d902e84c2 | 0 | -
+chainstore-c4 | pqc-wasm | d902e84c2 | 0 | -
+chainstore-c4 | pqc-test | d902e84c2 | 0 | 157 passed, 0 failed, 9 ignored (24 binaries)
+chainstore-c4 | pqc-chain | d902e84c2 | 0 | 9 passed, 0 failed, 0 ignored (24 binaries)
+chainstore-c4 | sdk-clippy | d902e84c2 | 0 | -
+chainstore-c4 | sdk-test | d902e84c2 | 0 | 409 passed, 0 failed, 17 ignored (36 binaries)
+chainstore-c4 | bind | d902e84c2 | 0 | -
+# chainstore-c4, scaas-cli at d902e84c2 (by hand, CI's commands): cargo test --features dev-profiles 11 + 13 passed (one_command_per_sdk_call_both_ways ok); cargo clippy --all-targets --features dev-profiles -D warnings rc 0
+chainstore-fixes | docs | a50d102ba | 0 | -
+chainstore-fixes | pqc-test | a50d102ba | 0 | 168 passed, 0 failed, 9 ignored (24 binaries)
+chainstore-fixes | pqc-clippy | a50d102ba | 0 | -
+chainstore-fixes | pqc-wasm | a50d102ba | 0 | -
+chainstore-fixes | pqc-chain | a50d102ba | 0 | 9 passed, 0 failed, 0 ignored (24 binaries)
+chainstore-fixes | sdk-clippy | a50d102ba | 0 | -
+chainstore-fixes | sdk-test | a50d102ba | 0 | 409 passed, 0 failed, 17 ignored (36 binaries)
+chainstore-fixes | bind | a50d102ba | 0 | -
+chainstore-fixes | mutants-check | 992a0a60e | 0 | -
+chainstore-fixes | pqc-reads | 992a0a60e | 0 | reads 61 (50 trusted), writes 19, R2 50; 0 refused
+chainstore-fixes-merge | pqc-reads | 7ba277941 | 0 | reads 61 (50 trusted), writes 19, R2 50; 0 refused
+chainstore-fixes-merge | docs | 7ba277941 | 0 | -
+chainstore-fixes-merge | mutants-check | 7ba277941 | 0 | -
+chainstore-fixes-merge | pqc-test | 7ba277941 | 0 | 168 passed, 0 failed, 9 ignored (24 binaries)
+chainstore-fixes-merge | pqc-clippy | 7ba277941 | 0 | -
+chainstore-fixes-merge | pqc-wasm | 7ba277941 | 0 | -
+chainstore-fixes-merge | pqc-chain | 7ba277941 | 0 | 9 passed, 0 failed, 0 ignored (24 binaries)
+chainstore-fixes-merge | sdk-clippy | 7ba277941 | 0 | -
+chainstore-fixes-merge | sdk-test | 7ba277941 | 0 | 409 passed, 0 failed, 17 ignored (36 binaries)
+chainstore-fixes-merge | bind | 7ba277941 | 0 | -
+chainstore-recheck | pqc-reads | 342424a4f | 0 | reads 61 (50 trusted), writes 19, R2 50; 0 refused
+chainstore-recheck | docs | 342424a4f | 0 | -
+chainstore-recheck | mutants-check | 342424a4f | 0 | -
+chainstore-recheck | pqc-test | 342424a4f | 0 | 176 passed, 0 failed, 9 ignored (24 binaries)
+chainstore-recheck | pqc-clippy | 342424a4f | 0 | -
+chainstore-recheck | pqc-wasm | 342424a4f | 0 | -
+chainstore-recheck | pqc-chain | 342424a4f | 0 | 9 passed, 0 failed, 0 ignored (24 binaries)
+chainstore-recheck | sdk-clippy | 342424a4f | 0 | -
+chainstore-recheck | sdk-test | 342424a4f | 0 | 409 passed, 0 failed, 17 ignored (36 binaries)
+chainstore-recheck | bind | 342424a4f | 0 | -

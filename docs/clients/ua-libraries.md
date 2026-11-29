@@ -35,7 +35,7 @@ read the same files. Never edit them by hand.
 `validateKeyData`, digests (`uaMessage`, `chainKeyHash`, `uaAuthDomainSeparator`, `uaAuthDigest`,
 `memberDigest`) and `encodeMsig`. UA-6 adds the PQZ key attribute ([accounts.md](../contracts/accounts.md) CTR-UA-16): `isPqzHolder(kind)` (`mldsa44`, `mldsa65`, `fndsa512`, and `mldsa87`, `fndsa1024` since owner 2026-11-04) and `msigPqzEligible` (an `msig` whose non-PQ weight is below the threshold; PQ weight is kinds `0x0130`–`0x0135`). `mldsa87` (0x0134, [CTR-UA-39](../contracts/accounts.md#CTR-UA-39)): every library's kind table, key length 2,592 and group, BUILT on branch `mldsa87`; `ua-rs` (feature `pq`, `ml-dsa`'s `MlDsa87`) verifies it, the vectors (`kinds.json`, `structures.json`, `pq_kat.json`, `pq_external.json`, `pq_signatures.json`) carry its rows. `fndsa1024`
 (0x0135, [CTR-UA-40](../contracts/accounts.md#CTR-UA-40)) the same way: every library's kind table, key length 1,793 with the header `0x0A`
-and every `h_i < q` checked, group, holder; `ua-rs` (feature `pq`, PQClean `falcon-padded-1024`, vendored since ua-rs-sign T3b) verifies it; the vectors carry its
+and every `h_i < q` checked, group, holder; `ua-rs` (feature `pq`, `falcon-padded-1024` through falcon-rs, CLI-UAL-66) verifies it; the vectors carry its
 rows and `pq_external.json` the NIST round-3 Falcon-1024 KATs (`falcon1024_kat`). BUILT on branch `mldsa87`.
 
 **Id display** (ua-mtx-merge spec §6, MD-9; BUILT on branch `ua-mtx-merge`, task T13). How a client shows a `bytes32` id before the
@@ -187,7 +187,11 @@ Claude), no external audit.
 | `zether` | `wallet` and the Zether facade (`zether-prover`, BLS12-381 only) | yes |
 | `pqz` | `wallet` and the PQZ facade (`pqz-ffi` with `prove`; the Rust PQZL backend, PQZH where the set has it) | yes |
 | `pqz-set-<set>` | exactly one with `pqz` (a const assert): `n2048-kmax1024`, `n2304-kmax4096`, `n2560-kmax16384`, `n2816-kmax65536`; a wallet serving two sets ships two builds; another set is `PqzSetMismatch` | `n2304-kmax4096` |
-| `mlock` | arena protection ([CLI-UAL-10](#CLI-UAL-10)); compiled out off Unix | yes (owner 2026-11-06) |
+| `mlock` | arena protection ([CLI-UAL-10](#CLI-UAL-10)) of the arena `wallet` or `key-handles` holds; compiled out off Unix; enables neither (owner 2026-11-27: was `wallet`'s) | yes (owner 2026-11-06) |
+| `key-handles` | the key handles with no signing code, no seed and no UA kind (owner 2026-11-27, [CLI-UPR-32](scaas-sdk.md#CLI-UPR-32)): the arena (`SecretStore`, `MemoryProtection`), `KeyHandle`, `KeyUsage`, `AppKeys` over an arena of its own, AEAD / HKDF / HMAC, Argon2id, `seal_key`, the OS RNG, `passphrase_bytes`, `Nonce`, `ProfileKeys`, `ExportKey`; no `wallet`, `pq`, `signers`, `fam-*`, `zether`, `pqz` | no |
+| `app-core` | `key-handles` and `wallet`: what needs a seed or a UA kind (`Wallet::app_keys`, the app root key, the KEM wrap, the PqChat keys, the tree, the file seal) | no |
+| `user-profile` | `key-handles` only: the profile arena of `scaas-profile` (owner 2026-11-27: was `app-core`); `clients/ua-rs/runs/2026-11-27-key-handles-nm.py` checks that its rlib holds no signing symbol | no |
+| `test-hooks` | `user-profile` and the test KDF set, the forced out-of-memory hook, the Argon2id run counter; `compile_error!` without `debug_assertions` ([CLI-UAL-25](#CLI-UAL-25)'s rule for test features) | no |
 | `pq`, `signers`, `json` | the identity layer's own: PQ verifiers, group signers, JSON shims | through `wallet` |
 | `vectors` | test-only entry points; never in a production artifact ([CLI-UAL-25](#CLI-UAL-25)) | no |
 | `fam-<row>` | one per row of chain-support, only that chain's transaction format (decisions CLI-SDK-33 (31), (37); plan T42): `fam-evm` (RLP, `EvmTx`, `evm`, `hedera_ecdsa`), `fam-hedera` (`hedera_ed25519`), `fam-near`, `fam-algorand`, `fam-cosmos`, `fam-aptos`, `fam-solana`, `fam-soroban` (`stellar`), `fam-sui`, `fam-ton`, `fam-dot` (sr25519, SS58, `polkadot`), `fam-btc` (the two Bitcoin networks), `fam-arweave`; a network whose row is off is `FeatureMissing`; the core (`wallet`) keeps every UA kind and the seed standards | yes (all) |
@@ -248,36 +252,39 @@ high-water mark ([CLI-SDK-04](scaas-sdk.md#CLI-SDK-04)), and the named-entry JSO
 
 Sizes per target and cell, and the timing still to come: [CLI-UAL-43](#CLI-UAL-43).
 
-<a id="CLI-UAL-66"></a>**CLI-UAL-66** — **On wasm32 the Falcon kinds key, sign and verify through falcon-rs 0.3.1; native builds keep
-the vendored PQClean.** PQClean's C needs a libc that `wasm32-unknown-unknown` lacks, and a missing primitive never disables a
-kind ([ARCH-POS-18](../decisions.md#ARCH-POS-18)). With feature `pq` on wasm32, `src/falcon.rs` routes `keypair`, `sign` and
-`verify` to `src/falcon/soft.rs`, after the same length checks as PQClean's path: falcon-rs 0.3.1 (MIT, a port of the round-3
-reference), vendored as published in the repository's `vendor/falcon-rs-0.3.1/` (installed and checked by `scripts/vendor.sh`,
-not committed; its record `vendor/falcon-rs-0.3.1.VENDORED.md`: the crate's sha256, the tree id, the upstream commit) beside
-`vendor/pqclean-falcon-seeded/`, a `path` dependency with `default-features = false` (no `std`, no
-getrandom) and `fpemu`. `fpemu` is the crate's integer IEEE-754 emulation (PQClean clean's approach) in place of its default
+<a id="CLI-UAL-66"></a>**CLI-UAL-66** — **The Falcon kinds key, sign and verify through falcon-rs on every target: falcon-rs 0.4.0
+with feature `round3`, the re-export of falcon-rs 0.3.1.** It began on wasm32 (owner 2026-11-26), where PQClean's C lacks a
+libc and a missing primitive never disables a kind ([ARCH-POS-18](../decisions.md#ARCH-POS-18)); since 2026-11-29 native builds
+take it too and the vendored PQClean C left (owner 2026-11-28, [ARCH-POS-30](../decisions.md#ARCH-POS-30): one pure-Rust Falcon;
+the code kept in `clients/ua-rs/legacy/pqclean-falcon-seeded/`). With feature `pq`, `src/falcon.rs` checks every length, then
+`src/falcon/soft.rs` keys, signs and verifies through falcon-rs 0.4.0's `falcon::round3`, which is `pub use` of the published
+falcon-rs 0.3.1 (MIT, a port of the round-3 reference), unchanged. Both are vendored in the repository's `vendor/` (installed and
+checked by `scripts/vendor.sh`, not committed; their records `vendor/falcon-rs-0.4.0.VENDORED.md` and
+`vendor/falcon-rs-0.3.1.VENDORED.md`: sha256, tree id, upstream commit; one script step points 0.4.0's `round3` dependency at
+the vendored 0.3.1), a `path` dependency with `default-features = false` (no `std`, no getrandom), `round3` and `fpemu`. `fpemu` is the crate's integer IEEE-754 emulation (PQClean clean's approach) in place of its default
 backend, hardware `f64` and `libm::sqrt`, whose timing may depend on values; that `fpemu` runs in constant time is the crate's
 claim, not measured here (libm stays in the graph, a fixed dependency of the package, unused under `fpemu`). The key pair of the
 48-byte HKDF seed takes SHAKE256 of the seed as keygen's stream; a signature takes `rnd` = the 40-byte nonce, then the 48-byte
 seed of the sampler's stream, `HashToPoint(SHAKE256(nonce ‖ ua_msg))`, padded to 666 / 1,280 bytes with zero bytes; verify takes
 the padded form only (the format of [CTR-UA-23](../contracts/accounts.md#CTR-UA-23), EIP-8052). The crate's FIPS 206 API is not
-used: it hashes `nonce ‖ 0x00 ‖ len(ctx) ‖ ctx ‖ m`. `build::FALCON` is true on wasm32 with `pq`. Key pairs equal PQClean's; a
+used: it hashes `nonce ‖ 0x00 ‖ len(ctx) ‖ ctx ‖ m`. `build::FALCON` is true with `pq`. Key pairs equal PQClean's (the same seeds gave the same key pairs, live beside the C before it left: `runs/2026-11-29-deps-crypto-summary.txt`); a
 signature equals PQClean's for the same `(sk, ua_msg, rnd)` except with probability about 2^-39 per signature, where falcon-rs's
 `fpr_expm_p63` (emulated binary64; PQClean clean: 64-bit fixed point) tips one sampler decision, and both signatures are then valid:
 nothing relies on Falcon signature bytes being equal across platforms. Signed zero differs in `fpr_floor`, `fpr_half`, `fpr_sqrt`
 and `fpr_lt`, which a hashed target does not reach (Fable audit FR-1, FR-2). The padded signer hashes to a point in variable time,
 so never a secret message on this path: the message is the public `ua_msg` (FR-7). `src/falcon/soft.rs` calls falcon-rs's
-round-3 API `falcon::falcon::*` only: the crate's other public modules check buffer sizes in debug builds only (FR-8). Every
-Falcon signature, native or wasm32, is verified under its own key data before `ua-rs` returns it, else `FalconSelfCheck` and
+round-3 API `falcon::round3::falcon::*` only: the crate's other public modules check buffer sizes in debug builds only (FR-8). Every
+Falcon signature is verified under its own key data before `ua-rs` returns it, else `FalconSelfCheck` and
 nothing (FR-12); falcon-rs giving up key generation after 1,000 attempts, where PQClean loops on, is `FalconKeygenCap`; its
 sampler's panic after 1,000 rejections stays a panic, an abort on wasm32 (probability below 2^-1000, FR-9). The gate, in CI (job
 `ua-rs-fndsa-wasm`) and before every change of this path: `tests/fndsa_vrfy.rs` natively (every FN-DSA row of the vectors and
-the encoding edges of each accept row, 844: 48 accept, 796 refuse, equal to PQClean on each; 48 wallet cases over the four
-`keys.json` mnemonics, falcon-rs's key pair and fixed-randomness signature byte-equal to PQClean's; the key pairs of 1,000 seeds
-per degree equal to PQClean's, in release; soft.rs's sign-side refusals and its API guard) and `tests/fndsa/wasm/run.sh` in
+the encoding edges of each accept row, 844: 48 accept, 796 refuse, each verdict the vectors' (PQClean's); 48 wallet cases over the four
+`keys.json` mnemonics, the digest of falcon-rs's key pairs and fixed-randomness signatures equal to PQClean's; the key pairs of 1,000 seeds
+per degree against PQClean's digest, in release; soft.rs's sign-side refusals and its API guard) and `tests/fndsa/wasm/run.sh` in
 wasm32 under Node (the same rows, the same cases' digest over `pk ‖ sk ‖ sig`, the same key pairs' digest). fn-dsa-vrfy 0.4.0 failed that gate (FIPS 206 `mu` hashing and its key packing):
 `clients/runs/2026-11-26-ua-rs-wasm-fndsa-summary.txt`. Size (stripped wasm32 `libscaas_ua_c`, [CLI-UAL-43](#CLI-UAL-43)): default 5,933,798 → 6,117,173 B (+183,375 B, +3.1 %), +179,226 to +184,321 B in the other four cells. BUILT; UNAUDITED: the Fable audit's
-[record](../audit/audited/vendor-falcon-rs.md) lists what stays open before `AI-AUDITED (Fable)`.
+[record](../audit/audited/vendor-falcon-rs.md) covers the 0.3.1 tree on wasm32 and lists what stays open before `AI-AUDITED (Fable)`;
+falcon-rs 0.4.0's own code and the native use wait for the audit read the owner ordered (ARCH-POS-14).
 
 <a id="CLI-UAL-01"></a>**CLI-UAL-01** — **`ua-rs` is the only signer, and a secret leaves it only through a named export.**
 Every client signs through `scaas-ua`: a client core or wallet module over it never signs on its own, and apps reach it through

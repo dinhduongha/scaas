@@ -45,6 +45,7 @@ pub fn code(e: &Error) -> &'static str {
         Error::NotAdmin => "NotAdmin",
         Error::NotMember => "NotMember",
         Error::Conflict(_) => "Conflict",
+        Error::FileNotRead => "FileNotRead",
         Error::Sdk(e) => e.code(),
     }
 }

@@ -52,7 +52,7 @@ const cat = (...a) => {
 function rejNtt(xof, s, r) {
   const out = new Int32Array(256);
   const next = xof.get(s, r);
-  for (let n = 0; n < 256; ) {
+  for (let n = 0; n < 256;) {
     const b = next();
     for (let o = 0; o + 2 < b.length && n < 256; o += 3) {
       const v = b[o] | (b[o + 1] << 8) | ((b[o + 2] & 0x7f) << 16);

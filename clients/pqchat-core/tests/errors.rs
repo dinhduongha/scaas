@@ -42,8 +42,9 @@ fn codes_are_spec_8_in_order() {
     // CLI-PQC-15 (owner 2026-11-23): `HomeUnsigned` appended, 27 -> 28; D2-4 (2026-11-25): `ExitLag`, 28 -> 29; the tree mode
     // (CLI-PQC-17, plan 2026-11-23-pqchat-treekem T6a / T6b): seven `Tree*` codes, 29 -> 36; the T4-T9 review's fixes
     // (D-10, C-3): `TreeStale`, `TreeInfoMissing`, 36 -> 38; the path-less review (D-1 = G-2): `TreeLeavesUnderReview`,
-    // 38 -> 39; relayed topic writes (CLI-PQC-18 F3): `RelayUnavailable`, 39 -> 40
-    assert_eq!(want.len(), 40, "{want:?}");
+    // 38 -> 39; relayed topic writes (CLI-PQC-18 F3): `RelayUnavailable`, 39 -> 40; a lagging chain store (review chainstore
+    // R-5): `StoreBehind`, 40 -> 41
+    assert_eq!(want.len(), 41, "{want:?}");
     assert_eq!(
         CODES,
         want.iter()
@@ -78,33 +79,47 @@ const MARK: &str = "MARK-7f3a";
 #[test]
 fn no_error_or_log_line_holds_an_input() {
     let key = format!("session/{MARK}/k");
+    // the store calls in place (no blocking handle): the log capture sees them on this thread
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap();
     let (errors, lines) = logs(|| {
-        let mut errs = vec![];
-        // a fault on load and on replace
-        errs.push(Items(&Faulty::load()).get::<String>(&key).unwrap_err());
-        errs.push(
-            Items(&Faulty::replace())
-                .update::<String, _>(&key, |_| Ok(MARK.into()))
-                .unwrap_err(),
-        );
-        // an item that does not decode, on get and on update
-        let m = MemoryStore::new();
-        assert!(m
-            .replace(&key, 0, format!("{{\"{MARK}\":").as_bytes())
-            .unwrap());
-        errs.push(Items(&m).get::<String>(&key).unwrap_err());
-        errs.push(
-            Items(&m)
-                .update::<String, _>(&key, |_| Ok(MARK.into()))
-                .unwrap_err(),
-        );
-        // a conflict on every try
-        errs.push(
-            Items(&Faulty::racing())
-                .update::<String, _>(&key, |_| Ok(MARK.into()))
-                .unwrap_err(),
-        );
-        errs
+        rt.block_on(async {
+            let mut errs = vec![];
+            // a fault on load and on replace
+            errs.push(
+                Items(&Faulty::load())
+                    .get::<String>(&key)
+                    .await
+                    .unwrap_err(),
+            );
+            errs.push(
+                Items(&Faulty::replace())
+                    .update::<String, _>(&key, |_| Ok(MARK.into()))
+                    .await
+                    .unwrap_err(),
+            );
+            // an item that does not decode, on get and on update
+            let m = MemoryStore::new();
+            assert!(m
+                .replace(&key, 0, format!("{{\"{MARK}\":").as_bytes())
+                .unwrap());
+            errs.push(Items(&m).get::<String>(&key).await.unwrap_err());
+            errs.push(
+                Items(&m)
+                    .update::<String, _>(&key, |_| Ok(MARK.into()))
+                    .await
+                    .unwrap_err(),
+            );
+            // a conflict on every try
+            errs.push(
+                Items(&Faulty::racing())
+                    .update::<String, _>(&key, |_| Ok(MARK.into()))
+                    .await
+                    .unwrap_err(),
+            );
+            errs
+        })
     });
     assert_eq!(
         errors.iter().map(PqChatError::code).collect::<Vec<_>>(),

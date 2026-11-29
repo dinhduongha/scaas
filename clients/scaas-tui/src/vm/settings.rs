@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The settings screen (spec §10, §12; CLI-TUI-12, CLI-TUI-14, CLI-TUI-18): the TUI's own configuration as this session runs
 //! it, read from `tui.toml` at start (the screen changes nothing): the idle lock, colour, ASCII, the key map, the clipboard
-//! opt-in, the default profile, and the caps in force beside the build's (lower only). UNAUDITED.
+//! opt-in, the default chain profile, and the caps in force beside the build's (lower only). UNAUDITED.
 
 use crate::config::{Keymap, TuiConfig};
 use crate::ui::text::{inert_name, Inert};
@@ -15,7 +15,7 @@ pub struct Settings {
     pub look: Look,
     pub keymap: Keymap,
     pub clipboard: bool,
-    pub default_profile: Option<Inert>,
+    pub default_chain_profile: Option<Inert>,
     /// the caps in force, and the build's
     pub caps: Limits,
     pub build: Limits,
@@ -28,7 +28,7 @@ impl Settings {
             look,
             keymap: c.keymap,
             clipboard: c.clipboard,
-            default_profile: c.default_profile.as_deref().map(inert_name),
+            default_chain_profile: c.default_chain_profile.as_deref().map(inert_name),
             caps: caps.clone(),
             build: Limits::default(),
         }

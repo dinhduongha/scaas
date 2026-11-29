@@ -57,7 +57,7 @@ public sealed interface KeyRef {
   }
   
     /**
-     * the `msig` UA `ua` (`0x` + 64 hex) of the profile's registry, signing by the member slots named (CTR-UA-09, CTR-UA-38),
+     * the `msig` UA `ua` (`0x` + 64 hex) of the chain profile's registry, signing by the member slots named (CTR-UA-09, CTR-UA-38),
      * each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-07,
      * CTR-UA-37, CTR-UA-44). A slot's key is never an `Msig` itself (`Argument`).
      */

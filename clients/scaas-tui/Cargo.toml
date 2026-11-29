@@ -30,8 +30,8 @@ pqz-set-n2560-kmax16384 = ["scaas-sdk/pqz-set-n2560-kmax16384"]
 pqz-set-n2816-kmax65536 = ["scaas-sdk/pqz-set-n2816-kmax65536"]
 dex = ["scaas-sdk/dex"]
 admin = ["scaas-sdk/admin"]
-# CLI-TUI-11: `--profiles <file>`, only in a development build, under a banner; never in a release
-dev-profiles = ["scaas-sdk/dev-profiles"]
+# CLI-TUI-11: `--chain-profiles <file>`, only in a development build, under a banner; never in a release
+dev-chain-profiles = ["scaas-sdk/dev-chain-profiles"]
 # spec §5.10 (O8): the vault screens over `pqvault-core` (plan T14 part A)
 pqvault = ["dep:pqvault-core"]
 # spec §5.10 (O9): the public topics over `pqchat-core` (plan T14 part C) and the chat (part B): the one Matrix stack is
@@ -67,7 +67,7 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "syn
 # RLIMIT_CORE, PR_SET_DUMPABLE, the stop at SIGTSTP, the DECRQM answer read off the terminal (poll), the idle clock
 # (CLOCK_BOOTTIME), `--log`'s O_NOFOLLOW: the version crossterm takes
 rustix = { version = "1", features = ["process", "event", "time", "fs"] }
-zeroize = "=1.9.1"
+zeroize = "=1.9.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 toml = { version = "0.9", default-features = false, features = ["parse", "display", "serde", "std"] }
@@ -107,16 +107,16 @@ opt-level = 3
 name = "pty"
 required-features = ["test-hooks"]
 
-# plan T11: the e2e on anvil (ignored by default; gate tui-e2e): the profile from a file, the PTY harness's input marks
+# plan T11: the e2e on anvil (ignored by default; gate tui-e2e): the chain profile from a file, the PTY harness's input marks
 [[test]]
 name = "chat"
 required-features = ["pqchat"]
 
 [[test]]
 name = "e2e"
-required-features = ["dev-profiles", "test-hooks"]
+required-features = ["dev-chain-profiles", "test-hooks"]
 
 # the vault's e2e on anvil (ignored by default; gate tui-e2e-vault): PqVault deployed by the contracts' own script
 [[test]]
 name = "e2e_vault"
-required-features = ["pqvault", "dev-profiles", "test-hooks"]
+required-features = ["pqvault", "dev-chain-profiles", "test-hooks"]

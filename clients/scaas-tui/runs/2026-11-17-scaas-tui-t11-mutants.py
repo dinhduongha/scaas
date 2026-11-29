@@ -13,7 +13,7 @@ L.OUT = Path(__file__).parent
 L.PREFIX = "2026-11-17-scaas-tui-"
 L.RUNS = "clients/scaas-tui/runs"
 L.NOT_CODE = [":!clients/scaas-tui/runs/*-mutants.txt", ":!clients/scaas-tui/runs/2026-11-17-scaas-tui-summary.txt"]
-E = ("cd clients/scaas-tui && ../../scripts/capped cargo test --locked --offline -j2 --features dev-profiles,test-hooks "
+E = ("cd clients/scaas-tui && ../../scripts/capped cargo test --locked --offline -j2 --features dev-chain-profiles,test-hooks "
      "--test e2e -- --ignored --nocapture tui_pay_on_anvil")
 MUTANTS = [
     ("the review draws one field less (its first)",

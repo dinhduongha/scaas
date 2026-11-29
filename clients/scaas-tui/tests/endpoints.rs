@@ -15,8 +15,8 @@ use scaas_sdk::account::AccountInfo;
 use scaas_sdk::vault::SeedInfo;
 use scaas_sdk::ChainProfile;
 use scaas_tui::app::{App, Cmd, Msg};
+use scaas_tui::chain_profiles;
 use scaas_tui::config::{apply_overlay, parse_tui, Added, Keymap, List};
-use scaas_tui::profiles;
 use scaas_tui::ui::Look;
 use scaas_tui::vm::endpoints::{gateway_labels, tolerance, Endpoints};
 use scaas_tui::vm::settings::Settings;
@@ -28,15 +28,15 @@ const COLOUR: Look = Look {
     ascii: false,
 };
 
-/// One profile: two pinned RPC endpoints (`a` default, `b` named) and one gateway.
+/// One chain profile: two pinned RPC endpoints (`a` default, `b` named) and one gateway.
 fn profile_json(policy: &str) -> String {
     format!(
-        r#"{{"profiles":[{{"key":"local","family":"Evm","chain_id":31337,"chain_uid":"0x0000000000000000000000000000000000000000000000000000000000000001","rpc":[{{"url":"http://127.0.0.1:1","class":"default","label":"a"}},{{"url":"http://127.0.0.2:1","label":"b"}}],"rpc_policy":"{policy}","gateways":[{{"url":"http://127.0.0.3:1","label":"gw0"}}],"finality":"Finalized","tx_gas_cap":null,"registry":null,"factory":null,"router":null,"max_valid_secs":null}}]}}"#
+        r#"{{"chain_profiles":[{{"key":"local","family":"Evm","chain_id":31337,"chain_uid":"0x0000000000000000000000000000000000000000000000000000000000000001","rpc":[{{"url":"http://127.0.0.1:1","class":"default","label":"a"}},{{"url":"http://127.0.0.2:1","label":"b"}}],"rpc_policy":"{policy}","gateways":[{{"url":"http://127.0.0.3:1","label":"gw0"}}],"finality":"Finalized","tx_gas_cap":null,"registry":null,"factory":null,"router":null,"max_valid_secs":null}}]}}"#
     )
 }
 
-fn profiles(policy: &str) -> Vec<ChainProfile> {
-    profiles::parse(&profile_json(policy)).unwrap()
+fn chain_profiles(policy: &str) -> Vec<ChainProfile> {
+    chain_profiles::parse(&profile_json(policy)).unwrap()
 }
 
 fn code<T: std::fmt::Debug>(r: Result<T, scaas_tui::Refused>) -> &'static str {
@@ -103,18 +103,18 @@ fn frames(a: &mut App, w: u16, h: u16) -> Vec<String> {
 /// policy strengthened, an empty list leaving the pinned ones.
 #[test]
 fn overlay_adds_named_only() {
-    let ov = |s: &str| code(apply_overlay(s, &mut profiles("failover")));
+    let ov = |s: &str| code(apply_overlay(s, &mut chain_profiles("failover")));
     // the controls
-    let mut p = profiles("failover");
-    let ok = "[profiles.local]\nrpc_policy = \"strict_majority\"\n[[profiles.local.rpc]]\nurl = \"https://rpc.example\"\nlabel = \"mine\"\n";
+    let mut p = chain_profiles("failover");
+    let ok = "[chain_profiles.local]\nrpc_policy = \"strict_majority\"\n[[chain_profiles.local.rpc]]\nurl = \"https://rpc.example\"\nlabel = \"mine\"\n";
     assert_eq!(code(apply_overlay(ok, &mut p)), "Ok");
     assert_eq!(labels(&p[0].rpc), ["a", "b", "mine"]);
     assert_eq!(p[0].rpc[2].class, scaas_rpc::Class::Named);
     assert_eq!(p[0].rpc_policy, Policy::StrictMajority);
-    let mut p = profiles("failover");
+    let mut p = chain_profiles("failover");
     assert_eq!(
         code(apply_overlay(
-            "[profiles.local]\nrpc = []\ngateways = []\n",
+            "[chain_profiles.local]\nrpc = []\ngateways = []\n",
             &mut p
         )),
         "Ok"
@@ -125,29 +125,29 @@ fn overlay_adds_named_only() {
     );
     // refused: what an overlay may not hold
     for bad in [
-        "[profiles.local]\nchain_uid = \"0x02\"\n",
-        "[profiles.local]\ntokens = [{ address = \"0x01\" }]\n",
-        "[profiles.local]\ndexes = []\n",
-        "[profiles.local]\nverifiers = [{ url = \"https://v.example\" }]\n",
-        "[profiles.local]\nregistry = \"0x01\"\n",
-        "[profiles.local]\nremove = [0]\n",
-        "[profiles.local]\nrpc_remove = [\"a\"]\n",
-        "[[profiles.local.rpc]]\nurl = \"https://rpc.example\"\nlabel = \"x\"\nclass = \"default\"\n",
+        "[chain_profiles.local]\nchain_uid = \"0x02\"\n",
+        "[chain_profiles.local]\ntokens = [{ address = \"0x01\" }]\n",
+        "[chain_profiles.local]\ndexes = []\n",
+        "[chain_profiles.local]\nverifiers = [{ url = \"https://v.example\" }]\n",
+        "[chain_profiles.local]\nregistry = \"0x01\"\n",
+        "[chain_profiles.local]\nremove = [0]\n",
+        "[chain_profiles.local]\nrpc_remove = [\"a\"]\n",
+        "[[chain_profiles.local.rpc]]\nurl = \"https://rpc.example\"\nlabel = \"x\"\nclass = \"default\"\n",
     ] {
         assert_eq!(ov(bad), "OverlayRefused", "{bad}");
     }
     // a policy weakened
     assert_eq!(
         code(apply_overlay(
-            "[profiles.local]\nrpc_policy = \"failover\"\n",
-            &mut profiles("strict_majority")
+            "[chain_profiles.local]\nrpc_policy = \"failover\"\n",
+            &mut chain_profiles("strict_majority")
         )),
         "PolicyWeakened"
     );
-    let mut sm = profiles("strict_majority");
+    let mut sm = chain_profiles("strict_majority");
     assert_eq!(
         code(apply_overlay(
-            "[profiles.local]\nrpc_policy = \"strict_majority\"\n",
+            "[chain_profiles.local]\nrpc_policy = \"strict_majority\"\n",
             &mut sm
         )),
         "Ok"
@@ -155,15 +155,15 @@ fn overlay_adds_named_only() {
     assert_eq!(sm[0].rpc_policy, Policy::StrictMajority);
 }
 
-/// An added endpoint lands after the profile's own; one marked `first` goes in front and is the one the screen marks
+/// An added endpoint lands after the chain profile's own; one marked `first` goes in front and is the one the screen marks
 /// "decides" (Fable U13); the RPC and gateway lists take their own entries only.
 #[test]
 fn overlay_appends_unless_first() {
-    let o = "[[profiles.local.rpc]]\nurl = \"https://r1.example\"\nlabel = \"r1\"\n\
-             [[profiles.local.rpc]]\nurl = \"https://r2.example\"\nlabel = \"r2\"\nfirst = true\n\
-             [[profiles.local.rpc]]\nurl = \"https://r3.example\"\nlabel = \"r3\"\n\
-             [[profiles.local.gateways]]\nurl = \"https://g1.example\"\nlabel = \"g1\"\n";
-    let mut p = profiles("failover");
+    let o = "[[chain_profiles.local.rpc]]\nurl = \"https://r1.example\"\nlabel = \"r1\"\n\
+             [[chain_profiles.local.rpc]]\nurl = \"https://r2.example\"\nlabel = \"r2\"\nfirst = true\n\
+             [[chain_profiles.local.rpc]]\nurl = \"https://r3.example\"\nlabel = \"r3\"\n\
+             [[chain_profiles.local.gateways]]\nurl = \"https://g1.example\"\nlabel = \"g1\"\n";
+    let mut p = chain_profiles("failover");
     let added = apply_overlay(o, &mut p).unwrap();
     assert_eq!(labels(&p[0].rpc), ["r2", "a", "b", "r1", "r3"]);
     assert_eq!(labels(&p[0].gateways), ["gw0", "g1"]);
@@ -211,8 +211,8 @@ fn overlay_appends_unless_first() {
         t.find(" r3").unwrap() < gw && t.find(" g1").unwrap() > gw,
         "{t}"
     );
-    // the control: without `first` the profile's own first endpoint decides
-    let mut q = profiles("failover");
+    // the control: without `first` the chain profile's own first endpoint decides
+    let mut q = chain_profiles("failover");
     let added = apply_overlay(&o.replace("first = true\n", ""), &mut q).unwrap();
     assert_eq!(labels(&q[0].rpc), ["a", "b", "r1", "r2", "r3"]);
     let t = text(&mut screen(&q, &added), 120, 40);
@@ -223,20 +223,20 @@ fn overlay_appends_unless_first() {
     );
 }
 
-/// The fan-out to gateways is the profile's: no overlay field sets it, and the quote names the profile's gateways, the
+/// The fan-out to gateways is the chain profile's: no overlay field sets it, and the quote names the chain profile's gateways, the
 /// overlay's added one among them.
 #[test]
 fn fanout_is_the_profiles() {
     for bad in [
-        "[profiles.local]\nfanout = \"first\"\n",
-        "[profiles.local]\ngateway_fanout = \"all\"\n",
-        "[[profiles.local.gateways]]\nurl = \"https://g1.example\"\nlabel = \"g1\"\nfanout = \"first\"\n",
+        "[chain_profiles.local]\nfanout = \"first\"\n",
+        "[chain_profiles.local]\ngateway_fanout = \"all\"\n",
+        "[[chain_profiles.local.gateways]]\nurl = \"https://g1.example\"\nlabel = \"g1\"\nfanout = \"first\"\n",
     ] {
-        assert_eq!(code(apply_overlay(bad, &mut profiles("failover"))), "OverlayRefused", "{bad}");
+        assert_eq!(code(apply_overlay(bad, &mut chain_profiles("failover"))), "OverlayRefused", "{bad}");
     }
-    let mut p = profiles("failover");
+    let mut p = chain_profiles("failover");
     apply_overlay(
-        "[[profiles.local.gateways]]\nurl = \"https://g1.example\"\nlabel = \"g1\"\n",
+        "[[chain_profiles.local.gateways]]\nurl = \"https://g1.example\"\nlabel = \"g1\"\n",
         &mut p,
     )
     .unwrap();
@@ -251,9 +251,9 @@ fn fanout_is_the_profiles() {
 /// IDN as punycode) and label; `show = "label"` draws the label only; no `Debug` of the App or its models holds any part.
 #[test]
 fn no_full_url_drawn() {
-    let o = "[[profiles.local.rpc]]\nurl = \"https://alice:hunter2@b\u{fc}cher.example:8545/v1/key-abc123?token=sekret42\"\nlabel = \"mine\"\n\
-             [[profiles.local.gateways]]\nurl = \"https://k3yinsub.provider.example/x?api=k3y\"\nlabel = \"provider\"\nshow = \"label\"\n";
-    let mut p = profiles("failover");
+    let o = "[[chain_profiles.local.rpc]]\nurl = \"https://alice:hunter2@b\u{fc}cher.example:8545/v1/key-abc123?token=sekret42\"\nlabel = \"mine\"\n\
+             [[chain_profiles.local.gateways]]\nurl = \"https://k3yinsub.provider.example/x?api=k3y\"\nlabel = \"provider\"\nshow = \"label\"\n";
+    let mut p = chain_profiles("failover");
     let added = apply_overlay(o, &mut p).unwrap();
     let mut a = screen(&p, &added);
     let mut all = String::new();
@@ -310,7 +310,7 @@ fn strict_majority_tolerance_stated() {
     assert!(tolerance(Policy::StrictMajority, 4).contains("an even n adds nothing"));
     assert!(tolerance(Policy::Failover, 2).starts_with("failover"));
     let mut errs = vec![];
-    let mut p2 = profiles("strict_majority");
+    let mut p2 = chain_profiles("strict_majority");
     let t = text(&mut screen(&p2, &[]), 80, 24);
     assert!(
         t.contains("strict_majority, n = 2") && !t.contains("tolerates 1"),
@@ -320,7 +320,7 @@ fn strict_majority_tolerance_stated() {
         errs.push(e);
     }
     apply_overlay(
-        "[[profiles.local.rpc]]\nurl = \"https://rpc.example\"\nlabel = \"mine\"\n",
+        "[[chain_profiles.local.rpc]]\nurl = \"https://rpc.example\"\nlabel = \"mine\"\n",
         &mut p2,
     )
     .unwrap();
@@ -329,7 +329,7 @@ fn strict_majority_tolerance_stated() {
     if let Err(e) = golden::check("endpoints-strict-n3-80x24", &t) {
         errs.push(e);
     }
-    let t = text(&mut screen(&profiles("failover"), &[]), 120, 40);
+    let t = text(&mut screen(&chain_profiles("failover"), &[]), 120, 40);
     if let Err(e) = golden::check("endpoints-failover-120x40", &t) {
         errs.push(e);
     }
@@ -340,7 +340,7 @@ fn strict_majority_tolerance_stated() {
 /// unknown index changes nothing. The control: before, every row says no failure was seen.
 #[test]
 fn endpoint_dropped_shown() {
-    let mut a = screen(&profiles("failover"), &[]);
+    let mut a = screen(&chain_profiles("failover"), &[]);
     let before = text(&mut a, 120, 40);
     assert_eq!(
         before.matches("health: no failure seen").count(),
@@ -377,7 +377,7 @@ fn endpoint_dropped_shown() {
     assert_eq!(a.screen, Screen::Endpoints);
 }
 
-/// The Runner over a real `Sdk` with a profile whose one endpoint refuses connections: the read's failure reaches the App
+/// The Runner over a real `Sdk` with a chain profile whose one endpoint refuses connections: the read's failure reaches the App
 /// as the endpoint's index before the result's code.
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn read_failure_names_the_endpoint() {
@@ -386,7 +386,7 @@ async fn read_failure_names_the_endpoint() {
         r#"[{"url":"http://127.0.0.1:1","label":"a"}]"#,
     );
     let sdk = scaas_sdk::Sdk::open(scaas_sdk::SdkConfig {
-        profiles: profiles::parse(&json).unwrap(),
+        chain_profiles: chain_profiles::parse(&json).unwrap(),
         store: scaas_sdk::vault::MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -419,7 +419,7 @@ async fn read_failure_names_the_endpoint() {
 /// The settings screen: the session's values in words, the caps in force beside the build's.
 #[test]
 fn settings_shown() {
-    let c = parse_tui("idle_secs = 120\nkeymap = \"vim\"\nclipboard = true\ndefault_profile = \"local\"\n[caps]\nmax_gas = 1000000\n").unwrap();
+    let c = parse_tui("idle_secs = 120\nkeymap = \"vim\"\nclipboard = true\ndefault_chain_profile = \"local\"\n[caps]\nmax_gas = 1000000\n").unwrap();
     let mut caps = scaas_sdk::Limits::default();
     scaas_tui::config::apply_caps(&c.caps, &scaas_sdk::Limits::default(), &mut caps).unwrap();
     let mut a = App::new(vec![], COLOUR, Keymap::Vim);
@@ -430,7 +430,7 @@ fn settings_shown() {
         "every seed locked after 120 s",
         "key map           vim",
         "clipboard         on",
-        "default profile   local",
+        "chain profile     local",
         "max_gas         1000000  (lowered from the build's",
     ] {
         assert!(t.contains(want), "{want}:\n{t}");

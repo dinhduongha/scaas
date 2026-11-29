@@ -65,7 +65,7 @@ async fn setup() -> T {
 async fn setup_with(registry: Option<&str>) -> T {
     let chain = fake();
     let url = serve(chain.clone()).await;
-    let profile = ChainProfile {
+    let chain_profile = ChainProfile {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
@@ -97,7 +97,7 @@ async fn setup_with(registry: Option<&str>) -> T {
         family_params: None,
     };
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![profile],
+        chain_profiles: vec![chain_profile],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -946,7 +946,7 @@ async fn pay_to_unregistered_derived_ua() {
         code(t.sdk.wallet().prepare_transfer(transfer(&ua)).await),
         "ReceiverUnregistered"
     );
-    // a profile naming no registry: fail closed for a derived UA (owner 2026-11-19, R3); a native id still passes
+    // a chain profile naming no registry: fail closed for a derived UA (owner 2026-11-19, R3); a native id still passes
     let n = setup_with(None).await;
     let pay = |to: &str| Pay {
         signer: n.payer.clone(),

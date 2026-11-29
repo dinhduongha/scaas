@@ -83,12 +83,12 @@ everywhere it can recur (C, Rust, wasm32, generic and specialised verifiers, Sol
 with the vault screens over `pqvault-core` and the public topics over `pqchat-core` behind features. It holds no key of its
 own except, through the SDK, one EVM payer key (CLI-TUI-13). Attackers: anyone who controls text the TUI draws (a token
 name, a topic, an entry body, a vault item, a node's error, an endpoint's reply) and uses terminal escape sequences, bidi or
-look-alike characters to hide or forge what the review shows; a malicious RPC endpoint, node or profile file; another user
+look-alike characters to hide or forge what the review shows; a malicious RPC endpoint, node or chain profile file; another user
 of the terminal, its scrollback, a screen recorder, the clipboard or a log; a crash at any point. Goals: a signature over
 fields the user did not see on the review (CLI-TUI-02, -08); a write the user did not start (CLI-TUI-03); a secret (seed
 words, a passphrase, a key, a vault secret field) on screen, in scrollback, on the clipboard, in a log or a crash report
 (CLI-TUI-04, -14, -15, -16); a terminal left in raw mode with a secret on it after a panic (CLI-TUI-10); fee or gas caps
-raised past the build's (CLI-TUI-12); a profile or endpoint file that redirects the TUI in a release build (CLI-TUI-06, -11);
+raised past the build's (CLI-TUI-12); a chain profile or endpoint file that redirects the TUI in a release build (CLI-TUI-06, -11);
 a build that reaches SDK surface the TUI must not (`native-networks`, `raw-native`, `opaque-calls`, `vectors`, CLI-TUI-17).
 
 ## 7. Do not report (accepted by the owner; skip unless the code does something worse than the accepted behaviour)
@@ -136,13 +136,13 @@ confirm each path under `T/` and list a missing one under "Not covered".
 - `clients/scaas-tui/`: `src/lib.rs`, `src/main.rs`, `src/app.rs` with `src/app/{topics,vault}.rs` (the screens' state and
   every action), `src/runner.rs` (the event loop, workers, the panic path, CLI-TUI-10), `src/term.rs` (raw mode, the
   alternate screen, the restore), `src/input/{mod,secret}.rs` (key input, the secret field), `src/idle.rs` (the idle lock),
-  `src/config.rs`, `src/profiles.rs` (release profiles, `dev-profiles`, CLI-TUI-11), `src/log.rs`, `src/topics.rs`,
+  `src/config.rs`, `src/chain_profiles.rs` (release chain profiles, `dev-chain-profiles`, CLI-TUI-11), `src/log.rs`, `src/topics.rs`,
   `src/vault.rs`, `src/ui/` (every screen; `ui/text.rs` the allow-list for text the TUI did not write, CLI-TUI-05;
   `ui/review.rs` the signing screen), `src/vm/` (the view models: `review.rs`, `send.rs`, `ops.rs`, `seeds.rs`, `vault.rs`,
   `topics.rs`, `dex.rs`, `admin.rs`, `endpoints.rs`, `accounts.rs`, `activity.rs`, `balances.rs`, `confidential.rs`,
   `backup.rs`, `receive.rs`, `settings.rs`); `build.rs`, `Cargo.toml` (the features and the SDK features it may not take,
-  CLI-TUI-17), `Cargo.lock`, `deny.toml`, `.cargo/audit.toml`, `profiles/release.json`; tests `tests/` (`feature_tree.rs`, `review.rs`,
-  `seeds.rs`, `vault.rs`, `topics.rs`, `pty.rs`, `render.rs`, `keymap.rs`, `text.rs`, `term.rs`, `profiles.rs`, `support/`,
+  CLI-TUI-17), `Cargo.lock`, `deny.toml`, `.cargo/audit.toml`, `chain-profiles/release.json`; tests `tests/` (`feature_tree.rs`, `review.rs`,
+  `seeds.rs`, `vault.rs`, `topics.rs`, `pty.rs`, `render.rs`, `keymap.rs`, `text.rs`, `term.rs`, `chain_profiles.rs`, `support/`,
   the golden screens `tests/golden/`); `runs/2026-11-17-scaas-tui-summary.txt`, `-gates.sh`, the mutant records
   `-t1-` to `-t11-`, `-t14a-`, `-t14c-`, `-gaps-`, `-r1128-mutants.txt`
 - read only (each audited in its own unit): the SDK surface it calls (`scaas-sdk`), `pqvault-core` and `pqchat-core`
@@ -156,7 +156,7 @@ CLI-TUI-31 with their Changes; spec `T/docs/superpowers/specs/2026-11-17-scaas-t
 
 a. **A thin layer** (CLI-TUI-01, -17): every call goes to the SDK (or an app core through it); no cryptography, encoding or
    signing in the TUI; the build never enables `native-networks`, `raw-native`, `opaque-calls` or `vectors`
-   (`tests/feature_tree.rs` or its successor can fail); `test-hooks` and `dev-profiles` never in a release build.
+   (`tests/feature_tree.rs` or its successor can fail); `test-hooks` and `dev-chain-profiles` never in a release build.
 b. **The review** (CLI-TUI-02, -08, -09, CLI-SDK-35): the signing screen shows every named field of the SDK's review before
    anything is signed, at every terminal size (scrolling included); confirm is a deliberate key at a settled prompt after
    the last line; after confirm there are two outcomes only, nothing signed or an activity row; a second confirm cannot sign
@@ -169,7 +169,7 @@ e. **Text the TUI did not write** (CLI-TUI-05): drawn only through the typed all
    sequences, control characters, bidi overrides and look-alikes in names, topics, entries, vault items and node errors
    cannot move the cursor, hide a line of the review or forge one.
 f. **Panic and `Internal`** (CLI-TUI-10): the process ends after the terminal is restored, with no secret left on screen.
-g. **Profiles and endpoints** (CLI-TUI-06, -11): release profiles integrity-pinned; a profile file from the command line only
+g. **Chain profiles and endpoints** (CLI-TUI-06, -11): release chain profiles integrity-pinned; a chain profile file from the command line only
    in a development build under a banner; user endpoints named, none discovered, no full URL shown.
 h. **Fee and gas caps** (CLI-TUI-12): from the build, lowered and never raised, shown on the review.
 i. **The payer key** (CLI-TUI-13): the one native key is an EVM payer key, held and used through the SDK only.
@@ -192,7 +192,7 @@ where they belong.
 | Layer | `clients/scaas-tui/` |
 | Cross-layer | the review lines the SDK produces against what each screen draws (every field, every size); `pqchat-core`'s and `pqvault-core`'s `Prepared` / confirm against the TUI's flows; end to end: unit `cross-layer` |
 | Cryptography | none: the TUI holds no cryptography (invariant a); a primitive found here is itself a finding |
-| Adversarial | text controlled by others, a lying endpoint or profile file, a terminal observer, a crash (section 6); across the system: unit `adversarial` |
+| Adversarial | text controlled by others, a lying endpoint or chain profile file, a terminal observer, a crash (section 6); across the system: unit `adversarial` |
 
 **Dimension table** (ARCH-POS-22, `T/docs/review.md` §1 and the brief template of §5). Apply every dimension within this
 unit's scope; each row says what to hunt here and which area leads it. A row marked `N/A` gives its reason and stays. Every
@@ -212,7 +212,7 @@ finding names its dimension number (section 9).
 | 10 | Performance and cost | Layer | Redraw and read loops (no RPC storm per frame); no timing runs. |
 | 11 | Interfaces and misuse | Layer | Two key maps without prefix keys (CLI-TUI-18); confirm cannot be hit by a held or repeated key (invariant b); keyboard-only, no-colour use (CLI-TUI-07). |
 | 12 | Tests | Layer | The PTY tests and golden screens can fail; the mutant records kill each check; the forbidden SDK features checked by a test. |
-| 13 | Operations and the supply chain | Layer | `Cargo.lock`, `cargo deny` / `cargo audit`, the `ratatui` / `crossterm` pins, release profiles pinned (invariant g), no `dev-profiles` or `test-hooks` in a release; SPDX headers. |
+| 13 | Operations and the supply chain | Layer | `Cargo.lock`, `cargo deny` / `cargo audit`, the `ratatui` / `crossterm` pins, release chain profiles pinned (invariant g), no `dev-chain-profiles` or `test-hooks` in a release; SPDX headers. |
 
 ## 9. Report format (Markdown, English)
 

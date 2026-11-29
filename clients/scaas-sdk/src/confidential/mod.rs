@@ -160,9 +160,9 @@ impl Confidential {
         })
     }
 
-    /// The holder's Zether balance on `token` (spec §9.4): the words read at the profile's final block under requirements 1 to
+    /// The holder's Zether balance on `token` (spec §9.4): the words read at the chain profile's final block under requirements 1 to
     /// 7, then decrypted by the facade. A word set that does not check or decrypt is refused here (`Argument`) and nothing is
-    /// read again. `WalletLocked`, `ChainUnknown`, `ProfileMismatch`, the pool's codes.
+    /// read again. `WalletLocked`, `ChainUnknown`, `ChainProfileMismatch`, the pool's codes.
     pub async fn zether_balance(
         &self,
         req: ZetherBalanceRequest,

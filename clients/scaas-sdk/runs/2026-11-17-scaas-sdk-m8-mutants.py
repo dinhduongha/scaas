@@ -17,13 +17,13 @@ T = f"cd clients/scaas-sdk && ../../scripts/capped cargo test --locked --offline
 PY = "cd clients/scaas-sdk/gas && python3 -I test_generate.py"
 MUTANTS = [
     ("the quote's regular bound not held to the cap",
-     [(Q, "    above_caps(&profile, regular, gas, block.limit)?;", "    above_caps(&profile, 0, gas, block.limit)?;")],
+     [(Q, "    above_caps(&chain_profile, regular, gas, block.limit)?;", "    above_caps(&chain_profile, 0, gas, block.limit)?;")],
      T + "op::tests::tx_cap_holds_the_regular_part"),
     ("the regular compare off by one (at the cap refused)",
-     [(Q, "profile.tx_gas_cap.is_some_and(|c| regular > c)", "profile.tx_gas_cap.is_some_and(|c| regular >= c)")],
+     [(Q, "chain_profile.tx_gas_cap.is_some_and(|c| regular > c)", "chain_profile.tx_gas_cap.is_some_and(|c| regular >= c)")],
      T + "op::tests::tx_cap_holds_the_regular_part"),
     ("after signing the regular bound not held to the cap",
-     [(Q, "    above_caps(&c.profile, regular, gas, block.limit)?;", "    above_caps(&c.profile, 0, gas, block.limit)?;")],
+     [(Q, "    above_caps(&c.chain_profile, regular, gas, block.limit)?;", "    above_caps(&c.chain_profile, 0, gas, block.limit)?;")],
      T + "op::tests::signed_gas_regular_is_held_to_the_cap"),
     ("the signature's growth not counted as regular",
      [(Q, "let regular = base_regular.saturating_add(gas.saturating_sub(base));", "let regular = base_regular;")],
@@ -39,9 +39,9 @@ MUTANTS = [
     ("M17: a quote's regular part 0 read as 0",
      [(Q, "        0 => q.gas_limit,\n", "        0 => 0,\n")], T + "op::tests::signed_quote_never_lowers_the_regular_bound"),
     ("M17: the caps not held when nothing grew",
-     [(Q, "    above_caps(&c.profile, regular, gas, block.limit)?;\n",
+     [(Q, "    above_caps(&c.chain_profile, regular, gas, block.limit)?;\n",
        "    if gas == q.gas_limit && regular == q.regular_gas {\n        return Ok(q.clone());\n    }\n"
-       "    above_caps(&c.profile, regular, gas, block.limit)?;\n")],
+       "    above_caps(&c.chain_profile, regular, gas, block.limit)?;\n")],
      T + "op::tests::signed_quote_never_lowers_the_regular_bound"),
     ("generator: an uncounted row's regular the best variant, not the worst",
      [(GEN, '        x = max(m[f"{k}_regular"] for k in keys)', '        x = min(m[f"{k}_regular"] for k in keys)')], PY),

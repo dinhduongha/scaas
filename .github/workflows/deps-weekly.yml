@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+# The dependency gate against unchanged code (node-deps review B-2 = E-2, E-3; 2026-11-28): scaas-ci runs cargo deny and
+# cargo audit only when a path a job reads changes, so a new RustSec advisory against a committed lock is otherwise seen only
+# by the next unrelated pull request. Weekly on the default branch and on demand (Actions tab > deps-weekly > Run workflow, or
+# `gh workflow run deps-weekly.yml --ref <branch>`), whatever the paths: every lock with a policy (each committed deny.toml
+# outside legacy/, and the five locks checked by clients/ua-rs/deny.toml, as job ua-deps), then the dated exits of the
+# accepted advisories (scripts/check_advisory_exits.py), a report of a new frost-secp256k1 release (ua-rs FROST accept),
+# and ARCH-POS-30's check (scripts/deps_current.py: every direct dependency of every ecosystem against the newest release at
+# least 14 days old, the newest LTS where the upstream publishes one (owner 2026-11-29: .NET, Node.js, Java, Ubuntu, the
+# Android NDK); exceptions in scripts/deps_exceptions.toml; red on a major or minor behind without one, on a passed
+# review date, or when a registry does not answer; a patch behind only warns). Every lock is checked before the job
+# fails, so one run lists all; each step runs even when an earlier one is red.
+# Tools as scaas-ci: cargo-deny 0.22.1, cargo-audit 0.23.0, after scripts/vendor.sh install.
+name: deps-weekly
+
+on:
+  schedule:
+    - cron: "17 5 * * 1" # Mondays 05:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RUST_TOOLCHAIN: "1.97.1" # the root rust-toolchain.toml (ARCH-POS-12)
+  RUSTUP_TOOLCHAIN: "1.97.1"
+
+jobs:
+  deps:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # cargo metadata needs vendor/falcon-rs-0.4.0 (and the 0.3.1 it re-exports) for every crate over ua-rs (ARCH-POS-24, scripts/vendor.sh)
+      - name: vendor/ at its pins
+        run: |
+          scripts/vendor.sh install
+          scripts/vendor.sh check
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11 (2026-11-26); its manifests pin each tool's sha256
+        with:
+          tool: cargo-deny@0.22.1,cargo-audit@0.23.0
+      - name: cargo deny and cargo audit, every lock with a policy
+        run: |
+          fail=
+          # gate <dir> <policy>: cargo audit reads <dir>/.cargo/audit.toml, else takes the policy's ignores (as job ua-deps)
+          gate() {
+            ignore=
+            [ -f "$1/.cargo/audit.toml" ] || ignore=$(python3 -I -c 'import sys, tomllib; print(" ".join("--ignore " + a["id"] for a in tomllib.load(open(sys.argv[1], "rb"))["advisories"]["ignore"]))' "$2")
+            echo "== $1 ($2)"
+            # shellcheck disable=SC2086 # $ignore is a list of flags
+            (cd "$1" && cargo deny --locked --all-features --config "$2" check -D index-failure && cargo audit $ignore) || fail="$fail $1"
+          }
+          for f in $(git ls-files '*deny.toml' | grep -v legacy/); do gate "$(dirname "$f")" "$GITHUB_WORKSPACE/$f"; done
+          for d in clients/ua-c clients/ua-cxx clients/ua-qt clients/ua-dart-frb/rust clients/zether-prover; do
+            gate "$d" "$GITHUB_WORKSPACE/clients/ua-rs/deny.toml"
+          done
+          if [ -n "$fail" ]; then echo "::error::red:$fail"; exit 1; fi
+      - name: dated exits of the accepted advisories
+        if: ${{ !cancelled() }}
+        run: python3 -I scripts/check_advisory_exits.py
+      # ua-rs FROST (owner 2026-11-28, CLI-UAL-51's Change): RUSTSEC-2026-0387 stays accepted until ZF publishes a
+      # frost-secp256k1 release on k256 >= 0.14. Reported, never red: the dated exit (review by 2027-02-28) is the step above.
+      - name: a frost-secp256k1 release after 3.0.0
+        if: ${{ !cancelled() }}
+        run: |
+          v=$(curl -fsS -A scaas-deps-weekly https://crates.io/api/v1/crates/frost-secp256k1 \
+            | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["crate"]["max_stable_version"])' 2>/dev/null) \
+            || { echo "::warning::crates.io unreachable: frost-secp256k1 not checked"; exit 0; }
+          echo "frost-secp256k1 latest: $v"
+          if [ "$v" != 3.0.0 ]; then
+            echo "::warning::frost-secp256k1 $v is out: if it is on k256 >= 0.14, move ua-rs to it and drop RUSTSEC-2026-0387's FROST accept"
+          fi
+      # ARCH-POS-30 (Rule "Checked, not remembered", Change (4)): its offline tests first, then the registries (one request
+      # per package, crates.io one a second; GITHUB_TOKEN for the GitHub releases API's rate limit, nothing else is sent)
+      - name: every direct dependency on the newest release (ARCH-POS-30)
+        if: ${{ !cancelled() }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 -I scripts/test_deps_current.py
+          python3 -I scripts/deps_current.py

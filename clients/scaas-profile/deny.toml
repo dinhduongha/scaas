@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+# cargo-deny policy of scaas-profile (owner 2026-11-27): scaas-ua's (clients/ua-rs/deny.toml) as it stands, the gate
+# `cargo deny check` (advisories, bans, licenses, sources; cargo-deny 0.22.1). Changes move only with old -> new in the commit.
+
+[graph]
+all-features = true
+
+[advisories]
+# Every advisory in the RustSec database fails the check, unmaintained and unsound included; an exception needs an
+# `ignore` entry with its reason. `unsound = "all"`: cargo-deny's default checks unsound advisories of direct dependencies
+# only (node-deps review A-1, 2026-11-28). `unmaintained = "all"`: from cargo-deny 0.22.0 the default checks unmaintained
+# advisories of workspace crates only.
+version = 2
+yanked = "deny"
+unsound = "all"
+unmaintained = "all"
+ignore = [
+  # owner 2026-11-05 (plan "Owner answers after T0"): `paste` 1.0.15 is a proc macro of ark-ff 0.5 (unmaintained)
+  { id = "RUSTSEC-2024-0436", reason = "build-time only, not in the runtime" },
+  # RUSTSEC-2026-0387 (crypto-bigint 0.5.5) is not ignored here (removed 2026-11-28, CLI-UAL-51's Change): the profile store
+  # builds scaas-ua without `signers` (no FROST, CLI-UPR-32), so its graph holds crypto-bigint 0.7 only; the old entry
+  # matched nothing. If FROST ever reached this graph the gate turns red, as it should.
+]
+
+[licenses]
+version = 2
+# Permissive licences only, compatible with LicenseRef-Vegan-Community-1.0 (its users get MIT or Apache-2.0 terms). BSD,
+# MIT and CC0 notices go into NOTICE.
+allow = [
+  "MIT",
+  "MIT-0",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "BSL-1.0",
+  "CC0-1.0",
+  "Unicode-3.0",
+  "Unlicense",
+  "Zlib",
+]
+confidence-threshold = 0.9
+
+[licenses.private]
+# In-repo crates (publish = false: scaas-ua, zether-prover, pqz-*) carry the repository licence.
+ignore = true
+
+[bans]
+# Duplicate versions are reported (the T0 baseline lists them: two RustCrypto generations side by side); one `aes` and
+# one `curve25519-dalek` are required.
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+deny = [{ crate = "aes", deny-multiple-versions = true }, { crate = "curve25519-dalek", deny-multiple-versions = true }]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

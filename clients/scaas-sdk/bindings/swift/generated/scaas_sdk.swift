@@ -5536,7 +5536,7 @@ public func FfiConverterTypePreparedOrder_lower(_ value: PreparedOrder) -> UInt6
 
 /**
  * A registry write as the user reviews it (spec §7, §13.1): opaque, kept in the SDK's table; it holds public data only
- * (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the profile's registry.
+ * (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the chain profile's registry.
  */
 public protocol RegistryWriteProtocol: AnyObject, Sendable {
     
@@ -5562,7 +5562,7 @@ public protocol RegistryWriteProtocol: AnyObject, Sendable {
 }
 /**
  * A registry write as the user reviews it (spec §7, §13.1): opaque, kept in the SDK's table; it holds public data only
- * (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the profile's registry.
+ * (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the chain profile's registry.
  */
 open class RegistryWrite: RegistryWriteProtocol, @unchecked Sendable {
     fileprivate let handle: UInt64
@@ -8440,7 +8440,7 @@ public func FfiConverterTypeBalances_lower(_ value: Balances) -> RustBuffer {
 
 
 /**
- * A binding's configuration (spec §4): the profiles, the passkey RP ID, the limits, the module gas tables; the runtime is the
+ * A binding's configuration (spec §4): the chain profiles, the passkey RP ID, the limits, the module gas tables; the runtime is the
  * SDK's own (`RuntimeChoice::Own`) and the clock the device's. `expect_api` and `need_features` are the binding's load check
  * (spec §16.3): the `api_version` it was generated against and the feature bits it needs; the opening refuses another
  * library with `AbiMismatch`.
@@ -8448,17 +8448,17 @@ public func FfiConverterTypeBalances_lower(_ value: Balances) -> RustBuffer {
 public struct BindingConfig: Equatable, Hashable {
     public var expectApi: UInt32
     public var needFeatures: UInt64
-    public var profiles: [ChainProfile]
+    public var chainProfiles: [ChainProfile]
     public var rpId: String?
     public var limits: Limits
     public var gasTables: [GasTable]
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(expectApi: UInt32, needFeatures: UInt64, profiles: [ChainProfile], rpId: String?, limits: Limits, gasTables: [GasTable]) {
+    public init(expectApi: UInt32, needFeatures: UInt64, chainProfiles: [ChainProfile], rpId: String?, limits: Limits, gasTables: [GasTable]) {
         self.expectApi = expectApi
         self.needFeatures = needFeatures
-        self.profiles = profiles
+        self.chainProfiles = chainProfiles
         self.rpId = rpId
         self.limits = limits
         self.gasTables = gasTables
@@ -8482,7 +8482,7 @@ public struct FfiConverterTypeBindingConfig: FfiConverterRustBuffer {
             try BindingConfig(
                 expectApi: FfiConverterUInt32.read(from: &buf), 
                 needFeatures: FfiConverterUInt64.read(from: &buf), 
-                profiles: FfiConverterSequenceTypeChainProfile.read(from: &buf), 
+                chainProfiles: FfiConverterSequenceTypeChainProfile.read(from: &buf), 
                 rpId: FfiConverterOptionString.read(from: &buf), 
                 limits: FfiConverterTypeLimits.read(from: &buf), 
                 gasTables: FfiConverterSequenceTypeGasTable.read(from: &buf)
@@ -8492,7 +8492,7 @@ public struct FfiConverterTypeBindingConfig: FfiConverterRustBuffer {
     public static func write(_ value: BindingConfig, into buf: inout [UInt8]) {
         FfiConverterUInt32.write(value.expectApi, into: &buf)
         FfiConverterUInt64.write(value.needFeatures, into: &buf)
-        FfiConverterSequenceTypeChainProfile.write(value.profiles, into: &buf)
+        FfiConverterSequenceTypeChainProfile.write(value.chainProfiles, into: &buf)
         FfiConverterOptionString.write(value.rpId, into: &buf)
         FfiConverterTypeLimits.write(value.limits, into: &buf)
         FfiConverterSequenceTypeGasTable.write(value.gasTables, into: &buf)
@@ -8663,7 +8663,7 @@ public struct CancelAll: Equatable, Hashable {
     public var chain: String
     public var sellToken: String
     /**
-     * the DEX whose factory names the sell token's form; on the profile's list
+     * the DEX whose factory names the sell token's form; on the chain profile's list
      */
     public var dex: String
     public var batch: String
@@ -8676,7 +8676,7 @@ public struct CancelAll: Equatable, Hashable {
     // declare one manually.
     public init(signer: KeyRef, chain: String, sellToken: String, 
         /**
-         * the DEX whose factory names the sell token's form; on the profile's list
+         * the DEX whose factory names the sell token's form; on the chain profile's list
          */dex: String, batch: String, 
         /**
          * `None`: the lane's floor read now plus one (every order signed at the floor)
@@ -9033,7 +9033,7 @@ public struct ChainProfile: Equatable, Hashable {
     /**
      * the chain's L1 data fee model of a self-relay quote (plan T38, spec §27.3; T26 B2-1): `OpStack` on Base, Celo and OP
      * (the node's `params.l1_fee = "op-stack"`), added to `max_cost`; `InEstimate` on Arbitrum, in the gas limit; `Linea` on
-     * Linea, in the fees; `None`: no L1 fee and no L1 read. EVM profiles only (`Argument` at
+     * Linea, in the fees; `None`: no L1 fee and no L1 read. EVM chain profiles only (`Argument` at
      * `Sdk::open` on another family)
      */
     public var l1Fee: L1Fee?
@@ -9046,9 +9046,9 @@ public struct ChainProfile: Equatable, Hashable {
     public var disabledKinds: [String]
     /**
      * Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-20 (2); the
-     * profile's `pinnedReads`, default true): false on Moonbeam and Moonbase, whose RPC answers a read pinned by a made-up
+     * chain profile's `pinnedReads`, default true): false on Moonbeam and Moonbase, whose RPC answers a read pinned by a made-up
      * hash. With false, every pinned read (CLI-RPC-05: a decisive read, a read feeding a decryption) is refused by name,
-     * `PinnedReadsUntrusted`; plain reads work. EVM profiles only (`Argument` at `Sdk::open` on another family)
+     * `PinnedReadsUntrusted`; plain reads work. EVM chain profiles only (`Argument` at `Sdk::open` on another family)
      */
     public var pinnedReads: Bool
 
@@ -9108,7 +9108,7 @@ public struct ChainProfile: Equatable, Hashable {
         /**
          * the chain's L1 data fee model of a self-relay quote (plan T38, spec §27.3; T26 B2-1): `OpStack` on Base, Celo and OP
          * (the node's `params.l1_fee = "op-stack"`), added to `max_cost`; `InEstimate` on Arbitrum, in the gas limit; `Linea` on
-         * Linea, in the fees; `None`: no L1 fee and no L1 read. EVM profiles only (`Argument` at
+         * Linea, in the fees; `None`: no L1 fee and no L1 read. EVM chain profiles only (`Argument` at
          * `Sdk::open` on another family)
          */l1Fee: L1Fee?, 
         /**
@@ -9119,9 +9119,9 @@ public struct ChainProfile: Equatable, Hashable {
          */disabledKinds: [String], 
         /**
          * Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-20 (2); the
-         * profile's `pinnedReads`, default true): false on Moonbeam and Moonbase, whose RPC answers a read pinned by a made-up
+         * chain profile's `pinnedReads`, default true): false on Moonbeam and Moonbase, whose RPC answers a read pinned by a made-up
          * hash. With false, every pinned read (CLI-RPC-05: a decisive read, a read feeding a decryption) is refused by name,
-         * `PinnedReadsUntrusted`; plain reads work. EVM profiles only (`Argument` at `Sdk::open` on another family)
+         * `PinnedReadsUntrusted`; plain reads work. EVM chain profiles only (`Argument` at `Sdk::open` on another family)
          */pinnedReads: Bool = true) {
         self.key = key
         self.family = family
@@ -9876,7 +9876,7 @@ public func FfiConverterTypeDeriveFromSignature_lower(_ value: DeriveFromSignatu
 
 
 /**
- * One endpoint of a profile's RPC or gateway list (CLI-RPC-02): `{url, class, label, auth}`; `auth` belongs to this endpoint
+ * One endpoint of a chain profile's RPC or gateway list (CLI-RPC-02): `{url, class, label, auth}`; `auth` belongs to this endpoint
  * only and is built by the app from its own secret source.
  */
 public struct EndpointConfig: Equatable, Hashable {
@@ -11449,7 +11449,7 @@ public struct Limits: Equatable, Hashable {
     public var maxConcurrentHeavy: UInt32
     /**
      * the longest an operation's `validUntil` may lie ahead of the SDK's clock, in seconds (the signing check's window), where
-     * a profile names none
+     * a chain profile names none
      */
     public var maxValidSecs: UInt64
     public var eventQueue: UInt32
@@ -11482,7 +11482,7 @@ public struct Limits: Equatable, Hashable {
          */maxConcurrentHeavy: UInt32, 
         /**
          * the longest an operation's `validUntil` may lie ahead of the SDK's clock, in seconds (the signing check's window), where
-         * a profile names none
+         * a chain profile names none
          */maxValidSecs: UInt64, eventQueue: UInt32, 
         /**
          * how long a terminal operation row stays in `sdk.state` after it ended, in seconds (default 90 days); a non-terminal row
@@ -11571,7 +11571,7 @@ public struct LiquidityOrder: Equatable, Hashable {
     public var signer: KeyRef
     public var chain: String
     /**
-     * a DEX of the profile's list with its liquidity mark
+     * a DEX of the chain profile's list with its liquidity mark
      */
     public var dex: String
     public var inputs: [LiquidityToken]
@@ -11612,7 +11612,7 @@ public struct LiquidityOrder: Equatable, Hashable {
     // declare one manually.
     public init(signer: KeyRef, chain: String, 
         /**
-         * a DEX of the profile's list with its liquidity mark
+         * a DEX of the chain profile's list with its liquidity mark
          */dex: String, inputs: [LiquidityToken], outputs: [LiquidityToken], positionManager: String?, positionReader: String?, positionIn: String, 
         /**
          * `0x` + 64 hex; `None`: no position received
@@ -11859,7 +11859,7 @@ public func FfiConverterTypeListedDex_lower(_ value: ListedDex) -> RustBuffer {
 
 
 /**
- * A token of a profile's reviewed list (spec §8.2).
+ * A token of a chain profile's reviewed list (spec §8.2).
  */
 public struct ListedToken: Equatable, Hashable {
     /**
@@ -12274,7 +12274,7 @@ public func FfiConverterTypeMsigSlotState_lower(_ value: MsigSlotState) -> RustB
 
 
 /**
- * An `msig` on the profile's registry (`msig_state`).
+ * An `msig` on the chain profile's registry (`msig_state`).
  */
 public struct MsigState: Equatable, Hashable {
     public var ua: String
@@ -12602,7 +12602,7 @@ public func FfiConverterTypeNativeAddress_lower(_ value: NativeAddress) -> RustB
  */
 public struct NativeCap: Equatable, Hashable {
     /**
-     * the profile's key
+     * the chain profile's key
      */
     public var chain: String
     /**
@@ -12614,7 +12614,7 @@ public struct NativeCap: Equatable, Hashable {
     // declare one manually.
     public init(
         /**
-         * the profile's key
+         * the chain profile's key
          */chain: String, 
         /**
          * decimal, the chain's smallest unit (stroops on Soroban)
@@ -15511,7 +15511,7 @@ public func FfiConverterTypeRescueVault_lower(_ value: RescueVault) -> RustBuffe
 
 
 /**
- * `restore`: seed `seed` on chain `chain` (a profile key): the UA keys `kinds` of wallet `account`, `gap` (at most 1024, the
+ * `restore`: seed `seed` on chain `chain` (a chain profile key): the UA keys `kinds` of wallet `account`, `gap` (at most 1024, the
  * usual 20) past the last registered index.
  */
 public struct Restore: Equatable, Hashable {
@@ -16130,7 +16130,7 @@ public struct SignedOpBlob: Equatable, Hashable {
      */
     public var v: UInt32
     /**
-     * the profile's `chain_uid` (`0x` + 64 hex)
+     * the chain profile's `chain_uid` (`0x` + 64 hex)
      */
     public var chainUid: String
     /**
@@ -16185,7 +16185,7 @@ public struct SignedOpBlob: Equatable, Hashable {
          * 1
          */v: UInt32, 
         /**
-         * the profile's `chain_uid` (`0x` + 64 hex)
+         * the chain profile's `chain_uid` (`0x` + 64 hex)
          */chainUid: String, 
         /**
          * `evm`, `soroban`
@@ -16782,7 +16782,7 @@ public struct SubmitQuote: Equatable, Hashable {
     public var gasLimit: UInt64
     /**
      * the bound of `gas_limit`'s regular part, with the margin (EIP-8037; controller call, owner auto-run 2026-11-19): the part
-     * held to the profile's `tx_gas_cap` (EIP-7825 caps the regular gas only), the whole `gas_limit` where the split is not
+     * held to the chain profile's `tx_gas_cap` (EIP-7825 caps the regular gas only), the whole `gas_limit` where the split is not
      * known (a native send's estimate, an app's figure); 0 on the gateway path
      */
     public var regularGas: UInt64
@@ -16804,7 +16804,7 @@ public struct SubmitQuote: Equatable, Hashable {
      */
     public var feeToRelayer: String
     /**
-     * the gateways the body goes to, by index in the profile's list
+     * the gateways the body goes to, by index in the chain profile's list
      */
     public var gateways: [UInt32]
     /**
@@ -16830,7 +16830,7 @@ public struct SubmitQuote: Equatable, Hashable {
          */gasLimit: UInt64, 
         /**
          * the bound of `gas_limit`'s regular part, with the margin (EIP-8037; controller call, owner auto-run 2026-11-19): the part
-         * held to the profile's `tx_gas_cap` (EIP-7825 caps the regular gas only), the whole `gas_limit` where the split is not
+         * held to the chain profile's `tx_gas_cap` (EIP-7825 caps the regular gas only), the whole `gas_limit` where the split is not
          * known (a native send's estimate, an app's figure); 0 on the gateway path
          */regularGas: UInt64, 
         /**
@@ -16845,7 +16845,7 @@ public struct SubmitQuote: Equatable, Hashable {
          * the operation's own fee to its relayer, as signed
          */feeToRelayer: String, 
         /**
-         * the gateways the body goes to, by index in the profile's list
+         * the gateways the body goes to, by index in the chain profile's list
          */gateways: [UInt32], 
         /**
          * the payer's transaction nonce
@@ -17028,7 +17028,7 @@ public struct TokenInfo: Equatable, Hashable {
     public var symbol: String
     public var decimals: UInt8
     /**
-     * on the profile's reviewed list
+     * on the chain profile's reviewed list
      */
     public var listed: Bool
     /**
@@ -17043,7 +17043,7 @@ public struct TokenInfo: Equatable, Hashable {
          * `0x` + 40 hex, lower case
          */address: String, name: String, symbol: String, decimals: UInt8, 
         /**
-         * on the profile's reviewed list
+         * on the chain profile's reviewed list
          */listed: Bool, 
         /**
          * what a screen shows: the symbol, with `[unlisted]` before an unlisted one's
@@ -17116,7 +17116,7 @@ public struct TradeOrder: Equatable, Hashable {
     public var chain: String
     public var sellToken: String
     /**
-     * a DEX of the profile's list (CLI-SGN-35)
+     * a DEX of the chain profile's list (CLI-SGN-35)
      */
     public var dex: String
     public var receiveToken: String
@@ -17153,7 +17153,7 @@ public struct TradeOrder: Equatable, Hashable {
     // declare one manually.
     public init(signer: KeyRef, chain: String, sellToken: String, 
         /**
-         * a DEX of the profile's list (CLI-SGN-35)
+         * a DEX of the chain profile's list (CLI-SGN-35)
          */dex: String, receiveToken: String, amount: String, receiveAmount: String, minFill: String, 
         /**
          * the DEX fee rate the order accepts on what it receives, in millionths (at most 10,000)
@@ -17351,7 +17351,7 @@ public func FfiConverterTypeTransfer_lower(_ value: Transfer) -> RustBuffer {
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAAcceptAdmin
  */
 public struct UaAcceptAdmin: Equatable, Hashable {
@@ -17363,7 +17363,7 @@ public struct UaAcceptAdmin: Equatable, Hashable {
     public var batch: String
     public var target: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -17375,7 +17375,7 @@ public struct UaAcceptAdmin: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -17437,7 +17437,7 @@ public func FfiConverterTypeUaAcceptAdmin_lower(_ value: UaAcceptAdmin) -> RustB
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAApproveDexRelease
  */
 public struct UaApproveDexRelease: Equatable, Hashable {
@@ -17456,7 +17456,7 @@ public struct UaApproveDexRelease: Equatable, Hashable {
     public var adminGeneration: String
     public var until: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -17468,7 +17468,7 @@ public struct UaApproveDexRelease: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, version: String, envVersion: String, initcodeHash: String, implArgsHash: String, factory: String, adminGeneration: String, until: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -17551,7 +17551,7 @@ public func FfiConverterTypeUaApproveDexRelease_lower(_ value: UaApproveDexRelea
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAApproveRelease
  */
 public struct UaApproveRelease: Equatable, Hashable {
@@ -17574,7 +17574,7 @@ public struct UaApproveRelease: Equatable, Hashable {
     public var adminGeneration: String
     public var until: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -17586,7 +17586,7 @@ public struct UaApproveRelease: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, contractClass: String, kind: String, version: String, envVersion: String, initSelector: String, interfaceId: String, initcodeHash: String, implArgsHash: String, factory: String, adminGeneration: String, until: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -17681,7 +17681,7 @@ public func FfiConverterTypeUaApproveRelease_lower(_ value: UaApproveRelease) ->
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAApproveTokenRelease
  */
 public struct UaApproveTokenRelease: Equatable, Hashable {
@@ -17701,7 +17701,7 @@ public struct UaApproveTokenRelease: Equatable, Hashable {
     public var adminGeneration: String
     public var until: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -17713,7 +17713,7 @@ public struct UaApproveTokenRelease: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, kind: String, version: String, envVersion: String, initcodeHash: String, implArgsHash: String, factory: String, adminGeneration: String, until: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -17799,7 +17799,7 @@ public func FfiConverterTypeUaApproveTokenRelease_lower(_ value: UaApproveTokenR
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UACancelGrant
  */
 public struct UaCancelGrant: Equatable, Hashable {
@@ -17813,7 +17813,7 @@ public struct UaCancelGrant: Equatable, Hashable {
     public var bit: String
     public var account: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -17825,7 +17825,7 @@ public struct UaCancelGrant: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, bit: String, account: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -17893,7 +17893,7 @@ public func FfiConverterTypeUaCancelGrant_lower(_ value: UaCancelGrant) -> RustB
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UACancelNonce
  */
 public struct UaCancelNonce: Equatable, Hashable {
@@ -17905,7 +17905,7 @@ public struct UaCancelNonce: Equatable, Hashable {
     public var batch: String
     public var lane: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -17917,7 +17917,7 @@ public struct UaCancelNonce: Equatable, Hashable {
          * the lane, decimal
          */batch: String, lane: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -17979,7 +17979,7 @@ public func FfiConverterTypeUaCancelNonce_lower(_ value: UaCancelNonce) -> RustB
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UACancelNonceFor
  */
 public struct UaCancelNonceFor: Equatable, Hashable {
@@ -17992,7 +17992,7 @@ public struct UaCancelNonceFor: Equatable, Hashable {
     public var target: String
     public var lane: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -18004,7 +18004,7 @@ public struct UaCancelNonceFor: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, lane: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -18069,7 +18069,7 @@ public func FfiConverterTypeUaCancelNonceFor_lower(_ value: UaCancelNonceFor) ->
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UACancelRate
  */
 public struct UaCancelRate: Equatable, Hashable {
@@ -18081,7 +18081,7 @@ public struct UaCancelRate: Equatable, Hashable {
     public var batch: String
     public var target: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -18093,7 +18093,7 @@ public struct UaCancelRate: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -18155,7 +18155,7 @@ public func FfiConverterTypeUaCancelRate_lower(_ value: UaCancelRate) -> RustBuf
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UACreateDex
  */
 public struct UaCreateDex: Equatable, Hashable {
@@ -18170,7 +18170,7 @@ public struct UaCreateDex: Equatable, Hashable {
     public var salt: String
     public var config: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -18182,7 +18182,7 @@ public struct UaCreateDex: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, version: String, salt: String, config: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -18253,7 +18253,7 @@ public func FfiConverterTypeUaCreateDex_lower(_ value: UaCreateDex) -> RustBuffe
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UACreateInstance
  */
 public struct UaCreateInstance: Equatable, Hashable {
@@ -18270,7 +18270,7 @@ public struct UaCreateInstance: Equatable, Hashable {
     public var salt: String
     public var initCall: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -18282,7 +18282,7 @@ public struct UaCreateInstance: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, contractClass: String, kind: String, version: String, salt: String, initCall: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -18359,7 +18359,7 @@ public func FfiConverterTypeUaCreateInstance_lower(_ value: UaCreateInstance) ->
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UACreateToken
  */
 public struct UaCreateToken: Equatable, Hashable {
@@ -18375,7 +18375,7 @@ public struct UaCreateToken: Equatable, Hashable {
     public var salt: String
     public var config: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -18387,7 +18387,7 @@ public struct UaCreateToken: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, kind: String, version: String, salt: String, config: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -18461,7 +18461,7 @@ public func FfiConverterTypeUaCreateToken_lower(_ value: UaCreateToken) -> RustB
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UADeprecateDex
  */
 public struct UaDeprecateDex: Equatable, Hashable {
@@ -18475,7 +18475,7 @@ public struct UaDeprecateDex: Equatable, Hashable {
     public var version: String
     public var reason: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -18487,7 +18487,7 @@ public struct UaDeprecateDex: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, version: String, reason: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -18555,7 +18555,7 @@ public func FfiConverterTypeUaDeprecateDex_lower(_ value: UaDeprecateDex) -> Rus
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UADeprecateRelease
  */
 public struct UaDeprecateRelease: Equatable, Hashable {
@@ -18571,7 +18571,7 @@ public struct UaDeprecateRelease: Equatable, Hashable {
     public var version: String
     public var reason: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -18583,7 +18583,7 @@ public struct UaDeprecateRelease: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, contractClass: String, kind: String, version: String, reason: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -18657,7 +18657,7 @@ public func FfiConverterTypeUaDeprecateRelease_lower(_ value: UaDeprecateRelease
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UADeprecateToken
  */
 public struct UaDeprecateToken: Equatable, Hashable {
@@ -18672,7 +18672,7 @@ public struct UaDeprecateToken: Equatable, Hashable {
     public var version: String
     public var reason: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -18684,7 +18684,7 @@ public struct UaDeprecateToken: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, kind: String, version: String, reason: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -18755,7 +18755,7 @@ public func FfiConverterTypeUaDeprecateToken_lower(_ value: UaDeprecateToken) ->
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UADisableFeature
  */
 public struct UaDisableFeature: Equatable, Hashable {
@@ -18768,7 +18768,7 @@ public struct UaDisableFeature: Equatable, Hashable {
     public var target: String
     public var bit: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -18780,7 +18780,7 @@ public struct UaDisableFeature: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, bit: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -18845,7 +18845,7 @@ public func FfiConverterTypeUaDisableFeature_lower(_ value: UaDisableFeature) ->
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UADisableWrap
  */
 public struct UaDisableWrap: Equatable, Hashable {
@@ -18859,7 +18859,7 @@ public struct UaDisableWrap: Equatable, Hashable {
     public var leg: String
     public var reason: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -18871,7 +18871,7 @@ public struct UaDisableWrap: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, leg: String, reason: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -18939,7 +18939,7 @@ public func FfiConverterTypeUaDisableWrap_lower(_ value: UaDisableWrap) -> RustB
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAEnableFeature
  */
 public struct UaEnableFeature: Equatable, Hashable {
@@ -18952,7 +18952,7 @@ public struct UaEnableFeature: Equatable, Hashable {
     public var target: String
     public var bit: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -18964,7 +18964,7 @@ public struct UaEnableFeature: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, bit: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -19029,7 +19029,7 @@ public func FfiConverterTypeUaEnableFeature_lower(_ value: UaEnableFeature) -> R
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAExecuteRate
  */
 public struct UaExecuteRate: Equatable, Hashable {
@@ -19041,7 +19041,7 @@ public struct UaExecuteRate: Equatable, Hashable {
     public var batch: String
     public var target: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -19053,7 +19053,7 @@ public struct UaExecuteRate: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -19115,7 +19115,7 @@ public func FfiConverterTypeUaExecuteRate_lower(_ value: UaExecuteRate) -> RustB
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAForceTransfer
  */
 public struct UaForceTransfer: Equatable, Hashable {
@@ -19129,7 +19129,7 @@ public struct UaForceTransfer: Equatable, Hashable {
     public var recordId: String
     public var amount: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -19141,7 +19141,7 @@ public struct UaForceTransfer: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, recordId: String, amount: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -19209,7 +19209,7 @@ public func FfiConverterTypeUaForceTransfer_lower(_ value: UaForceTransfer) -> R
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAFreeze
  */
 public struct UaFreeze: Equatable, Hashable {
@@ -19224,7 +19224,7 @@ public struct UaFreeze: Equatable, Hashable {
     public var refId: String
     public var recordId: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -19236,7 +19236,7 @@ public struct UaFreeze: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, account: String, refId: String, recordId: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -19307,7 +19307,7 @@ public func FfiConverterTypeUaFreeze_lower(_ value: UaFreeze) -> RustBuffer {
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAGrantRole
  */
 public struct UaGrantRole: Equatable, Hashable {
@@ -19321,7 +19321,7 @@ public struct UaGrantRole: Equatable, Hashable {
     public var bit: String
     public var account: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -19333,7 +19333,7 @@ public struct UaGrantRole: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, bit: String, account: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -19474,7 +19474,7 @@ public func FfiConverterTypeUaLine_lower(_ value: UaLine) -> RustBuffer {
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAMint
  */
 public struct UaMint: Equatable, Hashable {
@@ -19488,7 +19488,7 @@ public struct UaMint: Equatable, Hashable {
     public var to: String
     public var amount: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -19500,7 +19500,7 @@ public struct UaMint: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, to: String, amount: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -19568,7 +19568,7 @@ public func FfiConverterTypeUaMint_lower(_ value: UaMint) -> RustBuffer {
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAMintToUA
  */
 public struct UaMintToUa: Equatable, Hashable {
@@ -19582,7 +19582,7 @@ public struct UaMintToUa: Equatable, Hashable {
     public var to: String
     public var amount: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -19594,7 +19594,7 @@ public struct UaMintToUa: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, to: String, amount: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -19662,7 +19662,7 @@ public func FfiConverterTypeUaMintToUA_lower(_ value: UaMintToUa) -> RustBuffer 
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAOperatorTransfer
  */
 public struct UaOperatorTransfer: Equatable, Hashable {
@@ -19678,7 +19678,7 @@ public struct UaOperatorTransfer: Equatable, Hashable {
     public var amount: String
     public var refId: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -19690,7 +19690,7 @@ public struct UaOperatorTransfer: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, account: String, to: String, amount: String, refId: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -19764,7 +19764,7 @@ public func FfiConverterTypeUaOperatorTransfer_lower(_ value: UaOperatorTransfer
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAPause
  */
 public struct UaPause: Equatable, Hashable {
@@ -19778,7 +19778,7 @@ public struct UaPause: Equatable, Hashable {
     public var refId: String
     public var until: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -19790,7 +19790,7 @@ public struct UaPause: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, refId: String, until: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -19858,7 +19858,7 @@ public func FfiConverterTypeUaPause_lower(_ value: UaPause) -> RustBuffer {
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAPqzCancelVerifier
  */
 public struct UaPqzCancelVerifier: Equatable, Hashable {
@@ -19870,7 +19870,7 @@ public struct UaPqzCancelVerifier: Equatable, Hashable {
     public var batch: String
     public var target: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -19882,7 +19882,7 @@ public struct UaPqzCancelVerifier: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -19944,7 +19944,7 @@ public func FfiConverterTypeUaPqzCancelVerifier_lower(_ value: UaPqzCancelVerifi
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAPqzRevokeVerifier
  */
 public struct UaPqzRevokeVerifier: Equatable, Hashable {
@@ -19956,7 +19956,7 @@ public struct UaPqzRevokeVerifier: Equatable, Hashable {
     public var batch: String
     public var target: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -19968,7 +19968,7 @@ public struct UaPqzRevokeVerifier: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -20030,7 +20030,7 @@ public func FfiConverterTypeUaPqzRevokeVerifier_lower(_ value: UaPqzRevokeVerifi
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAPqzSetVerifier
  */
 public struct UaPqzSetVerifier: Equatable, Hashable {
@@ -20043,7 +20043,7 @@ public struct UaPqzSetVerifier: Equatable, Hashable {
     public var target: String
     public var next: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -20055,7 +20055,7 @@ public struct UaPqzSetVerifier: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, next: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -20120,7 +20120,7 @@ public func FfiConverterTypeUaPqzSetVerifier_lower(_ value: UaPqzSetVerifier) ->
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAProposeRate
  */
 public struct UaProposeRate: Equatable, Hashable {
@@ -20135,7 +20135,7 @@ public struct UaProposeRate: Equatable, Hashable {
     public var num: String
     public var den: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -20147,7 +20147,7 @@ public struct UaProposeRate: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, leg: String, num: String, den: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -20218,7 +20218,7 @@ public func FfiConverterTypeUaProposeRate_lower(_ value: UaProposeRate) -> RustB
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAPublishClassEnv
  */
 public struct UaPublishClassEnv: Equatable, Hashable {
@@ -20234,7 +20234,7 @@ public struct UaPublishClassEnv: Equatable, Hashable {
     public var envVersion: String
     public var env: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -20246,7 +20246,7 @@ public struct UaPublishClassEnv: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, contractClass: String, kind: String, envVersion: String, env: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -20320,7 +20320,7 @@ public func FfiConverterTypeUaPublishClassEnv_lower(_ value: UaPublishClassEnv) 
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAPublishDexEnv
  */
 public struct UaPublishDexEnv: Equatable, Hashable {
@@ -20334,7 +20334,7 @@ public struct UaPublishDexEnv: Equatable, Hashable {
     public var envVersion: String
     public var env: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -20346,7 +20346,7 @@ public struct UaPublishDexEnv: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, envVersion: String, env: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -20414,7 +20414,7 @@ public func FfiConverterTypeUaPublishDexEnv_lower(_ value: UaPublishDexEnv) -> R
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAPublishTokenEnv
  */
 public struct UaPublishTokenEnv: Equatable, Hashable {
@@ -20429,7 +20429,7 @@ public struct UaPublishTokenEnv: Equatable, Hashable {
     public var envVersion: String
     public var env: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -20441,7 +20441,7 @@ public struct UaPublishTokenEnv: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, kind: String, envVersion: String, env: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -20512,7 +20512,7 @@ public func FfiConverterTypeUaPublishTokenEnv_lower(_ value: UaPublishTokenEnv) 
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UARecordOrder
  */
 public struct UaRecordOrder: Equatable, Hashable {
@@ -20530,7 +20530,7 @@ public struct UaRecordOrder: Equatable, Hashable {
     public var maxAmount: String
     public var freezeUntil: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -20542,7 +20542,7 @@ public struct UaRecordOrder: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, orderId: String, documentHash: String, subject: String, beneficiary: String, maxAmount: String, freezeUntil: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -20622,7 +20622,7 @@ public func FfiConverterTypeUaRecordOrder_lower(_ value: UaRecordOrder) -> RustB
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UARenounceAdmin
  */
 public struct UaRenounceAdmin: Equatable, Hashable {
@@ -20634,7 +20634,7 @@ public struct UaRenounceAdmin: Equatable, Hashable {
     public var batch: String
     public var target: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -20646,7 +20646,7 @@ public struct UaRenounceAdmin: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -20708,7 +20708,7 @@ public func FfiConverterTypeUaRenounceAdmin_lower(_ value: UaRenounceAdmin) -> R
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UARenounceRole
  */
 public struct UaRenounceRole: Equatable, Hashable {
@@ -20721,7 +20721,7 @@ public struct UaRenounceRole: Equatable, Hashable {
     public var target: String
     public var bit: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -20733,7 +20733,7 @@ public struct UaRenounceRole: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, bit: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -20798,7 +20798,7 @@ public func FfiConverterTypeUaRenounceRole_lower(_ value: UaRenounceRole) -> Rus
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UARevokeApproval
  */
 public struct UaRevokeApproval: Equatable, Hashable {
@@ -20811,7 +20811,7 @@ public struct UaRevokeApproval: Equatable, Hashable {
     public var target: String
     public var key: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -20823,7 +20823,7 @@ public struct UaRevokeApproval: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, key: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -20888,7 +20888,7 @@ public func FfiConverterTypeUaRevokeApproval_lower(_ value: UaRevokeApproval) ->
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UARevokeOrder
  */
 public struct UaRevokeOrder: Equatable, Hashable {
@@ -20902,7 +20902,7 @@ public struct UaRevokeOrder: Equatable, Hashable {
     public var recordId: String
     public var reasonRef: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -20914,7 +20914,7 @@ public struct UaRevokeOrder: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, recordId: String, reasonRef: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -20982,7 +20982,7 @@ public func FfiConverterTypeUaRevokeOrder_lower(_ value: UaRevokeOrder) -> RustB
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UARevokeRole
  */
 public struct UaRevokeRole: Equatable, Hashable {
@@ -20996,7 +20996,7 @@ public struct UaRevokeRole: Equatable, Hashable {
     public var bit: String
     public var account: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -21008,7 +21008,7 @@ public struct UaRevokeRole: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, bit: String, account: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -21076,7 +21076,7 @@ public func FfiConverterTypeUaRevokeRole_lower(_ value: UaRevokeRole) -> RustBuf
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetAllowed
  */
 public struct UaSetAllowed: Equatable, Hashable {
@@ -21090,7 +21090,7 @@ public struct UaSetAllowed: Equatable, Hashable {
     public var accounts: [String]
     public var on: Bool
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -21102,7 +21102,7 @@ public struct UaSetAllowed: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, accounts: [String], on: Bool, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -21170,7 +21170,7 @@ public func FfiConverterTypeUaSetAllowed_lower(_ value: UaSetAllowed) -> RustBuf
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetAuditorKey
  */
 public struct UaSetAuditorKey: Equatable, Hashable {
@@ -21185,7 +21185,7 @@ public struct UaSetAuditorKey: Equatable, Hashable {
     public var epoch: String
     public var pop: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -21197,7 +21197,7 @@ public struct UaSetAuditorKey: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, newKey: String, epoch: String, pop: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -21268,7 +21268,7 @@ public func FfiConverterTypeUaSetAuditorKey_lower(_ value: UaSetAuditorKey) -> R
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetAuditorUA
  */
 public struct UaSetAuditorUa: Equatable, Hashable {
@@ -21283,7 +21283,7 @@ public struct UaSetAuditorUa: Equatable, Hashable {
     public var epoch: String
     public var consent: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -21295,7 +21295,7 @@ public struct UaSetAuditorUa: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, newAuditor: String, epoch: String, consent: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -21366,7 +21366,7 @@ public func FfiConverterTypeUaSetAuditorUA_lower(_ value: UaSetAuditorUa) -> Rus
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetChainEntries
  */
 public struct UaSetChainEntries: Equatable, Hashable {
@@ -21379,7 +21379,7 @@ public struct UaSetChainEntries: Equatable, Hashable {
     public var target: String
     public var entries: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -21391,7 +21391,7 @@ public struct UaSetChainEntries: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, entries: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -21456,7 +21456,7 @@ public func FfiConverterTypeUaSetChainEntries_lower(_ value: UaSetChainEntries) 
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetClassKindEnabled
  */
 public struct UaSetClassKindEnabled: Equatable, Hashable {
@@ -21471,7 +21471,7 @@ public struct UaSetClassKindEnabled: Equatable, Hashable {
     public var kind: String
     public var on: Bool
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -21483,7 +21483,7 @@ public struct UaSetClassKindEnabled: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, contractClass: String, kind: String, on: Bool, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -21554,7 +21554,7 @@ public func FfiConverterTypeUaSetClassKindEnabled_lower(_ value: UaSetClassKindE
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetCompliance
  */
 public struct UaSetCompliance: Equatable, Hashable {
@@ -21569,7 +21569,7 @@ public struct UaSetCompliance: Equatable, Hashable {
     public var flags: [String]
     public var until: [String]
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -21581,7 +21581,7 @@ public struct UaSetCompliance: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, accounts: [String], flags: [String], until: [String], 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -21652,7 +21652,7 @@ public func FfiConverterTypeUaSetCompliance_lower(_ value: UaSetCompliance) -> R
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetDenied
  */
 public struct UaSetDenied: Equatable, Hashable {
@@ -21666,7 +21666,7 @@ public struct UaSetDenied: Equatable, Hashable {
     public var accounts: [String]
     public var on: Bool
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -21678,7 +21678,7 @@ public struct UaSetDenied: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, accounts: [String], on: Bool, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -21746,7 +21746,7 @@ public func FfiConverterTypeUaSetDenied_lower(_ value: UaSetDenied) -> RustBuffe
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetExchangeTarget
  */
 public struct UaSetExchangeTarget: Equatable, Hashable {
@@ -21760,7 +21760,7 @@ public struct UaSetExchangeTarget: Equatable, Hashable {
     public var exchangeTarget: String
     public var listed: Bool
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -21772,7 +21772,7 @@ public struct UaSetExchangeTarget: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, exchangeTarget: String, listed: Bool, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -21840,7 +21840,7 @@ public func FfiConverterTypeUaSetExchangeTarget_lower(_ value: UaSetExchangeTarg
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetFeeSplit
  */
 public struct UaSetFeeSplit: Equatable, Hashable {
@@ -21854,7 +21854,7 @@ public struct UaSetFeeSplit: Equatable, Hashable {
     public var relayerSharePpm: String
     public var treasury: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -21866,7 +21866,7 @@ public struct UaSetFeeSplit: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, relayerSharePpm: String, treasury: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -21934,7 +21934,7 @@ public func FfiConverterTypeUaSetFeeSplit_lower(_ value: UaSetFeeSplit) -> RustB
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetGrant
  */
 public struct UaSetGrant: Equatable, Hashable {
@@ -21949,7 +21949,7 @@ public struct UaSetGrant: Equatable, Hashable {
     public var holder: String
     public var terms: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -21961,7 +21961,7 @@ public struct UaSetGrant: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, bit: String, holder: String, terms: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -22032,7 +22032,7 @@ public func FfiConverterTypeUaSetGrant_lower(_ value: UaSetGrant) -> RustBuffer 
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetKycProvider
  */
 public struct UaSetKycProvider: Equatable, Hashable {
@@ -22046,7 +22046,7 @@ public struct UaSetKycProvider: Equatable, Hashable {
     public var provider: String
     public var enabled: Bool
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -22058,7 +22058,7 @@ public struct UaSetKycProvider: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, provider: String, enabled: Bool, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -22126,7 +22126,7 @@ public func FfiConverterTypeUaSetKycProvider_lower(_ value: UaSetKycProvider) ->
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetListedOnly
  */
 public struct UaSetListedOnly: Equatable, Hashable {
@@ -22139,7 +22139,7 @@ public struct UaSetListedOnly: Equatable, Hashable {
     public var target: String
     public var on: Bool
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -22151,7 +22151,7 @@ public struct UaSetListedOnly: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, on: Bool, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -22216,7 +22216,7 @@ public func FfiConverterTypeUaSetListedOnly_lower(_ value: UaSetListedOnly) -> R
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetMarket
  */
 public struct UaSetMarket: Equatable, Hashable {
@@ -22231,7 +22231,7 @@ public struct UaSetMarket: Equatable, Hashable {
     public var quote: String
     public var listed: Bool
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -22243,7 +22243,7 @@ public struct UaSetMarket: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, base: String, quote: String, listed: Bool, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -22314,7 +22314,7 @@ public func FfiConverterTypeUaSetMarket_lower(_ value: UaSetMarket) -> RustBuffe
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetMaxSupply
  */
 public struct UaSetMaxSupply: Equatable, Hashable {
@@ -22327,7 +22327,7 @@ public struct UaSetMaxSupply: Equatable, Hashable {
     public var target: String
     public var maxSupply: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -22339,7 +22339,7 @@ public struct UaSetMaxSupply: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, maxSupply: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -22404,7 +22404,7 @@ public func FfiConverterTypeUaSetMaxSupply_lower(_ value: UaSetMaxSupply) -> Rus
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetMaxWrapSupply
  */
 public struct UaSetMaxWrapSupply: Equatable, Hashable {
@@ -22417,7 +22417,7 @@ public struct UaSetMaxWrapSupply: Equatable, Hashable {
     public var target: String
     public var maxWrapSupply: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -22429,7 +22429,7 @@ public struct UaSetMaxWrapSupply: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, maxWrapSupply: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -22494,7 +22494,7 @@ public func FfiConverterTypeUaSetMaxWrapSupply_lower(_ value: UaSetMaxWrapSupply
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetProofStore
  */
 public struct UaSetProofStore: Equatable, Hashable {
@@ -22507,7 +22507,7 @@ public struct UaSetProofStore: Equatable, Hashable {
     public var target: String
     public var next: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -22519,7 +22519,7 @@ public struct UaSetProofStore: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, next: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -22584,7 +22584,7 @@ public func FfiConverterTypeUaSetProofStore_lower(_ value: UaSetProofStore) -> R
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetTaxRate
  */
 public struct UaSetTaxRate: Equatable, Hashable {
@@ -22597,7 +22597,7 @@ public struct UaSetTaxRate: Equatable, Hashable {
     public var target: String
     public var ratePpm: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -22609,7 +22609,7 @@ public struct UaSetTaxRate: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, ratePpm: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -22674,7 +22674,7 @@ public func FfiConverterTypeUaSetTaxRate_lower(_ value: UaSetTaxRate) -> RustBuf
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetTaxRecipient
  */
 public struct UaSetTaxRecipient: Equatable, Hashable {
@@ -22687,7 +22687,7 @@ public struct UaSetTaxRecipient: Equatable, Hashable {
     public var target: String
     public var taxRecipient: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -22699,7 +22699,7 @@ public struct UaSetTaxRecipient: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, taxRecipient: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -22764,7 +22764,7 @@ public func FfiConverterTypeUaSetTaxRecipient_lower(_ value: UaSetTaxRecipient) 
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetTokenKindEnabled
  */
 public struct UaSetTokenKindEnabled: Equatable, Hashable {
@@ -22778,7 +22778,7 @@ public struct UaSetTokenKindEnabled: Equatable, Hashable {
     public var kind: String
     public var on: Bool
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -22790,7 +22790,7 @@ public struct UaSetTokenKindEnabled: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, kind: String, on: Bool, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -22858,7 +22858,7 @@ public func FfiConverterTypeUaSetTokenKindEnabled_lower(_ value: UaSetTokenKindE
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetVerifierFee
  */
 public struct UaSetVerifierFee: Equatable, Hashable {
@@ -22871,7 +22871,7 @@ public struct UaSetVerifierFee: Equatable, Hashable {
     public var target: String
     public var next: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -22883,7 +22883,7 @@ public struct UaSetVerifierFee: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, next: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -22948,7 +22948,7 @@ public func FfiConverterTypeUaSetVerifierFee_lower(_ value: UaSetVerifierFee) ->
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetWrapLimits
  */
 public struct UaSetWrapLimits: Equatable, Hashable {
@@ -22964,7 +22964,7 @@ public struct UaSetWrapLimits: Equatable, Hashable {
     public var wrapList: Bool
     public var unwrapList: Bool
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -22976,7 +22976,7 @@ public struct UaSetWrapLimits: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, legs: String, netUnwrap: Bool, wrapList: Bool, unwrapList: Bool, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -23050,7 +23050,7 @@ public func FfiConverterTypeUaSetWrapLimits_lower(_ value: UaSetWrapLimits) -> R
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetWrapMember
  */
 public struct UaSetWrapMember: Equatable, Hashable {
@@ -23065,7 +23065,7 @@ public struct UaSetWrapMember: Equatable, Hashable {
     public var canWrap: Bool
     public var canUnwrap: Bool
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -23077,7 +23077,7 @@ public struct UaSetWrapMember: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, account: String, canWrap: Bool, canUnwrap: Bool, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -23148,7 +23148,7 @@ public func FfiConverterTypeUaSetWrapMember_lower(_ value: UaSetWrapMember) -> R
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UATransferAdmin
  */
 public struct UaTransferAdmin: Equatable, Hashable {
@@ -23161,7 +23161,7 @@ public struct UaTransferAdmin: Equatable, Hashable {
     public var target: String
     public var newAdmin: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -23173,7 +23173,7 @@ public struct UaTransferAdmin: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, newAdmin: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -23238,7 +23238,7 @@ public func FfiConverterTypeUaTransferAdmin_lower(_ value: UaTransferAdmin) -> R
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAUnfreeze
  */
 public struct UaUnfreeze: Equatable, Hashable {
@@ -23252,7 +23252,7 @@ public struct UaUnfreeze: Equatable, Hashable {
     public var account: String
     public var refId: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -23264,7 +23264,7 @@ public struct UaUnfreeze: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, account: String, refId: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -23332,7 +23332,7 @@ public func FfiConverterTypeUaUnfreeze_lower(_ value: UaUnfreeze) -> RustBuffer 
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAUnpause
  */
 public struct UaUnpause: Equatable, Hashable {
@@ -23345,7 +23345,7 @@ public struct UaUnpause: Equatable, Hashable {
     public var target: String
     public var refId: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -23357,7 +23357,7 @@ public struct UaUnpause: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, refId: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -24035,7 +24035,7 @@ public struct WrapOrder: Equatable, Hashable {
      */
     public var token: String
     /**
-     * a wrapper of the profile's list
+     * a wrapper of the chain profile's list
      */
     public var wrappedToken: String
     public var amount: String
@@ -24059,7 +24059,7 @@ public struct WrapOrder: Equatable, Hashable {
          * the underlying: the order's domain
          */token: String, 
         /**
-         * a wrapper of the profile's list
+         * a wrapper of the chain profile's list
          */wrappedToken: String, amount: String, minMinted: String, minFill: String, fee: String, relayer: String, destination: String?, flags: UInt8, batch: String, 
         /**
          * `None`: the lane's floor on the underlying
@@ -26073,7 +26073,7 @@ public enum Event: Equatable, Hashable {
     case opState(op: String, state: OpState
     )
     /**
-     * A watched token's balance moved at the profile's final block (spec §14).
+     * A watched token's balance moved at the chain profile's final block (spec §14).
      */
     case balanceChanged(account: String, chain: String, token: String
     )
@@ -26087,6 +26087,14 @@ public enum Event: Equatable, Hashable {
      */
     case stateChanged(rev: UInt64
     )
+    /**
+     * user-profiles spec §6, §7.2, §11: an index row or name hint that differs from the profile's envelope; an item, a
+     * manifest, an envelope or a generation below its manifest or anchor; an item its manifest lists but whose file is
+     * missing. No field: no id, name or path.
+     */
+    case profileIndexMismatch
+    case profileRollback
+    case profileDamaged
 
 
 
@@ -26139,6 +26147,12 @@ public struct FfiConverterTypeEvent: FfiConverterRustBuffer {
         
         case 11: return .stateChanged(rev: try FfiConverterUInt64.read(from: &buf)
         )
+        
+        case 12: return .profileIndexMismatch
+        
+        case 13: return .profileRollback
+        
+        case 14: return .profileDamaged
         
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -26206,6 +26220,18 @@ public struct FfiConverterTypeEvent: FfiConverterRustBuffer {
             writeInt(&buf, Int32(11))
             FfiConverterUInt64.write(rev, into: &buf)
             
+        
+        case .profileIndexMismatch:
+            writeInt(&buf, Int32(12))
+        
+        
+        case .profileRollback:
+            writeInt(&buf, Int32(13))
+        
+        
+        case .profileDamaged:
+            writeInt(&buf, Int32(14))
+        
         }
     }
 }
@@ -26435,14 +26461,14 @@ public func FfiConverterTypeFamily_lower(_ value: Family) -> RustBuffer {
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
- * A family's own profile data (spec §8.7 rule 2; decisions CLI-SDK-15's Changes of 2026-11-21).
+ * A family's own chain profile data (spec §8.7 rule 2; decisions CLI-SDK-15's Changes of 2026-11-21).
  */
 
 public enum FamilyParams: Equatable, Hashable {
     
     /**
      * Cosmos: the chain id the gateways' `node_info` must name (the identity a Cosmos node answers; `chain_uid` stays the
-     * profile's 32-byte network id), the REST gateways with their policy (the profile's `rpc` are the CometBFT endpoints),
+     * chain profile's 32-byte network id), the REST gateways with their policy (the chain profile's `rpc` are the CometBFT endpoints),
      * the native denom and the bech32 prefix of the chain's addresses
      */
     case cosmos(chainId: String, rest: [EndpointConfig], restPolicy: Policy, denom: String, prefix: String
@@ -26468,13 +26494,13 @@ public enum FamilyParams: Equatable, Hashable {
     )
     /**
      * Sui: the GraphQL endpoints the reads go to, with their policy (public fullnodes refuse JSON-RPC, docs/networks/sui.md
-     * §14; the profile's `rpc` are the JSON-RPC endpoints), each named by `chain_uid`, the genesis checkpoint's digest, whose
+     * §14; the chain profile's `rpc` are the JSON-RPC endpoints), each named by `chain_uid`, the genesis checkpoint's digest, whose
      * 32 bytes in base58 `chainIdentifier` must answer
      */
     case sui(graphql: [EndpointConfig], graphqlPolicy: Policy
     )
     /**
-     * Polkadot Hub's Substrate side on its EVM profile (decisions CLI-SDK-32's Change of 2026-11-22, plan T32's read part): the
+     * Polkadot Hub's Substrate side on its EVM chain profile (decisions CLI-SDK-32's Change of 2026-11-22, plan T32's read part): the
      * Substrate JSON-RPC endpoints with their policy, each named by `genesis` (`0x` + 64 hex, `chain_getBlockHash(0)`), and the
      * SS58 prefix of the chain's addresses (0 to 16,383, not 46 or 47); `balances` of an SS58 id reads its `System.Account`
      * there. The same params serve the relay chain's Substrate side
@@ -26674,12 +26700,12 @@ public enum GasFrom: Equatable, Hashable {
      */
     case chain
     /**
-     * a row of the named module table, the profile having opted in
+     * a row of the named module table, the chain profile having opted in
      */
     case module(String
     )
     /**
-     * a row of the SCaaS reference table, the profile having opted in; not measured on this chain
+     * a row of the SCaaS reference table, the chain profile having opted in; not measured on this chain
      */
     case reference
     /**
@@ -26902,6 +26928,11 @@ public enum InFlight: Equatable, Hashable {
      * `validUntil` passes; `resend` tries again, a cancel of the lane's nonce ends it.
      */
     case simRefused
+    /**
+     * imported with a profile (user-profiles spec §10.1, CLI-UPR-18): its stored state only, never read on the chain or sent
+     * until the user's word, `Op::follow_imported`
+     */
+    case imported
 
 
 
@@ -26940,6 +26971,8 @@ public struct FfiConverterTypeInFlight: FfiConverterRustBuffer {
         case 8: return .txReplaced
         
         case 9: return .simRefused
+        
+        case 10: return .imported
         
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -26983,6 +27016,10 @@ public struct FfiConverterTypeInFlight: FfiConverterRustBuffer {
         
         case .simRefused:
             writeInt(&buf, Int32(9))
+        
+        
+        case .imported:
+            writeInt(&buf, Int32(10))
         
         }
     }
@@ -27032,7 +27069,7 @@ public enum KeyRef: Equatable, Hashable {
     case key(seed: String, id: String
     )
     /**
-     * the `msig` UA `ua` (`0x` + 64 hex) of the profile's registry, signing by the member slots named (CTR-UA-09, CTR-UA-38),
+     * the `msig` UA `ua` (`0x` + 64 hex) of the chain profile's registry, signing by the member slots named (CTR-UA-09, CTR-UA-38),
      * each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-07,
      * CTR-UA-37, CTR-UA-44). A slot's key is never an `Msig` itself (`Argument`).
      */
@@ -27180,12 +27217,12 @@ public enum L1Fee: Equatable, Hashable {
      */
     case opStack
     /**
-     * the L1 cost charged as gas (Arbitrum, the profile's `in-estimate`): a table-quoted transaction's gas limit adds
+     * the L1 cost charged as gas (Arbitrum, the chain profile's `in-estimate`): a table-quoted transaction's gas limit adds
      * `NodeInterface.gasEstimateL1Component` (`0x…C8`) over its calldata, with the margin; an estimate holds it already
      */
     case inEstimate
     /**
-     * the L1 cost carried by the priority fee (Linea, the profile's `linea`): the fees are `linea_estimateGas`'s over the
+     * the L1 cost carried by the priority fee (Linea, the chain profile's `linea`): the fees are `linea_estimateGas`'s over the
      * transaction, never below the chain's own
      */
     case linea
@@ -27356,7 +27393,7 @@ public func FfiConverterTypeMsigSlotValue_lower(_ value: MsigSlotValue) -> RustB
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
- * An operation's state (spec §13.5, CLI-SDK-18): terminal only on a chain fact from a decisive read at the profile's final
+ * An operation's state (spec §13.5, CLI-SDK-18): terminal only on a chain fact from a decisive read at the chain profile's final
  * block.
  */
 
@@ -27854,7 +27891,7 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     
     case ChainUnknown(message: String)
     
-    case ProfileMismatch(message: String)
+    case ChainProfileMismatch(message: String)
     
     case FeatureMissing(message: String)
     
@@ -27931,7 +27968,7 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     case ValidUntilRefused(message: String)
     
     /**
-     * A confidential token the profile's factory does not catalogue as a token of the family, or whose code is not the
+     * A confidential token the chain profile's factory does not catalogue as a token of the family, or whose code is not the
      * factory's clone (spec §9.4 R5; owner 2026-11-19, C4).
      */
     case TokenUncatalogued(message: String)
@@ -28111,6 +28148,66 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
      */
     case Cancelled(message: String)
     
+    case ProfileInUse(message: String)
+    
+    case ProfileOpen(message: String)
+    
+    /**
+     * a `--profile` name or id with no visible profile
+     */
+    case ProfileUnknown(message: String)
+    
+    case ProfileNameTaken(message: String)
+    
+    case ProfileNameInvalid(message: String)
+    
+    case ProfileLimit(message: String)
+    
+    case ProfileHiddenLimit(message: String)
+    
+    case ProfilePartFull(message: String)
+    
+    case ProfileRootUnsafe(message: String)
+    
+    case ProfilePassphraseRequired(message: String)
+    
+    case ProfilePassphraseWeak(message: String)
+    
+    case ProfileFormat(message: String)
+    
+    case ProfileVersion(message: String)
+    
+    case ProfileKdfTooLarge(message: String)
+    
+    case ProfileKdfOutOfMemory(message: String)
+    
+    case ProfileSearchTooLarge(message: String)
+    
+    case ProfileImportOpen(message: String)
+    
+    case ProfileExportTooLarge(message: String)
+    
+    case ProfileLocked(message: String)
+    
+    /**
+     * a writer that waited 120 s on a re-seal
+     */
+    case ProfileBusy(message: String)
+    
+    case KeyLocked(message: String)
+    
+    /**
+     * user-profiles spec §7.2 "Errors": the store codes `StoreError::ProfileRollback` and `ProfileDamaged`, by name
+     */
+    case ProfileRollback(message: String)
+    
+    case ProfileDamaged(message: String)
+    
+    /**
+     * a hidden name and passphrase that open two or more hidden profiles (owner 2026-11-28): `hidden_matches` lists them
+     */
+    case ProfileHiddenAmbiguous(message: String)
+    
     /**
      * A `scaas-ua` wallet error, by its own code.
      */
@@ -28222,7 +28319,7 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 19: return .ProfileMismatch(
+        case 19: return .ChainProfileMismatch(
             message: try FfiConverterString.read(from: &buf)
         )
         
@@ -28478,11 +28575,107 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 83: return .Ua(
+        case 83: return .ProfileInUse(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 84: return .Rpc(
+        case 84: return .ProfileOpen(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 85: return .ProfileUnknown(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 86: return .ProfileNameTaken(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 87: return .ProfileNameInvalid(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 88: return .ProfileLimit(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 89: return .ProfileHiddenLimit(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 90: return .ProfilePartFull(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 91: return .ProfileRootUnsafe(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 92: return .ProfilePassphraseRequired(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 93: return .ProfilePassphraseWeak(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 94: return .ProfileFormat(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 95: return .ProfileVersion(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 96: return .ProfileKdfTooLarge(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 97: return .ProfileKdfOutOfMemory(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 98: return .ProfileSearchTooLarge(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 99: return .ProfileImportOpen(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 100: return .ProfileExportTooLarge(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 101: return .ProfileLocked(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 102: return .ProfileBusy(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 103: return .KeyLocked(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 104: return .ProfileRollback(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 105: return .ProfileDamaged(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 106: return .ProfileHiddenAmbiguous(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 107: return .Ua(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 108: return .Rpc(
             message: try FfiConverterString.read(from: &buf)
         )
         
@@ -28533,7 +28726,7 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             writeInt(&buf, Int32(17))
         case .ChainUnknown(_ /* message is ignored*/):
             writeInt(&buf, Int32(18))
-        case .ProfileMismatch(_ /* message is ignored*/):
+        case .ChainProfileMismatch(_ /* message is ignored*/):
             writeInt(&buf, Int32(19))
         case .FeatureMissing(_ /* message is ignored*/):
             writeInt(&buf, Int32(20))
@@ -28661,10 +28854,58 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             writeInt(&buf, Int32(81))
         case .Cancelled(_ /* message is ignored*/):
             writeInt(&buf, Int32(82))
-        case .Ua(_ /* message is ignored*/):
+        case .ProfileInUse(_ /* message is ignored*/):
             writeInt(&buf, Int32(83))
-        case .Rpc(_ /* message is ignored*/):
+        case .ProfileOpen(_ /* message is ignored*/):
             writeInt(&buf, Int32(84))
+        case .ProfileUnknown(_ /* message is ignored*/):
+            writeInt(&buf, Int32(85))
+        case .ProfileNameTaken(_ /* message is ignored*/):
+            writeInt(&buf, Int32(86))
+        case .ProfileNameInvalid(_ /* message is ignored*/):
+            writeInt(&buf, Int32(87))
+        case .ProfileLimit(_ /* message is ignored*/):
+            writeInt(&buf, Int32(88))
+        case .ProfileHiddenLimit(_ /* message is ignored*/):
+            writeInt(&buf, Int32(89))
+        case .ProfilePartFull(_ /* message is ignored*/):
+            writeInt(&buf, Int32(90))
+        case .ProfileRootUnsafe(_ /* message is ignored*/):
+            writeInt(&buf, Int32(91))
+        case .ProfilePassphraseRequired(_ /* message is ignored*/):
+            writeInt(&buf, Int32(92))
+        case .ProfilePassphraseWeak(_ /* message is ignored*/):
+            writeInt(&buf, Int32(93))
+        case .ProfileFormat(_ /* message is ignored*/):
+            writeInt(&buf, Int32(94))
+        case .ProfileVersion(_ /* message is ignored*/):
+            writeInt(&buf, Int32(95))
+        case .ProfileKdfTooLarge(_ /* message is ignored*/):
+            writeInt(&buf, Int32(96))
+        case .ProfileKdfOutOfMemory(_ /* message is ignored*/):
+            writeInt(&buf, Int32(97))
+        case .ProfileSearchTooLarge(_ /* message is ignored*/):
+            writeInt(&buf, Int32(98))
+        case .ProfileImportOpen(_ /* message is ignored*/):
+            writeInt(&buf, Int32(99))
+        case .ProfileExportTooLarge(_ /* message is ignored*/):
+            writeInt(&buf, Int32(100))
+        case .ProfileLocked(_ /* message is ignored*/):
+            writeInt(&buf, Int32(101))
+        case .ProfileBusy(_ /* message is ignored*/):
+            writeInt(&buf, Int32(102))
+        case .KeyLocked(_ /* message is ignored*/):
+            writeInt(&buf, Int32(103))
+        case .ProfileRollback(_ /* message is ignored*/):
+            writeInt(&buf, Int32(104))
+        case .ProfileDamaged(_ /* message is ignored*/):
+            writeInt(&buf, Int32(105))
+        case .ProfileHiddenAmbiguous(_ /* message is ignored*/):
+            writeInt(&buf, Int32(106))
+        case .Ua(_ /* message is ignored*/):
+            writeInt(&buf, Int32(107))
+        case .Rpc(_ /* message is ignored*/):
+            writeInt(&buf, Int32(108))
 
         
         }
@@ -29034,6 +29275,20 @@ public enum StoreError: Swift.Error, Equatable, Hashable, Foundation.LocalizedEr
     case Io
     case Unavailable
     case Unexpected
+    /**
+     * user-profiles spec §7.2 "Errors" (each the `SdkError` of its name): a sealed item that does not open, or a plain item in
+     * a protected profile
+     */
+    case VaultFormat
+    case ProfileLocked
+    case ProfilePassphraseRequired
+    case ProfileRollback
+    case ProfileDamaged
+    /**
+     * owner 2026-11-28 (CLI-UPR-22's Change): a writer that waited 120 s on a re-seal; a part's manifest at 65,536 entries
+     */
+    case ProfileBusy
+    case ProfilePartFull
 
     
 
@@ -29067,6 +29322,13 @@ public struct FfiConverterTypeStoreError: FfiConverterRustBuffer {
         case 2: return .Io
         case 3: return .Unavailable
         case 4: return .Unexpected
+        case 5: return .VaultFormat
+        case 6: return .ProfileLocked
+        case 7: return .ProfilePassphraseRequired
+        case 8: return .ProfileRollback
+        case 9: return .ProfileDamaged
+        case 10: return .ProfileBusy
+        case 11: return .ProfilePartFull
 
          default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -29093,6 +29355,34 @@ public struct FfiConverterTypeStoreError: FfiConverterRustBuffer {
         
         case .Unexpected:
             writeInt(&buf, Int32(4))
+        
+        
+        case .VaultFormat:
+            writeInt(&buf, Int32(5))
+        
+        
+        case .ProfileLocked:
+            writeInt(&buf, Int32(6))
+        
+        
+        case .ProfilePassphraseRequired:
+            writeInt(&buf, Int32(7))
+        
+        
+        case .ProfileRollback:
+            writeInt(&buf, Int32(8))
+        
+        
+        case .ProfileDamaged:
+            writeInt(&buf, Int32(9))
+        
+        
+        case .ProfileBusy:
+            writeInt(&buf, Int32(10))
+        
+        
+        case .ProfilePartFull:
+            writeInt(&buf, Int32(11))
         
         }
     }
@@ -29122,13 +29412,13 @@ public func FfiConverterTypeStoreError_lower(_ value: StoreError) -> RustBuffer 
 public enum SubmitPath: Equatable, Hashable {
     
     /**
-     * a gateway when the profile has one and the entry is one a gateway takes (door A), else a self-relay by `payer` when
+     * a gateway when the chain profile has one and the entry is one a gateway takes (door A), else a self-relay by `payer` when
      * given, else `SubmitPathNone`
      */
     case auto(payer: KeyRef?
     )
     /**
-     * the profile's gateways, the same body to each
+     * the chain profile's gateways, the same body to each
      */
     case gateway
     /**

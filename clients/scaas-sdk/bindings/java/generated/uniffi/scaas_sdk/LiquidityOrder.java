@@ -7,7 +7,7 @@ public class LiquidityOrder {
     private KeyRef signer;
     private java.lang.String chain;
     /**
-     * a DEX of the profile's list with its liquidity mark
+     * a DEX of the chain profile's list with its liquidity mark
      */
     private java.lang.String dex;
     private java.util.List<LiquidityToken> inputs;

@@ -34,7 +34,7 @@ abstract contract MldsaVerifyOnly is IUAPopVerifier, IUAVerifyOnlyVerifier {
     address[] private _valid; // the valid row, kept in code (SSTORE2 chunks, written once here): the alive-check's input
 
     /// @param candidates precompile addresses in order (Final EIP addresses and the chain profile's own; a Draft address only
-    ///        under the profile's flag, R9).
+    ///        under the chain profile's flag, R9).
     /// @param valid the valid row in the precompile's layout; `invalid` the flipped row and the edge-class rows.
     constructor(
         uint16 kind,

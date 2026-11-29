@@ -2,7 +2,7 @@
 //! PqChat's key entries on the app-core surface (pqchat-core spec §5 K1–K6, S1 / S2 sealing `sealedInfo` from its named
 //! fields, S5, V1, V2; its §13 O3 (b); feature `pqchat-records`). Each is a thin call of `scaas-ua`'s `pqchat_keys` on this
 //! scope's handles, in a scope that declared PqChat's prefix `scaas/pqchat/v1/` (`AppLabelRefused` otherwise). The SDK reads
-//! the member's KEM key (K2) and the signer's registry records (V1) at the profile's final block as reads that feed a
+//! the member's KEM key (K2) and the signer's registry records (V1) at the chain profile's final block as reads that feed a
 //! decryption (CLI-PQC-13), and takes the sender, creator or author from the signing account, never from the caller. No entry
 //! that signs takes a digest, typed data or a ciphertext of the caller's: the content and the info are sealed inside. A `file`
 //! content's key enters it inside `scaas-ua` and a received file opens there (T10b).
@@ -190,7 +190,7 @@ impl AppCore {
         self.random_key(seed, AppKeyUsage::Derive)
     }
 
-    /// K2: `k` wrapped to `member`'s KEM key at `key_id`, read from the profile's registry at its final block as a read that
+    /// K2: `k` wrapped to `member`'s KEM key at `key_id`, read from the chain profile's registry at its final block as a read that
     /// feeds a decryption (scheme 1 only, `KemCheck`; P14's checks below the SDK); the `Wrap`'s named fields.
     pub async fn pqchat_wrap(
         self: &Arc<Self>,
@@ -514,7 +514,7 @@ impl AppCore {
 
     /// V1: whether `sig` is `ua`'s portable signature of the PqChat record `name` holding `record_json` (one of `PqChat`'s
     /// signed structs, its fields by name), as the registry's `requirePortable(ua, PURPOSE_PQCHAT, …)` judges it on the
-    /// records read at the profile's final block as a read that feeds a decryption (a single key, an `msig` minimal over two
+    /// records read at the chain profile's final block as a read that feeds a decryption (a single key, an `msig` minimal over two
     /// levels). A record that does not build: `Argument`; any other refusal: `false`, no detail.
     pub async fn verify_pqchat_record(
         self: &Arc<Self>,

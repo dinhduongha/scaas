@@ -85,7 +85,7 @@ class ScaasSdk
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 4640140;
+  int get rustContentHash => 2104473174;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -1017,6 +1017,11 @@ abstract class ScaasSdkApi extends BaseApi {
     required BlsMultiPart part_,
   });
 
+  Future<void> scaasSdkOpOpFollowImported({
+    required Op that,
+    required String op,
+  });
+
   Future<SignedOpBlob> scaasSdkOpOpHandOff({
     required Op that,
     required ArcPrepared prepared,
@@ -1065,6 +1070,13 @@ abstract class ScaasSdkApi extends BaseApi {
     required Op that,
     required String op,
     required SubmitQuote quote,
+  });
+
+  Future<void> scaasSdkOpOpResendImported({
+    required Op that,
+    required String op,
+    required SubmitQuote quote,
+    required ConfirmImportedResign confirm,
   });
 
   Future<int> scaasSdkOpOpResume({required Op that});
@@ -1334,6 +1346,12 @@ abstract class ScaasSdkApi extends BaseApi {
     required ImportKey req,
   });
 
+  Future<ImportedKey> scaasSdkVaultSeedsVaultImportKeyLocked({
+    required Vault that,
+    required ImportKey req,
+    required ArcSecretBytes keyPassphrase,
+  });
+
   Future<SeedInfo> scaasSdkVaultSeedsVaultImportWords({
     required Vault that,
     required ImportWords req,
@@ -1353,6 +1371,19 @@ abstract class ScaasSdkApi extends BaseApi {
   });
 
   Future<List<String>> scaasSdkVaultSeedsVaultLockAll({required Vault that});
+
+  Future<void> scaasSdkVaultSeedsVaultLockKey({
+    required Vault that,
+    required String seed,
+    required ImportedKey key,
+  });
+
+  Future<void> scaasSdkVaultSeedsVaultLockKeySeparately({
+    required Vault that,
+    required String seed,
+    required ImportedKey key,
+    required ArcSecretBytes keyPassphrase,
+  });
 
   Future<MemoryProtection> scaasSdkVaultSeedsVaultMemoryProtection({
     required Vault that,
@@ -1392,6 +1423,13 @@ abstract class ScaasSdkApi extends BaseApi {
   Future<void> scaasSdkVaultSeedsVaultUnlock({
     required Vault that,
     required String seed,
+    required Unlock unlock,
+  });
+
+  Future<void> scaasSdkVaultSeedsVaultUnlockKey({
+    required Vault that,
+    required String seed,
+    required ImportedKey key,
     required Unlock unlock,
   });
 
@@ -1635,7 +1673,7 @@ abstract class ScaasSdkApi extends BaseApi {
   Future<SdkHandle> crateApiSdkOpen({
     required int expectApi,
     required BigInt needFeatures,
-    required List<ChainProfile> profiles,
+    required List<ChainProfile> chainProfiles,
     String? rpId,
     required Limits limits,
     required List<GasTable> gasTables,
@@ -8922,6 +8960,44 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       );
 
   @override
+  Future<void> scaasSdkOpOpFollowImported({
+    required Op that,
+    required String op,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerOp(
+            that,
+            serializer,
+          );
+          sse_encode_String(op, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 175,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkOpOpFollowImportedConstMeta,
+        argValues: [that, op],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kScaasSdkOpOpFollowImportedConstMeta => const TaskConstMeta(
+    debugName: "Op_follow_imported",
+    argNames: ["that", "op"],
+  );
+
+  @override
   Future<SignedOpBlob> scaasSdkOpOpHandOff({
     required Op that,
     required ArcPrepared prepared,
@@ -8941,7 +9017,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 175,
+            funcId: 176,
             port: port_,
           );
         },
@@ -8985,7 +9061,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 176,
+            funcId: 177,
             port: port_,
           );
         },
@@ -9027,7 +9103,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 177,
+            funcId: 178,
             port: port_,
           );
         },
@@ -9070,7 +9146,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 178,
+            funcId: 179,
             port: port_,
           );
         },
@@ -9112,7 +9188,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 179,
+            funcId: 180,
             port: port_,
           );
         },
@@ -9158,7 +9234,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 180,
+            funcId: 181,
             port: port_,
           );
         },
@@ -9202,7 +9278,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 181,
+            funcId: 182,
             port: port_,
           );
         },
@@ -9243,7 +9319,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 182,
+            funcId: 183,
             port: port_,
           );
         },
@@ -9265,6 +9341,48 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   );
 
   @override
+  Future<void> scaasSdkOpOpResendImported({
+    required Op that,
+    required String op,
+    required SubmitQuote quote,
+    required ConfirmImportedResign confirm,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerOp(
+            that,
+            serializer,
+          );
+          sse_encode_String(op, serializer);
+          sse_encode_box_autoadd_submit_quote(quote, serializer);
+          sse_encode_box_autoadd_confirm_imported_resign(confirm, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 184,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkOpOpResendImportedConstMeta,
+        argValues: [that, op, quote, confirm],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kScaasSdkOpOpResendImportedConstMeta => const TaskConstMeta(
+    debugName: "Op_resend_imported",
+    argNames: ["that", "op", "quote", "confirm"],
+  );
+
+  @override
   Future<int> scaasSdkOpOpResume({required Op that}) {
     return handler.executeNormal(
       NormalTask(
@@ -9277,7 +9395,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 183,
+            funcId: 185,
             port: port_,
           );
         },
@@ -9310,7 +9428,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 184,
+            funcId: 186,
             port: port_,
           );
         },
@@ -9351,7 +9469,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 185,
+            funcId: 187,
             port: port_,
           );
         },
@@ -9398,7 +9516,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 186,
+            funcId: 188,
             port: port_,
           );
         },
@@ -9434,7 +9552,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 187,
+            funcId: 189,
           )!;
         },
         codec: SseCodec(
@@ -9471,7 +9589,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 188,
+            funcId: 190,
           )!;
         },
         codec: SseCodec(
@@ -9508,7 +9626,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 189,
+            funcId: 191,
           )!;
         },
         codec: SseCodec(
@@ -9545,7 +9663,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 190,
+            funcId: 192,
           )!;
         },
         codec: SseCodec(
@@ -9582,7 +9700,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 191,
+            funcId: 193,
           )!;
         },
         codec: SseCodec(
@@ -9621,7 +9739,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 192,
+            funcId: 194,
           )!;
         },
         codec: SseCodec(
@@ -9660,7 +9778,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 193,
+            funcId: 195,
           )!;
         },
         codec: SseCodec(
@@ -9699,7 +9817,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 194,
+            funcId: 196,
           )!;
         },
         codec: SseCodec(
@@ -9738,7 +9856,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 195,
+            funcId: 197,
           )!;
         },
         codec: SseCodec(
@@ -9777,7 +9895,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 196,
+            funcId: 198,
           )!;
         },
         codec: SseCodec(
@@ -9812,7 +9930,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 197,
+            funcId: 199,
           )!;
         },
         codec: SseCodec(
@@ -9843,7 +9961,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 198,
+            funcId: 200,
           )!;
         },
         codec: SseCodec(
@@ -9874,7 +9992,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 199,
+            funcId: 201,
           )!;
         },
         codec: SseCodec(
@@ -9908,7 +10026,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 200,
+            funcId: 202,
           )!;
         },
         codec: SseCodec(
@@ -9939,7 +10057,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 201,
+            funcId: 203,
           )!;
         },
         codec: SseCodec(
@@ -9969,7 +10087,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 202,
+            funcId: 204,
           )!;
         },
         codec: SseCodec(
@@ -10000,7 +10118,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 203,
+            funcId: 205,
             port: port_,
           );
         },
@@ -10032,7 +10150,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 204,
+            funcId: 206,
           )!;
         },
         codec: SseCodec(
@@ -10063,7 +10181,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 205,
+            funcId: 207,
           )!;
         },
         codec: SseCodec(
@@ -10094,7 +10212,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 206,
+            funcId: 208,
           )!;
         },
         codec: SseCodec(
@@ -10131,7 +10249,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 207,
+            funcId: 209,
             port: port_,
           );
         },
@@ -10167,7 +10285,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 208,
+            funcId: 210,
           )!;
         },
         codec: SseCodec(
@@ -10203,7 +10321,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 209,
+            funcId: 211,
           )!;
         },
         codec: SseCodec(
@@ -10239,7 +10357,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 210,
+            funcId: 212,
           )!;
         },
         codec: SseCodec(
@@ -10274,7 +10392,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 211,
+            funcId: 213,
           )!;
         },
         codec: SseCodec(
@@ -10309,7 +10427,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 212,
+            funcId: 214,
           )!;
         },
         codec: SseCodec(
@@ -10344,7 +10462,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 213,
+            funcId: 215,
           )!;
         },
         codec: SseCodec(
@@ -10379,7 +10497,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 214,
+            funcId: 216,
           )!;
         },
         codec: SseCodec(
@@ -10414,7 +10532,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 215,
+            funcId: 217,
           )!;
         },
         codec: SseCodec(
@@ -10450,7 +10568,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 216,
+            funcId: 218,
           )!;
         },
         codec: SseCodec(
@@ -10485,7 +10603,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 217,
+            funcId: 219,
           )!;
         },
         codec: SseCodec(
@@ -10521,7 +10639,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 218,
+            funcId: 220,
           )!;
         },
         codec: SseCodec(
@@ -10556,7 +10674,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 219,
+            funcId: 221,
           )!;
         },
         codec: SseCodec(
@@ -10591,7 +10709,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 220,
+            funcId: 222,
           )!;
         },
         codec: SseCodec(
@@ -10628,7 +10746,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 221,
+            funcId: 223,
           )!;
         },
         codec: SseCodec(
@@ -10666,7 +10784,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 222,
+            funcId: 224,
           )!;
         },
         codec: SseCodec(
@@ -10704,7 +10822,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 223,
+            funcId: 225,
           )!;
         },
         codec: SseCodec(
@@ -10741,7 +10859,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 224,
+            funcId: 226,
           )!;
         },
         codec: SseCodec(
@@ -10778,7 +10896,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 225,
+            funcId: 227,
           )!;
         },
         codec: SseCodec(
@@ -10815,7 +10933,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 226,
+            funcId: 228,
           )!;
         },
         codec: SseCodec(
@@ -10852,7 +10970,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 227,
+            funcId: 229,
           )!;
         },
         codec: SseCodec(
@@ -10889,7 +11007,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 228,
+            funcId: 230,
           )!;
         },
         codec: SseCodec(
@@ -10927,7 +11045,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 229,
+            funcId: 231,
           )!;
         },
         codec: SseCodec(
@@ -10964,7 +11082,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 230,
+            funcId: 232,
           )!;
         },
         codec: SseCodec(
@@ -11002,7 +11120,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 231,
+            funcId: 233,
           )!;
         },
         codec: SseCodec(
@@ -11039,7 +11157,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 232,
+            funcId: 234,
           )!;
         },
         codec: SseCodec(
@@ -11078,7 +11196,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 233,
+            funcId: 235,
           )!;
         },
         codec: SseCodec(
@@ -11110,7 +11228,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 234,
+            funcId: 236,
             port: port_,
           );
         },
@@ -11148,7 +11266,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 235,
+            funcId: 237,
             port: port_,
           );
         },
@@ -11183,7 +11301,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 236,
+            funcId: 238,
             port: port_,
           );
         },
@@ -11232,7 +11350,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 237,
+            funcId: 239,
             port: port_,
           );
         },
@@ -11271,7 +11389,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 238,
+            funcId: 240,
             port: port_,
           );
         },
@@ -11310,7 +11428,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 239,
+            funcId: 241,
             port: port_,
           );
         },
@@ -11352,7 +11470,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 240,
+            funcId: 242,
             port: port_,
           );
         },
@@ -11394,7 +11512,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 241,
+            funcId: 243,
             port: port_,
           );
         },
@@ -11433,7 +11551,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 242,
+            funcId: 244,
             port: port_,
           );
         },
@@ -11477,7 +11595,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 243,
+            funcId: 245,
             port: port_,
           );
         },
@@ -11523,7 +11641,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 244,
+            funcId: 246,
             port: port_,
           );
         },
@@ -11562,7 +11680,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 245,
+            funcId: 247,
             port: port_,
           );
         },
@@ -11601,7 +11719,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 246,
+            funcId: 248,
             port: port_,
           );
         },
@@ -11624,6 +11742,50 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       );
 
   @override
+  Future<ImportedKey> scaasSdkVaultSeedsVaultImportKeyLocked({
+    required Vault that,
+    required ImportKey req,
+    required ArcSecretBytes keyPassphrase,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerVault(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_import_key(req, serializer);
+          sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+            keyPassphrase,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 249,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_imported_key,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkVaultSeedsVaultImportKeyLockedConstMeta,
+        argValues: [that, req, keyPassphrase],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kScaasSdkVaultSeedsVaultImportKeyLockedConstMeta =>
+      const TaskConstMeta(
+        debugName: "Vault_import_key_locked",
+        argNames: ["that", "req", "keyPassphrase"],
+      );
+
+  @override
   Future<SeedInfo> scaasSdkVaultSeedsVaultImportWords({
     required Vault that,
     required ImportWords req,
@@ -11640,7 +11802,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 247,
+            funcId: 250,
             port: port_,
           );
         },
@@ -11681,7 +11843,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 248,
+            funcId: 251,
             port: port_,
           );
         },
@@ -11716,7 +11878,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 249,
+            funcId: 252,
             port: port_,
           );
         },
@@ -11755,7 +11917,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 250,
+            funcId: 253,
             port: port_,
           );
         },
@@ -11786,7 +11948,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 251,
+            funcId: 254,
             port: port_,
           );
         },
@@ -11805,6 +11967,93 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       const TaskConstMeta(debugName: "Vault_lock_all", argNames: ["that"]);
 
   @override
+  Future<void> scaasSdkVaultSeedsVaultLockKey({
+    required Vault that,
+    required String seed,
+    required ImportedKey key,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerVault(
+            that,
+            serializer,
+          );
+          sse_encode_String(seed, serializer);
+          sse_encode_box_autoadd_imported_key(key, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 255,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkVaultSeedsVaultLockKeyConstMeta,
+        argValues: [that, seed, key],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kScaasSdkVaultSeedsVaultLockKeyConstMeta =>
+      const TaskConstMeta(
+        debugName: "Vault_lock_key",
+        argNames: ["that", "seed", "key"],
+      );
+
+  @override
+  Future<void> scaasSdkVaultSeedsVaultLockKeySeparately({
+    required Vault that,
+    required String seed,
+    required ImportedKey key,
+    required ArcSecretBytes keyPassphrase,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerVault(
+            that,
+            serializer,
+          );
+          sse_encode_String(seed, serializer);
+          sse_encode_box_autoadd_imported_key(key, serializer);
+          sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+            keyPassphrase,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 256,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkVaultSeedsVaultLockKeySeparatelyConstMeta,
+        argValues: [that, seed, key, keyPassphrase],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kScaasSdkVaultSeedsVaultLockKeySeparatelyConstMeta =>
+      const TaskConstMeta(
+        debugName: "Vault_lock_key_separately",
+        argNames: ["that", "seed", "key", "keyPassphrase"],
+      );
+
+  @override
   Future<MemoryProtection> scaasSdkVaultSeedsVaultMemoryProtection({
     required Vault that,
     required String seed,
@@ -11821,7 +12070,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 252,
+            funcId: 257,
             port: port_,
           );
         },
@@ -11867,7 +12116,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 253,
+            funcId: 258,
             port: port_,
           );
         },
@@ -11906,7 +12155,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 254,
+            funcId: 259,
             port: port_,
           );
         },
@@ -11944,7 +12193,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 255,
+            funcId: 260,
             port: port_,
           );
         },
@@ -11983,7 +12232,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 256,
+            funcId: 261,
             port: port_,
           );
         },
@@ -12015,7 +12264,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 257,
+            funcId: 262,
             port: port_,
           );
         },
@@ -12054,7 +12303,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 258,
+            funcId: 263,
             port: port_,
           );
         },
@@ -12096,7 +12345,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 259,
+            funcId: 264,
             port: port_,
           );
         },
@@ -12119,6 +12368,49 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       );
 
   @override
+  Future<void> scaasSdkVaultSeedsVaultUnlockKey({
+    required Vault that,
+    required String seed,
+    required ImportedKey key,
+    required Unlock unlock,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerVault(
+            that,
+            serializer,
+          );
+          sse_encode_String(seed, serializer);
+          sse_encode_box_autoadd_imported_key(key, serializer);
+          sse_encode_box_autoadd_unlock(unlock, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 265,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkVaultSeedsVaultUnlockKeyConstMeta,
+        argValues: [that, seed, key, unlock],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kScaasSdkVaultSeedsVaultUnlockKeyConstMeta =>
+      const TaskConstMeta(
+        debugName: "Vault_unlock_key",
+        argNames: ["that", "seed", "key", "unlock"],
+      );
+
+  @override
   Future<bool> scaasSdkVaultSeedsVaultWordInList({
     required Vault that,
     required ArcSecretBytes word,
@@ -12138,7 +12430,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 260,
+            funcId: 266,
             port: port_,
           );
         },
@@ -12178,7 +12470,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 261,
+            funcId: 267,
             port: port_,
           );
         },
@@ -12223,7 +12515,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 262,
+            funcId: 268,
             port: port_,
           );
         },
@@ -12264,7 +12556,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 263,
+            funcId: 269,
             port: port_,
           );
         },
@@ -12303,7 +12595,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 264,
+            funcId: 270,
             port: port_,
           );
         },
@@ -12343,7 +12635,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 265,
+            funcId: 271,
             port: port_,
           );
         },
@@ -12383,7 +12675,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 266,
+            funcId: 272,
             port: port_,
           );
         },
@@ -12423,7 +12715,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 267,
+            funcId: 273,
             port: port_,
           );
         },
@@ -12463,7 +12755,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 268,
+            funcId: 274,
             port: port_,
           );
         },
@@ -12503,7 +12795,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 269,
+            funcId: 275,
             port: port_,
           );
         },
@@ -12542,7 +12834,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 270,
+            funcId: 276,
             port: port_,
           );
         },
@@ -12582,7 +12874,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 271,
+            funcId: 277,
             port: port_,
           );
         },
@@ -12622,7 +12914,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 272,
+            funcId: 278,
             port: port_,
           );
         },
@@ -12662,7 +12954,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 273,
+            funcId: 279,
             port: port_,
           );
         },
@@ -12702,7 +12994,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 274,
+            funcId: 280,
             port: port_,
           );
         },
@@ -12742,7 +13034,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 275,
+            funcId: 281,
             port: port_,
           );
         },
@@ -12782,7 +13074,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 276,
+            funcId: 282,
             port: port_,
           );
         },
@@ -12822,7 +13114,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 277,
+            funcId: 283,
             port: port_,
           );
         },
@@ -12862,7 +13154,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 278,
+            funcId: 284,
             port: port_,
           );
         },
@@ -12902,7 +13194,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 279,
+            funcId: 285,
             port: port_,
           );
         },
@@ -12942,7 +13234,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 280,
+            funcId: 286,
             port: port_,
           );
         },
@@ -12982,7 +13274,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 281,
+            funcId: 287,
             port: port_,
           );
         },
@@ -13022,7 +13314,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 282,
+            funcId: 288,
             port: port_,
           );
         },
@@ -13062,7 +13354,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 283,
+            funcId: 289,
             port: port_,
           );
         },
@@ -13102,7 +13394,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 284,
+            funcId: 290,
             port: port_,
           );
         },
@@ -13142,7 +13434,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 285,
+            funcId: 291,
             port: port_,
           );
         },
@@ -13183,7 +13475,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 286,
+            funcId: 292,
             port: port_,
           );
         },
@@ -13216,7 +13508,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 287,
+            funcId: 293,
             port: port_,
           );
         },
@@ -13243,7 +13535,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 288,
+            funcId: 294,
           )!;
         },
         codec: SseCodec(
@@ -13273,7 +13565,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 289,
+            funcId: 295,
           )!;
         },
         codec: SseCodec(
@@ -13304,7 +13596,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 290,
+            funcId: 296,
           )!;
         },
         codec: SseCodec(
@@ -13343,7 +13635,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 291,
+            funcId: 297,
           )!;
         },
         codec: SseCodec(
@@ -13373,7 +13665,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 292,
+            funcId: 298,
           )!;
         },
         codec: SseCodec(
@@ -13407,7 +13699,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 293,
+            funcId: 299,
           )!;
         },
         codec: SseCodec(
@@ -13437,7 +13729,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 294,
+            funcId: 300,
           )!;
         },
         codec: SseCodec(
@@ -13470,7 +13762,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 295,
+            funcId: 301,
           )!;
         },
         codec: SseCodec(
@@ -13504,7 +13796,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 296,
+            funcId: 302,
             port: port_,
           );
         },
@@ -13533,7 +13825,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 297,
+            funcId: 303,
           )!;
         },
         codec: SseCodec(
@@ -13559,7 +13851,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 298,
+            funcId: 304,
             port: port_,
           );
         },
@@ -13586,7 +13878,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 299,
+            funcId: 305,
             port: port_,
           );
         },
@@ -13614,7 +13906,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 300,
+            funcId: 306,
             port: port_,
           );
         },
@@ -13643,7 +13935,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 301,
+            funcId: 307,
             port: port_,
           );
         },
@@ -13671,7 +13963,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 302,
+            funcId: 308,
           )!;
         },
         codec: SseCodec(
@@ -13699,7 +13991,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 303,
+            funcId: 309,
           )!;
         },
         codec: SseCodec(
@@ -13726,7 +14018,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 304,
+            funcId: 310,
             port: port_,
           );
         },
@@ -13753,7 +14045,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 305,
+            funcId: 311,
             port: port_,
           );
         },
@@ -13780,7 +14072,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 306,
+            funcId: 312,
           )!;
         },
         codec: SseCodec(
@@ -13811,7 +14103,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 307,
+            funcId: 313,
             port: port_,
           );
         },
@@ -13842,7 +14134,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 308,
+            funcId: 314,
             port: port_,
           );
         },
@@ -13875,7 +14167,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 309,
+            funcId: 315,
             port: port_,
           );
         },
@@ -13907,7 +14199,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 310,
+            funcId: 316,
             port: port_,
           );
         },
@@ -13935,7 +14227,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 311,
+            funcId: 317,
             port: port_,
           );
         },
@@ -13976,7 +14268,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 312,
+            funcId: 318,
           )!;
         },
         codec: SseCodec(
@@ -14009,7 +14301,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 313,
+            funcId: 319,
           )!;
         },
         codec: SseCodec(
@@ -14039,7 +14331,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 314,
+            funcId: 320,
           )!;
         },
         codec: SseCodec(
@@ -14065,7 +14357,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 315,
+            funcId: 321,
             port: port_,
           );
         },
@@ -14092,7 +14384,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 316,
+            funcId: 322,
             port: port_,
           );
         },
@@ -14122,7 +14414,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 317,
+            funcId: 323,
             port: port_,
           );
         },
@@ -14156,7 +14448,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 318,
+            funcId: 324,
             port: port_,
           );
         },
@@ -14187,7 +14479,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 319,
+            funcId: 325,
             port: port_,
           );
         },
@@ -14221,7 +14513,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 320,
+            funcId: 326,
           )!;
         },
         codec: SseCodec(
@@ -14248,7 +14540,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 321,
+            funcId: 327,
             port: port_,
           );
         },
@@ -14270,7 +14562,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   Future<SdkHandle> crateApiSdkOpen({
     required int expectApi,
     required BigInt needFeatures,
-    required List<ChainProfile> profiles,
+    required List<ChainProfile> chainProfiles,
     String? rpId,
     required Limits limits,
     required List<GasTable> gasTables,
@@ -14307,7 +14599,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_u_32(expectApi, serializer);
           sse_encode_u_64(needFeatures, serializer);
-          sse_encode_list_chain_profile(profiles, serializer);
+          sse_encode_list_chain_profile(chainProfiles, serializer);
           sse_encode_opt_String(rpId, serializer);
           sse_encode_box_autoadd_limits(limits, serializer);
           sse_encode_list_gas_table(gasTables, serializer);
@@ -14354,7 +14646,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 322,
+            funcId: 328,
             port: port_,
           );
         },
@@ -14368,7 +14660,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
         argValues: [
           expectApi,
           needFeatures,
-          profiles,
+          chainProfiles,
           rpId,
           limits,
           gasTables,
@@ -14393,7 +14685,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     argNames: [
       "expectApi",
       "needFeatures",
-      "profiles",
+      "chainProfiles",
       "rpId",
       "limits",
       "gasTables",
@@ -14423,7 +14715,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 323,
+            funcId: 329,
           )!;
         },
         codec: SseCodec(
@@ -14453,7 +14745,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 324,
+            funcId: 330,
           )!;
         },
         codec: SseCodec(
@@ -14480,7 +14772,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 325,
+            funcId: 331,
           )!;
         },
         codec: SseCodec(
@@ -14517,7 +14809,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 326,
+            funcId: 332,
             port: port_,
           );
         },
@@ -14548,7 +14840,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 327,
+            funcId: 333,
             port: port_,
           );
         },
@@ -14578,7 +14870,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 328,
+            funcId: 334,
             port: port_,
           );
         },
@@ -14610,7 +14902,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 329,
+            funcId: 335,
             port: port_,
           );
         },
@@ -14638,7 +14930,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 330,
+            funcId: 336,
             port: port_,
           );
         },
@@ -16238,6 +16530,14 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ConfirmImportedResign dco_decode_box_autoadd_confirm_imported_resign(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_confirm_imported_resign(raw);
+  }
+
+  @protected
   ConfirmRemoveUnbacked dco_decode_box_autoadd_confirm_remove_unbacked(
     dynamic raw,
   ) {
@@ -16339,6 +16639,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ImportWords dco_decode_box_autoadd_import_words(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_import_words(raw);
+  }
+
+  @protected
+  ImportedKey dco_decode_box_autoadd_imported_key(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_imported_key(raw);
   }
 
   @protected
@@ -17294,6 +17600,15 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ConfirmImportedResign dco_decode_confirm_imported_resign(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 1)
+      throw Exception('unexpected arr length: expect 1 but see ${arr.length}');
+    return ConfirmImportedResign(contract: dco_decode_String(arr[0]));
+  }
+
+  @protected
   ConfirmRemove dco_decode_confirm_remove(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -17484,6 +17799,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
         );
       case 10:
         return Event_StateChanged(rev: dco_decode_u_64(raw[1]));
+      case 11:
+        return Event_ProfileIndexMismatch();
+      case 12:
+        return Event_ProfileRollback();
+      case 13:
+        return Event_ProfileDamaged();
       default:
         throw Exception("unreachable");
     }
@@ -22630,6 +22951,14 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ConfirmImportedResign sse_decode_box_autoadd_confirm_imported_resign(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_confirm_imported_resign(deserializer));
+  }
+
+  @protected
   ConfirmRemoveUnbacked sse_decode_box_autoadd_confirm_remove_unbacked(
     SseDeserializer deserializer,
   ) {
@@ -22745,6 +23074,14 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_import_words(deserializer));
+  }
+
+  @protected
+  ImportedKey sse_decode_box_autoadd_imported_key(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_imported_key(deserializer));
   }
 
   @protected
@@ -23889,6 +24226,15 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ConfirmImportedResign sse_decode_confirm_imported_resign(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_contract = sse_decode_String(deserializer);
+    return ConfirmImportedResign(contract: var_contract);
+  }
+
+  @protected
   ConfirmRemove sse_decode_confirm_remove(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return ConfirmRemove();
@@ -24083,6 +24429,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       case 10:
         var var_rev = sse_decode_u_64(deserializer);
         return Event_StateChanged(rev: var_rev);
+      case 11:
+        return Event_ProfileIndexMismatch();
+      case 12:
+        return Event_ProfileRollback();
+      case 13:
+        return Event_ProfileDamaged();
       default:
         throw UnimplementedError('');
     }
@@ -30442,6 +30794,15 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_confirm_imported_resign(
+    ConfirmImportedResign self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_confirm_imported_resign(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_confirm_remove_unbacked(
     ConfirmRemoveUnbacked self,
     SseSerializer serializer,
@@ -30583,6 +30944,15 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_import_words(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_imported_key(
+    ImportedKey self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_imported_key(self, serializer);
   }
 
   @protected
@@ -31833,6 +32203,15 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_confirm_imported_resign(
+    ConfirmImportedResign self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.contract, serializer);
+  }
+
+  @protected
   void sse_encode_confirm_remove(ConfirmRemove self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
   }
@@ -32001,6 +32380,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       case Event_StateChanged(rev: final rev):
         sse_encode_i_32(10, serializer);
         sse_encode_u_64(rev, serializer);
+      case Event_ProfileIndexMismatch():
+        sse_encode_i_32(11, serializer);
+      case Event_ProfileRollback():
+        sse_encode_i_32(12, serializer);
+      case Event_ProfileDamaged():
+        sse_encode_i_32(13, serializer);
     }
   }
 
@@ -35686,7 +36071,7 @@ class AccountImpl extends RustOpaque implements Account {
   Future<int> nextAccount({required String seed}) => ScaasSdk.instance.api
       .scaasSdkAccountAccountNextAccount(that: this, seed: seed);
 
-  /// The PQZ decoy candidates of chain `chain`'s token registry (the profile's; owner P19): the `0x0142` lists of every
+  /// The PQZ decoy candidates of chain `chain`'s token registry (the chain profile's; owner P19): the `0x0142` lists of every
   /// enabling generation on its walk, concatenated, distinct by key hash ([`crate::line`]). The draw itself is `scaas-ua`'s
   /// `pickDecoys` over these.
   Future<List<String>> pqzDecoyCandidates({required String chain}) => ScaasSdk
@@ -35761,7 +36146,7 @@ class AccountImpl extends RustOpaque implements Account {
   /// Prepares the registration of `req.key` (spec §7): the arguments and the PoP by `scaas-ua`, then the writes (the
   /// registration, `storePqzPop` when split, `setKemKey` for a hash-committed KEM key), in the order they must land; an
   /// already registered UA gives only what it misses. `WalletLocked`; `Argument` (a key other than a seed's UA key, a KEM
-  /// key on a kind that holds none, a profile without a registry); `FeatureMissing` (`attrs.pqz_key` without feature
+  /// key on a kind that holds none, a chain profile without a registry); `FeatureMissing` (`attrs.pqz_key` without feature
   /// `pqz`; a PQZ key on a kind that holds none is `Argument`); `GasAboveTxCap`.
   Future<List<ArcRegistryWrite>> prepareRegister({required Register req}) =>
       ScaasSdk.instance.api.scaasSdkAccountAccountPrepareRegister(
@@ -35786,7 +36171,7 @@ class AccountImpl extends RustOpaque implements Account {
     payer: payer,
   );
 
-  /// `AddKey` (CTR-ACC-10): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  /// `AddKey` (CTR-ACC-10): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> prepareSmartAddKey({
     required SmartOp op,
     required SubjectKeyArgs key,
@@ -35916,7 +36301,7 @@ class AccountImpl extends RustOpaque implements Account {
         write: write,
       );
 
-  /// The registry a registration of `kind` on chain `chain` goes to (§12): `kindHome(kind)` of the profile's registry,
+  /// The registry a registration of `kind` on chain `chain` goes to (§12): `kindHome(kind)` of the chain profile's registry,
   /// which must be that registry; `RegistrationVerifyOnly` where it carries the kind verify-only (the home is another
   /// generation), `RegistrationKindDisabled` where no generation registers it.
   Future<String> registerTarget({required String chain, required int kind}) =>
@@ -35948,7 +36333,7 @@ class AccountImpl extends RustOpaque implements Account {
   );
 
   /// The gap scan (spec §7): returns the rows added (a registered UA already in the list is not added twice).
-  /// `ChainUnknown`: no such profile; `Argument`: a profile with no registry or chain id, `gap` 0 or above 1024.
+  /// `ChainUnknown`: no such chain profile; `Argument`: a chain profile with no registry or chain id, `gap` 0 or above 1024.
   Future<List<AccountInfo>> restore({required Restore req}) =>
       ScaasSdk.instance.api.scaasSdkAccountAccountRestore(that: this, req: req);
 
@@ -35972,7 +36357,7 @@ class AccountImpl extends RustOpaque implements Account {
     quote: quote,
   );
 
-  /// Where UA `ua` (`0x` + 64 hex) lives on chain `chain`'s line: one `holderOf(ua)` on the profile's registry (§11.1); the
+  /// Where UA `ua` (`0x` + 64 hex) lives on chain `chain`'s line: one `holderOf(ua)` on the chain profile's registry (§11.1); the
   /// record is read at [`UaLine::holder`], a key write goes there ([`UaLine::key_target`]), the PQZ attachment is read and
   /// written at its home ([`UaLine::pqz_target`]). `UaUnregistered` where no generation holds it; `Argument` without a
   /// registry or for a malformed id.
@@ -36001,14 +36386,14 @@ class AdminImpl extends RustOpaque implements Admin {
         ScaasSdk.instance.api.rust_arc_decrement_strong_count_AdminPtr,
   );
 
-  ///Prepares `UAAcceptAdmin` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAAcceptAdmin` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaAcceptAdmin({required UaAcceptAdmin req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaAcceptAdmin(
         that: this,
         req: req,
       );
 
-  ///Prepares `UAApproveDexRelease` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAApproveDexRelease` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaApproveDexRelease({
     required UaApproveDexRelease req,
   }) => ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaApproveDexRelease(
@@ -36016,14 +36401,14 @@ class AdminImpl extends RustOpaque implements Admin {
     req: req,
   );
 
-  ///Prepares `UAApproveRelease` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAApproveRelease` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaApproveRelease({required UaApproveRelease req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaApproveRelease(
         that: this,
         req: req,
       );
 
-  ///Prepares `UAApproveTokenRelease` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAApproveTokenRelease` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaApproveTokenRelease({
     required UaApproveTokenRelease req,
   }) => ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaApproveTokenRelease(
@@ -36031,61 +36416,61 @@ class AdminImpl extends RustOpaque implements Admin {
     req: req,
   );
 
-  ///Prepares `UACancelGrant` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UACancelGrant` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaCancelGrant({required UaCancelGrant req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaCancelGrant(
         that: this,
         req: req,
       );
 
-  ///Prepares `UACancelNonce` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UACancelNonce` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaCancelNonce({required UaCancelNonce req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaCancelNonce(
         that: this,
         req: req,
       );
 
-  ///Prepares `UACancelNonceFor` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UACancelNonceFor` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaCancelNonceFor({required UaCancelNonceFor req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaCancelNonceFor(
         that: this,
         req: req,
       );
 
-  ///Prepares `UACancelRate` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UACancelRate` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaCancelRate({required UaCancelRate req}) => ScaasSdk
       .instance
       .api
       .scaasSdkAdminAdminAdminUaCancelRate(that: this, req: req);
 
-  ///Prepares `UACreateDex` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UACreateDex` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaCreateDex({required UaCreateDex req}) => ScaasSdk
       .instance
       .api
       .scaasSdkAdminAdminAdminUaCreateDex(that: this, req: req);
 
-  ///Prepares `UACreateInstance` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UACreateInstance` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaCreateInstance({required UaCreateInstance req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaCreateInstance(
         that: this,
         req: req,
       );
 
-  ///Prepares `UACreateToken` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UACreateToken` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaCreateToken({required UaCreateToken req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaCreateToken(
         that: this,
         req: req,
       );
 
-  ///Prepares `UADeprecateDex` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UADeprecateDex` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaDeprecateDex({required UaDeprecateDex req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaDeprecateDex(
         that: this,
         req: req,
       );
 
-  ///Prepares `UADeprecateRelease` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UADeprecateRelease` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaDeprecateRelease({
     required UaDeprecateRelease req,
   }) => ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaDeprecateRelease(
@@ -36093,71 +36478,71 @@ class AdminImpl extends RustOpaque implements Admin {
     req: req,
   );
 
-  ///Prepares `UADeprecateToken` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UADeprecateToken` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaDeprecateToken({required UaDeprecateToken req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaDeprecateToken(
         that: this,
         req: req,
       );
 
-  ///Prepares `UADisableFeature` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UADisableFeature` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaDisableFeature({required UaDisableFeature req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaDisableFeature(
         that: this,
         req: req,
       );
 
-  ///Prepares `UADisableWrap` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UADisableWrap` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaDisableWrap({required UaDisableWrap req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaDisableWrap(
         that: this,
         req: req,
       );
 
-  ///Prepares `UAEnableFeature` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAEnableFeature` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaEnableFeature({required UaEnableFeature req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaEnableFeature(
         that: this,
         req: req,
       );
 
-  ///Prepares `UAExecuteRate` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAExecuteRate` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaExecuteRate({required UaExecuteRate req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaExecuteRate(
         that: this,
         req: req,
       );
 
-  ///Prepares `UAForceTransfer` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAForceTransfer` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaForceTransfer({required UaForceTransfer req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaForceTransfer(
         that: this,
         req: req,
       );
 
-  ///Prepares `UAFreeze` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAFreeze` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaFreeze({required UaFreeze req}) => ScaasSdk
       .instance
       .api
       .scaasSdkAdminAdminAdminUaFreeze(that: this, req: req);
 
-  ///Prepares `UAGrantRole` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAGrantRole` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaGrantRole({required UaGrantRole req}) => ScaasSdk
       .instance
       .api
       .scaasSdkAdminAdminAdminUaGrantRole(that: this, req: req);
 
-  ///Prepares `UAMint` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAMint` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaMint({required UaMint req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaMint(that: this, req: req);
 
-  ///Prepares `UAMintToUA` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAMintToUA` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaMintToUa({required UaMintToUA req}) => ScaasSdk
       .instance
       .api
       .scaasSdkAdminAdminAdminUaMintToUa(that: this, req: req);
 
-  ///Prepares `UAOperatorTransfer` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAOperatorTransfer` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaOperatorTransfer({
     required UaOperatorTransfer req,
   }) => ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaOperatorTransfer(
@@ -36165,13 +36550,13 @@ class AdminImpl extends RustOpaque implements Admin {
     req: req,
   );
 
-  ///Prepares `UAPause` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAPause` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaPause({required UaPause req}) => ScaasSdk
       .instance
       .api
       .scaasSdkAdminAdminAdminUaPause(that: this, req: req);
 
-  ///Prepares `UAPqzCancelVerifier` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAPqzCancelVerifier` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaPqzCancelVerifier({
     required UaPqzCancelVerifier req,
   }) => ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaPqzCancelVerifier(
@@ -36179,7 +36564,7 @@ class AdminImpl extends RustOpaque implements Admin {
     req: req,
   );
 
-  ///Prepares `UAPqzRevokeVerifier` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAPqzRevokeVerifier` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaPqzRevokeVerifier({
     required UaPqzRevokeVerifier req,
   }) => ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaPqzRevokeVerifier(
@@ -36187,21 +36572,21 @@ class AdminImpl extends RustOpaque implements Admin {
     req: req,
   );
 
-  ///Prepares `UAPqzSetVerifier` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAPqzSetVerifier` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaPqzSetVerifier({required UaPqzSetVerifier req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaPqzSetVerifier(
         that: this,
         req: req,
       );
 
-  ///Prepares `UAProposeRate` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAProposeRate` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaProposeRate({required UaProposeRate req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaProposeRate(
         that: this,
         req: req,
       );
 
-  ///Prepares `UAPublishClassEnv` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAPublishClassEnv` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaPublishClassEnv({
     required UaPublishClassEnv req,
   }) => ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaPublishClassEnv(
@@ -36209,14 +36594,14 @@ class AdminImpl extends RustOpaque implements Admin {
     req: req,
   );
 
-  ///Prepares `UAPublishDexEnv` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAPublishDexEnv` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaPublishDexEnv({required UaPublishDexEnv req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaPublishDexEnv(
         that: this,
         req: req,
       );
 
-  ///Prepares `UAPublishTokenEnv` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAPublishTokenEnv` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaPublishTokenEnv({
     required UaPublishTokenEnv req,
   }) => ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaPublishTokenEnv(
@@ -36224,68 +36609,68 @@ class AdminImpl extends RustOpaque implements Admin {
     req: req,
   );
 
-  ///Prepares `UARecordOrder` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UARecordOrder` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaRecordOrder({required UaRecordOrder req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaRecordOrder(
         that: this,
         req: req,
       );
 
-  ///Prepares `UARenounceAdmin` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UARenounceAdmin` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaRenounceAdmin({required UaRenounceAdmin req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaRenounceAdmin(
         that: this,
         req: req,
       );
 
-  ///Prepares `UARenounceRole` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UARenounceRole` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaRenounceRole({required UaRenounceRole req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaRenounceRole(
         that: this,
         req: req,
       );
 
-  ///Prepares `UARevokeApproval` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UARevokeApproval` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaRevokeApproval({required UaRevokeApproval req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaRevokeApproval(
         that: this,
         req: req,
       );
 
-  ///Prepares `UARevokeOrder` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UARevokeOrder` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaRevokeOrder({required UaRevokeOrder req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaRevokeOrder(
         that: this,
         req: req,
       );
 
-  ///Prepares `UARevokeRole` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UARevokeRole` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaRevokeRole({required UaRevokeRole req}) => ScaasSdk
       .instance
       .api
       .scaasSdkAdminAdminAdminUaRevokeRole(that: this, req: req);
 
-  ///Prepares `UASetAllowed` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetAllowed` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetAllowed({required UaSetAllowed req}) => ScaasSdk
       .instance
       .api
       .scaasSdkAdminAdminAdminUaSetAllowed(that: this, req: req);
 
-  ///Prepares `UASetAuditorKey` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetAuditorKey` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetAuditorKey({required UaSetAuditorKey req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaSetAuditorKey(
         that: this,
         req: req,
       );
 
-  ///Prepares `UASetAuditorUA` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetAuditorUA` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetAuditorUa({required UaSetAuditorUA req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaSetAuditorUa(
         that: this,
         req: req,
       );
 
-  ///Prepares `UASetChainEntries` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetChainEntries` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetChainEntries({
     required UaSetChainEntries req,
   }) => ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaSetChainEntries(
@@ -36293,7 +36678,7 @@ class AdminImpl extends RustOpaque implements Admin {
     req: req,
   );
 
-  ///Prepares `UASetClassKindEnabled` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetClassKindEnabled` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetClassKindEnabled({
     required UaSetClassKindEnabled req,
   }) => ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaSetClassKindEnabled(
@@ -36301,20 +36686,20 @@ class AdminImpl extends RustOpaque implements Admin {
     req: req,
   );
 
-  ///Prepares `UASetCompliance` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetCompliance` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetCompliance({required UaSetCompliance req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaSetCompliance(
         that: this,
         req: req,
       );
 
-  ///Prepares `UASetDenied` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetDenied` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetDenied({required UaSetDenied req}) => ScaasSdk
       .instance
       .api
       .scaasSdkAdminAdminAdminUaSetDenied(that: this, req: req);
 
-  ///Prepares `UASetExchangeTarget` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetExchangeTarget` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetExchangeTarget({
     required UaSetExchangeTarget req,
   }) => ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaSetExchangeTarget(
@@ -36322,47 +36707,47 @@ class AdminImpl extends RustOpaque implements Admin {
     req: req,
   );
 
-  ///Prepares `UASetFeeSplit` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetFeeSplit` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetFeeSplit({required UaSetFeeSplit req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaSetFeeSplit(
         that: this,
         req: req,
       );
 
-  ///Prepares `UASetGrant` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetGrant` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetGrant({required UaSetGrant req}) => ScaasSdk
       .instance
       .api
       .scaasSdkAdminAdminAdminUaSetGrant(that: this, req: req);
 
-  ///Prepares `UASetKycProvider` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetKycProvider` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetKycProvider({required UaSetKycProvider req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaSetKycProvider(
         that: this,
         req: req,
       );
 
-  ///Prepares `UASetListedOnly` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetListedOnly` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetListedOnly({required UaSetListedOnly req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaSetListedOnly(
         that: this,
         req: req,
       );
 
-  ///Prepares `UASetMarket` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetMarket` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetMarket({required UaSetMarket req}) => ScaasSdk
       .instance
       .api
       .scaasSdkAdminAdminAdminUaSetMarket(that: this, req: req);
 
-  ///Prepares `UASetMaxSupply` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetMaxSupply` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetMaxSupply({required UaSetMaxSupply req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaSetMaxSupply(
         that: this,
         req: req,
       );
 
-  ///Prepares `UASetMaxWrapSupply` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetMaxWrapSupply` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetMaxWrapSupply({
     required UaSetMaxWrapSupply req,
   }) => ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaSetMaxWrapSupply(
@@ -36370,20 +36755,20 @@ class AdminImpl extends RustOpaque implements Admin {
     req: req,
   );
 
-  ///Prepares `UASetProofStore` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetProofStore` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetProofStore({required UaSetProofStore req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaSetProofStore(
         that: this,
         req: req,
       );
 
-  ///Prepares `UASetTaxRate` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetTaxRate` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetTaxRate({required UaSetTaxRate req}) => ScaasSdk
       .instance
       .api
       .scaasSdkAdminAdminAdminUaSetTaxRate(that: this, req: req);
 
-  ///Prepares `UASetTaxRecipient` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetTaxRecipient` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetTaxRecipient({
     required UaSetTaxRecipient req,
   }) => ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaSetTaxRecipient(
@@ -36391,7 +36776,7 @@ class AdminImpl extends RustOpaque implements Admin {
     req: req,
   );
 
-  ///Prepares `UASetTokenKindEnabled` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetTokenKindEnabled` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetTokenKindEnabled({
     required UaSetTokenKindEnabled req,
   }) => ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaSetTokenKindEnabled(
@@ -36399,41 +36784,41 @@ class AdminImpl extends RustOpaque implements Admin {
     req: req,
   );
 
-  ///Prepares `UASetVerifierFee` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetVerifierFee` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetVerifierFee({required UaSetVerifierFee req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaSetVerifierFee(
         that: this,
         req: req,
       );
 
-  ///Prepares `UASetWrapLimits` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetWrapLimits` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetWrapLimits({required UaSetWrapLimits req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaSetWrapLimits(
         that: this,
         req: req,
       );
 
-  ///Prepares `UASetWrapMember` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetWrapMember` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaSetWrapMember({required UaSetWrapMember req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaSetWrapMember(
         that: this,
         req: req,
       );
 
-  ///Prepares `UATransferAdmin` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UATransferAdmin` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaTransferAdmin({required UaTransferAdmin req}) =>
       ScaasSdk.instance.api.scaasSdkAdminAdminAdminUaTransferAdmin(
         that: this,
         req: req,
       );
 
-  ///Prepares `UAUnfreeze` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAUnfreeze` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaUnfreeze({required UaUnfreeze req}) => ScaasSdk
       .instance
       .api
       .scaasSdkAdminAdminAdminUaUnfreeze(that: this, req: req);
 
-  ///Prepares `UAUnpause` (spec §11): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAUnpause` (spec §11): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> adminUaUnpause({required UaUnpause req}) => ScaasSdk
       .instance
       .api
@@ -36670,9 +37055,9 @@ class ConfidentialImpl extends RustOpaque implements Confidential {
         ScaasSdk.instance.api.rust_arc_decrement_strong_count_ConfidentialPtr,
   );
 
-  /// The holder's PQZ balance on `token` (spec §9.2, §9.4): the words read at the profile's final block under R1 to R7, then
+  /// The holder's PQZ balance on `token` (spec §9.2, §9.4): the words read at the chain profile's final block under R1 to R7, then
   /// decrypted by the facade; the amount goes to the caller only. A word set the facade refuses is `Argument` and nothing is
-  /// read again. `WalletLocked`, `ChainUnknown`, `ProfileMismatch`, `TokenUncatalogued`, `PqzSetMismatch`, `LegKeyMismatch`,
+  /// read again. `WalletLocked`, `ChainUnknown`, `ChainProfileMismatch`, `TokenUncatalogued`, `PqzSetMismatch`, `LegKeyMismatch`,
   /// the pool's codes.
   Future<PqzBalance> pqzBalance({required PqzBalanceRequest r}) => ScaasSdk
       .instance
@@ -36701,7 +37086,7 @@ class ConfidentialImpl extends RustOpaque implements Confidential {
       .api
       .scaasSdkConfidentialConfidentialPreparePqzRollOver(that: this, r: r);
 
-  /// Prepares `pqz_shield` (`UAShield` on a PQZ token; spec §9.2): `ProfileMismatch`, `Argument` (not a PQZ token).
+  /// Prepares `pqz_shield` (`UAShield` on a PQZ token; spec §9.2): `ChainProfileMismatch`, `Argument` (not a PQZ token).
   Future<ArcPrepared> preparePqzShield({required PqzShield r}) => ScaasSdk
       .instance
       .api
@@ -36709,7 +37094,7 @@ class ConfidentialImpl extends RustOpaque implements Confidential {
 
   /// Prepares `UAPqzTransferSingle` (spec §9.2): the holder's words and the recipient's (and the auditor's) current key read at
   /// the final block, the proof by the facade, `PqzAuth` signed by `submit` first. `WalletLocked`, `ChainUnknown`,
-  /// `ProfileMismatch`, `TokenUncatalogued`, `PqzOpeningUnsupported`, `PqzSetMismatch`, `LegKeyMismatch`,
+  /// `ChainProfileMismatch`, `TokenUncatalogued`, `PqzOpeningUnsupported`, `PqzSetMismatch`, `LegKeyMismatch`,
   /// `ReceiverUnregistered`, `VerdictRefused` (an `OFFCHAIN` token), `Argument` (a word set the facade refuses, a balance
   /// below the amount and fee), the pool's codes.
   Future<ArcPrepared> preparePqzTransfer({required PqzTransfer r}) => ScaasSdk
@@ -36825,7 +37210,7 @@ class ConfidentialImpl extends RustOpaque implements Confidential {
         relay: relay,
       );
 
-  /// Prepares `zether_shield` (`UAShield` on a Zether token; spec §9.1): `ProfileMismatch`, `Argument` (not a Zether token).
+  /// Prepares `zether_shield` (`UAShield` on a Zether token; spec §9.1): `ChainProfileMismatch`, `Argument` (not a Zether token).
   Future<ArcPrepared> prepareZetherShield({required ZetherShield r}) => ScaasSdk
       .instance
       .api
@@ -36833,7 +37218,7 @@ class ConfidentialImpl extends RustOpaque implements Confidential {
 
   /// Prepares `UAZetherTransferSingle` (spec §9.1): the words of the holder and the recipient's registered `Y` read at the
   /// final block (§9.4), the proof by the facade, the typed message by its `namedCall`. `WalletLocked`, `ChainUnknown`,
-  /// `ProfileMismatch`, `Argument` (a word set that does not check, a balance below the amount), the pool's codes.
+  /// `ChainProfileMismatch`, `Argument` (a word set that does not check, a balance below the amount), the pool's codes.
   Future<ArcPrepared> prepareZetherTransfer({required ZetherTransfer r}) =>
       ScaasSdk.instance.api
           .scaasSdkConfidentialConfidentialPrepareZetherTransfer(
@@ -36887,7 +37272,7 @@ class ConfidentialImpl extends RustOpaque implements Confidential {
           );
 
   /// The checked verdict of a verifier-mode PQZ operation (spec §9.3): the `PqzSignedVerdict` to attach, `{pqzVerdict,
-  /// sig}`. `VerdictRefused` when the token names no verifier, the profile lists none, every verifier refused or was
+  /// sig}`. `VerdictRefused` when the token names no verifier, the chain profile lists none, every verifier refused or was
   /// unreachable, or the answer does not check (another signer, another statement, proof, epoch or token, past its
   /// `validUntil`); nothing is attached then.
   Future<Object?> requestVerdict({required PqzVerdictRequest r}) => ScaasSdk
@@ -36895,9 +37280,9 @@ class ConfidentialImpl extends RustOpaque implements Confidential {
       .api
       .scaasSdkConfidentialConfidentialRequestVerdict(that: this, r: r);
 
-  /// The holder's Zether balance on `token` (spec §9.4): the words read at the profile's final block under requirements 1 to
+  /// The holder's Zether balance on `token` (spec §9.4): the words read at the chain profile's final block under requirements 1 to
   /// 7, then decrypted by the facade. A word set that does not check or decrypt is refused here (`Argument`) and nothing is
-  /// read again. `WalletLocked`, `ChainUnknown`, `ProfileMismatch`, the pool's codes.
+  /// read again. `WalletLocked`, `ChainUnknown`, `ChainProfileMismatch`, the pool's codes.
   Future<ZetherBalance> zetherBalance({required ZetherBalanceRequest req}) =>
       ScaasSdk.instance.api.scaasSdkConfidentialConfidentialZetherBalance(
         that: this,
@@ -37131,14 +37516,14 @@ class DexImpl extends RustOpaque implements Dex {
       );
 
   /// Signs a prepared trade order and places it (`POST /v1/dex/orders`) at the first gateway that answers, every gateway's
-  /// `chain_uid` checked first (`ProfileMismatch`); a refusal is final (`Rpc` with the node's code). Returns the order hash.
+  /// `chain_uid` checked first (`ChainProfileMismatch`); a refusal is final (`Rpc` with the node's code). Returns the order hash.
   /// A liquidity order is not placed here (`Argument`): its job is the planner's.
   Future<String> place({required ArcPreparedOrder order}) =>
       ScaasSdk.instance.api.scaasSdkDexDexPlace(that: this, order: order);
 
   /// Prepares the cancel of one order (an operation of spec §13): a 32-byte `from` is a SCaaS sell token's `UATradeOrder`,
   /// cancelled by `CancelUAOrder` on that token whatever its DEX (a cancel only protects the signer, NODE-DEX-16); an
-  /// address `from` an outside token's order, cancelled by `CancelDexOrder` on its DEX, which must be on the profile's list.
+  /// address `from` an outside token's order, cancelled by `CancelDexOrder` on its DEX, which must be on the chain profile's list.
   /// The signer must be the order's `from` (`Argument`).
   Future<ArcPrepared> prepareCancelOrder({required CancelOrder req}) => ScaasSdk
       .instance
@@ -37153,7 +37538,7 @@ class DexImpl extends RustOpaque implements Dex {
       );
 
   /// Prepares a liquidity order (`LiquidityOrder` in its DEX's domain, `liquidity_order_typed_data`): `DexNotListed` for a
-  /// DEX off the profile's list or without its liquidity mark; the plan tokens' forms from the DEX's factory; checked under
+  /// DEX off the chain profile's list or without its liquidity mark; the plan tokens' forms from the DEX's factory; checked under
   /// `Expect::LiquidityOrder` when signed (`sign_order`). Its `mtxLiquidity` job is the planner's (not placed here).
   Future<ArcPreparedOrder> prepareLiquidityOrder({
     required LiquidityOrder req,
@@ -37162,7 +37547,7 @@ class DexImpl extends RustOpaque implements Dex {
     req: req,
   );
 
-  /// Prepares a trade order (CLI-SGN-35): `DexNotListed` for a DEX off the profile's list, before any read; the sell token's
+  /// Prepares a trade order (CLI-SGN-35): `DexNotListed` for a DEX off the chain profile's list, before any read; the sell token's
   /// form from the DEX's factory (a SCaaS token: a `UATradeOrder` in its domain, `from` the signer's id; an outside token: a
   /// `DexOrder` in the DEX's, `from` an EVM key's address); the review lists every signed field, `minFill` as signed.
   Future<ArcPreparedOrder> prepareTradeOrder({required TradeOrder req}) =>
@@ -37172,7 +37557,7 @@ class DexImpl extends RustOpaque implements Dex {
       );
 
   /// Prepares a wrap order (`UAWrapOrder`, an operation of spec §13): signed in the underlying's domain under
-  /// `Expect::WrapOrder`, sent to the wrapper's `mtxWrapOrder`; `DexNotListed` for a wrapper off the profile's list.
+  /// `Expect::WrapOrder`, sent to the wrapper's `mtxWrapOrder`; `DexNotListed` for a wrapper off the chain profile's list.
   Future<ArcPrepared> prepareWrapOrder({required WrapOrder req}) => ScaasSdk
       .instance
       .api
@@ -37283,6 +37668,14 @@ class OpImpl extends RustOpaque implements Op {
     part_: part_,
   );
 
+  /// The user's word to follow an operation imported with a profile (user-profiles spec §10.1, §14; CLI-UPR-18; owner
+  /// 2026-11-28): its row, marked `imported` at the import, becomes `sent`, so [`Op::state`] reads its chain facts and
+  /// [`Op::resend`] may send it again at the user's request (a self-relay of it only by [`Op::resend_imported`]: the row
+  /// keeps `imported`, review B-2); this call reads and sends nothing. `Argument`: no such
+  /// operation, or one not `imported`.
+  Future<void> followImported({required String op}) =>
+      ScaasSdk.instance.api.scaasSdkOpOpFollowImported(that: this, op: op);
+
   /// The signer's side (spec §27.5 (c)): signs `prepared` once under its check, writes its row ahead (state `handed_off`,
   /// path `handoff`, its id `prepared.id()` for `Op::state`), sends nothing, and returns the blob for its payee. `PreparedUnknown`, `PreparedStale`; `Argument` for an
   /// operation with a fee (a hand-off is fee 0, (b)), a relay fee's paid call, an order's other contract or a
@@ -37291,13 +37684,13 @@ class OpImpl extends RustOpaque implements Op {
       ScaasSdk.instance.api.scaasSdkOpOpHandOff(that: this, prepared: prepared);
 
   /// The payee's side (spec §27.5 (c)): the blob's checks in order, each its refusal, then an ordinary [`Prepared`] whose
-  /// signature is made, for `quote` and `submit` on `SubmitPath::SelfRelay` by `expect.payer`: the profile's `chain_uid` and
-  /// family (`ProfileMismatch`); the contract a listed token of the profile (`ProfileMismatch`); a confidential kind or a
+  /// signature is made, for `quote` and `submit` on `SubmitPath::SelfRelay` by `expect.payer`: the chain profile's `chain_uid` and
+  /// family (`ChainProfileMismatch`); the contract a listed token of the chain profile (`ChainProfileMismatch`); a confidential kind or a
   /// struct the token rows do not hold (`ImportKindRefused`); a pay or transfer to none of `expect.payee` (`ImportNotPayee`);
   /// a `relayer` bound to another address than the payer's (`ImportRelayerBound`); a fee (`ImportFeeRefused`); fewer than
   /// 120 s left on the chain's clock (`ImportExpired`); its lane nonce spent (`ImportConsumed`); then `scaas-ua` rebuilds
   /// the typed data and the calldata from the named fields, and the calldata simulated from the payer must not revert
-  /// (`ImportedOpRefused`); a signer kind the profile disables is `KindDisabled`. The review lists the signed fields, `handed_off` and the simulation's gas. `ChainUnknown`;
+  /// (`ImportedOpRefused`); a signer kind the chain profile disables is `KindDisabled`. The review lists the signed fields, `handed_off` and the simulation's gas. `ChainUnknown`;
   /// `Argument` for a payer that is not an EVM native key.
   Future<ArcPrepared> importSigned({
     required SignedOpBlob blob,
@@ -37337,7 +37730,7 @@ class OpImpl extends RustOpaque implements Op {
   /// row: no margin, owner 2026-11-20): the cost by n before the members' parts exist. The row is gas
   /// used; the PoP check's gas pre-check asks the verifier's whole `POP_GAS` up front, so a small group's transaction needs
   /// more gas than it uses: [`Op::register_bls_multi`] raises the limit to the simulation's. `GasUnquoted` without a row, `Argument` for invalid key data or
-  /// a profile without a registry; then as [`Op::quote`]'s self-relay.
+  /// a chain profile without a registry; then as [`Op::quote`]'s self-relay.
   Future<SubmitQuote> quoteRegisterBlsMulti({
     required String chain,
     required String keyData,
@@ -37391,7 +37784,10 @@ class OpImpl extends RustOpaque implements Op {
   /// gateway's operation self-relayed: its gas recomputed from the row's stored signed calldata as `submit` does (owner
   /// 2026-11-19, Q5, G3's rule): never below `quote`'s, above `Limits::max_gas` `SignedGasAboveCap`, above the chain's
   /// per-transaction cap `GasAboveTxCap`, a cost above the caps `FeeAboveCap`, nothing written or sent; a row without the
-  /// signer's kind and unsigned length (written before Q5): `Argument`.
+  /// signer's kind and unsigned length (written before Q5), or neither `signed` nor `sent` (an `imported` one before
+  /// [`Op::follow_imported`]): `Argument`.
+  /// A followed imported gateway operation self-relayed is `ConfirmationMissing` (review B-2: the payer would sign the
+  /// export author's `contract` and `calldata`): [`Op::resend_imported`].
   Future<void> resend({required String op, required SubmitQuote quote}) =>
       ScaasSdk.instance.api.scaasSdkOpOpResend(
         that: this,
@@ -37399,21 +37795,38 @@ class OpImpl extends RustOpaque implements Op {
         quote: quote,
       );
 
+  /// [`Op::resend`] of a followed imported gateway operation self-relayed by a payer (review B-2): `confirm` names the
+  /// `contract` the payer's transaction calls with the import's calldata, as the client showed it (`ConfirmationMissing`
+  /// for another). Rust-only until plan W7's bindings.
+  Future<void> resendImported({
+    required String op,
+    required SubmitQuote quote,
+    required ConfirmImportedResign confirm,
+  }) => ScaasSdk.instance.api.scaasSdkOpOpResendImported(
+    that: this,
+    op: op,
+    quote: quote,
+    confirm: confirm,
+  );
+
   /// Sends every row still `signed` (a send cut by a restart), its first send, the same bytes; a row `sent` is not sent
   /// again (spec §13.4). Returns how many were sent.
   Future<int> resume() => ScaasSdk.instance.api.scaasSdkOpOpResume(that: this);
 
   /// The operation's state now (spec §13.5), its row updated and `Event::OpState` emitted when it changed. A terminal state
-  /// is final: it is not read again. `Argument`: no such operation.
+  /// is final: it is not read again. An `imported` one is not read before [`Op::follow_imported`] (user-profiles spec §10.1):
+  /// `InFlight { Imported }`. `Argument`: no such operation.
   Future<OpState> state({required String op}) =>
       ScaasSdk.instance.api.scaasSdkOpOpState(that: this, op: op);
 
   /// Signs `prepared` under its check, writes the operation's row (state `signed`) and returns its id (spec §13.4, R17;
   /// owner 2026-11-19, ruling A); the simulation of a self-relay and the send run on and report as `Event::OpState`. An `Err`
   /// means nothing was written or sent (a signature made before a failed write never leaves the SDK): `PreparedUnknown`,
-  /// `PreparedStale`, `PolicyRefused`, `FeeAboveCap`, `SubmitPathNone`, `ProfileMismatch`, a store failure; a self-relay's
+  /// `PreparedStale`, `PolicyRefused`, `FeeAboveCap`, `SubmitPathNone`, `ChainProfileMismatch`, a store failure; a self-relay's
   /// gas recomputed from the signed calldata (owner 2026-11-19, G3: never below the quote's, its transaction sent with it)
-  /// above `Limits::max_gas` `SignedGasAboveCap`, above the chain's per-transaction cap `GasAboveTxCap`.
+  /// above `Limits::max_gas` `SignedGasAboveCap`, above the chain's per-transaction cap `GasAboveTxCap`. An earlier operation
+  /// of the same message on the lane answers with its id and nothing is signed or sent, an `imported` one too (review B-10:
+  /// its state stays `InFlight { Imported }` until [`Op::follow_imported`]).
   Future<String> submit({
     required ArcPrepared prepared,
     required SubmitQuote quote,
@@ -37853,6 +38266,20 @@ class VaultImpl extends RustOpaque implements Vault {
       .api
       .scaasSdkVaultSeedsVaultImportKey(that: this, req: req);
 
+  /// [`Vault::import_key`] under a key lock (user-profiles spec §7.4, CLI-UPR-24): the key sealed under `key_passphrase` (vault
+  /// v1's rule, `VaultPassphraseWeak`) as `native-import-locked:<network>:<n>` with a pin envelope only, whatever unlock the
+  /// seed has; it stays open in this session until [`Vault::lock_key`] or the seed's lock, and later opens only by
+  /// [`Vault::unlock_key`]. Rust-only until the bindings' wave-2 regeneration (plan W7), where it becomes `ImportKey`'s
+  /// `key_passphrase` (controller call W3).
+  Future<ImportedKey> importKeyLocked({
+    required ImportKey req,
+    required ArcSecretBytes keyPassphrase,
+  }) => ScaasSdk.instance.api.scaasSdkVaultSeedsVaultImportKeyLocked(
+    that: this,
+    req: req,
+    keyPassphrase: keyPassphrase,
+  );
+
   /// Imports 12 to 24 English words (spec §6.4): checksum checked (`MnemonicInvalid`), 12 to 21 words with `short_seed`,
   /// `backup: verified`; `SeedExists` when its fingerprint is held, `LabelTaken`, `VaultPassphraseWeak`.
   Future<SeedInfo> importWords({required ImportWords req}) => ScaasSdk
@@ -37885,6 +38312,36 @@ class VaultImpl extends RustOpaque implements Vault {
   /// seed is locked too.
   Future<List<String>> lockAll() =>
       ScaasSdk.instance.api.scaasSdkVaultSeedsVaultLockAll(that: this);
+
+  /// Locks the key-locked import `key` again (user-profiles spec §7.4): its secret dropped from the seed's session, so a
+  /// signature by it is `KeyLocked` until [`Vault::unlock_key`]. `Argument` for an import that is not key-locked,
+  /// `WalletLocked`. Rust-only until plan W7's bindings.
+  Future<void> lockKey({required String seed, required ImportedKey key}) =>
+      ScaasSdk.instance.api.scaasSdkVaultSeedsVaultLockKey(
+        that: this,
+        seed: seed,
+        key: key,
+      );
+
+  /// Moves the existing import `key` under its own passphrase (user-profiles spec §7.4, CLI-UPR-24): the seed unlocked
+  /// (`WalletLocked`), its plain vault `native-import:<network>:<n>` (`Argument` without one) opened if it is not, the key
+  /// sealed as a new `native-import-locked:<network>:<n>` vault under a fresh data key and `key_passphrase` (vault v1's rule,
+  /// `VaultPassphraseWeak`), the plain vault dropped and the manifest re-sealed in one write, then the container written a
+  /// second time so `keystore.prev` holds no plain vault of the key either; the held key is dropped (review B-1: a signature
+  /// needs [`Vault::unlock_key`] now). A failure after the open wallet marked the key locks the seed. A key already
+  /// key-locked with no plain vault (the second write failed, or a crash between the two: review B-7) gets the second write
+  /// alone, `Ok`; an import with neither vault `Argument`. Residual, stated: old
+  /// disk blocks, an export made before and any copy made elsewhere may keep the plain vault. Rust-only until plan W7.
+  Future<void> lockKeySeparately({
+    required String seed,
+    required ImportedKey key,
+    required ArcSecretBytes keyPassphrase,
+  }) => ScaasSdk.instance.api.scaasSdkVaultSeedsVaultLockKeySeparately(
+    that: this,
+    seed: seed,
+    key: key,
+    keyPassphrase: keyPassphrase,
+  );
 
   /// The memory protection of an unlocked seed's key arena now (`mlock`, no-dump; best effort, closing review P3): an app can
   /// tell whether the retained PRF key and the opened keys are locked in RAM. `WalletLocked` for a locked seed.
@@ -37945,6 +38402,22 @@ class VaultImpl extends RustOpaque implements Vault {
         unlock: unlock,
       );
 
+  /// Opens the key-locked import `key` of the unlocked seed (user-profiles spec §7.4, CLI-UPR-24): its vault
+  /// `native-import-locked:<network>:<n>` by its own passphrase, typed; `Unlock::Passkey` and `Unlock::Platform` are
+  /// `Argument` (no PRF envelope opens it). Open until [`Vault::lock_key`], the seed's lock or the profile's. `VaultOpen` for a
+  /// wrong passphrase, `VaultFormat` for a vault that does not parse (one with a PRF envelope), `Argument` for an import with
+  /// no key-locked vault, `WalletLocked`. Rust-only until plan W7's bindings.
+  Future<void> unlockKey({
+    required String seed,
+    required ImportedKey key,
+    required Unlock unlock,
+  }) => ScaasSdk.instance.api.scaasSdkVaultSeedsVaultUnlockKey(
+    that: this,
+    seed: seed,
+    key: key,
+    unlock: unlock,
+  );
+
   /// Whether `word` (one word, as a secret) is on the BIP-39 English list; the list never leaves `scaas-ua` (R17).
   Future<bool> wordInList({required ArcSecretBytes word}) => ScaasSdk
       .instance
@@ -37973,7 +38446,7 @@ class WalletImpl extends RustOpaque implements Wallet {
 
   /// The balances of `id` on `chain` at one block. EVM: `id` a `0x` 20-byte address or a `0x` 32-byte UA; another family
   /// (spec §8.7): the family's printed form, or a `0x` 32-byte UA id where the family keeps a UA ledger, read at one final
-  /// height. `ChainUnknown`, `ProfileMismatch` (a listed token's `chainUid()`), `Argument` (an id of another form),
+  /// height. `ChainUnknown`, `ChainProfileMismatch` (a listed token's `chainUid()`), `Argument` (an id of another form),
   /// `FeatureMissing` (a family this build does not read).
   Future<Balances> balances({required String id, required String chain}) =>
       ScaasSdk.instance.api.scaasSdkWalletWalletBalances(
@@ -37983,8 +38456,8 @@ class WalletImpl extends RustOpaque implements Wallet {
       );
 
   /// The history of `account` (a `0x` 20-byte address or a `0x` 32-byte UA) on `chain`: one span window per call, at or
-  /// below the profile's final block, strictly older than `before`, at most `limit` items, newest first. Writes nothing (no
-  /// cursor: a hidden set's account may be read). `ChainUnknown`, `ProfileMismatch`, `Argument` (`limit` 0, a bad id).
+  /// below the chain profile's final block, strictly older than `before`, at most `limit` items, newest first. Writes nothing (no
+  /// cursor: a hidden set's account may be read). `ChainUnknown`, `ChainProfileMismatch`, `Argument` (`limit` 0, a bad id).
   Future<HistoryPage> history({
     required String account,
     required String chain,
@@ -38009,23 +38482,23 @@ class WalletImpl extends RustOpaque implements Wallet {
     ss58Prefix: ss58Prefix,
   );
 
-  ///Prepares `AddReserve` (spec §21): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `AddReserve` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> prepareAddReserve({required AddReserve req}) => ScaasSdk
       .instance
       .api
       .scaasSdkWalletWalletPrepareAddReserve(that: this, req: req);
 
-  ///Prepares `UABurn` (spec §21): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UABurn` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> prepareBurn({required Burn req}) => ScaasSdk.instance.api
       .scaasSdkWalletWalletPrepareBurn(that: this, req: req);
 
-  ///Prepares `UACancelNonce` (spec §21): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UACancelNonce` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> prepareCancelNonce({required CancelNonce req}) => ScaasSdk
       .instance
       .api
       .scaasSdkWalletWalletPrepareCancelNonce(that: this, req: req);
 
-  ///Prepares `UADelegateRevoke` (spec §21): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UADelegateRevoke` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> prepareDelegateRevoke({required DelegateRevoke req}) =>
       ScaasSdk.instance.api.scaasSdkWalletWalletPrepareDelegateRevoke(
         that: this,
@@ -38072,26 +38545,27 @@ class WalletImpl extends RustOpaque implements Wallet {
       .api
       .scaasSdkWalletWalletPreparePayeeFee(that: this, req: req);
 
-  /// `UARelayFee`: a fee bound to the relayed call by its hash; the review lists the call's target and length.
+  /// `UARelayFee`: a fee bound to the relayed call by its hash; the review lists the call's target and length. A call that
+  /// is an `imported` operation not yet followed ([`crate::op::Op::follow_imported`]) is `Argument` (review B-1).
   Future<ArcPrepared> prepareRelayFee({required RelayFee req}) => ScaasSdk
       .instance
       .api
       .scaasSdkWalletWalletPrepareRelayFee(that: this, req: req);
 
-  ///Prepares `UARevokeMandate` (spec §21): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UARevokeMandate` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> prepareRevokeMandate({required RevokeMandate req}) =>
       ScaasSdk.instance.api.scaasSdkWalletWalletPrepareRevokeMandate(
         that: this,
         req: req,
       );
 
-  ///Prepares `UASetMandate` (spec §21): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetMandate` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> prepareSetMandate({required SetMandate req}) => ScaasSdk
       .instance
       .api
       .scaasSdkWalletWalletPrepareSetMandate(that: this, req: req);
 
-  ///Prepares `UASetPayee` (spec §21): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetPayee` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> prepareSetPayee({required SetPayee req}) => ScaasSdk
       .instance
       .api
@@ -38104,35 +38578,35 @@ class WalletImpl extends RustOpaque implements Wallet {
       .api
       .scaasSdkWalletWalletPrepareTransfer(that: this, req: req);
 
-  ///Prepares `UAUnwrap` (spec §21): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAUnwrap` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> prepareUnwrap({required Unwrap req}) => ScaasSdk
       .instance
       .api
       .scaasSdkWalletWalletPrepareUnwrap(that: this, req: req);
 
-  ///Prepares `UAUnwrapLeg` (spec §21): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAUnwrapLeg` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> prepareUnwrapLeg({required UnwrapLeg req}) => ScaasSdk
       .instance
       .api
       .scaasSdkWalletWalletPrepareUnwrapLeg(that: this, req: req);
 
-  ///Prepares `UAUnwrapToUA` (spec §21): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAUnwrapToUA` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> prepareUnwrapToUa({required UnwrapToUa req}) => ScaasSdk
       .instance
       .api
       .scaasSdkWalletWalletPrepareUnwrapToUa(that: this, req: req);
 
-  ///Prepares `Wrap` (spec §21): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `Wrap` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> prepareWrap({required Wrap req}) => ScaasSdk.instance.api
       .scaasSdkWalletWalletPrepareWrap(that: this, req: req);
 
-  ///Prepares `WrapLeg` (spec §21): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `WrapLeg` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> prepareWrapLeg({required WrapLeg req}) => ScaasSdk
       .instance
       .api
       .scaasSdkWalletWalletPrepareWrapLeg(that: this, req: req);
 
-  ///Prepares `WrapToUA` (spec §21): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `WrapToUA` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> prepareWrapToUa({required WrapToUa req}) => ScaasSdk
       .instance
       .api
@@ -38145,9 +38619,9 @@ class WalletImpl extends RustOpaque implements Wallet {
       .api
       .scaasSdkWalletWalletSubmitNativeSend(that: this, q: q);
 
-  /// The profile's tokens and, with `with_index`, every token of the factory's index (unlisted unless on the list), each read
-  /// once per session. `ChainUnknown`; `ProfileMismatch`: a token's `chainUid()` is not the profile's; `Argument`: the
-  /// index asked of a profile without a factory.
+  /// The chain profile's tokens and, with `with_index`, every token of the factory's index (unlisted unless on the list), each read
+  /// once per session. `ChainUnknown`; `ChainProfileMismatch`: a token's `chainUid()` is not the chain profile's; `Argument`: the
+  /// index asked of a chain profile without a factory.
   Future<List<TokenInfo>> tokens({
     required String chain,
     required bool withIndex,

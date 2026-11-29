@@ -365,6 +365,7 @@ pub fn word(s: &OpState) -> &'static str {
             InFlight::TxFinalFailed => "in flight: its transaction reverted, it may still land",
             InFlight::TxReplaced => "in flight: its transaction replaced, it may still land",
             InFlight::SimRefused => "in flight: simulation refused, not sent",
+            InFlight::Imported => "in flight: imported, not read or sent yet",
         },
     }
 }

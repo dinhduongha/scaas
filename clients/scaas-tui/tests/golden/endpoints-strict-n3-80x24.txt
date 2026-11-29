@@ -15,7 +15,7 @@ scaas-tui  Seeds  Accounts  Activity [Endpoints] Settings
 │       host rpc.example                                                       │
 │       health: no failure seen                                                │
 │gateways:                                                                     │
-│  the fan-out is the profile's: each quote names the gateways a send goes to  │
+│  fan-out is the chain profile's: each quote names the gateways a send goes to│
 │  #0  decides  named    gw0                                                   │
 │       host 127.0.0.3                                                         │
 │                                                                              │

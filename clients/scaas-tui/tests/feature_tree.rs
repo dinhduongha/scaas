@@ -103,7 +103,7 @@ fn feature_tree() {
     assert_eq!(sets(&default), vec!["pqz-set-n2304-kmax4096"]);
     assert!(!has_crate(&default, "pqvault-core"));
     // the features off by default stay out of it
-    for f in ["admin", "dev-profiles", "test-hooks"] {
+    for f in ["admin", "dev-chain-profiles", "test-hooks"] {
         assert!(
             !default.contains(&format!("scaas-tui feature \"{f}\"")),
             "{f}"

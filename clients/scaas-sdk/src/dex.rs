@@ -28,12 +28,12 @@ use std::sync::Arc;
 const ZERO20: &str = "0x0000000000000000000000000000000000000000";
 const ZERO32: &str = "0x0000000000000000000000000000000000000000000000000000000000000000";
 
-/// The signer's UA kind enabled on the chain's profile, as `Op::prepare` checks it (owner 2026-11-22: `KindDisabled` before
+/// The signer's UA kind enabled on the chain profile, as `Op::prepare` checks it (owner 2026-11-22: `KindDisabled` before
 /// anything is read or signed; T26 B2-8).
 fn kind_gate(sdk: &Sdk, chain: &str, signer: &KeyRef) -> Result<(), SdkError> {
     if let KeyRef::Ua { kind, .. } = signer {
-        let (profile, _, _) = evm(sdk, chain)?;
-        crate::op::ua_kind_enabled(&profile, *kind)?;
+        let (chain_profile, _, _) = evm(sdk, chain)?;
+        crate::op::ua_kind_enabled(&chain_profile, *kind)?;
     }
     Ok(())
 }
@@ -61,7 +61,7 @@ pub struct TradeOrder {
     pub signer: KeyRef,
     pub chain: String,
     pub sell_token: String,
-    /// a DEX of the profile's list (CLI-SGN-35)
+    /// a DEX of the chain profile's list (CLI-SGN-35)
     pub dex: String,
     pub receive_token: String,
     pub amount: String,
@@ -124,7 +124,7 @@ pub struct WrapOrder {
     pub chain: String,
     /// the underlying: the order's domain
     pub token: String,
-    /// a wrapper of the profile's list
+    /// a wrapper of the chain profile's list
     pub wrapped_token: String,
     pub amount: String,
     pub min_minted: String,
@@ -177,7 +177,7 @@ pub struct CancelAll {
     pub signer: KeyRef,
     pub chain: String,
     pub sell_token: String,
-    /// the DEX whose factory names the sell token's form; on the profile's list
+    /// the DEX whose factory names the sell token's form; on the chain profile's list
     pub dex: String,
     pub batch: String,
     /// `None`: the lane's floor read now plus one (every order signed at the floor)
@@ -200,7 +200,7 @@ pub struct LiquidityToken {
 pub struct LiquidityOrder {
     pub signer: KeyRef,
     pub chain: String,
-    /// a DEX of the profile's list with its liquidity mark
+    /// a DEX of the chain profile's list with its liquidity mark
     pub dex: String,
     pub inputs: Vec<LiquidityToken>,
     pub outputs: Vec<LiquidityToken>,
@@ -345,12 +345,8 @@ async fn floor(
 
 /// The gateway list of `chain` and its chain id (`SubmitPathNone` without one).
 fn gateways(sdk: &Sdk, chain: &str) -> Result<(NodeClient, u64), SdkError> {
-    let c = sdk
-        .chains
-        .iter()
-        .find(|c| c.profile.key == chain)
-        .ok_or(SdkError::ChainUnknown)?;
-    let (Some(list), Some(id)) = (c.gateways.clone(), c.profile.chain_id) else {
+    let c = sdk.chain(chain)?;
+    let (Some(list), Some(id)) = (c.gateways.clone(), c.chain_profile.chain_id) else {
         return Err(SdkError::SubmitPathNone);
     };
     Ok((NodeClient::new(list)?, id))
@@ -366,15 +362,15 @@ enum Read {
 }
 
 /// `body` posted by `route` to the first gateway that answers (a refusal is final). A gateway is used only once its own
-/// `GET /v1/gateway` names the profile's `chain_uid` for the chain (NODE-GW-05); one that names another is not used, and
-/// with none left that is `ProfileMismatch`.
+/// `GET /v1/gateway` names the chain profile's `chain_uid` for the chain (NODE-GW-05); one that names another is not used, and
+/// with none left that is `ChainProfileMismatch`.
 async fn post(sdk: &Sdk, chain: &str, route: &str, body: &Value) -> Result<(), SdkError> {
     let (node, id) = gateways(sdk, chain)?;
-    let (profile, _, _) = evm(sdk, chain)?;
+    let (chain_profile, _, _) = evm(sdk, chain)?;
     let (mut last, mut mismatch) = (None, false);
     for i in 0..node.list().len() {
         match node.gateway_at(i).await {
-            Ok(v) if announces(&v, id, &profile.chain_uid) => {}
+            Ok(v) if announces(&v, id, &chain_profile.chain_uid) => {}
             Ok(_) => {
                 mismatch = true;
                 continue;
@@ -396,7 +392,7 @@ async fn post(sdk: &Sdk, chain: &str, route: &str, body: &Value) -> Result<(), S
         }
     }
     if mismatch {
-        return Err(SdkError::ProfileMismatch);
+        return Err(SdkError::ChainProfileMismatch);
     }
     Err(SdkError::Rpc(scaas_rpc::RpcError::EndpointAllFailed {
         last,
@@ -418,11 +414,11 @@ fn announces(v: &Value, id: u64, chain_uid: &str) -> bool {
 
 /// The tokens and the DEX an order touches, each with its mark (`listed <symbol>` or `unlisted`).
 fn marks(sdk: &Sdk, chain: &str, dex: &[u8; 20], tokens: &[[u8; 20]]) -> Vec<ReviewField> {
-    let profile = sdk.evm(chain).map(|(p, _, _)| p).ok();
+    let chain_profile = sdk.evm(chain).map(|(p, _, _)| p).ok();
     let mut out = vec![field("dex", &hex(dex), "listed", Source::Derived)];
     for t in tokens {
         let a = hex(t);
-        let display = profile
+        let display = chain_profile
             .as_ref()
             .and_then(|p| p.tokens.iter().find(|l| l.address.eq_ignore_ascii_case(&a)))
             .map_or("unlisted".to_string(), |l| format!("listed {}", l.symbol));
@@ -501,7 +497,7 @@ impl Dex {
         self.read(chain, Read::Orders(maker)).await
     }
 
-    /// Prepares a trade order (CLI-SGN-35): `DexNotListed` for a DEX off the profile's list, before any read; the sell token's
+    /// Prepares a trade order (CLI-SGN-35): `DexNotListed` for a DEX off the chain profile's list, before any read; the sell token's
     /// form from the DEX's factory (a SCaaS token: a `UATradeOrder` in its domain, `from` the signer's id; an outside token: a
     /// `DexOrder` in the DEX's, `from` an EVM key's address); the review lists every signed field, `minFill` as signed.
     pub async fn prepare_trade_order(
@@ -517,7 +513,7 @@ impl Dex {
                 listed(&sdk, &req.chain, &dex)?;
                 let sell = addr20(&req.sell_token.to_ascii_lowercase())?;
                 let receive = addr20(&req.receive_token.to_ascii_lowercase())?;
-                let (profile, chain_id, pool) = evm(&sdk, &req.chain)?;
+                let (chain_profile, chain_id, pool) = evm(&sdk, &req.chain)?;
                 let ua = scaas_token(&pool, dex, sell).await?;
                 drop(key_opened(&sdk, &req.signer).await?);
                 let from = id_of(&sdk, &req.signer, if ua { "bytes32" } else { "address" }).await?;
@@ -575,7 +571,7 @@ impl Dex {
                     sell_token: sell,
                     outside: !ua,
                     dexes: addrs(
-                        &profile
+                        &chain_profile
                             .dexes
                             .iter()
                             .map(|d| d.address.clone())
@@ -633,7 +629,7 @@ impl Dex {
     }
 
     /// Signs a prepared trade order and places it (`POST /v1/dex/orders`) at the first gateway that answers, every gateway's
-    /// `chain_uid` checked first (`ProfileMismatch`); a refusal is final (`Rpc` with the node's code). Returns the order hash.
+    /// `chain_uid` checked first (`ChainProfileMismatch`); a refusal is final (`Rpc` with the node's code). Returns the order hash.
     /// A liquidity order is not placed here (`Argument`): its job is the planner's.
     pub async fn place(&self, order: Arc<PreparedOrder>) -> Result<String, SdkError> {
         let Some(body) = order.body.clone() else {
@@ -726,7 +722,7 @@ impl Dex {
 
     /// Prepares the cancel of one order (an operation of spec §13): a 32-byte `from` is a SCaaS sell token's `UATradeOrder`,
     /// cancelled by `CancelUAOrder` on that token whatever its DEX (a cancel only protects the signer, NODE-DEX-16); an
-    /// address `from` an outside token's order, cancelled by `CancelDexOrder` on its DEX, which must be on the profile's list.
+    /// address `from` an outside token's order, cancelled by `CancelDexOrder` on its DEX, which must be on the chain profile's list.
     /// The signer must be the order's `from` (`Argument`).
     pub async fn prepare_cancel_order(&self, req: CancelOrder) -> Result<Arc<Prepared>, SdkError> {
         let sdk = self.sdk.clone();
@@ -793,14 +789,14 @@ impl Dex {
     }
 
     /// Prepares a wrap order (`UAWrapOrder`, an operation of spec §13): signed in the underlying's domain under
-    /// `Expect::WrapOrder`, sent to the wrapper's `mtxWrapOrder`; `DexNotListed` for a wrapper off the profile's list.
+    /// `Expect::WrapOrder`, sent to the wrapper's `mtxWrapOrder`; `DexNotListed` for a wrapper off the chain profile's list.
     pub async fn prepare_wrap_order(&self, req: WrapOrder) -> Result<Arc<Prepared>, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                let (profile, chain_id, pool) = evm(&sdk, &req.chain)?;
+                let (chain_profile, chain_id, pool) = evm(&sdk, &req.chain)?;
                 let wrapper = addr20(&req.wrapped_token.to_ascii_lowercase())?;
-                let wrappers = addrs(&profile.wrappers)?;
+                let wrappers = addrs(&chain_profile.wrappers)?;
                 if !wrappers.contains(&wrapper) {
                     return Err(SdkError::DexNotListed);
                 }
@@ -861,7 +857,7 @@ impl Dex {
     }
 
     /// Prepares a liquidity order (`LiquidityOrder` in its DEX's domain, `liquidity_order_typed_data`): `DexNotListed` for a
-    /// DEX off the profile's list or without its liquidity mark; the plan tokens' forms from the DEX's factory; checked under
+    /// DEX off the chain profile's list or without its liquidity mark; the plan tokens' forms from the DEX's factory; checked under
     /// `Expect::LiquidityOrder` when signed (`sign_order`). Its `mtxLiquidity` job is the planner's (not placed here).
     pub async fn prepare_liquidity_order(
         &self,
@@ -877,7 +873,7 @@ impl Dex {
                 if !entry.liquidity {
                     return Err(SdkError::DexNotListed);
                 }
-                let (profile, chain_id, pool) = evm(&sdk, &req.chain)?;
+                let (chain_profile, chain_id, pool) = evm(&sdk, &req.chain)?;
                 let from = id_of(&sdk, &req.signer, "bytes32").await?;
                 let account = id32(&from)?;
                 let plan = |l: &[LiquidityToken]| -> Result<Vec<Value>, SdkError> {
@@ -923,9 +919,9 @@ impl Dex {
                     chain_id,
                     chain_uid: uid,
                     order: order.clone(),
-                    dexes: addrs(&profile.dexes.iter().map(|d| d.address.clone()).collect::<Vec<_>>())?,
+                    dexes: addrs(&chain_profile.dexes.iter().map(|d| d.address.clone()).collect::<Vec<_>>())?,
                     liquidity_dexes: addrs(
-                        &profile
+                        &chain_profile
                             .dexes
                             .iter()
                             .filter(|d| d.liquidity)

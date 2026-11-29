@@ -480,7 +480,9 @@ fn any_review_is_drawn_and_gated() {
         t.h = 24 + g.below(17) as u16;
         let width = usize::from(t.w) - 2;
         let r = t.app.review().unwrap().clone();
-        let (lines, _) = ui_review::doc(&r, &limits(), &[], LOOK, width);
+        // the document the app draws: its gateways' labels (a missing label's text is longer and may wrap)
+        let gws = t.app.gateways.get(CHAIN).cloned().unwrap_or_default();
+        let (lines, _) = ui_review::doc(&r, &limits(), &gws, LOOK, width);
         for l in &lines {
             assert!(
                 l.width() <= width,
@@ -903,7 +905,7 @@ fn quote_shown_whole() {
     assert_eq!(row("cap: cost"), format!("{} wei", l.max_cost));
     assert_eq!(row("fee to relayer"), "0");
     assert_eq!(row("gateways"), "#0 gw-alpha, #1 gw-beta");
-    assert_eq!(row("fan-out"), "2 of the profile's 2");
+    assert_eq!(row("fan-out"), "2 of the chain profile's 2");
 }
 
 fn seed(id: &str) -> SeedInfo {

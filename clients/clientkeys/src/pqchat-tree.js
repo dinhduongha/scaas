@@ -58,7 +58,7 @@ export const sibling = (x, n) => {
 export const directPath = (x, n) => {
   if (!(Number.isInteger(x) && x >= 0 && x < nodeWidth(n))) refuse("PqChatShape");
   const out = [];
-  for (let r = root(n); x !== r; ) out.push((x = parent(x, n)));
+  for (let r = root(n); x !== r;) out.push((x = parent(x, n)));
   return out;
 };
 /** The sibling of `x` and of each node of its direct path but the root. */

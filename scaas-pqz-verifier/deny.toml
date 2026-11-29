@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+# cargo-deny policy of scaas-pqz-verifier (owner 2026-11-28): scaas-node's (scaas-node/deny.toml, itself scaas-rpc's;
+# cargo-deny 0.22.1) with the verifier's own exceptions below, each naming its crate, path and reason. Gate: `cargo deny
+# --locked check -D index-failure` (CI job `scaas-pqz-verifier`, deps-weekly.yml). Changes move only with old -> new in the
+# commit; .cargo/audit.toml carries the same vulnerability exceptions for cargo audit.
+
+[graph]
+all-features = true
+
+[advisories]
+# Every advisory in the RustSec database fails the check, unmaintained and unsound included; an exception needs an
+# `ignore` entry with its reason. `unsound = "all"`: cargo-deny's default checks unsound advisories of direct dependencies
+# only (node-deps review A-1, 2026-11-28). `unmaintained = "all"`: from cargo-deny 0.22.0 the default checks unmaintained
+# advisories of workspace crates only.
+version = 2
+yanked = "deny"
+unsound = "all"
+unmaintained = "all"
+ignore = [
+  # crypto-bigint 0.5.5 (timing variability in constant-time operations: subtraction, zero counting, division and
+  # Montgomery multiplication may branch on secrets depending on compiler and CPU; fix only in 0.7.6+) stays in the graph
+  # through alloy 1.6 (alloy-primitives / alloy-signer -> k256 0.13.4 -> elliptic-curve 0.13.8, the last 0.13, and
+  # alloy-signer -> elliptic-curve 0.13.8 directly), on public data only in the normal graph: signature recovery and the
+  # types of the chain reads. With dev-dependencies in cargo-deny's graph this ignore also covers the dev-only
+  # alloy-signer-local path (the tests' keys); CI checks that alloy-signer-local stays out of the normal graph. The verdict key no longer touches it: since the
+  # CTR-PQZ-28 Change of 2026-11-28 the binary signs every PqzVerdict with k256 0.14.0 (crypto-bigint 0.7.10, src/key.rs),
+  # its secret read raw from the keystore; alloy's PrivateKeySigner is a dev-dependency only (the reference in
+  # tests/verdict_key.rs, the anvil tests' wallets). Exit: alloy on k256 >= 0.14 (checked alloy 2.6.1, 2026-11-28:
+  # alloy-signer and alloy-primitives 1.7.3 still require k256 ^0.13).
+  { id = "RUSTSEC-2026-0387", reason = "via alloy 1.6's k256 0.13.4 on public data only; the verdict key signs with k256 0.14.0; exit alloy on k256 >= 0.14 (checked alloy 2.6.1, 2026-11-28); review by 2027-02-28" },
+  # lru 0.16.4 (unsound: `LruCache::pop` may use freed memory when a key's Drop panics and the panic is caught) via
+  # alloy-provider 1.6.3, whose caches key on u64 block numbers and B256 hashes: no key Drop can panic. Fixed in lru
+  # 0.18.2, which alloy-provider >= 2.4.0 (2026-08-12) requires (checked 2.6.1, 2026-11-28; 2.0-2.3 are still on ^0.16):
+  # remove with the move to alloy >= 2.4, its own round.
+  { id = "RUSTSEC-2026-0253", reason = "lru 0.16.4 via alloy-provider 1.6.3, u64 / B256 keys whose Drop cannot panic; fix needs alloy-provider >= 2.4 (checked 2.6.1, 2026-11-28); review by 2027-02-28" },
+  # unmaintained, no vulnerability
+  { id = "RUSTSEC-2024-0436", reason = "paste: proc macro of alloy-primitives and ark-ff 0.5, build-time only, not in the runtime" },
+  { id = "RUSTSEC-2026-0441", reason = "pin-utils: wasm32 only (wasmtimer 0.4.3 of alloy 1.6), never built for the verifier; unmaintained, no vulnerability" },
+  { id = "RUSTSEC-2026-0165", reason = "pqcrypto-falcon: dev-dependency only (tests/anvil.rs, the holders' Falcon-512 signer)" },
+  { id = "RUSTSEC-2026-0163", reason = "pqcrypto-internals: through the dev-dependency pqcrypto-falcon only" },
+  { id = "RUSTSEC-2026-0162", reason = "pqcrypto-traits: dev-dependency only, with pqcrypto-falcon" },
+]
+
+[licenses]
+version = 2
+# Permissive licences only, compatible with LicenseRef-Vegan-Community-1.0 (scaas-rpc's list, its TLS licences included).
+allow = [
+  "MIT",
+  "MIT-0",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "BSL-1.0",
+  "CC0-1.0",
+  "ISC",
+  "CDLA-Permissive-2.0",
+  "Unicode-3.0",
+  "Unlicense",
+  "Zlib",
+]
+confidence-threshold = 0.9
+
+[licenses.private]
+# In-repo crates (publish = false) carry the repository licence.
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+deny = [{ crate = "aes", deny-multiple-versions = true }, { crate = "curve25519-dalek", deny-multiple-versions = true }]
+# aes 0.8.4 is eth-keystore 0.5.0's, the verifier's direct dependency (its keystore reader: AES-128-CTR, read once at
+# start); pqzl is on aes 0.9. Remove with an eth-keystore release on aes 0.9 or another keystore reader.
+skip = [
+  { crate = "aes@0.8.4", reason = "eth-keystore 0.5.0, the verifier's direct keystore reader; pqzl is on aes 0.9" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

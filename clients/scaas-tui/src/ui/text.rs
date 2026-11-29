@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Untrusted text (CLI-TUI-05, spec §9). Text the TUI did not write (from a chain, a node, a profile, the keystore's labels,
+//! Untrusted text (CLI-TUI-05, spec §9). Text the TUI did not write (from a chain, a node, a chain profile, the keystore's labels,
 //! an endpoint, a file) reaches a screen only as [`Inert`], whose one field is private: the builders below are the only way to
 //! make one, and render functions take `&Inert` or the TUI's own `&'static str`, never a `String`. Every builder draws a
 //! character the allow-list does not pass as a visible escape `\u{XXXX}` (a backslash too, so an escape in the text cannot pass

@@ -467,11 +467,11 @@ fn look_from_locale() {
     assert!(utf8_locale(env(&[("LC_ALL", ""), ("LANG", "vi_VN.UTF-8")])));
 }
 
-/// The Runner over a real `Sdk` (no profiles, a memory store): `vault seeds` comes back as a message.
+/// The Runner over a real `Sdk` (no chain profiles, a memory store): `vault seeds` comes back as a message.
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn runner_reads_seeds() {
     let sdk = scaas_sdk::Sdk::open(scaas_sdk::SdkConfig {
-        profiles: vec![],
+        chain_profiles: vec![],
         store: scaas_sdk::vault::MemoryStore::new(),
         authenticator: None,
         rp_id: None,

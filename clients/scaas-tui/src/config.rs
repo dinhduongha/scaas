@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The TUI's files (spec §10, CLI-TUI-06, CLI-TUI-12): `$XDG_CONFIG_HOME/scaas/tui.toml` (the session's settings and lower
-//! caps) and the endpoint overlay `$XDG_CONFIG_HOME/scaas/endpoints.toml` (named endpoints added to a profile, a stronger
+//! caps) and the endpoint overlay `$XDG_CONFIG_HOME/scaas/endpoints.toml` (named endpoints added to a chain profile, a stronger
 //! policy, credentials by file or environment variable name). Every file is bounded (64 KiB) and parsed with unknown fields
 //! refused; a refusal names its code and where, never a value from the file (no URL, no credential). UNAUDITED.
 
@@ -68,7 +68,7 @@ pub struct TuiConfig {
     /// CLI-TUI-14: public values by OSC 52, off by default
     pub clipboard: bool,
     pub keymap: Keymap,
-    pub default_profile: Option<String>,
+    pub default_chain_profile: Option<String>,
     pub caps: Caps,
     /// plan T14 part A (owner 2026-11-27): a PqVault instance per chain profile, in place of the factory catalogue's (a test
     /// chain, a private instance); shown as such on every vault screen
@@ -90,7 +90,7 @@ impl Default for TuiConfig {
             ascii: false,
             clipboard: false,
             keymap: Keymap::Basic,
-            default_profile: None,
+            default_chain_profile: None,
             caps: Caps::default(),
             pqvault: std::collections::BTreeMap::new(),
         }
@@ -167,7 +167,7 @@ pub fn apply_caps(caps: &Caps, build: &Limits, limits: &mut Limits) -> Result<()
 #[serde(deny_unknown_fields)]
 struct Overlay {
     #[serde(default)]
-    profiles: std::collections::BTreeMap<String, OverlayProfile>,
+    chain_profiles: std::collections::BTreeMap<String, OverlayProfile>,
 }
 
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq)]
@@ -226,7 +226,7 @@ struct Credential {
     env: Option<String>,
 }
 
-/// Which list of a profile an added endpoint is in.
+/// Which list of a chain profile an added endpoint is in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum List {
     Rpc,
@@ -236,7 +236,7 @@ pub enum List {
 /// An endpoint the overlay added, as the endpoints screen shows it (plan T6).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Added {
-    pub profile: String,
+    pub chain_profile: String,
     pub list: List,
     /// its place in the list after the overlay
     pub index: usize,
@@ -320,7 +320,7 @@ fn add(list: &mut Vec<EndpointConfig>, eps: &[OverlayEndpoint]) -> Result<Vec<us
             back.push(c);
         }
     }
-    // the places: the `first` ones from 0, the others after the profile's own
+    // the places: the `first` ones from 0, the others after the chain profile's own
     let (k, n) = (front.len(), list.len());
     let (mut f, mut b) = (0, n + k);
     let places = eps
@@ -336,20 +336,26 @@ fn add(list: &mut Vec<EndpointConfig>, eps: &[OverlayEndpoint]) -> Result<Vec<us
     Ok(places)
 }
 
-/// Applies `endpoints.toml`'s text to the profiles: named endpoints added (first or appended), a stronger policy; refused: a
-/// profile key the build has not, a weaker policy, a credential value or a credential file readable by others. The SDK then
+/// Applies `endpoints.toml`'s text to the chain profiles: named endpoints added (first or appended), a stronger policy; refused: a
+/// chain profile key the build has not, a weaker policy, a credential value or a credential file readable by others. The SDK then
 /// checks the lists themselves at `Sdk::open` (schemes, duplicates, `strict_majority` with one endpoint).
-pub fn apply_overlay(text: &str, profiles: &mut [ChainProfile]) -> Result<Vec<Added>, Refused> {
+pub fn apply_overlay(
+    text: &str,
+    chain_profiles: &mut [ChainProfile],
+) -> Result<Vec<Added>, Refused> {
     let o: Overlay = toml::from_str(text)
         .map_err(|e| toml_refused("OverlayRefused", "endpoints.toml", text, &e))?;
     let mut added = Vec::new();
-    for (key, op) in &o.profiles {
-        let p = profiles.iter_mut().find(|p| &p.key == key).ok_or_else(|| {
-            Refused::new(
-                "OverlayProfileUnknown",
-                "endpoints.toml: a profile the build has not",
-            )
-        })?;
+    for (key, op) in &o.chain_profiles {
+        let p = chain_profiles
+            .iter_mut()
+            .find(|p| &p.key == key)
+            .ok_or_else(|| {
+                Refused::new(
+                    "OverlayProfileUnknown",
+                    "endpoints.toml: a chain profile the build has not",
+                )
+            })?;
         match (p.rpc_policy, op.rpc_policy) {
             (_, None) | (Policy::Failover, Some(Pol::Failover)) => {}
             (_, Some(Pol::StrictMajority)) => p.rpc_policy = Policy::StrictMajority,
@@ -364,7 +370,7 @@ pub fn apply_overlay(text: &str, profiles: &mut [ChainProfile]) -> Result<Vec<Ad
             (List::Gateways, &op.gateways, gateways),
         ] {
             added.extend(eps.iter().zip(places).map(|(e, index)| Added {
-                profile: key.clone(),
+                chain_profile: key.clone(),
                 list,
                 index,
                 label: e.label.clone(),

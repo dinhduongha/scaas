@@ -10,7 +10,7 @@
 
 | Section | Subsections |
 |---|---|
-| 1. [Positioning](#positioning) | [Authority model](#authority-model) · [What SCaaS is not](#what-scaas-is-not) · [Profiles](#profiles) |
+| 1. [Positioning](#positioning) | [Authority model](#authority-model) · [What SCaaS is not](#what-scaas-is-not) · [Chain profiles](#chain-profiles) |
 | 2. [Service model](#service-model) | |
 | 3. [Components](#components) | |
 | 4. [Contract layer](#contract-layer) | [EVM token tree](#evm-token-tree) · [Meta-transactions](#meta-transactions) · [Accounts and keys](#accounts-and-keys) · [Confidential balances](#confidential-balances) · [Trading](#trading) · [Non-EVM families](#non-evm-families) |
@@ -144,17 +144,21 @@ Design consequences:
 | A single-ERP product | Any ERP integrates through the same job API ([integration.md](integration.md)) |
 | A market maker or profit-seeking relayer market | Relayer economics are cost recovery between parties with aligned interests; token fee 0 is the B2B default ([Economics](#economics)) |
 
-<a id="profiles"></a>
-### 1.3 Profiles
+<a id="chain-profiles"></a>
+### 1.3 Chain profiles
 
-| Profile | Chains | Mesh | Typical relayers | Data exposure |
+| Chain profile | Chains | Mesh | Typical relayers | Data exposure |
 |---|---|---|---|---|
 | **Public** (`profile = public`) | Public networks (EVM chains by tier, [NET-EVM-20](networks/evm.md#NET-EVM-20); Cosmos chains, Sui, Aptos, GRAM, Solana, Stellar, Pi Network) | Open mesh (gossip, opt-in per chain, policy and job) plus the pull bus for partners | Issuer, distributors, partners, third-party open relayers | The ledger is public; private windows and the per-job bus scope control what is offered to peers ([INT-ERP-15](integration.md#INT-ERP-15)) |
 | **Private / PoA** (`profile = private`, the default) | A permissioned chain (reference: SCaaS testnet, Nethermind, Clique, one signer, forks through Fusaka, base fee 0; [networks/evm.md](networks/evm.md)) | No gossip, ever; pull bus only to admitted private peers, served by the origin only, over PQ-protected carriers | The operator's own nodes and admitted private peers | Chain-local; intents never leave the admitted set ([NODE-MESH-06](node/mesh.md#NODE-MESH-06), [NODE-MESH-12](node/mesh.md#NODE-MESH-12)) |
 | **Consortium** | A permissioned or public chain shared by members | Pull bus between admitted members (SPKI-pinned mTLS or QUIC), optionally gossip for public chains | Each member runs a node | Per-job `bus_scope`: `restricted` (default), `open` (admitted peers) or `public` (also the open mesh) |
 
-The single-node relayer that serves all three profiles without a mesh is BUILT; the mesh transports are SPECIFIED
+The single-node relayer that serves all three chain profiles without a mesh is BUILT; the mesh transports are SPECIFIED
 ([node/mesh.md](node/mesh.md), [node/gossip.md](node/gossip.md)).
+
+Here a chain profile is the node's setting for a chain (its `profile` field, the mesh's signed `chain_profile`), public or private.
+The SDK's and the CLI's chain profile is another thing: a chain's pinned data, its identity, endpoints and contracts
+([scaas-sdk.md §10](clients/scaas-sdk.md#10-chain-profiles-and-native-chains)).
 
 <a id="service-model"></a>
 ## 2. Service model
@@ -929,7 +933,7 @@ transfer, processor agreements):
    (`job_retention_secs`: 30 days for terminal jobs; feeds 7 days); backups are encrypted, file mode 0600 or database
    grants ([node/store.md](node/store.md)).
 4. **Logs carry no payloads** ([node/ops.md](node/ops.md)).
-5. **Private chains and private bus scope** for data that must not reach third parties ([Profiles](#profiles)).
+5. **Private chains and private bus scope** for data that must not reach third parties ([Chain profiles](#chain-profiles)).
 
 Crypto-shredding, disclosure for reconciliation and the land gate are in
 [integration.md](integration.md#data-protection).
@@ -952,7 +956,7 @@ Crypto-shredding, disclosure for reconciliation and the land gate are in
 | **Outer nonce** | The chain-level nonce or sequence of a relayer lane account; journaled before broadcast ([NODE-LANE-04](node/submit-lanes.md#NODE-LANE-04)). |
 | **Family** | A group of chains sharing one contract code base and one node adapter: `evm` (incl. `hedera`), `cosmos`, `soroban`, `move` (`aptos`, `sui`), `ton`, `solana`. |
 | **Chain** | One network, keyed by `chain_key = family:network` (`evm:100`, `hedera:296`, `sui:mainnet`, `aptos:1`, `ton:-239`, `solana:<genesis>`, `cosmos:<chain-id>`, `soroban:pubnet`). CAIP-2 is a display field only ([INT-ERP-10](integration.md#INT-ERP-10)). |
-| **Profile** | `public` or `private` per chain; default `private` (fails closed). Private-chain intents never leave admitted private peers and never touch gossip. |
+| **Chain profile** | `public` or `private` per chain; default `private` (fails closed). Private-chain intents never leave admitted private peers and never touch gossip. |
 | **Namespace** | The node's tenant unit (`[a-z0-9-]{3,40}`; reserved `~gateway`, `~mesh`, `~dex`): granted chains, token subset, external-client API keys, quotas. The node has no notion of "company" ([NODE-JOB-03](node/job-api.md#NODE-JOB-03)). |
 | **Store** | The node's durable state: jobs, job events, index ranges, configuration, key metadata, audit log, DEX book, mesh tables. SQLite, PostgreSQL or MySQL; one owner process per store ([NODE-STO-04](node/store.md#NODE-STO-04), [NODE-STO-06](node/store.md#NODE-STO-06)). |
 | **Job** | A unit of submission work in the store (`metatx`, `call`, `signed_op` or `tombstone`), identified by `uid` and by its idempotency tuple ([NODE-JOB-02](node/job-api.md#NODE-JOB-02), [NODE-JOB-04](node/job-api.md#NODE-JOB-04)). |

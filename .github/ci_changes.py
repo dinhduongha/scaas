@@ -23,7 +23,7 @@ SC = ["smartcontracts/scripts/", "smartcontracts/vectors/"]
 RT = ["rust-toolchain.toml"]
 # ua-rs and every crate it builds (ua-rs-sign T18): scaas-ct, zether-prover (the Zether facade), pqz-ffi, pqzl, pqz-stmt, Ligero
 # and the parameter sets (the PQZ facade, MD-5); a job over ua-rs reads them all; vendor/ (the third-party sources it builds:
-# PQClean Falcon natively, falcon-rs 0.3.1 on wasm32, CLI-UAL-66) and scripts/vendor.sh, which installs and checks it (ARCH-POS-24)
+# falcon-rs 0.4.0 `round3` and the 0.3.1 it re-exports, every target, CLI-UAL-66) and scripts/vendor.sh, which installs and checks it (ARCH-POS-24)
 VENDOR = ["vendor/", "scripts/vendor.sh"]
 UARS = (
     [
@@ -39,6 +39,9 @@ UARS = (
     + VENDOR
     + RT
 )
+# the profile store (owner 2026-11-27): its own crate, a dependency of the SDK (feature `user-profile`); every job over the SDK
+# reads it
+PROFILE = ["clients/scaas-profile/"]
 JOBS = {
     "contract-evm": ["smartcontracts/evm/"]
     + SC
@@ -56,6 +59,9 @@ JOBS = {
     "node": ["scaas-node/", "clients/ua-rs/", "clients/scaas-rpc/", "smartcontracts/"] + VENDOR + RT,
     # the network crate and the depth scan it takes from ua-rs (json)
     "scaas-rpc": ["clients/scaas-rpc/", "clients/ua-rs/"] + VENDOR + RT,
+    # the reference PQZ verifier (off-chain, its own binary): its crate, scaas-rpc, pqz-ffi / pqz-offchain and what they build
+    # (owner 2026-11-28: its dependency policy runs in CI)
+    "scaas-pqz-verifier": ["scaas-pqz-verifier/", "clients/scaas-rpc/"] + UARS,
     "docs": [""],
     "clientkeys": ["clients/clientkeys/", "smartcontracts/", "scaas-node/src/"] + VENDOR,
     # the directories the pqz job builds and tests (pqzl, ffi, stmt, pqzh/ligero, params, fuzz); pqz-core/nethermind/ (chain
@@ -77,7 +83,8 @@ JOBS = {
     + RT,
     # secret_mul's own tests (ua-rs-sign T3c; T15o closes the gap T20 found: ua-rs and zether-prover only build the crate)
     "scaas-ct": ["clients/scaas-ct/"] + RT,
-    "ua-rs": UARS + ["smartcontracts/"],
+    # the user-profile cell's no-signing gate (CLI-UPR-32) reads scaas-profile's graph too
+    "ua-rs": UARS + ["smartcontracts/"] + PROFILE,
     # the Falcon gate in wasm32 (CLI-UAL-66, Fable audit FR-4): tests/fndsa/wasm over ua-rs and the vectors it compiles in
     "ua-rs-fndsa-wasm": UARS + ["smartcontracts/vectors/"],
     "ua-cxx": ["clients/ua-cxx/", "smartcontracts/vectors/"] + UARS,
@@ -101,6 +108,8 @@ JOBS = {
     + VENDOR
     + RT,
     "ua-dart": ["clients/ua-dart/", "smartcontracts/vectors/", "smartcontracts/evm/"],
+    # the profile store over ua-rs (owner 2026-11-27): its own crate and the vectors it reads (profile/items.json)
+    "scaas-profile": PROFILE + ["smartcontracts/vectors/"] + UARS,
     # the SDK (plan T20) and what it builds: ua-rs, scaas-rpc, zether-prover, pqz-core's crates, the vectors and gas tables it reads
     "scaas-sdk": [
         "clients/scaas-sdk/",
@@ -109,8 +118,9 @@ JOBS = {
         "clients/scaas-ct/",
         "smartcontracts/vectors/",
     ]
+    + PROFILE
     + UARS,
-    "scaas-sdk-wasm": ["clients/scaas-sdk/", "clients/scaas-rpc/"] + UARS,
+    "scaas-sdk-wasm": ["clients/scaas-sdk/", "clients/scaas-rpc/"] + PROFILE + UARS,
     # the CLI `scaas` (plan T22) over the SDK: what the SDK builds, and its own crate
     "scaas-cli": [
         "clients/scaas-cli/",
@@ -120,6 +130,7 @@ JOBS = {
         "clients/scaas-ct/",
         "smartcontracts/vectors/",
     ]
+    + PROFILE
     + UARS,
     # the terminal front-end (scaas-tui plan T1) over the SDK: what the SDK builds, pqvault-core (feature `pqvault`),
     # pqchat-core (feature `pqchat`, plan T14 part C), its own crate
@@ -133,6 +144,7 @@ JOBS = {
         "clients/scaas-ct/",
         "smartcontracts/vectors/",
     ]
+    + PROFILE
     + UARS,
     # PqVault's app core (plan V10) over the SDK: what the SDK builds, and its own crate
     "pqvault-core": [
@@ -143,6 +155,7 @@ JOBS = {
         "clients/scaas-ct/",
         "smartcontracts/vectors/",
     ]
+    + PROFILE
     + UARS,
     # PqChat's app core (pqchat-core plan T2, CLI-PQC-01) over the SDK: the same inputs as pqvault-core's, and its own crate
     "pqchat-core": [
@@ -154,11 +167,14 @@ JOBS = {
         "clients/scaas-ct/",
         "smartcontracts/vectors/",
     ]
+    + PROFILE
+    + UARS,
+    "keystore-vectors": ["clients/scaas-sdk/", "clients/clientkeys/", "smartcontracts/vectors/keystore/"]
+    + PROFILE
     + UARS,
     # the Matrix client crate (CLI-MTX-01): its own crate, the trait crate it implements and pqchat-core (whose e2e helper its
     # e2e includes); no SDK input, it has none
     "scaas-matrix": ["clients/scaas-matrix/", "clients/pqchat-transport/", "clients/pqchat-core/"] + RT,
-    "keystore-vectors": ["clients/scaas-sdk/", "clients/clientkeys/", "smartcontracts/vectors/keystore/"] + UARS,
     # ARCH-POS-13 (ua-rs-sign T15c2): no test feature in a production artifact; every manifest that can reach scaas-ua,
     # zether-prover or pqz-ffi
     "test-features": ["clients/", "pqz-core/ffi/", "scaas-node/Cargo.toml", "scripts/check_test_features.py"]
@@ -168,7 +184,7 @@ JOBS = {
 # ci-full-<group>: the jobs a label or a manual run forces on; ci-full: every job.
 GROUPS = {
     "ci-full-contracts": [j for j in JOBS if j.startswith("contract-")],
-    "ci-full-node": ["node", "scaas-rpc"],
+    "ci-full-node": ["node", "scaas-rpc", "scaas-pqz-verifier"],
     "ci-full-clients": [
         "clientkeys",
         "zether-prover",
@@ -179,6 +195,7 @@ GROUPS = {
         "scaas-tui",
         "pqvault-core",
         "pqchat-core",
+        "scaas-profile",
         "scaas-matrix",
     ]
     + [j for j in JOBS if j.startswith("scaas-sdk")]
@@ -204,6 +221,8 @@ RUNS_READ = {
     "smartcontracts/evm/runs/2026-10-27-metatx-split-node-floor.txt": [
         "node"
     ],  # guard.rs erc1271_floor_covers_forge_minimum
+    # CLI-UPR-32: the ua-rs job's user-profile cell runs it (no signing symbol in the user-profile rlib)
+    "clients/ua-rs/runs/2026-11-27-key-handles-nm.py": ["ua-rs"],
 }
 
 
@@ -234,7 +253,7 @@ def needed(paths, forced=()):
 # every cell builds or reads (the SDK, ffi, lib.sh, the shared rows, the list itself, scaas-rpc, the vectors, ua-rs and its
 # crates) and the generator under runs/ need every enabled cell; a language left out has no cell.
 BINDINGS = "clients/scaas-sdk/bindings/"
-BIND_SHARED = ["clients/scaas-sdk/", "clients/scaas-rpc/", "smartcontracts/vectors/"] + UARS
+BIND_SHARED = ["clients/scaas-sdk/", "clients/scaas-rpc/", "smartcontracts/vectors/"] + PROFILE + UARS
 BIND_RUNS = ["clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh"]
 
 
@@ -353,6 +372,7 @@ if __name__ == "__main__":
         "scaas-tui",
         "pqvault-core",
         "pqchat-core",
+        "scaas-profile",
         "scaas-matrix",
     }
     # plan T20: the SDK's jobs; its generator under runs/ starts the bindings' drift check, other runs/ files nothing
@@ -378,6 +398,10 @@ if __name__ == "__main__":
     assert needed(["clients/pqvault-core/src/lib.rs"])["scaas-tui"]
     assert needed(["clients/pqchat-core/src/topics.rs"])["scaas-tui"]
     assert not needed(["clients/scaas-tui/runs/2026-11-17-scaas-tui-summary.txt"])["scaas-tui"]
+    # owner 2026-11-27: the profile store starts its own job and every job over the SDK; the SDK alone does not start its job
+    prof = {j for j, r in needed(["clients/scaas-profile/src/store.rs"]).items() if r}
+    assert prof >= {"scaas-profile"} | sdk and not needed(["clients/scaas-sdk/src/lib.rs"])["scaas-profile"], prof
+    assert bind_cells(["clients/scaas-profile/src/store.rs"]) == bind_cells(["clients/scaas-sdk/src/lib.rs"])
     assert needed(["smartcontracts/vectors/keystore/keystore.json"])["keystore-vectors"]
     assert all(needed(["docs/x.md"], ["ci-full"]).values())
     assert needed(["docs/x.md"], ["bug", "ci-full-node"]) == needed(
@@ -411,6 +435,7 @@ if __name__ == "__main__":
         "contract-near",
         "contract-cosmos",
         "node",
+        "scaas-pqz-verifier",
         "pqz",
         "zether-prover",
         "scaas-ct",
@@ -433,6 +458,7 @@ if __name__ == "__main__":
         "scaas-tui",
         "pqvault-core",
         "pqchat-core",
+        "scaas-profile",
         "scaas-matrix",
     }
     # CLI-MTX-01: the Matrix crate's job on its own crate, the trait crate and pqchat-core, never on the SDK alone
@@ -447,7 +473,13 @@ if __name__ == "__main__":
     assert needed(["clients/pqchat-transport/src/lib.rs"])["pqchat-core"]
     assert not needed(["clients/scaas-sdk/src/lib.rs"])["scaas-matrix"]
     # the network crate: its own job and the node's (the node builds it); ua-rs (its depth scan) runs it too
-    assert {j for j, r in needed(["clients/scaas-rpc/src/evm.rs"]).items() if r} >= {"scaas-rpc", "node"}
+    assert {j for j, r in needed(["clients/scaas-rpc/src/evm.rs"]).items() if r} >= {
+        "scaas-rpc",
+        "node",
+        "scaas-pqz-verifier",
+    }
+    assert needed(["pqz-core/ffi/offchain/src/lib.rs"])["scaas-pqz-verifier"]
+    assert {j for j, r in needed(["scaas-pqz-verifier/src/lib.rs"]).items() if r} == {"scaas-pqz-verifier", "docs"}
     assert needed(["clients/ua-rs/src/json.rs"])["scaas-rpc"] and not needed(["scaas-node/src/chain.rs"])["scaas-rpc"]
     # ua-rs-sign T18: every job over ua-rs reads the crates ua-rs builds; the bindings over libscaas_ua_c read ua-c and ua-rs
     over = ["ua-rs", "ua-c", "ua-cxx", "ua-qt", "ua-dart-frb", "ua-py", "ua-go", "ua-cs"]

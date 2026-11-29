@@ -86,7 +86,7 @@ class FakeAuth {
 const config = (expect_api = 1, need_features = sdk.features()) => ({
   expect_api,
   need_features,
-  profiles: [],
+  chain_profiles: [],
   rp_id: "wallet.example",
   limits: sdk.limits_default(),
   gas_tables: [],
@@ -205,7 +205,7 @@ test("store, authenticator, PRF, events, copy calls", async () => {
   );
   const id = (await s.vault().import_words({ label: "Main", words: wh, vault_passphrase: secret(PASS) })).id;
   let changed = false;
-  for (let ev; (ev = await sub.next(200)) !== undefined; ) changed ||= "KeystoreChanged" in ev;
+  for (let ev; (ev = await sub.next(200)) !== undefined;) changed ||= "KeystoreChanged" in ev;
   assert.ok(changed, "next: KeystoreChanged");
 
   // the PRF return: a JS authenticator writes it by the copy call; the passkey unlock opens the seed with it
@@ -234,9 +234,9 @@ test("store, authenticator, PRF, events, copy calls", async () => {
   assert.equal(await failure(s.vault().unlock(id, { OpaqueCallRefused: h })), "Argument");
 });
 
-test("an EVM profile opens: the bindings build the SDK's `evm` (decisions CLI-SDK-33 (100))", async () => {
+test("an EVM chain profile opens: the bindings build the SDK's `evm` (decisions CLI-SDK-33 (100))", async () => {
   assert.notEqual(sdk.features() & (1n << 30n), 0n, "the evm bit");
-  const profile = (more) => ({
+  const chainProfile = (more) => ({
     key: "local",
     family: "Evm",
     chain_id: 31337n,
@@ -262,17 +262,17 @@ test("an EVM profile opens: the bindings build the SDK's `evm` (decisions CLI-SD
     disabled_kinds: [],
     ...more,
   });
-  const open = (p) => sdk.open({ ...config(), profiles: [p] }, new MemStore());
-  assert.equal(await failure(open(profile({}))), "Ok");
+  const open = (p) => sdk.open({ ...config(), chain_profiles: [p] }, new MemStore());
+  assert.equal(await failure(open(chainProfile({}))), "Ok");
   // the merge's fields reach the SDK: the OP Stack L1 fee and a disabled kind open; an unknown kind is refused by name
-  assert.equal(await failure(open(profile({ l1_fee: "OpStack", disabled_kinds: ["pqz"] }))), "Ok");
-  assert.equal(await failure(open(profile({ disabled_kinds: ["no-such-kind"] }))), "Argument");
-  // Moonbeam's pinnedReads false (owner 2026-11-22, ARCH-POS-20 (2)): the profile opens; absent, the field is true
-  assert.equal(await failure(open(profile({ pinned_reads: false }))), "Ok");
+  assert.equal(await failure(open(chainProfile({ l1_fee: "OpStack", disabled_kinds: ["pqz"] }))), "Ok");
+  assert.equal(await failure(open(chainProfile({ disabled_kinds: ["no-such-kind"] }))), "Argument");
+  // Moonbeam's pinnedReads false (owner 2026-11-22, ARCH-POS-20 (2)): the chain profile opens; absent, the field is true
+  assert.equal(await failure(open(chainProfile({ pinned_reads: false }))), "Ok");
   // review T26 C-3: a key the record does not have is refused, never dropped (a misspelt field would take its default)
-  assert.equal(await failure(open(profile({ pinnedReads: false }))), "Argument", "a key in another spelling");
+  assert.equal(await failure(open(chainProfile({ pinnedReads: false }))), "Argument", "a key in another spelling");
   const rpc = [{ url: "http://127.0.0.1:9", class: "Named", label: null, auth: null, weight: 1 }];
-  assert.equal(await failure(open(profile({ rpc }))), "Argument", "an endpoint's unknown key");
+  assert.equal(await failure(open(chainProfile({ rpc }))), "Argument", "an endpoint's unknown key");
   assert.equal(await failure(sdk.open({ ...config(), extra: 1 }, new MemStore())), "Argument", "the configuration's");
 });
 

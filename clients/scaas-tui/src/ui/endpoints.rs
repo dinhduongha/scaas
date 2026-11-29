@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The endpoints screen: per profile its RPC policy and what it tolerates, then the RPC list and the gateway list apart; per
+//! The endpoints screen: per chain profile its RPC policy and what it tolerates, then the RPC list and the gateway list apart; per
 //! endpoint its index, "decides" on the first, class, label, host or "label only", health. Never a URL (CLI-RPC-11). UNAUDITED.
 
 use super::layout::wrapped;
@@ -16,7 +16,7 @@ use std::ops::Range;
 pub const HEALTH: &str = "health: the last failure the SDK's errors named (it reports no counts)";
 /// The gateway list's lead.
 pub const FANOUT: &str =
-    "the fan-out is the profile's: each quote names the gateways a send goes to";
+    "fan-out is the chain profile's: each quote names the gateways a send goes to";
 
 fn endpoint(e: &Endpoint, rpc: bool, look: Look, width: usize) -> Vec<Line<'static>> {
     let decides = if e.index == 0 { "decides" } else { "" };
@@ -46,13 +46,13 @@ fn endpoint(e: &Endpoint, rpc: bool, look: Look, width: usize) -> Vec<Line<'stat
 /// The document's lines.
 pub fn doc(vm: &Endpoints, look: Look, width: usize) -> Vec<Line<'static>> {
     let bold = look.style(Style::new().add_modifier(Modifier::BOLD));
-    if vm.profiles.is_empty() {
+    if vm.chain_profiles.is_empty() {
         return vec![Line::from(
             "No chain profile in this build: no endpoint to list.",
         )];
     }
     let mut out = vec![Line::from(HEALTH), Line::from("")];
-    for p in &vm.profiles {
+    for p in &vm.chain_profiles {
         let id = p
             .chain_id
             .map_or(String::new(), |c| format!(" (chain id {c})"));

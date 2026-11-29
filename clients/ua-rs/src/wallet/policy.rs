@@ -1811,10 +1811,10 @@ struct Liquidity<'a> {
 }
 
 /// clientkeys `checkLiquidityOrder` (T21 L40), the same refusals in the same order (a RelayFeeRouter wrap is not offered here,
-/// so its refusal has no input): the DEX on the profile and liquidity-capable; the order's own terms (nonce below 2^128, fee at
+/// so its refusal has no input): the DEX on the chain profile and liquidity-capable; the order's own terms (nonce below 2^128, fee at
 /// most 1 %, flags 4 only, at most eight tokens per list, no token repeated or shared, no zero input maximum, no zero token and
 /// not the position manager); a position needs its manager; a received position `tickLower < tickUpper`, a minimum liquidity
-/// and a profile reader of its manager, else no position field; a partial withdraw receives the position back; the recipient
+/// and a chain profile reader of its manager, else no position field; a partial withdraw receives the position back; the recipient
 /// (0: `from`) is no plan token, manager or DEX; a derived signer gives and a derived recipient receives SCaaS ledger tokens only
 /// and no position; the deadline near. The digest of the rebuilt order.
 fn liquidity_order(td: &TypedData, l: &Liquidity) -> Result<[u8; 32]> {

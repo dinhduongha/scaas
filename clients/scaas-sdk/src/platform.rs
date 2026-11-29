@@ -84,7 +84,9 @@ pub trait Authenticator: Send + Sync {
     ) -> Result<Assertion, AuthError>;
     /// HMAC(platform key, `salt`) of a Keychain / Android Keystore key, written into `out`. `policy` is `Some` when the SDK
     /// enables platform unlock: the key `handle` is made (or checked) under that policy; `None` at an unlock: the existing key
-    /// (closing review P2-8; spec §6.10).
+    /// (closing review P2-8; spec §6.10). A user profile's key `scaas.profile.<id>.unlock` is removed only through the
+    /// `ProfileKeychain`'s `delete` of that name (user-profiles spec §7.6, CLI-UPR-23): an app that keeps it here removes it
+    /// there; with no keychain nothing removes it, and a disabled profile's old wrap still opens nothing (the label, CLI-UPR-12).
     async fn platform_secret(
         &self,
         handle: String,

@@ -2,8 +2,8 @@
 //! The governance-delay sentence (plan T18b; owner 2026-11-18; set-auditor closing review P3-5, spec
 //! 2026-11-17-set-auditor §4 O13): which of a power bit's delay sentences a wallet shows. The marks are
 //! `smartcontracts/vectors/governance/governance_bits.json`'s (a bit whose `sentences` hold `atOnce`, `singleKey`, `locked`);
-//! the values are read on chain as one logical read (one endpoint, the profile's final block; T26 A2-2): the token's
-//! `factory()`, which must be the profile's factory, that factory's `infoOf(token)` (class TOKEN, else `TokenUncatalogued`:
+//! the values are read on chain as one logical read (one endpoint, the chain profile's final block; T26 A2-2): the token's
+//! `factory()`, which must be the chain profile's factory, that factory's `infoOf(token)` (class TOKEN, else `TokenUncatalogued`:
 //! T26 A2-3) and `noticePeriod()`, the token's `grantDelay()`, `lockedFeatures()` and `admin()`. The delay is the longer of the notice period and the grant delay; 0 is
 //! `AtOnce`. A read that fails is an error, never a guessed `AtOnce`. UNAUDITED.
 use super::Admin;
@@ -93,9 +93,9 @@ impl Admin {
                     Some(true) => {}
                 }
                 let token = addr20(&token.to_ascii_lowercase())?;
-                let (profile, _, pool) = evm(&sdk, &chain)?;
-                // T26 A2-3: a token the profile's factory catalogued as a token, else no sentence is built from it
-                let factory = profile
+                let (chain_profile, _, pool) = evm(&sdk, &chain)?;
+                // T26 A2-3: a token the chain profile's factory catalogued as a token, else no sentence is built from it
+                let factory = chain_profile
                     .factory
                     .as_deref()
                     .ok_or(SdkError::TokenUncatalogued)
@@ -103,7 +103,7 @@ impl Admin {
                 let mut arg = [0u8; 32];
                 arg[12..].copy_from_slice(&token);
                 let info = [selector("infoOf(address)").to_vec(), arg.to_vec()].concat();
-                // T26 A2-2: one logical read, on one endpoint at the profile's final block
+                // T26 A2-2: one logical read, on one endpoint at the chain profile's final block
                 let calls: [([u8; 20], Vec<u8>); 6] = [
                     (token, selector("factory()").to_vec()),
                     (factory, info),
@@ -113,7 +113,7 @@ impl Admin {
                     (token, selector("admin()").to_vec()),
                 ];
                 let r = pool
-                    .read_at_block(final_block(&profile), Purpose::Plain, |at| {
+                    .read_at_block(final_block(&chain_profile), Purpose::Plain, |at| {
                         let (pool, calls) = (pool.clone(), calls.clone());
                         async move {
                             let mut out = Vec::with_capacity(calls.len());

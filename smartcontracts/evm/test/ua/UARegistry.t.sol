@@ -230,7 +230,7 @@ contract UARegistryTest is UARegistryBase {
             if (!reg.kindEnabled(kind) || vm.parseJsonBool(j, string.concat(row, ".hederaNative"))) continue;
             bytes memory k = vm.parseJsonBytes(j, string.concat(row, ".keyData"));
             string memory reason = vm.parseJsonString(j, string.concat(row, ".reason"));
-            // T-MEMBER: a hedera-native member outside a Hedera profile is UAMemberUnknown (§1.8), not UAKeyData.
+            // T-MEMBER: a hedera-native member outside a Hedera chain profile is UAMemberUnknown (§1.8), not UAKeyData.
             if (keccak256(bytes(reason)) == keccak256("hedera-native outside a Hedera profile")) {
                 vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAMemberUnknown.selector, _firstMemberId(k)));
             } else {
@@ -383,7 +383,7 @@ contract UARegistryTest is UARegistryBase {
     }
 
     /// Gen 2 may not enable a kind or keyHash group gen 1 enables unflagged (a flagged one is verify-only: `UARegistryLine.t.sol`),
-    /// nor follow a registry of another chain or profile.
+    /// nor follow a registry of another chain or chain profile.
     function test_T_REG_4_gen2Constructor() public {
         UARegistry.KindConfig[] memory c = new UARegistry.KindConfig[](1);
         for (uint256 i; i < KINDS.length; ++i) {

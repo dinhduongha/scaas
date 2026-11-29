@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Plan T32's read part (decisions CLI-SDK-32's Change of 2026-11-22): `wallet().balances` of an SS58 id on Polkadot Hub's EVM
-//! profile reads native DOT from its Substrate side (`FamilyParams::Substrate`), against a fake Substrate JSON-RPC
+//! chain profile reads native DOT from its Substrate side (`FamilyParams::Substrate`), against a fake Substrate JSON-RPC
 //! (`tests/common/fake_http.rs`, local only) answering with scaas-rpc's recorded Westend Asset Hub answers
 //! (`clients/scaas-rpc/tests/fixtures/substrate/`, 2026-11-22). The id is `ua-rs`'s SS58 form of `bip39_abandon`'s bare account
 //! at prefix 42 (`smartcontracts/vectors/native/native.json`). Every refusal beside its control.
@@ -112,8 +112,8 @@ fn params(rpc: &[&str], policy: scaas_rpc::Policy, genesis: &str, prefix: u16) -
     }
 }
 
-/// Polkadot Hub's EVM profile (its EVM endpoint never asked here) with a Substrate side.
-fn profile(family: Family, p: Option<FamilyParams>) -> ChainProfile {
+/// Polkadot Hub's EVM chain profile (its EVM endpoint never asked here) with a Substrate side.
+fn chain_profile(family: Family, p: Option<FamilyParams>) -> ChainProfile {
     ChainProfile {
         key: KEY.into(),
         family,
@@ -144,7 +144,7 @@ fn profile(family: Family, p: Option<FamilyParams>) -> ChainProfile {
 
 async fn open(p: ChainProfile) -> Result<Arc<Sdk>, SdkError> {
     Sdk::open(SdkConfig {
-        profiles: vec![p],
+        chain_profiles: vec![p],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -161,7 +161,7 @@ async fn balances_on(
     policy: scaas_rpc::Policy,
     id: &str,
 ) -> Result<Balances, SdkError> {
-    open(profile(
+    open(chain_profile(
         Family::Evm,
         Some(params(rpc, policy, HUB_GENESIS, 42)),
     ))
@@ -210,7 +210,7 @@ async fn hub_native_id_at_another_prefix_is_refused() {
         "Argument"
     );
     assert_eq!(code(balances(&[&u], ID).await), "Ok", "control");
-    // a `0x` id on the Hub profile is its EVM side's (its EVM endpoint is down here), never an SS58 refusal
+    // a `0x` id on the Hub chain profile is its EVM side's (its EVM endpoint is down here), never an SS58 refusal
     let evm = format!("0x{}", "11".repeat(20));
     assert_eq!(code(balances(&[&u], &evm).await), "EndpointAllFailed");
 }
@@ -227,21 +227,21 @@ async fn hub_substrate_params_are_checked_at_open() {
             p,
         ))
     };
-    let mut near = profile(Family::Near, ok(HUB_GENESIS, 42));
+    let mut near = chain_profile(Family::Near, ok(HUB_GENESIS, 42));
     near.chain_id = None;
     assert_eq!(code(open(near).await), "Argument", "another family");
     assert_eq!(
-        code(open(profile(Family::Evm, ok("0x1234", 42))).await),
+        code(open(chain_profile(Family::Evm, ok("0x1234", 42))).await),
         "Argument",
         "genesis"
     );
     assert_eq!(
-        code(open(profile(Family::Evm, ok(HUB_GENESIS, 46))).await),
+        code(open(chain_profile(Family::Evm, ok(HUB_GENESIS, 46))).await),
         "Argument",
         "prefix 46"
     );
     assert_eq!(
-        code(open(profile(Family::Evm, ok(HUB_GENESIS, 42))).await),
+        code(open(chain_profile(Family::Evm, ok(HUB_GENESIS, 42))).await),
         "Ok",
         "control"
     );

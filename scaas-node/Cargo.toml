@@ -29,7 +29,8 @@ axum = "0.8"
 base64 = "0.22"
 blake2 = "0.11"
 bs58 = "0.5"
-coins-bip32 = "0.12"
+# 0.17 (k256 0.14, out of RUSTSEC-2026-0387) for the mnemonic's BIP-32 derivation (keys.rs); alloy-signer-local 1.6 keeps its own 0.12
+coins-bip32 = "0.17.2"
 ed25519-dalek = "2"
 eth-keystore = "0.5"
 hmac = "0.13"
@@ -77,7 +78,7 @@ p256 = { version = "0.14", default-features = false, features = ["ecdsa"] }
 pqcrypto-falcon = { version = "=0.4.1", default-features = false }
 pqcrypto-traits = { version = "=0.3.5", default-features = false }
 # e2e_ua_portable_soroban: seeded `mldsa65` members for the network-fit msigs, at the pin of `scaas-ua`'s `pq`
-ml-dsa = { version = "=0.1.1", default-features = false }
+ml-dsa = { version = "=0.1.2", default-features = false }
 # e2e_ua_portable_soroban: a seeded `slhdsa128s` member for the relayer-checked msig slot, at the pin of `scaas-ua`'s `pq` (no rng: the FIPS 205 internal functions)
 slh-dsa = { version = "=0.2.0-rc.5", default-features = false }
 

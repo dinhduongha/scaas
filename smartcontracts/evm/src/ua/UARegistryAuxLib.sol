@@ -378,7 +378,7 @@ library UARegistryAuxLib {
         if (!abi.decode(ok, (bool))) revert IUARegistry.UAUnauthorized(u.ua);
     }
 
-    /// Row 10: a slot appended or enabled again by this update is a member of this profile, native or registered under its kind,
+    /// Row 10: a slot appended or enabled again by this update is a member of this chain profile, native or registered under its kind,
     /// and an `msig` member holds no enabled `msig` slot now (a third level; `UAMemberUnknown`). A slot already enabled is never
     /// re-judged here: a member that grew a level since is left out of the bound instead (MM-14).
     function _fresh(Update memory u) private view {

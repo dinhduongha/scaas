@@ -4,7 +4,7 @@
 //! history cursors (spec §8.4: the last block read per watched `(chain, account, token)`; never for a hidden set).
 // without `evm` only the families' rows are written: the watch's cursors and the split registration's proofs are EVM's
 #![cfg_attr(not(feature = "evm"), allow(dead_code))]
-use crate::vault::{StoreError, StorePolicy};
+use crate::vault::{io, StoreError, StorePolicy};
 use crate::{Sdk, SdkError};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -42,7 +42,7 @@ pub(crate) struct Row {
     /// `gateway` or `self`
     pub path: String,
     pub payer: Option<String>,
-    /// the first block a log of the operation may be in: the profile's final block when it was signed (P2-5: never the
+    /// the first block a log of the operation may be in: the chain profile's final block when it was signed (P2-5: never the
     /// head, which an endpoint ahead on a fork may name)
     pub from_block: u64,
     pub state: String,
@@ -52,6 +52,10 @@ pub(crate) struct Row {
     pub landed: Option<(u64, String)>,
     /// the signed `relayer` is bound (mode bit 0): only that relayer may send it
     pub relayer_bound: bool,
+    /// an operation that came with a user profile import and was followed (review B-2): kept by [`super::Op::follow_imported`],
+    /// absent from every other row
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub imported: bool,
     /// a self-relay's confirmed gas limit: the signed calldata's simulation above it is `SimRefused`
     #[serde(default)]
     pub gas_limit: Option<u64>,
@@ -107,11 +111,13 @@ struct State {
     pops: std::collections::BTreeMap<String, String>,
 }
 
-fn io(e: StoreError) -> SdkError {
-    match e {
-        StoreError::Conflict => SdkError::StoreConflict,
-        _ => SdkError::VaultIo,
-    }
+/// `bytes` read as this SDK reads the item (an import's `sdk.state`, user-profiles spec §10.1, review C-5): `VaultFormat` for
+/// what no operation call could load.
+#[cfg(feature = "user-profile")]
+pub(crate) fn check(bytes: &[u8]) -> Result<(), SdkError> {
+    serde_json::from_slice::<State>(bytes)
+        .map(drop)
+        .map_err(|_| SdkError::VaultFormat)
 }
 
 async fn load(sdk: &Sdk) -> Result<(Option<u64>, State), SdkError> {

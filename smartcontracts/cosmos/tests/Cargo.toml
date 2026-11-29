@@ -17,6 +17,6 @@ scaas-mandate = { path = "../mandate", features = ["library"] }
 scaas-dex = { path = "../dex", features = ["library"] }
 scaas-relayfee = { path = "../relayfee", features = ["library"] }
 scaas-relayexec = { path = "../relayexec", features = ["library"] }
-k256 = { version = "0.13", features = ["ecdsa"] }
-p256 = { version = "0.13", features = ["ecdsa"] }
+k256 = { version = "0.14", features = ["ecdsa"] }
+p256 = { version = "0.14", features = ["ecdsa"] }
 serde_json = "1"

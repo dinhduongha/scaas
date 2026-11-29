@@ -2,12 +2,12 @@
 //! The DEX (plan T9; spec §5.7; CLI-TUI-02, CLI-TUI-05, CLI-TUI-08 (8)): a view of an account row (opened from its
 //! operations list) holding the venue's reads through the SDK (`dex.markets`, `depth`, `trades`, `ticker`, `orders`: the
 //! gateway list, failed over by the SDK), each answer the gateway's JSON drawn as `path: value` lines through the inert
-//! filters, never trusted; the markets' pairs with each token's address whole and its mark (`listed` only on the profile's
+//! filters, never trusted; the markets' pairs with each token's address whole and its mark (`listed` only on the chain profile's
 //! list as `wallet tokens` gives it, else `unlisted`: fail closed). Its operations: the trade order (the SDK's
 //! `prepare_trade_order`, reviewed under the gate with `minFill` as signed and no quote: the venue places it), the cancel of
 //! one order and the wrap order and its cancel (operations of spec §13: quote, submit, an activity row). The SDK's
 //! `cancel_all` signs with no review, and a liquidity order is not placed by the SDK: neither is offered (decisions §42,
-//! controller call of plan T9). A DEX off the profile's list is the SDK's `DexNotListed`, drawn by code. UNAUDITED.
+//! controller call of plan T9). A DEX off the chain profile's list is the SDK's `DexNotListed`, drawn by code. UNAUDITED.
 
 use super::ops::Op;
 use super::seeds::Form;
@@ -93,7 +93,7 @@ pub struct Dex {
     pub orders: Lines,
     /// the open orders as objects (a cancel form takes its terms from the selected one)
     pub open: Vec<Value>,
-    /// the profile's listed tokens (`wallet tokens`), lower case; `None` until read: every token unlisted
+    /// the chain profile's listed tokens (`wallet tokens`), lower case; `None` until read: every token unlisted
     pub listed: Option<Vec<String>>,
     /// the selected row: a market (below `pairs.len()`) or an open order
     pub sel: usize,
@@ -128,7 +128,7 @@ impl Dex {
         }
     }
 
-    /// A pair token's mark: `listed` only when the profile's list holds it.
+    /// A pair token's mark: `listed` only when the chain profile's list holds it.
     pub fn mark(&self, token: &str) -> &'static str {
         let listed = self
             .listed

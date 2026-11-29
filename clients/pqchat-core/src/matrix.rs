@@ -155,77 +155,96 @@ impl PqChat {
         self.matrix().ok_or(PqChatError::MatrixDetached)
     }
 
-    pub(crate) fn room_bind(&self, room: &str) -> Result<Option<RoomBind>, PqChatError> {
-        Items(&*self.store).get(&room_key(room))
+    pub(crate) async fn room_bind(&self, room: &str) -> Result<Option<RoomBind>, PqChatError> {
+        Items(&*self.store).get(&room_key(room)).await
     }
 
     /// The session `room` serves on this device, if any.
-    pub fn room_session(&self, room: &str) -> Result<Option<String>, PqChatError> {
-        Ok(self.room_bind(room)?.and_then(|b| b.session))
+    pub async fn room_session(&self, room: &str) -> Result<Option<String>, PqChatError> {
+        Ok(self.room_bind(room).await?.and_then(|b| b.session))
     }
 
     /// A new room for a session this client is about to create (no Matrix encryption): bound to the session by
     /// [`PqChat::create`] when its list names it.
     pub async fn create_room(&self) -> Result<String, PqChatError> {
         let room = self.transport()?.create_room().await?;
-        Items(&*self.store).update::<RoomBind, _>(&room_key(&room), |b| match b {
-            None => Ok(RoomBind {
-                session: None,
-                created: true,
-            }),
-            Some(_) => Err(PqChatError::MatrixRoom),
-        })?;
+        Items(&*self.store)
+            .update::<RoomBind, _>(&room_key(&room), |b| match b {
+                None => Ok(RoomBind {
+                    session: None,
+                    created: true,
+                }),
+                Some(_) => Err(PqChatError::MatrixRoom),
+            })
+            .await?;
         Ok(room)
     }
 
     /// `room` bound to `session` as the session's creator: only a room this client created and no session holds
     /// (`MatrixRoom`).
-    pub(crate) fn bind_created(&self, room: &str, session: &str) -> Result<(), PqChatError> {
+    pub(crate) async fn bind_created(&self, room: &str, session: &str) -> Result<(), PqChatError> {
         let sid = session.to_ascii_lowercase();
-        Items(&*self.store).update::<RoomBind, _>(&room_key(room), |b| match b {
-            Some(b) if b.created && b.session.as_deref().is_none_or(|s| s == sid) => Ok(RoomBind {
-                session: Some(sid.clone()),
-                created: true,
-            }),
-            _ => Err(PqChatError::MatrixRoom),
-        })?;
-        self.index_bound(room)
+        Items(&*self.store)
+            .update::<RoomBind, _>(&room_key(room), |b| match b {
+                Some(b) if b.created && b.session.as_deref().is_none_or(|s| s == sid) => {
+                    Ok(RoomBind {
+                        session: Some(sid.clone()),
+                        created: true,
+                    })
+                }
+                _ => Err(PqChatError::MatrixRoom),
+            })
+            .await?;
+        self.index_bound(room).await
     }
 
     /// `room` released from `session` when that session's first write could not be prepared (review A-1): the room stays
     /// this client's, free for its next session.
-    pub(crate) fn release_created(&self, room: &str, session: &str) -> Result<(), PqChatError> {
+    pub(crate) async fn release_created(
+        &self,
+        room: &str,
+        session: &str,
+    ) -> Result<(), PqChatError> {
         let sid = session.to_ascii_lowercase();
-        Items(&*self.store).update::<RoomBind, _>(&room_key(room), |b| match b {
-            Some(b) if b.created && b.session.as_deref() == Some(sid.as_str()) => Ok(RoomBind {
-                session: None,
-                created: true,
-            }),
-            Some(b) => Ok(b),
-            None => Err(PqChatError::MatrixRoom),
-        })?;
+        Items(&*self.store)
+            .update::<RoomBind, _>(&room_key(room), |b| match b {
+                Some(b) if b.created && b.session.as_deref() == Some(sid.as_str()) => {
+                    Ok(RoomBind {
+                        session: None,
+                        created: true,
+                    })
+                }
+                Some(b) => Ok(b),
+                None => Err(PqChatError::MatrixRoom),
+            })
+            .await?;
         Ok(())
     }
 
     /// The Matrix ids `ua` asserted (each by its contact card or an envelope signed by `ua` received from that sender), at
     /// most [`MXIDS_MAX`].
-    pub fn matrix_ids_of(&self, ua: &str) -> Result<Vec<String>, PqChatError> {
-        Ok(Items(&*self.store).get(&mxid_key(ua))?.unwrap_or_default())
+    pub async fn matrix_ids_of(&self, ua: &str) -> Result<Vec<String>, PqChatError> {
+        Ok(Items(&*self.store)
+            .get(&mxid_key(ua))
+            .await?
+            .unwrap_or_default())
     }
 
     /// `sender` asserted by `ua` (the oldest dropped past [`MXIDS_MAX`]: an id relayed by another sender cannot crowd out
     /// the UA's own for good, it only adds one).
-    fn bind_mxid(&self, ua: &str, sender: &str) -> Result<(), PqChatError> {
-        Items(&*self.store).update::<Vec<String>, _>(&mxid_key(ua), |m| {
-            let mut m = m.unwrap_or_default();
-            if !m.iter().any(|x| x == sender) {
-                m.push(sender.to_string());
-            }
-            while m.len() > MXIDS_MAX {
-                m.remove(0);
-            }
-            Ok(m)
-        })?;
+    async fn bind_mxid(&self, ua: &str, sender: &str) -> Result<(), PqChatError> {
+        Items(&*self.store)
+            .update::<Vec<String>, _>(&mxid_key(ua), |m| {
+                let mut m = m.unwrap_or_default();
+                if !m.iter().any(|x| x == sender) {
+                    m.push(sender.to_string());
+                }
+                while m.len() > MXIDS_MAX {
+                    m.remove(0);
+                }
+                Ok(m)
+            })
+            .await?;
         Ok(())
     }
 
@@ -249,13 +268,17 @@ impl PqChat {
         if card.matrix_id.is_empty() {
             return Ok(false);
         }
-        self.bind_mxid(&card.ua, &card.matrix_id)?;
+        self.bind_mxid(&card.ua, &card.matrix_id).await?;
         Ok(true)
     }
 
     /// `ua`'s Matrix id as `claimed` (an epoch's `sealedInfo` map, the author's claim) when `ua` asserted it.
-    fn bound_id(&self, ua: &str, claimed: Option<&String>) -> Result<Option<String>, PqChatError> {
-        let held = self.matrix_ids_of(ua)?;
+    async fn bound_id(
+        &self,
+        ua: &str,
+        claimed: Option<&String>,
+    ) -> Result<Option<String>, PqChatError> {
+        let held = self.matrix_ids_of(ua).await?;
         Ok(claimed.filter(|c| held.contains(c)).cloned())
     }
 
@@ -266,14 +289,14 @@ impl PqChat {
     /// of `ep`); else joined (an invite held answered) and bound. Every `Bound` answer is told to the attached transport
     /// ([`MatrixTransport::bound`]), so a fresh device or a new Matrix login treats the room as this session's.
     pub async fn join_room(&self, ep: &OpenEpoch) -> Result<RoomUse, PqChatError> {
-        self.require_accepted(&ep.epoch.session_id)?;
+        self.require_accepted(&ep.epoch.session_id).await?;
         let sid = ep.epoch.session_id.to_ascii_lowercase();
         let info = self.info_of(ep)?;
         let Some(room) = room_of(&info.stores) else {
             return Ok(RoomUse::None);
         };
         let entry = StoreEntry::Matrix { room: room.into() };
-        if !self.prefs(&sid)?.confirmed.contains(&entry) {
+        if !self.prefs(&sid).await?.confirmed.contains(&entry) {
             return Ok(RoomUse::Unconfirmed);
         }
         let refuse = |r: RoomRefusal| {
@@ -283,7 +306,7 @@ impl PqChat {
             });
             Ok(RoomUse::Refused(r))
         };
-        match self.room_bind(room)? {
+        match self.room_bind(room).await? {
             Some(RoomBind {
                 session: Some(s), ..
             }) if s == sid => return self.told_bound(room).await,
@@ -292,7 +315,7 @@ impl PqChat {
             }) => return refuse(RoomRefusal::OtherSession),
             // created here and not given to a session yet: this one's
             Some(RoomBind { created: true, .. }) => {
-                self.bind_created(room, &sid)?;
+                self.bind_created(room, &sid).await?;
                 return self.told_bound(room).await;
             }
             _ => {}
@@ -310,42 +333,48 @@ impl PqChat {
             if !members.iter().all(|m| *m == me || known.contains(&m)) {
                 return refuse(RoomRefusal::JoinedBefore);
             }
-            Items(&*self.store).update::<RoomBind, _>(&room_key(room), |_| {
-                Ok(RoomBind {
-                    session: Some(sid.clone()),
-                    created: false,
+            Items(&*self.store)
+                .update::<RoomBind, _>(&room_key(room), |_| {
+                    Ok(RoomBind {
+                        session: Some(sid.clone()),
+                        created: false,
+                    })
                 })
-            })?;
+                .await?;
         } else {
             t.join(room).await?;
             // the binding written before anything else can fail, so a failure below never leaves a joined room unbound
-            Items(&*self.store).update::<RoomBind, _>(&room_key(room), |_| {
-                Ok(RoomBind {
-                    session: Some(sid.clone()),
-                    created: false,
+            Items(&*self.store)
+                .update::<RoomBind, _>(&room_key(room), |_| {
+                    Ok(RoomBind {
+                        session: Some(sid.clone()),
+                        created: false,
+                    })
                 })
-            })?;
+                .await?;
             // the invite is no longer held (the bound room is the session's from here; a failed release changes nothing)
             let _ = t.hold_invite(room, false).await;
         }
-        self.index_bound(room)?;
+        self.index_bound(room).await?;
         t.bound(room).await?;
         Ok(RoomUse::Bound)
     }
 
     /// `room` added to the list of bound rooms (at most [`BOUND_MAX`], the oldest dropped), read by
     /// [`PqChat::tell_bound_rooms`].
-    fn index_bound(&self, room: &str) -> Result<(), PqChatError> {
-        Items(&*self.store).update::<Vec<String>, _>(BOUND_INDEX, |v| {
-            let mut v = v.unwrap_or_default();
-            if !v.iter().any(|r| r == room) {
-                v.push(room.to_string());
-            }
-            while v.len() > BOUND_MAX {
-                v.remove(0);
-            }
-            Ok(v)
-        })?;
+    async fn index_bound(&self, room: &str) -> Result<(), PqChatError> {
+        Items(&*self.store)
+            .update::<Vec<String>, _>(BOUND_INDEX, |v| {
+                let mut v = v.unwrap_or_default();
+                if !v.iter().any(|r| r == room) {
+                    v.push(room.to_string());
+                }
+                while v.len() > BOUND_MAX {
+                    v.remove(0);
+                }
+                Ok(v)
+            })
+            .await?;
         Ok(())
     }
 
@@ -354,11 +383,14 @@ impl PqChat {
     /// them as PqChat rooms before any session is opened. The app calls it after [`PqChat::attach_matrix`]. How many.
     pub async fn tell_bound_rooms(&self) -> Result<usize, PqChatError> {
         let t = self.transport()?;
-        let rooms: Vec<String> = Items(&*self.store).get(BOUND_INDEX)?.unwrap_or_default();
+        let rooms: Vec<String> = Items(&*self.store)
+            .get(BOUND_INDEX)
+            .await?
+            .unwrap_or_default();
         let mut n = 0;
         for room in rooms {
-            if let Some(s) = self.room_session(&room)? {
-                if self.is_accepted(&s)? {
+            if let Some(s) = self.room_session(&room).await? {
+                if self.is_accepted(&s).await? {
                     t.bound(&room).await?;
                     n += 1;
                 }
@@ -379,13 +411,13 @@ impl PqChat {
     /// ignored when no accepted session binds the room; else parsed with bounds (`decode`) and read as its session's
     /// (CLI-PQC-07). A message that passed every check binds its sender's Matrix id to the record's sender UA.
     pub async fn matrix_event(&self, room: &str, ev: RoomEvent) -> Result<MatrixIn, PqChatError> {
-        if self.keep_locked(room, &ev)? {
+        if self.keep_locked(room, &ev).await? {
             return Ok(MatrixIn::Kept);
         }
-        let Some(sid) = self.room_session(room)? else {
+        let Some(sid) = self.room_session(room).await? else {
             return Ok(MatrixIn::Ignored);
         };
-        if !self.is_accepted(&sid)? {
+        if !self.is_accepted(&sid).await? {
             return Ok(MatrixIn::Ignored);
         }
         let (hint, env) = match parse(&ev.content) {
@@ -397,7 +429,7 @@ impl PqChat {
         };
         let (r, sender) = self.incoming_from(&sid, &hint, env).await?;
         if let Some(ua) = sender {
-            self.bind_mxid(&ua, &ev.sender)?;
+            self.bind_mxid(&ua, &ev.sender).await?;
         }
         Ok(MatrixIn::Read(r))
     }
@@ -405,8 +437,11 @@ impl PqChat {
     /// `room`'s history read back (to its first event, the server's retention limit, or [`HISTORY_PAGES`] pages), its events
     /// processed oldest first as [`PqChat::matrix_event`] (an id seen is a duplicate); how many were shown.
     pub async fn read_room(&self, room: &str) -> Result<usize, PqChatError> {
-        let sid = self.room_session(room)?.ok_or(PqChatError::MatrixRoom)?;
-        self.require_accepted(&sid)?;
+        let sid = self
+            .room_session(room)
+            .await?
+            .ok_or(PqChatError::MatrixRoom)?;
+        self.require_accepted(&sid).await?;
         let t = self.transport()?;
         let mut pages = vec![];
         let mut before = None;
@@ -442,7 +477,7 @@ impl PqChat {
         me: &Me,
     ) -> Result<RoomSync, PqChatError> {
         let sid = ep.epoch.session_id.to_ascii_lowercase();
-        self.require_accepted(&sid)?;
+        self.require_accepted(&sid).await?;
         let ua = me.ua.to_ascii_lowercase();
         let mut out = RoomSync::default();
         if ep.epoch.author != ua {
@@ -452,7 +487,7 @@ impl PqChat {
         let Some(room) = room_of(&info.stores) else {
             return Ok(out);
         };
-        if self.room_session(room)?.as_deref() != Some(sid.as_str()) {
+        if self.room_session(room).await?.as_deref() != Some(sid.as_str()) {
             return Err(PqChatError::MatrixRoom);
         }
         let done = self
@@ -476,7 +511,7 @@ impl PqChat {
             .iter()
             .filter(|m| m.ua != ua && !was(&m.ua))
         {
-            match self.bound_id(&m.ua, info.matrix.get(&m.ua))? {
+            match self.bound_id(&m.ua, info.matrix.get(&m.ua)).await? {
                 Some(id) => calls.push((0, m.ua.clone(), id)),
                 None => out.unbound.push(m.ua.clone()),
             }
@@ -493,14 +528,14 @@ impl PqChat {
                 if !admin {
                     continue;
                 }
-                match self.bound_id(&m.ua, pinfo.matrix.get(&m.ua))? {
+                match self.bound_id(&m.ua, pinfo.matrix.get(&m.ua)).await? {
                     Some(id) => calls.push((1, m.ua.clone(), id)),
                     None => out.unbound.push(m.ua.clone()),
                 }
             }
         }
         for a in ep.epoch.admins.iter().filter(|a| **a != ua) {
-            if let Some(id) = self.bound_id(a, info.matrix.get(a))? {
+            if let Some(id) = self.bound_id(a, info.matrix.get(a)).await? {
                 calls.push((2, a.clone(), id));
             }
         }
@@ -527,33 +562,38 @@ impl PqChat {
 impl PqChat {
     /// While the seed is locked: `ev` kept in the store, every one, up to [`LOCKED_MAX`] per room, past it the room marked
     /// to be read again from its history (CLI-PQC-10). Nothing is read, sent or answered. `false` when the seed is open.
-    fn keep_locked(&self, room: &str, ev: &RoomEvent) -> Result<bool, PqChatError> {
+    async fn keep_locked(&self, room: &str, ev: &RoomEvent) -> Result<bool, PqChatError> {
         if !self.is_locked() {
             return Ok(false);
         }
-        Items(&*self.store).update::<Vec<String>, _>(KEPT_ROOMS, |r| {
-            let mut r = r.unwrap_or_default();
-            if !r.iter().any(|x| x == room) {
-                r.push(room.to_string());
-            }
-            Ok(r)
-        })?;
-        Items(&*self.store).update::<Kept, _>(&kept_key(room), |k| {
-            let mut k = k.unwrap_or_default();
-            if k.events.len() < LOCKED_MAX {
-                k.events.push(ev.clone());
-            } else {
-                k.overflow = true;
-            }
-            Ok(k)
-        })?;
+        Items(&*self.store)
+            .update::<Vec<String>, _>(KEPT_ROOMS, |r| {
+                let mut r = r.unwrap_or_default();
+                if !r.iter().any(|x| x == room) {
+                    r.push(room.to_string());
+                }
+                Ok(r)
+            })
+            .await?;
+        Items(&*self.store)
+            .update::<Kept, _>(&kept_key(room), |k| {
+                let mut k = k.unwrap_or_default();
+                if k.events.len() < LOCKED_MAX {
+                    k.events.push(ev.clone());
+                } else {
+                    k.overflow = true;
+                }
+                Ok(k)
+            })
+            .await?;
         Ok(true)
     }
 
     /// How many events are kept for `room` while locked, and whether its bound was passed.
-    pub fn kept(&self, room: &str) -> Result<(usize, bool), PqChatError> {
+    pub async fn kept(&self, room: &str) -> Result<(usize, bool), PqChatError> {
         let k: Kept = Items(&*self.store)
-            .get(&kept_key(room))?
+            .get(&kept_key(room))
+            .await?
             .unwrap_or_default();
         Ok((k.events.len(), k.overflow))
     }
@@ -561,28 +601,39 @@ impl PqChat {
     /// The events kept while locked, processed in their order (rooms in the order first kept); a room whose bound was
     /// passed read again from its history; each room's items emptied once processed. How many were shown.
     pub(crate) async fn process_kept(&self) -> Result<usize, PqChatError> {
-        let rooms: Vec<String> = Items(&*self.store).get(KEPT_ROOMS)?.unwrap_or_default();
+        let rooms: Vec<String> = Items(&*self.store)
+            .get(KEPT_ROOMS)
+            .await?
+            .unwrap_or_default();
         let mut shown = 0;
         for room in rooms {
             let k: Kept = Items(&*self.store)
-                .get(&kept_key(&room))?
+                .get(&kept_key(&room))
+                .await?
                 .unwrap_or_default();
             for ev in k.events {
                 if let MatrixIn::Read(Incoming::Shown(_)) = self.matrix_event(&room, ev).await? {
                     shown += 1;
                 }
             }
-            let bound = self.room_session(&room)?;
-            if k.overflow && bound.is_some_and(|s| self.is_accepted(&s).unwrap_or(false)) {
+            let accepted = match self.room_session(&room).await? {
+                Some(s) => self.is_accepted(&s).await.unwrap_or(false),
+                None => false,
+            };
+            if k.overflow && accepted {
                 shown += self.read_room(&room).await?;
             }
-            Items(&*self.store).update::<Kept, _>(&kept_key(&room), |_| Ok(Kept::default()))?;
-            Items(&*self.store).update::<Vec<String>, _>(KEPT_ROOMS, |r| {
-                Ok(r.unwrap_or_default()
-                    .into_iter()
-                    .filter(|x| *x != room)
-                    .collect())
-            })?;
+            Items(&*self.store)
+                .update::<Kept, _>(&kept_key(&room), |_| Ok(Kept::default()))
+                .await?;
+            Items(&*self.store)
+                .update::<Vec<String>, _>(KEPT_ROOMS, |r| {
+                    Ok(r.unwrap_or_default()
+                        .into_iter()
+                        .filter(|x| *x != room)
+                        .collect())
+                })
+                .await?;
         }
         Ok(shown)
     }

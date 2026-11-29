@@ -152,7 +152,7 @@ pub struct EvmPool {
     pinned_uid: Option<B256>,
     uid: Arc<OnceLock<B256>>,
     decode: fn(&[u8]) -> String,
-    /// the profile's `pinnedReads` (default true): false refuses every pinned read ([`EvmPool::read_at_block`])
+    /// the chain profile's `pinnedReads` (default true): false refuses every pinned read ([`EvmPool::read_at_block`])
     pinned_reads: bool,
 }
 
@@ -202,7 +202,7 @@ impl EvmPool {
         })
     }
 
-    /// With the profile's `pinnedReads` (chains-arweave, owner 2026-11-22): on a chain whose RPC answers a read pinned by a
+    /// With the chain profile's `pinnedReads` (chains-arweave, owner 2026-11-22): on a chain whose RPC answers a read pinned by a
     /// made-up block hash, `false` refuses every pinned read by name (`PinnedReadsUntrusted`), a read feeding a decryption
     /// included, before any request; plain reads still work.
     pub fn with_pinned_reads(mut self, on: bool) -> Self {
@@ -1025,7 +1025,7 @@ impl EvmPool {
         self.pool.agree_named(self, choice, purpose, f).await
     }
 
-    /// Whether this pool's pinned reads are trusted (the profile's `pinnedReads`).
+    /// Whether this pool's pinned reads are trusted (the chain profile's `pinnedReads`).
     pub fn pinned_reads(&self) -> bool {
         self.pinned_reads
     }
@@ -1040,7 +1040,7 @@ impl EvmPool {
         }
     }
 
-    /// The sticky read (owner 2026-11-23; a chain whose pinned reads are not trusted, the profile's
+    /// The sticky read (owner 2026-11-23; a chain whose pinned reads are not trusted, the chain profile's
     /// `pinnedReads` false): every call of `f` goes to one endpoint at its latest block (on such a pool each request names
     /// `latest`), that endpoint's head (number and hash) read before and after; a moved head retries the whole read, at most
     /// [`STICKY_TRIES`] times, then `HeadMoving`. It never mixes nodes: each try is one endpoint, failing over as a plain read.

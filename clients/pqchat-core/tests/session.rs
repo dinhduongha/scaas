@@ -980,13 +980,17 @@ async fn nothing_is_signed_before_the_confirm() {
     );
     drop(p);
     assert_eq!((signs(), w.net.writes()), (0, 0), "a creation dropped");
-    assert_eq!(w.pq.consent(&sid).unwrap(), None, "no session accepted");
+    assert_eq!(
+        w.pq.consent(&sid).await.unwrap(),
+        None,
+        "no session accepted"
+    );
     let b =
         w.pq.confirm(w.pq.create(req(2)).await.unwrap())
             .await
             .unwrap();
     assert_eq!(signs(), 1, "the creation's confirm");
-    assert!(w.pq.consent(&b.out.session_id).unwrap().is_some());
+    assert!(w.pq.consent(&b.out.session_id).await.unwrap().is_some());
     // an epoch
     let (so, oe, pay) = (sref(&o), open(&w, &o), payer(&w));
     let (alice, carol) = (me(&w.alice), me(&w.carol));

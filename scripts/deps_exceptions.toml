@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+# Written exceptions of ARCH-POS-30 (docs/decisions.md#ARCH-POS-30), read by scripts/deps_current.py. A dependency held
+# below the line has one row here AND a comment beside its pin. Fields (all required except `path`):
+#   name       the row's name as deps_current.py prints it (a glob: p3-*)
+#   ecosystem  cargo, npm, pub, go, pypi, nuget, dotnet, cmake, actions, vendor, toolchain
+#   line       the held version line: a prefix of the version in use (0.31, 1.97, 3330e48)
+#   reason     an owner ruling id, or the upstream crate@version that holds it
+#   ends       the release or event that ends the exception
+#   review     YYYY-MM-DD; the check fails once this date has passed
+#   path       optional: only manifests under this path
+# No row is needed for an LTS line (owner 2026-11-29): for .NET, Node.js, Java, Ubuntu and the Android NDK the check's
+# target is already the newest LTS (deps_current.py LTS_KEYS), so .NET 10 (LTS) is current while 11 (STS) exists.
+# The check fails on a row behind without an exception (a patch behind only warns) and on a passed review date; it reports
+# a row here that holds nothing as STALE. Changes move only with the reason in the commit.
+
+[[exception]]
+name = "rust"
+ecosystem = "toolchain"
+line = "1.97"
+reason = "ARCH-POS-12: cargo-near caps rustc by near-sdk's minimum protocol version; owner 2026-11-28 keeps 1.97.1 although cargo-near 0.23.0 exists"
+ends = "an owner ruling after a NEAR wasm build check (smartcontracts/scripts/build.sh near) on the newer toolchain"
+review = "2027-02-28"
+
+[[exception]]
+name = "solc"
+ecosystem = "toolchain"
+line = "0.8.38"
+reason = "ARCH-POS-30 Change (owner 2026-11-28) (2): the contract round moves solc to 0.8.38, not the newest"
+ends = "the next contract-toolchain ruling (bytecode, gas pins and size baseline move with solc)"
+review = "2027-02-28"
+
+[[exception]]
+name = "foundry"
+ecosystem = "toolchain"
+line = "1.9"
+reason = "ARCH-POS-30 Change (owner 2026-11-28) (2): the contract round moves Foundry to 1.9.0, not the newest"
+ends = "the next contract-toolchain ruling (the forge every gas figure and KAT is made with)"
+review = "2027-02-28"
+
+[[exception]]
+name = "lazer-3330e48"
+ecosystem = "vendor"
+line = "3330e48"
+reason = "the golden-KAT reference commit (params/sets/<set>/lazer-3330e48-kat.json) and the base of the pqzl fork"
+ends = "a LaZer release that touches the pqzl subset: a new fork base with new goldens and a full gate"
+review = "2027-02-28"
+
+[[exception]]
+name = "lattice-estimator-53da598"
+ecosystem = "vendor"
+line = "53da598"
+reason = "research only: the PQZ parameter sets' security estimates of record were made with this commit"
+ends = "a re-estimate run (make.sh e_s1) before mainnet, by owner order"
+review = "2027-02-28"
+
+[[exception]]
+name = "p3-*"
+ecosystem = "cargo"
+line = "0.9.0-rc"
+path = "pqz-core/pqzh/stark-backup/"
+reason = "controller call 2026-11-28: Plonky3 has no stable release above 0.9.0-rc.1 (the newest stable is 0.8.0)"
+ends = "Plonky3 0.9.0"
+review = "2027-02-28"
+
+[[exception]]
+name = "slh-dsa"
+ecosystem = "cargo"
+line = "0.2.0-rc"
+reason = "NET-SOR-17 (docs/networks/soroban.md, Clients): exact pin =0.2.0-rc.5, a release candidate to re-pin before the mainnet freeze; no stable release above it (the newest stable is 0.1.0)"
+ends = "slh-dsa 0.2.0"
+review = "2027-02-28"
+
+[[exception]]
+name = "uniffi"
+ecosystem = "cargo"
+line = "0.31"
+reason = "upstream: uniffi-bindgen-go v0.7.1+v0.31.0 and uniffi-bindgen-cpp v0.10.0+v0.31.0 generate for uniffi 0.31 only"
+ends = "uniffi-bindgen-go and uniffi-bindgen-cpp releases on the newest uniffi"
+review = "2027-02-28"

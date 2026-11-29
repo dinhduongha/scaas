@@ -95,7 +95,7 @@ fn endpoint(url: &str, class: scaas_rpc::Class) -> EndpointConfig {
     }
 }
 
-pub fn profile(
+pub fn chain_profile(
     rpc: Vec<EndpointConfig>,
     policy: scaas_rpc::Policy,
     finality: Finality,
@@ -130,7 +130,7 @@ pub fn profile(
 
 async fn sdk(p: ChainProfile) -> (Arc<Sdk>, String) {
     let s = Sdk::open(SdkConfig {
-        profiles: vec![p],
+        chain_profiles: vec![p],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -245,7 +245,7 @@ fn req(seed: &str) -> ZetherBalanceRequest {
 async fn one(amount: u64, finality: Finality) -> (Arc<Sdk>, String, Fake) {
     let c = fake();
     let url = serve(c.clone()).await;
-    let (s, seed) = sdk(profile(
+    let (s, seed) = sdk(chain_profile(
         vec![endpoint(&url, scaas_rpc::Class::Named)],
         scaas_rpc::Policy::Failover,
         finality,
@@ -336,7 +336,7 @@ async fn decryption_reads_skip_discovered() {
     // only a discovered endpoint: refused, nothing read
     let c = fake();
     let url = serve(c.clone()).await;
-    let (s, seed) = sdk(profile(
+    let (s, seed) = sdk(chain_profile(
         vec![endpoint(&url, scaas_rpc::Class::Discovered)],
         scaas_rpc::Policy::Failover,
         Finality::Finalized,
@@ -352,7 +352,7 @@ async fn decryption_reads_skip_discovered() {
     // strict_majority over two, one discovered: AgreementNeedsThree
     let (c1, c2) = (fake(), fake());
     let (u1, u2) = (serve(c1.clone()).await, serve(c2.clone()).await);
-    let (s, seed) = sdk(profile(
+    let (s, seed) = sdk(chain_profile(
         vec![
             endpoint(&u1, scaas_rpc::Class::Named),
             endpoint(&u2, scaas_rpc::Class::Discovered),
@@ -375,7 +375,7 @@ async fn another_chain_pair_dropped() {
     let (other, right) = (fake(), fake());
     other.lock().unwrap().genesis = hash_of(5);
     let (u1, u2) = (serve(other.clone()).await, serve(right.clone()).await);
-    let (s, seed) = sdk(profile(
+    let (s, seed) = sdk(chain_profile(
         vec![
             endpoint(&u1, scaas_rpc::Class::Named),
             endpoint(&u2, scaas_rpc::Class::Named),
@@ -409,7 +409,10 @@ async fn words_at_one_final_block() {
             cc.finalized = 0x10;
         }
         let b = s.confidential().zether_balance(req(&seed)).await.unwrap();
-        assert_eq!(b.block, block, "the profile's final block, never Depth(1)");
+        assert_eq!(
+            b.block, block,
+            "the chain profile's final block, never Depth(1)"
+        );
         let rs = reads(&c);
         assert!(!rs.is_empty());
         for r in rs {
@@ -483,7 +486,7 @@ async fn code_hash_checked() {
         .insert(TOKEN.into(), hx(&clone_runtime(&a20(IMPL), &env)));
     assert_eq!(
         code(s.confidential().zether_balance(req(&seed)).await),
-        "ProfileMismatch"
+        "ChainProfileMismatch"
     );
     c.lock().unwrap().code.insert(TOKEN.into(), good);
     // the key pointer's code holds another key
@@ -597,7 +600,7 @@ async fn decryption_failure_never_fails_over() {
     // the first endpoint's words do not decrypt within the bound; the second is never asked
     let (a, b) = (fake(), fake());
     let (ua, ub) = (serve(a.clone()).await, serve(b.clone()).await);
-    let (s, seed) = sdk(profile(
+    let (s, seed) = sdk(chain_profile(
         vec![
             endpoint(&ua, scaas_rpc::Class::Named),
             endpoint(&ub, scaas_rpc::Class::Named),
@@ -701,7 +704,7 @@ async fn pairs_setup_verify(
     let c = fake();
     let url = serve(c.clone()).await;
     let gw = serve(c.clone()).await;
-    let mut p = profile(
+    let mut p = chain_profile(
         vec![endpoint(&url, scaas_rpc::Class::Named)],
         scaas_rpc::Policy::Failover,
         Finality::Finalized,
@@ -1359,7 +1362,7 @@ async fn zether_owner_statements() {
 async fn watch_reads_a_zether_account() {
     let c = fake();
     let url = serve(c.clone()).await;
-    let mut p = profile(
+    let mut p = chain_profile(
         vec![endpoint(&url, scaas_rpc::Class::Named)],
         scaas_rpc::Policy::Failover,
         Finality::Finalized,
@@ -1430,7 +1433,7 @@ async fn short_seed_zether_key_is_the_provers() {
     const TWELVE: &str =
         "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
     let s = Sdk::open(SdkConfig {
-        profiles: vec![],
+        chain_profiles: vec![],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,

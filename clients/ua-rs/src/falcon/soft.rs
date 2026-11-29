@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Falcon-padded-512 / -1024 on wasm32 (CLI-UAL-66): falcon-rs 0.3.1 (vendor/falcon-rs-0.3.1, a port of the round-3
-//! reference, feature `fpemu`), the format and algorithm of the vendored PQClean that native builds use. The key pair of a 48-byte
+//! Falcon-padded-512 / -1024 on every target (CLI-UAL-66): falcon-rs 0.4.0 feature `round3` (vendor/falcon-rs-0.4.0), the
+//! re-export of falcon-rs 0.3.1 (vendor/falcon-rs-0.3.1, a port of the round-3 reference, feature `fpemu`), the format and
+//! algorithm of the PQClean C that native builds used until 2026-11-29 (legacy/pqclean-falcon-seeded/). The key pair of a 48-byte
 //! seed: SHAKE256 of the seed as keygen's stream (seeded.c `keypair`). A signature: `rnd` = the 40-byte nonce, then the 48-byte
 //! seed of the sampler's SHAKE256 stream, `HashToPoint(SHAKE256(nonce ‖ m))`, padded, retried on the same stream when it does
 //! not fit (seeded.c `do_sign`). Verify: the padded format only, trailing bytes zero. The caller (src/falcon.rs) checks every
-//! length first. tests/fndsa_vrfy.rs includes this file as it is and runs it beside PQClean on every row.
+//! length first. tests/fndsa_vrfy.rs includes this file as it is and checks it against PQClean's pinned digests.
 //!
 //! Byte-equal to PQClean, with two known differences of falcon-rs's `fpemu` (Fable audit FR-1, FR-2): key pairs are equal;
 //! a signature equals PQClean's for the same `(sk, m, rnd)` except with probability about 2^-39 per signature, where
@@ -12,7 +13,7 @@
 //! valid: nothing may rely on signature bytes being equal across platforms. Signed zero differs in `fpr_floor`, `fpr_half`,
 //! `fpr_sqrt` and `fpr_lt`, which a hashed target does not reach.
 //!
-//! Only `::falcon::falcon::*` and its context type `::falcon::shake::InnerShake256Context` (FR-8): the crate's other public
+//! Only `::falcon::round3::falcon::*` and its context type `::falcon::round3::shake::InnerShake256Context` (FR-8): the crate's other public
 //! modules (`sign`, `keygen`, `vrfy`, `fft`, `codec`) take buffers whose size and alignment they check in debug builds only;
 //! tests/fndsa_vrfy.rs `soft_uses_the_round3_api_only` refuses any other path here.
 //!
@@ -23,8 +24,8 @@
 //! falcon-rs stops where the C loops: key generation after 1,000 attempts ([`KEYGEN_CAP`], a named error in src/falcon.rs),
 //! and its sampler panics after 1,000 rejections. Both have probability below 2^-1000 with a working stream; on wasm32 a panic
 //! aborts (the target's `panic = "abort"`: nothing to catch), so the sampler's stays a panic (FR-9). UNAUDITED.
-use ::falcon::falcon as r3;
-use ::falcon::shake::InnerShake256Context;
+use ::falcon::round3::falcon as r3;
+use ::falcon::round3::shake::InnerShake256Context;
 use zeroize::Zeroize;
 
 /// falcon-rs's code when key generation gave up after its 1,000 attempts.

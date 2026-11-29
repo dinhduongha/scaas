@@ -32,7 +32,7 @@ MUTANTS = [
      [("clients/scaas-tui/src/app/vault.rs",
        "        if self.vault_mut().is_some_and(|v| v.hide()) {\n            vec![Cmd::Overwrite]\n",
        "        if self.vault_mut().is_some_and(|v| v.hide()) {\n            vec![]\n")],
-     T + "--features pqvault,dev-profiles,test-hooks --test e2e_vault -- --ignored --nocapture tui_vault_on_anvil",
+     T + "--features pqvault,dev-chain-profiles,test-hooks --test e2e_vault -- --ignored --nocapture tui_vault_on_anvil",
      "e2e_vault.rs:516"),
 ]
 

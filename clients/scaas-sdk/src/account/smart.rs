@@ -2,7 +2,7 @@
 //! `SmartKeyAccount` (spec §7; plan T13; CTR-ACC-01, CTR-ACC-03, CTR-ACC-10): its counterfactual address by `scaas-ua`, and its
 //! own entries `AddKey`, `RemoveKey`, `RotateKey`, `SetGuardian`, `CancelRecovery`, `CancelNonce` and `Execute`, each signed by
 //! one of the account's keys (`from` is the account itself) in its domain (`SCaaS SmartKeyAccount`, read from the contract's
-//! `eip712Domain()` and held to the profile), then quoted and submitted as every operation (`Op::quote`, `Op::submit`; §13).
+//! `eip712Domain()` and held to the chain profile), then quoted and submitted as every operation (`Op::quote`, `Op::submit`; §13).
 //! `Execute` takes a decoded call only (§13.2): `scaas-ua` builds its bytes and its check `Expect::Execute` rebuilds them; any
 //! other call needs [`AllowOpaqueCall`] (feature `opaque-calls`), else `OpaqueCallRefused`. Guardian recovery: the guardian
 //! `SmartKeyAccount`'s `Execute` of the decoded `initiateRecovery(newKey)` on the account it guards
@@ -284,7 +284,7 @@ impl Account {
             .await
     }
 
-    /// `AddKey` (CTR-ACC-10): `ProfileMismatch`, `Argument`, `WalletLocked`.
+    /// `AddKey` (CTR-ACC-10): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
     pub async fn prepare_smart_add_key(
         &self,
         op: SmartOp,

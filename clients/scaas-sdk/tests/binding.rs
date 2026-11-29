@@ -75,13 +75,27 @@ fn entry_points() -> BTreeSet<String> {
 
 /// `(object, call)` of every `pub async fn` in an `impl <Module>` block of `src/` (the Rust-only calls excluded).
 fn exported_async() -> BTreeSet<(String, String)> {
+    // Rust-only here means outside the UniFFI surface: the FRB Dart surface exports every public call by design,
+    // these included (W5's regeneration carried `Op::follow_imported` and the key-lock calls there; review B-2 adds
+    // `Op::resend_imported` the same way)
     let rust_only = [
         ("Sdk", "open"),
         ("Sdk", "spawn"),
         ("Sdk", "poll"),
+        // user-profiles UP6b: the profile layer's (`UserProfile::lock`), outside the binding surface in wave 1
+        ("Sdk", "close"),
         ("Wallet", "native_sign"),
         ("Vault", "lock"),
         ("Vault", "lock_all"),
+        // user-profiles plan W3: the key lock's calls, bound with `ImportKey.key_passphrase` at W7's one regeneration
+        ("Vault", "import_key_locked"),
+        ("Vault", "unlock_key"),
+        ("Vault", "lock_key"),
+        ("Vault", "lock_key_separately"),
+        // user-profiles plan W4: the word to follow an imported operation, bound at W7's one regeneration
+        ("Op", "follow_imported"),
+        // user-profiles review B-2: a followed import's self-relay under its confirm, bound at W7's one regeneration
+        ("Op", "resend_imported"),
     ];
     exported(true)
         .into_iter()
@@ -431,7 +445,7 @@ mod sync {
         BindingConfig {
             expect_api: 1,
             need_features: scaas_sdk::features(),
-            profiles: vec![],
+            chain_profiles: vec![],
             rp_id: Some("wallet.example".into()),
             limits: Limits::default(),
             gas_tables: vec![],

@@ -47,7 +47,7 @@ env:
 jobs:
   gate:
     name: gate ${{ matrix.set }} part ${{ matrix.part.id }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 360
     strategy:
       fail-fast: false
@@ -68,12 +68,15 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           df -h .
-      # clang 18 (the image's default clang, and clang-18 of ub_test.sh / fuzz/build.sh), libFuzzer, wasm-ld-18 (the C
-      # core's wasm32 build, fnv/cwasm), valgrind (ct.sh), /usr/bin/time (ffi/run.sh)
+      # clang 18 as `clang` (Ubuntu 24.04's default clang, the C core's compiler of record; 26.04's image carries clang 20 to
+      # 22, so LLVM 18's bin goes first on PATH: cc stays gcc), clang-18 of ub_test.sh / fuzz/build.sh, libFuzzer,
+      # wasm-ld-18 (the C core's wasm32 build, fnv/cwasm), valgrind (ct.sh), /usr/bin/time (ffi/run.sh)
       - name: valgrind, clang 18, lld 18, libFuzzer
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends valgrind clang-18 lld-18 libclang-rt-18-dev time
-          clang --version | head -1
+          echo /usr/lib/llvm-18/bin >> "$GITHUB_PATH"
+          export PATH=/usr/lib/llvm-18/bin:$PATH
+          clang --version | grep 'clang version 18\.'
           clang-18 --version | head -1
           valgrind --version
       - uses: dtolnay/rust-toolchain@master
@@ -101,7 +104,7 @@ jobs:
       # the wallet module's test (ffi/run.sh part ffi/wallet) runs clients/clientkeys' node --test
       - uses: actions/setup-node@v7
         with:
-          node-version: 26.8.1
+          node-version: 26.13.1
           cache: npm
           cache-dependency-path: clients/clientkeys/package-lock.json
       - name: clientkeys dependencies
@@ -125,7 +128,7 @@ jobs:
         run: |
           GATE_ENV=$(sed -n 's/^GATE_ENV="\(.*\)"$/\1/p' gate.sh)
           test -n "$GATE_ENV"
-          T=$(export GATE_TOP="$(git rev-parse --show-toplevel)" GATE_FZ=60 GATE_ENV && . ./resume.sh && gate_tree)
+          T=$(GATE_TOP="$(git rev-parse --show-toplevel)" && export GATE_TOP GATE_FZ=60 GATE_ENV && . ./resume.sh && gate_tree)
           mkdir -p runs/gate
           for s in $SEED; do echo "step/$s $T"; done >"runs/gate/$PQZ_SET-state"
           echo "tree $T; recorded for the other part: $SEED"
@@ -148,7 +151,7 @@ jobs:
   summary:
     needs: gate
     if: always()
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
         with:

@@ -586,6 +586,13 @@ fn store_err(e: JsValue) -> StoreError {
         "Conflict" => StoreError::Conflict,
         "Io" => StoreError::Io,
         "Unavailable" => StoreError::Unavailable,
+        "VaultFormat" => StoreError::VaultFormat,
+        "ProfileLocked" => StoreError::ProfileLocked,
+        "ProfilePassphraseRequired" => StoreError::ProfilePassphraseRequired,
+        "ProfileRollback" => StoreError::ProfileRollback,
+        "ProfileDamaged" => StoreError::ProfileDamaged,
+        "ProfileBusy" => StoreError::ProfileBusy,
+        "ProfilePartFull" => StoreError::ProfilePartFull,
         _ => StoreError::Unexpected,
     }
 }
@@ -783,13 +790,13 @@ impl Authenticator for JsAuth {
 }
 
 /// A binding's configuration (spec §4), as `binding.rs`'s: the load check's `expect_api` and `need_features` (spec §16.3), the
-/// profiles, the passkey RP ID, the limits, the module gas tables.
+/// chain profiles, the passkey RP ID, the limits, the module gas tables.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BindingConfig {
     expect_api: u32,
     need_features: u64,
-    profiles: Vec<ChainProfile>,
+    chain_profiles: Vec<ChainProfile>,
     rp_id: Option<String>,
     limits: Limits,
     gas_tables: Vec<GasTable>,
@@ -810,7 +817,7 @@ pub fn open(config: JsValue, store: JsValue, authenticator: JsValue) -> Promise 
         let authenticator = (!authenticator.is_undefined() && !authenticator.is_null())
             .then(|| Arc::new(JsAuth(JsObj(authenticator))) as Arc<dyn Authenticator>);
         let config = crate::SdkConfig {
-            profiles: c.profiles,
+            chain_profiles: c.chain_profiles,
             store: Arc::new(JsStore(JsObj(store))),
             authenticator,
             rp_id: c.rp_id,

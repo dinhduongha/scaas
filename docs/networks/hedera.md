@@ -69,9 +69,9 @@ zero-padded to a native id: the long-zero address for an ED25519 account, its al
 
 Target domain (SPECIFIED): `EIP712Domain{name, version, chainId, verifyingContract, salt = chain_uid}`
 ([NET-ALL-22](README.md#NET-ALL-22)). On Hedera `chain_uid` is the block-0 hash the JSON-RPC relay reports; before a
-Hedera profile fixes it, the operator confirms that the value is the same across mirror-node and relay restarts and
+Hedera chain profile fixes it, the operator confirms that the value is the same across mirror-node and relay restarts and
 across two independent relays (the relay derives blocks from mirror-node record files, so this is checked, not
-assumed); an unstable value keeps the profile `draft`.
+assumed); an unstable value keeps the chain profile `draft`.
 
 Cross-network replay: `chainId` in the domain (Hedera mainnet 295 differs from every other EVM chain). Cross-contract:
 `verifyingContract`. Cross-use: the token's own `(from, batch) → nonce`. Expiry: `validUntil` against

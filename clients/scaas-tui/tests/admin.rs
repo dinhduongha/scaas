@@ -3,7 +3,7 @@
 //! `router_ops!` list (read from `clients/scaas-sdk/src/admin.rs` at test time), to `scaas-ua`'s `gov_router` rows and to the
 //! CLI's names, both ways; each type class of field read into the SDK's struct as typed; a creation's CREATE3 preview drawn
 //! whole, the gate shut until it came. The App is driven headless; the preview is the Runner's over a real `Sdk` with no
-//! profile (it is pure). Only in a build with `admin`.
+//! chain profile (it is pure). Only in a build with `admin`.
 #![cfg(feature = "admin")]
 #![allow(
     clippy::unwrap_used,
@@ -526,9 +526,9 @@ async fn create3_preview_drawn_whole() {
     let c = read(&mut app, &mut doc);
     assert!(c.is_empty(), "the gate is shut without the preview: {c:?}");
     assert!(doc.values().any(|l| l == "reading"), "{doc:?}");
-    // the preview, the SDK's (pure: an Sdk with no profile)
+    // the preview, the SDK's (pure: an Sdk with no chain profile)
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![],
+        chain_profiles: vec![],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,

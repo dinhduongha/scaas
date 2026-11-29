@@ -11,16 +11,16 @@ OR = "clients/pqchat-core/src/order.rs"
 T = "cd clients/pqchat-core && ../../scripts/capped cargo test --locked --offline -j2 --test message "
 MUTANTS = [
     ("counter persisted after the send",
-     [(MS, "        let counter = self.take_counter(&ep.epoch.id, &device)?;",
-       "        let counter = self.next_counter(&ep.epoch.id, &device)?;"),
+     [(MS, "        let counter = self.take_counter(&ep.epoch, &device).await?;",
+       "        let counter = self.next_counter(&ep.epoch, &device).await?;"),
       (MS, "            }\n        };\n        if sealed.record.sender.to_ascii_lowercase() != ua {",
-       "            }\n        };\n        self.take_counter(&ep.epoch.id, &sealed.record.device)?;\n"
+       "            }\n        };\n        self.take_counter(&ep.epoch, &sealed.record.device).await?;\n"
        "        if sealed.record.sender.to_ascii_lowercase() != ua {")],
      T + "counter_taken_before_the_seal"),
     ("a walk before the signature check",
-     [(MS, "        let ok = self\n            .app\n            .verify_pqchat_record(",
+     [(MS, "        match self\n            .app\n            .verify_pqchat_record(",
        "        let _ = self.position(ep, &r.sender.to_ascii_lowercase(), &r.device.to_ascii_lowercase(), r.counter);\n"
-       "        let ok = self\n            .app\n            .verify_pqchat_record(")],
+       "        match self\n            .app\n            .verify_pqchat_record(")],
      T + "walk_only_after_signature_and_membership"),
     ("the walk bound off by a factor",
      [(MS, "pub const WALK_MAX: u64 = 1 << 20;", "pub const WALK_MAX: u64 = 1 << 19;")],
@@ -35,7 +35,7 @@ MUTANTS = [
      [(OR, "                .filter(|t| t.sender == a.sender)", "                .filter(|_| true)")],
      T + "edit_and_redact_from_another_ua_ignored"),
     ("the unknown-epoch buffer unbounded",
-     [(MS, "            while v.len() > PENDING_MAX {\n                v.remove(0);\n            }\n", "")],
+     [(MS, "                while v.len() > PENDING_MAX {\n                    v.remove(0);\n                }\n", "")],
      T + "unknown_epoch_buffered_then_shown"),
 ]
 

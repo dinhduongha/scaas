@@ -204,7 +204,7 @@ pub enum Cmd {
         at: crate::vm::vault::At,
     },
     /// the registry's kind of each UA the listed vaults name (creator, admins, members: public chain data), read on the chain
-    /// profile's registry line (`account ua-line`)
+    /// chain profile's registry line (`account ua-line`)
     #[cfg(feature = "pqvault")]
     VaultKinds {
         chain: String,
@@ -423,7 +423,7 @@ pub enum Msg {
     Revealed(String, R<Sec>),
     Challenge(String, R<Vec<u32>>),
     Verified(String, R<bool>),
-    /// `account accounts` (`chain` none) or `account marks` (`chain` the profile) of `seed`
+    /// `account accounts` (`chain` none) or `account marks` (`chain` the chain profile) of `seed`
     Accounts {
         seed: String,
         chain: Option<String>,
@@ -777,7 +777,7 @@ pub const BURST: usize = 8;
 
 #[derive(Debug, Clone, Default)]
 pub struct App {
-    /// the `dev-profiles` banner's lines, drawn on every screen (CLI-TUI-11)
+    /// the `dev-chain-profiles` banner's lines, drawn on every screen (CLI-TUI-11)
     pub banner: Vec<Inert>,
     pub look: Look,
     pub keys: Keys,
@@ -800,7 +800,7 @@ pub struct App {
     pub activity: Activity,
     /// the caps in force, shown on every quote (CLI-TUI-12)
     pub limits: Limits,
-    /// per chain profile, its gateways' labels in the profile's order (the quote names them by index)
+    /// per chain profile, its gateways' labels in the chain profile's order (the quote names them by index)
     pub gateways: BTreeMap<String, Vec<Inert>>,
     /// `op submit`, `op resend` and `op resume` sent and not answered: quit waits for them
     pub writes: usize,
@@ -2326,7 +2326,7 @@ impl App {
             Msg::Tokens { chain, r } => {
                 match &mut self.accounts.view {
                     View::Balances(b) if b.chain == chain => b.set_tokens(r),
-                    // plan T9: a pair token is `listed` only on the profile's list (an error: every token unlisted)
+                    // plan T9: a pair token is `listed` only on the chain profile's list (an error: every token unlisted)
                     #[cfg(feature = "dex")]
                     View::Dex(d) if d.chain == chain => {
                         d.listed = r.ok().map(|l| {
@@ -2834,6 +2834,11 @@ impl App {
             | E::KeystoreChanged { .. }
             | E::KeystoreMismatch { .. }
             | E::KeystoreRollback => vec![Cmd::VaultSeeds],
+            // the user profiles' store (CLI-UPR, plan T15): the TUI opens no user profile yet; the seeds read again, as for
+            // the keystore's
+            E::ProfileIndexMismatch | E::ProfileRollback | E::ProfileDamaged => {
+                vec![Cmd::VaultSeeds]
+            }
         }
     }
 
@@ -3262,7 +3267,7 @@ fn is_order(entry: &str) -> bool {
     false
 }
 
-/// The DEX view's reads of the venue (its markets and the row's open orders) and the profile's token list (the pairs'
+/// The DEX view's reads of the venue (its markets and the row's open orders) and the chain profile's token list (the pairs'
 /// marks).
 #[cfg(feature = "dex")]
 fn dex_reads(d: &mut crate::vm::dex::Dex) -> Vec<Cmd> {

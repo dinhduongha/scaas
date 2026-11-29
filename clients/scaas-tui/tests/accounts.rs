@@ -654,11 +654,11 @@ fn accounts_goldens() {
     assert!(errs.is_empty(), "{}", errs.join("\n\n"));
 }
 
-/// The Runner over a real `Sdk` with no profiles: the account and wallet reads come back as messages with the SDK's codes.
+/// The Runner over a real `Sdk` with no chain profiles: the account and wallet reads come back as messages with the SDK's codes.
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn runner_reads_accounts_and_balances() {
     let sdk = scaas_sdk::Sdk::open(scaas_sdk::SdkConfig {
-        profiles: vec![],
+        chain_profiles: vec![],
         store: scaas_sdk::vault::MemoryStore::new(),
         authenticator: None,
         rp_id: None,

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Submission paths and the quote (spec §13.3, CLI-SDK-09): the user reviews the payer, gas limit, maximum fee per gas and
-//! maximum cost beside the operation's own fee; above the profile's caps (from the SDK's configuration, never the answering
+//! maximum cost beside the operation's own fee; above the chain profile's caps (from the SDK's configuration, never the answering
 //! endpoint) `FeeAboveCap`; a gas limit above the chain's per-transaction cap or block limit `GasAboveTxCap`; a payer that is an
 //! EIP-7702 designator `PayerDelegated`.
 use super::gas::{Figure, GasFrom, GasSources};
@@ -28,10 +28,10 @@ const MSIG: u16 = 0x0120;
 #[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum SubmitPath {
-    /// a gateway when the profile has one and the entry is one a gateway takes (door A), else a self-relay by `payer` when
+    /// a gateway when the chain profile has one and the entry is one a gateway takes (door A), else a self-relay by `payer` when
     /// given, else `SubmitPathNone`
     Auto { payer: Option<KeyRef> },
-    /// the profile's gateways, the same body to each
+    /// the chain profile's gateways, the same body to each
     Gateway,
     /// an EIP-1559 transaction from the holder's own native EVM key, which pays the gas
     SelfRelay { payer: KeyRef },
@@ -49,7 +49,7 @@ pub struct SubmitQuote {
     /// the self-relay transaction's gas limit (`gas`); 0 on the gateway path, where the holder sends no transaction
     pub gas_limit: u64,
     /// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; controller call, owner auto-run 2026-11-19): the part
-    /// held to the profile's `tx_gas_cap` (EIP-7825 caps the regular gas only), the whole `gas_limit` where the split is not
+    /// held to the chain profile's `tx_gas_cap` (EIP-7825 caps the regular gas only), the whole `gas_limit` where the split is not
     /// known (a native send's estimate, an app's figure); 0 on the gateway path
     pub regular_gas: u64,
     /// what the operation costs in gas, with the margin, on every path (owner 2026-11-19): on a relayed path for the user and
@@ -63,7 +63,7 @@ pub struct SubmitQuote {
     pub max_cost: String,
     /// the operation's own fee to its relayer, as signed
     pub fee_to_relayer: String,
-    /// the gateways the body goes to, by index in the profile's list
+    /// the gateways the body goes to, by index in the chain profile's list
     pub gateways: Vec<u32>,
     /// the payer's transaction nonce
     pub tx_nonce: u64,
@@ -100,15 +100,15 @@ pub(crate) fn check_cost(sdk: &Sdk, gas: u64, max_fee: u128, l1: U256) -> Result
     Ok(cost)
 }
 
-/// The L1 data fee of the unsigned transaction `unsigned` on `profile`'s chain (plan T38, spec §27.3): on `L1Fee::OpStack`
+/// The L1 data fee of the unsigned transaction `unsigned` on `chain_profile`'s chain (plan T38, spec §27.3): on `L1Fee::OpStack`
 /// `GasPriceOracle.getL1Fee(unsigned)` read at one block, pinned by hash, its answer exactly one `uint256` (else the endpoint's
-/// `AnswerMalformed`); 0 and no read without the profile's field.
+/// `AnswerMalformed`); 0 and no read without the chain profile's field.
 pub(crate) async fn l1_fee(
-    profile: &crate::ChainProfile,
+    chain_profile: &crate::ChainProfile,
     pool: &EvmPool,
     unsigned: &[u8],
 ) -> Result<U256, SdkError> {
-    if profile.l1_fee != Some(crate::L1Fee::OpStack) {
+    if chain_profile.l1_fee != Some(crate::L1Fee::OpStack) {
         return Ok(U256::ZERO);
     }
     // getL1Fee(bytes): the selector, the offset 32, the length, the bytes padded to a word
@@ -174,7 +174,7 @@ pub(crate) async fn l1_gas(pool: &EvmPool, to: Address, data: &[u8]) -> Result<u
     Ok(a.value)
 }
 
-/// `q` with the L1 cost of its transaction to `to` with `value` and `data` by the profile's model (plan T38; T26 B2-1):
+/// `q` with the L1 cost of its transaction to `to` with `value` and `data` by the chain profile's model (plan T38; T26 B2-1):
 /// `InEstimate` sets the gas limit to `gas` plus [`l1_gas`] with the margin (a native send's estimate holds it already) and
 /// holds it to the chain's caps; `Linea` raises the fees to `linea_estimateGas`'s; then `max_cost` is `gas_limit × max fee`
 /// + [`l1_fee`] of the unsigned transaction (`OpStack`), within the SDK's caps (`FeeAboveCap` counts it).
@@ -186,18 +186,18 @@ pub(crate) async fn with_l1(
     value: U256,
     data: &[u8],
 ) -> Result<(), SdkError> {
-    let (profile, chain_id, pool) = evm(sdk, chain)?;
+    let (chain_profile, chain_id, pool) = evm(sdk, chain)?;
     let estimated = q
         .gas_from
         .as_ref()
         .is_some_and(|f| f.base == GasFrom::Estimate);
-    match profile.l1_fee {
+    match chain_profile.l1_fee {
         Some(crate::L1Fee::InEstimate) if !estimated => {
             let own = q.gas.unwrap_or(q.gas_limit).min(q.gas_limit);
             let l1 = l1_gas(&pool, to, data).await?;
             q.gas_limit = own.saturating_add(super::gas::with_margin(l1));
             let block = pool.block_gas().await.map_err(sim)?;
-            above_caps(&profile, q.regular_gas, q.gas_limit, block.limit)?;
+            above_caps(&chain_profile, q.regular_gas, q.gas_limit, block.limit)?;
         }
         Some(crate::L1Fee::Linea) => {
             let from: Address = q
@@ -223,7 +223,7 @@ pub(crate) async fn with_l1(
         .map_err(|_| SdkError::Argument)?;
     let unsigned =
         super::submit::evm_tx(chain_id, q, to.into_array(), value, data.to_vec())?.unsigned()?;
-    let l1 = l1_fee(&profile, &pool, &unsigned).await?;
+    let l1 = l1_fee(&chain_profile, &pool, &unsigned).await?;
     q.max_cost = check_cost(sdk, q.gas_limit, fee, l1)?.to_string();
     Ok(())
 }
@@ -266,7 +266,7 @@ pub(crate) async fn self_relay(
     relayed: bool,
     pinned: Option<super::gas::Figure>,
 ) -> Result<SubmitQuote, SdkError> {
-    let (profile, _, pool) = evm(sdk, chain)?;
+    let (chain_profile, _, pool) = evm(sdk, chain)?;
     let from = payer_address(sdk, payer)?;
     // a delegated direct caller of a relayed entry reverts `CallerDelegated` after spending the gas; a native send from a
     // delegated EOA is the EOA's own transaction
@@ -291,7 +291,7 @@ pub(crate) async fn self_relay(
         Figure::whole(g, GasSources::both(GasFrom::Estimate))
     };
     let block = pool.block_gas().await.map_err(sim)?;
-    above_caps(&profile, regular, gas, block.limit)?;
+    above_caps(&chain_profile, regular, gas, block.limit)?;
     let fees = pool.fees(Purpose::Plain).await?;
     let cost = check_caps(sdk, gas, fees.max_fee_per_gas)?;
     // the endpoints' nonce (under `strict_majority` the agreed committed one), never below what this session signed since
@@ -321,21 +321,21 @@ pub(crate) async fn self_relay(
         tx_nonce,
         tx_type: if block.base_fee.is_some() { 2 } else { 0 },
     };
-    // plan T38: the chain's L1 data fee over the unsigned transaction (none without the profile's field)
+    // plan T38: the chain's L1 data fee over the unsigned transaction (none without the chain profile's field)
     with_l1(sdk, chain, &mut q, to, value, &data).await?;
     Ok(q)
 }
 
 /// EIP-8037 under EIP-7825 (controller call, owner auto-run 2026-11-19): a transaction's regular gas `regular` above the
-/// profile's per-transaction cap, or its gas limit `gas` (regular + state) above the chain's block gas limit `block`, is
+/// chain profile's per-transaction cap, or its gas limit `gas` (regular + state) above the chain's block gas limit `block`, is
 /// `GasAboveTxCap`. A gas limit above the cap is otherwise accepted: under EIP-8037 the cap holds the regular gas only.
 pub(crate) fn above_caps(
-    profile: &crate::ChainProfile,
+    chain_profile: &crate::ChainProfile,
     regular: u64,
     gas: u64,
     block: u64,
 ) -> Result<(), SdkError> {
-    if profile.tx_gas_cap.is_some_and(|c| regular > c) || gas > block {
+    if chain_profile.tx_gas_cap.is_some_and(|c| regular > c) || gas > block {
         return Err(SdkError::GasAboveTxCap);
     }
     Ok(())
@@ -370,14 +370,14 @@ pub(crate) fn fee_of(name: &str, message: &serde_json::Value) -> Result<String, 
     })
 }
 
-/// The gas figure of an operation's key `(entry, domain kind, signer kind, fresh lane)` on `profile`'s tables, with what it
+/// The gas figure of an operation's key `(entry, domain kind, signer kind, fresh lane)` on `chain_profile`'s tables, with what it
 /// reads of the operation (`extra`, `message`: ruling B, rulings 1-4, I1, PR A review finding 4) and its relayer `fee`, its
 /// unsigned calldata `unsigned` bytes ([`super::gas::quoted`]); shared by the quote and a gateway row's self-relay `resend`
 /// (PR A review, finding 2).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn figure(
     sdk: &Sdk,
-    profile: &crate::ChainProfile,
+    chain_profile: &crate::ChainProfile,
     key: (&str, &str, u16, bool),
     extra: &serde_json::Value,
     message: &serde_json::Value,
@@ -403,12 +403,12 @@ pub(crate) fn figure(
         attached: super::gas::attached_kind(extra, message),
         // PR A review, finding 4: a third party's derived holder debited
         holder: super::gas::holder_derived(key.0, message),
-        // CTR-UA-65: the verify rows of the registry the operation's contract binds (the profile's)
-        registry: profile.registry.as_deref(),
+        // CTR-UA-65: the verify rows of the registry the operation's contract binds (the chain profile's)
+        registry: chain_profile.registry.as_deref(),
     };
     super::gas::quoted(
-        &profile.gas,
-        &profile.gas_opt_in,
+        &chain_profile.gas,
+        &chain_profile.gas_opt_in,
         &sdk.gas_tables,
         app,
         key,
@@ -420,7 +420,7 @@ pub(crate) fn figure(
 /// A self-relay quote `q` of an operation on `chain` by a signer of kind `signer`, whose unsigned calldata is `unsigned` bytes,
 /// once signed into the calldata `signed` to `to` (owner 2026-11-19, G3 at `submit`, Q5 at a gateway operation's self-relay
 /// `resend`, from the row's stored signed calldata): its gas recomputed from the real signature's length, never below `q`'s
-/// (`q` itself when nothing grew); above `Limits::max_gas` `SignedGasAboveCap`, above the profile's per-transaction cap or the
+/// (`q` itself when nothing grew); above `Limits::max_gas` `SignedGasAboveCap`, above the chain profile's per-transaction cap or the
 /// chain's block gas limit `GasAboveTxCap` (PR A review, finding 3: as `self_relay` checks it), a cost above the caps
 /// `FeeAboveCap`. `own`: the operation's own figure where the caller recomputed it (a gateway row's `resend`, PR A review
 /// finding 2): the larger of it and `q`'s is the base, so a quote of another entry, kind or lane state never lowers it.
@@ -437,11 +437,7 @@ pub(crate) async fn signed_quote(
 ) -> Result<SubmitQuote, SdkError> {
     let calldata = signed;
     let signed = calldata.len();
-    let c = sdk
-        .chains
-        .iter()
-        .find(|c| c.profile.key == chain)
-        .ok_or(SdkError::ChainUnknown)?;
+    let c = sdk.chain(chain)?;
     // M17 (review 2026-11-20): the caller's quote never lowers the regular bound either: a quote naming no regular part (0)
     // is read as whole, and the operation's own bound (`own`) is the floor
     let q_regular = match q.regular_gas {
@@ -460,17 +456,21 @@ pub(crate) async fn signed_quote(
     };
     let base_regular = base_regular.min(base);
     let counted = super::gas::counted_bytes(
-        &c.profile.gas,
-        &c.profile.gas_opt_in,
+        &c.chain_profile.gas,
+        &c.chain_profile.gas_opt_in,
         &sdk.gas_tables,
         signer,
-        c.profile.registry.as_deref(),
+        c.chain_profile.registry.as_deref(),
         gas_from.as_ref(),
         unsigned,
     );
-    let per_byte = super::gas::tx_gas(&c.profile.gas, &c.profile.gas_opt_in, &sdk.gas_tables)
-        .ok_or(SdkError::GasUnquoted)?
-        .per_byte;
+    let per_byte = super::gas::tx_gas(
+        &c.chain_profile.gas,
+        &c.chain_profile.gas_opt_in,
+        &sdk.gas_tables,
+    )
+    .ok_or(SdkError::GasUnquoted)?
+    .per_byte;
     let gas = super::gas::signed_gas(base, counted, signed, per_byte);
     if gas > sdk.limits.max_gas {
         return Err(SdkError::SignedGasAboveCap);
@@ -480,9 +480,9 @@ pub(crate) async fn signed_quote(
     // the caps held whether or not anything grew (M17)
     let (_, _, pool) = evm(sdk, chain)?;
     let block = pool.block_gas().await.map_err(sim)?;
-    above_caps(&c.profile, regular, gas, block.limit)?;
+    above_caps(&c.chain_profile, regular, gas, block.limit)?;
     // an L1 data fee is of the signed calldata (plan T38): read again even when the gas did not move
-    if gas == q.gas_limit && regular == q.regular_gas && c.profile.l1_fee.is_none() {
+    if gas == q.gas_limit && regular == q.regular_gas && c.chain_profile.l1_fee.is_none() {
         return Ok(q.clone());
     }
     let mut out = SubmitQuote {
@@ -541,11 +541,7 @@ impl Op {
                 super::submit::fresh(&sdk, &prepared).await?;
                 // the amount the relayer takes (a PERCENT envelope's computed fee, never its rate: P2-4)
                 let fee = fee_of(prepared.t.name, &prepared.t.message)?;
-                let chain = sdk
-                    .chains
-                    .iter()
-                    .find(|c| c.profile.key == prepared.chain())
-                    .ok_or(SdkError::ChainUnknown)?;
+                let chain = sdk.chain(&prepared.chain())?;
                 let gateways = chain.gateways.as_ref().map_or(0, |g| g.len());
                 // no signature here (ruling 1): the gas figure of the operation's key (ruling B, the gas-table rulings), on
                 // every path
@@ -561,7 +557,7 @@ impl Op {
                 let members = super::bls_multi::members(&prepared.signer());
                 let figure = figure(
                     &sdk,
-                    &chain.profile,
+                    &chain.chain_profile,
                     (&entry, prepared.t.kind, signer, fresh),
                     &prepared.t.extra,
                     &prepared.t.message,

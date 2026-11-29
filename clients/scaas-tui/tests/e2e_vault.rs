@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The vault end to end on `anvil` through the real SDK and `pqvault-core` (gate `tui-e2e-vault`, ignored by default: needs
-//! `anvil`, `forge` and `cast` in PATH and `smartcontracts/evm/lib`; a `pqvault`, `dev-profiles` and `test-hooks` build). The
+//! `anvil`, `forge` and `cast` in PATH and `smartcontracts/evm/lib`; a `pqvault`, `dev-chain-profiles` and `test-hooks` build). The
 //! chain is the SDK e2e's (`clients/scaas-sdk/tests/common/anvil.rs`): the contracts' own `script/Deploy.s.sol` with
 //! `DEPLOY_PQVAULT` (PqVault on the factory's generic path, class 4, and one instance, `NOTICE_PERIOD` 0), as PqVault's own e2e
 //! deploys it. Before the binary starts, the fixture works through the SDK and `pqvault-core` on the run's data directory: the
@@ -12,7 +12,11 @@
 //! password a third canary) through the review and the confirm, landed, the items read again, the item opened, its password
 //! revealed, the item left, lock all, quit. The byte scan: neither passphrase anywhere, the password only between its reveal
 //! and the overwrite that leaving the item writes, nothing outside the allow-list (no OSC, DCS, APC, PM). Local only.
-#![cfg(all(feature = "dev-profiles", feature = "test-hooks", feature = "pqvault"))]
+#![cfg(all(
+    feature = "dev-chain-profiles",
+    feature = "test-hooks",
+    feature = "pqvault"
+))]
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -236,18 +240,18 @@ async fn vault_on_anvil() {
         (s("ua_registry"), s("token_factory"), s("pqvault_instance"));
     println!("\nSTEP 0 deploy: PqVault instance {instance}");
     let uid = cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]);
-    let profile = json!({"profiles": [{"key": "anvil", "family": "Evm", "chain_id": 31337, "chain_uid": uid,
+    let chain_profile = json!({"chain_profiles": [{"key": "anvil", "family": "Evm", "chain_id": 31337, "chain_uid": uid,
         "rpc": [{"url": rpc}], "finality": {"Depth": 0}, "tx_gas_cap": 16777216, "registry": registry,
         "factory": factory, "router": null, "max_valid_secs": null}]})
     .to_string();
     let d = dirs();
-    let pf = d.path().join("profiles.json");
-    std::fs::write(&pf, &profile).unwrap();
+    let pf = d.path().join("chain profiles.json");
+    std::fs::write(&pf, &chain_profile).unwrap();
 
     // the fixture: the seed, its rows and UAs, the two vaults, through the SDK and pqvault-core on the run's data directory
     let personal = {
         let sdk = Sdk::open(SdkConfig {
-            profiles: scaas_tui::profiles::parse(&profile)
+            chain_profiles: scaas_tui::chain_profiles::parse(&chain_profile)
                 .map_err(|r| r.code)
                 .unwrap(),
             store: FileStore::new(d.path().join("data").join("scaas")).unwrap(),
@@ -334,7 +338,7 @@ async fn vault_on_anvil() {
     };
 
     // step 1: the real binary; the seed unlocked by its passphrase in the secret field
-    let mut p = Pty::spawn(&["--profiles", pf.to_str().unwrap()], &[], d);
+    let mut p = Pty::spawn(&["--chain-profiles", pf.to_str().unwrap()], &[], d);
     wait(&p, pty::DEADLINE, "q quit");
     wait(&p, pty::DEADLINE, "> locked");
     key(&mut p, b"\r");
