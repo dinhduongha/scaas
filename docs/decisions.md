@@ -1108,6 +1108,24 @@ design.
 trust in its verifier) turns out unacceptable to an issuer and needs a token-property switch.
 **Source.** Owner answers, 2026-11-29, to the questions of [research/2026-11-28-pqz-anonymity.md](research/2026-11-28-pqz-anonymity.md) §15 and [research/2026-11-28-zether-anonymity.md](research/2026-11-28-zether-anonymity.md) §9.
 
+**Change (owner 2026-11-30), after the research spikes** (still a research direction; no spec):
+- **Zether pool setup:** the withdraw's PLONK / KZG reference string is the EIP-4844 KZG ceremony transcript of 2^15 G1
+  powers (BLS12-381), extended by our own contribution and open to further contributors; it is sound if one participant,
+  us included, is honest. This replaces the fresh universal ceremony above. Ceiling: a circuit over 2^15 needs a new
+  ceremony (the measured withdraw is a 2^13 domain, 8,195 G1 powers; with an association set a 2^14 domain).
+- **Zether hidden-amount deposit (Z-a):** both proof systems, chosen at token creation: (1) a commit-and-prove PLONK /
+  KZG on the same reference string, the default; (2) LegoGroth16, which needs a circuit-specific phase-2 ceremony of its
+  own over a phase 1 large enough for it. The Σ link to the Zether ciphertext is the same for both.
+- **PQZ pool hash:** both external-matrix variants, chosen at token creation: the Cauchy MDS matrix in the full rounds,
+  and Poseidon2's own matrix with full rounds added to cover the skipped-round attack (ePrint 2026/306). Each needs its
+  cryptanalysis review before a spec; the default between them is not ruled yet.
+- **PQZ SIS hash:** infeasible for the pool at depth 32 (a path is ≈ 594 KB of Ligero proof [estimate], over the calldata
+  ceiling; about 8 levels fit), so it is no longer the second choice: the algebraic hash over `F_q` is the pool's only hash.
+  A precompile for the algebraic permutation (a depth-32 insert is ≈ 5.3–5.6 M gas in Solidity [measured]) stays a later
+  research item.
+
+**Source.** The Change: owner answers, 2026-11-30, to the questions of the PQZ spike ([research/2026-11-30-pqz-pool-hash.md](research/2026-11-30-pqz-pool-hash.md)) and the Zether spike ([research/2026-11-28-zether-anonymity.md](research/2026-11-28-zether-anonymity.md) §11).
+
 <a id="ARCH-POS-32"></a>
 ### ARCH-POS-32 — A round's end-of-round full matrix runs on CI by manual dispatch; the machine runs only what CI lacks
 - old: — · status: current · owner: yes · date: 2026-11-29 · normative: decisions.md#ARCH-POS-32 · superseded-by: —
