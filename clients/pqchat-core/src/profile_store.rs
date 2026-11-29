@@ -58,6 +58,10 @@ impl PqChatStore for ProfileStore {
         }
     }
 
+    fn delete_unread(&self, key: &str) -> Result<(), StoreFault> {
+        self.0.delete_unread(key).map_err(fault)
+    }
+
     fn prune(&self, session: &str, epoch: u64) -> Result<(), StoreFault> {
         self.0.prune(session, epoch).map_err(fault)
     }

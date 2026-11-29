@@ -831,15 +831,17 @@ fn raw_old_item_put_back_fails_closed() {
 }
 
 /// Review A-6 = F-12 (plan W1 call 1, CLI-UPR-19): one face per part. Part `pqchat` is the raw face's alone: `put_if` and
-/// `delete` there are `Argument`, nothing written; the raw face reaches no other part (`Argument`); a raw write over a name
-/// with a tombstone (a manifest sealed by hand: no call writes one in part `pqchat`) is `VaultFormat`, nothing written.
+/// `delete` there are `Argument`, nothing written; the raw face reaches no other part (`Argument`); a name with a tombstone
+/// (a manifest sealed by hand, as `delete_raw_unread` leaves one; controller 2026-11-29 call 5) is absent: a raw write at its
+/// tombstone's rev is `StoreConflict`, nothing written, and its first write (`expected` 0) is stored above it.
 /// Review A-9 (a): `expected` at 2^53 and a value above 16 MiB are `Argument`. Twins: each face on its own part, a raw write
 /// of a name without a tombstone, `expected` 2^53 − 1 refused only as a conflict.
 #[test]
 fn raw_face_one_part_one_face() {
     let (d, k) = (tmp(), keys());
     let c = open(&d, &k).unwrap();
-    let m = Manifest::from_lists(1, vec![], vec![("t".into(), 3)]).unwrap();
+    let m =
+        Manifest::from_lists(1, vec![], vec![("t".into(), 3), ("max".into(), 1 << 53)]).unwrap();
     let sealed = k
         .seal_item("profile", "manifest:pqchat", 1, &m.json("pqchat").unwrap())
         .unwrap();
@@ -851,9 +853,19 @@ fn raw_face_one_part_one_face() {
         ),
     )
     .unwrap();
-    assert_eq!(code(c.put_raw(PQCHAT, "t", 0, b"x")), "VaultFormat");
-    assert_eq!(code(c.put_raw(PQCHAT, "t", 3, b"x")), "VaultFormat");
+    assert_eq!(code(c.put_raw(PQCHAT, "t", 3, b"x")), "StoreConflict");
     assert!(!file_of(&d, &k, "pqchat", "t").exists(), "nothing written");
+    c.put_raw(PQCHAT, "t", 0, b"x").unwrap();
+    assert_eq!(
+        c.get_raw(PQCHAT, "t").unwrap().unwrap().1,
+        4,
+        "above the tombstone"
+    );
+    assert_eq!(
+        code(c.put_raw(PQCHAT, "max", 0, b"x")),
+        "Argument",
+        "2^53 + 1"
+    );
     c.put_raw(PQCHAT, SESSION, 0, b"x").unwrap();
     assert_eq!(
         code(c.put_if(PQCHAT, "new", None, &item(1, "x"))),
@@ -1045,4 +1057,100 @@ fn pruned_epochs_are_gone_and_refused() {
     assert_eq!(code(p.put("one-more", 0, b"x")), "ProfilePartFull");
     p.prune("0xef", 3).unwrap();
     p.put("one-more", 0, b"x").unwrap();
+}
+
+/// Controller 2026-11-29 call 5 (spec §7.2, CLI-UPR-19): the raw face's unread delete. A rolled-back `prefs/x` (an older copy
+/// put back) is removed without being opened and leaves a tombstone at its last rev, so the old bytes put back read as rolled
+/// back (`ProfileRollback`), before and after the rebuild; the rebuilt item (`expected` 0) is stored above the tombstone and
+/// takes its place (the part keeps one entry per name). A rolled-back `sessions` the same; an item only on disk (above its
+/// manifest: a stop) tombstoned at its file's rev. Refused: an epoch item's name (`Argument`, nothing removed), another part
+/// (`Argument`). Twins: an untouched item reads; a name neither listed nor on disk leaves no tombstone.
+#[test]
+fn raw_unread_delete_moves_the_store_forward() {
+    let (d, k) = (tmp(), keys());
+    let c = Arc::new(open(&d, &k).unwrap());
+    let p = scaas_profile::RawPart::new(c.clone(), PQCHAT);
+    for name in ["prefs/x", "sessions"] {
+        p.put(name, 0, b"one").unwrap();
+        let f = file_of(&d, &k, "pqchat", name);
+        let old = std::fs::read(&f).unwrap();
+        p.put(name, 1, b"two").unwrap();
+        p.put(name, 2, b"three").unwrap();
+        std::fs::write(&f, &old).unwrap();
+        assert_eq!(code(p.get(name)), "ProfileRollback", "{name}: control");
+        p.delete_unread(name).unwrap();
+        assert!(p.get(name).unwrap().is_none(), "{name}");
+        let m = c.manifest(PQCHAT).unwrap();
+        assert_eq!(m.tombstones.get(name), Some(&3), "{name}");
+        assert!(!m.items.contains_key(name), "{name}");
+        std::fs::write(&f, &old).unwrap();
+        assert_eq!(
+            code(p.get(name)),
+            "ProfileRollback",
+            "{name}: before the rebuild"
+        );
+        p.delete_unread(name).unwrap();
+        p.put(name, 0, b"rebuilt").unwrap();
+        let (pt, rev) = p.get(name).unwrap().unwrap();
+        assert_eq!(
+            (&pt[..], rev),
+            (&b"rebuilt"[..], 4),
+            "{name}: above the tombstone"
+        );
+        let m = c.manifest(PQCHAT).unwrap();
+        assert!(m.tombstones.is_empty(), "{name}: replaced by the item");
+        std::fs::write(&f, &old).unwrap();
+        assert_eq!(
+            code(p.get(name)),
+            "ProfileRollback",
+            "{name}: after the rebuild"
+        );
+        p.delete_unread(name).unwrap();
+        p.put(name, 0, b"again").unwrap();
+    }
+    // an item only on disk, above its manifest (a stop before the manifest's write): its file's rev is the last
+    p.put("prefs/y", 0, b"a").unwrap();
+    let mf = manifest_file(&d, &k, "pqchat");
+    let (m1, a1) = (
+        std::fs::read(&mf).unwrap(),
+        std::fs::read(d.join("profile.head")).unwrap(),
+    );
+    p.put("prefs/y", 1, b"b").unwrap();
+    let fy = file_of(&d, &k, "pqchat", "prefs/y");
+    let at2 = std::fs::read(&fy).unwrap();
+    drop((p, c));
+    std::fs::write(&mf, &m1).unwrap();
+    std::fs::write(d.join("profile.head"), &a1).unwrap();
+    let c = Arc::new(open(&d, &k).unwrap());
+    let p = scaas_profile::RawPart::new(c.clone(), PQCHAT);
+    p.delete_unread("prefs/y").unwrap();
+    assert_eq!(
+        c.manifest(PQCHAT).unwrap().tombstones.get("prefs/y"),
+        Some(&2)
+    );
+    p.put("prefs/y", 0, b"c").unwrap();
+    std::fs::write(&fy, &at2).unwrap();
+    assert_eq!(code(p.get("prefs/y")), "ProfileRollback");
+    // refusals: an epoch item's name, another part; nothing removed
+    p.put("e/0xab/1/seen", 0, b"s").unwrap();
+    assert_eq!(code(p.delete_unread("e/0xab/1/seen")), "Argument");
+    assert_eq!(code(p.delete_unread("e/0xab/x")), "Argument");
+    assert_eq!(&p.get("e/0xab/1/seen").unwrap().unwrap().0[..], b"s");
+    assert_eq!(code(c.delete_raw_unread(SDK, "settings")), "Argument");
+    assert_eq!(code(c.delete_raw_unread(PQVAULT, "x")), "Argument");
+    // a file's rev above 2^53 is no item's (no seal opens it): not taken as the last rev
+    let fz = file_of(&d, &k, "pqchat", "prefs/z");
+    std::fs::write(&fz, br#"{"rev":9007199254740993,"sealed":"AAAA"}"#).unwrap();
+    p.delete_unread("prefs/z").unwrap();
+    assert!(!fz.exists());
+    p.put("prefs/z", 0, b"z").unwrap();
+    assert_eq!(p.get("prefs/z").unwrap().unwrap().1, 1);
+    // twins: an untouched item reads; nothing to remove leaves no tombstone
+    assert_eq!(&p.get("sessions").unwrap().unwrap().0[..], b"again");
+    p.delete_unread("prefs/none").unwrap();
+    assert!(!c
+        .manifest(PQCHAT)
+        .unwrap()
+        .tombstones
+        .contains_key("prefs/none"));
 }

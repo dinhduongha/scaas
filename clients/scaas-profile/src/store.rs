@@ -12,7 +12,9 @@
 //!   takes the revision as a parameter and stores it as is: part `pqchat`'s only face (review A-6: the other faces refuse
 //!   that part, the raw face every other part). Its delete keeps no tombstone; instead (controller 2026-11-28 call 3) the
 //!   part's manifest keeps one pruned-epoch watermark per session: [`Core::prune_raw`] removes every epoch item
-//!   (`e/<session>/<epoch>/<rest>`) at or below it, and those names are refused from then on.
+//!   (`e/<session>/<epoch>/<rest>`) at or below it, and those names are refused from then on. The one raw delete that keeps a
+//!   tombstone is [`Core::delete_raw_unread`] (controller 2026-11-29 call 5): it opens nothing, so it removes a rolled-back
+//!   item the caller rebuilds from other data, and its tombstone refuses the old bytes put back; never an epoch item.
 //! - A write takes the store write lock (at most 120 s, then `ProfileBusy`, nothing written), writes the item (`put_if`), the
 //!   manifest (`put_if` at its read rev, three tries, then `StoreConflict`), then the anchor; a delete writes the tombstone
 //!   first, then removes the file.
@@ -593,7 +595,8 @@ impl Core {
     /// profile `ProfilePassphraseRequired`. The raw face is part `pqchat`'s only writer and the part's only face (review A-6:
     /// another part `Argument`; `put_if`, `delete` and `accept_rollback` refuse part `pqchat`); its delete
     /// ([`Core::delete_raw`]) keeps no tombstone, so the stored rev stays the caller's across a re-seal, which keeps stored
-    /// revs; a name with a tombstone is `VaultFormat`, nothing written. An epoch item's name out of its form, or at or below
+    /// revs. A name with a tombstone (left by [`Core::delete_raw_unread`]) is absent: its first write (`expected` 0) is
+    /// stored at the tombstone's rev + 1, which replaces the tombstone. An epoch item's name out of its form, or at or below
     /// its session's watermark ([`Core::prune_raw`]), is `Argument`.
     pub fn put_raw(
         &self,
@@ -611,12 +614,16 @@ impl Core {
         let g = self.cur();
         let keys = g.keys.as_ref().ok_or(Error::ProfilePassphraseRequired)?;
         self.put_sealed(&g, keys, part, name, bytes, |m, cur| {
-            if m.tombstones.contains_key(name) {
-                return Err(Error::VaultFormat);
+            if cur.map_or(0, |(rev, _)| rev) != expected {
+                return Err(Error::StoreConflict);
             }
-            match cur.map_or(0, |(rev, _)| rev) == expected {
-                true => Ok(expected + 1),
-                false => Err(Error::StoreConflict),
+            // the first write after an unread delete: above its tombstone (controller 2026-11-29 call 5)
+            match (cur, m.tombstones.get(name)) {
+                (None, Some(t)) => t
+                    .checked_add(1)
+                    .filter(|r| *r <= REV_MAX)
+                    .ok_or(Error::Argument),
+                _ => Ok(expected + 1),
             }
         })
     }
@@ -646,6 +653,26 @@ impl Core {
                 remove(&g.file(keys, part.name(), name)?)
             }
         }
+    }
+
+    /// The raw face's unread delete (controller 2026-11-29 call 5, spec §7.2): removes the item `name` of part `pqchat`
+    /// without opening it, so a rolled-back or damaged item goes too, and moves the store forward: a tombstone at the name's
+    /// last rev (its manifest entry's, an earlier tombstone's, or its file's when higher: the file's rev read, the file not
+    /// opened) in the manifest first, the anchor, then the file. Its old bytes put back then read as rolled back
+    /// (`ProfileRollback`), and its next raw write (`expected` 0) is stored above the tombstone. The tombstone takes the name's
+    /// place in the manifest (an entry only for a name that had only a file), so the part holds one at most per name the caller
+    /// deletes so: pqchat-core's closed list (`sessions`, `prefs/…`) bounds them, and the store learns no more of its names. An
+    /// epoch item's name (`e/…`) `Argument` (an epoch's items are pruned, never deleted unread); another part `Argument`; an
+    /// unprotected profile `ProfilePassphraseRequired`. A name neither listed nor on disk: nothing.
+    pub fn delete_raw_unread(&self, part: ProfilePart, name: &str) -> Result<(), Error> {
+        raw_part(part)?;
+        if name.starts_with("e/") {
+            return Err(Error::Argument);
+        }
+        let _w = self.write_lock()?;
+        let g = self.cur();
+        let keys = g.keys.as_ref().ok_or(Error::ProfilePassphraseRequired)?;
+        self.tombstone(&g, keys, part, name, REV_MAX)
     }
 
     /// Part `pqchat`'s pruned-epoch watermark of `session` raised to `epoch` (controller 2026-11-28 call 3; a lower one changes
@@ -749,13 +776,24 @@ impl Core {
             let p = self.plain_writable(&g, part, name)?;
             return remove(&p);
         };
+        self.tombstone(&g, keys, part, name, u64::MAX - 1)
+    }
+
+    /// A delete under the store write lock the caller holds: the tombstone at the name's last rev (its manifest entry, its
+    /// tombstone, its file's rev up to `cap`; the file not opened) in the manifest first, the anchor, then the file.
+    fn tombstone(
+        &self,
+        g: &Gen,
+        keys: &ProfileKeys,
+        part: ProfilePart,
+        name: &str,
+        cap: u64,
+    ) -> Result<(), Error> {
         let p = g.file(keys, part.name(), name)?;
-        let on_disk = file::read(&p)?
-            .map(|(rev, _)| rev)
-            .filter(|r| *r != u64::MAX);
-        let (m, _) = self.read_manifest(&g, keys, part)?;
+        let on_disk = file::read(&p)?.map(|(rev, _)| rev).filter(|r| *r <= cap);
+        let (m, _) = self.read_manifest(g, keys, part)?;
         if on_disk.is_some() || m.items.contains_key(name) {
-            self.update_manifest(&g, keys, part, |m| {
+            self.update_manifest(g, keys, part, |m| {
                 let last = [
                     m.items.remove(name),
                     m.tombstones.get(name).copied(),
@@ -768,7 +806,7 @@ impl Core {
                     m.tombstones.insert(name.to_string(), last);
                 }
             })?;
-            self.write_anchor(&g)?;
+            self.write_anchor(g)?;
         }
         remove(&p)
     }
@@ -1181,7 +1219,7 @@ fn remove(p: &Path) -> Result<(), Error> {
 }
 
 /// One part of the store through the raw face ([`Core::get_raw`], [`Core::put_raw`], [`Core::delete_raw`],
-/// [`Core::prune_raw`], [`Core::pruned_raw`]): what pqchat-core's adapter holds
+/// [`Core::delete_raw_unread`], [`Core::prune_raw`], [`Core::pruned_raw`]): what pqchat-core's adapter holds
 /// (plan W1). Only part `pqchat` answers (another part's calls are `Argument`, review A-6). Its calls are blocking work. No
 /// `Debug`.
 #[derive(Clone)]
@@ -1212,6 +1250,11 @@ impl RawPart {
     /// [`Core::delete_raw`] in this part.
     pub fn delete(&self, name: &str, expected: u64) -> Result<(), Error> {
         self.core.delete_raw(self.part, name, expected)
+    }
+
+    /// [`Core::delete_raw_unread`] in this part.
+    pub fn delete_unread(&self, name: &str) -> Result<(), Error> {
+        self.core.delete_raw_unread(self.part, name)
     }
 
     /// [`Core::prune_raw`] in this part.

@@ -53,6 +53,17 @@ fn epoch_of(key: &str) -> Option<(&str, u64)> {
     Some((it.next()?, it.next()?.parse().ok()?))
 }
 
+/// Whether `key` is an item the crate rebuilds from other data, the only items [`Items::delete_unread`] takes (controller
+/// 2026-11-29 call 5, CLI-PQC-09), a closed list: `sessions` (rebuilt from the chain by recovery, `sessionsOf` /
+/// `latestEpoch`) and `prefs/<session>` (the defaults). Never `device`, a counter or an [`epoch_item`]: a rolled-back one of
+/// those stays fail closed (a new anchor at [`crate::PqChat::start_device`], or a fresh profile).
+pub fn rebuilt(key: &str) -> bool {
+    key == "sessions"
+        || key
+            .strip_prefix("prefs/")
+            .is_some_and(|s| !s.is_empty() && !s.contains('/'))
+}
+
 /// The storage interface the app implements.
 pub trait PqChatStore: Send + Sync {
     /// The item `key`, `None` when absent.
@@ -63,6 +74,12 @@ pub trait PqChatStore: Send + Sync {
     /// Removes the item `key` if its revision is `expected` (0: absent, nothing removed); `Ok(false)` when it is another. The
     /// default: `Io` (a store that cannot remove; only a sealed store's drafts are removed, CLI-PQC-18 F5).
     fn delete(&self, _key: &str, _expected: u64) -> Result<bool, StoreFault> {
+        Err(StoreFault::Io)
+    }
+    /// Removes the item `key` without reading it (a rolled-back one too), so that its old bytes put back are refused and its
+    /// next write lands above them (in a profile: the raw face's unread delete, which keeps a tombstone; user-profiles spec
+    /// §7.2). [`Items::delete_unread`] calls it only for a [`rebuilt`] item. The default: `Io`.
+    fn delete_unread(&self, _key: &str) -> Result<(), StoreFault> {
         Err(StoreFault::Io)
     }
     /// Removes for good every [`epoch_item`] of `session` whose epoch number is at or below `epoch`, and refuses them from then
@@ -174,6 +191,15 @@ impl PqChatStore for MemoryStore {
         }
         items.remove(key);
         Ok(true)
+    }
+
+    fn delete_unread(&self, key: &str) -> Result<(), StoreFault> {
+        self.live(key)?;
+        self.items
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(key);
+        Ok(())
     }
 
     fn prune(&self, session: &str, epoch: u64) -> Result<(), StoreFault> {
@@ -295,6 +321,14 @@ impl Items<'_> {
         Err(PqChatError::StoreConflict)
     }
 
+    /// [`PqChatStore::delete_unread`] of `key`, only a [`rebuilt`] item (else `Argument`, nothing removed).
+    pub async fn delete_unread(&self, key: &str) -> Result<(), PqChatError> {
+        if !rebuilt(key) {
+            return Err(io(StoreFault::Argument));
+        }
+        call(self.0, key, |s, k| s.delete_unread(k)).await
+    }
+
     /// [`PqChatStore::prune`] of `session` at `epoch`.
     pub async fn prune(&self, session: &str, epoch: u64) -> Result<(), PqChatError> {
         call(self.0, session, move |s, k| s.prune(k, epoch)).await
@@ -303,5 +337,27 @@ impl Items<'_> {
     /// [`PqChatStore::pruned`] of `session`.
     pub async fn pruned(&self, session: &str) -> Result<Option<u64>, PqChatError> {
         call(self.0, session, |s, k| s.pruned(k)).await
+    }
+}
+
+impl crate::PqChat {
+    /// After a store call on the [`rebuilt`] item `key` failed with `e`: a `ProfileRollback` deletes it unread (controller
+    /// 2026-11-29 call 5, CLI-PQC-09), tells the app (`Event::ItemReset`), and the caller goes on from its absence:
+    /// `sessions` is rebuilt from the chain by recovery ([`crate::PqChat::sessions`], every session asked again as on a fresh
+    /// device), `prefs/<session>` starts from the defaults. Any other error is returned as it is; another item is `Argument`
+    /// ([`Items::delete_unread`]'s list).
+    pub(crate) async fn reset_rolled_back(
+        &self,
+        key: &str,
+        e: PqChatError,
+    ) -> Result<(), PqChatError> {
+        if !matches!(e, PqChatError::Sdk(SdkError::ProfileRollback)) {
+            return Err(e);
+        }
+        Items(&*self.store).delete_unread(key).await?;
+        self.event(crate::Event::ItemReset {
+            session: key.strip_prefix("prefs/").map(str::to_string),
+        });
+        Ok(())
     }
 }

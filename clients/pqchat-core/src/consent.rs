@@ -72,7 +72,14 @@ fn drop_err(d: DropReason) -> PqChatError {
 impl PqChat {
     /// Every session this device knows, by id.
     pub async fn known(&self) -> Result<BTreeMap<String, Known>, PqChatError> {
-        Ok(Items(&*self.store).get(KNOWN).await?.unwrap_or_default())
+        match Items(&*self.store).get(KNOWN).await {
+            Ok(m) => Ok(m.unwrap_or_default()),
+            // rolled back: deleted unread, rebuilt from the chain by recovery (CLI-PQC-09)
+            Err(e) => self
+                .reset_rolled_back(KNOWN, e)
+                .await
+                .map(|()| BTreeMap::new()),
+        }
     }
 
     /// `session`'s consent on this device (`None`: never seen here).
@@ -93,20 +100,22 @@ impl PqChat {
     ) -> Result<Consent, PqChatError> {
         let sid = s.session_id.to_ascii_lowercase();
         let mut out = consent;
-        Items(&*self.store)
-            .update::<BTreeMap<String, Known>, _>(KNOWN, |m| {
-                let mut m = m.unwrap_or_default();
-                match m.get(&sid) {
-                    Some(k) if !force => out = k.consent,
-                    _ => {
-                        let mut s = s.clone();
-                        s.session_id.clone_from(&sid);
-                        m.insert(sid.clone(), Known { s, consent });
-                    }
+        let mut f = |m: Option<BTreeMap<String, Known>>| {
+            let mut m = m.unwrap_or_default();
+            match m.get(&sid) {
+                Some(k) if !force => out = k.consent,
+                _ => {
+                    let mut s = s.clone();
+                    s.session_id.clone_from(&sid);
+                    m.insert(sid.clone(), Known { s, consent });
                 }
-                Ok(m)
-            })
-            .await?;
+            }
+            Ok(m)
+        };
+        if let Err(e) = Items(&*self.store).update(KNOWN, &mut f).await {
+            self.reset_rolled_back(KNOWN, e).await?;
+            Items(&*self.store).update(KNOWN, &mut f).await?;
+        }
         Ok(out)
     }
 

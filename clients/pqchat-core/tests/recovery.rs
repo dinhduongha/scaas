@@ -962,3 +962,94 @@ async fn ev(w: &World, from: &Acc, s: &Signed, counter: u64) -> RoomEvent {
         content: matrix::event(&m.hint, &m.env).to_string().into_bytes(),
     }
 }
+
+/// A store whose item `key` fails with a fault while armed; the unread delete of it disarms and removes it: a rolled-back
+/// item of the profile store (controller 2026-11-29 call 5).
+#[derive(Default)]
+struct Rolling {
+    inner: MemoryStore,
+    armed: std::sync::Mutex<Option<(String, pqchat_core::StoreFault)>>,
+}
+
+impl Rolling {
+    fn arm(&self, key: &str, f: pqchat_core::StoreFault) {
+        *self.armed.lock().unwrap() = Some((key.into(), f));
+    }
+    fn check(&self, key: &str) -> Result<(), pqchat_core::StoreFault> {
+        match &*self.armed.lock().unwrap() {
+            Some((k, f)) if k == key => Err(*f),
+            _ => Ok(()),
+        }
+    }
+}
+
+impl pqchat_core::PqChatStore for Rolling {
+    fn load(&self, key: &str) -> Result<Option<pqchat_core::Item>, pqchat_core::StoreFault> {
+        self.check(key)?;
+        self.inner.load(key)
+    }
+    fn replace(&self, key: &str, expected: u64, v: &[u8]) -> Result<bool, pqchat_core::StoreFault> {
+        self.check(key)?;
+        self.inner.replace(key, expected, v)
+    }
+    fn delete_unread(&self, key: &str) -> Result<(), pqchat_core::StoreFault> {
+        let mut a = self.armed.lock().unwrap();
+        if a.as_ref()
+            .is_some_and(|(k, f)| k == key && *f == pqchat_core::StoreFault::ProfileRollback)
+        {
+            *a = None;
+        }
+        self.inner.delete_unread(key)
+    }
+}
+
+/// Controller 2026-11-29 call 5 (CLI-PQC-09, state-only recovery): a rolled-back `sessions` (the store's `ProfileRollback`) is
+/// deleted unread, the app told (`ItemReset` with no session), read as absent, and rebuilt from the chain by recovery as on a
+/// fresh device: the session found again and pending (asked again), never the rolled-back consent. A rolled-back
+/// `prefs/<session>` read at the session's open is deleted unread, the app told (`ItemReset` with the session), the defaults
+/// used (the stores confirmed again at that first open). Twin: another store fault on `sessions` (`ProfileLocked`) is
+/// returned by its code, nothing deleted, no event.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rolled_back_session_list_is_rebuilt_from_the_chain() {
+    use pqchat_core::{PqChatStore, StoreFault};
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let s = found_one(&w, vec![chain_entry(HOME)]).await;
+    let store = Arc::new(Rolling::default());
+    let bob = PqChat::with_net(w.app.clone(), w.net.clone(), store.clone(), conf());
+    bob.sessions(&me(&w.bob)).await.unwrap();
+    bob.accept(&sref(&s.e), true).await.unwrap();
+    assert_eq!(bob.consent(&s.e.id).await.unwrap(), Some(Consent::Accepted));
+    let reset = |b: &PqChat| {
+        b.events()
+            .into_iter()
+            .filter(|e| matches!(e, Event::ItemReset { .. }))
+            .collect::<Vec<_>>()
+    };
+    let prefs = format!("prefs/{}", s.e.id.to_ascii_lowercase());
+    store.arm(&prefs, StoreFault::ProfileRollback);
+    bob.open_session(&sref(&s.e), &me(&w.bob)).await.unwrap();
+    assert_eq!(
+        reset(&bob),
+        [Event::ItemReset {
+            session: Some(s.e.id.to_ascii_lowercase())
+        }]
+    );
+    let p: Value =
+        serde_json::from_slice(&store.inner.load(&prefs).unwrap().unwrap().value).unwrap();
+    assert_eq!(p["confirmed"].as_array().map(Vec::len), Some(1), "{p}");
+    store.arm("sessions", StoreFault::ProfileLocked);
+    assert_eq!(code(bob.known().await), "ProfileLocked");
+    assert!(
+        store.inner.load("sessions").unwrap().is_some(),
+        "nothing deleted"
+    );
+    assert!(reset(&bob).is_empty());
+    store.arm("sessions", StoreFault::ProfileRollback);
+    assert!(bob.known().await.unwrap().is_empty());
+    assert_eq!(reset(&bob), [Event::ItemReset { session: None }]);
+    assert!(store.inner.load("sessions").unwrap().is_none());
+    let f = bob.sessions(&me(&w.bob)).await.unwrap();
+    assert_eq!((f.len(), f[0].consent), (1, Consent::Pending));
+    assert_eq!(bob.consent(&s.e.id).await.unwrap(), Some(Consent::Pending));
+}

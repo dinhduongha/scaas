@@ -109,3 +109,48 @@ async fn a_failed_write_keeps_the_old_item() {
     assert_eq!(e.code(), "ContentInvalid");
     assert!(m.load("k").unwrap().is_none());
 }
+
+/// Controller 2026-11-29 call 5 (CLI-PQC-09): the unread delete takes only the items the crate rebuilds from other data, a
+/// closed list: `sessions` (from the chain) and `prefs/<session>` (the defaults) are removed; `device`, an own counter, an
+/// epoch item, a draft, `prefs` and `prefs/` are `Argument`, nothing removed (twin: the allowed names).
+#[tokio::test]
+async fn unread_delete_takes_only_rebuilt_items() {
+    let z = pqchat_core::model::ZERO32.to_string();
+    let ep = pqchat_core::model::Epoch {
+        id: z.clone(),
+        session_id: z.clone(),
+        author: z.clone(),
+        nonce: 0,
+        epoch: 3,
+        parent: z.clone(),
+        admins: vec![],
+        members: vec![],
+        wrap_hashes: vec![],
+        sealed_info: vec![],
+        sig_hash: z.clone(),
+    };
+    let counter = pqchat_core::chain_state::own_key(&ep, "0x00112233445566778899aabbccddeeff");
+    let seen = pqchat_core::store::epoch_item(&ep, "seen/x");
+    let prefs = format!("prefs/{z}");
+    let m = MemoryStore::new();
+    let refused = [
+        "device",
+        counter.as_str(),
+        seen.as_str(),
+        "draft:a:b",
+        "prefs",
+        "prefs/",
+    ];
+    for k in refused.iter().chain(&["sessions", prefs.as_str()]) {
+        assert!(m.replace(k, 0, b"1").unwrap());
+    }
+    for k in refused {
+        let e = Items(&m).delete_unread(k).await.unwrap_err();
+        assert_eq!(e.code(), "Argument", "{k}");
+        assert!(m.load(k).unwrap().is_some(), "{k}: nothing removed");
+    }
+    for k in ["sessions", prefs.as_str()] {
+        Items(&m).delete_unread(k).await.unwrap();
+        assert!(m.load(k).unwrap().is_none(), "{k}");
+    }
+}

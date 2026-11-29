@@ -496,8 +496,8 @@ async fn store_codes_pass_by_name() {
 
 /// Review C-6 and F-3 (user-profiles spec §7.2, §14 root-writer row, CLI-PQC-09): the profile store's damage codes reach
 /// pqchat-core by name: an item file that does not open is `VaultFormat`, a listed item removed is `ProfileDamaged`, an older
-/// item file put back is `ProfileRollback` on read (`known`: a declined session never reads as accepted again) and on write.
-/// Twin each time: an untouched item reads.
+/// item file put back is `ProfileRollback` on read and on write through `Items` (the crate's own reads of `sessions` delete it
+/// unread instead: `a_rolled_back_rebuilt_item_is_reset_and_its_old_bytes_refused`). Twin each time: an untouched item reads.
 #[tokio::test(flavor = "multi_thread")]
 async fn store_damage_codes_pass_by_name() {
     let _one = ONE.lock().await;
@@ -523,13 +523,127 @@ async fn store_damage_codes_pass_by_name() {
         it.get::<u64>("gone").await.unwrap_err().code(),
         "ProfileDamaged"
     );
-    assert_eq!(pq.known().await.unwrap_err().code(), "ProfileRollback");
+    assert_eq!(
+        it.get::<serde_json::Value>("sessions")
+            .await
+            .unwrap_err()
+            .code(),
+        "ProfileRollback"
+    );
     let e = it
         .update::<serde_json::Value, _>("sessions", |_| Ok(serde_json::json!({})))
         .await
         .unwrap_err();
     assert_eq!(e.code(), "ProfileRollback");
     assert_eq!(it.get::<u64>("twin").await.unwrap(), Some(1));
+}
+
+/// Controller 2026-11-29 call 5 (CLI-PQC-09, user-profiles spec §7.2): a rolled-back item the crate rebuilds from other data
+/// is deleted unread and moves the store forward. `prefs/<session>`: the next write (`set_receipts`) resets it to the
+/// defaults and says so (`ItemReset` with the session), the rolled-back choice (`chain_spend`) gone; the old bytes put back
+/// are refused (`ProfileRollback`), and the crate's next read resets again. `sessions`: `known` reads it as absent (the app
+/// told), `accept` writes it again above the tombstone, the old bytes put back are refused. The device id and a counter
+/// stay fail closed: `delete_unread` refuses them (`Argument`), nothing removed.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rolled_back_rebuilt_item_is_reset_and_its_old_bytes_refused() {
+    use pqchat_core::Event;
+    use scaas_sdk::user_profile::ProfilePart;
+    let _one = ONE.lock().await;
+    let (_ups, up, _t, _) = sealed().await;
+    let s = store(&up);
+    let pq = chat(&up, s.clone()).await;
+    let it = Items(&*s);
+    let resets = || {
+        pq.events()
+            .into_iter()
+            .filter(|e| matches!(e, Event::ItemReset { .. }))
+            .collect::<Vec<_>>()
+    };
+    let prefs = format!("prefs/{EPOCH}");
+    pq.consent_chain_spend(EPOCH, true).await.unwrap();
+    let pf = item_path(&up, &prefs);
+    let old = std::fs::read(&pf).unwrap();
+    pq.consent_chain_spend(EPOCH, true).await.unwrap();
+    pq.set_receipts(EPOCH, false).await.unwrap();
+    std::fs::write(&pf, &old).unwrap();
+    assert_eq!(
+        it.get::<serde_json::Value>(&prefs)
+            .await
+            .unwrap_err()
+            .code(),
+        "ProfileRollback"
+    );
+    pq.set_receipts(EPOCH, true).await.unwrap();
+    assert_eq!(
+        resets(),
+        [Event::ItemReset {
+            session: Some(EPOCH.into())
+        }]
+    );
+    let now = it.get::<serde_json::Value>(&prefs).await.unwrap().unwrap();
+    assert_eq!(
+        (&now["chain_spend"], &now["receipts"]),
+        (&false.into(), &true.into())
+    );
+    let m = up.core().manifest(ProfilePart::PqChat).unwrap();
+    assert_eq!(m.items.get(&prefs), Some(&4), "above the tombstone (3)");
+    std::fs::write(&pf, &old).unwrap();
+    assert_eq!(
+        it.get::<serde_json::Value>(&prefs)
+            .await
+            .unwrap_err()
+            .code(),
+        "ProfileRollback"
+    );
+    pq.set_receipts(EPOCH, true).await.unwrap();
+    assert_eq!(resets().len(), 1, "told again");
+    // the session list
+    let sr = pqchat_core::reads::SessionRef {
+        chain: "c".into(),
+        home: pqchat_core::model::ZERO32.into(),
+        session_id: EPOCH.into(),
+    };
+    pq.accept(&sr, false).await.unwrap();
+    let sf = item_path(&up, "sessions");
+    let old = std::fs::read(&sf).unwrap();
+    pq.accept(&sr, true).await.unwrap();
+    std::fs::write(&sf, &old).unwrap();
+    assert!(pq.known().await.unwrap().is_empty());
+    assert_eq!(resets(), [Event::ItemReset { session: None }]);
+    std::fs::write(&sf, &old).unwrap();
+    assert_eq!(
+        it.get::<serde_json::Value>("sessions")
+            .await
+            .unwrap_err()
+            .code(),
+        "ProfileRollback",
+        "refused before the rebuild"
+    );
+    pq.accept(&sr, true).await.unwrap();
+    assert_eq!(resets().len(), 1, "accept's write deleted it unread");
+    assert_eq!(pq.known().await.unwrap().len(), 1);
+    std::fs::write(&sf, &old).unwrap();
+    assert_eq!(
+        it.get::<serde_json::Value>("sessions")
+            .await
+            .unwrap_err()
+            .code(),
+        "ProfileRollback",
+        "refused after the rebuild"
+    );
+    // fail closed: the device id and a counter
+    let counter = pqchat_core::chain_state::own_key(&ep(), DEVICE);
+    pq.start_device(Some("anchor".into())).await.unwrap();
+    pq.take_counter(&ep(), DEVICE).await.unwrap();
+    for k in ["device", counter.as_str()] {
+        assert!(s.load(k).unwrap().is_some(), "{k}: control");
+        assert_eq!(
+            it.delete_unread(k).await.unwrap_err().code(),
+            "Argument",
+            "{k}"
+        );
+        assert!(s.load(k).unwrap().is_some(), "{k}: nothing removed");
+    }
 }
 
 /// Review H-2 = F-4 (CLI-PQC-09: a counter is never used twice; CLI-UPR-25): an older own-chain counter item put back is

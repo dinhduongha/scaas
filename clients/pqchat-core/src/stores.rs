@@ -83,10 +83,15 @@ fn is_matrix(e: &StoreEntry) -> bool {
 impl PqChat {
     /// The user's choices for `session` on this device (its confirmed stores are `sealedInfo` plaintext: crate-only).
     pub(crate) async fn prefs(&self, session: &str) -> Result<Prefs, PqChatError> {
-        Ok(Items(&*self.store)
-            .get(&prefs_key(session))
-            .await?
-            .unwrap_or_default())
+        let key = prefs_key(session);
+        match Items(&*self.store).get(&key).await {
+            Ok(p) => Ok(p.unwrap_or_default()),
+            // rolled back: deleted unread, the defaults (CLI-PQC-09)
+            Err(e) => self
+                .reset_rolled_back(&key, e)
+                .await
+                .map(|()| Prefs::default()),
+        }
     }
 
     pub(crate) async fn set_prefs(
@@ -94,13 +99,16 @@ impl PqChat {
         session: &str,
         f: impl Fn(&mut Prefs),
     ) -> Result<(), PqChatError> {
-        Items(&*self.store)
-            .update::<Prefs, _>(&prefs_key(session), |p| {
-                let mut p = p.unwrap_or_default();
-                f(&mut p);
-                Ok(p)
-            })
-            .await?;
+        let key = prefs_key(session);
+        let g = |p: Option<Prefs>| {
+            let mut p = p.unwrap_or_default();
+            f(&mut p);
+            Ok(p)
+        };
+        if let Err(e) = Items(&*self.store).update(&key, &g).await {
+            self.reset_rolled_back(&key, e).await?;
+            Items(&*self.store).update(&key, &g).await?;
+        }
         Ok(())
     }
 

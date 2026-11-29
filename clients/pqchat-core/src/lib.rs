@@ -171,6 +171,10 @@ pub enum Event {
     },
     /// `missed` events dropped, the queue full
     Lagged { missed: u64 },
+    /// a rolled-back item the crate rebuilds from other data was deleted unread (CLI-PQC-09): `None` the session list (the
+    /// next recovery, [`PqChat::sessions`], rebuilds it from the chain and asks again for every session), `Some` that
+    /// session's choices, back to the defaults (its stores confirmed again, the chain spend and receipts asked again)
+    ItemReset { session: Option<String> },
 }
 
 /// Events kept until the app pulls them.
