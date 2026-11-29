@@ -34,8 +34,9 @@ fn verify(chain: &[CertificateDer<'_>], name: &str, at: u64) -> Result<(), rustl
 
 #[test]
 fn a_webpki_roots_chain_verifies_and_a_wrong_name_or_time_does_not() {
-    let chain: Vec<CertificateDer<'static>> =
-        CertificateDer::pem_slice_iter(CHAIN).collect::<Result<_, _>>().unwrap();
+    let chain: Vec<CertificateDer<'static>> = CertificateDer::pem_slice_iter(CHAIN)
+        .collect::<Result<_, _>>()
+        .unwrap();
     assert_eq!(chain.len(), 4);
     verify(&chain, "letsencrypt.org", AT).expect("chains to ISRG Root X1 of webpki-roots");
     assert!(verify(&chain, "example.org", AT).is_err());
@@ -43,7 +44,11 @@ fn a_webpki_roots_chain_verifies_and_a_wrong_name_or_time_does_not() {
 }
 
 /// a CA and a `localhost` leaf it signs, neither in webpki-roots
-fn local_ca() -> (CertificateDer<'static>, CertificateDer<'static>, PrivateKeyDer<'static>) {
+fn local_ca() -> (
+    CertificateDer<'static>,
+    CertificateDer<'static>,
+    PrivateKeyDer<'static>,
+) {
     let ca_key = rcgen::KeyPair::generate().unwrap();
     let mut params = rcgen::CertificateParams::new(Vec::<String>::new()).unwrap();
     params.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Unconstrained);
@@ -64,7 +69,10 @@ fn local_ca() -> (CertificateDer<'static>, CertificateDer<'static>, PrivateKeyDe
 #[test]
 fn a_chain_outside_webpki_roots_is_an_unknown_issuer() {
     let (ca, leaf, _) = local_ca();
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
     let err = verify(&[leaf, ca], "localhost", now).unwrap_err();
     assert_eq!(
         err,
@@ -74,12 +82,14 @@ fn a_chain_outside_webpki_roots_is_an_unknown_issuer() {
 
 /// a TLS server on 127.0.0.1 answering every request with one JSON-RPC result (chain id 1)
 async fn serve(leaf: CertificateDer<'static>, key: PrivateKeyDer<'static>) -> u16 {
-    let cfg = rustls::ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
-        .with_safe_default_protocol_versions()
-        .unwrap()
-        .with_no_client_auth()
-        .with_single_cert(vec![leaf], key)
-        .unwrap();
+    let cfg = rustls::ServerConfig::builder_with_provider(Arc::new(
+        rustls::crypto::ring::default_provider(),
+    ))
+    .with_safe_default_protocol_versions()
+    .unwrap()
+    .with_no_client_auth()
+    .with_single_cert(vec![leaf], key)
+    .unwrap();
     let acceptor = tokio_rustls::TlsAcceptor::from(Arc::new(cfg));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
@@ -88,7 +98,9 @@ async fn serve(leaf: CertificateDer<'static>, key: PrivateKeyDer<'static>) -> u1
             let (tcp, _) = listener.accept().await.unwrap();
             let acceptor = acceptor.clone();
             tokio::spawn(async move {
-                let Ok(mut s) = acceptor.accept(tcp).await else { return };
+                let Ok(mut s) = acceptor.accept(tcp).await else {
+                    return;
+                };
                 let mut buf = vec![0u8; 8192];
                 let _ = s.read(&mut buf).await;
                 let body = r#"{"jsonrpc":"2.0","id":0,"result":"0x1"}"#;
@@ -114,15 +126,23 @@ async fn the_helper_client_and_alloy_provider_refuse_an_untrusted_server() {
     roots.add(ca).unwrap();
     let trusting = reqwest::Client::builder()
         .tls_backend_preconfigured(
-            rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
-                .with_safe_default_protocol_versions()
-                .unwrap()
-                .with_root_certificates(roots)
-                .with_no_client_auth(),
+            rustls::ClientConfig::builder_with_provider(Arc::new(
+                rustls::crypto::ring::default_provider(),
+            ))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_root_certificates(roots)
+            .with_no_client_auth(),
         )
         .build()
         .unwrap();
-    assert!(trusting.get(&url).send().await.unwrap().status().is_success());
+    assert!(trusting
+        .get(&url)
+        .send()
+        .await
+        .unwrap()
+        .status()
+        .is_success());
     let ok = ProviderBuilder::new()
         .disable_recommended_fillers()
         .connect_reqwest(trusting, url.parse().unwrap());
@@ -135,7 +155,13 @@ async fn the_helper_client_and_alloy_provider_refuse_an_untrusted_server() {
         .connect_reqwest(tls::client(), url.parse().unwrap());
     assert!(refused.get_chain_id().await.is_err());
     // the builder under Http::new refuses it too
-    assert!(tls::client_builder().build().unwrap().get(&url).send().await.is_err());
+    assert!(tls::client_builder()
+        .build()
+        .unwrap()
+        .get(&url)
+        .send()
+        .await
+        .is_err());
 }
 
 #[test]
