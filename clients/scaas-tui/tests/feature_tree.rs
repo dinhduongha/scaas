@@ -131,6 +131,8 @@ fn feature_tree() {
         .lines()
         .filter(|l| l.split_whitespace().next() == Some("matrix-sdk"))
         .filter_map(|l| l.split_whitespace().nth(1))
+        // the `-e features` tree also lists `matrix-sdk feature "..."` lines: count the `v<version>` ones
+        .filter(|v| v.starts_with('v'))
         .collect();
     sdks.sort();
     sdks.dedup();
