@@ -48,7 +48,10 @@ rand_chacha = { version = "=0.3.1", optional = true }
 # in src/falcon/soft.rs. `fpemu` (controller 2026-11-26): integer IEEE-754 emulation instead of hardware f64 + libm::sqrt,
 # PQClean clean's approach (libm 0.2, MIT, stays: a fixed dependency of 0.3.1, unused under `fpemu`). No `std` (getrandom 0.2
 # is not taken: every call passes its own seed and randomness).
-falcon-rs = { path = "../../vendor/falcon-rs-0.4.0", default-features = false, features = ["round3", "fpemu"], optional = true }
+falcon-rs = { path = "../../vendor/falcon-rs-0.4.0", default-features = false, features = [
+  "round3",
+  "fpemu",
+], optional = true }
 # `secret_mul` (spec §12; owner 2026-11-05, option (c): a shared crate): every secret multiplication on arkworks curves in
 # this crate (the pairing kinds' keys and signatures, MuSig2-bn254 nonces, FROST-BN254 through its element newtype)
 scaas-ct = { path = "../scaas-ct", optional = true }

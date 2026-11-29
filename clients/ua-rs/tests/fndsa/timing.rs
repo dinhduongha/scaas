@@ -13,7 +13,9 @@ use falcon::round3::codec::{trim_i8_decode, MAX_FG_BITS, MAX_FG_BITS_UPPER};
 use falcon::round3::fft;
 use falcon::round3::fpr::*;
 use falcon::round3::rng::{prng_init, prng_refill, Prng};
-use falcon::round3::shake::{i_shake256_flip, i_shake256_init, i_shake256_inject, InnerShake256Context};
+use falcon::round3::shake::{
+    i_shake256_flip, i_shake256_init, i_shake256_inject, InnerShake256Context,
+};
 use falcon::round3::sign::{gaussian0_sampler, sampler, sign_dyn, SamplerContext};
 use falcon::round3::vrfy::complete_private;
 
