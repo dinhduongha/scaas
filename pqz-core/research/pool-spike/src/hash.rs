@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The pool hash, reference implementation (docs/research/2026-11-30-pqz-pool-hash.md): the permutation on F_q^16,
+//! the compression C(l, r) = first 8 of P(l || r) + (l || r) (tree nodes), the sponge H_tag (rate 8, capacity 8, word 8
+//! = tag, word 9 = input length, absorb by addition), and the depth-32 incremental tree (frontier, as the Solidity).
+
+use crate::params::{ME, MU, RC_FULL, RC_PART, RF, RP};
+use pqzh_ligero::fq::Fq;
+
+pub type D8 = [Fq; 8];
+pub type St = [Fq; 16];
+
+pub const TAG_LEAF: u64 = 1;
+pub const TAG_NF: u64 = 2;
+pub const TAG_ADDR: u64 = 3;
+pub const TAG_CW: u64 = 4;
+pub const DEPTH: usize = 32;
+
+/// x^3
+pub fn cube(x: Fq) -> Fq {
+    x * x * x
+}
+
+/// the external matrix
+pub fn me(s: &St) -> St {
+    std::array::from_fn(|i| (0..16).fold(Fq::ZERO, |a, j| a + Fq(ME[i][j]) * s[j]))
+}
+
+/// the internal matrix J + diag(MU): y_i = MU_i x_i + sum x
+pub fn mi(s: &St) -> St {
+    let sum = s.iter().fold(Fq::ZERO, |a, &x| a + x);
+    std::array::from_fn(|i| Fq(MU[i]) * s[i] + sum)
+}
+
+fn full(s: &mut St, r: usize) {
+    for i in 0..16 {
+        s[i] = cube(s[i] + Fq(RC_FULL[r][i]));
+    }
+    *s = me(s);
+}
+
+pub fn permute(s: &mut St) {
+    *s = me(s);
+    for r in 0..RF / 2 {
+        full(s, r);
+    }
+    for &c in RC_PART.iter().take(RP) {
+        s[0] = cube(s[0] + Fq(c));
+        *s = mi(s);
+    }
+    for r in RF / 2..RF {
+        full(s, r);
+    }
+}
+
+pub fn compress(l: &D8, r: &D8) -> D8 {
+    let mut s: St = std::array::from_fn(|i| if i < 8 { l[i] } else { r[i - 8] });
+    permute(&mut s);
+    std::array::from_fn(|i| s[i] + l[i])
+}
+
+/// H_tag(m), m non-empty
+pub fn sponge(tag: u64, m: &[Fq]) -> D8 {
+    assert!(!m.is_empty());
+    let mut s = [Fq::ZERO; 16];
+    s[8] = Fq(tag);
+    s[9] = Fq(m.len() as u64);
+    for c in m.chunks(8) {
+        for (i, &x) in c.iter().enumerate() {
+            s[i] += x;
+        }
+        permute(&mut s);
+    }
+    std::array::from_fn(|i| s[i])
+}
+
+/// empty subtree roots z_0 = 0, z_(h+1) = C(z_h, z_h), h <= DEPTH
+pub fn zeros() -> Vec<D8> {
+    let mut z = vec![[Fq::ZERO; 8]];
+    for h in 0..DEPTH {
+        z.push(compress(&z[h], &z[h]));
+    }
+    z
+}
+
+/// append-only tree of depth DEPTH: the frontier insert of the Solidity, and paths for the prover
+pub struct Tree {
+    pub zeros: Vec<D8>,
+    filled: Vec<D8>,
+    pub leaves: Vec<D8>,
+    pub root: D8,
+}
+
+impl Default for Tree {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Tree {
+    pub fn new() -> Tree {
+        let zeros = zeros();
+        Tree {
+            filled: zeros[..DEPTH].to_vec(),
+            root: zeros[DEPTH],
+            zeros,
+            leaves: vec![],
+        }
+    }
+    /// inserts a leaf at the next index; returns the index
+    pub fn insert(&mut self, leaf: D8) -> usize {
+        let idx = self.leaves.len();
+        let mut cur = leaf;
+        for i in 0..DEPTH {
+            if (idx >> i) & 1 == 0 {
+                self.filled[i] = cur;
+                cur = compress(&cur, &self.zeros[i]);
+            } else {
+                cur = compress(&self.filled[i], &cur);
+            }
+        }
+        self.leaves.push(leaf);
+        self.root = cur;
+        idx
+    }
+    /// the siblings of leaf `idx`, bottom up (bit i of idx: 1 = the current node is the right input)
+    pub fn path(&self, idx: usize) -> Vec<D8> {
+        let mut level = self.leaves.clone();
+        let mut out = vec![];
+        for (i, z) in self.zeros[..DEPTH].iter().enumerate() {
+            out.push(*level.get((idx >> i) ^ 1).unwrap_or(z));
+            level = level
+                .chunks(2)
+                .map(|c| compress(&c[0], c.get(1).unwrap_or(z)))
+                .collect();
+        }
+        out
+    }
+}
+
+/// the root from a leaf, its index and its path
+pub fn root_of(leaf: &D8, idx: usize, path: &[D8]) -> D8 {
+    path.iter().enumerate().fold(*leaf, |cur, (i, sib)| {
+        if (idx >> i) & 1 == 0 {
+            compress(&cur, sib)
+        } else {
+            compress(sib, &cur)
+        }
+    })
+}
+
+/// field elements from keccak256(tag || be64(counter)), 8-byte words masked to 42 bits, accepted below q (vectors, tests)
+pub fn expand(tag: &[u8], n: usize) -> Vec<Fq> {
+    let mut out = vec![];
+    let mut ctr = 0u64;
+    while out.len() < n {
+        let h = pqzh_ligero::merkle::keccak(&[tag, &ctr.to_be_bytes()]);
+        ctr += 1;
+        for c in h.chunks(8) {
+            let v = u64::from_be_bytes(c.try_into().unwrap()) & ((1 << 42) - 1);
+            if v < pqzh_ligero::fq::Q && out.len() < n {
+                out.push(Fq(v));
+            }
+        }
+    }
+    out
+}

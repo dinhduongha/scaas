@@ -1,0 +1,18 @@
+[package]
+name = "pool-spike"
+version = "0.1.0"
+edition = "2021"
+license-file = "../../../LICENSE"
+publish = false
+
+# PQZ anonymity research spike (docs/superpowers/plans/2026-11-30-pqz-anonymity-spike.md): the pool hash and the pool
+# relations in pqzh's Ligero. Research code, UNAUDITED, never linked by a product crate. pqzh-ligero with its default
+# features (bench: the test client, soundness accounting): the n2048-kmax1024 build, q = 2^42 - 215.
+[dependencies]
+pqzh-ligero = { path = "../../pqzh/ligero" }
+pqz-stmt = { path = "../../stmt" }
+
+[profile.release]
+debug = 1
+
+[workspace]

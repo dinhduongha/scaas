@@ -1,0 +1,27 @@
+# PQZ anonymity research spike: the pool hash and the pool relations (2026-11-30)
+
+Research code, UNAUDITED, never linked by a product crate. Plan:
+[`docs/superpowers/plans/2026-11-30-pqz-anonymity-spike.md`](../../../docs/superpowers/plans/2026-11-30-pqz-anonymity-spike.md);
+direction: [ARCH-POS-31](../../../docs/decisions.md#ARCH-POS-31); results:
+[`docs/research/2026-11-30-pqz-pool-hash.md`](../../../docs/research/2026-11-30-pqz-pool-hash.md) (the hash) and
+[`docs/research/2026-11-28-pqz-anonymity.md`](../../../docs/research/2026-11-28-pqz-anonymity.md) (the relations).
+
+The crate depends on `pqzh-ligero` (path, default features: the `n2048-kmax1024` build, `q = 2^42 − 215`) and changes
+nothing in it.
+
+| Path | What it is |
+|---|---|
+| `gen_params.py` | the one generator of the hash: round numbers, constants, matrices and their checks; writes `src/params.rs` and `smartcontracts/evm/test/research/pool/Poseidon2Q.sol` |
+| `src/hash.rs` | reference permutation, compression, sponge, depth-32 incremental tree |
+| `src/kat.rs`, `src/bin/pool_kat.rs` | the vectors `smartcontracts/evm/test/research/pool/poseidon2q-kat.json` (`write`, `check`) |
+| `tests/hash.rs` | the vectors file is this build's; tree paths; domain separation |
+| `runs/` | committed summaries per step |
+
+Rerun (from the repository root; heavy steps through `scripts/capped`, one at a time):
+
+```sh
+python3 -I pqz-core/research/pool-spike/gen_params.py --check
+CARGO_INCREMENTAL=0 scripts/capped cargo test --manifest-path pqz-core/research/pool-spike/Cargo.toml --release --offline -j2
+CARGO_INCREMENTAL=0 scripts/capped cargo run --manifest-path pqz-core/research/pool-spike/Cargo.toml --release --offline -j2 --bin pool_kat -- check
+(cd smartcontracts/evm && ../../scripts/capped forge test --match-path test/research/pool/PoolHashGas.t.sol -vv)
+```
