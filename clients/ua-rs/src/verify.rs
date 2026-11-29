@@ -431,6 +431,29 @@ mod tests {
         assert_eq!(base64url(&[0xfb, 0xff]), "-_8");
     }
 
+    /// arkworks 0.6 reads `(0, 0)` as the identity of bn254 and BLS12-381 (`ZeroFlag = ()`), which passes `is_on_curve`:
+    /// all-zero keys and signatures stay refused, as under 0.5 (a zero BLS key with a zero signature pairs to 1 = 1).
+    #[test]
+    fn all_zero_points_refused() {
+        for kind in [0x0104u16, 0x0105, 0x0106, 0x0107, 0x0141] {
+            for (k, s) in [
+                (64, 96),
+                (128, 160),
+                (256, 128),
+                (128, 64),
+                (64, 64),
+                (128, 128),
+            ] {
+                for pop in [false, true] {
+                    assert!(
+                        !verify(kind, &vec![0; k], &[7; 32], &vec![0; s], pop, false),
+                        "{kind:#06x} {k} {s}"
+                    );
+                }
+            }
+        }
+    }
+
     /// RFC 9380 Appendix J.9.1 (BLS12381G1_XMD:SHA-256_SSWU_RO_), msg = "": pins the arkworks hasher to the RFC.
     #[test]
     fn rfc9380_g1_ro_empty_message() {
