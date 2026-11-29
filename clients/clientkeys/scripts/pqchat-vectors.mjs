@@ -620,7 +620,7 @@ const fileOpenRefused = [
   let o = sealedFile.object;
   if (r.change === "drop-last") o = o.slice(0, -1);
   if (r.change === "append-zero") o = concatBytes(o, Uint8Array.of(0));
-  if (r.change === "flip-1000") (o = o.slice()), (o[1000] ^= 1);
+  if (r.change === "flip-1000") ((o = o.slice()), (o[1000] ^= 1));
   let got = null;
   try {
     pc.openFileContent(pc.canonicalJson(r.content ?? withKey), o);
