@@ -125,7 +125,8 @@ pub struct ConfirmExportProfile {
 }
 
 /// Where an export goes (spec §10.1): a new file at a path (native); the share sheet of mobile and wasm is wave 2.
-#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+// FRB: the Dart surface takes the path itself (freezed 4 generates a broken `copyWith` for a one-variant union)
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ExportTarget {
     Path(String),

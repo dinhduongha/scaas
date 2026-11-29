@@ -4786,6 +4786,200 @@ public func FfiConverterTypeForeignStore_lower(_ value: ForeignStore) -> UInt64 
 
 
 /**
+ * An opened export (spec §10.1): the store's review (its payload in memory only, wiped at drop) with the seed and account
+ * counts of its keystore. No `Debug`.
+ */
+public protocol ImportReviewProtocol: AnyObject, Sendable {
+    
+    /**
+     * The accounts of its keystore.
+     */
+    func accounts()  -> UInt32
+    
+    /**
+     * Whether the exported profile was hidden.
+     */
+    func hidden()  -> Bool
+    
+    /**
+     * The export's profile name.
+     */
+    func name()  -> String
+    
+    /**
+     * The seeds of its keystore.
+     */
+    func seeds()  -> UInt32
+    
+    /**
+     * Every setting with its item id, the kept ones marked (credential references are never listed).
+     */
+    func settings()  -> [ReviewItem]
+    
+}
+/**
+ * An opened export (spec §10.1): the store's review (its payload in memory only, wiped at drop) with the seed and account
+ * counts of its keystore. No `Debug`.
+ */
+open class ImportReview: ImportReviewProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_scaas_sdk_fn_clone_importreview(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_scaas_sdk_fn_free_importreview(handle, $0) }
+    }
+
+    
+
+    
+    /**
+     * The accounts of its keystore.
+     */
+open func accounts() -> UInt32  {
+    return try!  FfiConverterUInt32.lift(try! rustCall() {
+    uniffi_scaas_sdk_fn_method_importreview_accounts(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+    /**
+     * Whether the exported profile was hidden.
+     */
+open func hidden() -> Bool  {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+    uniffi_scaas_sdk_fn_method_importreview_hidden(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+    /**
+     * The export's profile name.
+     */
+open func name() -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_scaas_sdk_fn_method_importreview_name(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+    /**
+     * The seeds of its keystore.
+     */
+open func seeds() -> UInt32  {
+    return try!  FfiConverterUInt32.lift(try! rustCall() {
+    uniffi_scaas_sdk_fn_method_importreview_seeds(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+    /**
+     * Every setting with its item id, the kept ones marked (credential references are never listed).
+     */
+open func settings() -> [ReviewItem]  {
+    return try!  FfiConverterSequenceTypeReviewItem.lift(try! rustCall() {
+    uniffi_scaas_sdk_fn_method_importreview_settings(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeImportReview: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = ImportReview
+
+    public static func lift(_ handle: UInt64) throws -> ImportReview {
+        return ImportReview(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: ImportReview) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ImportReview {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: ImportReview, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeImportReview_lift(_ handle: UInt64) throws -> ImportReview {
+    return try FfiConverterTypeImportReview.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeImportReview_lower(_ value: ImportReview) -> UInt64 {
+    return FfiConverterTypeImportReview.lower(value)
+}
+
+
+
+
+
+
+/**
  * Operations: quote, submit, follow (spec §13).
  */
 public protocol OpProtocol: AnyObject, Sendable {
@@ -4807,6 +5001,8 @@ public protocol OpProtocol: AnyObject, Sendable {
      */
     func blsMultiPopPartOk(keyData: String, part: BlsMultiPart)  -> Bool
     
+    func followImported(op: String) async throws 
+    
     func handOff(prepared: Prepared) async throws  -> SignedOpBlob
     
     func importSigned(blob: SignedOpBlob, expect: ImportExpect) async throws  -> Prepared
@@ -4822,6 +5018,8 @@ public protocol OpProtocol: AnyObject, Sendable {
     func registerBlsMulti(chain: String, keyData: String, parts: [BlsMultiPart], quote: SubmitQuote) async throws  -> String
     
     func resend(op: String, quote: SubmitQuote) async throws 
+    
+    func resendImported(op: String, quote: SubmitQuote, confirm: ConfirmImportedResign) async throws 
     
     func resume() async throws  -> UInt32
     
@@ -4941,6 +5139,23 @@ open func blsMultiPopPartOk(keyData: String, part: BlsMultiPart) -> Bool  {
         FfiConverterTypeBlsMultiPart_lower(part),$0
     )
 })
+}
+    
+open func followImported(op: String)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_op_follow_imported(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(op)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
 }
     
 open func handOff(prepared: Prepared)async throws  -> SignedOpBlob  {
@@ -5069,6 +5284,23 @@ open func resend(op: String, quote: SubmitQuote)async throws   {
                 uniffi_scaas_sdk_fn_method_op_resend(
                     self.uniffiCloneHandle(),
                     FfiConverterString.lower(op),FfiConverterTypeSubmitQuote_lower(quote)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func resendImported(op: String, quote: SubmitQuote, confirm: ConfirmImportedResign)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_op_resend_imported(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(op),FfiConverterTypeSubmitQuote_lower(quote),FfiConverterTypeConfirmImportedResign_lower(confirm)
                 )
             },
             pollFunc: ffi_scaas_sdk_rust_future_poll_void,
@@ -5554,6 +5786,290 @@ public func FfiConverterTypePreparedOrder_lift(_ handle: UInt64) throws -> Prepa
 #endif
 public func FfiConverterTypePreparedOrder_lower(_ value: PreparedOrder) -> UInt64 {
     return FfiConverterTypePreparedOrder.lower(value)
+}
+
+
+
+
+
+
+/**
+ * The app's keychain (spec §11; `scaas-profile`'s `ProfileKeychain`): the store's anchors, the `protected` marker and the
+ * platform key's item, small items named `scaas.profile.<id>.<what>`. Synchronous in both surfaces (the store calls it on a
+ * blocking thread); `remove` is the item's delete (a C++ keyword). Any error, a foreign exception too, is the store's
+ * `VaultIo`.
+ */
+public protocol ProfileKeychain: AnyObject, Sendable {
+    
+    func get(name: String) throws  -> Data?
+    
+    func put(name: String, bytes: Data) throws 
+    
+    func remove(name: String) throws 
+    
+}
+/**
+ * The app's keychain (spec §11; `scaas-profile`'s `ProfileKeychain`): the store's anchors, the `protected` marker and the
+ * platform key's item, small items named `scaas.profile.<id>.<what>`. Synchronous in both surfaces (the store calls it on a
+ * blocking thread); `remove` is the item's delete (a C++ keyword). Any error, a foreign exception too, is the store's
+ * `VaultIo`.
+ */
+open class ProfileKeychainImpl: ProfileKeychain, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_scaas_sdk_fn_clone_profilekeychain(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_scaas_sdk_fn_free_profilekeychain(handle, $0) }
+    }
+
+    
+
+    
+open func get(name: String)throws  -> Data?  {
+    return try  FfiConverterOptionData.lift(try rustCallWithError(FfiConverterTypeStoreError_lift) {
+    uniffi_scaas_sdk_fn_method_profilekeychain_get(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(name),$0
+    )
+})
+}
+    
+open func put(name: String, bytes: Data)throws   {try rustCallWithError(FfiConverterTypeStoreError_lift) {
+    uniffi_scaas_sdk_fn_method_profilekeychain_put(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(name),
+        FfiConverterData.lower(bytes),$0
+    )
+}
+}
+    
+open func remove(name: String)throws   {try rustCallWithError(FfiConverterTypeStoreError_lift) {
+    uniffi_scaas_sdk_fn_method_profilekeychain_remove(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(name),$0
+    )
+}
+}
+    
+
+    
+}
+
+
+
+// Put the implementation in a struct so we don't pollute the top-level namespace
+fileprivate struct UniffiCallbackInterfaceProfileKeychain {
+
+    // Create the VTable using a series of closures.
+    // Swift automatically converts these into C callback functions.
+    //
+    // Store the vtable directly.
+    static let vtable: UniffiVTableCallbackInterfaceProfileKeychain = UniffiVTableCallbackInterfaceProfileKeychain(
+        uniffiFree: { (uniffiHandle: UInt64) -> () in
+            do {
+                try FfiConverterTypeProfileKeychain.handleMap.remove(handle: uniffiHandle)
+            } catch {
+                print("Uniffi callback interface ProfileKeychain: handle missing in uniffiFree")
+            }
+        },
+        uniffiClone: { (uniffiHandle: UInt64) -> UInt64 in
+            do {
+                return try FfiConverterTypeProfileKeychain.handleMap.clone(handle: uniffiHandle)
+            } catch {
+                fatalError("Uniffi callback interface ProfileKeychain: handle missing in uniffiClone")
+            }
+        },
+        get: { (
+            uniffiHandle: UInt64,
+            name: RustBuffer,
+            uniffiOutReturn: UnsafeMutablePointer<RustBuffer>,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            let makeCall = {
+                () throws -> Data? in
+                guard let uniffiObj = try? FfiConverterTypeProfileKeychain.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return try uniffiObj.get(
+                     name: try FfiConverterString.lift(name)
+                )
+            }
+
+            
+            let writeReturn = { uniffiOutReturn.pointee = FfiConverterOptionData.lower($0) }
+            uniffiTraitInterfaceCallWithError(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn,
+                lowerError: FfiConverterTypeStoreError_lower
+            )
+        },
+        put: { (
+            uniffiHandle: UInt64,
+            name: RustBuffer,
+            bytes: RustBuffer,
+            uniffiOutReturn: UnsafeMutableRawPointer,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            let makeCall = {
+                () throws -> () in
+                guard let uniffiObj = try? FfiConverterTypeProfileKeychain.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return try uniffiObj.put(
+                     name: try FfiConverterString.lift(name),
+                     bytes: try FfiConverterData.lift(bytes)
+                )
+            }
+
+            
+            let writeReturn = { () }
+            uniffiTraitInterfaceCallWithError(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn,
+                lowerError: FfiConverterTypeStoreError_lower
+            )
+        },
+        remove: { (
+            uniffiHandle: UInt64,
+            name: RustBuffer,
+            uniffiOutReturn: UnsafeMutableRawPointer,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            let makeCall = {
+                () throws -> () in
+                guard let uniffiObj = try? FfiConverterTypeProfileKeychain.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return try uniffiObj.remove(
+                     name: try FfiConverterString.lift(name)
+                )
+            }
+
+            
+            let writeReturn = { () }
+            uniffiTraitInterfaceCallWithError(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn,
+                lowerError: FfiConverterTypeStoreError_lower
+            )
+        }
+    )
+
+    // Rust stores this pointer for future callback invocations, so it must live
+    // for the process lifetime (not just for the init function call).
+    //
+    // `nonisolated(unsafe)` is needed under Swift 6 strict concurrency.
+    // This is safe because the pointee is initialized once during static init
+    // and never mutated by either side of the FFI.  Its fields are C function pointers.
+    nonisolated(unsafe) static let vtablePtr: UnsafePointer<UniffiVTableCallbackInterfaceProfileKeychain> = {
+        let ptr = UnsafeMutablePointer<UniffiVTableCallbackInterfaceProfileKeychain>.allocate(capacity: 1)
+        ptr.initialize(to: vtable)
+        return UnsafePointer(ptr)
+    }()
+}
+
+private func uniffiCallbackInitProfileKeychain() {
+    uniffi_scaas_sdk_fn_init_callback_vtable_profilekeychain(UniffiCallbackInterfaceProfileKeychain.vtablePtr)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeProfileKeychain: FfiConverter {
+    fileprivate static let handleMap = UniffiHandleMap<ProfileKeychain>()
+
+    typealias FfiType = UInt64
+    typealias SwiftType = ProfileKeychain
+
+    public static func lift(_ handle: UInt64) throws -> ProfileKeychain {
+        if ((handle & 1) == 0) {
+            // Rust-generated handle, construct a new class that uses the handle to implement the
+            // interface
+            return ProfileKeychainImpl(unsafeFromHandle: handle)
+        } else {
+            // Swift-generated handle, get the object from the handle map
+            return try handleMap.remove(handle: handle)
+        }
+    }
+
+    public static func lower(_ value: ProfileKeychain) -> UInt64 {
+         if let rustImpl = value as? ProfileKeychainImpl {
+             // Rust-implemented object.  Clone the handle and return it
+            return rustImpl.uniffiCloneHandle()
+         } else {
+            // Swift object, generate a new vtable handle and return that.
+            return handleMap.insert(obj: value)
+         }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ProfileKeychain {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: ProfileKeychain, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProfileKeychain_lift(_ handle: UInt64) throws -> ProfileKeychain {
+    return try FfiConverterTypeProfileKeychain.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProfileKeychain_lower(_ value: ProfileKeychain) -> UInt64 {
+    return FfiConverterTypeProfileKeychain.lower(value)
 }
 
 
@@ -6460,6 +6976,780 @@ public func FfiConverterTypeSubscription_lower(_ value: Subscription) -> UInt64 
 
 
 /**
+ * An open profile (spec §11): its `Sdk`, its settings, its lock.
+ */
+public protocol UserProfileProtocol: AnyObject, Sendable {
+    
+    func acceptRollback(part: ProfilePart, name: String) async throws 
+    
+    func changePassphrase(old: SecretBytes, new: SecretBytes, kdf: KdfParams?) async throws 
+    
+    func delete(confirm: ConfirmDeleteProfile, unbacked: ConfirmDeleteUnbacked?) async throws 
+    
+    func deletePreview() async throws  -> DeletePreview
+    
+    func disablePlatformUnlock() async throws 
+    
+    func enablePlatformUnlock(passphrase: SecretBytes, policy: KeyPolicy) async throws 
+    
+    func export(confirm: ConfirmExportProfile, profilePassphrase: SecretBytes, exportPassphrase: SecretBytes, kdf: KdfParams?, target: ExportTarget) async throws 
+    
+    func hide(passphrase: SecretBytes) async throws 
+    
+    func lock() async throws  -> [String]
+    
+    func migratedSeeds() async throws  -> MigratedSeeds?
+    
+    func rename(name: SecretBytes, passphrase: SecretBytes?) async throws 
+    
+    func sdk(config: ProfileSdkConfig) async throws  -> Sdk
+    
+    func setPassphrase(passphrase: SecretBytes, kdf: KdfParams?, keepSettings: Data?, migrated: ConfirmMigratedSeeds?) async throws 
+    
+    func setSettings(settings: ProfileSettings, passphrase: SecretBytes?) async throws 
+    
+    func settings() async throws  -> ProfileSettings
+    
+    func show() async throws 
+    
+}
+/**
+ * An open profile (spec §11): its `Sdk`, its settings, its lock.
+ */
+open class UserProfile: UserProfileProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_scaas_sdk_fn_clone_userprofile(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_scaas_sdk_fn_free_userprofile(handle, $0) }
+    }
+
+    
+
+    
+open func acceptRollback(part: ProfilePart, name: String)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofile_accept_rollback(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeProfilePart_lower(part),FfiConverterString.lower(name)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func changePassphrase(old: SecretBytes, new: SecretBytes, kdf: KdfParams?)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofile_change_passphrase(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeSecretBytes_lower(old),FfiConverterTypeSecretBytes_lower(new),FfiConverterOptionTypeKdfParams.lower(kdf)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func delete(confirm: ConfirmDeleteProfile, unbacked: ConfirmDeleteUnbacked?)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofile_delete(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeConfirmDeleteProfile_lower(confirm),FfiConverterOptionTypeConfirmDeleteUnbacked.lower(unbacked)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func deletePreview()async throws  -> DeletePreview  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofile_delete_preview(
+                    self.uniffiCloneHandle()
+                    
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeDeletePreview_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func disablePlatformUnlock()async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofile_disable_platform_unlock(
+                    self.uniffiCloneHandle()
+                    
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func enablePlatformUnlock(passphrase: SecretBytes, policy: KeyPolicy)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofile_enable_platform_unlock(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeSecretBytes_lower(passphrase),FfiConverterTypeKeyPolicy_lower(policy)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func export(confirm: ConfirmExportProfile, profilePassphrase: SecretBytes, exportPassphrase: SecretBytes, kdf: KdfParams?, target: ExportTarget)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofile_export(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeConfirmExportProfile_lower(confirm),FfiConverterTypeSecretBytes_lower(profilePassphrase),FfiConverterTypeSecretBytes_lower(exportPassphrase),FfiConverterOptionTypeKdfParams.lower(kdf),FfiConverterTypeExportTarget_lower(target)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func hide(passphrase: SecretBytes)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofile_hide(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeSecretBytes_lower(passphrase)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func lock()async throws  -> [String]  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofile_lock(
+                    self.uniffiCloneHandle()
+                    
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterSequenceString.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func migratedSeeds()async throws  -> MigratedSeeds?  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofile_migrated_seeds(
+                    self.uniffiCloneHandle()
+                    
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterOptionTypeMigratedSeeds.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func rename(name: SecretBytes, passphrase: SecretBytes?)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofile_rename(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeSecretBytes_lower(name),FfiConverterOptionTypeSecretBytes.lower(passphrase)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func sdk(config: ProfileSdkConfig)async throws  -> Sdk  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofile_sdk(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeProfileSdkConfig_lower(config)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypeSdk_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func setPassphrase(passphrase: SecretBytes, kdf: KdfParams?, keepSettings: Data?, migrated: ConfirmMigratedSeeds?)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofile_set_passphrase(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeSecretBytes_lower(passphrase),FfiConverterOptionTypeKdfParams.lower(kdf),FfiConverterOptionData.lower(keepSettings),FfiConverterOptionTypeConfirmMigratedSeeds.lower(migrated)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func setSettings(settings: ProfileSettings, passphrase: SecretBytes?)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofile_set_settings(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeProfileSettings_lower(settings),FfiConverterOptionTypeSecretBytes.lower(passphrase)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func settings()async throws  -> ProfileSettings  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofile_settings(
+                    self.uniffiCloneHandle()
+                    
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeProfileSettings_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func show()async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofile_show(
+                    self.uniffiCloneHandle()
+                    
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeUserProfile: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = UserProfile
+
+    public static func lift(_ handle: UInt64) throws -> UserProfile {
+        return UserProfile(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: UserProfile) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> UserProfile {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: UserProfile, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeUserProfile_lift(_ handle: UInt64) throws -> UserProfile {
+    return try FfiConverterTypeUserProfile.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeUserProfile_lower(_ value: UserProfile) -> UInt64 {
+    return FfiConverterTypeUserProfile.lower(value)
+}
+
+
+
+
+
+
+/**
+ * The profiles of one root (spec §10, §11).
+ */
+public protocol UserProfilesProtocol: AnyObject, Sendable {
+    
+    func create(name: String) async throws  -> UserProfileInfo
+    
+    func createHidden(name: SecretBytes, passphrase: SecretBytes, kdf: KdfParams?) async throws  -> UserProfile
+    
+    func deleteLocked(id: String, confirm: ConfirmDeleteProfile, unreadable: ConfirmDeleteUnreadable) async throws 
+    
+    /**
+     * The events since the last call (no id, no name): `ProfileIndexMismatch`, `ProfileRollback`, `ProfileDamaged`,
+     * `ProfileKeychainStale` (review E-8: a list call, not a subscription).
+     */
+    func events()  -> [Event]
+    
+    func hiddenMatches(name: SecretBytes, passphrase: SecretBytes) async throws  -> [HiddenMatch]
+    
+    func `import`(review: ImportReview, choices: ImportChoices, profilePassphrase: SecretBytes, name: String?) async throws  -> UserProfileInfo
+    
+    func importPreview(source: ImportSource, exportPassphrase: SecretBytes) async throws  -> ImportReview
+    
+    func list() async throws  -> [UserProfileInfo]
+    
+    func `open`(id: String, unlock: ProfileUnlock?) async throws  -> UserProfile
+    
+    func openHidden(name: SecretBytes, passphrase: SecretBytes) async throws  -> UserProfile
+    
+    func openHiddenMatch(name: SecretBytes, passphrase: SecretBytes, choice: HiddenMatch) async throws  -> UserProfile
+    
+    func purgeTombstones(confirm: ConfirmPurgeTombstones) async throws 
+    
+    func rebuildIndex(confirm: ConfirmRebuildIndex) async throws 
+    
+}
+/**
+ * The profiles of one root (spec §10, §11).
+ */
+open class UserProfiles: UserProfilesProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_scaas_sdk_fn_clone_userprofiles(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_scaas_sdk_fn_free_userprofiles(handle, $0) }
+    }
+
+    
+
+    
+open func create(name: String)async throws  -> UserProfileInfo  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofiles_create(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(name)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeUserProfileInfo_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func createHidden(name: SecretBytes, passphrase: SecretBytes, kdf: KdfParams?)async throws  -> UserProfile  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofiles_create_hidden(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeSecretBytes_lower(name),FfiConverterTypeSecretBytes_lower(passphrase),FfiConverterOptionTypeKdfParams.lower(kdf)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypeUserProfile_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func deleteLocked(id: String, confirm: ConfirmDeleteProfile, unreadable: ConfirmDeleteUnreadable)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofiles_delete_locked(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(id),FfiConverterTypeConfirmDeleteProfile_lower(confirm),FfiConverterTypeConfirmDeleteUnreadable_lower(unreadable)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+    /**
+     * The events since the last call (no id, no name): `ProfileIndexMismatch`, `ProfileRollback`, `ProfileDamaged`,
+     * `ProfileKeychainStale` (review E-8: a list call, not a subscription).
+     */
+open func events() -> [Event]  {
+    return try!  FfiConverterSequenceTypeEvent.lift(try! rustCall() {
+    uniffi_scaas_sdk_fn_method_userprofiles_events(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+open func hiddenMatches(name: SecretBytes, passphrase: SecretBytes)async throws  -> [HiddenMatch]  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofiles_hidden_matches(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeSecretBytes_lower(name),FfiConverterTypeSecretBytes_lower(passphrase)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterSequenceTypeHiddenMatch.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func `import`(review: ImportReview, choices: ImportChoices, profilePassphrase: SecretBytes, name: String?)async throws  -> UserProfileInfo  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofiles_import(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeImportReview_lower(review),FfiConverterTypeImportChoices_lower(choices),FfiConverterTypeSecretBytes_lower(profilePassphrase),FfiConverterOptionString.lower(name)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeUserProfileInfo_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func importPreview(source: ImportSource, exportPassphrase: SecretBytes)async throws  -> ImportReview  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofiles_import_preview(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeImportSource_lower(source),FfiConverterTypeSecretBytes_lower(exportPassphrase)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypeImportReview_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func list()async throws  -> [UserProfileInfo]  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofiles_list(
+                    self.uniffiCloneHandle()
+                    
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterSequenceTypeUserProfileInfo.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func `open`(id: String, unlock: ProfileUnlock?)async throws  -> UserProfile  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofiles_open(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(id),FfiConverterOptionTypeProfileUnlock.lower(unlock)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypeUserProfile_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func openHidden(name: SecretBytes, passphrase: SecretBytes)async throws  -> UserProfile  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofiles_open_hidden(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeSecretBytes_lower(name),FfiConverterTypeSecretBytes_lower(passphrase)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypeUserProfile_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func openHiddenMatch(name: SecretBytes, passphrase: SecretBytes, choice: HiddenMatch)async throws  -> UserProfile  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofiles_open_hidden_match(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeSecretBytes_lower(name),FfiConverterTypeSecretBytes_lower(passphrase),FfiConverterTypeHiddenMatch_lower(choice)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypeUserProfile_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func purgeTombstones(confirm: ConfirmPurgeTombstones)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofiles_purge_tombstones(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeConfirmPurgeTombstones_lower(confirm)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func rebuildIndex(confirm: ConfirmRebuildIndex)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_userprofiles_rebuild_index(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeConfirmRebuildIndex_lower(confirm)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeUserProfiles: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = UserProfiles
+
+    public static func lift(_ handle: UInt64) throws -> UserProfiles {
+        return UserProfiles(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: UserProfiles) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> UserProfiles {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: UserProfiles, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeUserProfiles_lift(_ handle: UInt64) throws -> UserProfiles {
+    return try FfiConverterTypeUserProfiles.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeUserProfiles_lower(_ value: UserProfiles) -> UInt64 {
+    return FfiConverterTypeUserProfiles.lower(value)
+}
+
+
+
+
+
+
+/**
  * Seeds (spec §6).
  */
 public protocol VaultProtocol: AnyObject, Sendable {
@@ -6506,6 +7796,10 @@ public protocol VaultProtocol: AnyObject, Sendable {
      */
     func lockAll() async throws  -> [String]
     
+    func lockKey(seed: String, key: ImportedKey) async throws 
+    
+    func lockKeySeparately(seed: String, key: ImportedKey, keyPassphrase: SecretBytes) async throws 
+    
     /**
      * The memory protection of an unlocked seed's arena.
      */
@@ -6527,6 +7821,8 @@ public protocol VaultProtocol: AnyObject, Sendable {
     func signatureFromCompact(sig: SecretBytes) throws  -> SecretBytes
     
     func unlock(seed: String, unlock: Unlock) async throws 
+    
+    func unlockKey(seed: String, key: ImportedKey, unlock: Unlock) async throws 
     
     /**
      * Whether a word (a secret) is on the BIP-39 list.
@@ -6865,6 +8161,40 @@ open func lockAll()async throws  -> [String]  {
         )
 }
     
+open func lockKey(seed: String, key: ImportedKey)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_vault_lock_key(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(seed),FfiConverterTypeImportedKey_lower(key)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func lockKeySeparately(seed: String, key: ImportedKey, keyPassphrase: SecretBytes)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_vault_lock_key_separately(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(seed),FfiConverterTypeImportedKey_lower(key),FfiConverterTypeSecretBytes_lower(keyPassphrase)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
     /**
      * The memory protection of an unlocked seed's arena.
      */
@@ -6981,6 +8311,23 @@ open func unlock(seed: String, unlock: Unlock)async throws   {
                 uniffi_scaas_sdk_fn_method_vault_unlock(
                     self.uniffiCloneHandle(),
                     FfiConverterString.lower(seed),FfiConverterTypeUnlock_lower(unlock)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func unlockKey(seed: String, key: ImportedKey, unlock: Unlock)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_vault_unlock_key(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(seed),FfiConverterTypeImportedKey_lower(key),FfiConverterTypeUnlock_lower(unlock)
                 )
             },
             pollFunc: ffi_scaas_sdk_rust_future_poll_void,
@@ -8982,6 +10329,64 @@ public func FfiConverterTypeCancelWrapOrder_lower(_ value: CancelWrapOrder) -> R
 }
 
 
+public struct Caps: Equatable, Hashable {
+    public var maxFeePerGas: String?
+    public var maxGas: UInt64?
+    public var maxCost: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(maxFeePerGas: String?, maxGas: UInt64?, maxCost: String?) {
+        self.maxFeePerGas = maxFeePerGas
+        self.maxGas = maxGas
+        self.maxCost = maxCost
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Caps: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCaps: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Caps {
+        return
+            try Caps(
+                maxFeePerGas: FfiConverterOptionString.read(from: &buf), 
+                maxGas: FfiConverterOptionUInt64.read(from: &buf), 
+                maxCost: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Caps, into buf: inout [UInt8]) {
+        FfiConverterOptionString.write(value.maxFeePerGas, into: &buf)
+        FfiConverterOptionUInt64.write(value.maxGas, into: &buf)
+        FfiConverterOptionString.write(value.maxCost, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCaps_lift(_ buf: RustBuffer) throws -> Caps {
+    return try FfiConverterTypeCaps.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCaps_lower(_ value: Caps) -> RustBuffer {
+    return FfiConverterTypeCaps.lower(value)
+}
+
+
 /**
  * A chain as the app's release pins it (spec §4).
  */
@@ -9263,6 +10668,277 @@ public func FfiConverterTypeChainProfile_lower(_ value: ChainProfile) -> RustBuf
 }
 
 
+public struct ChainSettings: Equatable, Hashable {
+    public var endpoints: [Endpoint]
+    public var strictMajority: Bool
+    public var caps: Caps
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(endpoints: [Endpoint], strictMajority: Bool, caps: Caps) {
+        self.endpoints = endpoints
+        self.strictMajority = strictMajority
+        self.caps = caps
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ChainSettings: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeChainSettings: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ChainSettings {
+        return
+            try ChainSettings(
+                endpoints: FfiConverterSequenceTypeEndpoint.read(from: &buf), 
+                strictMajority: FfiConverterBool.read(from: &buf), 
+                caps: FfiConverterTypeCaps.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ChainSettings, into buf: inout [UInt8]) {
+        FfiConverterSequenceTypeEndpoint.write(value.endpoints, into: &buf)
+        FfiConverterBool.write(value.strictMajority, into: &buf)
+        FfiConverterTypeCaps.write(value.caps, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeChainSettings_lift(_ buf: RustBuffer) throws -> ChainSettings {
+    return try FfiConverterTypeChainSettings.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeChainSettings_lower(_ value: ChainSettings) -> RustBuffer {
+    return FfiConverterTypeChainSettings.lower(value)
+}
+
+
+/**
+ * `delete`'s name typed again (spec §10), compared by `name_key`.
+ */
+public struct ConfirmDeleteProfile {
+    public var name: SecretBytes
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(name: SecretBytes) {
+        self.name = name
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ConfirmDeleteProfile: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeConfirmDeleteProfile: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ConfirmDeleteProfile {
+        return
+            try ConfirmDeleteProfile(
+                name: FfiConverterTypeSecretBytes.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ConfirmDeleteProfile, into buf: inout [UInt8]) {
+        FfiConverterTypeSecretBytes.write(value.name, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmDeleteProfile_lift(_ buf: RustBuffer) throws -> ConfirmDeleteProfile {
+    return try FfiConverterTypeConfirmDeleteProfile.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmDeleteProfile_lower(_ value: ConfirmDeleteProfile) -> RustBuffer {
+    return FfiConverterTypeConfirmDeleteProfile.lower(value)
+}
+
+
+/**
+ * `export`'s name typed again (spec §10.1), compared by `name_key`.
+ */
+public struct ConfirmExportProfile {
+    public var name: SecretBytes
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(name: SecretBytes) {
+        self.name = name
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ConfirmExportProfile: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeConfirmExportProfile: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ConfirmExportProfile {
+        return
+            try ConfirmExportProfile(
+                name: FfiConverterTypeSecretBytes.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ConfirmExportProfile, into buf: inout [UInt8]) {
+        FfiConverterTypeSecretBytes.write(value.name, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmExportProfile_lift(_ buf: RustBuffer) throws -> ConfirmExportProfile {
+    return try FfiConverterTypeConfirmExportProfile.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmExportProfile_lower(_ value: ConfirmExportProfile) -> RustBuffer {
+    return FfiConverterTypeConfirmExportProfile.lower(value)
+}
+
+
+/**
+ * [`Op::resend_imported`]'s confirm (review B-2): the contract a followed imported operation's self-relay calls, with the
+ * calldata of the import (its origin "imported"), shown to the user.
+ */
+public struct ConfirmImportedResign: Equatable, Hashable {
+    public var contract: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(contract: String) {
+        self.contract = contract
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ConfirmImportedResign: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeConfirmImportedResign: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ConfirmImportedResign {
+        return
+            try ConfirmImportedResign(
+                contract: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ConfirmImportedResign, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.contract, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmImportedResign_lift(_ buf: RustBuffer) throws -> ConfirmImportedResign {
+    return try FfiConverterTypeConfirmImportedResign.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmImportedResign_lower(_ value: ConfirmImportedResign) -> RustBuffer {
+    return FfiConverterTypeConfirmImportedResign.lower(value)
+}
+
+
+/**
+ * `set_passphrase`'s confirm of a migrated "default"'s seeds: the count the user was shown ([`UserProfile::migrated_seeds`]).
+ */
+public struct ConfirmMigratedSeeds: Equatable, Hashable {
+    public var seeds: UInt32
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(seeds: UInt32) {
+        self.seeds = seeds
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ConfirmMigratedSeeds: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeConfirmMigratedSeeds: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ConfirmMigratedSeeds {
+        return
+            try ConfirmMigratedSeeds(
+                seeds: FfiConverterUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ConfirmMigratedSeeds, into buf: inout [UInt8]) {
+        FfiConverterUInt32.write(value.seeds, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmMigratedSeeds_lift(_ buf: RustBuffer) throws -> ConfirmMigratedSeeds {
+    return try FfiConverterTypeConfirmMigratedSeeds.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmMigratedSeeds_lower(_ value: ConfirmMigratedSeeds) -> RustBuffer {
+    return FfiConverterTypeConfirmMigratedSeeds.lower(value)
+}
+
+
 /**
  * The first marker of `remove`.
  */
@@ -9538,6 +11214,76 @@ public func FfiConverterTypeCreateSeKey_lower(_ value: CreateSeKey) -> RustBuffe
 }
 
 
+public struct CredentialRef: Equatable, Hashable {
+    public var chainProfile: String
+    public var list: EndpointList
+    public var label: String
+    public var kind: CredentialKind
+    public var file: String?
+    public var env: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(chainProfile: String, list: EndpointList, label: String, kind: CredentialKind, file: String?, env: String?) {
+        self.chainProfile = chainProfile
+        self.list = list
+        self.label = label
+        self.kind = kind
+        self.file = file
+        self.env = env
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension CredentialRef: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCredentialRef: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CredentialRef {
+        return
+            try CredentialRef(
+                chainProfile: FfiConverterString.read(from: &buf), 
+                list: FfiConverterTypeEndpointList.read(from: &buf), 
+                label: FfiConverterString.read(from: &buf), 
+                kind: FfiConverterTypeCredentialKind.read(from: &buf), 
+                file: FfiConverterOptionString.read(from: &buf), 
+                env: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CredentialRef, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.chainProfile, into: &buf)
+        FfiConverterTypeEndpointList.write(value.list, into: &buf)
+        FfiConverterString.write(value.label, into: &buf)
+        FfiConverterTypeCredentialKind.write(value.kind, into: &buf)
+        FfiConverterOptionString.write(value.file, into: &buf)
+        FfiConverterOptionString.write(value.env, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCredentialRef_lift(_ buf: RustBuffer) throws -> CredentialRef {
+    return try FfiConverterTypeCredentialRef.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCredentialRef_lower(_ value: CredentialRef) -> RustBuffer {
+    return FfiConverterTypeCredentialRef.lower(value)
+}
+
+
 /**
  * A position in a chain's logs: a page holds items strictly older than it.
  */
@@ -9678,6 +11424,63 @@ public func FfiConverterTypeDelegateRevoke_lift(_ buf: RustBuffer) throws -> Del
 #endif
 public func FfiConverterTypeDelegateRevoke_lower(_ value: DelegateRevoke) -> RustBuffer {
     return FfiConverterTypeDelegateRevoke.lower(value)
+}
+
+
+/**
+ * What a delete loses (spec §10): the seeds of the profile's keystore and how many have no backup (`backup: pending`).
+ */
+public struct DeletePreview: Equatable, Hashable {
+    public var seeds: UInt32
+    public var unbacked: UInt32
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(seeds: UInt32, unbacked: UInt32) {
+        self.seeds = seeds
+        self.unbacked = unbacked
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension DeletePreview: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeDeletePreview: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> DeletePreview {
+        return
+            try DeletePreview(
+                seeds: FfiConverterUInt32.read(from: &buf), 
+                unbacked: FfiConverterUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: DeletePreview, into buf: inout [UInt8]) {
+        FfiConverterUInt32.write(value.seeds, into: &buf)
+        FfiConverterUInt32.write(value.unbacked, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeDeletePreview_lift(_ buf: RustBuffer) throws -> DeletePreview {
+    return try FfiConverterTypeDeletePreview.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeDeletePreview_lower(_ value: DeletePreview) -> RustBuffer {
+    return FfiConverterTypeDeletePreview.lower(value)
 }
 
 
@@ -9899,6 +11702,68 @@ public func FfiConverterTypeDeriveFromSignature_lift(_ buf: RustBuffer) throws -
 #endif
 public func FfiConverterTypeDeriveFromSignature_lower(_ value: DeriveFromSignature) -> RustBuffer {
     return FfiConverterTypeDeriveFromSignature.lower(value)
+}
+
+
+public struct Endpoint: Equatable, Hashable {
+    public var list: EndpointList
+    public var label: String
+    public var url: String
+    public var first: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(list: EndpointList, label: String, url: String, first: Bool) {
+        self.list = list
+        self.label = label
+        self.url = url
+        self.first = first
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Endpoint: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeEndpoint: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Endpoint {
+        return
+            try Endpoint(
+                list: FfiConverterTypeEndpointList.read(from: &buf), 
+                label: FfiConverterString.read(from: &buf), 
+                url: FfiConverterString.read(from: &buf), 
+                first: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Endpoint, into buf: inout [UInt8]) {
+        FfiConverterTypeEndpointList.write(value.list, into: &buf)
+        FfiConverterString.write(value.label, into: &buf)
+        FfiConverterString.write(value.url, into: &buf)
+        FfiConverterBool.write(value.first, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEndpoint_lift(_ buf: RustBuffer) throws -> Endpoint {
+    return try FfiConverterTypeEndpoint.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEndpoint_lower(_ value: Endpoint) -> RustBuffer {
+    return FfiConverterTypeEndpoint.lower(value)
 }
 
 
@@ -10856,6 +12721,60 @@ public func FfiConverterTypeGenerate_lower(_ value: Generate) -> RustBuffer {
 }
 
 
+public struct HiddenMatch: Equatable, Hashable {
+    public var index: UInt32
+    public var createdMs: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(index: UInt32, createdMs: UInt64) {
+        self.index = index
+        self.createdMs = createdMs
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension HiddenMatch: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeHiddenMatch: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> HiddenMatch {
+        return
+            try HiddenMatch(
+                index: FfiConverterUInt32.read(from: &buf), 
+                createdMs: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: HiddenMatch, into buf: inout [UInt8]) {
+        FfiConverterUInt32.write(value.index, into: &buf)
+        FfiConverterUInt64.write(value.createdMs, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeHiddenMatch_lift(_ buf: RustBuffer) throws -> HiddenMatch {
+    return try FfiConverterTypeHiddenMatch.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeHiddenMatch_lower(_ value: HiddenMatch) -> RustBuffer {
+    return FfiConverterTypeHiddenMatch.lower(value)
+}
+
+
 /**
  * One log naming the account in an indexed field.
  */
@@ -11019,6 +12938,64 @@ public func FfiConverterTypeHistoryPage_lower(_ value: HistoryPage) -> RustBuffe
 
 
 /**
+ * What [`UserProfiles::import`] applies: the review's settings confirmed by item id, and the new passphrase's KDF
+ * parameters (`None`: 64 MiB / 3).
+ */
+public struct ImportChoices: Equatable, Hashable {
+    public var confirm: [UInt32]
+    public var kdf: KdfParams?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(confirm: [UInt32], kdf: KdfParams?) {
+        self.confirm = confirm
+        self.kdf = kdf
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ImportChoices: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeImportChoices: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ImportChoices {
+        return
+            try ImportChoices(
+                confirm: FfiConverterSequenceUInt32.read(from: &buf), 
+                kdf: FfiConverterOptionTypeKdfParams.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ImportChoices, into buf: inout [UInt8]) {
+        FfiConverterSequenceUInt32.write(value.confirm, into: &buf)
+        FfiConverterOptionTypeKdfParams.write(value.kdf, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeImportChoices_lift(_ buf: RustBuffer) throws -> ImportChoices {
+    return try FfiConverterTypeImportChoices.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeImportChoices_lower(_ value: ImportChoices) -> RustBuffer {
+    return FfiConverterTypeImportChoices.lower(value)
+}
+
+
+/**
  * What the payee expects of an imported operation: its chain, its own ids (`0x` + 64 hex: a pay or transfer must name one as
  * `to`), and the native key that will submit it (`SubmitPath::SelfRelay`).
  */
@@ -11092,17 +13069,27 @@ public struct ImportKey {
     public var network: String
     public var secret: SecretBytes
     public var vaultPassphrase: SecretBytes
+    /**
+     * user-profiles spec §7.4, CLI-UPR-24 (plan W7): a key lock, the key sealed under this passphrase of its own
+     * ([`Vault::import_key_locked`]); `None`: under the seed's unlock
+     */
+    public var keyPassphrase: SecretBytes?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
     public init(seed: String, 
         /**
          * `ua-rs`'s network name (`evm`, `cosmos`, `hedera_ecdsa`, `hedera_ed25519`, `sui`, `stellar`, `ton`, `aptos`, `solana`)
-         */network: String, secret: SecretBytes, vaultPassphrase: SecretBytes) {
+         */network: String, secret: SecretBytes, vaultPassphrase: SecretBytes, 
+        /**
+         * user-profiles spec §7.4, CLI-UPR-24 (plan W7): a key lock, the key sealed under this passphrase of its own
+         * ([`Vault::import_key_locked`]); `None`: under the seed's unlock
+         */keyPassphrase: SecretBytes?) {
         self.seed = seed
         self.network = network
         self.secret = secret
         self.vaultPassphrase = vaultPassphrase
+        self.keyPassphrase = keyPassphrase
     }
 
     
@@ -11124,7 +13111,8 @@ public struct FfiConverterTypeImportKey: FfiConverterRustBuffer {
                 seed: FfiConverterString.read(from: &buf), 
                 network: FfiConverterString.read(from: &buf), 
                 secret: FfiConverterTypeSecretBytes.read(from: &buf), 
-                vaultPassphrase: FfiConverterTypeSecretBytes.read(from: &buf)
+                vaultPassphrase: FfiConverterTypeSecretBytes.read(from: &buf), 
+                keyPassphrase: FfiConverterOptionTypeSecretBytes.read(from: &buf)
         )
     }
 
@@ -11133,6 +13121,7 @@ public struct FfiConverterTypeImportKey: FfiConverterRustBuffer {
         FfiConverterString.write(value.network, into: &buf)
         FfiConverterTypeSecretBytes.write(value.secret, into: &buf)
         FfiConverterTypeSecretBytes.write(value.vaultPassphrase, into: &buf)
+        FfiConverterOptionTypeSecretBytes.write(value.keyPassphrase, into: &buf)
     }
 }
 
@@ -11267,6 +13256,60 @@ public func FfiConverterTypeImportedKey_lift(_ buf: RustBuffer) throws -> Import
 #endif
 public func FfiConverterTypeImportedKey_lower(_ value: ImportedKey) -> RustBuffer {
     return FfiConverterTypeImportedKey.lower(value)
+}
+
+
+public struct KdfParams: Equatable, Hashable {
+    public var mKib: UInt32
+    public var t: UInt32
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(mKib: UInt32, t: UInt32) {
+        self.mKib = mKib
+        self.t = t
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension KdfParams: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeKdfParams: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> KdfParams {
+        return
+            try KdfParams(
+                mKib: FfiConverterUInt32.read(from: &buf), 
+                t: FfiConverterUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: KdfParams, into buf: inout [UInt8]) {
+        FfiConverterUInt32.write(value.mKib, into: &buf)
+        FfiConverterUInt32.write(value.t, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeKdfParams_lift(_ buf: RustBuffer) throws -> KdfParams {
+    return try FfiConverterTypeKdfParams.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeKdfParams_lower(_ value: KdfParams) -> RustBuffer {
+    return FfiConverterTypeKdfParams.lower(value)
 }
 
 
@@ -12028,6 +14071,64 @@ public func FfiConverterTypeMemoryProtection_lift(_ buf: RustBuffer) throws -> M
 #endif
 public func FfiConverterTypeMemoryProtection_lower(_ value: MemoryProtection) -> RustBuffer {
     return FfiConverterTypeMemoryProtection.lower(value)
+}
+
+
+/**
+ * The seeds a migrated "default" moves into the profile at `set_passphrase` (owner 2026-11-28, review G-3), from the keystore's
+ * public fields: their count and labels, shown to the user before sealing.
+ */
+public struct MigratedSeeds: Equatable, Hashable {
+    public var seeds: UInt32
+    public var labels: [String]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(seeds: UInt32, labels: [String]) {
+        self.seeds = seeds
+        self.labels = labels
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension MigratedSeeds: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeMigratedSeeds: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> MigratedSeeds {
+        return
+            try MigratedSeeds(
+                seeds: FfiConverterUInt32.read(from: &buf), 
+                labels: FfiConverterSequenceString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: MigratedSeeds, into buf: inout [UInt8]) {
+        FfiConverterUInt32.write(value.seeds, into: &buf)
+        FfiConverterSequenceString.write(value.labels, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeMigratedSeeds_lift(_ buf: RustBuffer) throws -> MigratedSeeds {
+    return try FfiConverterTypeMigratedSeeds.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeMigratedSeeds_lower(_ value: MigratedSeeds) -> RustBuffer {
+    return FfiConverterTypeMigratedSeeds.lower(value)
 }
 
 
@@ -14877,6 +16978,212 @@ public func FfiConverterTypePqzWrapShield_lower(_ value: PqzWrapShield) -> RustB
 
 
 /**
+ * What `UserProfile::sdk` takes: the chain profiles, the passkey RP ID, the module gas tables; the runtime is the `Sdk`'s
+ * own and the clock the device's (as `BindingConfig`).
+ */
+public struct ProfileSdkConfig: Equatable, Hashable {
+    public var chainProfiles: [ChainProfile]
+    public var rpId: String?
+    public var gasTables: [GasTable]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(chainProfiles: [ChainProfile], rpId: String?, gasTables: [GasTable]) {
+        self.chainProfiles = chainProfiles
+        self.rpId = rpId
+        self.gasTables = gasTables
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ProfileSdkConfig: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeProfileSdkConfig: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ProfileSdkConfig {
+        return
+            try ProfileSdkConfig(
+                chainProfiles: FfiConverterSequenceTypeChainProfile.read(from: &buf), 
+                rpId: FfiConverterOptionString.read(from: &buf), 
+                gasTables: FfiConverterSequenceTypeGasTable.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ProfileSdkConfig, into buf: inout [UInt8]) {
+        FfiConverterSequenceTypeChainProfile.write(value.chainProfiles, into: &buf)
+        FfiConverterOptionString.write(value.rpId, into: &buf)
+        FfiConverterSequenceTypeGasTable.write(value.gasTables, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProfileSdkConfig_lift(_ buf: RustBuffer) throws -> ProfileSdkConfig {
+    return try FfiConverterTypeProfileSdkConfig.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProfileSdkConfig_lower(_ value: ProfileSdkConfig) -> RustBuffer {
+    return FfiConverterTypeProfileSdkConfig.lower(value)
+}
+
+
+public struct ProfileSettings: Equatable, Hashable {
+    public var rev: UInt64
+    public var chains: ChainSettingsMap
+    public var caps: Caps
+    public var defaultChain: String?
+    public var idleLockS: UInt64?
+    public var clipboard: Bool
+    public var credentials: [CredentialRef]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(rev: UInt64, chains: ChainSettingsMap, caps: Caps, defaultChain: String?, idleLockS: UInt64?, clipboard: Bool, credentials: [CredentialRef]) {
+        self.rev = rev
+        self.chains = chains
+        self.caps = caps
+        self.defaultChain = defaultChain
+        self.idleLockS = idleLockS
+        self.clipboard = clipboard
+        self.credentials = credentials
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ProfileSettings: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeProfileSettings: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ProfileSettings {
+        return
+            try ProfileSettings(
+                rev: FfiConverterUInt64.read(from: &buf), 
+                chains: FfiConverterTypeChainSettingsMap.read(from: &buf), 
+                caps: FfiConverterTypeCaps.read(from: &buf), 
+                defaultChain: FfiConverterOptionString.read(from: &buf), 
+                idleLockS: FfiConverterOptionUInt64.read(from: &buf), 
+                clipboard: FfiConverterBool.read(from: &buf), 
+                credentials: FfiConverterSequenceTypeCredentialRef.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ProfileSettings, into buf: inout [UInt8]) {
+        FfiConverterUInt64.write(value.rev, into: &buf)
+        FfiConverterTypeChainSettingsMap.write(value.chains, into: &buf)
+        FfiConverterTypeCaps.write(value.caps, into: &buf)
+        FfiConverterOptionString.write(value.defaultChain, into: &buf)
+        FfiConverterOptionUInt64.write(value.idleLockS, into: &buf)
+        FfiConverterBool.write(value.clipboard, into: &buf)
+        FfiConverterSequenceTypeCredentialRef.write(value.credentials, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProfileSettings_lift(_ buf: RustBuffer) throws -> ProfileSettings {
+    return try FfiConverterTypeProfileSettings.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProfileSettings_lower(_ value: ProfileSettings) -> RustBuffer {
+    return FfiConverterTypeProfileSettings.lower(value)
+}
+
+
+/**
+ * What [`user_profiles_new`] takes (spec §11): the load check (as `BindingConfig`), the root, every profile's `Sdk` limits
+ * (`max_concurrent_heavy` also the profiles' Argon2id limiter) and this device's largest Argon2id memory in KiB.
+ */
+public struct ProfilesConfig: Equatable, Hashable {
+    public var expectApi: UInt32
+    public var needFeatures: UInt64
+    public var root: String
+    public var limits: Limits
+    public var kdfMaxKib: UInt32
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(expectApi: UInt32, needFeatures: UInt64, root: String, limits: Limits, kdfMaxKib: UInt32) {
+        self.expectApi = expectApi
+        self.needFeatures = needFeatures
+        self.root = root
+        self.limits = limits
+        self.kdfMaxKib = kdfMaxKib
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ProfilesConfig: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeProfilesConfig: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ProfilesConfig {
+        return
+            try ProfilesConfig(
+                expectApi: FfiConverterUInt32.read(from: &buf), 
+                needFeatures: FfiConverterUInt64.read(from: &buf), 
+                root: FfiConverterString.read(from: &buf), 
+                limits: FfiConverterTypeLimits.read(from: &buf), 
+                kdfMaxKib: FfiConverterUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ProfilesConfig, into buf: inout [UInt8]) {
+        FfiConverterUInt32.write(value.expectApi, into: &buf)
+        FfiConverterUInt64.write(value.needFeatures, into: &buf)
+        FfiConverterString.write(value.root, into: &buf)
+        FfiConverterTypeLimits.write(value.limits, into: &buf)
+        FfiConverterUInt32.write(value.kdfMaxKib, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProfilesConfig_lift(_ buf: RustBuffer) throws -> ProfilesConfig {
+    return try FfiConverterTypeProfilesConfig.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProfilesConfig_lower(_ value: ProfilesConfig) -> RustBuffer {
+    return FfiConverterTypeProfilesConfig.lower(value)
+}
+
+
+/**
  * `prepare_register`: the UA key `key` (a seed's `KeyRef::Ua`) registered on `chain`, its writes self-relayed by `payer` (a
  * native `evm` key).
  */
@@ -15669,6 +17976,64 @@ public func FfiConverterTypeReviewField_lift(_ buf: RustBuffer) throws -> Review
 #endif
 public func FfiConverterTypeReviewField_lower(_ value: ReviewField) -> RustBuffer {
     return FfiConverterTypeReviewField.lower(value)
+}
+
+
+public struct ReviewItem: Equatable, Hashable {
+    public var id: UInt32
+    public var kept: Bool
+    public var setting: Setting
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(id: UInt32, kept: Bool, setting: Setting) {
+        self.id = id
+        self.kept = kept
+        self.setting = setting
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ReviewItem: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeReviewItem: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ReviewItem {
+        return
+            try ReviewItem(
+                id: FfiConverterUInt32.read(from: &buf), 
+                kept: FfiConverterBool.read(from: &buf), 
+                setting: FfiConverterTypeSetting.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ReviewItem, into buf: inout [UInt8]) {
+        FfiConverterUInt32.write(value.id, into: &buf)
+        FfiConverterBool.write(value.kept, into: &buf)
+        FfiConverterTypeSetting.write(value.setting, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeReviewItem_lift(_ buf: RustBuffer) throws -> ReviewItem {
+    return try FfiConverterTypeReviewItem.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeReviewItem_lower(_ value: ReviewItem) -> RustBuffer {
+    return FfiConverterTypeReviewItem.lower(value)
 }
 
 
@@ -23821,6 +26186,68 @@ public func FfiConverterTypeUpdateMsig_lower(_ value: UpdateMsig) -> RustBuffer 
 }
 
 
+public struct UserProfileInfo: Equatable, Hashable {
+    public var id: String
+    public var name: String
+    public var protected: Bool
+    public var hidden: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(id: String, name: String, protected: Bool, hidden: Bool) {
+        self.id = id
+        self.name = name
+        self.protected = protected
+        self.hidden = hidden
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension UserProfileInfo: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeUserProfileInfo: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> UserProfileInfo {
+        return
+            try UserProfileInfo(
+                id: FfiConverterString.read(from: &buf), 
+                name: FfiConverterString.read(from: &buf), 
+                protected: FfiConverterBool.read(from: &buf), 
+                hidden: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: UserProfileInfo, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.id, into: &buf)
+        FfiConverterString.write(value.name, into: &buf)
+        FfiConverterBool.write(value.protected, into: &buf)
+        FfiConverterBool.write(value.hidden, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeUserProfileInfo_lift(_ buf: RustBuffer) throws -> UserProfileInfo {
+    return try FfiConverterTypeUserProfileInfo.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeUserProfileInfo_lower(_ value: UserProfileInfo) -> RustBuffer {
+    return FfiConverterTypeUserProfileInfo.lower(value)
+}
+
+
 /**
  * A `registerWebAuthn` key, named.
  */
@@ -25869,6 +28296,83 @@ public func FfiConverterTypeClass_lower(_ value: Class) -> RustBuffer {
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum CredentialKind: Equatable, Hashable {
+    
+    case bearer
+    case hmac
+    case header(String
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension CredentialKind: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCredentialKind: FfiConverterRustBuffer {
+    typealias SwiftType = CredentialKind
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CredentialKind {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .bearer
+        
+        case 2: return .hmac
+        
+        case 3: return .header(try FfiConverterString.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: CredentialKind, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .bearer:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .hmac:
+            writeInt(&buf, Int32(2))
+        
+        
+        case let .header(v1):
+            writeInt(&buf, Int32(3))
+            FfiConverterString.write(v1, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCredentialKind_lift(_ buf: RustBuffer) throws -> CredentialKind {
+    return try FfiConverterTypeCredentialKind.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCredentialKind_lower(_ value: CredentialKind) -> RustBuffer {
+    return FfiConverterTypeCredentialKind.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
  * One delay sentence of a power bit, by name.
  */
@@ -26072,6 +28576,80 @@ public func FfiConverterTypeEndpointAuth_lower(_ value: EndpointAuth) -> RustBuf
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum EndpointList: Equatable, Hashable {
+    
+    case rpc
+    case gateways
+    case verifiers
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension EndpointList: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeEndpointList: FfiConverterRustBuffer {
+    typealias SwiftType = EndpointList
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> EndpointList {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .rpc
+        
+        case 2: return .gateways
+        
+        case 3: return .verifiers
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: EndpointList, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .rpc:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .gateways:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .verifiers:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEndpointList_lift(_ buf: RustBuffer) throws -> EndpointList {
+    return try FfiConverterTypeEndpointList.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEndpointList_lower(_ value: EndpointList) -> RustBuffer {
+    return FfiConverterTypeEndpointList.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
  * An SDK event (appended only).
  */
@@ -26122,6 +28700,11 @@ public enum Event: Equatable, Hashable {
     case profileIndexMismatch
     case profileRollback
     case profileDamaged
+    /**
+     * A keychain item the user profile no longer uses (a platform key dropped by a re-seal) could not be removed; the next
+     * protected open removes it (review A-7, plan W7). No field.
+     */
+    case profileKeychainStale
 
 
 
@@ -26180,6 +28763,8 @@ public struct FfiConverterTypeEvent: FfiConverterRustBuffer {
         case 13: return .profileRollback
         
         case 14: return .profileDamaged
+        
+        case 15: return .profileKeychainStale
         
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -26258,6 +28843,10 @@ public struct FfiConverterTypeEvent: FfiConverterRustBuffer {
         
         case .profileDamaged:
             writeInt(&buf, Int32(14))
+        
+        
+        case .profileKeychainStale:
+            writeInt(&buf, Int32(15))
         
         }
     }
@@ -26363,6 +28952,72 @@ public func FfiConverterTypeExecuteCall_lift(_ buf: RustBuffer) throws -> Execut
 #endif
 public func FfiConverterTypeExecuteCall_lower(_ value: ExecuteCall) -> RustBuffer {
     return FfiConverterTypeExecuteCall.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * Where an export goes (spec §10.1): a new file at a path (native); the share sheet of mobile and wasm is wave 2.
+ */
+
+public enum ExportTarget: Equatable, Hashable {
+    
+    case path(String
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ExportTarget: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeExportTarget: FfiConverterRustBuffer {
+    typealias SwiftType = ExportTarget
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ExportTarget {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .path(try FfiConverterString.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ExportTarget, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .path(v1):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(v1, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeExportTarget_lift(_ buf: RustBuffer) throws -> ExportTarget {
+    return try FfiConverterTypeExportTarget.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeExportTarget_lower(_ value: ExportTarget) -> RustBuffer {
+    return FfiConverterTypeExportTarget.lower(value)
 }
 
 
@@ -26906,6 +29561,82 @@ public func FfiConverterTypeHolderKind_lift(_ buf: RustBuffer) throws -> HolderK
 #endif
 public func FfiConverterTypeHolderKind_lower(_ value: HolderKind) -> RustBuffer {
     return FfiConverterTypeHolderKind.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * An import's file: a path, or its bytes (at most the file bound, [`scaas_profile::FILE_MAX`]).
+ */
+
+public enum ImportSource: Equatable, Hashable {
+    
+    case path(String
+    )
+    case bytes(Data
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ImportSource: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeImportSource: FfiConverterRustBuffer {
+    typealias SwiftType = ImportSource
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ImportSource {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .path(try FfiConverterString.read(from: &buf)
+        )
+        
+        case 2: return .bytes(try FfiConverterData.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ImportSource, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .path(v1):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(v1, into: &buf)
+            
+        
+        case let .bytes(v1):
+            writeInt(&buf, Int32(2))
+            FfiConverterData.write(v1, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeImportSource_lift(_ buf: RustBuffer) throws -> ImportSource {
+    return try FfiConverterTypeImportSource.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeImportSource_lower(_ value: ImportSource) -> RustBuffer {
+    return FfiConverterTypeImportSource.lower(value)
 }
 
 
@@ -27786,6 +30517,154 @@ public func FfiConverterTypePresence_lower(_ value: Presence) -> RustBuffer {
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum ProfilePart: Equatable, Hashable {
+    
+    case sdk
+    case pqChat
+    case pqVault
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ProfilePart: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeProfilePart: FfiConverterRustBuffer {
+    typealias SwiftType = ProfilePart
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ProfilePart {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .sdk
+        
+        case 2: return .pqChat
+        
+        case 3: return .pqVault
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ProfilePart, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .sdk:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .pqChat:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .pqVault:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProfilePart_lift(_ buf: RustBuffer) throws -> ProfilePart {
+    return try FfiConverterTypeProfilePart.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProfilePart_lower(_ value: ProfilePart) -> RustBuffer {
+    return FfiConverterTypeProfilePart.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * How a protected profile opens (spec §11): its passphrase, typed, or its platform wrap through the configured
+ * authenticator's platform secret (plan W3b, spec §7.6).
+ */
+
+public enum ProfileUnlock {
+    
+    case passphrase(SecretBytes
+    )
+    case platform
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ProfileUnlock: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeProfileUnlock: FfiConverterRustBuffer {
+    typealias SwiftType = ProfileUnlock
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ProfileUnlock {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .passphrase(try FfiConverterTypeSecretBytes.read(from: &buf)
+        )
+        
+        case 2: return .platform
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ProfileUnlock, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .passphrase(v1):
+            writeInt(&buf, Int32(1))
+            FfiConverterTypeSecretBytes.write(v1, into: &buf)
+            
+        
+        case .platform:
+            writeInt(&buf, Int32(2))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProfileUnlock_lift(_ buf: RustBuffer) throws -> ProfileUnlock {
+    return try FfiConverterTypeProfileUnlock.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProfileUnlock_lower(_ value: ProfileUnlock) -> RustBuffer {
+    return FfiConverterTypeProfileUnlock.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
  * A rescue vault's admin operation (CTR-GOV-25): `seq` the vault's shared order, from 1.
  */
@@ -28234,6 +31113,17 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
      * a hidden name and passphrase that open two or more hidden profiles (owner 2026-11-28): `hidden_matches` lists them
      */
     case ProfileHiddenAmbiguous(message: String)
+    
+    /**
+     * a user profile setting's credential names an environment variable that is not set (review B-3, plan W7)
+     */
+    case CredentialMissing(message: String)
+    
+    /**
+     * a user profile setting's credential file is not a regular file, cannot be read, is above 64 KiB or is group- or
+     * world-readable (review B-3, plan W7)
+     */
+    case CredentialFileReadable(message: String)
     
     /**
      * A `scaas-ua` wallet error, by its own code.
@@ -28698,11 +31588,19 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 107: return .Ua(
+        case 107: return .CredentialMissing(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 108: return .Rpc(
+        case 108: return .CredentialFileReadable(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 109: return .Ua(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 110: return .Rpc(
             message: try FfiConverterString.read(from: &buf)
         )
         
@@ -28929,10 +31827,14 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             writeInt(&buf, Int32(105))
         case .ProfileHiddenAmbiguous(_ /* message is ignored*/):
             writeInt(&buf, Int32(106))
-        case .Ua(_ /* message is ignored*/):
+        case .CredentialMissing(_ /* message is ignored*/):
             writeInt(&buf, Int32(107))
-        case .Rpc(_ /* message is ignored*/):
+        case .CredentialFileReadable(_ /* message is ignored*/):
             writeInt(&buf, Int32(108))
+        case .Ua(_ /* message is ignored*/):
+            writeInt(&buf, Int32(109))
+        case .Rpc(_ /* message is ignored*/):
+            writeInt(&buf, Int32(110))
 
         
         }
@@ -28953,6 +31855,132 @@ public func FfiConverterTypeSdkError_lift(_ buf: RustBuffer) throws -> SdkError 
 public func FfiConverterTypeSdkError_lower(_ value: SdkError) -> RustBuffer {
     return FfiConverterTypeSdkError.lower(value)
 }
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum Setting: Equatable, Hashable {
+    
+    case caps(chain: String?, caps: Caps
+    )
+    case defaultChain(String
+    )
+    case strictMajority(String
+    )
+    case endpoint(chain: String, list: EndpointList, label: String, host: String?
+    )
+    case first(chain: String, list: EndpointList, label: String
+    )
+    case idleLock(UInt64
+    )
+    case clipboard
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension Setting: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSetting: FfiConverterRustBuffer {
+    typealias SwiftType = Setting
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Setting {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .caps(chain: try FfiConverterOptionString.read(from: &buf), caps: try FfiConverterTypeCaps.read(from: &buf)
+        )
+        
+        case 2: return .defaultChain(try FfiConverterString.read(from: &buf)
+        )
+        
+        case 3: return .strictMajority(try FfiConverterString.read(from: &buf)
+        )
+        
+        case 4: return .endpoint(chain: try FfiConverterString.read(from: &buf), list: try FfiConverterTypeEndpointList.read(from: &buf), label: try FfiConverterString.read(from: &buf), host: try FfiConverterOptionString.read(from: &buf)
+        )
+        
+        case 5: return .first(chain: try FfiConverterString.read(from: &buf), list: try FfiConverterTypeEndpointList.read(from: &buf), label: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 6: return .idleLock(try FfiConverterUInt64.read(from: &buf)
+        )
+        
+        case 7: return .clipboard
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: Setting, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .caps(chain,caps):
+            writeInt(&buf, Int32(1))
+            FfiConverterOptionString.write(chain, into: &buf)
+            FfiConverterTypeCaps.write(caps, into: &buf)
+            
+        
+        case let .defaultChain(v1):
+            writeInt(&buf, Int32(2))
+            FfiConverterString.write(v1, into: &buf)
+            
+        
+        case let .strictMajority(v1):
+            writeInt(&buf, Int32(3))
+            FfiConverterString.write(v1, into: &buf)
+            
+        
+        case let .endpoint(chain,list,label,host):
+            writeInt(&buf, Int32(4))
+            FfiConverterString.write(chain, into: &buf)
+            FfiConverterTypeEndpointList.write(list, into: &buf)
+            FfiConverterString.write(label, into: &buf)
+            FfiConverterOptionString.write(host, into: &buf)
+            
+        
+        case let .first(chain,list,label):
+            writeInt(&buf, Int32(5))
+            FfiConverterString.write(chain, into: &buf)
+            FfiConverterTypeEndpointList.write(list, into: &buf)
+            FfiConverterString.write(label, into: &buf)
+            
+        
+        case let .idleLock(v1):
+            writeInt(&buf, Int32(6))
+            FfiConverterUInt64.write(v1, into: &buf)
+            
+        
+        case .clipboard:
+            writeInt(&buf, Int32(7))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSetting_lift(_ buf: RustBuffer) throws -> Setting {
+    return try FfiConverterTypeSetting.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSetting_lower(_ value: Setting) -> RustBuffer {
+    return FfiConverterTypeSetting.lower(value)
+}
+
 
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
@@ -29774,6 +32802,30 @@ fileprivate struct FfiConverterOptionTypeForeignAuthenticator: FfiConverterRustB
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeProfileKeychain: FfiConverterRustBuffer {
+    typealias SwiftType = ProfileKeychain?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeProfileKeychain.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeProfileKeychain.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeRegistryWrite: FfiConverterRustBuffer {
     typealias SwiftType = RegistryWrite?
 
@@ -29790,6 +32842,54 @@ fileprivate struct FfiConverterOptionTypeRegistryWrite: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeRegistryWrite.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeSecretBytes: FfiConverterRustBuffer {
+    typealias SwiftType = SecretBytes?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeSecretBytes.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeSecretBytes.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeConfirmMigratedSeeds: FfiConverterRustBuffer {
+    typealias SwiftType = ConfirmMigratedSeeds?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeConfirmMigratedSeeds.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeConfirmMigratedSeeds.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -29918,6 +33018,30 @@ fileprivate struct FfiConverterOptionTypeGasSources: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeKdfParams: FfiConverterRustBuffer {
+    typealias SwiftType = KdfParams?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeKdfParams.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeKdfParams.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeKemRecord: FfiConverterRustBuffer {
     typealias SwiftType = KemRecord?
 
@@ -29958,6 +33082,30 @@ fileprivate struct FfiConverterOptionTypeKeyPolicy: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeKeyPolicy.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeMigratedSeeds: FfiConverterRustBuffer {
+    typealias SwiftType = MigratedSeeds?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeMigratedSeeds.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeMigratedSeeds.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -30182,6 +33330,30 @@ fileprivate struct FfiConverterOptionTypeL1Fee: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeProfileUnlock: FfiConverterRustBuffer {
+    typealias SwiftType = ProfileUnlock?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeProfileUnlock.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeProfileUnlock.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeAllowOpaqueCall: FfiConverterRustBuffer {
     typealias SwiftType = AllowOpaqueCall?
 
@@ -30198,6 +33370,30 @@ fileprivate struct FfiConverterOptionTypeAllowOpaqueCall: FfiConverterRustBuffer
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeAllowOpaqueCall.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeConfirmDeleteUnbacked: FfiConverterRustBuffer {
+    typealias SwiftType = ConfirmDeleteUnbacked?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeConfirmDeleteUnbacked.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeConfirmDeleteUnbacked.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -30406,6 +33602,56 @@ fileprivate struct FfiConverterSequenceTypeChainProfile: FfiConverterRustBuffer 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeCredentialRef: FfiConverterRustBuffer {
+    typealias SwiftType = [CredentialRef]
+
+    public static func write(_ value: [CredentialRef], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeCredentialRef.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [CredentialRef] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [CredentialRef]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeCredentialRef.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeEndpoint: FfiConverterRustBuffer {
+    typealias SwiftType = [Endpoint]
+
+    public static func write(_ value: [Endpoint], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeEndpoint.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Endpoint] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [Endpoint]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeEndpoint.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeEndpointConfig: FfiConverterRustBuffer {
     typealias SwiftType = [EndpointConfig]
 
@@ -30498,6 +33744,31 @@ fileprivate struct FfiConverterSequenceTypeGasVerify: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeGasVerify.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeHiddenMatch: FfiConverterRustBuffer {
+    typealias SwiftType = [HiddenMatch]
+
+    public static func write(_ value: [HiddenMatch], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeHiddenMatch.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [HiddenMatch] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [HiddenMatch]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeHiddenMatch.read(from: &buf))
         }
         return seq
     }
@@ -30831,6 +34102,31 @@ fileprivate struct FfiConverterSequenceTypeReviewField: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeReviewItem: FfiConverterRustBuffer {
+    typealias SwiftType = [ReviewItem]
+
+    public static func write(_ value: [ReviewItem], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeReviewItem.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ReviewItem] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ReviewItem]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeReviewItem.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeSeedInfo: FfiConverterRustBuffer {
     typealias SwiftType = [SeedInfo]
 
@@ -30931,6 +34227,31 @@ fileprivate struct FfiConverterSequenceTypeTokenInfo: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeUserProfileInfo: FfiConverterRustBuffer {
+    typealias SwiftType = [UserProfileInfo]
+
+    public static func write(_ value: [UserProfileInfo], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeUserProfileInfo.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [UserProfileInfo] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [UserProfileInfo]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeUserProfileInfo.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeZetherLeg: FfiConverterRustBuffer {
     typealias SwiftType = [ZetherLeg]
 
@@ -31006,6 +34327,31 @@ fileprivate struct FfiConverterSequenceTypeDelaySentence: FfiConverterRustBuffer
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeEvent: FfiConverterRustBuffer {
+    typealias SwiftType = [Event]
+
+    public static func write(_ value: [Event], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeEvent.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Event] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [Event]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeEvent.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeMsigSlot: FfiConverterRustBuffer {
     typealias SwiftType = [MsigSlot]
 
@@ -31025,6 +34371,32 @@ fileprivate struct FfiConverterSequenceTypeMsigSlot: FfiConverterRustBuffer {
             seq.append(try FfiConverterTypeMsigSlot.read(from: &buf))
         }
         return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterDictionaryStringTypeChainSettings: FfiConverterRustBuffer {
+    public static func write(_ value: [String: ChainSettings], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for (key, value) in value {
+            FfiConverterString.write(key, into: &buf)
+            FfiConverterTypeChainSettings.write(value, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [String: ChainSettings] {
+        let len: Int32 = try readInt(&buf)
+        var dict = [String: ChainSettings]()
+        dict.reserveCapacity(Int(len))
+        for _ in 0..<len {
+            let key = try FfiConverterString.read(from: &buf)
+            let value = try FfiConverterTypeChainSettings.read(from: &buf)
+            dict[key] = value
+        }
+        return dict
     }
 }
 
@@ -31069,6 +34441,226 @@ public func FfiConverterTypeAllowOpaqueCall_lift(_ value: Int8) throws -> AllowO
 #endif
 public func FfiConverterTypeAllowOpaqueCall_lower(_ value: AllowOpaqueCall) -> Int8 {
     return FfiConverterTypeAllowOpaqueCall.lower(value)
+}
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ */
+public typealias ChainSettingsMap = [String: ChainSettings]
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeChainSettingsMap: FfiConverter {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ChainSettingsMap {
+        return try FfiConverterDictionaryStringTypeChainSettings.read(from: &buf)
+    }
+
+    public static func write(_ value: ChainSettingsMap, into buf: inout [UInt8]) {
+        return FfiConverterDictionaryStringTypeChainSettings.write(value, into: &buf)
+    }
+
+    public static func lift(_ value: RustBuffer) throws -> ChainSettingsMap {
+        return try FfiConverterDictionaryStringTypeChainSettings.lift(value)
+    }
+
+    public static func lower(_ value: ChainSettingsMap) -> RustBuffer {
+        return FfiConverterDictionaryStringTypeChainSettings.lower(value)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeChainSettingsMap_lift(_ value: RustBuffer) throws -> ChainSettingsMap {
+    return try FfiConverterTypeChainSettingsMap.lift(value)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeChainSettingsMap_lower(_ value: ChainSettingsMap) -> RustBuffer {
+    return FfiConverterTypeChainSettingsMap.lower(value)
+}
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ */
+public typealias ConfirmDeleteUnbacked = Bool
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeConfirmDeleteUnbacked: FfiConverter {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ConfirmDeleteUnbacked {
+        return try FfiConverterBool.read(from: &buf)
+    }
+
+    public static func write(_ value: ConfirmDeleteUnbacked, into buf: inout [UInt8]) {
+        return FfiConverterBool.write(value, into: &buf)
+    }
+
+    public static func lift(_ value: Int8) throws -> ConfirmDeleteUnbacked {
+        return try FfiConverterBool.lift(value)
+    }
+
+    public static func lower(_ value: ConfirmDeleteUnbacked) -> Int8 {
+        return FfiConverterBool.lower(value)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmDeleteUnbacked_lift(_ value: Int8) throws -> ConfirmDeleteUnbacked {
+    return try FfiConverterTypeConfirmDeleteUnbacked.lift(value)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmDeleteUnbacked_lower(_ value: ConfirmDeleteUnbacked) -> Int8 {
+    return FfiConverterTypeConfirmDeleteUnbacked.lower(value)
+}
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ */
+public typealias ConfirmDeleteUnreadable = Bool
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeConfirmDeleteUnreadable: FfiConverter {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ConfirmDeleteUnreadable {
+        return try FfiConverterBool.read(from: &buf)
+    }
+
+    public static func write(_ value: ConfirmDeleteUnreadable, into buf: inout [UInt8]) {
+        return FfiConverterBool.write(value, into: &buf)
+    }
+
+    public static func lift(_ value: Int8) throws -> ConfirmDeleteUnreadable {
+        return try FfiConverterBool.lift(value)
+    }
+
+    public static func lower(_ value: ConfirmDeleteUnreadable) -> Int8 {
+        return FfiConverterBool.lower(value)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmDeleteUnreadable_lift(_ value: Int8) throws -> ConfirmDeleteUnreadable {
+    return try FfiConverterTypeConfirmDeleteUnreadable.lift(value)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmDeleteUnreadable_lower(_ value: ConfirmDeleteUnreadable) -> Int8 {
+    return FfiConverterTypeConfirmDeleteUnreadable.lower(value)
+}
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ */
+public typealias ConfirmPurgeTombstones = Bool
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeConfirmPurgeTombstones: FfiConverter {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ConfirmPurgeTombstones {
+        return try FfiConverterBool.read(from: &buf)
+    }
+
+    public static func write(_ value: ConfirmPurgeTombstones, into buf: inout [UInt8]) {
+        return FfiConverterBool.write(value, into: &buf)
+    }
+
+    public static func lift(_ value: Int8) throws -> ConfirmPurgeTombstones {
+        return try FfiConverterBool.lift(value)
+    }
+
+    public static func lower(_ value: ConfirmPurgeTombstones) -> Int8 {
+        return FfiConverterBool.lower(value)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmPurgeTombstones_lift(_ value: Int8) throws -> ConfirmPurgeTombstones {
+    return try FfiConverterTypeConfirmPurgeTombstones.lift(value)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmPurgeTombstones_lower(_ value: ConfirmPurgeTombstones) -> Int8 {
+    return FfiConverterTypeConfirmPurgeTombstones.lower(value)
+}
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ */
+public typealias ConfirmRebuildIndex = Bool
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeConfirmRebuildIndex: FfiConverter {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ConfirmRebuildIndex {
+        return try FfiConverterBool.read(from: &buf)
+    }
+
+    public static func write(_ value: ConfirmRebuildIndex, into buf: inout [UInt8]) {
+        return FfiConverterBool.write(value, into: &buf)
+    }
+
+    public static func lift(_ value: Int8) throws -> ConfirmRebuildIndex {
+        return try FfiConverterBool.lift(value)
+    }
+
+    public static func lower(_ value: ConfirmRebuildIndex) -> Int8 {
+        return FfiConverterBool.lower(value)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmRebuildIndex_lift(_ value: Int8) throws -> ConfirmRebuildIndex {
+    return try FfiConverterTypeConfirmRebuildIndex.lift(value)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmRebuildIndex_lower(_ value: ConfirmRebuildIndex) -> Int8 {
+    return FfiConverterTypeConfirmRebuildIndex.lower(value)
 }
 
 
@@ -31617,6 +35209,25 @@ public func uaLinePqzTarget(line: UaLine)throws  -> String  {
     )
 })
 }
+/**
+ * Starts the profiles of `config.root` (spec §10): the root checked, the clean-up, first run "default"; over the app's
+ * keychain (`None`: files beside each profile, spec §7.2) and authenticator (platform unlock, and every profile's `Sdk`).
+ * `AbiMismatch` is the load check (spec §16.3), run first.
+ */
+public func userProfilesNew(config: ProfilesConfig, keychain: ProfileKeychain?, authenticator: ForeignAuthenticator?)async throws  -> UserProfiles  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_func_user_profiles_new(FfiConverterTypeProfilesConfig_lower(config),FfiConverterOptionTypeProfileKeychain.lower(keychain),FfiConverterOptionTypeForeignAuthenticator.lower(authenticator)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypeUserProfiles_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
 
 private enum InitializationResult {
     case ok
@@ -31712,6 +35323,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_func_ua_line_pqz_target() != 29446) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_func_user_profiles_new() != 51703) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_registrywrite_calldata() != 7040) {
@@ -32212,6 +35826,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok() != 1443) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_scaas_sdk_checksum_method_op_follow_imported() != 19103) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_scaas_sdk_checksum_method_op_hand_off() != 2688) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -32234,6 +35851,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_op_resend() != 18971) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_op_resend_imported() != 41129) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_op_resume() != 6435) {
@@ -32332,6 +35952,12 @@ private let initializationResult: InitializationResult = {
     if (uniffi_scaas_sdk_checksum_method_vault_lock_all() != 17781) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_scaas_sdk_checksum_method_vault_lock_key() != 42227) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_vault_lock_key_separately() != 31050) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_scaas_sdk_checksum_method_vault_memory_protection() != 33961) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -32354,6 +35980,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_vault_unlock() != 7239) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_vault_unlock_key() != 62648) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_vault_word_in_list() != 54946) {
@@ -32470,6 +36099,117 @@ private let initializationResult: InitializationResult = {
     if (uniffi_scaas_sdk_checksum_method_prepared_signer() != 9876) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_scaas_sdk_checksum_method_profilekeychain_get() != 44074) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_profilekeychain_put() != 54247) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_profilekeychain_remove() != 1151) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofile_accept_rollback() != 44087) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofile_change_passphrase() != 29854) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofile_delete() != 36105) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofile_delete_preview() != 12961) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofile_disable_platform_unlock() != 61836) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofile_enable_platform_unlock() != 45856) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofile_export() != 45086) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofile_hide() != 39313) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofile_lock() != 46659) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofile_migrated_seeds() != 54109) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofile_rename() != 29051) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofile_sdk() != 26233) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofile_set_passphrase() != 4087) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofile_set_settings() != 56186) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofile_settings() != 27400) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofile_show() != 45403) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofiles_create() != 42851) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofiles_create_hidden() != 20466) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofiles_delete_locked() != 48167) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofiles_events() != 27539) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofiles_hidden_matches() != 54752) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofiles_import() != 55644) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofiles_import_preview() != 59885) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofiles_list() != 46714) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofiles_open() != 59008) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden() != 52379) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden_match() != 53328) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofiles_purge_tombstones() != 59884) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_userprofiles_rebuild_index() != 54828) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_importreview_accounts() != 1362) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_importreview_hidden() != 34953) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_importreview_name() != 8315) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_importreview_seeds() != 19018) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_importreview_settings() != 33723) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_scaas_sdk_checksum_method_seedbackup_challenge() != 21191) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -32482,6 +36222,7 @@ private let initializationResult: InitializationResult = {
 
     uniffiCallbackInitForeignAuthenticator()
     uniffiCallbackInitForeignStore()
+    uniffiCallbackInitProfileKeychain()
     return InitializationResult.ok
 }()
 

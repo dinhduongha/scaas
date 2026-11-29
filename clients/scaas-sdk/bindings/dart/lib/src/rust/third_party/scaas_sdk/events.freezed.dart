@@ -56,7 +56,7 @@ extension EventPatterns on Event {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( Event_SeedUnlocked value)?  seedUnlocked,TResult Function( Event_SeedLocked value)?  seedLocked,TResult Function( Event_KeystoreChanged value)?  keystoreChanged,TResult Function( Event_KeystoreMismatch value)?  keystoreMismatch,TResult Function( Event_KeystoreRollback value)?  keystoreRollback,TResult Function( Event_HiddenOpsAbandoned value)?  hiddenOpsAbandoned,TResult Function( Event_Lagged value)?  lagged,TResult Function( Event_OpState value)?  opState,TResult Function( Event_BalanceChanged value)?  balanceChanged,TResult Function( Event_HistoryAdded value)?  historyAdded,TResult Function( Event_StateChanged value)?  stateChanged,TResult Function( Event_ProfileIndexMismatch value)?  profileIndexMismatch,TResult Function( Event_ProfileRollback value)?  profileRollback,TResult Function( Event_ProfileDamaged value)?  profileDamaged,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( Event_SeedUnlocked value)?  seedUnlocked,TResult Function( Event_SeedLocked value)?  seedLocked,TResult Function( Event_KeystoreChanged value)?  keystoreChanged,TResult Function( Event_KeystoreMismatch value)?  keystoreMismatch,TResult Function( Event_KeystoreRollback value)?  keystoreRollback,TResult Function( Event_HiddenOpsAbandoned value)?  hiddenOpsAbandoned,TResult Function( Event_Lagged value)?  lagged,TResult Function( Event_OpState value)?  opState,TResult Function( Event_BalanceChanged value)?  balanceChanged,TResult Function( Event_HistoryAdded value)?  historyAdded,TResult Function( Event_StateChanged value)?  stateChanged,TResult Function( Event_ProfileIndexMismatch value)?  profileIndexMismatch,TResult Function( Event_ProfileRollback value)?  profileRollback,TResult Function( Event_ProfileDamaged value)?  profileDamaged,TResult Function( Event_ProfileKeychainStale value)?  profileKeychainStale,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case Event_SeedUnlocked() when seedUnlocked != null:
@@ -73,7 +73,8 @@ return historyAdded(_that);case Event_StateChanged() when stateChanged != null:
 return stateChanged(_that);case Event_ProfileIndexMismatch() when profileIndexMismatch != null:
 return profileIndexMismatch(_that);case Event_ProfileRollback() when profileRollback != null:
 return profileRollback(_that);case Event_ProfileDamaged() when profileDamaged != null:
-return profileDamaged(_that);case _:
+return profileDamaged(_that);case Event_ProfileKeychainStale() when profileKeychainStale != null:
+return profileKeychainStale(_that);case _:
   return orElse();
 
 }
@@ -91,7 +92,7 @@ return profileDamaged(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( Event_SeedUnlocked value)  seedUnlocked,required TResult Function( Event_SeedLocked value)  seedLocked,required TResult Function( Event_KeystoreChanged value)  keystoreChanged,required TResult Function( Event_KeystoreMismatch value)  keystoreMismatch,required TResult Function( Event_KeystoreRollback value)  keystoreRollback,required TResult Function( Event_HiddenOpsAbandoned value)  hiddenOpsAbandoned,required TResult Function( Event_Lagged value)  lagged,required TResult Function( Event_OpState value)  opState,required TResult Function( Event_BalanceChanged value)  balanceChanged,required TResult Function( Event_HistoryAdded value)  historyAdded,required TResult Function( Event_StateChanged value)  stateChanged,required TResult Function( Event_ProfileIndexMismatch value)  profileIndexMismatch,required TResult Function( Event_ProfileRollback value)  profileRollback,required TResult Function( Event_ProfileDamaged value)  profileDamaged,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( Event_SeedUnlocked value)  seedUnlocked,required TResult Function( Event_SeedLocked value)  seedLocked,required TResult Function( Event_KeystoreChanged value)  keystoreChanged,required TResult Function( Event_KeystoreMismatch value)  keystoreMismatch,required TResult Function( Event_KeystoreRollback value)  keystoreRollback,required TResult Function( Event_HiddenOpsAbandoned value)  hiddenOpsAbandoned,required TResult Function( Event_Lagged value)  lagged,required TResult Function( Event_OpState value)  opState,required TResult Function( Event_BalanceChanged value)  balanceChanged,required TResult Function( Event_HistoryAdded value)  historyAdded,required TResult Function( Event_StateChanged value)  stateChanged,required TResult Function( Event_ProfileIndexMismatch value)  profileIndexMismatch,required TResult Function( Event_ProfileRollback value)  profileRollback,required TResult Function( Event_ProfileDamaged value)  profileDamaged,required TResult Function( Event_ProfileKeychainStale value)  profileKeychainStale,}){
 final _that = this;
 switch (_that) {
 case Event_SeedUnlocked():
@@ -108,7 +109,8 @@ return historyAdded(_that);case Event_StateChanged():
 return stateChanged(_that);case Event_ProfileIndexMismatch():
 return profileIndexMismatch(_that);case Event_ProfileRollback():
 return profileRollback(_that);case Event_ProfileDamaged():
-return profileDamaged(_that);}
+return profileDamaged(_that);case Event_ProfileKeychainStale():
+return profileKeychainStale(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
 ///
@@ -122,7 +124,7 @@ return profileDamaged(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( Event_SeedUnlocked value)?  seedUnlocked,TResult? Function( Event_SeedLocked value)?  seedLocked,TResult? Function( Event_KeystoreChanged value)?  keystoreChanged,TResult? Function( Event_KeystoreMismatch value)?  keystoreMismatch,TResult? Function( Event_KeystoreRollback value)?  keystoreRollback,TResult? Function( Event_HiddenOpsAbandoned value)?  hiddenOpsAbandoned,TResult? Function( Event_Lagged value)?  lagged,TResult? Function( Event_OpState value)?  opState,TResult? Function( Event_BalanceChanged value)?  balanceChanged,TResult? Function( Event_HistoryAdded value)?  historyAdded,TResult? Function( Event_StateChanged value)?  stateChanged,TResult? Function( Event_ProfileIndexMismatch value)?  profileIndexMismatch,TResult? Function( Event_ProfileRollback value)?  profileRollback,TResult? Function( Event_ProfileDamaged value)?  profileDamaged,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( Event_SeedUnlocked value)?  seedUnlocked,TResult? Function( Event_SeedLocked value)?  seedLocked,TResult? Function( Event_KeystoreChanged value)?  keystoreChanged,TResult? Function( Event_KeystoreMismatch value)?  keystoreMismatch,TResult? Function( Event_KeystoreRollback value)?  keystoreRollback,TResult? Function( Event_HiddenOpsAbandoned value)?  hiddenOpsAbandoned,TResult? Function( Event_Lagged value)?  lagged,TResult? Function( Event_OpState value)?  opState,TResult? Function( Event_BalanceChanged value)?  balanceChanged,TResult? Function( Event_HistoryAdded value)?  historyAdded,TResult? Function( Event_StateChanged value)?  stateChanged,TResult? Function( Event_ProfileIndexMismatch value)?  profileIndexMismatch,TResult? Function( Event_ProfileRollback value)?  profileRollback,TResult? Function( Event_ProfileDamaged value)?  profileDamaged,TResult? Function( Event_ProfileKeychainStale value)?  profileKeychainStale,}){
 final _that = this;
 switch (_that) {
 case Event_SeedUnlocked() when seedUnlocked != null:
@@ -139,7 +141,8 @@ return historyAdded(_that);case Event_StateChanged() when stateChanged != null:
 return stateChanged(_that);case Event_ProfileIndexMismatch() when profileIndexMismatch != null:
 return profileIndexMismatch(_that);case Event_ProfileRollback() when profileRollback != null:
 return profileRollback(_that);case Event_ProfileDamaged() when profileDamaged != null:
-return profileDamaged(_that);case _:
+return profileDamaged(_that);case Event_ProfileKeychainStale() when profileKeychainStale != null:
+return profileKeychainStale(_that);case _:
   return null;
 
 }
@@ -156,7 +159,7 @@ return profileDamaged(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String seed)?  seedUnlocked,TResult Function( String seed)?  seedLocked,TResult Function( BigInt rev)?  keystoreChanged,TResult Function( String seed)?  keystoreMismatch,TResult Function()?  keystoreRollback,TResult Function( int count)?  hiddenOpsAbandoned,TResult Function( BigInt missed)?  lagged,TResult Function( String op,  OpState state)?  opState,TResult Function( String account,  String chain,  String token)?  balanceChanged,TResult Function( String account,  String chain,  List<HistoryItem> items)?  historyAdded,TResult Function( BigInt rev)?  stateChanged,TResult Function()?  profileIndexMismatch,TResult Function()?  profileRollback,TResult Function()?  profileDamaged,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String seed)?  seedUnlocked,TResult Function( String seed)?  seedLocked,TResult Function( BigInt rev)?  keystoreChanged,TResult Function( String seed)?  keystoreMismatch,TResult Function()?  keystoreRollback,TResult Function( int count)?  hiddenOpsAbandoned,TResult Function( BigInt missed)?  lagged,TResult Function( String op,  OpState state)?  opState,TResult Function( String account,  String chain,  String token)?  balanceChanged,TResult Function( String account,  String chain,  List<HistoryItem> items)?  historyAdded,TResult Function( BigInt rev)?  stateChanged,TResult Function()?  profileIndexMismatch,TResult Function()?  profileRollback,TResult Function()?  profileDamaged,TResult Function()?  profileKeychainStale,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case Event_SeedUnlocked() when seedUnlocked != null:
 return seedUnlocked(_that.seed);case Event_SeedLocked() when seedLocked != null:
@@ -172,7 +175,8 @@ return historyAdded(_that.account,_that.chain,_that.items);case Event_StateChang
 return stateChanged(_that.rev);case Event_ProfileIndexMismatch() when profileIndexMismatch != null:
 return profileIndexMismatch();case Event_ProfileRollback() when profileRollback != null:
 return profileRollback();case Event_ProfileDamaged() when profileDamaged != null:
-return profileDamaged();case _:
+return profileDamaged();case Event_ProfileKeychainStale() when profileKeychainStale != null:
+return profileKeychainStale();case _:
   return orElse();
 
 }
@@ -190,7 +194,7 @@ return profileDamaged();case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String seed)  seedUnlocked,required TResult Function( String seed)  seedLocked,required TResult Function( BigInt rev)  keystoreChanged,required TResult Function( String seed)  keystoreMismatch,required TResult Function()  keystoreRollback,required TResult Function( int count)  hiddenOpsAbandoned,required TResult Function( BigInt missed)  lagged,required TResult Function( String op,  OpState state)  opState,required TResult Function( String account,  String chain,  String token)  balanceChanged,required TResult Function( String account,  String chain,  List<HistoryItem> items)  historyAdded,required TResult Function( BigInt rev)  stateChanged,required TResult Function()  profileIndexMismatch,required TResult Function()  profileRollback,required TResult Function()  profileDamaged,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String seed)  seedUnlocked,required TResult Function( String seed)  seedLocked,required TResult Function( BigInt rev)  keystoreChanged,required TResult Function( String seed)  keystoreMismatch,required TResult Function()  keystoreRollback,required TResult Function( int count)  hiddenOpsAbandoned,required TResult Function( BigInt missed)  lagged,required TResult Function( String op,  OpState state)  opState,required TResult Function( String account,  String chain,  String token)  balanceChanged,required TResult Function( String account,  String chain,  List<HistoryItem> items)  historyAdded,required TResult Function( BigInt rev)  stateChanged,required TResult Function()  profileIndexMismatch,required TResult Function()  profileRollback,required TResult Function()  profileDamaged,required TResult Function()  profileKeychainStale,}) {final _that = this;
 switch (_that) {
 case Event_SeedUnlocked():
 return seedUnlocked(_that.seed);case Event_SeedLocked():
@@ -206,7 +210,8 @@ return historyAdded(_that.account,_that.chain,_that.items);case Event_StateChang
 return stateChanged(_that.rev);case Event_ProfileIndexMismatch():
 return profileIndexMismatch();case Event_ProfileRollback():
 return profileRollback();case Event_ProfileDamaged():
-return profileDamaged();}
+return profileDamaged();case Event_ProfileKeychainStale():
+return profileKeychainStale();}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -220,7 +225,7 @@ return profileDamaged();}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String seed)?  seedUnlocked,TResult? Function( String seed)?  seedLocked,TResult? Function( BigInt rev)?  keystoreChanged,TResult? Function( String seed)?  keystoreMismatch,TResult? Function()?  keystoreRollback,TResult? Function( int count)?  hiddenOpsAbandoned,TResult? Function( BigInt missed)?  lagged,TResult? Function( String op,  OpState state)?  opState,TResult? Function( String account,  String chain,  String token)?  balanceChanged,TResult? Function( String account,  String chain,  List<HistoryItem> items)?  historyAdded,TResult? Function( BigInt rev)?  stateChanged,TResult? Function()?  profileIndexMismatch,TResult? Function()?  profileRollback,TResult? Function()?  profileDamaged,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String seed)?  seedUnlocked,TResult? Function( String seed)?  seedLocked,TResult? Function( BigInt rev)?  keystoreChanged,TResult? Function( String seed)?  keystoreMismatch,TResult? Function()?  keystoreRollback,TResult? Function( int count)?  hiddenOpsAbandoned,TResult? Function( BigInt missed)?  lagged,TResult? Function( String op,  OpState state)?  opState,TResult? Function( String account,  String chain,  String token)?  balanceChanged,TResult? Function( String account,  String chain,  List<HistoryItem> items)?  historyAdded,TResult? Function( BigInt rev)?  stateChanged,TResult? Function()?  profileIndexMismatch,TResult? Function()?  profileRollback,TResult? Function()?  profileDamaged,TResult? Function()?  profileKeychainStale,}) {final _that = this;
 switch (_that) {
 case Event_SeedUnlocked() when seedUnlocked != null:
 return seedUnlocked(_that.seed);case Event_SeedLocked() when seedLocked != null:
@@ -236,7 +241,8 @@ return historyAdded(_that.account,_that.chain,_that.items);case Event_StateChang
 return stateChanged(_that.rev);case Event_ProfileIndexMismatch() when profileIndexMismatch != null:
 return profileIndexMismatch();case Event_ProfileRollback() when profileRollback != null:
 return profileRollback();case Event_ProfileDamaged() when profileDamaged != null:
-return profileDamaged();case _:
+return profileDamaged();case Event_ProfileKeychainStale() when profileKeychainStale != null:
+return profileKeychainStale();case _:
   return null;
 
 }
@@ -1069,6 +1075,38 @@ int get hashCode => runtimeType.hashCode;
 @override
 String toString() {
     return 'Event.profileDamaged()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class Event_ProfileKeychainStale extends Event {
+  const Event_ProfileKeychainStale(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_ProfileKeychainStale);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+    return 'Event.profileKeychainStale()';
 }
 
 

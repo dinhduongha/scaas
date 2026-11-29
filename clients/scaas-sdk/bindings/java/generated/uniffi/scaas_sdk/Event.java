@@ -142,6 +142,18 @@ public sealed interface Event {
   }
   
   
+    /**
+     * A keychain item the user profile no longer uses (a platform key dropped by a re-seal) could not be removed; the next
+     * protected open removes it (review A-7, plan W7). No field.
+     */
+  record ProfileKeychainStale() implements Event {
+    
+    
+    
+
+  }
+  
+  
 
   
 }

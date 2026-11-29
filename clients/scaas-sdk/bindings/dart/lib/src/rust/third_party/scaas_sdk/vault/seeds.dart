@@ -4,14 +4,13 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../../../api.dart';
+import '../../../api/user_profile.dart';
 import '../../../frb_generated.dart';
 import '../error.dart';
 import '../platform.dart';
 import '../vault.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
-
-import 'prf.dart';
 
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `OpenSeed`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`
@@ -86,6 +85,7 @@ abstract class Vault implements RustOpaqueInterface {
   /// `imported_key` and the rewritten MAC go in one write, refused `StoreConflict` when the stored seed moved since it was read
   /// (its label taken, its manifest another: a second SDK on the same store). Any failure after the open wallet took the key
   /// locks the seed, so no later re-seal writes a manifest that lists an import with no vault (closing review P2-7).
+  /// With `key_passphrase` it is [`Vault::import_key_locked`] (plan W7: the key lock's binding form).
   Future<ImportedKey> importKey({required ImportKey req});
 
   /// [`Vault::import_key`] under a key lock (user-profiles spec §7.4, CLI-UPR-24): the key sealed under `key_passphrase` (vault
@@ -273,11 +273,16 @@ class ImportKey {
   final ArcSecretBytes secret;
   final ArcSecretBytes vaultPassphrase;
 
+  /// user-profiles spec §7.4, CLI-UPR-24 (plan W7): a key lock, the key sealed under this passphrase of its own
+  /// ([`Vault::import_key_locked`]); `None`: under the seed's unlock
+  final ArcSecretBytes? keyPassphrase;
+
   const ImportKey({
     required this.seed,
     required this.network,
     required this.secret,
     required this.vaultPassphrase,
+    this.keyPassphrase,
   });
 
   @override
@@ -285,7 +290,8 @@ class ImportKey {
       seed.hashCode ^
       network.hashCode ^
       secret.hashCode ^
-      vaultPassphrase.hashCode;
+      vaultPassphrase.hashCode ^
+      keyPassphrase.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -295,7 +301,8 @@ class ImportKey {
           seed == other.seed &&
           network == other.network &&
           secret == other.secret &&
-          vaultPassphrase == other.vaultPassphrase;
+          vaultPassphrase == other.vaultPassphrase &&
+          keyPassphrase == other.keyPassphrase;
 }
 
 /// `vault.import_words`'s request: 12 to 24 English words as a secret.

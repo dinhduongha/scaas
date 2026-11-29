@@ -533,6 +533,8 @@ def _uniffi_check_api_checksums(lib):
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_func_ua_line_pqz_target() != 29446:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_func_user_profiles_new() != 51703:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_account_accounts() != 44679:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_account_add_native() != 12150:
@@ -841,6 +843,16 @@ def _uniffi_check_api_checksums(lib):
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_foreignstore_unlock() != 44840:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_importreview_accounts() != 1362:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_importreview_hidden() != 34953:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_importreview_name() != 8315:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_importreview_seeds() != 19018:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_importreview_settings() != 33723:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_op_bls_multi_part() != 62133:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_op_bls_multi_part_ok() != 62102:
@@ -848,6 +860,8 @@ def _uniffi_check_api_checksums(lib):
     if lib.uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part() != 56760:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok() != 1443:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_op_follow_imported() != 19103:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_op_hand_off() != 2688:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
@@ -864,6 +878,8 @@ def _uniffi_check_api_checksums(lib):
     if lib.uniffi_scaas_sdk_checksum_method_op_register_bls_multi() != 57695:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_op_resend() != 18971:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_op_resend_imported() != 41129:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_op_resume() != 6435:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
@@ -894,6 +910,12 @@ def _uniffi_check_api_checksums(lib):
     if lib.uniffi_scaas_sdk_checksum_method_preparedorder_review() != 34494:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_preparedorder_signer() != 48042:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_profilekeychain_get() != 44074:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_profilekeychain_put() != 54247:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_profilekeychain_remove() != 1151:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_registrywrite_calldata() != 7040:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
@@ -941,6 +963,64 @@ def _uniffi_check_api_checksums(lib):
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_subscription_next() != 46941:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_userprofile_accept_rollback() != 44087:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_userprofile_change_passphrase() != 29854:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_userprofile_delete() != 36105:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_userprofile_delete_preview() != 12961:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_userprofile_disable_platform_unlock() != 61836:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_userprofile_enable_platform_unlock() != 45856:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_userprofile_export() != 45086:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_userprofile_hide() != 39313:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_userprofile_lock() != 46659:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_userprofile_migrated_seeds() != 54109:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_userprofile_rename() != 29051:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_userprofile_sdk() != 26233:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_userprofile_set_passphrase() != 4087:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_userprofile_set_settings() != 56186:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_userprofile_settings() != 27400:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_userprofile_show() != 45403:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_userprofiles_create() != 42851:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_userprofiles_create_hidden() != 20466:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_userprofiles_delete_locked() != 48167:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_userprofiles_events() != 27539:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_userprofiles_hidden_matches() != 54752:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_userprofiles_import() != 55644:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_userprofiles_import_preview() != 59885:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_userprofiles_list() != 46714:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_userprofiles_open() != 59008:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden() != 52379:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden_match() != 53328:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_userprofiles_purge_tombstones() != 59884:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_userprofiles_rebuild_index() != 54828:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_vault_accept_rollback() != 51021:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_vault_change_passphrase() != 63580:
@@ -973,6 +1053,10 @@ def _uniffi_check_api_checksums(lib):
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_vault_lock_all() != 17781:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_vault_lock_key() != 42227:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_vault_lock_key_separately() != 31050:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_vault_memory_protection() != 33961:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_vault_open_hidden() != 52823:
@@ -988,6 +1072,8 @@ def _uniffi_check_api_checksums(lib):
     if lib.uniffi_scaas_sdk_checksum_method_vault_signature_from_compact() != 23931:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_vault_unlock() != 7239:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_vault_unlock_key() != 62648:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_vault_word_in_list() != 54946:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
@@ -1366,6 +1452,16 @@ _UniffiLib.uniffi_scaas_sdk_fn_free_foreignstore.argtypes = (
     ctypes.POINTER(_UniffiRustCallStatus),
 )
 _UniffiLib.uniffi_scaas_sdk_fn_free_foreignstore.restype = None
+_UniffiLib.uniffi_scaas_sdk_fn_clone_importreview.argtypes = (
+    ctypes.c_uint64,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_clone_importreview.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_free_importreview.argtypes = (
+    ctypes.c_uint64,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_free_importreview.restype = None
 _UniffiLib.uniffi_scaas_sdk_fn_clone_op.argtypes = (
     ctypes.c_uint64,
     ctypes.POINTER(_UniffiRustCallStatus),
@@ -1396,6 +1492,16 @@ _UniffiLib.uniffi_scaas_sdk_fn_free_preparedorder.argtypes = (
     ctypes.POINTER(_UniffiRustCallStatus),
 )
 _UniffiLib.uniffi_scaas_sdk_fn_free_preparedorder.restype = None
+_UniffiLib.uniffi_scaas_sdk_fn_clone_profilekeychain.argtypes = (
+    ctypes.c_uint64,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_clone_profilekeychain.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_free_profilekeychain.argtypes = (
+    ctypes.c_uint64,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_free_profilekeychain.restype = None
 _UniffiLib.uniffi_scaas_sdk_fn_clone_registrywrite.argtypes = (
     ctypes.c_uint64,
     ctypes.POINTER(_UniffiRustCallStatus),
@@ -1446,6 +1552,26 @@ _UniffiLib.uniffi_scaas_sdk_fn_free_subscription.argtypes = (
     ctypes.POINTER(_UniffiRustCallStatus),
 )
 _UniffiLib.uniffi_scaas_sdk_fn_free_subscription.restype = None
+_UniffiLib.uniffi_scaas_sdk_fn_clone_userprofile.argtypes = (
+    ctypes.c_uint64,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_clone_userprofile.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_free_userprofile.argtypes = (
+    ctypes.c_uint64,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_free_userprofile.restype = None
+_UniffiLib.uniffi_scaas_sdk_fn_clone_userprofiles.argtypes = (
+    ctypes.c_uint64,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_clone_userprofiles.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_free_userprofiles.argtypes = (
+    ctypes.c_uint64,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_free_userprofiles.restype = None
 _UniffiLib.uniffi_scaas_sdk_fn_clone_vault.argtypes = (
     ctypes.c_uint64,
     ctypes.POINTER(_UniffiRustCallStatus),
@@ -1542,6 +1668,31 @@ _UniffiLib.uniffi_scaas_sdk_fn_init_callback_vtable_foreignstore.argtypes = (
     ctypes.POINTER(_UniffiVTableCallbackInterfaceScaasSdkForeignStore),
 )
 _UniffiLib.uniffi_scaas_sdk_fn_init_callback_vtable_foreignstore.restype = None
+_UNIFFI_CALLBACK_INTERFACE_SCAAS_SDK_PROFILE_KEYCHAIN_METHOD0 = ctypes.CFUNCTYPE(None,ctypes.c_uint64,_UniffiRustBuffer,ctypes.POINTER(_UniffiRustBuffer),
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UNIFFI_CALLBACK_INTERFACE_SCAAS_SDK_PROFILE_KEYCHAIN_METHOD1 = ctypes.CFUNCTYPE(None,ctypes.c_uint64,_UniffiRustBuffer,_UniffiRustBuffer,ctypes.c_void_p,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UNIFFI_CALLBACK_INTERFACE_SCAAS_SDK_PROFILE_KEYCHAIN_METHOD2 = ctypes.CFUNCTYPE(None,ctypes.c_uint64,_UniffiRustBuffer,ctypes.c_void_p,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UNIFFI_CALLBACK_INTERFACE_CLONE_SCAAS_SDK_PROFILE_KEYCHAIN = ctypes.CFUNCTYPE(ctypes.c_uint64,ctypes.c_uint64,
+)
+_UNIFFI_CALLBACK_INTERFACE_FREE_SCAAS_SDK_PROFILE_KEYCHAIN = ctypes.CFUNCTYPE(None,ctypes.c_uint64,
+)
+class _UniffiVTableCallbackInterfaceScaasSdkProfileKeychain(ctypes.Structure):
+    _fields_ = [
+        ("uniffi_free", _UNIFFI_CALLBACK_INTERFACE_FREE_SCAAS_SDK_PROFILE_KEYCHAIN),
+        ("uniffi_clone", _UNIFFI_CALLBACK_INTERFACE_CLONE_SCAAS_SDK_PROFILE_KEYCHAIN),
+        ("get", _UNIFFI_CALLBACK_INTERFACE_SCAAS_SDK_PROFILE_KEYCHAIN_METHOD0),
+        ("put", _UNIFFI_CALLBACK_INTERFACE_SCAAS_SDK_PROFILE_KEYCHAIN_METHOD1),
+        ("remove", _UNIFFI_CALLBACK_INTERFACE_SCAAS_SDK_PROFILE_KEYCHAIN_METHOD2),
+    ]
+_UniffiLib.uniffi_scaas_sdk_fn_init_callback_vtable_profilekeychain.argtypes = (
+    ctypes.POINTER(_UniffiVTableCallbackInterfaceScaasSdkProfileKeychain),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_init_callback_vtable_profilekeychain.restype = None
 _UniffiLib.uniffi_scaas_sdk_fn_func_accounts_json.argtypes = (
     _UniffiRustBuffer,
     ctypes.POINTER(_UniffiRustCallStatus),
@@ -1676,6 +1827,12 @@ _UniffiLib.uniffi_scaas_sdk_fn_func_ua_line_pqz_target.argtypes = (
     ctypes.POINTER(_UniffiRustCallStatus),
 )
 _UniffiLib.uniffi_scaas_sdk_fn_func_ua_line_pqz_target.restype = _UniffiRustBuffer
+_UniffiLib.uniffi_scaas_sdk_fn_func_user_profiles_new.argtypes = (
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_func_user_profiles_new.restype = ctypes.c_uint64
 _UniffiLib.uniffi_scaas_sdk_fn_method_account_accounts.argtypes = (
     ctypes.c_uint64,
     _UniffiRustBuffer,
@@ -2507,6 +2664,31 @@ _UniffiLib.uniffi_scaas_sdk_fn_method_foreignstore_unlock.argtypes = (
     ctypes.c_uint64,
 )
 _UniffiLib.uniffi_scaas_sdk_fn_method_foreignstore_unlock.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_importreview_accounts.argtypes = (
+    ctypes.c_uint64,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_importreview_accounts.restype = ctypes.c_uint32
+_UniffiLib.uniffi_scaas_sdk_fn_method_importreview_hidden.argtypes = (
+    ctypes.c_uint64,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_importreview_hidden.restype = ctypes.c_int8
+_UniffiLib.uniffi_scaas_sdk_fn_method_importreview_name.argtypes = (
+    ctypes.c_uint64,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_importreview_name.restype = _UniffiRustBuffer
+_UniffiLib.uniffi_scaas_sdk_fn_method_importreview_seeds.argtypes = (
+    ctypes.c_uint64,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_importreview_seeds.restype = ctypes.c_uint32
+_UniffiLib.uniffi_scaas_sdk_fn_method_importreview_settings.argtypes = (
+    ctypes.c_uint64,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_importreview_settings.restype = _UniffiRustBuffer
 _UniffiLib.uniffi_scaas_sdk_fn_method_op_bls_multi_part.argtypes = (
     ctypes.c_uint64,
     ctypes.c_uint64,
@@ -2533,6 +2715,11 @@ _UniffiLib.uniffi_scaas_sdk_fn_method_op_bls_multi_pop_part_ok.argtypes = (
     ctypes.POINTER(_UniffiRustCallStatus),
 )
 _UniffiLib.uniffi_scaas_sdk_fn_method_op_bls_multi_pop_part_ok.restype = ctypes.c_int8
+_UniffiLib.uniffi_scaas_sdk_fn_method_op_follow_imported.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_op_follow_imported.restype = ctypes.c_uint64
 _UniffiLib.uniffi_scaas_sdk_fn_method_op_hand_off.argtypes = (
     ctypes.c_uint64,
     ctypes.c_uint64,
@@ -2583,6 +2770,13 @@ _UniffiLib.uniffi_scaas_sdk_fn_method_op_resend.argtypes = (
     _UniffiRustBuffer,
 )
 _UniffiLib.uniffi_scaas_sdk_fn_method_op_resend.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_op_resend_imported.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_op_resend_imported.restype = ctypes.c_uint64
 _UniffiLib.uniffi_scaas_sdk_fn_method_op_resume.argtypes = (
     ctypes.c_uint64,
 )
@@ -2661,6 +2855,25 @@ _UniffiLib.uniffi_scaas_sdk_fn_method_preparedorder_signer.argtypes = (
     ctypes.POINTER(_UniffiRustCallStatus),
 )
 _UniffiLib.uniffi_scaas_sdk_fn_method_preparedorder_signer.restype = _UniffiRustBuffer
+_UniffiLib.uniffi_scaas_sdk_fn_method_profilekeychain_get.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_profilekeychain_get.restype = _UniffiRustBuffer
+_UniffiLib.uniffi_scaas_sdk_fn_method_profilekeychain_put.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_profilekeychain_put.restype = None
+_UniffiLib.uniffi_scaas_sdk_fn_method_profilekeychain_remove.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_profilekeychain_remove.restype = None
 _UniffiLib.uniffi_scaas_sdk_fn_method_registrywrite_calldata.argtypes = (
     ctypes.c_uint64,
     ctypes.POINTER(_UniffiRustCallStatus),
@@ -2777,6 +2990,171 @@ _UniffiLib.uniffi_scaas_sdk_fn_method_subscription_next.argtypes = (
     ctypes.c_uint64,
 )
 _UniffiLib.uniffi_scaas_sdk_fn_method_subscription_next.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_accept_rollback.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_accept_rollback.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_change_passphrase.argtypes = (
+    ctypes.c_uint64,
+    ctypes.c_uint64,
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_change_passphrase.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_delete.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_delete.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_delete_preview.argtypes = (
+    ctypes.c_uint64,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_delete_preview.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_disable_platform_unlock.argtypes = (
+    ctypes.c_uint64,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_disable_platform_unlock.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_enable_platform_unlock.argtypes = (
+    ctypes.c_uint64,
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_enable_platform_unlock.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_export.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    ctypes.c_uint64,
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_export.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_hide.argtypes = (
+    ctypes.c_uint64,
+    ctypes.c_uint64,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_hide.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_lock.argtypes = (
+    ctypes.c_uint64,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_lock.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_migrated_seeds.argtypes = (
+    ctypes.c_uint64,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_migrated_seeds.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_rename.argtypes = (
+    ctypes.c_uint64,
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_rename.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_sdk.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_sdk.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_set_passphrase.argtypes = (
+    ctypes.c_uint64,
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_set_passphrase.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_set_settings.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_set_settings.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_settings.argtypes = (
+    ctypes.c_uint64,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_settings.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_show.argtypes = (
+    ctypes.c_uint64,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_show.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_create.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_create.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_create_hidden.argtypes = (
+    ctypes.c_uint64,
+    ctypes.c_uint64,
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_create_hidden.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_delete_locked.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+    ctypes.c_int8,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_delete_locked.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_events.argtypes = (
+    ctypes.c_uint64,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_events.restype = _UniffiRustBuffer
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_hidden_matches.argtypes = (
+    ctypes.c_uint64,
+    ctypes.c_uint64,
+    ctypes.c_uint64,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_hidden_matches.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_import.argtypes = (
+    ctypes.c_uint64,
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_import.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_import_preview.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    ctypes.c_uint64,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_import_preview.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_list.argtypes = (
+    ctypes.c_uint64,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_list.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_open.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_open.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_open_hidden.argtypes = (
+    ctypes.c_uint64,
+    ctypes.c_uint64,
+    ctypes.c_uint64,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_open_hidden.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_open_hidden_match.argtypes = (
+    ctypes.c_uint64,
+    ctypes.c_uint64,
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_open_hidden_match.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_purge_tombstones.argtypes = (
+    ctypes.c_uint64,
+    ctypes.c_int8,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_purge_tombstones.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_rebuild_index.argtypes = (
+    ctypes.c_uint64,
+    ctypes.c_int8,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_rebuild_index.restype = ctypes.c_uint64
 _UniffiLib.uniffi_scaas_sdk_fn_method_vault_accept_rollback.argtypes = (
     ctypes.c_uint64,
 )
@@ -2861,6 +3239,19 @@ _UniffiLib.uniffi_scaas_sdk_fn_method_vault_lock_all.argtypes = (
     ctypes.c_uint64,
 )
 _UniffiLib.uniffi_scaas_sdk_fn_method_vault_lock_all.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_vault_lock_key.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_vault_lock_key.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_vault_lock_key_separately.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+    ctypes.c_uint64,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_vault_lock_key_separately.restype = ctypes.c_uint64
 _UniffiLib.uniffi_scaas_sdk_fn_method_vault_memory_protection.argtypes = (
     ctypes.c_uint64,
     _UniffiRustBuffer,
@@ -2906,6 +3297,13 @@ _UniffiLib.uniffi_scaas_sdk_fn_method_vault_unlock.argtypes = (
     _UniffiRustBuffer,
 )
 _UniffiLib.uniffi_scaas_sdk_fn_method_vault_unlock.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_vault_unlock_key.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_vault_unlock_key.restype = ctypes.c_uint64
 _UniffiLib.uniffi_scaas_sdk_fn_method_vault_word_in_list.argtypes = (
     ctypes.c_uint64,
     ctypes.c_uint64,
@@ -3132,6 +3530,9 @@ _UniffiLib.uniffi_scaas_sdk_checksum_func_ua_line_key_target.restype = ctypes.c_
 _UniffiLib.uniffi_scaas_sdk_checksum_func_ua_line_pqz_target.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_func_ua_line_pqz_target.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_func_user_profiles_new.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_func_user_profiles_new.restype = ctypes.c_uint16
 _UniffiLib.uniffi_scaas_sdk_checksum_method_account_accounts.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_account_accounts.restype = ctypes.c_uint16
@@ -3594,6 +3995,21 @@ _UniffiLib.uniffi_scaas_sdk_checksum_method_foreignstore_lock.restype = ctypes.c
 _UniffiLib.uniffi_scaas_sdk_checksum_method_foreignstore_unlock.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_foreignstore_unlock.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_importreview_accounts.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_importreview_accounts.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_importreview_hidden.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_importreview_hidden.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_importreview_name.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_importreview_name.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_importreview_seeds.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_importreview_seeds.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_importreview_settings.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_importreview_settings.restype = ctypes.c_uint16
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_bls_multi_part.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_bls_multi_part.restype = ctypes.c_uint16
@@ -3606,6 +4022,9 @@ _UniffiLib.uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part.restype = ctyp
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_op_follow_imported.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_op_follow_imported.restype = ctypes.c_uint16
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_hand_off.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_hand_off.restype = ctypes.c_uint16
@@ -3630,6 +4049,9 @@ _UniffiLib.uniffi_scaas_sdk_checksum_method_op_register_bls_multi.restype = ctyp
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_resend.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_resend.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_op_resend_imported.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_op_resend_imported.restype = ctypes.c_uint16
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_resume.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_resume.restype = ctypes.c_uint16
@@ -3675,6 +4097,15 @@ _UniffiLib.uniffi_scaas_sdk_checksum_method_preparedorder_review.restype = ctype
 _UniffiLib.uniffi_scaas_sdk_checksum_method_preparedorder_signer.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_preparedorder_signer.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_profilekeychain_get.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_profilekeychain_get.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_profilekeychain_put.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_profilekeychain_put.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_profilekeychain_remove.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_profilekeychain_remove.restype = ctypes.c_uint16
 _UniffiLib.uniffi_scaas_sdk_checksum_method_registrywrite_calldata.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_registrywrite_calldata.restype = ctypes.c_uint16
@@ -3744,6 +4175,93 @@ _UniffiLib.uniffi_scaas_sdk_checksum_method_seedbackup_verify.restype = ctypes.c
 _UniffiLib.uniffi_scaas_sdk_checksum_method_subscription_next.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_subscription_next.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_accept_rollback.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_accept_rollback.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_change_passphrase.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_change_passphrase.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_delete.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_delete.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_delete_preview.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_delete_preview.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_disable_platform_unlock.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_disable_platform_unlock.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_enable_platform_unlock.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_enable_platform_unlock.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_export.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_export.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_hide.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_hide.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_lock.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_lock.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_migrated_seeds.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_migrated_seeds.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_rename.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_rename.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_sdk.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_sdk.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_set_passphrase.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_set_passphrase.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_set_settings.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_set_settings.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_settings.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_settings.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_show.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_show.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofiles_create.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofiles_create.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofiles_create_hidden.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofiles_create_hidden.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofiles_delete_locked.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofiles_delete_locked.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofiles_events.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofiles_events.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofiles_hidden_matches.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofiles_hidden_matches.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofiles_import.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofiles_import.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofiles_import_preview.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofiles_import_preview.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofiles_list.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofiles_list.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofiles_open.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofiles_open.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden_match.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden_match.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofiles_purge_tombstones.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofiles_purge_tombstones.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofiles_rebuild_index.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_userprofiles_rebuild_index.restype = ctypes.c_uint16
 _UniffiLib.uniffi_scaas_sdk_checksum_method_vault_accept_rollback.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_vault_accept_rollback.restype = ctypes.c_uint16
@@ -3792,6 +4310,12 @@ _UniffiLib.uniffi_scaas_sdk_checksum_method_vault_lock.restype = ctypes.c_uint16
 _UniffiLib.uniffi_scaas_sdk_checksum_method_vault_lock_all.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_vault_lock_all.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_vault_lock_key.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_vault_lock_key.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_vault_lock_key_separately.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_vault_lock_key_separately.restype = ctypes.c_uint16
 _UniffiLib.uniffi_scaas_sdk_checksum_method_vault_memory_protection.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_vault_memory_protection.restype = ctypes.c_uint16
@@ -3816,6 +4340,9 @@ _UniffiLib.uniffi_scaas_sdk_checksum_method_vault_signature_from_compact.restype
 _UniffiLib.uniffi_scaas_sdk_checksum_method_vault_unlock.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_vault_unlock.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_vault_unlock_key.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_vault_unlock_key.restype = ctypes.c_uint16
 _UniffiLib.uniffi_scaas_sdk_checksum_method_vault_word_in_list.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_vault_word_in_list.restype = ctypes.c_uint16
@@ -9012,6 +9539,401 @@ class _UniffiFfiConverterTypeCancelWrapOrder(_UniffiConverterRustBuffer):
         _UniffiFfiConverterTypeWrapOrderTerms.write(value.order, buf)
 
 @dataclass
+class Caps:
+    def __init__(self, *, max_fee_per_gas:typing.Optional[str], max_gas:typing.Optional[int], max_cost:typing.Optional[str]):
+        self.max_fee_per_gas = max_fee_per_gas
+        self.max_gas = max_gas
+        self.max_cost = max_cost
+        
+        
+
+    
+    def __str__(self):
+        return "Caps(max_fee_per_gas={}, max_gas={}, max_cost={})".format(self.max_fee_per_gas, self.max_gas, self.max_cost)
+    def __eq__(self, other):
+        if self.max_fee_per_gas != other.max_fee_per_gas:
+            return False
+        if self.max_gas != other.max_gas:
+            return False
+        if self.max_cost != other.max_cost:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeCaps(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return Caps(
+            max_fee_per_gas=_UniffiFfiConverterOptionalString.read(buf),
+            max_gas=_UniffiFfiConverterOptionalUInt64.read(buf),
+            max_cost=_UniffiFfiConverterOptionalString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterOptionalString.check_lower(value.max_fee_per_gas)
+        _UniffiFfiConverterOptionalUInt64.check_lower(value.max_gas)
+        _UniffiFfiConverterOptionalString.check_lower(value.max_cost)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterOptionalString.write(value.max_fee_per_gas, buf)
+        _UniffiFfiConverterOptionalUInt64.write(value.max_gas, buf)
+        _UniffiFfiConverterOptionalString.write(value.max_cost, buf)
+
+
+
+
+
+
+class EndpointList(enum.Enum):
+    
+    RPC = 0
+    
+    GATEWAYS = 1
+    
+    VERIFIERS = 2
+    
+
+
+class _UniffiFfiConverterTypeEndpointList(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return EndpointList.RPC
+        if variant == 2:
+            return EndpointList.GATEWAYS
+        if variant == 3:
+            return EndpointList.VERIFIERS
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value == EndpointList.RPC:
+            return
+        if value == EndpointList.GATEWAYS:
+            return
+        if value == EndpointList.VERIFIERS:
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value == EndpointList.RPC:
+            buf.write_i32(1)
+        if value == EndpointList.GATEWAYS:
+            buf.write_i32(2)
+        if value == EndpointList.VERIFIERS:
+            buf.write_i32(3)
+
+
+
+@dataclass
+class Endpoint:
+    def __init__(self, *, list:EndpointList, label:str, url:str, first:bool):
+        self.list = list
+        self.label = label
+        self.url = url
+        self.first = first
+        
+        
+
+    
+    def __str__(self):
+        return "Endpoint(list={}, label={}, url={}, first={})".format(self.list, self.label, self.url, self.first)
+    def __eq__(self, other):
+        if self.list != other.list:
+            return False
+        if self.label != other.label:
+            return False
+        if self.url != other.url:
+            return False
+        if self.first != other.first:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeEndpoint(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return Endpoint(
+            list=_UniffiFfiConverterTypeEndpointList.read(buf),
+            label=_UniffiFfiConverterString.read(buf),
+            url=_UniffiFfiConverterString.read(buf),
+            first=_UniffiFfiConverterBoolean.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterTypeEndpointList.check_lower(value.list)
+        _UniffiFfiConverterString.check_lower(value.label)
+        _UniffiFfiConverterString.check_lower(value.url)
+        _UniffiFfiConverterBoolean.check_lower(value.first)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterTypeEndpointList.write(value.list, buf)
+        _UniffiFfiConverterString.write(value.label, buf)
+        _UniffiFfiConverterString.write(value.url, buf)
+        _UniffiFfiConverterBoolean.write(value.first, buf)
+
+class _UniffiFfiConverterSequenceTypeEndpoint(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        for item in value:
+            _UniffiFfiConverterTypeEndpoint.check_lower(item)
+
+    @classmethod
+    def write(cls, value, buf):
+        items = len(value)
+        buf.write_i32(items)
+        for item in value:
+            _UniffiFfiConverterTypeEndpoint.write(item, buf)
+
+    @classmethod
+    def read(cls, buf):
+        count = buf.read_i32()
+        if count < 0:
+            raise InternalError("Unexpected negative sequence length")
+
+        return [
+            _UniffiFfiConverterTypeEndpoint.read(buf) for i in range(count)
+        ]
+
+@dataclass
+class ChainSettings:
+    def __init__(self, *, endpoints:typing.List[Endpoint], strict_majority:bool, caps:Caps):
+        self.endpoints = endpoints
+        self.strict_majority = strict_majority
+        self.caps = caps
+        
+        
+
+    
+    def __str__(self):
+        return "ChainSettings(endpoints={}, strict_majority={}, caps={})".format(self.endpoints, self.strict_majority, self.caps)
+    def __eq__(self, other):
+        if self.endpoints != other.endpoints:
+            return False
+        if self.strict_majority != other.strict_majority:
+            return False
+        if self.caps != other.caps:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeChainSettings(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return ChainSettings(
+            endpoints=_UniffiFfiConverterSequenceTypeEndpoint.read(buf),
+            strict_majority=_UniffiFfiConverterBoolean.read(buf),
+            caps=_UniffiFfiConverterTypeCaps.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterSequenceTypeEndpoint.check_lower(value.endpoints)
+        _UniffiFfiConverterBoolean.check_lower(value.strict_majority)
+        _UniffiFfiConverterTypeCaps.check_lower(value.caps)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterSequenceTypeEndpoint.write(value.endpoints, buf)
+        _UniffiFfiConverterBoolean.write(value.strict_majority, buf)
+        _UniffiFfiConverterTypeCaps.write(value.caps, buf)
+
+
+class SecretBytesProtocol(typing.Protocol):
+    
+    pass
+
+class SecretBytes(SecretBytesProtocol):
+    
+    _handle: ctypes.c_uint64
+    
+    def __init__(self, *args, **kwargs):
+        raise ValueError("This class has no default constructor")
+
+    def __del__(self):
+        # In case of partial initialization of instances.
+        handle = getattr(self, "_handle", None)
+        if handle is not None:
+            _uniffi_rust_call(_UniffiLib.uniffi_scaas_sdk_fn_free_secretbytes, handle)
+
+    def _uniffi_clone_handle(self):
+        return _uniffi_rust_call(_UniffiLib.uniffi_scaas_sdk_fn_clone_secretbytes, self._handle)
+
+    # Used by alternative constructors or any methods which return this type.
+    @classmethod
+    def _uniffi_make_instance(cls, handle):
+        # Lightly yucky way to bypass the usual __init__ logic
+        # and just create a new instance with the required handle.
+        inst = cls.__new__(cls)
+        inst._handle = handle
+        return inst
+
+
+
+
+
+class _UniffiFfiConverterTypeSecretBytes:
+    @staticmethod
+    def lift(value: int) -> SecretBytes:
+        return SecretBytes._uniffi_make_instance(value)
+
+    @staticmethod
+    def check_lower(value: SecretBytes):
+        if not isinstance(value, SecretBytes):
+            raise TypeError("Expected SecretBytes instance, {} found".format(type(value).__name__))
+
+    @staticmethod
+    def lower(value: SecretBytes) -> ctypes.c_uint64:
+        return value._uniffi_clone_handle()
+
+    @classmethod
+    def read(cls, buf: _UniffiRustBuffer) -> SecretBytes:
+        ptr = buf.read_u64()
+        if ptr == 0:
+            raise InternalError("Raw handle value was null")
+        return cls.lift(ptr)
+
+    @classmethod
+    def write(cls, value: SecretBytes, buf: _UniffiRustBuffer):
+        buf.write_u64(cls.lower(value))
+
+@dataclass
+class ConfirmDeleteProfile:
+    """
+    `delete`'s name typed again (spec §10), compared by `name_key`.
+"""
+    def __init__(self, *, name:SecretBytes):
+        self.name = name
+        
+        
+
+    
+    def __str__(self):
+        return "ConfirmDeleteProfile(name={})".format(self.name)
+    def __eq__(self, other):
+        if self.name != other.name:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeConfirmDeleteProfile(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return ConfirmDeleteProfile(
+            name=_UniffiFfiConverterTypeSecretBytes.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterTypeSecretBytes.check_lower(value.name)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterTypeSecretBytes.write(value.name, buf)
+
+@dataclass
+class ConfirmExportProfile:
+    """
+    `export`'s name typed again (spec §10.1), compared by `name_key`.
+"""
+    def __init__(self, *, name:SecretBytes):
+        self.name = name
+        
+        
+
+    
+    def __str__(self):
+        return "ConfirmExportProfile(name={})".format(self.name)
+    def __eq__(self, other):
+        if self.name != other.name:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeConfirmExportProfile(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return ConfirmExportProfile(
+            name=_UniffiFfiConverterTypeSecretBytes.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterTypeSecretBytes.check_lower(value.name)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterTypeSecretBytes.write(value.name, buf)
+
+@dataclass
+class ConfirmImportedResign:
+    """
+    [`Op::resend_imported`]'s confirm (review B-2): the contract a followed imported operation's self-relay calls, with the
+    calldata of the import (its origin "imported"), shown to the user.
+"""
+    def __init__(self, *, contract:str):
+        self.contract = contract
+        
+        
+
+    
+    def __str__(self):
+        return "ConfirmImportedResign(contract={})".format(self.contract)
+    def __eq__(self, other):
+        if self.contract != other.contract:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeConfirmImportedResign(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return ConfirmImportedResign(
+            contract=_UniffiFfiConverterString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.contract)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.contract, buf)
+
+@dataclass
+class ConfirmMigratedSeeds:
+    """
+    `set_passphrase`'s confirm of a migrated "default"'s seeds: the count the user was shown ([`UserProfile::migrated_seeds`]).
+"""
+    def __init__(self, *, seeds:int):
+        self.seeds = seeds
+        
+        
+
+    
+    def __str__(self):
+        return "ConfirmMigratedSeeds(seeds={})".format(self.seeds)
+    def __eq__(self, other):
+        if self.seeds != other.seeds:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeConfirmMigratedSeeds(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return ConfirmMigratedSeeds(
+            seeds=_UniffiFfiConverterUInt32.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterUInt32.check_lower(value.seeds)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterUInt32.write(value.seeds, buf)
+
+@dataclass
 class ConfirmRemove:
     """
     The first marker of `remove`.
@@ -9237,6 +10159,206 @@ class _UniffiFfiConverterTypeCreateSeKey(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.write(value.name, buf)
         _UniffiFfiConverterTypeKeyPolicy.write(value.policy, buf)
 
+
+
+
+
+
+class CredentialKind:
+    def __init__(self):
+        raise RuntimeError("CredentialKind cannot be instantiated directly")
+
+    # Each enum variant is a nested class of the enum itself.
+    @dataclass
+    class BEARER:
+        
+        def __init__(self, ):
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "CredentialKind.BEARER()".format()
+        def __eq__(self, other):
+            if not isinstance(other, CredentialKind):
+                return NotImplemented
+            if not other.is_BEARER():
+                return False
+            return True
+
+    @dataclass
+    class HMAC:
+        
+        def __init__(self, ):
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "CredentialKind.HMAC()".format()
+        def __eq__(self, other):
+            if not isinstance(other, CredentialKind):
+                return NotImplemented
+            if not other.is_HMAC():
+                return False
+            return True
+
+    @dataclass
+    class HEADER:
+        
+        def __init__(self, *values):
+            if len(values) != 1:
+                raise TypeError(f"Expected 1 arguments, found {len(values)}")
+            self._values = values
+
+        def __getitem__(self, index):
+            return self._values[index]
+
+    
+            
+            
+
+    
+        def __str__(self):
+            return f"CredentialKind.HEADER{self._values!r}"
+        def __eq__(self, other):
+            if not isinstance(other, CredentialKind):
+                return NotImplemented
+            if not other.is_HEADER():
+                return False
+            return self._values == other._values
+
+    
+
+    # For each variant, we have `is_NAME` and `is_name` methods for easily checking
+    # whether an instance is that variant.
+    def is_BEARER(self) -> bool:
+        return isinstance(self, CredentialKind.BEARER)
+    def is_bearer(self) -> bool:
+        return isinstance(self, CredentialKind.BEARER)
+    def is_HMAC(self) -> bool:
+        return isinstance(self, CredentialKind.HMAC)
+    def is_hmac(self) -> bool:
+        return isinstance(self, CredentialKind.HMAC)
+    def is_HEADER(self) -> bool:
+        return isinstance(self, CredentialKind.HEADER)
+    def is_header(self) -> bool:
+        return isinstance(self, CredentialKind.HEADER)
+    
+
+# Now, a little trick - we make each nested variant class be a subclass of the main
+# enum class, so that method calls and instance checks etc will work intuitively.
+# We might be able to do this a little more neatly with a metaclass, but this'll do.
+CredentialKind.BEARER = type("CredentialKind.BEARER", (CredentialKind.BEARER, CredentialKind,), {})  # type: ignore
+CredentialKind.HMAC = type("CredentialKind.HMAC", (CredentialKind.HMAC, CredentialKind,), {})  # type: ignore
+CredentialKind.HEADER = type("CredentialKind.HEADER", (CredentialKind.HEADER, CredentialKind,), {})  # type: ignore
+
+
+
+
+class _UniffiFfiConverterTypeCredentialKind(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return CredentialKind.BEARER(
+            )
+        if variant == 2:
+            return CredentialKind.HMAC(
+            )
+        if variant == 3:
+            return CredentialKind.HEADER(
+                _UniffiFfiConverterString.read(buf),
+            )
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value.is_BEARER():
+            return
+        if value.is_HMAC():
+            return
+        if value.is_HEADER():
+            _UniffiFfiConverterString.check_lower(value._values[0])
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value.is_BEARER():
+            buf.write_i32(1)
+        if value.is_HMAC():
+            buf.write_i32(2)
+        if value.is_HEADER():
+            buf.write_i32(3)
+            _UniffiFfiConverterString.write(value._values[0], buf)
+
+
+
+@dataclass
+class CredentialRef:
+    def __init__(self, *, chain_profile:str, list:EndpointList, label:str, kind:CredentialKind, file:typing.Optional[str], env:typing.Optional[str]):
+        self.chain_profile = chain_profile
+        self.list = list
+        self.label = label
+        self.kind = kind
+        self.file = file
+        self.env = env
+        
+        
+
+    
+    def __str__(self):
+        return "CredentialRef(chain_profile={}, list={}, label={}, kind={}, file={}, env={})".format(self.chain_profile, self.list, self.label, self.kind, self.file, self.env)
+    def __eq__(self, other):
+        if self.chain_profile != other.chain_profile:
+            return False
+        if self.list != other.list:
+            return False
+        if self.label != other.label:
+            return False
+        if self.kind != other.kind:
+            return False
+        if self.file != other.file:
+            return False
+        if self.env != other.env:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeCredentialRef(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return CredentialRef(
+            chain_profile=_UniffiFfiConverterString.read(buf),
+            list=_UniffiFfiConverterTypeEndpointList.read(buf),
+            label=_UniffiFfiConverterString.read(buf),
+            kind=_UniffiFfiConverterTypeCredentialKind.read(buf),
+            file=_UniffiFfiConverterOptionalString.read(buf),
+            env=_UniffiFfiConverterOptionalString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.chain_profile)
+        _UniffiFfiConverterTypeEndpointList.check_lower(value.list)
+        _UniffiFfiConverterString.check_lower(value.label)
+        _UniffiFfiConverterTypeCredentialKind.check_lower(value.kind)
+        _UniffiFfiConverterOptionalString.check_lower(value.file)
+        _UniffiFfiConverterOptionalString.check_lower(value.env)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.chain_profile, buf)
+        _UniffiFfiConverterTypeEndpointList.write(value.list, buf)
+        _UniffiFfiConverterString.write(value.label, buf)
+        _UniffiFfiConverterTypeCredentialKind.write(value.kind, buf)
+        _UniffiFfiConverterOptionalString.write(value.file, buf)
+        _UniffiFfiConverterOptionalString.write(value.env, buf)
+
 @dataclass
 class Cursor:
     """
@@ -9342,64 +10464,44 @@ class _UniffiFfiConverterTypeDelegateRevoke(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.write(value.epoch, buf)
         _UniffiFfiConverterTypeEnvelope.write(value.envelope, buf)
 
+@dataclass
+class DeletePreview:
+    """
+    What a delete loses (spec §10): the seeds of the profile's keystore and how many have no backup (`backup: pending`).
+"""
+    def __init__(self, *, seeds:int, unbacked:int):
+        self.seeds = seeds
+        self.unbacked = unbacked
+        
+        
 
-class SecretBytesProtocol(typing.Protocol):
     
-    pass
+    def __str__(self):
+        return "DeletePreview(seeds={}, unbacked={})".format(self.seeds, self.unbacked)
+    def __eq__(self, other):
+        if self.seeds != other.seeds:
+            return False
+        if self.unbacked != other.unbacked:
+            return False
+        return True
 
-class SecretBytes(SecretBytesProtocol):
-    
-    _handle: ctypes.c_uint64
-    
-    def __init__(self, *args, **kwargs):
-        raise ValueError("This class has no default constructor")
-
-    def __del__(self):
-        # In case of partial initialization of instances.
-        handle = getattr(self, "_handle", None)
-        if handle is not None:
-            _uniffi_rust_call(_UniffiLib.uniffi_scaas_sdk_fn_free_secretbytes, handle)
-
-    def _uniffi_clone_handle(self):
-        return _uniffi_rust_call(_UniffiLib.uniffi_scaas_sdk_fn_clone_secretbytes, self._handle)
-
-    # Used by alternative constructors or any methods which return this type.
-    @classmethod
-    def _uniffi_make_instance(cls, handle):
-        # Lightly yucky way to bypass the usual __init__ logic
-        # and just create a new instance with the required handle.
-        inst = cls.__new__(cls)
-        inst._handle = handle
-        return inst
-
-
-
-
-
-class _UniffiFfiConverterTypeSecretBytes:
+class _UniffiFfiConverterTypeDeletePreview(_UniffiConverterRustBuffer):
     @staticmethod
-    def lift(value: int) -> SecretBytes:
-        return SecretBytes._uniffi_make_instance(value)
+    def read(buf):
+        return DeletePreview(
+            seeds=_UniffiFfiConverterUInt32.read(buf),
+            unbacked=_UniffiFfiConverterUInt32.read(buf),
+        )
 
     @staticmethod
-    def check_lower(value: SecretBytes):
-        if not isinstance(value, SecretBytes):
-            raise TypeError("Expected SecretBytes instance, {} found".format(type(value).__name__))
+    def check_lower(value):
+        _UniffiFfiConverterUInt32.check_lower(value.seeds)
+        _UniffiFfiConverterUInt32.check_lower(value.unbacked)
 
     @staticmethod
-    def lower(value: SecretBytes) -> ctypes.c_uint64:
-        return value._uniffi_clone_handle()
-
-    @classmethod
-    def read(cls, buf: _UniffiRustBuffer) -> SecretBytes:
-        ptr = buf.read_u64()
-        if ptr == 0:
-            raise InternalError("Raw handle value was null")
-        return cls.lift(ptr)
-
-    @classmethod
-    def write(cls, value: SecretBytes, buf: _UniffiRustBuffer):
-        buf.write_u64(cls.lower(value))
+    def write(value, buf):
+        _UniffiFfiConverterUInt32.write(value.seeds, buf)
+        _UniffiFfiConverterUInt32.write(value.unbacked, buf)
 
 @dataclass
 class DeriveChild:
@@ -10161,6 +11263,42 @@ class _UniffiFfiConverterTypeGenerate(_UniffiConverterRustBuffer):
         _UniffiFfiConverterTypeSecretBytes.write(value.vault_passphrase, buf)
 
 @dataclass
+class HiddenMatch:
+    def __init__(self, *, index:int, created_ms:int):
+        self.index = index
+        self.created_ms = created_ms
+        
+        
+
+    
+    def __str__(self):
+        return "HiddenMatch(index={}, created_ms={})".format(self.index, self.created_ms)
+    def __eq__(self, other):
+        if self.index != other.index:
+            return False
+        if self.created_ms != other.created_ms:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeHiddenMatch(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return HiddenMatch(
+            index=_UniffiFfiConverterUInt32.read(buf),
+            created_ms=_UniffiFfiConverterUInt64.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterUInt32.check_lower(value.index)
+        _UniffiFfiConverterUInt64.check_lower(value.created_ms)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterUInt32.write(value.index, buf)
+        _UniffiFfiConverterUInt64.write(value.created_ms, buf)
+
+@dataclass
 class HistoryItem:
     """
     One log naming the account in an indexed field.
@@ -10396,6 +11534,130 @@ class _UniffiFfiConverterTypeHistoryPage(_UniffiConverterRustBuffer):
         _UniffiFfiConverterSequenceTypeOpItem.write(value.ops, buf)
         _UniffiFfiConverterOptionalTypeCursor.write(value.next, buf)
 
+class _UniffiFfiConverterSequenceUInt32(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        for item in value:
+            _UniffiFfiConverterUInt32.check_lower(item)
+
+    @classmethod
+    def write(cls, value, buf):
+        items = len(value)
+        buf.write_i32(items)
+        for item in value:
+            _UniffiFfiConverterUInt32.write(item, buf)
+
+    @classmethod
+    def read(cls, buf):
+        count = buf.read_i32()
+        if count < 0:
+            raise InternalError("Unexpected negative sequence length")
+
+        return [
+            _UniffiFfiConverterUInt32.read(buf) for i in range(count)
+        ]
+
+@dataclass
+class KdfParams:
+    def __init__(self, *, m_kib:int, t:int):
+        self.m_kib = m_kib
+        self.t = t
+        
+        
+
+    
+    def __str__(self):
+        return "KdfParams(m_kib={}, t={})".format(self.m_kib, self.t)
+    def __eq__(self, other):
+        if self.m_kib != other.m_kib:
+            return False
+        if self.t != other.t:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeKdfParams(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return KdfParams(
+            m_kib=_UniffiFfiConverterUInt32.read(buf),
+            t=_UniffiFfiConverterUInt32.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterUInt32.check_lower(value.m_kib)
+        _UniffiFfiConverterUInt32.check_lower(value.t)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterUInt32.write(value.m_kib, buf)
+        _UniffiFfiConverterUInt32.write(value.t, buf)
+
+class _UniffiFfiConverterOptionalTypeKdfParams(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypeKdfParams.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypeKdfParams.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypeKdfParams.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
+@dataclass
+class ImportChoices:
+    """
+    What [`UserProfiles::import`] applies: the review's settings confirmed by item id, and the new passphrase's KDF
+    parameters (`None`: 64 MiB / 3).
+"""
+    def __init__(self, *, confirm:typing.List[int], kdf:typing.Optional[KdfParams]):
+        self.confirm = confirm
+        self.kdf = kdf
+        
+        
+
+    
+    def __str__(self):
+        return "ImportChoices(confirm={}, kdf={})".format(self.confirm, self.kdf)
+    def __eq__(self, other):
+        if self.confirm != other.confirm:
+            return False
+        if self.kdf != other.kdf:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeImportChoices(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return ImportChoices(
+            confirm=_UniffiFfiConverterSequenceUInt32.read(buf),
+            kdf=_UniffiFfiConverterOptionalTypeKdfParams.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterSequenceUInt32.check_lower(value.confirm)
+        _UniffiFfiConverterOptionalTypeKdfParams.check_lower(value.kdf)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterSequenceUInt32.write(value.confirm, buf)
+        _UniffiFfiConverterOptionalTypeKdfParams.write(value.kdf, buf)
+
 @dataclass
 class ImportExpect:
     """
@@ -10442,23 +11704,49 @@ class _UniffiFfiConverterTypeImportExpect(_UniffiConverterRustBuffer):
         _UniffiFfiConverterSequenceString.write(value.payee, buf)
         _UniffiFfiConverterTypeKeyRef.write(value.payer, buf)
 
+class _UniffiFfiConverterOptionalTypeSecretBytes(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypeSecretBytes.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypeSecretBytes.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypeSecretBytes.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
 @dataclass
 class ImportKey:
     """
     `vault.import_key`'s request (spec §6.7): a classical private key of `network` (32 bytes) as a leaf of a seed, sealed as the
     new label vault `native-import:<network>:<n>` under the seed's vault passphrase.
 """
-    def __init__(self, *, seed:str, network:str, secret:SecretBytes, vault_passphrase:SecretBytes):
+    def __init__(self, *, seed:str, network:str, secret:SecretBytes, vault_passphrase:SecretBytes, key_passphrase:typing.Optional[SecretBytes]):
         self.seed = seed
         self.network = network
         self.secret = secret
         self.vault_passphrase = vault_passphrase
+        self.key_passphrase = key_passphrase
         
         
 
     
     def __str__(self):
-        return "ImportKey(seed={}, network={}, secret={}, vault_passphrase={})".format(self.seed, self.network, self.secret, self.vault_passphrase)
+        return "ImportKey(seed={}, network={}, secret={}, vault_passphrase={}, key_passphrase={})".format(self.seed, self.network, self.secret, self.vault_passphrase, self.key_passphrase)
     def __eq__(self, other):
         if self.seed != other.seed:
             return False
@@ -10467,6 +11755,8 @@ class ImportKey:
         if self.secret != other.secret:
             return False
         if self.vault_passphrase != other.vault_passphrase:
+            return False
+        if self.key_passphrase != other.key_passphrase:
             return False
         return True
 
@@ -10478,6 +11768,7 @@ class _UniffiFfiConverterTypeImportKey(_UniffiConverterRustBuffer):
             network=_UniffiFfiConverterString.read(buf),
             secret=_UniffiFfiConverterTypeSecretBytes.read(buf),
             vault_passphrase=_UniffiFfiConverterTypeSecretBytes.read(buf),
+            key_passphrase=_UniffiFfiConverterOptionalTypeSecretBytes.read(buf),
         )
 
     @staticmethod
@@ -10486,6 +11777,7 @@ class _UniffiFfiConverterTypeImportKey(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.check_lower(value.network)
         _UniffiFfiConverterTypeSecretBytes.check_lower(value.secret)
         _UniffiFfiConverterTypeSecretBytes.check_lower(value.vault_passphrase)
+        _UniffiFfiConverterOptionalTypeSecretBytes.check_lower(value.key_passphrase)
 
     @staticmethod
     def write(value, buf):
@@ -10493,6 +11785,7 @@ class _UniffiFfiConverterTypeImportKey(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.write(value.network, buf)
         _UniffiFfiConverterTypeSecretBytes.write(value.secret, buf)
         _UniffiFfiConverterTypeSecretBytes.write(value.vault_passphrase, buf)
+        _UniffiFfiConverterOptionalTypeSecretBytes.write(value.key_passphrase, buf)
 
 @dataclass
 class ImportWords:
@@ -10889,6 +12182,46 @@ class _UniffiFfiConverterTypeMemoryProtection(_UniffiConverterRustBuffer):
         _UniffiFfiConverterUInt64.write(value.chunks, buf)
         _UniffiFfiConverterUInt64.write(value.locked, buf)
         _UniffiFfiConverterUInt64.write(value.no_dump, buf)
+
+@dataclass
+class MigratedSeeds:
+    """
+    The seeds a migrated "default" moves into the profile at `set_passphrase` (owner 2026-11-28, review G-3), from the keystore's
+    public fields: their count and labels, shown to the user before sealing.
+"""
+    def __init__(self, *, seeds:int, labels:typing.List[str]):
+        self.seeds = seeds
+        self.labels = labels
+        
+        
+
+    
+    def __str__(self):
+        return "MigratedSeeds(seeds={}, labels={})".format(self.seeds, self.labels)
+    def __eq__(self, other):
+        if self.seeds != other.seeds:
+            return False
+        if self.labels != other.labels:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeMigratedSeeds(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return MigratedSeeds(
+            seeds=_UniffiFfiConverterUInt32.read(buf),
+            labels=_UniffiFfiConverterSequenceString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterUInt32.check_lower(value.seeds)
+        _UniffiFfiConverterSequenceString.check_lower(value.labels)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterUInt32.write(value.seeds, buf)
+        _UniffiFfiConverterSequenceString.write(value.labels, buf)
 
 @dataclass
 class MsigMemberArgs:
@@ -12068,29 +13401,6 @@ class _UniffiFfiConverterOptionalTypeGasSources(_UniffiConverterRustBuffer):
         else:
             raise InternalError("Unexpected flag byte for optional type")
 
-class _UniffiFfiConverterSequenceUInt32(_UniffiConverterRustBuffer):
-    @classmethod
-    def check_lower(cls, value):
-        for item in value:
-            _UniffiFfiConverterUInt32.check_lower(item)
-
-    @classmethod
-    def write(cls, value, buf):
-        items = len(value)
-        buf.write_i32(items)
-        for item in value:
-            _UniffiFfiConverterUInt32.write(item, buf)
-
-    @classmethod
-    def read(cls, buf):
-        count = buf.read_i32()
-        if count < 0:
-            raise InternalError("Unexpected negative sequence length")
-
-        return [
-            _UniffiFfiConverterUInt32.read(buf) for i in range(count)
-        ]
-
 @dataclass
 class SubmitQuote:
     """
@@ -13007,6 +14317,21 @@ class SdkError:  # type: ignore
         def __repr__(self):
             return "SdkError.ProfileHiddenAmbiguous({})".format(repr(str(self)))
     _UniffiTempSdkError.ProfileHiddenAmbiguous = ProfileHiddenAmbiguous # type: ignore
+    class CredentialMissing(_UniffiTempSdkError):
+        """
+        a user profile setting's credential names an environment variable that is not set (review B-3, plan W7)
+"""
+        def __repr__(self):
+            return "SdkError.CredentialMissing({})".format(repr(str(self)))
+    _UniffiTempSdkError.CredentialMissing = CredentialMissing # type: ignore
+    class CredentialFileReadable(_UniffiTempSdkError):
+        """
+        a user profile setting's credential file is not a regular file, cannot be read, is above 64 KiB or is group- or
+        world-readable (review B-3, plan W7)
+"""
+        def __repr__(self):
+            return "SdkError.CredentialFileReadable({})".format(repr(str(self)))
+    _UniffiTempSdkError.CredentialFileReadable = CredentialFileReadable # type: ignore
     class Ua(_UniffiTempSdkError):
         """
         A `scaas-ua` wallet error, by its own code.
@@ -13455,10 +14780,18 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 107:
-            return SdkError.Ua(
+            return SdkError.CredentialMissing(
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 108:
+            return SdkError.CredentialFileReadable(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 109:
+            return SdkError.Ua(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 110:
             return SdkError.Rpc(
                 _UniffiFfiConverterString.read(buf),
             )
@@ -13677,6 +15010,10 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
         if isinstance(value, SdkError.ProfileDamaged):
             return
         if isinstance(value, SdkError.ProfileHiddenAmbiguous):
+            return
+        if isinstance(value, SdkError.CredentialMissing):
+            return
+        if isinstance(value, SdkError.CredentialFileReadable):
             return
         if isinstance(value, SdkError.Ua):
             return
@@ -13897,10 +15234,14 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
             buf.write_i32(105)
         if isinstance(value, SdkError.ProfileHiddenAmbiguous):
             buf.write_i32(106)
-        if isinstance(value, SdkError.Ua):
+        if isinstance(value, SdkError.CredentialMissing):
             buf.write_i32(107)
-        if isinstance(value, SdkError.Rpc):
+        if isinstance(value, SdkError.CredentialFileReadable):
             buf.write_i32(108)
+        if isinstance(value, SdkError.Ua):
+            buf.write_i32(109)
+        if isinstance(value, SdkError.Rpc):
+            buf.write_i32(110)
 
 
 class SeedBackupProtocol(typing.Protocol):
@@ -15743,6 +17084,255 @@ class _UniffiFfiConverterTypePqzWrapShield(_UniffiConverterRustBuffer):
         _UniffiFfiConverterTypeEnvelope.write(value.envelope, buf)
 
 @dataclass
+class ProfileSdkConfig:
+    """
+    What `UserProfile::sdk` takes: the chain profiles, the passkey RP ID, the module gas tables; the runtime is the `Sdk`'s
+    own and the clock the device's (as `BindingConfig`).
+"""
+    def __init__(self, *, chain_profiles:typing.List[ChainProfile], rp_id:typing.Optional[str], gas_tables:typing.List[GasTable]):
+        self.chain_profiles = chain_profiles
+        self.rp_id = rp_id
+        self.gas_tables = gas_tables
+        
+        
+
+    
+    def __str__(self):
+        return "ProfileSdkConfig(chain_profiles={}, rp_id={}, gas_tables={})".format(self.chain_profiles, self.rp_id, self.gas_tables)
+    def __eq__(self, other):
+        if self.chain_profiles != other.chain_profiles:
+            return False
+        if self.rp_id != other.rp_id:
+            return False
+        if self.gas_tables != other.gas_tables:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeProfileSdkConfig(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return ProfileSdkConfig(
+            chain_profiles=_UniffiFfiConverterSequenceTypeChainProfile.read(buf),
+            rp_id=_UniffiFfiConverterOptionalString.read(buf),
+            gas_tables=_UniffiFfiConverterSequenceTypeGasTable.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterSequenceTypeChainProfile.check_lower(value.chain_profiles)
+        _UniffiFfiConverterOptionalString.check_lower(value.rp_id)
+        _UniffiFfiConverterSequenceTypeGasTable.check_lower(value.gas_tables)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterSequenceTypeChainProfile.write(value.chain_profiles, buf)
+        _UniffiFfiConverterOptionalString.write(value.rp_id, buf)
+        _UniffiFfiConverterSequenceTypeGasTable.write(value.gas_tables, buf)
+
+class _UniffiFfiConverterMapStringTypeChainSettings(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, items):
+        for (key, value) in items.items():
+            _UniffiFfiConverterString.check_lower(key)
+            _UniffiFfiConverterTypeChainSettings.check_lower(value)
+
+    @classmethod
+    def write(cls, items, buf):
+        buf.write_i32(len(items))
+        for (key, value) in items.items():
+            _UniffiFfiConverterString.write(key, buf)
+            _UniffiFfiConverterTypeChainSettings.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        count = buf.read_i32()
+        if count < 0:
+            raise InternalError("Unexpected negative map size")
+
+        # It would be nice to use a dict comprehension,
+        # but in Python 3.7 and before the evaluation order is not according to spec,
+        # so we we're reading the value before the key.
+        # This loop makes the order explicit: first reading the key, then the value.
+        d = {}
+        for i in range(count):
+            key = _UniffiFfiConverterString.read(buf)
+            val = _UniffiFfiConverterTypeChainSettings.read(buf)
+            d[key] = val
+        return d
+
+
+class _UniffiFfiConverterTypeChainSettingsMap:
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterMapStringTypeChainSettings.write(value, buf)
+
+    @staticmethod
+    def read(buf):
+        return _UniffiFfiConverterMapStringTypeChainSettings.read(buf)
+
+    @staticmethod
+    def lift(value):
+        return _UniffiFfiConverterMapStringTypeChainSettings.lift(value)
+
+    @staticmethod
+    def check_lower(value):
+        return _UniffiFfiConverterMapStringTypeChainSettings.check_lower(value)
+
+    @staticmethod
+    def lower(value):
+        return _UniffiFfiConverterMapStringTypeChainSettings.lower(value)
+
+
+ChainSettingsMap = dict[str, ChainSettings]
+
+class _UniffiFfiConverterSequenceTypeCredentialRef(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        for item in value:
+            _UniffiFfiConverterTypeCredentialRef.check_lower(item)
+
+    @classmethod
+    def write(cls, value, buf):
+        items = len(value)
+        buf.write_i32(items)
+        for item in value:
+            _UniffiFfiConverterTypeCredentialRef.write(item, buf)
+
+    @classmethod
+    def read(cls, buf):
+        count = buf.read_i32()
+        if count < 0:
+            raise InternalError("Unexpected negative sequence length")
+
+        return [
+            _UniffiFfiConverterTypeCredentialRef.read(buf) for i in range(count)
+        ]
+
+@dataclass
+class ProfileSettings:
+    def __init__(self, *, rev:int, chains:ChainSettingsMap, caps:Caps, default_chain:typing.Optional[str], idle_lock_s:typing.Optional[int], clipboard:bool, credentials:typing.List[CredentialRef]):
+        self.rev = rev
+        self.chains = chains
+        self.caps = caps
+        self.default_chain = default_chain
+        self.idle_lock_s = idle_lock_s
+        self.clipboard = clipboard
+        self.credentials = credentials
+        
+        
+
+    
+    def __str__(self):
+        return "ProfileSettings(rev={}, chains={}, caps={}, default_chain={}, idle_lock_s={}, clipboard={}, credentials={})".format(self.rev, self.chains, self.caps, self.default_chain, self.idle_lock_s, self.clipboard, self.credentials)
+    def __eq__(self, other):
+        if self.rev != other.rev:
+            return False
+        if self.chains != other.chains:
+            return False
+        if self.caps != other.caps:
+            return False
+        if self.default_chain != other.default_chain:
+            return False
+        if self.idle_lock_s != other.idle_lock_s:
+            return False
+        if self.clipboard != other.clipboard:
+            return False
+        if self.credentials != other.credentials:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeProfileSettings(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return ProfileSettings(
+            rev=_UniffiFfiConverterUInt64.read(buf),
+            chains=_UniffiFfiConverterTypeChainSettingsMap.read(buf),
+            caps=_UniffiFfiConverterTypeCaps.read(buf),
+            default_chain=_UniffiFfiConverterOptionalString.read(buf),
+            idle_lock_s=_UniffiFfiConverterOptionalUInt64.read(buf),
+            clipboard=_UniffiFfiConverterBoolean.read(buf),
+            credentials=_UniffiFfiConverterSequenceTypeCredentialRef.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterUInt64.check_lower(value.rev)
+        _UniffiFfiConverterTypeChainSettingsMap.check_lower(value.chains)
+        _UniffiFfiConverterTypeCaps.check_lower(value.caps)
+        _UniffiFfiConverterOptionalString.check_lower(value.default_chain)
+        _UniffiFfiConverterOptionalUInt64.check_lower(value.idle_lock_s)
+        _UniffiFfiConverterBoolean.check_lower(value.clipboard)
+        _UniffiFfiConverterSequenceTypeCredentialRef.check_lower(value.credentials)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterUInt64.write(value.rev, buf)
+        _UniffiFfiConverterTypeChainSettingsMap.write(value.chains, buf)
+        _UniffiFfiConverterTypeCaps.write(value.caps, buf)
+        _UniffiFfiConverterOptionalString.write(value.default_chain, buf)
+        _UniffiFfiConverterOptionalUInt64.write(value.idle_lock_s, buf)
+        _UniffiFfiConverterBoolean.write(value.clipboard, buf)
+        _UniffiFfiConverterSequenceTypeCredentialRef.write(value.credentials, buf)
+
+@dataclass
+class ProfilesConfig:
+    """
+    What [`user_profiles_new`] takes (spec §11): the load check (as `BindingConfig`), the root, every profile's `Sdk` limits
+    (`max_concurrent_heavy` also the profiles' Argon2id limiter) and this device's largest Argon2id memory in KiB.
+"""
+    def __init__(self, *, expect_api:int, need_features:int, root:str, limits:Limits, kdf_max_kib:int):
+        self.expect_api = expect_api
+        self.need_features = need_features
+        self.root = root
+        self.limits = limits
+        self.kdf_max_kib = kdf_max_kib
+        
+        
+
+    
+    def __str__(self):
+        return "ProfilesConfig(expect_api={}, need_features={}, root={}, limits={}, kdf_max_kib={})".format(self.expect_api, self.need_features, self.root, self.limits, self.kdf_max_kib)
+    def __eq__(self, other):
+        if self.expect_api != other.expect_api:
+            return False
+        if self.need_features != other.need_features:
+            return False
+        if self.root != other.root:
+            return False
+        if self.limits != other.limits:
+            return False
+        if self.kdf_max_kib != other.kdf_max_kib:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeProfilesConfig(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return ProfilesConfig(
+            expect_api=_UniffiFfiConverterUInt32.read(buf),
+            need_features=_UniffiFfiConverterUInt64.read(buf),
+            root=_UniffiFfiConverterString.read(buf),
+            limits=_UniffiFfiConverterTypeLimits.read(buf),
+            kdf_max_kib=_UniffiFfiConverterUInt32.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterUInt32.check_lower(value.expect_api)
+        _UniffiFfiConverterUInt64.check_lower(value.need_features)
+        _UniffiFfiConverterString.check_lower(value.root)
+        _UniffiFfiConverterTypeLimits.check_lower(value.limits)
+        _UniffiFfiConverterUInt32.check_lower(value.kdf_max_kib)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterUInt32.write(value.expect_api, buf)
+        _UniffiFfiConverterUInt64.write(value.need_features, buf)
+        _UniffiFfiConverterString.write(value.root, buf)
+        _UniffiFfiConverterTypeLimits.write(value.limits, buf)
+        _UniffiFfiConverterUInt32.write(value.kdf_max_kib, buf)
+
+@dataclass
 class RegisterAttrs:
     """
     What a registration carries besides the key (spec §7): the PQZ key with its `R_REG` proof, the KEM key (version 0).
@@ -16531,6 +18121,402 @@ class _UniffiFfiConverterTypeRestore(_UniffiConverterRustBuffer):
         _UniffiFfiConverterSequenceUInt16.write(value.kinds, buf)
         _UniffiFfiConverterUInt32.write(value.account, buf)
         _UniffiFfiConverterUInt32.write(value.gap, buf)
+
+
+
+
+
+
+class Setting:
+    def __init__(self):
+        raise RuntimeError("Setting cannot be instantiated directly")
+
+    # Each enum variant is a nested class of the enum itself.
+    @dataclass
+    class CAPS:
+        
+        def __init__(self, chain:typing.Optional[str], caps:Caps):
+            self.chain = chain
+            
+            
+            self.caps = caps
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "Setting.CAPS(chain={}, caps={})".format(self.chain, self.caps)
+        def __eq__(self, other):
+            if not isinstance(other, Setting):
+                return NotImplemented
+            if not other.is_CAPS():
+                return False
+            if self.chain != other.chain:
+                return False
+            if self.caps != other.caps:
+                return False
+            return True
+
+    @dataclass
+    class DEFAULT_CHAIN:
+        
+        def __init__(self, *values):
+            if len(values) != 1:
+                raise TypeError(f"Expected 1 arguments, found {len(values)}")
+            self._values = values
+
+        def __getitem__(self, index):
+            return self._values[index]
+
+    
+            
+            
+
+    
+        def __str__(self):
+            return f"Setting.DEFAULT_CHAIN{self._values!r}"
+        def __eq__(self, other):
+            if not isinstance(other, Setting):
+                return NotImplemented
+            if not other.is_DEFAULT_CHAIN():
+                return False
+            return self._values == other._values
+
+    @dataclass
+    class STRICT_MAJORITY:
+        
+        def __init__(self, *values):
+            if len(values) != 1:
+                raise TypeError(f"Expected 1 arguments, found {len(values)}")
+            self._values = values
+
+        def __getitem__(self, index):
+            return self._values[index]
+
+    
+            
+            
+
+    
+        def __str__(self):
+            return f"Setting.STRICT_MAJORITY{self._values!r}"
+        def __eq__(self, other):
+            if not isinstance(other, Setting):
+                return NotImplemented
+            if not other.is_STRICT_MAJORITY():
+                return False
+            return self._values == other._values
+
+    @dataclass
+    class ENDPOINT:
+        
+        def __init__(self, chain:str, list:EndpointList, label:str, host:typing.Optional[str]):
+            self.chain = chain
+            
+            
+            self.list = list
+            
+            
+            self.label = label
+            
+            
+            self.host = host
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "Setting.ENDPOINT(chain={}, list={}, label={}, host={})".format(self.chain, self.list, self.label, self.host)
+        def __eq__(self, other):
+            if not isinstance(other, Setting):
+                return NotImplemented
+            if not other.is_ENDPOINT():
+                return False
+            if self.chain != other.chain:
+                return False
+            if self.list != other.list:
+                return False
+            if self.label != other.label:
+                return False
+            if self.host != other.host:
+                return False
+            return True
+
+    @dataclass
+    class FIRST:
+        
+        def __init__(self, chain:str, list:EndpointList, label:str):
+            self.chain = chain
+            
+            
+            self.list = list
+            
+            
+            self.label = label
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "Setting.FIRST(chain={}, list={}, label={})".format(self.chain, self.list, self.label)
+        def __eq__(self, other):
+            if not isinstance(other, Setting):
+                return NotImplemented
+            if not other.is_FIRST():
+                return False
+            if self.chain != other.chain:
+                return False
+            if self.list != other.list:
+                return False
+            if self.label != other.label:
+                return False
+            return True
+
+    @dataclass
+    class IDLE_LOCK:
+        
+        def __init__(self, *values):
+            if len(values) != 1:
+                raise TypeError(f"Expected 1 arguments, found {len(values)}")
+            self._values = values
+
+        def __getitem__(self, index):
+            return self._values[index]
+
+    
+            
+            
+
+    
+        def __str__(self):
+            return f"Setting.IDLE_LOCK{self._values!r}"
+        def __eq__(self, other):
+            if not isinstance(other, Setting):
+                return NotImplemented
+            if not other.is_IDLE_LOCK():
+                return False
+            return self._values == other._values
+
+    @dataclass
+    class CLIPBOARD:
+        
+        def __init__(self, ):
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "Setting.CLIPBOARD()".format()
+        def __eq__(self, other):
+            if not isinstance(other, Setting):
+                return NotImplemented
+            if not other.is_CLIPBOARD():
+                return False
+            return True
+
+    
+
+    # For each variant, we have `is_NAME` and `is_name` methods for easily checking
+    # whether an instance is that variant.
+    def is_CAPS(self) -> bool:
+        return isinstance(self, Setting.CAPS)
+    def is_caps(self) -> bool:
+        return isinstance(self, Setting.CAPS)
+    def is_DEFAULT_CHAIN(self) -> bool:
+        return isinstance(self, Setting.DEFAULT_CHAIN)
+    def is_default_chain(self) -> bool:
+        return isinstance(self, Setting.DEFAULT_CHAIN)
+    def is_STRICT_MAJORITY(self) -> bool:
+        return isinstance(self, Setting.STRICT_MAJORITY)
+    def is_strict_majority(self) -> bool:
+        return isinstance(self, Setting.STRICT_MAJORITY)
+    def is_ENDPOINT(self) -> bool:
+        return isinstance(self, Setting.ENDPOINT)
+    def is_endpoint(self) -> bool:
+        return isinstance(self, Setting.ENDPOINT)
+    def is_FIRST(self) -> bool:
+        return isinstance(self, Setting.FIRST)
+    def is_first(self) -> bool:
+        return isinstance(self, Setting.FIRST)
+    def is_IDLE_LOCK(self) -> bool:
+        return isinstance(self, Setting.IDLE_LOCK)
+    def is_idle_lock(self) -> bool:
+        return isinstance(self, Setting.IDLE_LOCK)
+    def is_CLIPBOARD(self) -> bool:
+        return isinstance(self, Setting.CLIPBOARD)
+    def is_clipboard(self) -> bool:
+        return isinstance(self, Setting.CLIPBOARD)
+    
+
+# Now, a little trick - we make each nested variant class be a subclass of the main
+# enum class, so that method calls and instance checks etc will work intuitively.
+# We might be able to do this a little more neatly with a metaclass, but this'll do.
+Setting.CAPS = type("Setting.CAPS", (Setting.CAPS, Setting,), {})  # type: ignore
+Setting.DEFAULT_CHAIN = type("Setting.DEFAULT_CHAIN", (Setting.DEFAULT_CHAIN, Setting,), {})  # type: ignore
+Setting.STRICT_MAJORITY = type("Setting.STRICT_MAJORITY", (Setting.STRICT_MAJORITY, Setting,), {})  # type: ignore
+Setting.ENDPOINT = type("Setting.ENDPOINT", (Setting.ENDPOINT, Setting,), {})  # type: ignore
+Setting.FIRST = type("Setting.FIRST", (Setting.FIRST, Setting,), {})  # type: ignore
+Setting.IDLE_LOCK = type("Setting.IDLE_LOCK", (Setting.IDLE_LOCK, Setting,), {})  # type: ignore
+Setting.CLIPBOARD = type("Setting.CLIPBOARD", (Setting.CLIPBOARD, Setting,), {})  # type: ignore
+
+
+
+
+class _UniffiFfiConverterTypeSetting(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return Setting.CAPS(
+                _UniffiFfiConverterOptionalString.read(buf),
+                _UniffiFfiConverterTypeCaps.read(buf),
+            )
+        if variant == 2:
+            return Setting.DEFAULT_CHAIN(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 3:
+            return Setting.STRICT_MAJORITY(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 4:
+            return Setting.ENDPOINT(
+                _UniffiFfiConverterString.read(buf),
+                _UniffiFfiConverterTypeEndpointList.read(buf),
+                _UniffiFfiConverterString.read(buf),
+                _UniffiFfiConverterOptionalString.read(buf),
+            )
+        if variant == 5:
+            return Setting.FIRST(
+                _UniffiFfiConverterString.read(buf),
+                _UniffiFfiConverterTypeEndpointList.read(buf),
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 6:
+            return Setting.IDLE_LOCK(
+                _UniffiFfiConverterUInt64.read(buf),
+            )
+        if variant == 7:
+            return Setting.CLIPBOARD(
+            )
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value.is_CAPS():
+            _UniffiFfiConverterOptionalString.check_lower(value.chain)
+            _UniffiFfiConverterTypeCaps.check_lower(value.caps)
+            return
+        if value.is_DEFAULT_CHAIN():
+            _UniffiFfiConverterString.check_lower(value._values[0])
+            return
+        if value.is_STRICT_MAJORITY():
+            _UniffiFfiConverterString.check_lower(value._values[0])
+            return
+        if value.is_ENDPOINT():
+            _UniffiFfiConverterString.check_lower(value.chain)
+            _UniffiFfiConverterTypeEndpointList.check_lower(value.list)
+            _UniffiFfiConverterString.check_lower(value.label)
+            _UniffiFfiConverterOptionalString.check_lower(value.host)
+            return
+        if value.is_FIRST():
+            _UniffiFfiConverterString.check_lower(value.chain)
+            _UniffiFfiConverterTypeEndpointList.check_lower(value.list)
+            _UniffiFfiConverterString.check_lower(value.label)
+            return
+        if value.is_IDLE_LOCK():
+            _UniffiFfiConverterUInt64.check_lower(value._values[0])
+            return
+        if value.is_CLIPBOARD():
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value.is_CAPS():
+            buf.write_i32(1)
+            _UniffiFfiConverterOptionalString.write(value.chain, buf)
+            _UniffiFfiConverterTypeCaps.write(value.caps, buf)
+        if value.is_DEFAULT_CHAIN():
+            buf.write_i32(2)
+            _UniffiFfiConverterString.write(value._values[0], buf)
+        if value.is_STRICT_MAJORITY():
+            buf.write_i32(3)
+            _UniffiFfiConverterString.write(value._values[0], buf)
+        if value.is_ENDPOINT():
+            buf.write_i32(4)
+            _UniffiFfiConverterString.write(value.chain, buf)
+            _UniffiFfiConverterTypeEndpointList.write(value.list, buf)
+            _UniffiFfiConverterString.write(value.label, buf)
+            _UniffiFfiConverterOptionalString.write(value.host, buf)
+        if value.is_FIRST():
+            buf.write_i32(5)
+            _UniffiFfiConverterString.write(value.chain, buf)
+            _UniffiFfiConverterTypeEndpointList.write(value.list, buf)
+            _UniffiFfiConverterString.write(value.label, buf)
+        if value.is_IDLE_LOCK():
+            buf.write_i32(6)
+            _UniffiFfiConverterUInt64.write(value._values[0], buf)
+        if value.is_CLIPBOARD():
+            buf.write_i32(7)
+
+
+
+@dataclass
+class ReviewItem:
+    def __init__(self, *, id:int, kept:bool, setting:Setting):
+        self.id = id
+        self.kept = kept
+        self.setting = setting
+        
+        
+
+    
+    def __str__(self):
+        return "ReviewItem(id={}, kept={}, setting={})".format(self.id, self.kept, self.setting)
+    def __eq__(self, other):
+        if self.id != other.id:
+            return False
+        if self.kept != other.kept:
+            return False
+        if self.setting != other.setting:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeReviewItem(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return ReviewItem(
+            id=_UniffiFfiConverterUInt32.read(buf),
+            kept=_UniffiFfiConverterBoolean.read(buf),
+            setting=_UniffiFfiConverterTypeSetting.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterUInt32.check_lower(value.id)
+        _UniffiFfiConverterBoolean.check_lower(value.kept)
+        _UniffiFfiConverterTypeSetting.check_lower(value.setting)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterUInt32.write(value.id, buf)
+        _UniffiFfiConverterBoolean.write(value.kept, buf)
+        _UniffiFfiConverterTypeSetting.write(value.setting, buf)
 
 @dataclass
 class RevokeMandate:
@@ -22777,6 +24763,54 @@ class _UniffiFfiConverterTypeUpdateMsig(_UniffiConverterRustBuffer):
         _UniffiFfiConverterBoolean.write(value.family_without_update, buf)
 
 @dataclass
+class UserProfileInfo:
+    def __init__(self, *, id:str, name:str, protected:bool, hidden:bool):
+        self.id = id
+        self.name = name
+        self.protected = protected
+        self.hidden = hidden
+        
+        
+
+    
+    def __str__(self):
+        return "UserProfileInfo(id={}, name={}, protected={}, hidden={})".format(self.id, self.name, self.protected, self.hidden)
+    def __eq__(self, other):
+        if self.id != other.id:
+            return False
+        if self.name != other.name:
+            return False
+        if self.protected != other.protected:
+            return False
+        if self.hidden != other.hidden:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeUserProfileInfo(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return UserProfileInfo(
+            id=_UniffiFfiConverterString.read(buf),
+            name=_UniffiFfiConverterString.read(buf),
+            protected=_UniffiFfiConverterBoolean.read(buf),
+            hidden=_UniffiFfiConverterBoolean.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.id)
+        _UniffiFfiConverterString.check_lower(value.name)
+        _UniffiFfiConverterBoolean.check_lower(value.protected)
+        _UniffiFfiConverterBoolean.check_lower(value.hidden)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.id, buf)
+        _UniffiFfiConverterString.write(value.name, buf)
+        _UniffiFfiConverterBoolean.write(value.protected, buf)
+        _UniffiFfiConverterBoolean.write(value.hidden, buf)
+
+@dataclass
 class Wrap:
     def __init__(self, *, signer:KeyRef, chain:str, contract:str, batch:str, amount:str, envelope:Envelope):
         self.signer = signer
@@ -25645,6 +27679,29 @@ class Event:
                 return False
             return True
 
+    @dataclass
+    class PROFILE_KEYCHAIN_STALE:
+        """
+        A keychain item the user profile no longer uses (a platform key dropped by a re-seal) could not be removed; the next
+        protected open removes it (review A-7, plan W7). No field.
+"""
+        
+        def __init__(self, ):
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "Event.PROFILE_KEYCHAIN_STALE()".format()
+        def __eq__(self, other):
+            if not isinstance(other, Event):
+                return NotImplemented
+            if not other.is_PROFILE_KEYCHAIN_STALE():
+                return False
+            return True
+
     
 
     # For each variant, we have `is_NAME` and `is_name` methods for easily checking
@@ -25705,6 +27762,10 @@ class Event:
         return isinstance(self, Event.PROFILE_DAMAGED)
     def is_profile_damaged(self) -> bool:
         return isinstance(self, Event.PROFILE_DAMAGED)
+    def is_PROFILE_KEYCHAIN_STALE(self) -> bool:
+        return isinstance(self, Event.PROFILE_KEYCHAIN_STALE)
+    def is_profile_keychain_stale(self) -> bool:
+        return isinstance(self, Event.PROFILE_KEYCHAIN_STALE)
     
 
 # Now, a little trick - we make each nested variant class be a subclass of the main
@@ -25724,6 +27785,7 @@ Event.STATE_CHANGED = type("Event.STATE_CHANGED", (Event.STATE_CHANGED, Event,),
 Event.PROFILE_INDEX_MISMATCH = type("Event.PROFILE_INDEX_MISMATCH", (Event.PROFILE_INDEX_MISMATCH, Event,), {})  # type: ignore
 Event.PROFILE_ROLLBACK = type("Event.PROFILE_ROLLBACK", (Event.PROFILE_ROLLBACK, Event,), {})  # type: ignore
 Event.PROFILE_DAMAGED = type("Event.PROFILE_DAMAGED", (Event.PROFILE_DAMAGED, Event,), {})  # type: ignore
+Event.PROFILE_KEYCHAIN_STALE = type("Event.PROFILE_KEYCHAIN_STALE", (Event.PROFILE_KEYCHAIN_STALE, Event,), {})  # type: ignore
 
 
 
@@ -25789,6 +27851,9 @@ class _UniffiFfiConverterTypeEvent(_UniffiConverterRustBuffer):
         if variant == 14:
             return Event.PROFILE_DAMAGED(
             )
+        if variant == 15:
+            return Event.PROFILE_KEYCHAIN_STALE(
+            )
         raise InternalError("Raw enum value doesn't match any cases")
 
     @staticmethod
@@ -25835,6 +27900,8 @@ class _UniffiFfiConverterTypeEvent(_UniffiConverterRustBuffer):
         if value.is_PROFILE_ROLLBACK():
             return
         if value.is_PROFILE_DAMAGED():
+            return
+        if value.is_PROFILE_KEYCHAIN_STALE():
             return
         raise ValueError(value)
 
@@ -25883,6 +27950,89 @@ class _UniffiFfiConverterTypeEvent(_UniffiConverterRustBuffer):
             buf.write_i32(13)
         if value.is_PROFILE_DAMAGED():
             buf.write_i32(14)
+        if value.is_PROFILE_KEYCHAIN_STALE():
+            buf.write_i32(15)
+
+
+
+
+
+
+
+
+class ExportTarget:
+    """
+    Where an export goes (spec §10.1): a new file at a path (native); the share sheet of mobile and wasm is wave 2.
+"""
+    def __init__(self):
+        raise RuntimeError("ExportTarget cannot be instantiated directly")
+
+    # Each enum variant is a nested class of the enum itself.
+    @dataclass
+    class PATH:
+        
+        def __init__(self, *values):
+            if len(values) != 1:
+                raise TypeError(f"Expected 1 arguments, found {len(values)}")
+            self._values = values
+
+        def __getitem__(self, index):
+            return self._values[index]
+
+    
+            
+            
+
+    
+        def __str__(self):
+            return f"ExportTarget.PATH{self._values!r}"
+        def __eq__(self, other):
+            if not isinstance(other, ExportTarget):
+                return NotImplemented
+            if not other.is_PATH():
+                return False
+            return self._values == other._values
+
+    
+
+    # For each variant, we have `is_NAME` and `is_name` methods for easily checking
+    # whether an instance is that variant.
+    def is_PATH(self) -> bool:
+        return isinstance(self, ExportTarget.PATH)
+    def is_path(self) -> bool:
+        return isinstance(self, ExportTarget.PATH)
+    
+
+# Now, a little trick - we make each nested variant class be a subclass of the main
+# enum class, so that method calls and instance checks etc will work intuitively.
+# We might be able to do this a little more neatly with a metaclass, but this'll do.
+ExportTarget.PATH = type("ExportTarget.PATH", (ExportTarget.PATH, ExportTarget,), {})  # type: ignore
+
+
+
+
+class _UniffiFfiConverterTypeExportTarget(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return ExportTarget.PATH(
+                _UniffiFfiConverterString.read(buf),
+            )
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value.is_PATH():
+            _UniffiFfiConverterString.check_lower(value._values[0])
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value.is_PATH():
+            buf.write_i32(1)
+            _UniffiFfiConverterString.write(value._values[0], buf)
 
 
 
@@ -25943,6 +28093,288 @@ class _UniffiFfiConverterTypeHolderKind(_UniffiConverterRustBuffer):
             buf.write_i32(2)
         if value == HolderKind.CONTRACT:
             buf.write_i32(3)
+
+
+
+
+
+
+
+
+class ImportSource:
+    """
+    An import's file: a path, or its bytes (at most the file bound, [`scaas_profile::FILE_MAX`]).
+"""
+    def __init__(self):
+        raise RuntimeError("ImportSource cannot be instantiated directly")
+
+    # Each enum variant is a nested class of the enum itself.
+    @dataclass
+    class PATH:
+        
+        def __init__(self, *values):
+            if len(values) != 1:
+                raise TypeError(f"Expected 1 arguments, found {len(values)}")
+            self._values = values
+
+        def __getitem__(self, index):
+            return self._values[index]
+
+    
+            
+            
+
+    
+        def __str__(self):
+            return f"ImportSource.PATH{self._values!r}"
+        def __eq__(self, other):
+            if not isinstance(other, ImportSource):
+                return NotImplemented
+            if not other.is_PATH():
+                return False
+            return self._values == other._values
+
+    @dataclass
+    class BYTES:
+        
+        def __init__(self, *values):
+            if len(values) != 1:
+                raise TypeError(f"Expected 1 arguments, found {len(values)}")
+            self._values = values
+
+        def __getitem__(self, index):
+            return self._values[index]
+
+    
+            
+            
+
+    
+        def __str__(self):
+            return f"ImportSource.BYTES{self._values!r}"
+        def __eq__(self, other):
+            if not isinstance(other, ImportSource):
+                return NotImplemented
+            if not other.is_BYTES():
+                return False
+            return self._values == other._values
+
+    
+
+    # For each variant, we have `is_NAME` and `is_name` methods for easily checking
+    # whether an instance is that variant.
+    def is_PATH(self) -> bool:
+        return isinstance(self, ImportSource.PATH)
+    def is_path(self) -> bool:
+        return isinstance(self, ImportSource.PATH)
+    def is_BYTES(self) -> bool:
+        return isinstance(self, ImportSource.BYTES)
+    def is_bytes(self) -> bool:
+        return isinstance(self, ImportSource.BYTES)
+    
+
+# Now, a little trick - we make each nested variant class be a subclass of the main
+# enum class, so that method calls and instance checks etc will work intuitively.
+# We might be able to do this a little more neatly with a metaclass, but this'll do.
+ImportSource.PATH = type("ImportSource.PATH", (ImportSource.PATH, ImportSource,), {})  # type: ignore
+ImportSource.BYTES = type("ImportSource.BYTES", (ImportSource.BYTES, ImportSource,), {})  # type: ignore
+
+
+
+
+class _UniffiFfiConverterTypeImportSource(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return ImportSource.PATH(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 2:
+            return ImportSource.BYTES(
+                _UniffiFfiConverterBytes.read(buf),
+            )
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value.is_PATH():
+            _UniffiFfiConverterString.check_lower(value._values[0])
+            return
+        if value.is_BYTES():
+            _UniffiFfiConverterBytes.check_lower(value._values[0])
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value.is_PATH():
+            buf.write_i32(1)
+            _UniffiFfiConverterString.write(value._values[0], buf)
+        if value.is_BYTES():
+            buf.write_i32(2)
+            _UniffiFfiConverterBytes.write(value._values[0], buf)
+
+
+
+
+
+
+
+
+class ProfilePart(enum.Enum):
+    
+    SDK = 0
+    
+    PQ_CHAT = 1
+    
+    PQ_VAULT = 2
+    
+
+
+class _UniffiFfiConverterTypeProfilePart(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return ProfilePart.SDK
+        if variant == 2:
+            return ProfilePart.PQ_CHAT
+        if variant == 3:
+            return ProfilePart.PQ_VAULT
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value == ProfilePart.SDK:
+            return
+        if value == ProfilePart.PQ_CHAT:
+            return
+        if value == ProfilePart.PQ_VAULT:
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value == ProfilePart.SDK:
+            buf.write_i32(1)
+        if value == ProfilePart.PQ_CHAT:
+            buf.write_i32(2)
+        if value == ProfilePart.PQ_VAULT:
+            buf.write_i32(3)
+
+
+
+
+
+
+
+
+class ProfileUnlock:
+    """
+    How a protected profile opens (spec §11): its passphrase, typed, or its platform wrap through the configured
+    authenticator's platform secret (plan W3b, spec §7.6).
+"""
+    def __init__(self):
+        raise RuntimeError("ProfileUnlock cannot be instantiated directly")
+
+    # Each enum variant is a nested class of the enum itself.
+    @dataclass
+    class PASSPHRASE:
+        
+        def __init__(self, *values):
+            if len(values) != 1:
+                raise TypeError(f"Expected 1 arguments, found {len(values)}")
+            self._values = values
+
+        def __getitem__(self, index):
+            return self._values[index]
+
+    
+            
+            
+
+    
+        def __str__(self):
+            return f"ProfileUnlock.PASSPHRASE{self._values!r}"
+        def __eq__(self, other):
+            if not isinstance(other, ProfileUnlock):
+                return NotImplemented
+            if not other.is_PASSPHRASE():
+                return False
+            return self._values == other._values
+
+    @dataclass
+    class PLATFORM:
+        
+        def __init__(self, ):
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "ProfileUnlock.PLATFORM()".format()
+        def __eq__(self, other):
+            if not isinstance(other, ProfileUnlock):
+                return NotImplemented
+            if not other.is_PLATFORM():
+                return False
+            return True
+
+    
+
+    # For each variant, we have `is_NAME` and `is_name` methods for easily checking
+    # whether an instance is that variant.
+    def is_PASSPHRASE(self) -> bool:
+        return isinstance(self, ProfileUnlock.PASSPHRASE)
+    def is_passphrase(self) -> bool:
+        return isinstance(self, ProfileUnlock.PASSPHRASE)
+    def is_PLATFORM(self) -> bool:
+        return isinstance(self, ProfileUnlock.PLATFORM)
+    def is_platform(self) -> bool:
+        return isinstance(self, ProfileUnlock.PLATFORM)
+    
+
+# Now, a little trick - we make each nested variant class be a subclass of the main
+# enum class, so that method calls and instance checks etc will work intuitively.
+# We might be able to do this a little more neatly with a metaclass, but this'll do.
+ProfileUnlock.PASSPHRASE = type("ProfileUnlock.PASSPHRASE", (ProfileUnlock.PASSPHRASE, ProfileUnlock,), {})  # type: ignore
+ProfileUnlock.PLATFORM = type("ProfileUnlock.PLATFORM", (ProfileUnlock.PLATFORM, ProfileUnlock,), {})  # type: ignore
+
+
+
+
+class _UniffiFfiConverterTypeProfileUnlock(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return ProfileUnlock.PASSPHRASE(
+                _UniffiFfiConverterTypeSecretBytes.read(buf),
+            )
+        if variant == 2:
+            return ProfileUnlock.PLATFORM(
+            )
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value.is_PASSPHRASE():
+            _UniffiFfiConverterTypeSecretBytes.check_lower(value._values[0])
+            return
+        if value.is_PLATFORM():
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value.is_PASSPHRASE():
+            buf.write_i32(1)
+            _UniffiFfiConverterTypeSecretBytes.write(value._values[0], buf)
+        if value.is_PLATFORM():
+            buf.write_i32(2)
 
 
 
@@ -26516,6 +28948,106 @@ class _UniffiFfiConverterTypeUnlock(_UniffiConverterRustBuffer):
             buf.write_i32(3)
 
 
+
+
+class _UniffiFfiConverterTypeConfirmDeleteUnbacked:
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterBoolean.write(value, buf)
+
+    @staticmethod
+    def read(buf):
+        return _UniffiFfiConverterBoolean.read(buf)
+
+    @staticmethod
+    def lift(value):
+        return _UniffiFfiConverterBoolean.lift(value)
+
+    @staticmethod
+    def check_lower(value):
+        return _UniffiFfiConverterBoolean.check_lower(value)
+
+    @staticmethod
+    def lower(value):
+        return _UniffiFfiConverterBoolean.lower(value)
+
+
+ConfirmDeleteUnbacked = bool
+
+
+class _UniffiFfiConverterTypeConfirmDeleteUnreadable:
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterBoolean.write(value, buf)
+
+    @staticmethod
+    def read(buf):
+        return _UniffiFfiConverterBoolean.read(buf)
+
+    @staticmethod
+    def lift(value):
+        return _UniffiFfiConverterBoolean.lift(value)
+
+    @staticmethod
+    def check_lower(value):
+        return _UniffiFfiConverterBoolean.check_lower(value)
+
+    @staticmethod
+    def lower(value):
+        return _UniffiFfiConverterBoolean.lower(value)
+
+
+ConfirmDeleteUnreadable = bool
+
+
+class _UniffiFfiConverterTypeConfirmPurgeTombstones:
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterBoolean.write(value, buf)
+
+    @staticmethod
+    def read(buf):
+        return _UniffiFfiConverterBoolean.read(buf)
+
+    @staticmethod
+    def lift(value):
+        return _UniffiFfiConverterBoolean.lift(value)
+
+    @staticmethod
+    def check_lower(value):
+        return _UniffiFfiConverterBoolean.check_lower(value)
+
+    @staticmethod
+    def lower(value):
+        return _UniffiFfiConverterBoolean.lower(value)
+
+
+ConfirmPurgeTombstones = bool
+
+
+class _UniffiFfiConverterTypeConfirmRebuildIndex:
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterBoolean.write(value, buf)
+
+    @staticmethod
+    def read(buf):
+        return _UniffiFfiConverterBoolean.read(buf)
+
+    @staticmethod
+    def lift(value):
+        return _UniffiFfiConverterBoolean.lift(value)
+
+    @staticmethod
+    def check_lower(value):
+        return _UniffiFfiConverterBoolean.check_lower(value)
+
+    @staticmethod
+    def lower(value):
+        return _UniffiFfiConverterBoolean.lower(value)
+
+
+ConfirmRebuildIndex = bool
 
 class _UniffiFfiConverterSequenceTypeAccountInfo(_UniffiConverterRustBuffer):
     @classmethod
@@ -30983,6 +33515,195 @@ class _UniffiFfiConverterTypeForeignStore:
     def write(cls, value: ForeignStore, buf: _UniffiRustBuffer):
         buf.write_u64(cls.lower(value))
 
+class _UniffiFfiConverterSequenceTypeReviewItem(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        for item in value:
+            _UniffiFfiConverterTypeReviewItem.check_lower(item)
+
+    @classmethod
+    def write(cls, value, buf):
+        items = len(value)
+        buf.write_i32(items)
+        for item in value:
+            _UniffiFfiConverterTypeReviewItem.write(item, buf)
+
+    @classmethod
+    def read(cls, buf):
+        count = buf.read_i32()
+        if count < 0:
+            raise InternalError("Unexpected negative sequence length")
+
+        return [
+            _UniffiFfiConverterTypeReviewItem.read(buf) for i in range(count)
+        ]
+
+
+class ImportReviewProtocol(typing.Protocol):
+    """
+    An opened export (spec §10.1): the store's review (its payload in memory only, wiped at drop) with the seed and account
+    counts of its keystore. No `Debug`.
+"""
+    
+    def accounts(self, ) -> int:
+        """
+        The accounts of its keystore.
+"""
+        raise NotImplementedError
+    def hidden(self, ) -> bool:
+        """
+        Whether the exported profile was hidden.
+"""
+        raise NotImplementedError
+    def name(self, ) -> str:
+        """
+        The export's profile name.
+"""
+        raise NotImplementedError
+    def seeds(self, ) -> int:
+        """
+        The seeds of its keystore.
+"""
+        raise NotImplementedError
+    def settings(self, ) -> typing.List[ReviewItem]:
+        """
+        Every setting with its item id, the kept ones marked (credential references are never listed).
+"""
+        raise NotImplementedError
+
+class ImportReview(ImportReviewProtocol):
+    """
+    An opened export (spec §10.1): the store's review (its payload in memory only, wiped at drop) with the seed and account
+    counts of its keystore. No `Debug`.
+"""
+    
+    _handle: ctypes.c_uint64
+    
+    def __init__(self, *args, **kwargs):
+        raise ValueError("This class has no default constructor")
+
+    def __del__(self):
+        # In case of partial initialization of instances.
+        handle = getattr(self, "_handle", None)
+        if handle is not None:
+            _uniffi_rust_call(_UniffiLib.uniffi_scaas_sdk_fn_free_importreview, handle)
+
+    def _uniffi_clone_handle(self):
+        return _uniffi_rust_call(_UniffiLib.uniffi_scaas_sdk_fn_clone_importreview, self._handle)
+
+    # Used by alternative constructors or any methods which return this type.
+    @classmethod
+    def _uniffi_make_instance(cls, handle):
+        # Lightly yucky way to bypass the usual __init__ logic
+        # and just create a new instance with the required handle.
+        inst = cls.__new__(cls)
+        inst._handle = handle
+        return inst
+    def accounts(self, ) -> int:
+        """
+        The accounts of its keystore.
+"""
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterUInt32.lift
+        _uniffi_error_converter = None
+        _uniffi_ffi_result = _uniffi_rust_call_with_error(
+            _uniffi_error_converter,
+            _UniffiLib.uniffi_scaas_sdk_fn_method_importreview_accounts,
+            *_uniffi_lowered_args,
+        )
+        return _uniffi_lift_return(_uniffi_ffi_result)
+    def hidden(self, ) -> bool:
+        """
+        Whether the exported profile was hidden.
+"""
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterBoolean.lift
+        _uniffi_error_converter = None
+        _uniffi_ffi_result = _uniffi_rust_call_with_error(
+            _uniffi_error_converter,
+            _UniffiLib.uniffi_scaas_sdk_fn_method_importreview_hidden,
+            *_uniffi_lowered_args,
+        )
+        return _uniffi_lift_return(_uniffi_ffi_result)
+    def name(self, ) -> str:
+        """
+        The export's profile name.
+"""
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterString.lift
+        _uniffi_error_converter = None
+        _uniffi_ffi_result = _uniffi_rust_call_with_error(
+            _uniffi_error_converter,
+            _UniffiLib.uniffi_scaas_sdk_fn_method_importreview_name,
+            *_uniffi_lowered_args,
+        )
+        return _uniffi_lift_return(_uniffi_ffi_result)
+    def seeds(self, ) -> int:
+        """
+        The seeds of its keystore.
+"""
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterUInt32.lift
+        _uniffi_error_converter = None
+        _uniffi_ffi_result = _uniffi_rust_call_with_error(
+            _uniffi_error_converter,
+            _UniffiLib.uniffi_scaas_sdk_fn_method_importreview_seeds,
+            *_uniffi_lowered_args,
+        )
+        return _uniffi_lift_return(_uniffi_ffi_result)
+    def settings(self, ) -> typing.List[ReviewItem]:
+        """
+        Every setting with its item id, the kept ones marked (credential references are never listed).
+"""
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterSequenceTypeReviewItem.lift
+        _uniffi_error_converter = None
+        _uniffi_ffi_result = _uniffi_rust_call_with_error(
+            _uniffi_error_converter,
+            _UniffiLib.uniffi_scaas_sdk_fn_method_importreview_settings,
+            *_uniffi_lowered_args,
+        )
+        return _uniffi_lift_return(_uniffi_ffi_result)
+
+
+
+
+
+class _UniffiFfiConverterTypeImportReview:
+    @staticmethod
+    def lift(value: int) -> ImportReview:
+        return ImportReview._uniffi_make_instance(value)
+
+    @staticmethod
+    def check_lower(value: ImportReview):
+        if not isinstance(value, ImportReview):
+            raise TypeError("Expected ImportReview instance, {} found".format(type(value).__name__))
+
+    @staticmethod
+    def lower(value: ImportReview) -> ctypes.c_uint64:
+        return value._uniffi_clone_handle()
+
+    @classmethod
+    def read(cls, buf: _UniffiRustBuffer) -> ImportReview:
+        ptr = buf.read_u64()
+        if ptr == 0:
+            raise InternalError("Raw handle value was null")
+        return cls.lift(ptr)
+
+    @classmethod
+    def write(cls, value: ImportReview, buf: _UniffiRustBuffer):
+        buf.write_u64(cls.lower(value))
+
 class _UniffiFfiConverterSequenceTypeBlsMultiPart(_UniffiConverterRustBuffer):
     @classmethod
     def check_lower(cls, value):
@@ -31029,6 +33750,8 @@ class OpProtocol(typing.Protocol):
         Whether `part` is a valid PoP part of the group `key_data` (`0x` hex).
 """
         raise NotImplementedError
+    async def follow_imported(self, op: str) -> None:
+        raise NotImplementedError
     async def hand_off(self, prepared: Prepared) -> SignedOpBlob:
         raise NotImplementedError
     async def import_signed(self, blob: SignedOpBlob,expect: ImportExpect) -> Prepared:
@@ -31044,6 +33767,8 @@ class OpProtocol(typing.Protocol):
     async def register_bls_multi(self, chain: str,key_data: str,parts: typing.List[BlsMultiPart],quote: SubmitQuote) -> str:
         raise NotImplementedError
     async def resend(self, op: str,quote: SubmitQuote) -> None:
+        raise NotImplementedError
+    async def resend_imported(self, op: str,quote: SubmitQuote,confirm: ConfirmImportedResign) -> None:
         raise NotImplementedError
     async def resume(self, ) -> int:
         raise NotImplementedError
@@ -31161,6 +33886,23 @@ class Op(OpProtocol):
             *_uniffi_lowered_args,
         )
         return _uniffi_lift_return(_uniffi_ffi_result)
+    async def follow_imported(self, op: str) -> None:
+        
+        _UniffiFfiConverterString.check_lower(op)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterString.lower(op),
+        )
+        _uniffi_lift_return = lambda val: None
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_op_follow_imported(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_void,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
     async def hand_off(self, prepared: Prepared) -> SignedOpBlob:
         
         _UniffiFfiConverterTypePrepared.check_lower(prepared)
@@ -31327,6 +34069,29 @@ class Op(OpProtocol):
             _uniffi_lift_return,
             _uniffi_error_converter,
         )
+    async def resend_imported(self, op: str,quote: SubmitQuote,confirm: ConfirmImportedResign) -> None:
+        
+        _UniffiFfiConverterString.check_lower(op)
+
+        _UniffiFfiConverterTypeSubmitQuote.check_lower(quote)
+
+        _UniffiFfiConverterTypeConfirmImportedResign.check_lower(confirm)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterString.lower(op),
+            _UniffiFfiConverterTypeSubmitQuote.lower(quote),
+            _UniffiFfiConverterTypeConfirmImportedResign.lower(confirm),
+        )
+        _uniffi_lift_return = lambda val: None
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_op_resend_imported(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_void,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
     async def resume(self, ) -> int:
         _uniffi_lowered_args = (
             self._uniffi_clone_handle(),
@@ -31432,6 +34197,231 @@ class _UniffiFfiConverterTypeOp:
 
     @classmethod
     def write(cls, value: Op, buf: _UniffiRustBuffer):
+        buf.write_u64(cls.lower(value))
+
+
+class ProfileKeychain():
+    """
+    The app's keychain (spec §11; `scaas-profile`'s `ProfileKeychain`): the store's anchors, the `protected` marker and the
+    platform key's item, small items named `scaas.profile.<id>.<what>`. Synchronous in both surfaces (the store calls it on a
+    blocking thread); `remove` is the item's delete (a C++ keyword). Any error, a foreign exception too, is the store's
+    `VaultIo`.
+"""
+    
+    def get(self, name: str) -> typing.Optional[bytes]:
+        raise NotImplementedError
+    def put(self, name: str,bytes: bytes) -> None:
+        raise NotImplementedError
+    def remove(self, name: str) -> None:
+        raise NotImplementedError
+
+class ProfileKeychainImpl(ProfileKeychain):
+    """
+    The app's keychain (spec §11; `scaas-profile`'s `ProfileKeychain`): the store's anchors, the `protected` marker and the
+    platform key's item, small items named `scaas.profile.<id>.<what>`. Synchronous in both surfaces (the store calls it on a
+    blocking thread); `remove` is the item's delete (a C++ keyword). Any error, a foreign exception too, is the store's
+    `VaultIo`.
+"""
+    
+    _handle: ctypes.c_uint64
+    
+    def __init__(self, *args, **kwargs):
+        raise ValueError("This class has no default constructor")
+
+    def __del__(self):
+        # In case of partial initialization of instances.
+        handle = getattr(self, "_handle", None)
+        if handle is not None:
+            _uniffi_rust_call(_UniffiLib.uniffi_scaas_sdk_fn_free_profilekeychain, handle)
+
+    def _uniffi_clone_handle(self):
+        return _uniffi_rust_call(_UniffiLib.uniffi_scaas_sdk_fn_clone_profilekeychain, self._handle)
+
+    # Used by alternative constructors or any methods which return this type.
+    @classmethod
+    def _uniffi_make_instance(cls, handle):
+        # Lightly yucky way to bypass the usual __init__ logic
+        # and just create a new instance with the required handle.
+        inst = cls.__new__(cls)
+        inst._handle = handle
+        return inst
+    def get(self, name: str) -> typing.Optional[bytes]:
+        
+        _UniffiFfiConverterString.check_lower(name)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterString.lower(name),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterOptionalBytes.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeStoreError
+        _uniffi_ffi_result = _uniffi_rust_call_with_error(
+            _uniffi_error_converter,
+            _UniffiLib.uniffi_scaas_sdk_fn_method_profilekeychain_get,
+            *_uniffi_lowered_args,
+        )
+        return _uniffi_lift_return(_uniffi_ffi_result)
+    def put(self, name: str,bytes: bytes) -> None:
+        
+        _UniffiFfiConverterString.check_lower(name)
+
+        _UniffiFfiConverterBytes.check_lower(bytes)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterString.lower(name),
+            _UniffiFfiConverterBytes.lower(bytes),
+        )
+        _uniffi_lift_return = lambda val: None
+        _uniffi_error_converter = _UniffiFfiConverterTypeStoreError
+        _uniffi_ffi_result = _uniffi_rust_call_with_error(
+            _uniffi_error_converter,
+            _UniffiLib.uniffi_scaas_sdk_fn_method_profilekeychain_put,
+            *_uniffi_lowered_args,
+        )
+        return _uniffi_lift_return(_uniffi_ffi_result)
+    def remove(self, name: str) -> None:
+        
+        _UniffiFfiConverterString.check_lower(name)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterString.lower(name),
+        )
+        _uniffi_lift_return = lambda val: None
+        _uniffi_error_converter = _UniffiFfiConverterTypeStoreError
+        _uniffi_ffi_result = _uniffi_rust_call_with_error(
+            _uniffi_error_converter,
+            _UniffiLib.uniffi_scaas_sdk_fn_method_profilekeychain_remove,
+            *_uniffi_lowered_args,
+        )
+        return _uniffi_lift_return(_uniffi_ffi_result)
+
+
+
+
+# Put all the bits inside a class to keep the top-level namespace clean
+class _UniffiTraitImplProfileKeychainImpl:
+    # For each method, generate a callback function to pass to Rust
+
+    @_UNIFFI_CALLBACK_INTERFACE_SCAAS_SDK_PROFILE_KEYCHAIN_METHOD0
+    def get(
+            uniffi_handle,
+            name,
+            uniffi_out_return,
+            uniffi_call_status_ptr,
+        ):
+        uniffi_obj = _UniffiFfiConverterTypeProfileKeychain._handle_map.get(uniffi_handle)
+        def make_call():
+            uniffi_args = (_UniffiFfiConverterString.lift(name), )
+            uniffi_method = uniffi_obj.get
+            return uniffi_method(*uniffi_args)
+        def write_return_value(v):
+            uniffi_out_return[0] = _UniffiFfiConverterOptionalBytes.lower(v)
+        _uniffi_trait_interface_call_with_error(
+                uniffi_call_status_ptr.contents,
+                make_call,
+                write_return_value,
+                StoreError,
+                _UniffiFfiConverterTypeStoreError.lower,
+        )
+
+    @_UNIFFI_CALLBACK_INTERFACE_SCAAS_SDK_PROFILE_KEYCHAIN_METHOD1
+    def put(
+            uniffi_handle,
+            name,
+            bytes,
+            uniffi_out_return,
+            uniffi_call_status_ptr,
+        ):
+        uniffi_obj = _UniffiFfiConverterTypeProfileKeychain._handle_map.get(uniffi_handle)
+        def make_call():
+            uniffi_args = (_UniffiFfiConverterString.lift(name), _UniffiFfiConverterBytes.lift(bytes), )
+            uniffi_method = uniffi_obj.put
+            return uniffi_method(*uniffi_args)
+        write_return_value = lambda v: None
+        _uniffi_trait_interface_call_with_error(
+                uniffi_call_status_ptr.contents,
+                make_call,
+                write_return_value,
+                StoreError,
+                _UniffiFfiConverterTypeStoreError.lower,
+        )
+
+    @_UNIFFI_CALLBACK_INTERFACE_SCAAS_SDK_PROFILE_KEYCHAIN_METHOD2
+    def remove(
+            uniffi_handle,
+            name,
+            uniffi_out_return,
+            uniffi_call_status_ptr,
+        ):
+        uniffi_obj = _UniffiFfiConverterTypeProfileKeychain._handle_map.get(uniffi_handle)
+        def make_call():
+            uniffi_args = (_UniffiFfiConverterString.lift(name), )
+            uniffi_method = uniffi_obj.remove
+            return uniffi_method(*uniffi_args)
+        write_return_value = lambda v: None
+        _uniffi_trait_interface_call_with_error(
+                uniffi_call_status_ptr.contents,
+                make_call,
+                write_return_value,
+                StoreError,
+                _UniffiFfiConverterTypeStoreError.lower,
+        )
+
+    @_UNIFFI_CALLBACK_INTERFACE_FREE_SCAAS_SDK_PROFILE_KEYCHAIN
+    def _uniffi_free(uniffi_handle):
+        _UniffiFfiConverterTypeProfileKeychain._handle_map.remove(uniffi_handle)
+
+    @_UNIFFI_CALLBACK_INTERFACE_CLONE_SCAAS_SDK_PROFILE_KEYCHAIN
+    def _uniffi_clone(uniffi_handle):
+        return _UniffiFfiConverterTypeProfileKeychain._handle_map.clone(uniffi_handle)
+
+    # Generate the FFI VTable.  This has a field for each callback interface method.
+    _uniffi_vtable = _UniffiVTableCallbackInterfaceScaasSdkProfileKeychain(
+        _uniffi_free,
+        _uniffi_clone,
+        get,
+        put,
+        remove,
+    )
+    # Send Rust a pointer to the VTable.  Note: this means we need to keep the struct alive forever,
+    # or else bad things will happen when Rust tries to access it.
+    _UniffiLib.uniffi_scaas_sdk_fn_init_callback_vtable_profilekeychain(ctypes.byref(_uniffi_vtable))
+
+class _UniffiFfiConverterTypeProfileKeychain:
+    _handle_map = _UniffiHandleMap()
+
+    @staticmethod
+    def lift(value: int):
+        if (value & 1) == 0:
+            # Rust-generated handle, construct a new class that uses the handle to implement the
+            # interface
+            return ProfileKeychainImpl._uniffi_make_instance(value)
+        else:
+            # Python-generated handle, get the object from the handle map
+            return _UniffiFfiConverterTypeProfileKeychain._handle_map.remove(value)
+
+    @staticmethod
+    def check_lower(value: ProfileKeychain):
+        if not isinstance(value, ProfileKeychain):
+            raise TypeError("Expected ProfileKeychain subclass, {} found".format(type(value).__name__))
+
+    @staticmethod
+    def lower(value: ProfileKeychain):
+         if isinstance(value, ProfileKeychainImpl):
+            # Rust-implementated object.  Clone the handle and return it
+            return value._uniffi_clone_handle()
+         else:
+            # Python-implementated object, generate a new vtable handle and return that.
+            return _UniffiFfiConverterTypeProfileKeychain._handle_map.insert(value)
+
+    @classmethod
+    def read(cls, buf: _UniffiRustBuffer):
+        ptr = buf.read_u64()
+        if ptr == 0:
+            raise InternalError("Raw handle value was null")
+        return cls.lift(ptr)
+
+    @classmethod
+    def write(cls, value: ProfileKeychain, buf: _UniffiRustBuffer):
         buf.write_u64(cls.lower(value))
 
 class _UniffiFfiConverterOptionalTypeEvent(_UniffiConverterRustBuffer):
@@ -31619,6 +34609,10 @@ class VaultProtocol(typing.Protocol):
         Locks every seed (a failed call is its error, as `lock`).
 """
         raise NotImplementedError
+    async def lock_key(self, seed: str,key: ImportedKey) -> None:
+        raise NotImplementedError
+    async def lock_key_separately(self, seed: str,key: ImportedKey,key_passphrase: SecretBytes) -> None:
+        raise NotImplementedError
     def memory_protection(self, seed: str) -> MemoryProtection:
         """
         The memory protection of an unlocked seed's arena.
@@ -31640,6 +34634,8 @@ class VaultProtocol(typing.Protocol):
 """
         raise NotImplementedError
     async def unlock(self, seed: str,unlock: Unlock) -> None:
+        raise NotImplementedError
+    async def unlock_key(self, seed: str,key: ImportedKey,unlock: Unlock) -> None:
         raise NotImplementedError
     def word_in_list(self, word: SecretBytes) -> bool:
         """
@@ -31963,6 +34959,49 @@ class Vault(VaultProtocol):
             _uniffi_lift_return,
             _uniffi_error_converter,
         )
+    async def lock_key(self, seed: str,key: ImportedKey) -> None:
+        
+        _UniffiFfiConverterString.check_lower(seed)
+
+        _UniffiFfiConverterTypeImportedKey.check_lower(key)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterString.lower(seed),
+            _UniffiFfiConverterTypeImportedKey.lower(key),
+        )
+        _uniffi_lift_return = lambda val: None
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_vault_lock_key(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_void,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def lock_key_separately(self, seed: str,key: ImportedKey,key_passphrase: SecretBytes) -> None:
+        
+        _UniffiFfiConverterString.check_lower(seed)
+
+        _UniffiFfiConverterTypeImportedKey.check_lower(key)
+
+        _UniffiFfiConverterTypeSecretBytes.check_lower(key_passphrase)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterString.lower(seed),
+            _UniffiFfiConverterTypeImportedKey.lower(key),
+            _UniffiFfiConverterTypeSecretBytes.lower(key_passphrase),
+        )
+        _uniffi_lift_return = lambda val: None
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_vault_lock_key_separately(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_void,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
     def memory_protection(self, seed: str) -> MemoryProtection:
         """
         The memory protection of an unlocked seed's arena.
@@ -32104,6 +35143,29 @@ class Vault(VaultProtocol):
         _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
         return await _uniffi_rust_call_async(
             _UniffiLib.uniffi_scaas_sdk_fn_method_vault_unlock(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_void,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def unlock_key(self, seed: str,key: ImportedKey,unlock: Unlock) -> None:
+        
+        _UniffiFfiConverterString.check_lower(seed)
+
+        _UniffiFfiConverterTypeImportedKey.check_lower(key)
+
+        _UniffiFfiConverterTypeUnlock.check_lower(unlock)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterString.lower(seed),
+            _UniffiFfiConverterTypeImportedKey.lower(key),
+            _UniffiFfiConverterTypeUnlock.lower(unlock),
+        )
+        _uniffi_lift_return = lambda val: None
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_vault_unlock_key(*_uniffi_lowered_args),
             _UniffiLib.ffi_scaas_sdk_rust_future_poll_void,
             _UniffiLib.ffi_scaas_sdk_rust_future_complete_void,
             _UniffiLib.ffi_scaas_sdk_rust_future_free_void,
@@ -33039,6 +36101,917 @@ class _UniffiFfiConverterTypeSdk:
     def write(cls, value: Sdk, buf: _UniffiRustBuffer):
         buf.write_u64(cls.lower(value))
 
+class _UniffiFfiConverterOptionalTypeConfirmDeleteUnbacked(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypeConfirmDeleteUnbacked.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypeConfirmDeleteUnbacked.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypeConfirmDeleteUnbacked.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
+class _UniffiFfiConverterOptionalTypeMigratedSeeds(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypeMigratedSeeds.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypeMigratedSeeds.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypeMigratedSeeds.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
+class _UniffiFfiConverterOptionalTypeConfirmMigratedSeeds(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypeConfirmMigratedSeeds.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypeConfirmMigratedSeeds.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypeConfirmMigratedSeeds.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
+
+class UserProfileProtocol(typing.Protocol):
+    """
+    An open profile (spec §11): its `Sdk`, its settings, its lock.
+"""
+    
+    async def accept_rollback(self, part: ProfilePart,name: str) -> None:
+        raise NotImplementedError
+    async def change_passphrase(self, old: SecretBytes,new: SecretBytes,kdf: typing.Optional[KdfParams]) -> None:
+        raise NotImplementedError
+    async def delete(self, confirm: ConfirmDeleteProfile,unbacked: typing.Optional[ConfirmDeleteUnbacked]) -> None:
+        raise NotImplementedError
+    async def delete_preview(self, ) -> DeletePreview:
+        raise NotImplementedError
+    async def disable_platform_unlock(self, ) -> None:
+        raise NotImplementedError
+    async def enable_platform_unlock(self, passphrase: SecretBytes,policy: KeyPolicy) -> None:
+        raise NotImplementedError
+    async def export(self, confirm: ConfirmExportProfile,profile_passphrase: SecretBytes,export_passphrase: SecretBytes,kdf: typing.Optional[KdfParams],target: ExportTarget) -> None:
+        raise NotImplementedError
+    async def hide(self, passphrase: SecretBytes) -> None:
+        raise NotImplementedError
+    async def lock(self, ) -> typing.List[str]:
+        raise NotImplementedError
+    async def migrated_seeds(self, ) -> typing.Optional[MigratedSeeds]:
+        raise NotImplementedError
+    async def rename(self, name: SecretBytes,passphrase: typing.Optional[SecretBytes]) -> None:
+        raise NotImplementedError
+    async def sdk(self, config: ProfileSdkConfig) -> Sdk:
+        raise NotImplementedError
+    async def set_passphrase(self, passphrase: SecretBytes,kdf: typing.Optional[KdfParams],keep_settings: typing.Optional[bytes],migrated: typing.Optional[ConfirmMigratedSeeds]) -> None:
+        raise NotImplementedError
+    async def set_settings(self, settings: ProfileSettings,passphrase: typing.Optional[SecretBytes]) -> None:
+        raise NotImplementedError
+    async def settings(self, ) -> ProfileSettings:
+        raise NotImplementedError
+    async def show(self, ) -> None:
+        raise NotImplementedError
+
+class UserProfile(UserProfileProtocol):
+    """
+    An open profile (spec §11): its `Sdk`, its settings, its lock.
+"""
+    
+    _handle: ctypes.c_uint64
+    
+    def __init__(self, *args, **kwargs):
+        raise ValueError("This class has no default constructor")
+
+    def __del__(self):
+        # In case of partial initialization of instances.
+        handle = getattr(self, "_handle", None)
+        if handle is not None:
+            _uniffi_rust_call(_UniffiLib.uniffi_scaas_sdk_fn_free_userprofile, handle)
+
+    def _uniffi_clone_handle(self):
+        return _uniffi_rust_call(_UniffiLib.uniffi_scaas_sdk_fn_clone_userprofile, self._handle)
+
+    # Used by alternative constructors or any methods which return this type.
+    @classmethod
+    def _uniffi_make_instance(cls, handle):
+        # Lightly yucky way to bypass the usual __init__ logic
+        # and just create a new instance with the required handle.
+        inst = cls.__new__(cls)
+        inst._handle = handle
+        return inst
+    async def accept_rollback(self, part: ProfilePart,name: str) -> None:
+        
+        _UniffiFfiConverterTypeProfilePart.check_lower(part)
+
+        _UniffiFfiConverterString.check_lower(name)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypeProfilePart.lower(part),
+            _UniffiFfiConverterString.lower(name),
+        )
+        _uniffi_lift_return = lambda val: None
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_accept_rollback(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_void,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def change_passphrase(self, old: SecretBytes,new: SecretBytes,kdf: typing.Optional[KdfParams]) -> None:
+        
+        _UniffiFfiConverterTypeSecretBytes.check_lower(old)
+
+        _UniffiFfiConverterTypeSecretBytes.check_lower(new)
+
+        _UniffiFfiConverterOptionalTypeKdfParams.check_lower(kdf)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypeSecretBytes.lower(old),
+            _UniffiFfiConverterTypeSecretBytes.lower(new),
+            _UniffiFfiConverterOptionalTypeKdfParams.lower(kdf),
+        )
+        _uniffi_lift_return = lambda val: None
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_change_passphrase(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_void,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def delete(self, confirm: ConfirmDeleteProfile,unbacked: typing.Optional[ConfirmDeleteUnbacked]) -> None:
+        
+        _UniffiFfiConverterTypeConfirmDeleteProfile.check_lower(confirm)
+
+        _UniffiFfiConverterOptionalTypeConfirmDeleteUnbacked.check_lower(unbacked)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypeConfirmDeleteProfile.lower(confirm),
+            _UniffiFfiConverterOptionalTypeConfirmDeleteUnbacked.lower(unbacked),
+        )
+        _uniffi_lift_return = lambda val: None
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_delete(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_void,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def delete_preview(self, ) -> DeletePreview:
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypeDeletePreview.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_delete_preview(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def disable_platform_unlock(self, ) -> None:
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+        )
+        _uniffi_lift_return = lambda val: None
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_disable_platform_unlock(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_void,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def enable_platform_unlock(self, passphrase: SecretBytes,policy: KeyPolicy) -> None:
+        
+        _UniffiFfiConverterTypeSecretBytes.check_lower(passphrase)
+
+        _UniffiFfiConverterTypeKeyPolicy.check_lower(policy)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypeSecretBytes.lower(passphrase),
+            _UniffiFfiConverterTypeKeyPolicy.lower(policy),
+        )
+        _uniffi_lift_return = lambda val: None
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_enable_platform_unlock(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_void,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def export(self, confirm: ConfirmExportProfile,profile_passphrase: SecretBytes,export_passphrase: SecretBytes,kdf: typing.Optional[KdfParams],target: ExportTarget) -> None:
+        
+        _UniffiFfiConverterTypeConfirmExportProfile.check_lower(confirm)
+
+        _UniffiFfiConverterTypeSecretBytes.check_lower(profile_passphrase)
+
+        _UniffiFfiConverterTypeSecretBytes.check_lower(export_passphrase)
+
+        _UniffiFfiConverterOptionalTypeKdfParams.check_lower(kdf)
+
+        _UniffiFfiConverterTypeExportTarget.check_lower(target)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypeConfirmExportProfile.lower(confirm),
+            _UniffiFfiConverterTypeSecretBytes.lower(profile_passphrase),
+            _UniffiFfiConverterTypeSecretBytes.lower(export_passphrase),
+            _UniffiFfiConverterOptionalTypeKdfParams.lower(kdf),
+            _UniffiFfiConverterTypeExportTarget.lower(target),
+        )
+        _uniffi_lift_return = lambda val: None
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_export(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_void,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def hide(self, passphrase: SecretBytes) -> None:
+        
+        _UniffiFfiConverterTypeSecretBytes.check_lower(passphrase)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypeSecretBytes.lower(passphrase),
+        )
+        _uniffi_lift_return = lambda val: None
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_hide(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_void,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def lock(self, ) -> typing.List[str]:
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterSequenceString.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_lock(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def migrated_seeds(self, ) -> typing.Optional[MigratedSeeds]:
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterOptionalTypeMigratedSeeds.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_migrated_seeds(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def rename(self, name: SecretBytes,passphrase: typing.Optional[SecretBytes]) -> None:
+        
+        _UniffiFfiConverterTypeSecretBytes.check_lower(name)
+
+        _UniffiFfiConverterOptionalTypeSecretBytes.check_lower(passphrase)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypeSecretBytes.lower(name),
+            _UniffiFfiConverterOptionalTypeSecretBytes.lower(passphrase),
+        )
+        _uniffi_lift_return = lambda val: None
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_rename(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_void,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def sdk(self, config: ProfileSdkConfig) -> Sdk:
+        
+        _UniffiFfiConverterTypeProfileSdkConfig.check_lower(config)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypeProfileSdkConfig.lower(config),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypeSdk.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_sdk(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_u64,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def set_passphrase(self, passphrase: SecretBytes,kdf: typing.Optional[KdfParams],keep_settings: typing.Optional[bytes],migrated: typing.Optional[ConfirmMigratedSeeds]) -> None:
+        
+        _UniffiFfiConverterTypeSecretBytes.check_lower(passphrase)
+
+        _UniffiFfiConverterOptionalTypeKdfParams.check_lower(kdf)
+
+        _UniffiFfiConverterOptionalBytes.check_lower(keep_settings)
+
+        _UniffiFfiConverterOptionalTypeConfirmMigratedSeeds.check_lower(migrated)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypeSecretBytes.lower(passphrase),
+            _UniffiFfiConverterOptionalTypeKdfParams.lower(kdf),
+            _UniffiFfiConverterOptionalBytes.lower(keep_settings),
+            _UniffiFfiConverterOptionalTypeConfirmMigratedSeeds.lower(migrated),
+        )
+        _uniffi_lift_return = lambda val: None
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_set_passphrase(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_void,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def set_settings(self, settings: ProfileSettings,passphrase: typing.Optional[SecretBytes]) -> None:
+        
+        _UniffiFfiConverterTypeProfileSettings.check_lower(settings)
+
+        _UniffiFfiConverterOptionalTypeSecretBytes.check_lower(passphrase)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypeProfileSettings.lower(settings),
+            _UniffiFfiConverterOptionalTypeSecretBytes.lower(passphrase),
+        )
+        _uniffi_lift_return = lambda val: None
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_set_settings(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_void,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def settings(self, ) -> ProfileSettings:
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypeProfileSettings.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_settings(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def show(self, ) -> None:
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+        )
+        _uniffi_lift_return = lambda val: None
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_show(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_void,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+
+
+
+
+
+class _UniffiFfiConverterTypeUserProfile:
+    @staticmethod
+    def lift(value: int) -> UserProfile:
+        return UserProfile._uniffi_make_instance(value)
+
+    @staticmethod
+    def check_lower(value: UserProfile):
+        if not isinstance(value, UserProfile):
+            raise TypeError("Expected UserProfile instance, {} found".format(type(value).__name__))
+
+    @staticmethod
+    def lower(value: UserProfile) -> ctypes.c_uint64:
+        return value._uniffi_clone_handle()
+
+    @classmethod
+    def read(cls, buf: _UniffiRustBuffer) -> UserProfile:
+        ptr = buf.read_u64()
+        if ptr == 0:
+            raise InternalError("Raw handle value was null")
+        return cls.lift(ptr)
+
+    @classmethod
+    def write(cls, value: UserProfile, buf: _UniffiRustBuffer):
+        buf.write_u64(cls.lower(value))
+
+class _UniffiFfiConverterSequenceTypeEvent(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        for item in value:
+            _UniffiFfiConverterTypeEvent.check_lower(item)
+
+    @classmethod
+    def write(cls, value, buf):
+        items = len(value)
+        buf.write_i32(items)
+        for item in value:
+            _UniffiFfiConverterTypeEvent.write(item, buf)
+
+    @classmethod
+    def read(cls, buf):
+        count = buf.read_i32()
+        if count < 0:
+            raise InternalError("Unexpected negative sequence length")
+
+        return [
+            _UniffiFfiConverterTypeEvent.read(buf) for i in range(count)
+        ]
+
+class _UniffiFfiConverterSequenceTypeHiddenMatch(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        for item in value:
+            _UniffiFfiConverterTypeHiddenMatch.check_lower(item)
+
+    @classmethod
+    def write(cls, value, buf):
+        items = len(value)
+        buf.write_i32(items)
+        for item in value:
+            _UniffiFfiConverterTypeHiddenMatch.write(item, buf)
+
+    @classmethod
+    def read(cls, buf):
+        count = buf.read_i32()
+        if count < 0:
+            raise InternalError("Unexpected negative sequence length")
+
+        return [
+            _UniffiFfiConverterTypeHiddenMatch.read(buf) for i in range(count)
+        ]
+
+class _UniffiFfiConverterSequenceTypeUserProfileInfo(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        for item in value:
+            _UniffiFfiConverterTypeUserProfileInfo.check_lower(item)
+
+    @classmethod
+    def write(cls, value, buf):
+        items = len(value)
+        buf.write_i32(items)
+        for item in value:
+            _UniffiFfiConverterTypeUserProfileInfo.write(item, buf)
+
+    @classmethod
+    def read(cls, buf):
+        count = buf.read_i32()
+        if count < 0:
+            raise InternalError("Unexpected negative sequence length")
+
+        return [
+            _UniffiFfiConverterTypeUserProfileInfo.read(buf) for i in range(count)
+        ]
+
+class _UniffiFfiConverterOptionalTypeProfileUnlock(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypeProfileUnlock.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypeProfileUnlock.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypeProfileUnlock.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
+
+class UserProfilesProtocol(typing.Protocol):
+    """
+    The profiles of one root (spec §10, §11).
+"""
+    
+    async def create(self, name: str) -> UserProfileInfo:
+        raise NotImplementedError
+    async def create_hidden(self, name: SecretBytes,passphrase: SecretBytes,kdf: typing.Optional[KdfParams]) -> UserProfile:
+        raise NotImplementedError
+    async def delete_locked(self, id: str,confirm: ConfirmDeleteProfile,unreadable: ConfirmDeleteUnreadable) -> None:
+        raise NotImplementedError
+    def events(self, ) -> typing.List[Event]:
+        """
+        The events since the last call (no id, no name): `ProfileIndexMismatch`, `ProfileRollback`, `ProfileDamaged`,
+        `ProfileKeychainStale` (review E-8: a list call, not a subscription).
+"""
+        raise NotImplementedError
+    async def hidden_matches(self, name: SecretBytes,passphrase: SecretBytes) -> typing.List[HiddenMatch]:
+        raise NotImplementedError
+    async def _import(self, review: ImportReview,choices: ImportChoices,profile_passphrase: SecretBytes,name: typing.Optional[str]) -> UserProfileInfo:
+        raise NotImplementedError
+    async def import_preview(self, source: ImportSource,export_passphrase: SecretBytes) -> ImportReview:
+        raise NotImplementedError
+    async def list(self, ) -> typing.List[UserProfileInfo]:
+        raise NotImplementedError
+    async def open(self, id: str,unlock: typing.Optional[ProfileUnlock]) -> UserProfile:
+        raise NotImplementedError
+    async def open_hidden(self, name: SecretBytes,passphrase: SecretBytes) -> UserProfile:
+        raise NotImplementedError
+    async def open_hidden_match(self, name: SecretBytes,passphrase: SecretBytes,choice: HiddenMatch) -> UserProfile:
+        raise NotImplementedError
+    async def purge_tombstones(self, confirm: ConfirmPurgeTombstones) -> None:
+        raise NotImplementedError
+    async def rebuild_index(self, confirm: ConfirmRebuildIndex) -> None:
+        raise NotImplementedError
+
+class UserProfiles(UserProfilesProtocol):
+    """
+    The profiles of one root (spec §10, §11).
+"""
+    
+    _handle: ctypes.c_uint64
+    
+    def __init__(self, *args, **kwargs):
+        raise ValueError("This class has no default constructor")
+
+    def __del__(self):
+        # In case of partial initialization of instances.
+        handle = getattr(self, "_handle", None)
+        if handle is not None:
+            _uniffi_rust_call(_UniffiLib.uniffi_scaas_sdk_fn_free_userprofiles, handle)
+
+    def _uniffi_clone_handle(self):
+        return _uniffi_rust_call(_UniffiLib.uniffi_scaas_sdk_fn_clone_userprofiles, self._handle)
+
+    # Used by alternative constructors or any methods which return this type.
+    @classmethod
+    def _uniffi_make_instance(cls, handle):
+        # Lightly yucky way to bypass the usual __init__ logic
+        # and just create a new instance with the required handle.
+        inst = cls.__new__(cls)
+        inst._handle = handle
+        return inst
+    async def create(self, name: str) -> UserProfileInfo:
+        
+        _UniffiFfiConverterString.check_lower(name)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterString.lower(name),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypeUserProfileInfo.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_create(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def create_hidden(self, name: SecretBytes,passphrase: SecretBytes,kdf: typing.Optional[KdfParams]) -> UserProfile:
+        
+        _UniffiFfiConverterTypeSecretBytes.check_lower(name)
+
+        _UniffiFfiConverterTypeSecretBytes.check_lower(passphrase)
+
+        _UniffiFfiConverterOptionalTypeKdfParams.check_lower(kdf)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypeSecretBytes.lower(name),
+            _UniffiFfiConverterTypeSecretBytes.lower(passphrase),
+            _UniffiFfiConverterOptionalTypeKdfParams.lower(kdf),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypeUserProfile.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_create_hidden(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_u64,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def delete_locked(self, id: str,confirm: ConfirmDeleteProfile,unreadable: ConfirmDeleteUnreadable) -> None:
+        
+        _UniffiFfiConverterString.check_lower(id)
+
+        _UniffiFfiConverterTypeConfirmDeleteProfile.check_lower(confirm)
+
+        _UniffiFfiConverterTypeConfirmDeleteUnreadable.check_lower(unreadable)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterString.lower(id),
+            _UniffiFfiConverterTypeConfirmDeleteProfile.lower(confirm),
+            _UniffiFfiConverterTypeConfirmDeleteUnreadable.lower(unreadable),
+        )
+        _uniffi_lift_return = lambda val: None
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_delete_locked(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_void,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    def events(self, ) -> typing.List[Event]:
+        """
+        The events since the last call (no id, no name): `ProfileIndexMismatch`, `ProfileRollback`, `ProfileDamaged`,
+        `ProfileKeychainStale` (review E-8: a list call, not a subscription).
+"""
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterSequenceTypeEvent.lift
+        _uniffi_error_converter = None
+        _uniffi_ffi_result = _uniffi_rust_call_with_error(
+            _uniffi_error_converter,
+            _UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_events,
+            *_uniffi_lowered_args,
+        )
+        return _uniffi_lift_return(_uniffi_ffi_result)
+    async def hidden_matches(self, name: SecretBytes,passphrase: SecretBytes) -> typing.List[HiddenMatch]:
+        
+        _UniffiFfiConverterTypeSecretBytes.check_lower(name)
+
+        _UniffiFfiConverterTypeSecretBytes.check_lower(passphrase)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypeSecretBytes.lower(name),
+            _UniffiFfiConverterTypeSecretBytes.lower(passphrase),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterSequenceTypeHiddenMatch.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_hidden_matches(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def _import(self, review: ImportReview,choices: ImportChoices,profile_passphrase: SecretBytes,name: typing.Optional[str]) -> UserProfileInfo:
+        
+        _UniffiFfiConverterTypeImportReview.check_lower(review)
+
+        _UniffiFfiConverterTypeImportChoices.check_lower(choices)
+
+        _UniffiFfiConverterTypeSecretBytes.check_lower(profile_passphrase)
+
+        _UniffiFfiConverterOptionalString.check_lower(name)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypeImportReview.lower(review),
+            _UniffiFfiConverterTypeImportChoices.lower(choices),
+            _UniffiFfiConverterTypeSecretBytes.lower(profile_passphrase),
+            _UniffiFfiConverterOptionalString.lower(name),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypeUserProfileInfo.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_import(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def import_preview(self, source: ImportSource,export_passphrase: SecretBytes) -> ImportReview:
+        
+        _UniffiFfiConverterTypeImportSource.check_lower(source)
+
+        _UniffiFfiConverterTypeSecretBytes.check_lower(export_passphrase)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypeImportSource.lower(source),
+            _UniffiFfiConverterTypeSecretBytes.lower(export_passphrase),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypeImportReview.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_import_preview(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_u64,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def list(self, ) -> typing.List[UserProfileInfo]:
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterSequenceTypeUserProfileInfo.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_list(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def open(self, id: str,unlock: typing.Optional[ProfileUnlock]) -> UserProfile:
+        
+        _UniffiFfiConverterString.check_lower(id)
+
+        _UniffiFfiConverterOptionalTypeProfileUnlock.check_lower(unlock)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterString.lower(id),
+            _UniffiFfiConverterOptionalTypeProfileUnlock.lower(unlock),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypeUserProfile.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_open(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_u64,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def open_hidden(self, name: SecretBytes,passphrase: SecretBytes) -> UserProfile:
+        
+        _UniffiFfiConverterTypeSecretBytes.check_lower(name)
+
+        _UniffiFfiConverterTypeSecretBytes.check_lower(passphrase)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypeSecretBytes.lower(name),
+            _UniffiFfiConverterTypeSecretBytes.lower(passphrase),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypeUserProfile.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_open_hidden(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_u64,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def open_hidden_match(self, name: SecretBytes,passphrase: SecretBytes,choice: HiddenMatch) -> UserProfile:
+        
+        _UniffiFfiConverterTypeSecretBytes.check_lower(name)
+
+        _UniffiFfiConverterTypeSecretBytes.check_lower(passphrase)
+
+        _UniffiFfiConverterTypeHiddenMatch.check_lower(choice)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypeSecretBytes.lower(name),
+            _UniffiFfiConverterTypeSecretBytes.lower(passphrase),
+            _UniffiFfiConverterTypeHiddenMatch.lower(choice),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypeUserProfile.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_open_hidden_match(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_u64,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def purge_tombstones(self, confirm: ConfirmPurgeTombstones) -> None:
+        
+        _UniffiFfiConverterTypeConfirmPurgeTombstones.check_lower(confirm)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypeConfirmPurgeTombstones.lower(confirm),
+        )
+        _uniffi_lift_return = lambda val: None
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_purge_tombstones(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_void,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def rebuild_index(self, confirm: ConfirmRebuildIndex) -> None:
+        
+        _UniffiFfiConverterTypeConfirmRebuildIndex.check_lower(confirm)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypeConfirmRebuildIndex.lower(confirm),
+        )
+        _uniffi_lift_return = lambda val: None
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_rebuild_index(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_void,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+
+
+
+
+
+class _UniffiFfiConverterTypeUserProfiles:
+    @staticmethod
+    def lift(value: int) -> UserProfiles:
+        return UserProfiles._uniffi_make_instance(value)
+
+    @staticmethod
+    def check_lower(value: UserProfiles):
+        if not isinstance(value, UserProfiles):
+            raise TypeError("Expected UserProfiles instance, {} found".format(type(value).__name__))
+
+    @staticmethod
+    def lower(value: UserProfiles) -> ctypes.c_uint64:
+        return value._uniffi_clone_handle()
+
+    @classmethod
+    def read(cls, buf: _UniffiRustBuffer) -> UserProfiles:
+        ptr = buf.read_u64()
+        if ptr == 0:
+            raise InternalError("Raw handle value was null")
+        return cls.lift(ptr)
+
+    @classmethod
+    def write(cls, value: UserProfiles, buf: _UniffiRustBuffer):
+        buf.write_u64(cls.lower(value))
+
 class _UniffiFfiConverterSequenceTypeAccountRow(_UniffiConverterRustBuffer):
     @classmethod
     def check_lower(cls, value):
@@ -33084,6 +37057,31 @@ class _UniffiFfiConverterOptionalTypeForeignAuthenticator(_UniffiConverterRustBu
             return None
         elif flag == 1:
             return _UniffiFfiConverterTypeForeignAuthenticator.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
+class _UniffiFfiConverterOptionalTypeProfileKeychain(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypeProfileKeychain.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypeProfileKeychain.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypeProfileKeychain.read(buf)
         else:
             raise InternalError("Unexpected flag byte for optional type")
 def accounts_json(rows: typing.List[AccountRow]) -> str:
@@ -33548,6 +37546,33 @@ def ua_line_pqz_target(line: UaLine) -> str:
         *_uniffi_lowered_args,
     )
     return _uniffi_lift_return(_uniffi_ffi_result)
+async def user_profiles_new(config: ProfilesConfig,keychain: typing.Optional[ProfileKeychain],authenticator: typing.Optional[ForeignAuthenticator]) -> UserProfiles:
+    """
+    Starts the profiles of `config.root` (spec §10): the root checked, the clean-up, first run "default"; over the app's
+    keychain (`None`: files beside each profile, spec §7.2) and authenticator (platform unlock, and every profile's `Sdk`).
+    `AbiMismatch` is the load check (spec §16.3), run first.
+"""
+    
+    _UniffiFfiConverterTypeProfilesConfig.check_lower(config)
+
+    _UniffiFfiConverterOptionalTypeProfileKeychain.check_lower(keychain)
+
+    _UniffiFfiConverterOptionalTypeForeignAuthenticator.check_lower(authenticator)
+    _uniffi_lowered_args = (
+        _UniffiFfiConverterTypeProfilesConfig.lower(config),
+        _UniffiFfiConverterOptionalTypeProfileKeychain.lower(keychain),
+        _UniffiFfiConverterOptionalTypeForeignAuthenticator.lower(authenticator),
+    )
+    _uniffi_lift_return = _UniffiFfiConverterTypeUserProfiles.lift
+    _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+    return await _uniffi_rust_call_async(
+        _UniffiLib.uniffi_scaas_sdk_fn_func_user_profiles_new(*_uniffi_lowered_args),
+        _UniffiLib.ffi_scaas_sdk_rust_future_poll_u64,
+        _UniffiLib.ffi_scaas_sdk_rust_future_complete_u64,
+        _UniffiLib.ffi_scaas_sdk_rust_future_free_u64,
+        _uniffi_lift_return,
+        _uniffi_error_converter,
+    )
 
 __all__ = [
     "InternalError",
@@ -33561,6 +37586,8 @@ __all__ = [
     "Finality",
     "FamilyParams",
     "L1Fee",
+    "EndpointList",
+    "CredentialKind",
     "ExecuteCall",
     "GasFrom",
     "Source",
@@ -33568,6 +37595,7 @@ __all__ = [
     "SdkError",
     "PayBody",
     "RescueOp",
+    "Setting",
     "Presence",
     "AccountRow",
     "AuthError",
@@ -33576,7 +37604,11 @@ __all__ = [
     "InFlight",
     "OpState",
     "Event",
+    "ExportTarget",
     "HolderKind",
+    "ImportSource",
+    "ProfilePart",
+    "ProfileUnlock",
     "SmartCall",
     "StoreError",
     "Unlock",
@@ -33618,23 +37650,35 @@ __all__ = [
     "CancelOrder",
     "WrapOrderTerms",
     "CancelWrapOrder",
+    "Caps",
+    "Endpoint",
+    "ChainSettings",
+    "ConfirmDeleteProfile",
+    "ConfirmExportProfile",
+    "ConfirmImportedResign",
+    "ConfirmMigratedSeeds",
     "ConfirmRemove",
     "ConfirmRemoveUnbacked",
     "Create3Preview",
     "CreatePasskeyKey",
     "KeyPolicy",
     "CreateSeKey",
+    "CredentialRef",
     "Cursor",
     "DelegateRevoke",
+    "DeletePreview",
     "DeriveChild",
     "DeriveFromKey",
     "DeriveFromSignature",
     "Execute",
     "GasSources",
     "Generate",
+    "HiddenMatch",
     "HistoryItem",
     "OpItem",
     "HistoryPage",
+    "KdfParams",
+    "ImportChoices",
     "ImportExpect",
     "ImportKey",
     "ImportWords",
@@ -33643,6 +37687,7 @@ __all__ = [
     "LiquidityToken",
     "LiquidityOrder",
     "MemoryProtection",
+    "MigratedSeeds",
     "MsigMemberArgs",
     "MsigStructureArgs",
     "MsigRegister",
@@ -33680,6 +37725,9 @@ __all__ = [
     "PqzUnshieldUnwrap",
     "PqzVerdictRequest",
     "PqzWrapShield",
+    "ProfileSdkConfig",
+    "ProfileSettings",
+    "ProfilesConfig",
     "RegisterAttrs",
     "Register",
     "WebAuthnArgs",
@@ -33690,6 +37738,7 @@ __all__ = [
     "Remove",
     "RescueVault",
     "Restore",
+    "ReviewItem",
     "RevokeMandate",
     "SePublic",
     "SessionSet",
@@ -33773,6 +37822,7 @@ __all__ = [
     "UnwrapLeg",
     "UnwrapToUa",
     "UpdateMsig",
+    "UserProfileInfo",
     "Wrap",
     "WrapLeg",
     "WrapOrder",
@@ -33818,6 +37868,7 @@ __all__ = [
     "subject_key_args_secp256k1",
     "ua_line_key_target",
     "ua_line_pqz_target",
+    "user_profiles_new",
     "SecretBytes",
     "SecretBytesProtocol",
     "RegistryWrite",
@@ -33840,8 +37891,12 @@ __all__ = [
     "ForeignAuthenticator",
     "ForeignStoreImpl",
     "ForeignStore",
+    "ImportReview",
+    "ImportReviewProtocol",
     "Op",
     "OpProtocol",
+    "ProfileKeychainImpl",
+    "ProfileKeychain",
     "Subscription",
     "SubscriptionProtocol",
     "Vault",
@@ -33850,4 +37905,8 @@ __all__ = [
     "WalletProtocol",
     "Sdk",
     "SdkProtocol",
+    "UserProfile",
+    "UserProfileProtocol",
+    "UserProfiles",
+    "UserProfilesProtocol",
 ]

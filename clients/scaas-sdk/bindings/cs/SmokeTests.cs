@@ -269,7 +269,7 @@ public class SmokeTests
             var ps = await ScaasSdkMethods.UserProfilesNew(config, null, null);
             Assert.Equal(new[] { "default" }, (await ps.List()).Select(x => x.Name));
             var work = await ps.Create("Work");
-            Assert.Equal(2, (await ps.List()).Count);
+            Assert.Equal(2, (await ps.List()).Length);
             var p = await ps.Open(work.Id, null);
             Assert.Equal("ProfileInUse", await Failure(() => ps.Open(work.Id, null)));
             Assert.Equal("ProfileUnknown", await Failure(() => ps.Open("01890000-0000-7000-8000-000000000000", null)));

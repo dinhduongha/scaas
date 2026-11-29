@@ -4,6 +4,7 @@
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
 import 'api.dart';
+import 'api/user_profile.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -28,9 +29,9 @@ import 'third_party/scaas_sdk/events.dart';
 import 'third_party/scaas_sdk/line.dart';
 import 'third_party/scaas_sdk/op.dart';
 import 'third_party/scaas_sdk/platform.dart';
+import 'third_party/scaas_sdk/user_profile.dart';
 import 'third_party/scaas_sdk/vault.dart';
 import 'third_party/scaas_sdk/vault/keystore.dart';
-import 'third_party/scaas_sdk/vault/prf.dart';
 import 'third_party/scaas_sdk/vault/seeds.dart';
 import 'third_party/scaas_sdk/vault/store.dart';
 import 'third_party/scaas_sdk/wallet.dart';
@@ -89,7 +90,7 @@ class ScaasSdk
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 2104473174;
+  int get rustContentHash => -877021354;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -998,6 +999,24 @@ abstract class ScaasSdkApi extends BaseApi {
     required PlatformInt64 market,
   });
 
+  int scaasSdkUserProfileImportReviewAutoAccessorGetAccounts({
+    required ImportReview that,
+  });
+
+  int scaasSdkUserProfileImportReviewAutoAccessorGetSeeds({
+    required ImportReview that,
+  });
+
+  void scaasSdkUserProfileImportReviewAutoAccessorSetAccounts({
+    required ImportReview that,
+    required int accounts,
+  });
+
+  void scaasSdkUserProfileImportReviewAutoAccessorSetSeeds({
+    required ImportReview that,
+    required int seeds,
+  });
+
   Future<BlsMultiPart> scaasSdkOpOpBlsMultiPart({
     required Op that,
     required ArcPrepared prepared,
@@ -1144,6 +1163,172 @@ abstract class ScaasSdkApi extends BaseApi {
   void scaasSdkConfidentialPqzVerdictRequestAutoAccessorSetToken({
     required PqzVerdictRequest that,
     required String token,
+  });
+
+  Future<void> crateApiUserProfileProfileHandleAcceptRollback({
+    required ProfileHandle that,
+    required ProfilePart part_,
+    required String name,
+  });
+
+  Future<void> crateApiUserProfileProfileHandleChangePassphrase({
+    required ProfileHandle that,
+    required ArcSecretBytes old,
+    required ArcSecretBytes new_,
+    KdfParams? kdf,
+  });
+
+  Future<void> crateApiUserProfileProfileHandleDelete({
+    required ProfileHandle that,
+    required ConfirmDeleteProfile confirm,
+    ConfirmDeleteUnbacked? unbacked,
+  });
+
+  Future<DeletePreview> crateApiUserProfileProfileHandleDeletePreview({
+    required ProfileHandle that,
+  });
+
+  Future<void> crateApiUserProfileProfileHandleDisablePlatformUnlock({
+    required ProfileHandle that,
+  });
+
+  Future<void> crateApiUserProfileProfileHandleEnablePlatformUnlock({
+    required ProfileHandle that,
+    required ArcSecretBytes passphrase,
+    required KeyPolicy policy,
+  });
+
+  Future<void> crateApiUserProfileProfileHandleExport({
+    required ProfileHandle that,
+    required ConfirmExportProfile confirm,
+    required ArcSecretBytes profilePassphrase,
+    required ArcSecretBytes exportPassphrase,
+    KdfParams? kdf,
+    required String path,
+  });
+
+  Future<void> crateApiUserProfileProfileHandleHide({
+    required ProfileHandle that,
+    required ArcSecretBytes passphrase,
+  });
+
+  Future<List<String>> crateApiUserProfileProfileHandleLock({
+    required ProfileHandle that,
+  });
+
+  Future<MigratedSeeds?> crateApiUserProfileProfileHandleMigratedSeeds({
+    required ProfileHandle that,
+  });
+
+  Future<void> crateApiUserProfileProfileHandleRename({
+    required ProfileHandle that,
+    required ArcSecretBytes name,
+    ArcSecretBytes? passphrase,
+  });
+
+  Future<SdkHandle> crateApiUserProfileProfileHandleSdk({
+    required ProfileHandle that,
+    required List<ChainProfile> chainProfiles,
+    String? rpId,
+    required List<GasTable> gasTables,
+  });
+
+  Future<void> crateApiUserProfileProfileHandleSetPassphrase({
+    required ProfileHandle that,
+    required ArcSecretBytes passphrase,
+    KdfParams? kdf,
+    Uint8List? keepSettings,
+    ConfirmMigratedSeeds? migrated,
+  });
+
+  Future<void> crateApiUserProfileProfileHandleSetSettings({
+    required ProfileHandle that,
+    required ProfileSettings settings,
+    ArcSecretBytes? passphrase,
+  });
+
+  Future<ProfileSettings> crateApiUserProfileProfileHandleSettings({
+    required ProfileHandle that,
+  });
+
+  Future<void> crateApiUserProfileProfileHandleShow({
+    required ProfileHandle that,
+  });
+
+  Future<UserProfileInfo> crateApiUserProfileProfilesHandleCreate({
+    required ProfilesHandle that,
+    required String name,
+  });
+
+  Future<ProfileHandle> crateApiUserProfileProfilesHandleCreateHidden({
+    required ProfilesHandle that,
+    required ArcSecretBytes name,
+    required ArcSecretBytes passphrase,
+    KdfParams? kdf,
+  });
+
+  Future<void> crateApiUserProfileProfilesHandleDeleteLocked({
+    required ProfilesHandle that,
+    required String id,
+    required ConfirmDeleteProfile confirm,
+    required ConfirmDeleteUnreadable unreadable,
+  });
+
+  List<Event> crateApiUserProfileProfilesHandleEvents({
+    required ProfilesHandle that,
+  });
+
+  Future<List<HiddenMatch>> crateApiUserProfileProfilesHandleHiddenMatches({
+    required ProfilesHandle that,
+    required ArcSecretBytes name,
+    required ArcSecretBytes passphrase,
+  });
+
+  Future<UserProfileInfo> crateApiUserProfileProfilesHandleImport({
+    required ProfilesHandle that,
+    required ArcImportReview review,
+    required ImportChoices choices,
+    required ArcSecretBytes profilePassphrase,
+    String? name,
+  });
+
+  Future<ArcImportReview> crateApiUserProfileProfilesHandleImportPreview({
+    required ProfilesHandle that,
+    required ImportSource source,
+    required ArcSecretBytes exportPassphrase,
+  });
+
+  Future<List<UserProfileInfo>> crateApiUserProfileProfilesHandleList({
+    required ProfilesHandle that,
+  });
+
+  Future<ProfileHandle> crateApiUserProfileProfilesHandleOpen({
+    required ProfilesHandle that,
+    required String id,
+    ProfileUnlock? unlock,
+  });
+
+  Future<ProfileHandle> crateApiUserProfileProfilesHandleOpenHidden({
+    required ProfilesHandle that,
+    required ArcSecretBytes name,
+    required ArcSecretBytes passphrase,
+  });
+
+  Future<ProfileHandle> crateApiUserProfileProfilesHandleOpenHiddenMatch({
+    required ProfilesHandle that,
+    required ArcSecretBytes name,
+    required ArcSecretBytes passphrase,
+    required HiddenMatch choice,
+  });
+
+  Future<void> crateApiUserProfileProfilesHandlePurgeTombstones({
+    required ProfilesHandle that,
+    required ConfirmPurgeTombstones confirm,
+  });
+
+  Future<void> crateApiUserProfileProfilesHandleRebuildIndex({
+    required ProfilesHandle that,
+    required ConfirmRebuildIndex confirm,
   });
 
   Account crateApiSdkHandleAccount({required SdkHandle that});
@@ -1617,6 +1802,18 @@ abstract class ScaasSdkApi extends BaseApi {
 
   Future<GasTable> scaasSdkConfigGasTableParse({required String text});
 
+  (int, int) crateApiUserProfileImportReviewCounts({
+    required ArcImportReview r,
+  });
+
+  bool crateApiUserProfileImportReviewHidden({required ArcImportReview r});
+
+  String crateApiUserProfileImportReviewName({required ArcImportReview r});
+
+  List<ReviewItem> crateApiUserProfileImportReviewSettings({
+    required ArcImportReview r,
+  });
+
   Future<bool> scaasSdkVaultKeystoreIsUuid4({required String s});
 
   Object? crateApiJsonParse({required String text});
@@ -1657,6 +1854,39 @@ abstract class ScaasSdkApi extends BaseApi {
   PreparedView crateApiPreparedView({required ArcPrepared p});
 
   Future<Presence> scaasSdkVaultStorePresenceDefault();
+
+  ProfileSettings crateApiUserProfileProfileSettingsFromJson({
+    required String text,
+  });
+
+  String crateApiUserProfileProfileSettingsJson({required ProfileSettings s});
+
+  Future<ProfilesHandle> crateApiUserProfileProfilesNew({
+    required int expectApi,
+    required BigInt needFeatures,
+    required String root,
+    required Limits limits,
+    required int kdfMaxKib,
+    required bool keychain,
+    required FutureOr<KeychainAnswer> Function(String) keychainGet,
+    required FutureOr<bool> Function(String, Uint8List) keychainPut,
+    required FutureOr<bool> Function(String) keychainRemove,
+    required FutureOr<PasskeyAnswer> Function(String, String, List<Uint8List>)
+    authCreatePasskey,
+    required FutureOr<AssertionAnswer> Function(AssertionRequest, BigInt)
+    authGetAssertion,
+    required FutureOr<AuthError?> Function(
+      String,
+      Uint8List,
+      String,
+      KeyPolicy?,
+      BigInt,
+    )
+    authPlatformSecret,
+    required FutureOr<SeKeyAnswer> Function(KeyPolicy) authP256Generate,
+    required FutureOr<SignAnswer> Function(String, Uint8List, String)
+    authP256Sign,
+  });
 
   Future<RegisterAttrs> scaasSdkAccountRegisterAttrsDefault();
 
@@ -1754,6 +1984,15 @@ abstract class ScaasSdkApi extends BaseApi {
   get rust_arc_decrement_strong_count_AllowOpaqueCallPtr;
 
   RustArcIncrementStrongCountFnType
+  get rust_arc_increment_strong_count_ArcImportReview;
+
+  RustArcDecrementStrongCountFnType
+  get rust_arc_decrement_strong_count_ArcImportReview;
+
+  CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_ArcImportReviewPtr;
+
+  RustArcIncrementStrongCountFnType
   get rust_arc_increment_strong_count_ArcPrepared;
 
   RustArcDecrementStrongCountFnType
@@ -1846,6 +2085,14 @@ abstract class ScaasSdkApi extends BaseApi {
 
   CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_EndpointAuthPtr;
 
+  RustArcIncrementStrongCountFnType
+  get rust_arc_increment_strong_count_ImportReview;
+
+  RustArcDecrementStrongCountFnType
+  get rust_arc_decrement_strong_count_ImportReview;
+
+  CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_ImportReviewPtr;
+
   RustArcIncrementStrongCountFnType get rust_arc_increment_strong_count_Op;
 
   RustArcDecrementStrongCountFnType get rust_arc_decrement_strong_count_Op;
@@ -1868,6 +2115,33 @@ abstract class ScaasSdkApi extends BaseApi {
   get rust_arc_decrement_strong_count_Prepared;
 
   CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_PreparedPtr;
+
+  RustArcIncrementStrongCountFnType
+  get rust_arc_increment_strong_count_ProfileHandle;
+
+  RustArcDecrementStrongCountFnType
+  get rust_arc_decrement_strong_count_ProfileHandle;
+
+  CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_ProfileHandlePtr;
+
+  RustArcIncrementStrongCountFnType
+  get rust_arc_increment_strong_count_ProfileSettings;
+
+  RustArcDecrementStrongCountFnType
+  get rust_arc_decrement_strong_count_ProfileSettings;
+
+  CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_ProfileSettingsPtr;
+
+  RustArcIncrementStrongCountFnType
+  get rust_arc_increment_strong_count_ProfilesHandle;
+
+  RustArcDecrementStrongCountFnType
+  get rust_arc_decrement_strong_count_ProfilesHandle;
+
+  CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_ProfilesHandlePtr;
 
   RustArcIncrementStrongCountFnType
   get rust_arc_increment_strong_count_SdkError;
@@ -8800,6 +9074,158 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   );
 
   @override
+  int scaasSdkUserProfileImportReviewAutoAccessorGetAccounts({
+    required ImportReview that,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportReview(
+            that,
+            serializer,
+          );
+          return pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 171,
+          )!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_u_32,
+          decodeErrorData: null,
+        ),
+        constMeta:
+            kScaasSdkUserProfileImportReviewAutoAccessorGetAccountsConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkUserProfileImportReviewAutoAccessorGetAccountsConstMeta =>
+      const TaskConstMeta(
+        debugName: "ImportReview_auto_accessor_get_accounts",
+        argNames: ["that"],
+      );
+
+  @override
+  int scaasSdkUserProfileImportReviewAutoAccessorGetSeeds({
+    required ImportReview that,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportReview(
+            that,
+            serializer,
+          );
+          return pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 172,
+          )!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_u_32,
+          decodeErrorData: null,
+        ),
+        constMeta:
+            kScaasSdkUserProfileImportReviewAutoAccessorGetSeedsConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkUserProfileImportReviewAutoAccessorGetSeedsConstMeta =>
+      const TaskConstMeta(
+        debugName: "ImportReview_auto_accessor_get_seeds",
+        argNames: ["that"],
+      );
+
+  @override
+  void scaasSdkUserProfileImportReviewAutoAccessorSetAccounts({
+    required ImportReview that,
+    required int accounts,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportReview(
+            that,
+            serializer,
+          );
+          sse_encode_u_32(accounts, serializer);
+          return pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 173,
+          )!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: null,
+        ),
+        constMeta:
+            kScaasSdkUserProfileImportReviewAutoAccessorSetAccountsConstMeta,
+        argValues: [that, accounts],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkUserProfileImportReviewAutoAccessorSetAccountsConstMeta =>
+      const TaskConstMeta(
+        debugName: "ImportReview_auto_accessor_set_accounts",
+        argNames: ["that", "accounts"],
+      );
+
+  @override
+  void scaasSdkUserProfileImportReviewAutoAccessorSetSeeds({
+    required ImportReview that,
+    required int seeds,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportReview(
+            that,
+            serializer,
+          );
+          sse_encode_u_32(seeds, serializer);
+          return pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 174,
+          )!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: null,
+        ),
+        constMeta:
+            kScaasSdkUserProfileImportReviewAutoAccessorSetSeedsConstMeta,
+        argValues: [that, seeds],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkUserProfileImportReviewAutoAccessorSetSeedsConstMeta =>
+      const TaskConstMeta(
+        debugName: "ImportReview_auto_accessor_set_seeds",
+        argNames: ["that", "seeds"],
+      );
+
+  @override
   Future<BlsMultiPart> scaasSdkOpOpBlsMultiPart({
     required Op that,
     required ArcPrepared prepared,
@@ -8821,7 +9247,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 171,
+            funcId: 175,
             port: port_,
           );
         },
@@ -8864,7 +9290,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 172,
+            funcId: 176,
             port: port_,
           );
         },
@@ -8901,7 +9327,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 173,
+            funcId: 177,
             port: port_,
           );
         },
@@ -8942,7 +9368,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 174,
+            funcId: 178,
             port: port_,
           );
         },
@@ -8980,7 +9406,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 175,
+            funcId: 179,
             port: port_,
           );
         },
@@ -9021,7 +9447,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 176,
+            funcId: 180,
             port: port_,
           );
         },
@@ -9065,7 +9491,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 177,
+            funcId: 181,
             port: port_,
           );
         },
@@ -9107,7 +9533,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 178,
+            funcId: 182,
             port: port_,
           );
         },
@@ -9150,7 +9576,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 179,
+            funcId: 183,
             port: port_,
           );
         },
@@ -9192,7 +9618,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 180,
+            funcId: 184,
             port: port_,
           );
         },
@@ -9238,7 +9664,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 181,
+            funcId: 185,
             port: port_,
           );
         },
@@ -9282,7 +9708,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 182,
+            funcId: 186,
             port: port_,
           );
         },
@@ -9323,7 +9749,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 183,
+            funcId: 187,
             port: port_,
           );
         },
@@ -9365,7 +9791,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 184,
+            funcId: 188,
             port: port_,
           );
         },
@@ -9399,7 +9825,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 185,
+            funcId: 189,
             port: port_,
           );
         },
@@ -9432,7 +9858,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 186,
+            funcId: 190,
             port: port_,
           );
         },
@@ -9473,7 +9899,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 187,
+            funcId: 191,
             port: port_,
           );
         },
@@ -9520,7 +9946,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 188,
+            funcId: 192,
             port: port_,
           );
         },
@@ -9556,7 +9982,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 189,
+            funcId: 193,
           )!;
         },
         codec: SseCodec(
@@ -9593,7 +10019,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 190,
+            funcId: 194,
           )!;
         },
         codec: SseCodec(
@@ -9630,7 +10056,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 191,
+            funcId: 195,
           )!;
         },
         codec: SseCodec(
@@ -9667,7 +10093,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 192,
+            funcId: 196,
           )!;
         },
         codec: SseCodec(
@@ -9704,7 +10130,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 193,
+            funcId: 197,
           )!;
         },
         codec: SseCodec(
@@ -9743,7 +10169,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 194,
+            funcId: 198,
           )!;
         },
         codec: SseCodec(
@@ -9782,7 +10208,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 195,
+            funcId: 199,
           )!;
         },
         codec: SseCodec(
@@ -9821,7 +10247,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 196,
+            funcId: 200,
           )!;
         },
         codec: SseCodec(
@@ -9860,7 +10286,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 197,
+            funcId: 201,
           )!;
         },
         codec: SseCodec(
@@ -9899,7 +10325,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 198,
+            funcId: 202,
           )!;
         },
         codec: SseCodec(
@@ -9922,6 +10348,1271 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       );
 
   @override
+  Future<void> crateApiUserProfileProfileHandleAcceptRollback({
+    required ProfileHandle that,
+    required ProfilePart part_,
+    required String name,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle(
+            that,
+            serializer,
+          );
+          sse_encode_profile_part(part_, serializer);
+          sse_encode_String(name, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 203,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kCrateApiUserProfileProfileHandleAcceptRollbackConstMeta,
+        argValues: [that, part_, name],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUserProfileProfileHandleAcceptRollbackConstMeta =>
+      const TaskConstMeta(
+        debugName: "ProfileHandle_accept_rollback",
+        argNames: ["that", "part_", "name"],
+      );
+
+  @override
+  Future<void> crateApiUserProfileProfileHandleChangePassphrase({
+    required ProfileHandle that,
+    required ArcSecretBytes old,
+    required ArcSecretBytes new_,
+    KdfParams? kdf,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle(
+            that,
+            serializer,
+          );
+          sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+            old,
+            serializer,
+          );
+          sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+            new_,
+            serializer,
+          );
+          sse_encode_opt_box_autoadd_kdf_params(kdf, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 204,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kCrateApiUserProfileProfileHandleChangePassphraseConstMeta,
+        argValues: [that, old, new_, kdf],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kCrateApiUserProfileProfileHandleChangePassphraseConstMeta =>
+      const TaskConstMeta(
+        debugName: "ProfileHandle_change_passphrase",
+        argNames: ["that", "old", "new_", "kdf"],
+      );
+
+  @override
+  Future<void> crateApiUserProfileProfileHandleDelete({
+    required ProfileHandle that,
+    required ConfirmDeleteProfile confirm,
+    ConfirmDeleteUnbacked? unbacked,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_confirm_delete_profile(confirm, serializer);
+          sse_encode_opt_box_autoadd_confirm_delete_unbacked(
+            unbacked,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 205,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kCrateApiUserProfileProfileHandleDeleteConstMeta,
+        argValues: [that, confirm, unbacked],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUserProfileProfileHandleDeleteConstMeta =>
+      const TaskConstMeta(
+        debugName: "ProfileHandle_delete",
+        argNames: ["that", "confirm", "unbacked"],
+      );
+
+  @override
+  Future<DeletePreview> crateApiUserProfileProfileHandleDeletePreview({
+    required ProfileHandle that,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle(
+            that,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 206,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_delete_preview,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kCrateApiUserProfileProfileHandleDeletePreviewConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUserProfileProfileHandleDeletePreviewConstMeta =>
+      const TaskConstMeta(
+        debugName: "ProfileHandle_delete_preview",
+        argNames: ["that"],
+      );
+
+  @override
+  Future<void> crateApiUserProfileProfileHandleDisablePlatformUnlock({
+    required ProfileHandle that,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle(
+            that,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 207,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta:
+            kCrateApiUserProfileProfileHandleDisablePlatformUnlockConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kCrateApiUserProfileProfileHandleDisablePlatformUnlockConstMeta =>
+      const TaskConstMeta(
+        debugName: "ProfileHandle_disable_platform_unlock",
+        argNames: ["that"],
+      );
+
+  @override
+  Future<void> crateApiUserProfileProfileHandleEnablePlatformUnlock({
+    required ProfileHandle that,
+    required ArcSecretBytes passphrase,
+    required KeyPolicy policy,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle(
+            that,
+            serializer,
+          );
+          sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+            passphrase,
+            serializer,
+          );
+          sse_encode_box_autoadd_key_policy(policy, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 208,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta:
+            kCrateApiUserProfileProfileHandleEnablePlatformUnlockConstMeta,
+        argValues: [that, passphrase, policy],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kCrateApiUserProfileProfileHandleEnablePlatformUnlockConstMeta =>
+      const TaskConstMeta(
+        debugName: "ProfileHandle_enable_platform_unlock",
+        argNames: ["that", "passphrase", "policy"],
+      );
+
+  @override
+  Future<void> crateApiUserProfileProfileHandleExport({
+    required ProfileHandle that,
+    required ConfirmExportProfile confirm,
+    required ArcSecretBytes profilePassphrase,
+    required ArcSecretBytes exportPassphrase,
+    KdfParams? kdf,
+    required String path,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_confirm_export_profile(confirm, serializer);
+          sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+            profilePassphrase,
+            serializer,
+          );
+          sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+            exportPassphrase,
+            serializer,
+          );
+          sse_encode_opt_box_autoadd_kdf_params(kdf, serializer);
+          sse_encode_String(path, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 209,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kCrateApiUserProfileProfileHandleExportConstMeta,
+        argValues: [
+          that,
+          confirm,
+          profilePassphrase,
+          exportPassphrase,
+          kdf,
+          path,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUserProfileProfileHandleExportConstMeta =>
+      const TaskConstMeta(
+        debugName: "ProfileHandle_export",
+        argNames: [
+          "that",
+          "confirm",
+          "profilePassphrase",
+          "exportPassphrase",
+          "kdf",
+          "path",
+        ],
+      );
+
+  @override
+  Future<void> crateApiUserProfileProfileHandleHide({
+    required ProfileHandle that,
+    required ArcSecretBytes passphrase,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle(
+            that,
+            serializer,
+          );
+          sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+            passphrase,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 210,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kCrateApiUserProfileProfileHandleHideConstMeta,
+        argValues: [that, passphrase],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUserProfileProfileHandleHideConstMeta =>
+      const TaskConstMeta(
+        debugName: "ProfileHandle_hide",
+        argNames: ["that", "passphrase"],
+      );
+
+  @override
+  Future<List<String>> crateApiUserProfileProfileHandleLock({
+    required ProfileHandle that,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle(
+            that,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 211,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_String,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kCrateApiUserProfileProfileHandleLockConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUserProfileProfileHandleLockConstMeta =>
+      const TaskConstMeta(debugName: "ProfileHandle_lock", argNames: ["that"]);
+
+  @override
+  Future<MigratedSeeds?> crateApiUserProfileProfileHandleMigratedSeeds({
+    required ProfileHandle that,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle(
+            that,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 212,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_box_autoadd_migrated_seeds,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kCrateApiUserProfileProfileHandleMigratedSeedsConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUserProfileProfileHandleMigratedSeedsConstMeta =>
+      const TaskConstMeta(
+        debugName: "ProfileHandle_migrated_seeds",
+        argNames: ["that"],
+      );
+
+  @override
+  Future<void> crateApiUserProfileProfileHandleRename({
+    required ProfileHandle that,
+    required ArcSecretBytes name,
+    ArcSecretBytes? passphrase,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle(
+            that,
+            serializer,
+          );
+          sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+            name,
+            serializer,
+          );
+          sse_encode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+            passphrase,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 213,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kCrateApiUserProfileProfileHandleRenameConstMeta,
+        argValues: [that, name, passphrase],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUserProfileProfileHandleRenameConstMeta =>
+      const TaskConstMeta(
+        debugName: "ProfileHandle_rename",
+        argNames: ["that", "name", "passphrase"],
+      );
+
+  @override
+  Future<SdkHandle> crateApiUserProfileProfileHandleSdk({
+    required ProfileHandle that,
+    required List<ChainProfile> chainProfiles,
+    String? rpId,
+    required List<GasTable> gasTables,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle(
+            that,
+            serializer,
+          );
+          sse_encode_list_chain_profile(chainProfiles, serializer);
+          sse_encode_opt_String(rpId, serializer);
+          sse_encode_list_gas_table(gasTables, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 214,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkHandle,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kCrateApiUserProfileProfileHandleSdkConstMeta,
+        argValues: [that, chainProfiles, rpId, gasTables],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUserProfileProfileHandleSdkConstMeta =>
+      const TaskConstMeta(
+        debugName: "ProfileHandle_sdk",
+        argNames: ["that", "chainProfiles", "rpId", "gasTables"],
+      );
+
+  @override
+  Future<void> crateApiUserProfileProfileHandleSetPassphrase({
+    required ProfileHandle that,
+    required ArcSecretBytes passphrase,
+    KdfParams? kdf,
+    Uint8List? keepSettings,
+    ConfirmMigratedSeeds? migrated,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle(
+            that,
+            serializer,
+          );
+          sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+            passphrase,
+            serializer,
+          );
+          sse_encode_opt_box_autoadd_kdf_params(kdf, serializer);
+          sse_encode_opt_list_prim_u_8_strict(keepSettings, serializer);
+          sse_encode_opt_box_autoadd_confirm_migrated_seeds(
+            migrated,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 215,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kCrateApiUserProfileProfileHandleSetPassphraseConstMeta,
+        argValues: [that, passphrase, kdf, keepSettings, migrated],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUserProfileProfileHandleSetPassphraseConstMeta =>
+      const TaskConstMeta(
+        debugName: "ProfileHandle_set_passphrase",
+        argNames: ["that", "passphrase", "kdf", "keepSettings", "migrated"],
+      );
+
+  @override
+  Future<void> crateApiUserProfileProfileHandleSetSettings({
+    required ProfileHandle that,
+    required ProfileSettings settings,
+    ArcSecretBytes? passphrase,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle(
+            that,
+            serializer,
+          );
+          sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileSettings(
+            settings,
+            serializer,
+          );
+          sse_encode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+            passphrase,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 216,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kCrateApiUserProfileProfileHandleSetSettingsConstMeta,
+        argValues: [that, settings, passphrase],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUserProfileProfileHandleSetSettingsConstMeta =>
+      const TaskConstMeta(
+        debugName: "ProfileHandle_set_settings",
+        argNames: ["that", "settings", "passphrase"],
+      );
+
+  @override
+  Future<ProfileSettings> crateApiUserProfileProfileHandleSettings({
+    required ProfileHandle that,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle(
+            that,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 217,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileSettings,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kCrateApiUserProfileProfileHandleSettingsConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUserProfileProfileHandleSettingsConstMeta =>
+      const TaskConstMeta(
+        debugName: "ProfileHandle_settings",
+        argNames: ["that"],
+      );
+
+  @override
+  Future<void> crateApiUserProfileProfileHandleShow({
+    required ProfileHandle that,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle(
+            that,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 218,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kCrateApiUserProfileProfileHandleShowConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUserProfileProfileHandleShowConstMeta =>
+      const TaskConstMeta(debugName: "ProfileHandle_show", argNames: ["that"]);
+
+  @override
+  Future<UserProfileInfo> crateApiUserProfileProfilesHandleCreate({
+    required ProfilesHandle that,
+    required String name,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle(
+            that,
+            serializer,
+          );
+          sse_encode_String(name, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 219,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_user_profile_info,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kCrateApiUserProfileProfilesHandleCreateConstMeta,
+        argValues: [that, name],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUserProfileProfilesHandleCreateConstMeta =>
+      const TaskConstMeta(
+        debugName: "ProfilesHandle_create",
+        argNames: ["that", "name"],
+      );
+
+  @override
+  Future<ProfileHandle> crateApiUserProfileProfilesHandleCreateHidden({
+    required ProfilesHandle that,
+    required ArcSecretBytes name,
+    required ArcSecretBytes passphrase,
+    KdfParams? kdf,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle(
+            that,
+            serializer,
+          );
+          sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+            name,
+            serializer,
+          );
+          sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+            passphrase,
+            serializer,
+          );
+          sse_encode_opt_box_autoadd_kdf_params(kdf, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 220,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kCrateApiUserProfileProfilesHandleCreateHiddenConstMeta,
+        argValues: [that, name, passphrase, kdf],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUserProfileProfilesHandleCreateHiddenConstMeta =>
+      const TaskConstMeta(
+        debugName: "ProfilesHandle_create_hidden",
+        argNames: ["that", "name", "passphrase", "kdf"],
+      );
+
+  @override
+  Future<void> crateApiUserProfileProfilesHandleDeleteLocked({
+    required ProfilesHandle that,
+    required String id,
+    required ConfirmDeleteProfile confirm,
+    required ConfirmDeleteUnreadable unreadable,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle(
+            that,
+            serializer,
+          );
+          sse_encode_String(id, serializer);
+          sse_encode_box_autoadd_confirm_delete_profile(confirm, serializer);
+          sse_encode_box_autoadd_confirm_delete_unreadable(
+            unreadable,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 221,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kCrateApiUserProfileProfilesHandleDeleteLockedConstMeta,
+        argValues: [that, id, confirm, unreadable],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUserProfileProfilesHandleDeleteLockedConstMeta =>
+      const TaskConstMeta(
+        debugName: "ProfilesHandle_delete_locked",
+        argNames: ["that", "id", "confirm", "unreadable"],
+      );
+
+  @override
+  List<Event> crateApiUserProfileProfilesHandleEvents({
+    required ProfilesHandle that,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle(
+            that,
+            serializer,
+          );
+          return pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 222,
+          )!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_event,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiUserProfileProfilesHandleEventsConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUserProfileProfilesHandleEventsConstMeta =>
+      const TaskConstMeta(
+        debugName: "ProfilesHandle_events",
+        argNames: ["that"],
+      );
+
+  @override
+  Future<List<HiddenMatch>> crateApiUserProfileProfilesHandleHiddenMatches({
+    required ProfilesHandle that,
+    required ArcSecretBytes name,
+    required ArcSecretBytes passphrase,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle(
+            that,
+            serializer,
+          );
+          sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+            name,
+            serializer,
+          );
+          sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+            passphrase,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 223,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_hidden_match,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kCrateApiUserProfileProfilesHandleHiddenMatchesConstMeta,
+        argValues: [that, name, passphrase],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUserProfileProfilesHandleHiddenMatchesConstMeta =>
+      const TaskConstMeta(
+        debugName: "ProfilesHandle_hidden_matches",
+        argNames: ["that", "name", "passphrase"],
+      );
+
+  @override
+  Future<UserProfileInfo> crateApiUserProfileProfilesHandleImport({
+    required ProfilesHandle that,
+    required ArcImportReview review,
+    required ImportChoices choices,
+    required ArcSecretBytes profilePassphrase,
+    String? name,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle(
+            that,
+            serializer,
+          );
+          sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
+            review,
+            serializer,
+          );
+          sse_encode_box_autoadd_import_choices(choices, serializer);
+          sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+            profilePassphrase,
+            serializer,
+          );
+          sse_encode_opt_String(name, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 224,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_user_profile_info,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kCrateApiUserProfileProfilesHandleImportConstMeta,
+        argValues: [that, review, choices, profilePassphrase, name],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUserProfileProfilesHandleImportConstMeta =>
+      const TaskConstMeta(
+        debugName: "ProfilesHandle_import",
+        argNames: ["that", "review", "choices", "profilePassphrase", "name"],
+      );
+
+  @override
+  Future<ArcImportReview> crateApiUserProfileProfilesHandleImportPreview({
+    required ProfilesHandle that,
+    required ImportSource source,
+    required ArcSecretBytes exportPassphrase,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_import_source(source, serializer);
+          sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+            exportPassphrase,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 225,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kCrateApiUserProfileProfilesHandleImportPreviewConstMeta,
+        argValues: [that, source, exportPassphrase],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUserProfileProfilesHandleImportPreviewConstMeta =>
+      const TaskConstMeta(
+        debugName: "ProfilesHandle_import_preview",
+        argNames: ["that", "source", "exportPassphrase"],
+      );
+
+  @override
+  Future<List<UserProfileInfo>> crateApiUserProfileProfilesHandleList({
+    required ProfilesHandle that,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle(
+            that,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 226,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_user_profile_info,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kCrateApiUserProfileProfilesHandleListConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUserProfileProfilesHandleListConstMeta =>
+      const TaskConstMeta(debugName: "ProfilesHandle_list", argNames: ["that"]);
+
+  @override
+  Future<ProfileHandle> crateApiUserProfileProfilesHandleOpen({
+    required ProfilesHandle that,
+    required String id,
+    ProfileUnlock? unlock,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle(
+            that,
+            serializer,
+          );
+          sse_encode_String(id, serializer);
+          sse_encode_opt_box_autoadd_profile_unlock(unlock, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 227,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kCrateApiUserProfileProfilesHandleOpenConstMeta,
+        argValues: [that, id, unlock],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUserProfileProfilesHandleOpenConstMeta =>
+      const TaskConstMeta(
+        debugName: "ProfilesHandle_open",
+        argNames: ["that", "id", "unlock"],
+      );
+
+  @override
+  Future<ProfileHandle> crateApiUserProfileProfilesHandleOpenHidden({
+    required ProfilesHandle that,
+    required ArcSecretBytes name,
+    required ArcSecretBytes passphrase,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle(
+            that,
+            serializer,
+          );
+          sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+            name,
+            serializer,
+          );
+          sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+            passphrase,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 228,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kCrateApiUserProfileProfilesHandleOpenHiddenConstMeta,
+        argValues: [that, name, passphrase],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUserProfileProfilesHandleOpenHiddenConstMeta =>
+      const TaskConstMeta(
+        debugName: "ProfilesHandle_open_hidden",
+        argNames: ["that", "name", "passphrase"],
+      );
+
+  @override
+  Future<ProfileHandle> crateApiUserProfileProfilesHandleOpenHiddenMatch({
+    required ProfilesHandle that,
+    required ArcSecretBytes name,
+    required ArcSecretBytes passphrase,
+    required HiddenMatch choice,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle(
+            that,
+            serializer,
+          );
+          sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+            name,
+            serializer,
+          );
+          sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+            passphrase,
+            serializer,
+          );
+          sse_encode_box_autoadd_hidden_match(choice, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 229,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kCrateApiUserProfileProfilesHandleOpenHiddenMatchConstMeta,
+        argValues: [that, name, passphrase, choice],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kCrateApiUserProfileProfilesHandleOpenHiddenMatchConstMeta =>
+      const TaskConstMeta(
+        debugName: "ProfilesHandle_open_hidden_match",
+        argNames: ["that", "name", "passphrase", "choice"],
+      );
+
+  @override
+  Future<void> crateApiUserProfileProfilesHandlePurgeTombstones({
+    required ProfilesHandle that,
+    required ConfirmPurgeTombstones confirm,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_confirm_purge_tombstones(confirm, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 230,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kCrateApiUserProfileProfilesHandlePurgeTombstonesConstMeta,
+        argValues: [that, confirm],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kCrateApiUserProfileProfilesHandlePurgeTombstonesConstMeta =>
+      const TaskConstMeta(
+        debugName: "ProfilesHandle_purge_tombstones",
+        argNames: ["that", "confirm"],
+      );
+
+  @override
+  Future<void> crateApiUserProfileProfilesHandleRebuildIndex({
+    required ProfilesHandle that,
+    required ConfirmRebuildIndex confirm,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_confirm_rebuild_index(confirm, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 231,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kCrateApiUserProfileProfilesHandleRebuildIndexConstMeta,
+        argValues: [that, confirm],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUserProfileProfilesHandleRebuildIndexConstMeta =>
+      const TaskConstMeta(
+        debugName: "ProfilesHandle_rebuild_index",
+        argNames: ["that", "confirm"],
+      );
+
+  @override
   Account crateApiSdkHandleAccount({required SdkHandle that}) {
     return handler.executeSync(
       SyncTask(
@@ -9934,7 +11625,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 199,
+            funcId: 232,
           )!;
         },
         codec: SseCodec(
@@ -9965,7 +11656,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 200,
+            funcId: 233,
           )!;
         },
         codec: SseCodec(
@@ -9996,7 +11687,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 201,
+            funcId: 234,
           )!;
         },
         codec: SseCodec(
@@ -10030,7 +11721,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 202,
+            funcId: 235,
           )!;
         },
         codec: SseCodec(
@@ -10061,7 +11752,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 203,
+            funcId: 236,
           )!;
         },
         codec: SseCodec(
@@ -10091,7 +11782,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 204,
+            funcId: 237,
           )!;
         },
         codec: SseCodec(
@@ -10122,7 +11813,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 205,
+            funcId: 238,
             port: port_,
           );
         },
@@ -10154,7 +11845,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 206,
+            funcId: 239,
           )!;
         },
         codec: SseCodec(
@@ -10185,7 +11876,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 207,
+            funcId: 240,
           )!;
         },
         codec: SseCodec(
@@ -10216,7 +11907,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 208,
+            funcId: 241,
           )!;
         },
         codec: SseCodec(
@@ -10253,7 +11944,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 209,
+            funcId: 242,
             port: port_,
           );
         },
@@ -10289,7 +11980,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 210,
+            funcId: 243,
           )!;
         },
         codec: SseCodec(
@@ -10325,7 +12016,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 211,
+            funcId: 244,
           )!;
         },
         codec: SseCodec(
@@ -10361,7 +12052,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 212,
+            funcId: 245,
           )!;
         },
         codec: SseCodec(
@@ -10396,7 +12087,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 213,
+            funcId: 246,
           )!;
         },
         codec: SseCodec(
@@ -10431,7 +12122,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 214,
+            funcId: 247,
           )!;
         },
         codec: SseCodec(
@@ -10466,7 +12157,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 215,
+            funcId: 248,
           )!;
         },
         codec: SseCodec(
@@ -10501,7 +12192,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 216,
+            funcId: 249,
           )!;
         },
         codec: SseCodec(
@@ -10536,7 +12227,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 217,
+            funcId: 250,
           )!;
         },
         codec: SseCodec(
@@ -10572,7 +12263,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 218,
+            funcId: 251,
           )!;
         },
         codec: SseCodec(
@@ -10607,7 +12298,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 219,
+            funcId: 252,
           )!;
         },
         codec: SseCodec(
@@ -10643,7 +12334,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 220,
+            funcId: 253,
           )!;
         },
         codec: SseCodec(
@@ -10678,7 +12369,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 221,
+            funcId: 254,
           )!;
         },
         codec: SseCodec(
@@ -10713,7 +12404,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 222,
+            funcId: 255,
           )!;
         },
         codec: SseCodec(
@@ -10750,7 +12441,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 223,
+            funcId: 256,
           )!;
         },
         codec: SseCodec(
@@ -10788,7 +12479,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 224,
+            funcId: 257,
           )!;
         },
         codec: SseCodec(
@@ -10826,7 +12517,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 225,
+            funcId: 258,
           )!;
         },
         codec: SseCodec(
@@ -10863,7 +12554,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 226,
+            funcId: 259,
           )!;
         },
         codec: SseCodec(
@@ -10900,7 +12591,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 227,
+            funcId: 260,
           )!;
         },
         codec: SseCodec(
@@ -10937,7 +12628,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 228,
+            funcId: 261,
           )!;
         },
         codec: SseCodec(
@@ -10974,7 +12665,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 229,
+            funcId: 262,
           )!;
         },
         codec: SseCodec(
@@ -11011,7 +12702,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 230,
+            funcId: 263,
           )!;
         },
         codec: SseCodec(
@@ -11049,7 +12740,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 231,
+            funcId: 264,
           )!;
         },
         codec: SseCodec(
@@ -11086,7 +12777,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 232,
+            funcId: 265,
           )!;
         },
         codec: SseCodec(
@@ -11124,7 +12815,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 233,
+            funcId: 266,
           )!;
         },
         codec: SseCodec(
@@ -11161,7 +12852,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 234,
+            funcId: 267,
           )!;
         },
         codec: SseCodec(
@@ -11200,7 +12891,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 235,
+            funcId: 268,
           )!;
         },
         codec: SseCodec(
@@ -11232,7 +12923,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 236,
+            funcId: 269,
             port: port_,
           );
         },
@@ -11270,7 +12961,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 237,
+            funcId: 270,
             port: port_,
           );
         },
@@ -11305,7 +12996,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 238,
+            funcId: 271,
             port: port_,
           );
         },
@@ -11354,7 +13045,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 239,
+            funcId: 272,
             port: port_,
           );
         },
@@ -11393,7 +13084,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 240,
+            funcId: 273,
             port: port_,
           );
         },
@@ -11432,7 +13123,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 241,
+            funcId: 274,
             port: port_,
           );
         },
@@ -11474,7 +13165,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 242,
+            funcId: 275,
             port: port_,
           );
         },
@@ -11516,7 +13207,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 243,
+            funcId: 276,
             port: port_,
           );
         },
@@ -11555,7 +13246,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 244,
+            funcId: 277,
             port: port_,
           );
         },
@@ -11599,7 +13290,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 245,
+            funcId: 278,
             port: port_,
           );
         },
@@ -11645,7 +13336,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 246,
+            funcId: 279,
             port: port_,
           );
         },
@@ -11684,7 +13375,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 247,
+            funcId: 280,
             port: port_,
           );
         },
@@ -11723,7 +13414,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 248,
+            funcId: 281,
             port: port_,
           );
         },
@@ -11767,7 +13458,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 249,
+            funcId: 282,
             port: port_,
           );
         },
@@ -11806,7 +13497,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 250,
+            funcId: 283,
             port: port_,
           );
         },
@@ -11847,7 +13538,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 251,
+            funcId: 284,
             port: port_,
           );
         },
@@ -11882,7 +13573,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 252,
+            funcId: 285,
             port: port_,
           );
         },
@@ -11921,7 +13612,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 253,
+            funcId: 286,
             port: port_,
           );
         },
@@ -11952,7 +13643,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 254,
+            funcId: 287,
             port: port_,
           );
         },
@@ -11989,7 +13680,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 255,
+            funcId: 288,
             port: port_,
           );
         },
@@ -12035,7 +13726,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 256,
+            funcId: 289,
             port: port_,
           );
         },
@@ -12074,7 +13765,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 257,
+            funcId: 290,
             port: port_,
           );
         },
@@ -12120,7 +13811,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 258,
+            funcId: 291,
             port: port_,
           );
         },
@@ -12159,7 +13850,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 259,
+            funcId: 292,
             port: port_,
           );
         },
@@ -12197,7 +13888,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 260,
+            funcId: 293,
             port: port_,
           );
         },
@@ -12236,7 +13927,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 261,
+            funcId: 294,
             port: port_,
           );
         },
@@ -12268,7 +13959,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 262,
+            funcId: 295,
             port: port_,
           );
         },
@@ -12307,7 +13998,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 263,
+            funcId: 296,
             port: port_,
           );
         },
@@ -12349,7 +14040,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 264,
+            funcId: 297,
             port: port_,
           );
         },
@@ -12392,7 +14083,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 265,
+            funcId: 298,
             port: port_,
           );
         },
@@ -12434,7 +14125,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 266,
+            funcId: 299,
             port: port_,
           );
         },
@@ -12474,7 +14165,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 267,
+            funcId: 300,
             port: port_,
           );
         },
@@ -12519,7 +14210,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 268,
+            funcId: 301,
             port: port_,
           );
         },
@@ -12560,7 +14251,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 269,
+            funcId: 302,
             port: port_,
           );
         },
@@ -12599,7 +14290,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 270,
+            funcId: 303,
             port: port_,
           );
         },
@@ -12639,7 +14330,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 271,
+            funcId: 304,
             port: port_,
           );
         },
@@ -12679,7 +14370,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 272,
+            funcId: 305,
             port: port_,
           );
         },
@@ -12719,7 +14410,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 273,
+            funcId: 306,
             port: port_,
           );
         },
@@ -12759,7 +14450,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 274,
+            funcId: 307,
             port: port_,
           );
         },
@@ -12799,7 +14490,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 275,
+            funcId: 308,
             port: port_,
           );
         },
@@ -12838,7 +14529,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 276,
+            funcId: 309,
             port: port_,
           );
         },
@@ -12878,7 +14569,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 277,
+            funcId: 310,
             port: port_,
           );
         },
@@ -12918,7 +14609,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 278,
+            funcId: 311,
             port: port_,
           );
         },
@@ -12958,7 +14649,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 279,
+            funcId: 312,
             port: port_,
           );
         },
@@ -12998,7 +14689,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 280,
+            funcId: 313,
             port: port_,
           );
         },
@@ -13038,7 +14729,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 281,
+            funcId: 314,
             port: port_,
           );
         },
@@ -13078,7 +14769,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 282,
+            funcId: 315,
             port: port_,
           );
         },
@@ -13118,7 +14809,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 283,
+            funcId: 316,
             port: port_,
           );
         },
@@ -13158,7 +14849,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 284,
+            funcId: 317,
             port: port_,
           );
         },
@@ -13198,7 +14889,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 285,
+            funcId: 318,
             port: port_,
           );
         },
@@ -13238,7 +14929,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 286,
+            funcId: 319,
             port: port_,
           );
         },
@@ -13278,7 +14969,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 287,
+            funcId: 320,
             port: port_,
           );
         },
@@ -13318,7 +15009,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 288,
+            funcId: 321,
             port: port_,
           );
         },
@@ -13358,7 +15049,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 289,
+            funcId: 322,
             port: port_,
           );
         },
@@ -13398,7 +15089,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 290,
+            funcId: 323,
             port: port_,
           );
         },
@@ -13438,7 +15129,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 291,
+            funcId: 324,
             port: port_,
           );
         },
@@ -13479,7 +15170,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 292,
+            funcId: 325,
             port: port_,
           );
         },
@@ -13512,7 +15203,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 293,
+            funcId: 326,
             port: port_,
           );
         },
@@ -13539,7 +15230,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 294,
+            funcId: 327,
           )!;
         },
         codec: SseCodec(
@@ -13569,7 +15260,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 295,
+            funcId: 328,
           )!;
         },
         codec: SseCodec(
@@ -13600,7 +15291,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 296,
+            funcId: 329,
           )!;
         },
         codec: SseCodec(
@@ -13639,7 +15330,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 297,
+            funcId: 330,
           )!;
         },
         codec: SseCodec(
@@ -13669,7 +15360,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 298,
+            funcId: 331,
           )!;
         },
         codec: SseCodec(
@@ -13703,7 +15394,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 299,
+            funcId: 332,
           )!;
         },
         codec: SseCodec(
@@ -13733,7 +15424,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 300,
+            funcId: 333,
           )!;
         },
         codec: SseCodec(
@@ -13766,7 +15457,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 301,
+            funcId: 334,
           )!;
         },
         codec: SseCodec(
@@ -13800,7 +15491,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 302,
+            funcId: 335,
             port: port_,
           );
         },
@@ -13829,7 +15520,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 303,
+            funcId: 336,
           )!;
         },
         codec: SseCodec(
@@ -13855,7 +15546,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 304,
+            funcId: 337,
             port: port_,
           );
         },
@@ -13882,7 +15573,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 305,
+            funcId: 338,
             port: port_,
           );
         },
@@ -13910,7 +15601,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 306,
+            funcId: 339,
             port: port_,
           );
         },
@@ -13930,6 +15621,130 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       const TaskConstMeta(debugName: "gas_table_parse", argNames: ["text"]);
 
   @override
+  (int, int) crateApiUserProfileImportReviewCounts({
+    required ArcImportReview r,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
+            r,
+            serializer,
+          );
+          return pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 340,
+          )!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_record_u_32_u_32,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiUserProfileImportReviewCountsConstMeta,
+        argValues: [r],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUserProfileImportReviewCountsConstMeta =>
+      const TaskConstMeta(debugName: "import_review_counts", argNames: ["r"]);
+
+  @override
+  bool crateApiUserProfileImportReviewHidden({required ArcImportReview r}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
+            r,
+            serializer,
+          );
+          return pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 341,
+          )!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiUserProfileImportReviewHiddenConstMeta,
+        argValues: [r],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUserProfileImportReviewHiddenConstMeta =>
+      const TaskConstMeta(debugName: "import_review_hidden", argNames: ["r"]);
+
+  @override
+  String crateApiUserProfileImportReviewName({required ArcImportReview r}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
+            r,
+            serializer,
+          );
+          return pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 342,
+          )!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiUserProfileImportReviewNameConstMeta,
+        argValues: [r],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUserProfileImportReviewNameConstMeta =>
+      const TaskConstMeta(debugName: "import_review_name", argNames: ["r"]);
+
+  @override
+  List<ReviewItem> crateApiUserProfileImportReviewSettings({
+    required ArcImportReview r,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
+            r,
+            serializer,
+          );
+          return pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 343,
+          )!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_review_item,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiUserProfileImportReviewSettingsConstMeta,
+        argValues: [r],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUserProfileImportReviewSettingsConstMeta =>
+      const TaskConstMeta(debugName: "import_review_settings", argNames: ["r"]);
+
+  @override
   Future<bool> scaasSdkVaultKeystoreIsUuid4({required String s}) {
     return handler.executeNormal(
       NormalTask(
@@ -13939,7 +15754,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 307,
+            funcId: 344,
             port: port_,
           );
         },
@@ -13967,7 +15782,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 308,
+            funcId: 345,
           )!;
         },
         codec: SseCodec(
@@ -13995,7 +15810,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 309,
+            funcId: 346,
           )!;
         },
         codec: SseCodec(
@@ -14022,7 +15837,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 310,
+            funcId: 347,
             port: port_,
           );
         },
@@ -14049,7 +15864,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 311,
+            funcId: 348,
             port: port_,
           );
         },
@@ -14076,7 +15891,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 312,
+            funcId: 349,
           )!;
         },
         codec: SseCodec(
@@ -14107,7 +15922,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 313,
+            funcId: 350,
             port: port_,
           );
         },
@@ -14138,7 +15953,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 314,
+            funcId: 351,
             port: port_,
           );
         },
@@ -14171,7 +15986,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 315,
+            funcId: 352,
             port: port_,
           );
         },
@@ -14203,7 +16018,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 316,
+            funcId: 353,
             port: port_,
           );
         },
@@ -14231,7 +16046,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 317,
+            funcId: 354,
             port: port_,
           );
         },
@@ -14272,7 +16087,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 318,
+            funcId: 355,
           )!;
         },
         codec: SseCodec(
@@ -14305,7 +16120,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 319,
+            funcId: 356,
           )!;
         },
         codec: SseCodec(
@@ -14335,7 +16150,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 320,
+            funcId: 357,
           )!;
         },
         codec: SseCodec(
@@ -14361,7 +16176,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 321,
+            funcId: 358,
             port: port_,
           );
         },
@@ -14380,6 +16195,196 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       const TaskConstMeta(debugName: "presence_default", argNames: []);
 
   @override
+  ProfileSettings crateApiUserProfileProfileSettingsFromJson({
+    required String text,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(text, serializer);
+          return pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 359,
+          )!;
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileSettings,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kCrateApiUserProfileProfileSettingsFromJsonConstMeta,
+        argValues: [text],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUserProfileProfileSettingsFromJsonConstMeta =>
+      const TaskConstMeta(
+        debugName: "profile_settings_from_json",
+        argNames: ["text"],
+      );
+
+  @override
+  String crateApiUserProfileProfileSettingsJson({required ProfileSettings s}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileSettings(
+            s,
+            serializer,
+          );
+          return pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 360,
+          )!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kCrateApiUserProfileProfileSettingsJsonConstMeta,
+        argValues: [s],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUserProfileProfileSettingsJsonConstMeta =>
+      const TaskConstMeta(debugName: "profile_settings_json", argNames: ["s"]);
+
+  @override
+  Future<ProfilesHandle> crateApiUserProfileProfilesNew({
+    required int expectApi,
+    required BigInt needFeatures,
+    required String root,
+    required Limits limits,
+    required int kdfMaxKib,
+    required bool keychain,
+    required FutureOr<KeychainAnswer> Function(String) keychainGet,
+    required FutureOr<bool> Function(String, Uint8List) keychainPut,
+    required FutureOr<bool> Function(String) keychainRemove,
+    required FutureOr<PasskeyAnswer> Function(String, String, List<Uint8List>)
+    authCreatePasskey,
+    required FutureOr<AssertionAnswer> Function(AssertionRequest, BigInt)
+    authGetAssertion,
+    required FutureOr<AuthError?> Function(
+      String,
+      Uint8List,
+      String,
+      KeyPolicy?,
+      BigInt,
+    )
+    authPlatformSecret,
+    required FutureOr<SeKeyAnswer> Function(KeyPolicy) authP256Generate,
+    required FutureOr<SignAnswer> Function(String, Uint8List, String)
+    authP256Sign,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_32(expectApi, serializer);
+          sse_encode_u_64(needFeatures, serializer);
+          sse_encode_String(root, serializer);
+          sse_encode_box_autoadd_limits(limits, serializer);
+          sse_encode_u_32(kdfMaxKib, serializer);
+          sse_encode_bool(keychain, serializer);
+          sse_encode_DartFn_Inputs_String_Output_keychain_answer_AnyhowException(
+            keychainGet,
+            serializer,
+          );
+          sse_encode_DartFn_Inputs_String_list_prim_u_8_strict_Output_bool_AnyhowException(
+            keychainPut,
+            serializer,
+          );
+          sse_encode_DartFn_Inputs_String_Output_bool_AnyhowException(
+            keychainRemove,
+            serializer,
+          );
+          sse_encode_DartFn_Inputs_String_String_list_list_prim_u_8_strict_Output_passkey_answer_AnyhowException(
+            authCreatePasskey,
+            serializer,
+          );
+          sse_encode_DartFn_Inputs_assertion_request_u_64_Output_assertion_answer_AnyhowException(
+            authGetAssertion,
+            serializer,
+          );
+          sse_encode_DartFn_Inputs_String_list_prim_u_8_strict_String_opt_box_autoadd_key_policy_u_64_Output_opt_box_autoadd_auth_error_AnyhowException(
+            authPlatformSecret,
+            serializer,
+          );
+          sse_encode_DartFn_Inputs_key_policy_Output_se_key_answer_AnyhowException(
+            authP256Generate,
+            serializer,
+          );
+          sse_encode_DartFn_Inputs_String_list_prim_u_8_strict_String_Output_sign_answer_AnyhowException(
+            authP256Sign,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 361,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kCrateApiUserProfileProfilesNewConstMeta,
+        argValues: [
+          expectApi,
+          needFeatures,
+          root,
+          limits,
+          kdfMaxKib,
+          keychain,
+          keychainGet,
+          keychainPut,
+          keychainRemove,
+          authCreatePasskey,
+          authGetAssertion,
+          authPlatformSecret,
+          authP256Generate,
+          authP256Sign,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiUserProfileProfilesNewConstMeta =>
+      const TaskConstMeta(
+        debugName: "profiles_new",
+        argNames: [
+          "expectApi",
+          "needFeatures",
+          "root",
+          "limits",
+          "kdfMaxKib",
+          "keychain",
+          "keychainGet",
+          "keychainPut",
+          "keychainRemove",
+          "authCreatePasskey",
+          "authGetAssertion",
+          "authPlatformSecret",
+          "authP256Generate",
+          "authP256Sign",
+        ],
+      );
+
+  @override
   Future<RegisterAttrs> scaasSdkAccountRegisterAttrsDefault() {
     return handler.executeNormal(
       NormalTask(
@@ -14388,7 +16393,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 322,
+            funcId: 362,
             port: port_,
           );
         },
@@ -14418,7 +16423,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 323,
+            funcId: 363,
             port: port_,
           );
         },
@@ -14452,7 +16457,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 324,
+            funcId: 364,
             port: port_,
           );
         },
@@ -14483,7 +16488,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 325,
+            funcId: 365,
             port: port_,
           );
         },
@@ -14517,7 +16522,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 326,
+            funcId: 366,
           )!;
         },
         codec: SseCodec(
@@ -14544,7 +16549,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 327,
+            funcId: 367,
             port: port_,
           );
         },
@@ -14650,7 +16655,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 328,
+            funcId: 368,
             port: port_,
           );
         },
@@ -14719,7 +16724,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 329,
+            funcId: 369,
           )!;
         },
         codec: SseCodec(
@@ -14749,7 +16754,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 330,
+            funcId: 370,
           )!;
         },
         codec: SseCodec(
@@ -14776,7 +16781,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 331,
+            funcId: 371,
           )!;
         },
         codec: SseCodec(
@@ -14813,7 +16818,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 332,
+            funcId: 372,
             port: port_,
           );
         },
@@ -14844,7 +16849,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 333,
+            funcId: 373,
             port: port_,
           );
         },
@@ -14874,7 +16879,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 334,
+            funcId: 374,
             port: port_,
           );
         },
@@ -14906,7 +16911,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 335,
+            funcId: 375,
             port: port_,
           );
         },
@@ -14934,7 +16939,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 336,
+            funcId: 376,
             port: port_,
           );
         },
@@ -14952,6 +16957,76 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
 
   TaskConstMeta get kScaasSdkLineUaLinePqzTargetConstMeta =>
       const TaskConstMeta(debugName: "ua_line_pqz_target", argNames: ["that"]);
+
+  Future<void> Function(int, dynamic)
+  encode_DartFn_Inputs_String_Output_bool_AnyhowException(
+    FutureOr<bool> Function(String) raw,
+  ) {
+    return (callId, rawArg0) async {
+      final arg0 = dco_decode_String(rawArg0);
+
+      Box<bool>? rawOutput;
+      Box<AnyhowException>? rawError;
+      try {
+        rawOutput = Box(await raw(arg0));
+      } catch (e, s) {
+        rawError = Box(AnyhowException("$e\n\n$s"));
+      }
+
+      final serializer = SseSerializer(generalizedFrbRustBinding);
+      assert((rawOutput != null) ^ (rawError != null));
+      if (rawOutput != null) {
+        serializer.buffer.putUint8(0);
+        sse_encode_bool(rawOutput.value, serializer);
+      } else {
+        serializer.buffer.putUint8(1);
+        sse_encode_AnyhowException(rawError!.value, serializer);
+      }
+      final output = serializer.intoRaw();
+
+      generalizedFrbRustBinding.dartFnDeliverOutput(
+        callId: callId,
+        ptr: output.ptr,
+        rustVecLen: output.rustVecLen,
+        dataLen: output.dataLen,
+      );
+    };
+  }
+
+  Future<void> Function(int, dynamic)
+  encode_DartFn_Inputs_String_Output_keychain_answer_AnyhowException(
+    FutureOr<KeychainAnswer> Function(String) raw,
+  ) {
+    return (callId, rawArg0) async {
+      final arg0 = dco_decode_String(rawArg0);
+
+      Box<KeychainAnswer>? rawOutput;
+      Box<AnyhowException>? rawError;
+      try {
+        rawOutput = Box(await raw(arg0));
+      } catch (e, s) {
+        rawError = Box(AnyhowException("$e\n\n$s"));
+      }
+
+      final serializer = SseSerializer(generalizedFrbRustBinding);
+      assert((rawOutput != null) ^ (rawError != null));
+      if (rawOutput != null) {
+        serializer.buffer.putUint8(0);
+        sse_encode_keychain_answer(rawOutput.value, serializer);
+      } else {
+        serializer.buffer.putUint8(1);
+        sse_encode_AnyhowException(rawError!.value, serializer);
+      }
+      final output = serializer.intoRaw();
+
+      generalizedFrbRustBinding.dartFnDeliverOutput(
+        callId: callId,
+        ptr: output.ptr,
+        rustVecLen: output.rustVecLen,
+        dataLen: output.dataLen,
+      );
+    };
+  }
 
   Future<void> Function(int, dynamic)
   encode_DartFn_Inputs_String_Output_store_answer_AnyhowException(
@@ -15046,6 +17121,42 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       if (rawOutput != null) {
         serializer.buffer.putUint8(0);
         sse_encode_passkey_answer(rawOutput.value, serializer);
+      } else {
+        serializer.buffer.putUint8(1);
+        sse_encode_AnyhowException(rawError!.value, serializer);
+      }
+      final output = serializer.intoRaw();
+
+      generalizedFrbRustBinding.dartFnDeliverOutput(
+        callId: callId,
+        ptr: output.ptr,
+        rustVecLen: output.rustVecLen,
+        dataLen: output.dataLen,
+      );
+    };
+  }
+
+  Future<void> Function(int, dynamic, dynamic)
+  encode_DartFn_Inputs_String_list_prim_u_8_strict_Output_bool_AnyhowException(
+    FutureOr<bool> Function(String, Uint8List) raw,
+  ) {
+    return (callId, rawArg0, rawArg1) async {
+      final arg0 = dco_decode_String(rawArg0);
+      final arg1 = dco_decode_list_prim_u_8_strict(rawArg1);
+
+      Box<bool>? rawOutput;
+      Box<AnyhowException>? rawError;
+      try {
+        rawOutput = Box(await raw(arg0, arg1));
+      } catch (e, s) {
+        rawError = Box(AnyhowException("$e\n\n$s"));
+      }
+
+      final serializer = SseSerializer(generalizedFrbRustBinding);
+      assert((rawOutput != null) ^ (rawError != null));
+      if (rawOutput != null) {
+        serializer.buffer.putUint8(0);
+        sse_encode_bool(rawOutput.value, serializer);
       } else {
         serializer.buffer.putUint8(1);
         sse_encode_AnyhowException(rawError!.value, serializer);
@@ -15307,6 +17418,14 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAllowOpaqueCall;
 
   RustArcIncrementStrongCountFnType
+  get rust_arc_increment_strong_count_ArcImportReview => wire
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview;
+
+  RustArcDecrementStrongCountFnType
+  get rust_arc_decrement_strong_count_ArcImportReview => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview;
+
+  RustArcIncrementStrongCountFnType
   get rust_arc_increment_strong_count_ArcPrepared => wire
       .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPrepared;
 
@@ -15395,6 +17514,14 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEndpointAuth;
 
   RustArcIncrementStrongCountFnType
+  get rust_arc_increment_strong_count_ImportReview => wire
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportReview;
+
+  RustArcDecrementStrongCountFnType
+  get rust_arc_decrement_strong_count_ImportReview => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportReview;
+
+  RustArcIncrementStrongCountFnType
   get rust_arc_increment_strong_count_Op => wire
       .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerOp;
 
@@ -15417,6 +17544,30 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   RustArcDecrementStrongCountFnType
   get rust_arc_decrement_strong_count_Prepared => wire
       .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPrepared;
+
+  RustArcIncrementStrongCountFnType
+  get rust_arc_increment_strong_count_ProfileHandle => wire
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle;
+
+  RustArcDecrementStrongCountFnType
+  get rust_arc_decrement_strong_count_ProfileHandle => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle;
+
+  RustArcIncrementStrongCountFnType
+  get rust_arc_increment_strong_count_ProfileSettings => wire
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileSettings;
+
+  RustArcDecrementStrongCountFnType
+  get rust_arc_decrement_strong_count_ProfileSettings => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileSettings;
+
+  RustArcIncrementStrongCountFnType
+  get rust_arc_increment_strong_count_ProfilesHandle => wire
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle;
+
+  RustArcDecrementStrongCountFnType
+  get rust_arc_decrement_strong_count_ProfilesHandle => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle;
 
   RustArcIncrementStrongCountFnType
   get rust_arc_increment_strong_count_SdkError => wire
@@ -15489,6 +17640,15 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return AllowOpaqueCallImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
+  ArcImportReview
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ArcImportReviewImpl.frbInternalDcoDecode(raw as List<dynamic>);
   }
 
   @protected
@@ -15591,6 +17751,15 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ImportReview
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportReview(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ImportReviewImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
   Op
   dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerOp(
     dynamic raw,
@@ -15606,6 +17775,33 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return PqzVerdictRequestImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
+  ProfileHandle
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ProfileHandleImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
+  ProfileSettings
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileSettings(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ProfileSettingsImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
+  ProfilesHandle
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ProfilesHandleImpl.frbInternalDcoDecode(raw as List<dynamic>);
   }
 
   @protected
@@ -15672,6 +17868,15 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ImportReview
+  dco_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportReview(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ImportReviewImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
   PqzVerdictRequest
   dco_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPqzVerdictRequest(
     dynamic raw,
@@ -15705,6 +17910,15 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return AdminImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
+  ArcImportReview
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ArcImportReviewImpl.frbInternalDcoDecode(raw as List<dynamic>);
   }
 
   @protected
@@ -15798,6 +18012,15 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ImportReview
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportReview(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ImportReviewImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
   Op
   dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerOp(
     dynamic raw,
@@ -15822,6 +18045,33 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return PreparedImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
+  ProfileHandle
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ProfileHandleImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
+  ProfileSettings
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileSettings(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ProfileSettingsImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
+  ProfilesHandle
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ProfilesHandleImpl.frbInternalDcoDecode(raw as List<dynamic>);
   }
 
   @protected
@@ -15870,6 +18120,22 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  FutureOr<bool> Function(String)
+  dco_decode_DartFn_Inputs_String_Output_bool_AnyhowException(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    throw UnimplementedError('');
+  }
+
+  @protected
+  FutureOr<KeychainAnswer> Function(String)
+  dco_decode_DartFn_Inputs_String_Output_keychain_answer_AnyhowException(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    throw UnimplementedError('');
+  }
+
+  @protected
   FutureOr<StoreAnswer> Function(String)
   dco_decode_DartFn_Inputs_String_Output_store_answer_AnyhowException(
     dynamic raw,
@@ -15890,6 +18156,15 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   @protected
   FutureOr<PasskeyAnswer> Function(String, String, List<Uint8List>)
   dco_decode_DartFn_Inputs_String_String_list_list_prim_u_8_strict_Output_passkey_answer_AnyhowException(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    throw UnimplementedError('');
+  }
+
+  @protected
+  FutureOr<bool> Function(String, Uint8List)
+  dco_decode_DartFn_Inputs_String_list_prim_u_8_strict_Output_bool_AnyhowException(
     dynamic raw,
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -15979,6 +18254,15 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return AllowOpaqueCallImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
+  ArcImportReview
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ArcImportReviewImpl.frbInternalDcoDecode(raw as List<dynamic>);
   }
 
   @protected
@@ -16081,6 +18365,15 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ImportReview
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportReview(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ImportReviewImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
   Op
   dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerOp(
     dynamic raw,
@@ -16105,6 +18398,33 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return PreparedImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
+  ProfileHandle
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ProfileHandleImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
+  ProfileSettings
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileSettings(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ProfileSettingsImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
+  ProfilesHandle
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ProfilesHandleImpl.frbInternalDcoDecode(raw as List<dynamic>);
   }
 
   @protected
@@ -16439,6 +18759,17 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ArcSecretBytes
+  dco_decode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+      raw,
+    );
+  }
+
+  @protected
   EndpointAuth
   dco_decode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEndpointAuth(
     dynamic raw,
@@ -16534,11 +18865,73 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  Caps dco_decode_box_autoadd_caps(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_caps(raw);
+  }
+
+  @protected
+  ConfirmDeleteProfile dco_decode_box_autoadd_confirm_delete_profile(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_confirm_delete_profile(raw);
+  }
+
+  @protected
+  ConfirmDeleteUnbacked dco_decode_box_autoadd_confirm_delete_unbacked(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_confirm_delete_unbacked(raw);
+  }
+
+  @protected
+  ConfirmDeleteUnreadable dco_decode_box_autoadd_confirm_delete_unreadable(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_confirm_delete_unreadable(raw);
+  }
+
+  @protected
+  ConfirmExportProfile dco_decode_box_autoadd_confirm_export_profile(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_confirm_export_profile(raw);
+  }
+
+  @protected
   ConfirmImportedResign dco_decode_box_autoadd_confirm_imported_resign(
     dynamic raw,
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_confirm_imported_resign(raw);
+  }
+
+  @protected
+  ConfirmMigratedSeeds dco_decode_box_autoadd_confirm_migrated_seeds(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_confirm_migrated_seeds(raw);
+  }
+
+  @protected
+  ConfirmPurgeTombstones dco_decode_box_autoadd_confirm_purge_tombstones(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_confirm_purge_tombstones(raw);
+  }
+
+  @protected
+  ConfirmRebuildIndex dco_decode_box_autoadd_confirm_rebuild_index(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_confirm_rebuild_index(raw);
   }
 
   @protected
@@ -16622,9 +19015,21 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  HiddenMatch dco_decode_box_autoadd_hidden_match(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_hidden_match(raw);
+  }
+
+  @protected
   HolderKind dco_decode_box_autoadd_holder_kind(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_holder_kind(raw);
+  }
+
+  @protected
+  ImportChoices dco_decode_box_autoadd_import_choices(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_import_choices(raw);
   }
 
   @protected
@@ -16640,6 +19045,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ImportSource dco_decode_box_autoadd_import_source(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_import_source(raw);
+  }
+
+  @protected
   ImportWords dco_decode_box_autoadd_import_words(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_import_words(raw);
@@ -16649,6 +19060,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ImportedKey dco_decode_box_autoadd_imported_key(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_imported_key(raw);
+  }
+
+  @protected
+  KdfParams dco_decode_box_autoadd_kdf_params(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_kdf_params(raw);
   }
 
   @protected
@@ -16685,6 +19102,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   LiquidityOrder dco_decode_box_autoadd_liquidity_order(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_liquidity_order(raw);
+  }
+
+  @protected
+  MigratedSeeds dco_decode_box_autoadd_migrated_seeds(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_migrated_seeds(raw);
   }
 
   @protected
@@ -16805,6 +19228,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   PqzWrapShield dco_decode_box_autoadd_pqz_wrap_shield(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_pqz_wrap_shield(raw);
+  }
+
+  @protected
+  ProfileUnlock dco_decode_box_autoadd_profile_unlock(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_profile_unlock(raw);
   }
 
   @protected
@@ -17564,6 +19993,19 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  Caps dco_decode_caps(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return Caps(
+      maxFeePerGas: dco_decode_opt_String(arr[0]),
+      maxGas: dco_decode_opt_box_autoadd_u_64(arr[1]),
+      maxCost: dco_decode_opt_String(arr[2]),
+    );
+  }
+
+  @protected
   ChainProfile dco_decode_chain_profile(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -17604,12 +20046,85 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ConfirmDeleteProfile dco_decode_confirm_delete_profile(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 1)
+      throw Exception('unexpected arr length: expect 1 but see ${arr.length}');
+    return ConfirmDeleteProfile(
+      name:
+          dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+            arr[0],
+          ),
+    );
+  }
+
+  @protected
+  ConfirmDeleteUnbacked dco_decode_confirm_delete_unbacked(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 0)
+      throw Exception('unexpected arr length: expect 0 but see ${arr.length}');
+    return ConfirmDeleteUnbacked();
+  }
+
+  @protected
+  ConfirmDeleteUnreadable dco_decode_confirm_delete_unreadable(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 0)
+      throw Exception('unexpected arr length: expect 0 but see ${arr.length}');
+    return ConfirmDeleteUnreadable();
+  }
+
+  @protected
+  ConfirmExportProfile dco_decode_confirm_export_profile(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 1)
+      throw Exception('unexpected arr length: expect 1 but see ${arr.length}');
+    return ConfirmExportProfile(
+      name:
+          dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+            arr[0],
+          ),
+    );
+  }
+
+  @protected
   ConfirmImportedResign dco_decode_confirm_imported_resign(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
     if (arr.length != 1)
       throw Exception('unexpected arr length: expect 1 but see ${arr.length}');
     return ConfirmImportedResign(contract: dco_decode_String(arr[0]));
+  }
+
+  @protected
+  ConfirmMigratedSeeds dco_decode_confirm_migrated_seeds(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 1)
+      throw Exception('unexpected arr length: expect 1 but see ${arr.length}');
+    return ConfirmMigratedSeeds(seeds: dco_decode_u_32(arr[0]));
+  }
+
+  @protected
+  ConfirmPurgeTombstones dco_decode_confirm_purge_tombstones(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 0)
+      throw Exception('unexpected arr length: expect 0 but see ${arr.length}');
+    return ConfirmPurgeTombstones();
+  }
+
+  @protected
+  ConfirmRebuildIndex dco_decode_confirm_rebuild_index(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 0)
+      throw Exception('unexpected arr length: expect 0 but see ${arr.length}');
+    return ConfirmRebuildIndex();
   }
 
   @protected
@@ -17719,6 +20234,18 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  DeletePreview dco_decode_delete_preview(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return DeletePreview(
+      seeds: dco_decode_u_32(arr[0]),
+      unbacked: dco_decode_u_32(arr[1]),
+    );
+  }
+
+  @protected
   DeriveChild dco_decode_derive_child(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -17749,6 +20276,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
             arr[3],
           ),
     );
+  }
+
+  @protected
+  EndpointList dco_decode_endpoint_list(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return EndpointList.values[raw as int];
   }
 
   @protected
@@ -17809,6 +20342,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
         return Event_ProfileRollback();
       case 13:
         return Event_ProfileDamaged();
+      case 14:
+        return Event_ProfileKeychainStale();
       default:
         throw Exception("unreachable");
     }
@@ -18063,6 +20598,18 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  HiddenMatch dco_decode_hidden_match(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return HiddenMatch(
+      index: dco_decode_u_32(arr[0]),
+      createdMs: dco_decode_u_64(arr[1]),
+    );
+  }
+
+  @protected
   HistoryItem dco_decode_history_item(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -18111,6 +20658,18 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ImportChoices dco_decode_import_choices(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return ImportChoices(
+      confirm: dco_decode_list_prim_u_32_strict(arr[0]),
+      kdf: dco_decode_opt_box_autoadd_kdf_params(arr[1]),
+    );
+  }
+
+  @protected
   ImportExpect dco_decode_import_expect(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -18127,8 +20686,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ImportKey dco_decode_import_key(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 4)
-      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
     return ImportKey(
       seed: dco_decode_String(arr[0]),
       network: dco_decode_String(arr[1]),
@@ -18140,7 +20699,24 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
             arr[3],
           ),
+      keyPassphrase:
+          dco_decode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+            arr[4],
+          ),
     );
+  }
+
+  @protected
+  ImportSource dco_decode_import_source(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return ImportSource_Path(dco_decode_String(raw[1]));
+      case 1:
+        return ImportSource_Bytes(dco_decode_list_prim_u_8_strict(raw[1]));
+      default:
+        throw Exception("unreachable");
+    }
   }
 
   @protected
@@ -18184,6 +20760,15 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   PlatformInt64 dco_decode_isize(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dcoDecodeI64(raw);
+  }
+
+  @protected
+  KdfParams dco_decode_kdf_params(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return KdfParams(mKib: dco_decode_u_32(arr[0]), t: dco_decode_u_32(arr[1]));
   }
 
   @protected
@@ -18268,6 +20853,19 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       default:
         throw Exception("unreachable");
     }
+  }
+
+  @protected
+  KeychainAnswer dco_decode_keychain_answer(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return KeychainAnswer(
+      ok: dco_decode_bool(arr[0]),
+      found: dco_decode_bool(arr[1]),
+      bytes: dco_decode_list_prim_u_8_strict(arr[2]),
+    );
   }
 
   @protected
@@ -18395,6 +20993,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  List<Event> dco_decode_list_event(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_event).toList();
+  }
+
+  @protected
   List<GasBase> dco_decode_list_gas_base(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_gas_base).toList();
@@ -18410,6 +21014,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   List<GasVerify> dco_decode_list_gas_verify(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_gas_verify).toList();
+  }
+
+  @protected
+  List<HiddenMatch> dco_decode_list_hidden_match(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_hidden_match).toList();
   }
 
   @protected
@@ -18527,6 +21137,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  List<ReviewItem> dco_decode_list_review_item(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_review_item).toList();
+  }
+
+  @protected
   List<SeedInfo> dco_decode_list_seed_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_seed_info).toList();
@@ -18548,6 +21164,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   List<TokenInfo> dco_decode_list_token_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_token_info).toList();
+  }
+
+  @protected
+  List<UserProfileInfo> dco_decode_list_user_profile_info(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_user_profile_info).toList();
   }
 
   @protected
@@ -18592,6 +21214,18 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       chunks: dco_decode_usize(arr[0]),
       locked: dco_decode_usize(arr[1]),
       noDump: dco_decode_usize(arr[2]),
+    );
+  }
+
+  @protected
+  MigratedSeeds dco_decode_migrated_seeds(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return MigratedSeeds(
+      seeds: dco_decode_u_32(arr[0]),
+      labels: dco_decode_list_String(arr[1]),
     );
   }
 
@@ -18883,6 +21517,19 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ArcSecretBytes?
+  dco_decode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null
+        ? null
+        : dco_decode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+            raw,
+          );
+  }
+
+  @protected
   EndpointAuth?
   dco_decode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEndpointAuth(
     dynamic raw,
@@ -18905,6 +21552,26 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   AuthError? dco_decode_opt_box_autoadd_auth_error(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_auth_error(raw);
+  }
+
+  @protected
+  ConfirmDeleteUnbacked? dco_decode_opt_box_autoadd_confirm_delete_unbacked(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null
+        ? null
+        : dco_decode_box_autoadd_confirm_delete_unbacked(raw);
+  }
+
+  @protected
+  ConfirmMigratedSeeds? dco_decode_opt_box_autoadd_confirm_migrated_seeds(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null
+        ? null
+        : dco_decode_box_autoadd_confirm_migrated_seeds(raw);
   }
 
   @protected
@@ -18960,6 +21627,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  KdfParams? dco_decode_opt_box_autoadd_kdf_params(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_kdf_params(raw);
+  }
+
+  @protected
   KemRecord? dco_decode_opt_box_autoadd_kem_record(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_kem_record(raw);
@@ -18984,9 +21657,21 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  MigratedSeeds? dco_decode_opt_box_autoadd_migrated_seeds(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_migrated_seeds(raw);
+  }
+
+  @protected
   PasskeyCreated? dco_decode_opt_box_autoadd_passkey_created(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_passkey_created(raw);
+  }
+
+  @protected
+  ProfileUnlock? dco_decode_opt_box_autoadd_profile_unlock(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_profile_unlock(raw);
   }
 
   @protected
@@ -19484,6 +22169,39 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ProfilePart dco_decode_profile_part(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ProfilePart.values[raw as int];
+  }
+
+  @protected
+  ProfileUnlock dco_decode_profile_unlock(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return ProfileUnlock_Passphrase(
+          dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+            raw[1],
+          ),
+        );
+      case 1:
+        return ProfileUnlock_Platform();
+      default:
+        throw Exception("unreachable");
+    }
+  }
+
+  @protected
+  (int, int) dco_decode_record_u_32_u_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2) {
+      throw Exception('Expected 2 elements, got ${arr.length}');
+    }
+    return (dco_decode_u_32(arr[0]), dco_decode_u_32(arr[1]));
+  }
+
+  @protected
   Register dco_decode_register(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -19681,6 +22399,19 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ReviewItem dco_decode_review_item(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return ReviewItem(
+      id: dco_decode_u_32(arr[0]),
+      kept: dco_decode_bool(arr[1]),
+      setting: dco_decode_setting(arr[2]),
+    );
+  }
+
+  @protected
   RevokeMandate dco_decode_revoke_mandate(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -19785,6 +22516,41 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       allowed: dco_decode_bool(arr[6]),
       envelope: dco_decode_envelope(arr[7]),
     );
+  }
+
+  @protected
+  Setting dco_decode_setting(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return Setting_Caps(
+          chain: dco_decode_opt_String(raw[1]),
+          caps: dco_decode_box_autoadd_caps(raw[2]),
+        );
+      case 1:
+        return Setting_DefaultChain(dco_decode_String(raw[1]));
+      case 2:
+        return Setting_StrictMajority(dco_decode_String(raw[1]));
+      case 3:
+        return Setting_Endpoint(
+          chain: dco_decode_String(raw[1]),
+          list: dco_decode_endpoint_list(raw[2]),
+          label: dco_decode_String(raw[3]),
+          host: dco_decode_opt_String(raw[4]),
+        );
+      case 4:
+        return Setting_First(
+          chain: dco_decode_String(raw[1]),
+          list: dco_decode_endpoint_list(raw[2]),
+          label: dco_decode_String(raw[3]),
+        );
+      case 5:
+        return Setting_IdleLock(dco_decode_u_64(raw[1]));
+      case 6:
+        return Setting_Clipboard();
+      default:
+        throw Exception("unreachable");
+    }
   }
 
   @protected
@@ -21355,6 +24121,20 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  UserProfileInfo dco_decode_user_profile_info(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return UserProfileInfo(
+      id: dco_decode_String(arr[0]),
+      name: dco_decode_String(arr[1]),
+      protected: dco_decode_bool(arr[2]),
+      hidden: dco_decode_bool(arr[3]),
+    );
+  }
+
+  @protected
   BigInt dco_decode_usize(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dcoDecodeU64(raw);
@@ -21755,6 +24535,18 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ArcImportReview
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return ArcImportReviewImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
   ArcPrepared
   sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPrepared(
     SseDeserializer deserializer,
@@ -21887,6 +24679,18 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ImportReview
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportReview(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return ImportReviewImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
   Op
   sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerOp(
     SseDeserializer deserializer,
@@ -21905,6 +24709,42 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return PqzVerdictRequestImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
+  ProfileHandle
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return ProfileHandleImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
+  ProfileSettings
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileSettings(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return ProfileSettingsImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
+  ProfilesHandle
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return ProfilesHandleImpl.frbInternalSseDecode(
       sse_decode_usize(deserializer),
       sse_decode_i_32(deserializer),
     );
@@ -21995,6 +24835,18 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ImportReview
+  sse_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportReview(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return ImportReviewImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
   PqzVerdictRequest
   sse_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPqzVerdictRequest(
     SseDeserializer deserializer,
@@ -22037,6 +24889,18 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return AdminImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
+  ArcImportReview
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return ArcImportReviewImpl.frbInternalSseDecode(
       sse_decode_usize(deserializer),
       sse_decode_i_32(deserializer),
     );
@@ -22163,6 +25027,18 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ImportReview
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportReview(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return ImportReviewImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
   Op
   sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerOp(
     SseDeserializer deserializer,
@@ -22193,6 +25069,42 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return PreparedImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
+  ProfileHandle
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return ProfileHandleImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
+  ProfileSettings
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileSettings(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return ProfileSettingsImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
+  ProfilesHandle
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return ProfilesHandleImpl.frbInternalSseDecode(
       sse_decode_usize(deserializer),
       sse_decode_i_32(deserializer),
     );
@@ -22296,6 +25208,18 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return AllowOpaqueCallImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
+  ArcImportReview
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return ArcImportReviewImpl.frbInternalSseDecode(
       sse_decode_usize(deserializer),
       sse_decode_i_32(deserializer),
     );
@@ -22434,6 +25358,18 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ImportReview
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportReview(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return ImportReviewImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
   Op
   sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerOp(
     SseDeserializer deserializer,
@@ -22464,6 +25400,42 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return PreparedImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
+  ProfileHandle
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return ProfileHandleImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
+  ProfileSettings
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileSettings(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return ProfileSettingsImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
+  ProfilesHandle
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return ProfilesHandleImpl.frbInternalSseDecode(
       sse_decode_usize(deserializer),
       sse_decode_i_32(deserializer),
     );
@@ -22848,6 +25820,17 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ArcSecretBytes
+  sse_decode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+      deserializer,
+    ));
+  }
+
+  @protected
   EndpointAuth
   sse_decode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEndpointAuth(
     SseDeserializer deserializer,
@@ -22955,11 +25938,73 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  Caps sse_decode_box_autoadd_caps(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_caps(deserializer));
+  }
+
+  @protected
+  ConfirmDeleteProfile sse_decode_box_autoadd_confirm_delete_profile(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_confirm_delete_profile(deserializer));
+  }
+
+  @protected
+  ConfirmDeleteUnbacked sse_decode_box_autoadd_confirm_delete_unbacked(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_confirm_delete_unbacked(deserializer));
+  }
+
+  @protected
+  ConfirmDeleteUnreadable sse_decode_box_autoadd_confirm_delete_unreadable(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_confirm_delete_unreadable(deserializer));
+  }
+
+  @protected
+  ConfirmExportProfile sse_decode_box_autoadd_confirm_export_profile(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_confirm_export_profile(deserializer));
+  }
+
+  @protected
   ConfirmImportedResign sse_decode_box_autoadd_confirm_imported_resign(
     SseDeserializer deserializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_confirm_imported_resign(deserializer));
+  }
+
+  @protected
+  ConfirmMigratedSeeds sse_decode_box_autoadd_confirm_migrated_seeds(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_confirm_migrated_seeds(deserializer));
+  }
+
+  @protected
+  ConfirmPurgeTombstones sse_decode_box_autoadd_confirm_purge_tombstones(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_confirm_purge_tombstones(deserializer));
+  }
+
+  @protected
+  ConfirmRebuildIndex sse_decode_box_autoadd_confirm_rebuild_index(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_confirm_rebuild_index(deserializer));
   }
 
   @protected
@@ -23053,9 +26098,25 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  HiddenMatch sse_decode_box_autoadd_hidden_match(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_hidden_match(deserializer));
+  }
+
+  @protected
   HolderKind sse_decode_box_autoadd_holder_kind(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_holder_kind(deserializer));
+  }
+
+  @protected
+  ImportChoices sse_decode_box_autoadd_import_choices(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_import_choices(deserializer));
   }
 
   @protected
@@ -23073,6 +26134,14 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ImportSource sse_decode_box_autoadd_import_source(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_import_source(deserializer));
+  }
+
+  @protected
   ImportWords sse_decode_box_autoadd_import_words(
     SseDeserializer deserializer,
   ) {
@@ -23086,6 +26155,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_imported_key(deserializer));
+  }
+
+  @protected
+  KdfParams sse_decode_box_autoadd_kdf_params(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_kdf_params(deserializer));
   }
 
   @protected
@@ -23124,6 +26199,14 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_liquidity_order(deserializer));
+  }
+
+  @protected
+  MigratedSeeds sse_decode_box_autoadd_migrated_seeds(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_migrated_seeds(deserializer));
   }
 
   @protected
@@ -23270,6 +26353,14 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_pqz_wrap_shield(deserializer));
+  }
+
+  @protected
+  ProfileUnlock sse_decode_box_autoadd_profile_unlock(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_profile_unlock(deserializer));
   }
 
   @protected
@@ -24166,6 +27257,19 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  Caps sse_decode_caps(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_maxFeePerGas = sse_decode_opt_String(deserializer);
+    var var_maxGas = sse_decode_opt_box_autoadd_u_64(deserializer);
+    var var_maxCost = sse_decode_opt_String(deserializer);
+    return Caps(
+      maxFeePerGas: var_maxFeePerGas,
+      maxGas: var_maxGas,
+      maxCost: var_maxCost,
+    );
+  }
+
+  @protected
   ChainProfile sse_decode_chain_profile(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_key = sse_decode_String(deserializer);
@@ -24230,12 +27334,77 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ConfirmDeleteProfile sse_decode_confirm_delete_profile(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_name =
+        sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+          deserializer,
+        );
+    return ConfirmDeleteProfile(name: var_name);
+  }
+
+  @protected
+  ConfirmDeleteUnbacked sse_decode_confirm_delete_unbacked(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return ConfirmDeleteUnbacked();
+  }
+
+  @protected
+  ConfirmDeleteUnreadable sse_decode_confirm_delete_unreadable(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return ConfirmDeleteUnreadable();
+  }
+
+  @protected
+  ConfirmExportProfile sse_decode_confirm_export_profile(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_name =
+        sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+          deserializer,
+        );
+    return ConfirmExportProfile(name: var_name);
+  }
+
+  @protected
   ConfirmImportedResign sse_decode_confirm_imported_resign(
     SseDeserializer deserializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_contract = sse_decode_String(deserializer);
     return ConfirmImportedResign(contract: var_contract);
+  }
+
+  @protected
+  ConfirmMigratedSeeds sse_decode_confirm_migrated_seeds(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_seeds = sse_decode_u_32(deserializer);
+    return ConfirmMigratedSeeds(seeds: var_seeds);
+  }
+
+  @protected
+  ConfirmPurgeTombstones sse_decode_confirm_purge_tombstones(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return ConfirmPurgeTombstones();
+  }
+
+  @protected
+  ConfirmRebuildIndex sse_decode_confirm_rebuild_index(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return ConfirmRebuildIndex();
   }
 
   @protected
@@ -24332,6 +27501,14 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  DeletePreview sse_decode_delete_preview(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_seeds = sse_decode_u_32(deserializer);
+    var var_unbacked = sse_decode_u_32(deserializer);
+    return DeletePreview(seeds: var_seeds, unbacked: var_unbacked);
+  }
+
+  @protected
   DeriveChild sse_decode_derive_child(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_parent = sse_decode_String(deserializer);
@@ -24363,6 +27540,13 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       label: var_label,
       auth: var_auth,
     );
+  }
+
+  @protected
+  EndpointList sse_decode_endpoint_list(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return EndpointList.values[inner];
   }
 
   @protected
@@ -24439,6 +27623,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
         return Event_ProfileRollback();
       case 13:
         return Event_ProfileDamaged();
+      case 14:
+        return Event_ProfileKeychainStale();
       default:
         throw UnimplementedError('');
     }
@@ -24719,6 +27905,14 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  HiddenMatch sse_decode_hidden_match(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_index = sse_decode_u_32(deserializer);
+    var var_createdMs = sse_decode_u_64(deserializer);
+    return HiddenMatch(index: var_index, createdMs: var_createdMs);
+  }
+
+  @protected
   HistoryItem sse_decode_history_item(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_block = sse_decode_u_64(deserializer);
@@ -24768,6 +27962,14 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ImportChoices sse_decode_import_choices(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_confirm = sse_decode_list_prim_u_32_strict(deserializer);
+    var var_kdf = sse_decode_opt_box_autoadd_kdf_params(deserializer);
+    return ImportChoices(confirm: var_confirm, kdf: var_kdf);
+  }
+
+  @protected
   ImportExpect sse_decode_import_expect(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_chain = sse_decode_String(deserializer);
@@ -24789,12 +27991,34 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
         sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
           deserializer,
         );
+    var var_keyPassphrase =
+        sse_decode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+          deserializer,
+        );
     return ImportKey(
       seed: var_seed,
       network: var_network,
       secret: var_secret,
       vaultPassphrase: var_vaultPassphrase,
+      keyPassphrase: var_keyPassphrase,
     );
+  }
+
+  @protected
+  ImportSource sse_decode_import_source(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        var var_field0 = sse_decode_String(deserializer);
+        return ImportSource_Path(var_field0);
+      case 1:
+        var var_field0 = sse_decode_list_prim_u_8_strict(deserializer);
+        return ImportSource_Bytes(var_field0);
+      default:
+        throw UnimplementedError('');
+    }
   }
 
   @protected
@@ -24835,6 +28059,14 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   PlatformInt64 sse_decode_isize(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getPlatformInt64();
+  }
+
+  @protected
+  KdfParams sse_decode_kdf_params(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_mKib = sse_decode_u_32(deserializer);
+    var var_t = sse_decode_u_32(deserializer);
+    return KdfParams(mKib: var_mKib, t: var_t);
   }
 
   @protected
@@ -24929,6 +28161,15 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       default:
         throw UnimplementedError('');
     }
+  }
+
+  @protected
+  KeychainAnswer sse_decode_keychain_answer(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_ok = sse_decode_bool(deserializer);
+    var var_found = sse_decode_bool(deserializer);
+    var var_bytes = sse_decode_list_prim_u_8_strict(deserializer);
+    return KeychainAnswer(ok: var_ok, found: var_found, bytes: var_bytes);
   }
 
   @protected
@@ -25134,6 +28375,18 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  List<Event> sse_decode_list_event(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <Event>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_event(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<GasBase> sse_decode_list_gas_base(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -25165,6 +28418,18 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     var ans_ = <GasVerify>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_gas_verify(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<HiddenMatch> sse_decode_list_hidden_match(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <HiddenMatch>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_hidden_match(deserializer));
     }
     return ans_;
   }
@@ -25388,6 +28653,18 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  List<ReviewItem> sse_decode_list_review_item(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <ReviewItem>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_review_item(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<SeedInfo> sse_decode_list_seed_info(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -25433,6 +28710,20 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     var ans_ = <TokenInfo>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_token_info(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<UserProfileInfo> sse_decode_list_user_profile_info(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <UserProfileInfo>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_user_profile_info(deserializer));
     }
     return ans_;
   }
@@ -25486,6 +28777,14 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       locked: var_locked,
       noDump: var_noDump,
     );
+  }
+
+  @protected
+  MigratedSeeds sse_decode_migrated_seeds(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_seeds = sse_decode_u_32(deserializer);
+    var var_labels = sse_decode_list_String(deserializer);
+    return MigratedSeeds(seeds: var_seeds, labels: var_labels);
   }
 
   @protected
@@ -25790,6 +29089,22 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ArcSecretBytes?
+  sse_decode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+        deserializer,
+      ));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   EndpointAuth?
   sse_decode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEndpointAuth(
     SseDeserializer deserializer,
@@ -25826,6 +29141,32 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_auth_error(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  ConfirmDeleteUnbacked? sse_decode_opt_box_autoadd_confirm_delete_unbacked(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_confirm_delete_unbacked(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  ConfirmMigratedSeeds? sse_decode_opt_box_autoadd_confirm_migrated_seeds(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_confirm_migrated_seeds(deserializer));
     } else {
       return null;
     }
@@ -25932,6 +29273,19 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  KdfParams? sse_decode_opt_box_autoadd_kdf_params(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_kdf_params(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   KemRecord? sse_decode_opt_box_autoadd_kem_record(
     SseDeserializer deserializer,
   ) {
@@ -25980,6 +29334,19 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  MigratedSeeds? sse_decode_opt_box_autoadd_migrated_seeds(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_migrated_seeds(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   PasskeyCreated? sse_decode_opt_box_autoadd_passkey_created(
     SseDeserializer deserializer,
   ) {
@@ -25987,6 +29354,19 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_passkey_created(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  ProfileUnlock? sse_decode_opt_box_autoadd_profile_unlock(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_profile_unlock(deserializer));
     } else {
       return null;
     }
@@ -26611,6 +29991,40 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ProfilePart sse_decode_profile_part(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return ProfilePart.values[inner];
+  }
+
+  @protected
+  ProfileUnlock sse_decode_profile_unlock(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        var var_field0 =
+            sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+              deserializer,
+            );
+        return ProfileUnlock_Passphrase(var_field0);
+      case 1:
+        return ProfileUnlock_Platform();
+      default:
+        throw UnimplementedError('');
+    }
+  }
+
+  @protected
+  (int, int) sse_decode_record_u_32_u_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_field0 = sse_decode_u_32(deserializer);
+    var var_field1 = sse_decode_u_32(deserializer);
+    return (var_field0, var_field1);
+  }
+
+  @protected
   Register sse_decode_register(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_key = sse_decode_key_ref(deserializer);
@@ -26827,6 +30241,15 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ReviewItem sse_decode_review_item(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_u_32(deserializer);
+    var var_kept = sse_decode_bool(deserializer);
+    var var_setting = sse_decode_setting(deserializer);
+    return ReviewItem(id: var_id, kept: var_kept, setting: var_setting);
+  }
+
+  @protected
   RevokeMandate sse_decode_revoke_mandate(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_signer = sse_decode_key_ref(deserializer);
@@ -26943,6 +30366,52 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       allowed: var_allowed,
       envelope: var_envelope,
     );
+  }
+
+  @protected
+  Setting sse_decode_setting(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        var var_chain = sse_decode_opt_String(deserializer);
+        var var_caps = sse_decode_box_autoadd_caps(deserializer);
+        return Setting_Caps(chain: var_chain, caps: var_caps);
+      case 1:
+        var var_field0 = sse_decode_String(deserializer);
+        return Setting_DefaultChain(var_field0);
+      case 2:
+        var var_field0 = sse_decode_String(deserializer);
+        return Setting_StrictMajority(var_field0);
+      case 3:
+        var var_chain = sse_decode_String(deserializer);
+        var var_list = sse_decode_endpoint_list(deserializer);
+        var var_label = sse_decode_String(deserializer);
+        var var_host = sse_decode_opt_String(deserializer);
+        return Setting_Endpoint(
+          chain: var_chain,
+          list: var_list,
+          label: var_label,
+          host: var_host,
+        );
+      case 4:
+        var var_chain = sse_decode_String(deserializer);
+        var var_list = sse_decode_endpoint_list(deserializer);
+        var var_label = sse_decode_String(deserializer);
+        return Setting_First(
+          chain: var_chain,
+          list: var_list,
+          label: var_label,
+        );
+      case 5:
+        var var_field0 = sse_decode_u_64(deserializer);
+        return Setting_IdleLock(var_field0);
+      case 6:
+        return Setting_Clipboard();
+      default:
+        throw UnimplementedError('');
+    }
   }
 
   @protected
@@ -28934,6 +32403,21 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  UserProfileInfo sse_decode_user_profile_info(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_String(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    var var_protected = sse_decode_bool(deserializer);
+    var var_hidden = sse_decode_bool(deserializer);
+    return UserProfileInfo(
+      id: var_id,
+      name: var_name,
+      protected: var_protected,
+      hidden: var_hidden,
+    );
+  }
+
+  @protected
   BigInt sse_decode_usize(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getBigUint64();
@@ -29433,6 +32917,19 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
 
   @protected
   void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
+    ArcImportReview self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as ArcImportReviewImpl).frbInternalSseEncode(move: true),
+      serializer,
+    );
+  }
+
+  @protected
+  void
   sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPrepared(
     ArcPrepared self,
     SseSerializer serializer,
@@ -29576,6 +33073,19 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
 
   @protected
   void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportReview(
+    ImportReview self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as ImportReviewImpl).frbInternalSseEncode(move: true),
+      serializer,
+    );
+  }
+
+  @protected
+  void
   sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerOp(
     Op self,
     SseSerializer serializer,
@@ -29596,6 +33106,45 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_usize(
       (self as PqzVerdictRequestImpl).frbInternalSseEncode(move: true),
+      serializer,
+    );
+  }
+
+  @protected
+  void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle(
+    ProfileHandle self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as ProfileHandleImpl).frbInternalSseEncode(move: true),
+      serializer,
+    );
+  }
+
+  @protected
+  void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileSettings(
+    ProfileSettings self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as ProfileSettingsImpl).frbInternalSseEncode(move: true),
+      serializer,
+    );
+  }
+
+  @protected
+  void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle(
+    ProfilesHandle self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as ProfilesHandleImpl).frbInternalSseEncode(move: true),
       serializer,
     );
   }
@@ -29693,6 +33242,19 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
 
   @protected
   void
+  sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportReview(
+    ImportReview self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as ImportReviewImpl).frbInternalSseEncode(move: false),
+      serializer,
+    );
+  }
+
+  @protected
+  void
   sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerPqzVerdictRequest(
     PqzVerdictRequest self,
     SseSerializer serializer,
@@ -29739,6 +33301,19 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_usize(
       (self as AdminImpl).frbInternalSseEncode(move: false),
+      serializer,
+    );
+  }
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
+    ArcImportReview self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as ArcImportReviewImpl).frbInternalSseEncode(move: false),
       serializer,
     );
   }
@@ -29875,6 +33450,19 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
 
   @protected
   void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportReview(
+    ImportReview self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as ImportReviewImpl).frbInternalSseEncode(move: false),
+      serializer,
+    );
+  }
+
+  @protected
+  void
   sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerOp(
     Op self,
     SseSerializer serializer,
@@ -29908,6 +33496,45 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_usize(
       (self as PreparedImpl).frbInternalSseEncode(move: false),
+      serializer,
+    );
+  }
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle(
+    ProfileHandle self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as ProfileHandleImpl).frbInternalSseEncode(move: false),
+      serializer,
+    );
+  }
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileSettings(
+    ProfileSettings self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as ProfileSettingsImpl).frbInternalSseEncode(move: false),
+      serializer,
+    );
+  }
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle(
+    ProfilesHandle self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as ProfilesHandleImpl).frbInternalSseEncode(move: false),
       serializer,
     );
   }
@@ -29978,6 +33605,30 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_DartFn_Inputs_String_Output_bool_AnyhowException(
+    FutureOr<bool> Function(String) self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_DartOpaque(
+      encode_DartFn_Inputs_String_Output_bool_AnyhowException(self),
+      serializer,
+    );
+  }
+
+  @protected
+  void sse_encode_DartFn_Inputs_String_Output_keychain_answer_AnyhowException(
+    FutureOr<KeychainAnswer> Function(String) self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_DartOpaque(
+      encode_DartFn_Inputs_String_Output_keychain_answer_AnyhowException(self),
+      serializer,
+    );
+  }
+
+  @protected
   void sse_encode_DartFn_Inputs_String_Output_store_answer_AnyhowException(
     FutureOr<StoreAnswer> Function(String) self,
     SseSerializer serializer,
@@ -30013,6 +33664,21 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_DartOpaque(
       encode_DartFn_Inputs_String_String_list_list_prim_u_8_strict_Output_passkey_answer_AnyhowException(
+        self,
+      ),
+      serializer,
+    );
+  }
+
+  @protected
+  void
+  sse_encode_DartFn_Inputs_String_list_prim_u_8_strict_Output_bool_AnyhowException(
+    FutureOr<bool> Function(String, Uint8List) self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_DartOpaque(
+      encode_DartFn_Inputs_String_list_prim_u_8_strict_Output_bool_AnyhowException(
         self,
       ),
       serializer,
@@ -30163,6 +33829,19 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
 
   @protected
   void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
+    ArcImportReview self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as ArcImportReviewImpl).frbInternalSseEncode(move: null),
+      serializer,
+    );
+  }
+
+  @protected
+  void
   sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPrepared(
     ArcPrepared self,
     SseSerializer serializer,
@@ -30306,6 +33985,19 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
 
   @protected
   void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerImportReview(
+    ImportReview self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as ImportReviewImpl).frbInternalSseEncode(move: null),
+      serializer,
+    );
+  }
+
+  @protected
+  void
   sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerOp(
     Op self,
     SseSerializer serializer,
@@ -30339,6 +34031,45 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_usize(
       (self as PreparedImpl).frbInternalSseEncode(move: null),
+      serializer,
+    );
+  }
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileHandle(
+    ProfileHandle self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as ProfileHandleImpl).frbInternalSseEncode(move: null),
+      serializer,
+    );
+  }
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfileSettings(
+    ProfileSettings self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as ProfileSettingsImpl).frbInternalSseEncode(move: null),
+      serializer,
+    );
+  }
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProfilesHandle(
+    ProfilesHandle self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as ProfilesHandleImpl).frbInternalSseEncode(move: null),
       serializer,
     );
   }
@@ -30666,6 +34397,19 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
 
   @protected
   void
+  sse_encode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+    ArcSecretBytes self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+      self,
+      serializer,
+    );
+  }
+
+  @protected
+  void
   sse_encode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEndpointAuth(
     EndpointAuth self,
     SseSerializer serializer,
@@ -30798,12 +34542,81 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_caps(Caps self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_caps(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_confirm_delete_profile(
+    ConfirmDeleteProfile self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_confirm_delete_profile(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_confirm_delete_unbacked(
+    ConfirmDeleteUnbacked self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_confirm_delete_unbacked(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_confirm_delete_unreadable(
+    ConfirmDeleteUnreadable self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_confirm_delete_unreadable(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_confirm_export_profile(
+    ConfirmExportProfile self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_confirm_export_profile(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_confirm_imported_resign(
     ConfirmImportedResign self,
     SseSerializer serializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_confirm_imported_resign(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_confirm_migrated_seeds(
+    ConfirmMigratedSeeds self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_confirm_migrated_seeds(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_confirm_purge_tombstones(
+    ConfirmPurgeTombstones self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_confirm_purge_tombstones(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_confirm_rebuild_index(
+    ConfirmRebuildIndex self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_confirm_rebuild_index(self, serializer);
   }
 
   @protected
@@ -30915,12 +34728,30 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_hidden_match(
+    HiddenMatch self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_hidden_match(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_holder_kind(
     HolderKind self,
     SseSerializer serializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_holder_kind(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_import_choices(
+    ImportChoices self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_import_choices(self, serializer);
   }
 
   @protected
@@ -30942,6 +34773,15 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_import_source(
+    ImportSource self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_import_source(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_import_words(
     ImportWords self,
     SseSerializer serializer,
@@ -30957,6 +34797,15 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_imported_key(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_kdf_params(
+    KdfParams self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_kdf_params(self, serializer);
   }
 
   @protected
@@ -31002,6 +34851,15 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_liquidity_order(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_migrated_seeds(
+    MigratedSeeds self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_migrated_seeds(self, serializer);
   }
 
   @protected
@@ -31176,6 +35034,15 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_pqz_wrap_shield(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_profile_unlock(
+    ProfileUnlock self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_profile_unlock(self, serializer);
   }
 
   @protected
@@ -32172,6 +36039,14 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_caps(Caps self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_opt_String(self.maxFeePerGas, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.maxGas, serializer);
+    sse_encode_opt_String(self.maxCost, serializer);
+  }
+
+  @protected
   void sse_encode_chain_profile(ChainProfile self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.key, serializer);
@@ -32207,12 +36082,77 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_confirm_delete_profile(
+    ConfirmDeleteProfile self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+      self.name,
+      serializer,
+    );
+  }
+
+  @protected
+  void sse_encode_confirm_delete_unbacked(
+    ConfirmDeleteUnbacked self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+  }
+
+  @protected
+  void sse_encode_confirm_delete_unreadable(
+    ConfirmDeleteUnreadable self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+  }
+
+  @protected
+  void sse_encode_confirm_export_profile(
+    ConfirmExportProfile self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+      self.name,
+      serializer,
+    );
+  }
+
+  @protected
   void sse_encode_confirm_imported_resign(
     ConfirmImportedResign self,
     SseSerializer serializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.contract, serializer);
+  }
+
+  @protected
+  void sse_encode_confirm_migrated_seeds(
+    ConfirmMigratedSeeds self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.seeds, serializer);
+  }
+
+  @protected
+  void sse_encode_confirm_purge_tombstones(
+    ConfirmPurgeTombstones self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+  }
+
+  @protected
+  void sse_encode_confirm_rebuild_index(
+    ConfirmRebuildIndex self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
   }
 
   @protected
@@ -32300,6 +36240,13 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_delete_preview(DeletePreview self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.seeds, serializer);
+    sse_encode_u_32(self.unbacked, serializer);
+  }
+
+  @protected
   void sse_encode_derive_child(DeriveChild self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.parent, serializer);
@@ -32323,6 +36270,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       self.auth,
       serializer,
     );
+  }
+
+  @protected
+  void sse_encode_endpoint_list(EndpointList self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
   }
 
   @protected
@@ -32390,6 +36343,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
         sse_encode_i_32(12, serializer);
       case Event_ProfileDamaged():
         sse_encode_i_32(13, serializer);
+      case Event_ProfileKeychainStale():
+        sse_encode_i_32(14, serializer);
     }
   }
 
@@ -32606,6 +36561,13 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_hidden_match(HiddenMatch self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.index, serializer);
+    sse_encode_u_64(self.createdMs, serializer);
+  }
+
+  @protected
   void sse_encode_history_item(HistoryItem self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_u_64(self.block, serializer);
@@ -32644,6 +36606,13 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_import_choices(ImportChoices self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_list_prim_u_32_strict(self.confirm, serializer);
+    sse_encode_opt_box_autoadd_kdf_params(self.kdf, serializer);
+  }
+
+  @protected
   void sse_encode_import_expect(ImportExpect self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.chain, serializer);
@@ -32664,6 +36633,23 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       self.vaultPassphrase,
       serializer,
     );
+    sse_encode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+      self.keyPassphrase,
+      serializer,
+    );
+  }
+
+  @protected
+  void sse_encode_import_source(ImportSource self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case ImportSource_Path(field0: final field0):
+        sse_encode_i_32(0, serializer);
+        sse_encode_String(field0, serializer);
+      case ImportSource_Bytes(field0: final field0):
+        sse_encode_i_32(1, serializer);
+        sse_encode_list_prim_u_8_strict(field0, serializer);
+    }
   }
 
   @protected
@@ -32697,6 +36683,13 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   void sse_encode_isize(PlatformInt64 self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putPlatformInt64(self);
+  }
+
+  @protected
+  void sse_encode_kdf_params(KdfParams self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.mKib, serializer);
+    sse_encode_u_32(self.t, serializer);
   }
 
   @protected
@@ -32777,6 +36770,17 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
         sse_encode_i_32(6, serializer);
         sse_encode_String(signer, serializer);
     }
+  }
+
+  @protected
+  void sse_encode_keychain_answer(
+    KeychainAnswer self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bool(self.ok, serializer);
+    sse_encode_bool(self.found, serializer);
+    sse_encode_list_prim_u_8_strict(self.bytes, serializer);
   }
 
   @protected
@@ -32937,6 +36941,15 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_list_event(List<Event> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_event(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_gas_base(List<GasBase> self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
@@ -32966,6 +36979,18 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_gas_verify(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_hidden_match(
+    List<HiddenMatch> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_hidden_match(item, serializer);
     }
   }
 
@@ -33186,6 +37211,18 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_list_review_item(
+    List<ReviewItem> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_review_item(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_seed_info(
     List<SeedInfo> self,
     SseSerializer serializer,
@@ -33231,6 +37268,18 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_list_user_profile_info(
+    List<UserProfileInfo> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_user_profile_info(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_zether_leg(
     List<ZetherLeg> self,
     SseSerializer serializer,
@@ -33267,6 +37316,13 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_usize(self.chunks, serializer);
     sse_encode_usize(self.locked, serializer);
     sse_encode_usize(self.noDump, serializer);
+  }
+
+  @protected
+  void sse_encode_migrated_seeds(MigratedSeeds self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.seeds, serializer);
+    sse_encode_list_String(self.labels, serializer);
   }
 
   @protected
@@ -33506,6 +37562,23 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
 
   @protected
   void
+  sse_encode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+    ArcSecretBytes? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+        self,
+        serializer,
+      );
+    }
+  }
+
+  @protected
+  void
   sse_encode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerEndpointAuth(
     EndpointAuth? self,
     SseSerializer serializer,
@@ -33544,6 +37617,32 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_auth_error(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_confirm_delete_unbacked(
+    ConfirmDeleteUnbacked? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_confirm_delete_unbacked(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_confirm_migrated_seeds(
+    ConfirmMigratedSeeds? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_confirm_migrated_seeds(self, serializer);
     }
   }
 
@@ -33649,6 +37748,19 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_kdf_params(
+    KdfParams? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_kdf_params(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_box_autoadd_kem_record(
     KemRecord? self,
     SseSerializer serializer,
@@ -33701,6 +37813,19 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_migrated_seeds(
+    MigratedSeeds? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_migrated_seeds(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_box_autoadd_passkey_created(
     PasskeyCreated? self,
     SseSerializer serializer,
@@ -33710,6 +37835,19 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_passkey_created(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_profile_unlock(
+    ProfileUnlock? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_profile_unlock(self, serializer);
     }
   }
 
@@ -34166,6 +38304,34 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_profile_part(ProfilePart self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_profile_unlock(ProfileUnlock self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case ProfileUnlock_Passphrase(field0: final field0):
+        sse_encode_i_32(0, serializer);
+        sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+          field0,
+          serializer,
+        );
+      case ProfileUnlock_Platform():
+        sse_encode_i_32(1, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_record_u_32_u_32((int, int) self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.$1, serializer);
+    sse_encode_u_32(self.$2, serializer);
+  }
+
+  @protected
   void sse_encode_register(Register self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_key_ref(self.key, serializer);
@@ -34317,6 +38483,14 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_review_item(ReviewItem self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.id, serializer);
+    sse_encode_bool(self.kept, serializer);
+    sse_encode_setting(self.setting, serializer);
+  }
+
+  @protected
   void sse_encode_revoke_mandate(RevokeMandate self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_key_ref(self.signer, serializer);
@@ -34388,6 +38562,48 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_String(self.payee, serializer);
     sse_encode_bool(self.allowed, serializer);
     sse_encode_envelope(self.envelope, serializer);
+  }
+
+  @protected
+  void sse_encode_setting(Setting self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case Setting_Caps(chain: final chain, caps: final caps):
+        sse_encode_i_32(0, serializer);
+        sse_encode_opt_String(chain, serializer);
+        sse_encode_box_autoadd_caps(caps, serializer);
+      case Setting_DefaultChain(field0: final field0):
+        sse_encode_i_32(1, serializer);
+        sse_encode_String(field0, serializer);
+      case Setting_StrictMajority(field0: final field0):
+        sse_encode_i_32(2, serializer);
+        sse_encode_String(field0, serializer);
+      case Setting_Endpoint(
+        chain: final chain,
+        list: final list,
+        label: final label,
+        host: final host,
+      ):
+        sse_encode_i_32(3, serializer);
+        sse_encode_String(chain, serializer);
+        sse_encode_endpoint_list(list, serializer);
+        sse_encode_String(label, serializer);
+        sse_encode_opt_String(host, serializer);
+      case Setting_First(
+        chain: final chain,
+        list: final list,
+        label: final label,
+      ):
+        sse_encode_i_32(4, serializer);
+        sse_encode_String(chain, serializer);
+        sse_encode_endpoint_list(list, serializer);
+        sse_encode_String(label, serializer);
+      case Setting_IdleLock(field0: final field0):
+        sse_encode_i_32(5, serializer);
+        sse_encode_u_64(field0, serializer);
+      case Setting_Clipboard():
+        sse_encode_i_32(6, serializer);
+    }
   }
 
   @protected
@@ -35695,6 +39911,18 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_user_profile_info(
+    UserProfileInfo self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.id, serializer);
+    sse_encode_String(self.name, serializer);
+    sse_encode_bool(self.protected, serializer);
+    sse_encode_bool(self.hidden, serializer);
+  }
+
+  @protected
   void sse_encode_usize(BigInt self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putBigUint64(self);
@@ -36911,6 +41139,28 @@ class AllowOpaqueCallImpl extends RustOpaque implements AllowOpaqueCall {
 }
 
 @sealed
+class ArcImportReviewImpl extends RustOpaque implements ArcImportReview {
+  // Not to be used by end users
+  ArcImportReviewImpl.frbInternalDcoDecode(List<dynamic> wire)
+    : super.frbInternalDcoDecode(wire, _kStaticData);
+
+  // Not to be used by end users
+  ArcImportReviewImpl.frbInternalSseDecode(BigInt ptr, int externalSizeOnNative)
+    : super.frbInternalSseDecode(ptr, externalSizeOnNative, _kStaticData);
+
+  static final _kStaticData = RustArcStaticData(
+    rustArcIncrementStrongCount:
+        ScaasSdk.instance.api.rust_arc_increment_strong_count_ArcImportReview,
+    rustArcDecrementStrongCount:
+        ScaasSdk.instance.api.rust_arc_decrement_strong_count_ArcImportReview,
+    rustArcDecrementStrongCountPtr: ScaasSdk
+        .instance
+        .api
+        .rust_arc_decrement_strong_count_ArcImportReviewPtr,
+  );
+}
+
+@sealed
 class ArcPreparedImpl extends RustOpaque implements ArcPrepared {
   // Not to be used by end users
   ArcPreparedImpl.frbInternalDcoDecode(List<dynamic> wire)
@@ -37614,6 +41864,44 @@ class EndpointAuthImpl extends RustOpaque implements EndpointAuth {
 }
 
 @sealed
+class ImportReviewImpl extends RustOpaque implements ImportReview {
+  // Not to be used by end users
+  ImportReviewImpl.frbInternalDcoDecode(List<dynamic> wire)
+    : super.frbInternalDcoDecode(wire, _kStaticData);
+
+  // Not to be used by end users
+  ImportReviewImpl.frbInternalSseDecode(BigInt ptr, int externalSizeOnNative)
+    : super.frbInternalSseDecode(ptr, externalSizeOnNative, _kStaticData);
+
+  static final _kStaticData = RustArcStaticData(
+    rustArcIncrementStrongCount:
+        ScaasSdk.instance.api.rust_arc_increment_strong_count_ImportReview,
+    rustArcDecrementStrongCount:
+        ScaasSdk.instance.api.rust_arc_decrement_strong_count_ImportReview,
+    rustArcDecrementStrongCountPtr:
+        ScaasSdk.instance.api.rust_arc_decrement_strong_count_ImportReviewPtr,
+  );
+
+  int get accounts => ScaasSdk.instance.api
+      .scaasSdkUserProfileImportReviewAutoAccessorGetAccounts(that: this);
+
+  int get seeds => ScaasSdk.instance.api
+      .scaasSdkUserProfileImportReviewAutoAccessorGetSeeds(that: this);
+
+  set accounts(int accounts) => ScaasSdk.instance.api
+      .scaasSdkUserProfileImportReviewAutoAccessorSetAccounts(
+        that: this,
+        accounts: accounts,
+      );
+
+  set seeds(int seeds) =>
+      ScaasSdk.instance.api.scaasSdkUserProfileImportReviewAutoAccessorSetSeeds(
+        that: this,
+        seeds: seeds,
+      );
+}
+
+@sealed
 class OpImpl extends RustOpaque implements Op {
   // Not to be used by end users
   OpImpl.frbInternalDcoDecode(List<dynamic> wire)
@@ -37949,6 +42237,295 @@ class PreparedImpl extends RustOpaque implements Prepared {
 }
 
 @sealed
+class ProfileHandleImpl extends RustOpaque implements ProfileHandle {
+  // Not to be used by end users
+  ProfileHandleImpl.frbInternalDcoDecode(List<dynamic> wire)
+    : super.frbInternalDcoDecode(wire, _kStaticData);
+
+  // Not to be used by end users
+  ProfileHandleImpl.frbInternalSseDecode(BigInt ptr, int externalSizeOnNative)
+    : super.frbInternalSseDecode(ptr, externalSizeOnNative, _kStaticData);
+
+  static final _kStaticData = RustArcStaticData(
+    rustArcIncrementStrongCount:
+        ScaasSdk.instance.api.rust_arc_increment_strong_count_ProfileHandle,
+    rustArcDecrementStrongCount:
+        ScaasSdk.instance.api.rust_arc_decrement_strong_count_ProfileHandle,
+    rustArcDecrementStrongCountPtr:
+        ScaasSdk.instance.api.rust_arc_decrement_strong_count_ProfileHandlePtr,
+  );
+
+  Future<void> acceptRollback({
+    required ProfilePart part_,
+    required String name,
+  }) => ScaasSdk.instance.api.crateApiUserProfileProfileHandleAcceptRollback(
+    that: this,
+    part_: part_,
+    name: name,
+  );
+
+  Future<void> changePassphrase({
+    required ArcSecretBytes old,
+    required ArcSecretBytes new_,
+    KdfParams? kdf,
+  }) => ScaasSdk.instance.api.crateApiUserProfileProfileHandleChangePassphrase(
+    that: this,
+    old: old,
+    new_: new_,
+    kdf: kdf,
+  );
+
+  Future<void> delete({
+    required ConfirmDeleteProfile confirm,
+    ConfirmDeleteUnbacked? unbacked,
+  }) => ScaasSdk.instance.api.crateApiUserProfileProfileHandleDelete(
+    that: this,
+    confirm: confirm,
+    unbacked: unbacked,
+  );
+
+  Future<DeletePreview> deletePreview() => ScaasSdk.instance.api
+      .crateApiUserProfileProfileHandleDeletePreview(that: this);
+
+  Future<void> disablePlatformUnlock() => ScaasSdk.instance.api
+      .crateApiUserProfileProfileHandleDisablePlatformUnlock(that: this);
+
+  Future<void> enablePlatformUnlock({
+    required ArcSecretBytes passphrase,
+    required KeyPolicy policy,
+  }) => ScaasSdk.instance.api
+      .crateApiUserProfileProfileHandleEnablePlatformUnlock(
+        that: this,
+        passphrase: passphrase,
+        policy: policy,
+      );
+
+  Future<void> export_({
+    required ConfirmExportProfile confirm,
+    required ArcSecretBytes profilePassphrase,
+    required ArcSecretBytes exportPassphrase,
+    KdfParams? kdf,
+    required String path,
+  }) => ScaasSdk.instance.api.crateApiUserProfileProfileHandleExport(
+    that: this,
+    confirm: confirm,
+    profilePassphrase: profilePassphrase,
+    exportPassphrase: exportPassphrase,
+    kdf: kdf,
+    path: path,
+  );
+
+  Future<void> hide_({required ArcSecretBytes passphrase}) => ScaasSdk
+      .instance
+      .api
+      .crateApiUserProfileProfileHandleHide(that: this, passphrase: passphrase);
+
+  /// Locks the profile (spec §10 "lock"): its `Sdk` closed (every later call of it `ProfileLocked`), the stores closed,
+  /// the instance lock released; the abandoned hidden operations.
+  Future<List<String>> lock() =>
+      ScaasSdk.instance.api.crateApiUserProfileProfileHandleLock(that: this);
+
+  Future<MigratedSeeds?> migratedSeeds() => ScaasSdk.instance.api
+      .crateApiUserProfileProfileHandleMigratedSeeds(that: this);
+
+  Future<void> rename({
+    required ArcSecretBytes name,
+    ArcSecretBytes? passphrase,
+  }) => ScaasSdk.instance.api.crateApiUserProfileProfileHandleRename(
+    that: this,
+    name: name,
+    passphrase: passphrase,
+  );
+
+  /// The profile's `Sdk` (a second call the same one; `ProfileLocked` after lock): its chain profiles, passkey RP ID and
+  /// module gas tables; its own runtime, the device's clock.
+  Future<SdkHandle> sdk({
+    required List<ChainProfile> chainProfiles,
+    String? rpId,
+    required List<GasTable> gasTables,
+  }) => ScaasSdk.instance.api.crateApiUserProfileProfileHandleSdk(
+    that: this,
+    chainProfiles: chainProfiles,
+    rpId: rpId,
+    gasTables: gasTables,
+  );
+
+  Future<void> setPassphrase({
+    required ArcSecretBytes passphrase,
+    KdfParams? kdf,
+    Uint8List? keepSettings,
+    ConfirmMigratedSeeds? migrated,
+  }) => ScaasSdk.instance.api.crateApiUserProfileProfileHandleSetPassphrase(
+    that: this,
+    passphrase: passphrase,
+    kdf: kdf,
+    keepSettings: keepSettings,
+    migrated: migrated,
+  );
+
+  Future<void> setSettings({
+    required ProfileSettings settings,
+    ArcSecretBytes? passphrase,
+  }) => ScaasSdk.instance.api.crateApiUserProfileProfileHandleSetSettings(
+    that: this,
+    settings: settings,
+    passphrase: passphrase,
+  );
+
+  Future<ProfileSettings> settings() => ScaasSdk.instance.api
+      .crateApiUserProfileProfileHandleSettings(that: this);
+
+  Future<void> show_() =>
+      ScaasSdk.instance.api.crateApiUserProfileProfileHandleShow(that: this);
+}
+
+@sealed
+class ProfileSettingsImpl extends RustOpaque implements ProfileSettings {
+  // Not to be used by end users
+  ProfileSettingsImpl.frbInternalDcoDecode(List<dynamic> wire)
+    : super.frbInternalDcoDecode(wire, _kStaticData);
+
+  // Not to be used by end users
+  ProfileSettingsImpl.frbInternalSseDecode(BigInt ptr, int externalSizeOnNative)
+    : super.frbInternalSseDecode(ptr, externalSizeOnNative, _kStaticData);
+
+  static final _kStaticData = RustArcStaticData(
+    rustArcIncrementStrongCount:
+        ScaasSdk.instance.api.rust_arc_increment_strong_count_ProfileSettings,
+    rustArcDecrementStrongCount:
+        ScaasSdk.instance.api.rust_arc_decrement_strong_count_ProfileSettings,
+    rustArcDecrementStrongCountPtr: ScaasSdk
+        .instance
+        .api
+        .rust_arc_decrement_strong_count_ProfileSettingsPtr,
+  );
+}
+
+@sealed
+class ProfilesHandleImpl extends RustOpaque implements ProfilesHandle {
+  // Not to be used by end users
+  ProfilesHandleImpl.frbInternalDcoDecode(List<dynamic> wire)
+    : super.frbInternalDcoDecode(wire, _kStaticData);
+
+  // Not to be used by end users
+  ProfilesHandleImpl.frbInternalSseDecode(BigInt ptr, int externalSizeOnNative)
+    : super.frbInternalSseDecode(ptr, externalSizeOnNative, _kStaticData);
+
+  static final _kStaticData = RustArcStaticData(
+    rustArcIncrementStrongCount:
+        ScaasSdk.instance.api.rust_arc_increment_strong_count_ProfilesHandle,
+    rustArcDecrementStrongCount:
+        ScaasSdk.instance.api.rust_arc_decrement_strong_count_ProfilesHandle,
+    rustArcDecrementStrongCountPtr:
+        ScaasSdk.instance.api.rust_arc_decrement_strong_count_ProfilesHandlePtr,
+  );
+
+  Future<UserProfileInfo> create({required String name}) => ScaasSdk
+      .instance
+      .api
+      .crateApiUserProfileProfilesHandleCreate(that: this, name: name);
+
+  Future<ProfileHandle> createHidden({
+    required ArcSecretBytes name,
+    required ArcSecretBytes passphrase,
+    KdfParams? kdf,
+  }) => ScaasSdk.instance.api.crateApiUserProfileProfilesHandleCreateHidden(
+    that: this,
+    name: name,
+    passphrase: passphrase,
+    kdf: kdf,
+  );
+
+  Future<void> deleteLocked({
+    required String id,
+    required ConfirmDeleteProfile confirm,
+    required ConfirmDeleteUnreadable unreadable,
+  }) => ScaasSdk.instance.api.crateApiUserProfileProfilesHandleDeleteLocked(
+    that: this,
+    id: id,
+    confirm: confirm,
+    unreadable: unreadable,
+  );
+
+  /// The events since the last call (review E-8: a list call).
+  List<Event> events() =>
+      ScaasSdk.instance.api.crateApiUserProfileProfilesHandleEvents(that: this);
+
+  Future<List<HiddenMatch>> hiddenMatches({
+    required ArcSecretBytes name,
+    required ArcSecretBytes passphrase,
+  }) => ScaasSdk.instance.api.crateApiUserProfileProfilesHandleHiddenMatches(
+    that: this,
+    name: name,
+    passphrase: passphrase,
+  );
+
+  Future<UserProfileInfo> import_({
+    required ArcImportReview review,
+    required ImportChoices choices,
+    required ArcSecretBytes profilePassphrase,
+    String? name,
+  }) => ScaasSdk.instance.api.crateApiUserProfileProfilesHandleImport(
+    that: this,
+    review: review,
+    choices: choices,
+    profilePassphrase: profilePassphrase,
+    name: name,
+  );
+
+  Future<ArcImportReview> importPreview({
+    required ImportSource source,
+    required ArcSecretBytes exportPassphrase,
+  }) => ScaasSdk.instance.api.crateApiUserProfileProfilesHandleImportPreview(
+    that: this,
+    source: source,
+    exportPassphrase: exportPassphrase,
+  );
+
+  Future<List<UserProfileInfo>> list() =>
+      ScaasSdk.instance.api.crateApiUserProfileProfilesHandleList(that: this);
+
+  Future<ProfileHandle> open({required String id, ProfileUnlock? unlock}) =>
+      ScaasSdk.instance.api.crateApiUserProfileProfilesHandleOpen(
+        that: this,
+        id: id,
+        unlock: unlock,
+      );
+
+  Future<ProfileHandle> openHidden({
+    required ArcSecretBytes name,
+    required ArcSecretBytes passphrase,
+  }) => ScaasSdk.instance.api.crateApiUserProfileProfilesHandleOpenHidden(
+    that: this,
+    name: name,
+    passphrase: passphrase,
+  );
+
+  Future<ProfileHandle> openHiddenMatch({
+    required ArcSecretBytes name,
+    required ArcSecretBytes passphrase,
+    required HiddenMatch choice,
+  }) => ScaasSdk.instance.api.crateApiUserProfileProfilesHandleOpenHiddenMatch(
+    that: this,
+    name: name,
+    passphrase: passphrase,
+    choice: choice,
+  );
+
+  Future<void> purgeTombstones({required ConfirmPurgeTombstones confirm}) =>
+      ScaasSdk.instance.api.crateApiUserProfileProfilesHandlePurgeTombstones(
+        that: this,
+        confirm: confirm,
+      );
+
+  Future<void> rebuildIndex({required ConfirmRebuildIndex confirm}) =>
+      ScaasSdk.instance.api.crateApiUserProfileProfilesHandleRebuildIndex(
+        that: this,
+        confirm: confirm,
+      );
+}
+
+@sealed
 class SdkErrorImpl extends RustOpaque implements SdkError {
   // Not to be used by end users
   SdkErrorImpl.frbInternalDcoDecode(List<dynamic> wire)
@@ -38265,6 +42842,7 @@ class VaultImpl extends RustOpaque implements Vault {
   /// `imported_key` and the rewritten MAC go in one write, refused `StoreConflict` when the stored seed moved since it was read
   /// (its label taken, its manifest another: a second SDK on the same store). Any failure after the open wallet took the key
   /// locks the seed, so no later re-seal writes a manifest that lists an import with no vault (closing review P2-7).
+  /// With `key_passphrase` it is [`Vault::import_key_locked`] (plan W7: the key lock's binding form).
   Future<ImportedKey> importKey({required ImportKey req}) => ScaasSdk
       .instance
       .api

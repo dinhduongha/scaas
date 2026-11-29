@@ -795,6 +795,25 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
+     * a user profile setting's credential names an environment variable that is not set (review B-3, plan W7)
+     */
+    public static class CredentialMissing extends SdkException {
+      public CredentialMissing(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a user profile setting's credential file is not a regular file, cannot be read, is above 64 KiB or is group- or
+     * world-readable (review B-3, plan W7)
+     */
+    public static class CredentialFileReadable extends SdkException {
+      public CredentialFileReadable(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
      * A `scaas-ua` wallet error, by its own code.
      */
     public static class Ua extends SdkException {

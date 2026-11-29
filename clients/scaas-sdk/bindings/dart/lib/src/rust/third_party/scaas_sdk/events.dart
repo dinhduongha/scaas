@@ -62,6 +62,10 @@ sealed class Event with _$Event {
   const factory Event.profileIndexMismatch() = Event_ProfileIndexMismatch;
   const factory Event.profileRollback() = Event_ProfileRollback;
   const factory Event.profileDamaged() = Event_ProfileDamaged;
+
+  /// A keychain item the user profile no longer uses (a platform key dropped by a re-seal) could not be removed; the next
+  /// protected open removes it (review A-7, plan W7). No field.
+  const factory Event.profileKeychainStale() = Event_ProfileKeychainStale;
 }
 
 /// What is known of an operation in flight (spec §13.5): none of it ends the operation.

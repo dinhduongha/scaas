@@ -15,7 +15,6 @@ import 'src/rust/frb_generated.dart';
 import 'src/rust/third_party/scaas_sdk/config.dart';
 import 'src/rust/third_party/scaas_sdk/error.dart';
 import 'src/rust/third_party/scaas_sdk/platform.dart';
-import 'src/rust/third_party/scaas_sdk/vault/prf.dart';
 import 'src/rust/third_party/scaas_sdk/vault/store.dart';
 
 export 'src/rust/api.dart';
@@ -38,7 +37,6 @@ export 'src/rust/third_party/scaas_sdk/platform.dart';
 export 'src/rust/third_party/scaas_sdk/user_profile.dart';
 export 'src/rust/third_party/scaas_sdk/vault.dart';
 export 'src/rust/third_party/scaas_sdk/vault/keystore.dart';
-export 'src/rust/third_party/scaas_sdk/vault/prf.dart';
 export 'src/rust/third_party/scaas_sdk/vault/seeds.dart';
 export 'src/rust/third_party/scaas_sdk/vault/store.dart';
 export 'src/rust/third_party/scaas_sdk/wallet.dart';

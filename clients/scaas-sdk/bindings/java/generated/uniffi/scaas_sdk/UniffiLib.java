@@ -1676,6 +1676,15 @@ final class UniffiLib {
         } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
     }
 
+    // uniffi_scaas_sdk_fn_method_op_follow_imported
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_op_follow_imported = findDowncallHandle("uniffi_scaas_sdk_fn_method_op_follow_imported", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT));
+
+    static long uniffi_scaas_sdk_fn_method_op_follow_imported(long ptr, java.lang.foreign.MemorySegment op) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_op_follow_imported.invokeExact(ptr, op);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
     // uniffi_scaas_sdk_fn_method_op_hand_off
     private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_op_hand_off = findDowncallHandle("uniffi_scaas_sdk_fn_method_op_hand_off", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG));
 
@@ -1745,6 +1754,15 @@ final class UniffiLib {
     static long uniffi_scaas_sdk_fn_method_op_resend(long ptr, java.lang.foreign.MemorySegment op, java.lang.foreign.MemorySegment quote) {
         try {
             return (long) MH_uniffi_scaas_sdk_fn_method_op_resend.invokeExact(ptr, op, quote);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_op_resend_imported
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_op_resend_imported = findDowncallHandle("uniffi_scaas_sdk_fn_method_op_resend_imported", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT, RustBuffer.LAYOUT, RustBuffer.LAYOUT));
+
+    static long uniffi_scaas_sdk_fn_method_op_resend_imported(long ptr, java.lang.foreign.MemorySegment op, java.lang.foreign.MemorySegment quote, java.lang.foreign.MemorySegment confirm) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_op_resend_imported.invokeExact(ptr, op, quote, confirm);
         } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
     }
 
@@ -2108,6 +2126,24 @@ final class UniffiLib {
         } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
     }
 
+    // uniffi_scaas_sdk_fn_method_vault_lock_key
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_vault_lock_key = findDowncallHandle("uniffi_scaas_sdk_fn_method_vault_lock_key", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT, RustBuffer.LAYOUT));
+
+    static long uniffi_scaas_sdk_fn_method_vault_lock_key(long ptr, java.lang.foreign.MemorySegment seed, java.lang.foreign.MemorySegment key) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_vault_lock_key.invokeExact(ptr, seed, key);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_vault_lock_key_separately
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_vault_lock_key_separately = findDowncallHandle("uniffi_scaas_sdk_fn_method_vault_lock_key_separately", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT, RustBuffer.LAYOUT, java.lang.foreign.ValueLayout.JAVA_LONG));
+
+    static long uniffi_scaas_sdk_fn_method_vault_lock_key_separately(long ptr, java.lang.foreign.MemorySegment seed, java.lang.foreign.MemorySegment key, long keyPassphrase) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_vault_lock_key_separately.invokeExact(ptr, seed, key, keyPassphrase);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
     // uniffi_scaas_sdk_fn_method_vault_memory_protection
     private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_vault_memory_protection = findDowncallHandle("uniffi_scaas_sdk_fn_method_vault_memory_protection", java.lang.foreign.FunctionDescriptor.of(RustBuffer.LAYOUT, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT, java.lang.foreign.ValueLayout.ADDRESS));
 
@@ -2177,6 +2213,15 @@ final class UniffiLib {
     static long uniffi_scaas_sdk_fn_method_vault_unlock(long ptr, java.lang.foreign.MemorySegment seed, java.lang.foreign.MemorySegment unlock) {
         try {
             return (long) MH_uniffi_scaas_sdk_fn_method_vault_unlock.invokeExact(ptr, seed, unlock);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_vault_unlock_key
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_vault_unlock_key = findDowncallHandle("uniffi_scaas_sdk_fn_method_vault_unlock_key", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT, RustBuffer.LAYOUT, RustBuffer.LAYOUT));
+
+    static long uniffi_scaas_sdk_fn_method_vault_unlock_key(long ptr, java.lang.foreign.MemorySegment seed, java.lang.foreign.MemorySegment key, java.lang.foreign.MemorySegment unlock) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_vault_unlock_key.invokeExact(ptr, seed, key, unlock);
         } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
     }
 
@@ -2576,6 +2621,420 @@ final class UniffiLib {
         } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
     }
 
+    // uniffi_scaas_sdk_fn_clone_profilekeychain
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_clone_profilekeychain = findDowncallHandle("uniffi_scaas_sdk_fn_clone_profilekeychain", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.ADDRESS));
+
+    static long uniffi_scaas_sdk_fn_clone_profilekeychain(long handle, java.lang.foreign.MemorySegment uniffiOutErr) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_clone_profilekeychain.invokeExact(handle, uniffiOutErr);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_free_profilekeychain
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_free_profilekeychain = findDowncallHandle("uniffi_scaas_sdk_fn_free_profilekeychain", java.lang.foreign.FunctionDescriptor.ofVoid(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.ADDRESS));
+
+    static void uniffi_scaas_sdk_fn_free_profilekeychain(long handle, java.lang.foreign.MemorySegment uniffiOutErr) {
+        try {
+            MH_uniffi_scaas_sdk_fn_free_profilekeychain.invokeExact(handle, uniffiOutErr);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_init_callback_vtable_profilekeychain
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_init_callback_vtable_profilekeychain = findDowncallHandle("uniffi_scaas_sdk_fn_init_callback_vtable_profilekeychain", java.lang.foreign.FunctionDescriptor.ofVoid(java.lang.foreign.ValueLayout.ADDRESS));
+
+    static void uniffi_scaas_sdk_fn_init_callback_vtable_profilekeychain(java.lang.foreign.MemorySegment vtable) {
+        try {
+            MH_uniffi_scaas_sdk_fn_init_callback_vtable_profilekeychain.invokeExact(vtable);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_profilekeychain_get
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_profilekeychain_get = findDowncallHandle("uniffi_scaas_sdk_fn_method_profilekeychain_get", java.lang.foreign.FunctionDescriptor.of(RustBuffer.LAYOUT, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT, java.lang.foreign.ValueLayout.ADDRESS));
+
+    static java.lang.foreign.MemorySegment uniffi_scaas_sdk_fn_method_profilekeychain_get(java.lang.foreign.SegmentAllocator _allocator, long ptr, java.lang.foreign.MemorySegment name, java.lang.foreign.MemorySegment uniffiOutErr) {
+        try {
+            return (java.lang.foreign.MemorySegment) MH_uniffi_scaas_sdk_fn_method_profilekeychain_get.invokeExact(_allocator, ptr, name, uniffiOutErr);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_profilekeychain_put
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_profilekeychain_put = findDowncallHandle("uniffi_scaas_sdk_fn_method_profilekeychain_put", java.lang.foreign.FunctionDescriptor.ofVoid(java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT, RustBuffer.LAYOUT, java.lang.foreign.ValueLayout.ADDRESS));
+
+    static void uniffi_scaas_sdk_fn_method_profilekeychain_put(long ptr, java.lang.foreign.MemorySegment name, java.lang.foreign.MemorySegment bytes, java.lang.foreign.MemorySegment uniffiOutErr) {
+        try {
+            MH_uniffi_scaas_sdk_fn_method_profilekeychain_put.invokeExact(ptr, name, bytes, uniffiOutErr);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_profilekeychain_remove
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_profilekeychain_remove = findDowncallHandle("uniffi_scaas_sdk_fn_method_profilekeychain_remove", java.lang.foreign.FunctionDescriptor.ofVoid(java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT, java.lang.foreign.ValueLayout.ADDRESS));
+
+    static void uniffi_scaas_sdk_fn_method_profilekeychain_remove(long ptr, java.lang.foreign.MemorySegment name, java.lang.foreign.MemorySegment uniffiOutErr) {
+        try {
+            MH_uniffi_scaas_sdk_fn_method_profilekeychain_remove.invokeExact(ptr, name, uniffiOutErr);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_clone_userprofile
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_clone_userprofile = findDowncallHandle("uniffi_scaas_sdk_fn_clone_userprofile", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.ADDRESS));
+
+    static long uniffi_scaas_sdk_fn_clone_userprofile(long handle, java.lang.foreign.MemorySegment uniffiOutErr) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_clone_userprofile.invokeExact(handle, uniffiOutErr);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_free_userprofile
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_free_userprofile = findDowncallHandle("uniffi_scaas_sdk_fn_free_userprofile", java.lang.foreign.FunctionDescriptor.ofVoid(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.ADDRESS));
+
+    static void uniffi_scaas_sdk_fn_free_userprofile(long handle, java.lang.foreign.MemorySegment uniffiOutErr) {
+        try {
+            MH_uniffi_scaas_sdk_fn_free_userprofile.invokeExact(handle, uniffiOutErr);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_userprofile_accept_rollback
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_userprofile_accept_rollback = findDowncallHandle("uniffi_scaas_sdk_fn_method_userprofile_accept_rollback", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT, RustBuffer.LAYOUT));
+
+    static long uniffi_scaas_sdk_fn_method_userprofile_accept_rollback(long ptr, java.lang.foreign.MemorySegment part, java.lang.foreign.MemorySegment name) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_userprofile_accept_rollback.invokeExact(ptr, part, name);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_userprofile_change_passphrase
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_userprofile_change_passphrase = findDowncallHandle("uniffi_scaas_sdk_fn_method_userprofile_change_passphrase", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT));
+
+    static long uniffi_scaas_sdk_fn_method_userprofile_change_passphrase(long ptr, long old, long _new, java.lang.foreign.MemorySegment kdf) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_userprofile_change_passphrase.invokeExact(ptr, old, _new, kdf);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_userprofile_delete
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_userprofile_delete = findDowncallHandle("uniffi_scaas_sdk_fn_method_userprofile_delete", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT, RustBuffer.LAYOUT));
+
+    static long uniffi_scaas_sdk_fn_method_userprofile_delete(long ptr, java.lang.foreign.MemorySegment confirm, java.lang.foreign.MemorySegment unbacked) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_userprofile_delete.invokeExact(ptr, confirm, unbacked);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_userprofile_delete_preview
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_userprofile_delete_preview = findDowncallHandle("uniffi_scaas_sdk_fn_method_userprofile_delete_preview", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG));
+
+    static long uniffi_scaas_sdk_fn_method_userprofile_delete_preview(long ptr) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_userprofile_delete_preview.invokeExact(ptr);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_userprofile_disable_platform_unlock
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_userprofile_disable_platform_unlock = findDowncallHandle("uniffi_scaas_sdk_fn_method_userprofile_disable_platform_unlock", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG));
+
+    static long uniffi_scaas_sdk_fn_method_userprofile_disable_platform_unlock(long ptr) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_userprofile_disable_platform_unlock.invokeExact(ptr);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_userprofile_enable_platform_unlock
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_userprofile_enable_platform_unlock = findDowncallHandle("uniffi_scaas_sdk_fn_method_userprofile_enable_platform_unlock", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT));
+
+    static long uniffi_scaas_sdk_fn_method_userprofile_enable_platform_unlock(long ptr, long passphrase, java.lang.foreign.MemorySegment policy) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_userprofile_enable_platform_unlock.invokeExact(ptr, passphrase, policy);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_userprofile_export
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_userprofile_export = findDowncallHandle("uniffi_scaas_sdk_fn_method_userprofile_export", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT, java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT, RustBuffer.LAYOUT));
+
+    static long uniffi_scaas_sdk_fn_method_userprofile_export(long ptr, java.lang.foreign.MemorySegment confirm, long profilePassphrase, long exportPassphrase, java.lang.foreign.MemorySegment kdf, java.lang.foreign.MemorySegment target) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_userprofile_export.invokeExact(ptr, confirm, profilePassphrase, exportPassphrase, kdf, target);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_userprofile_hide
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_userprofile_hide = findDowncallHandle("uniffi_scaas_sdk_fn_method_userprofile_hide", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG));
+
+    static long uniffi_scaas_sdk_fn_method_userprofile_hide(long ptr, long passphrase) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_userprofile_hide.invokeExact(ptr, passphrase);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_userprofile_lock
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_userprofile_lock = findDowncallHandle("uniffi_scaas_sdk_fn_method_userprofile_lock", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG));
+
+    static long uniffi_scaas_sdk_fn_method_userprofile_lock(long ptr) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_userprofile_lock.invokeExact(ptr);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_userprofile_migrated_seeds
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_userprofile_migrated_seeds = findDowncallHandle("uniffi_scaas_sdk_fn_method_userprofile_migrated_seeds", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG));
+
+    static long uniffi_scaas_sdk_fn_method_userprofile_migrated_seeds(long ptr) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_userprofile_migrated_seeds.invokeExact(ptr);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_userprofile_rename
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_userprofile_rename = findDowncallHandle("uniffi_scaas_sdk_fn_method_userprofile_rename", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT));
+
+    static long uniffi_scaas_sdk_fn_method_userprofile_rename(long ptr, long name, java.lang.foreign.MemorySegment passphrase) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_userprofile_rename.invokeExact(ptr, name, passphrase);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_userprofile_sdk
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_userprofile_sdk = findDowncallHandle("uniffi_scaas_sdk_fn_method_userprofile_sdk", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT));
+
+    static long uniffi_scaas_sdk_fn_method_userprofile_sdk(long ptr, java.lang.foreign.MemorySegment config) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_userprofile_sdk.invokeExact(ptr, config);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_userprofile_set_passphrase
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_userprofile_set_passphrase = findDowncallHandle("uniffi_scaas_sdk_fn_method_userprofile_set_passphrase", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT, RustBuffer.LAYOUT, RustBuffer.LAYOUT));
+
+    static long uniffi_scaas_sdk_fn_method_userprofile_set_passphrase(long ptr, long passphrase, java.lang.foreign.MemorySegment kdf, java.lang.foreign.MemorySegment keepSettings, java.lang.foreign.MemorySegment migrated) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_userprofile_set_passphrase.invokeExact(ptr, passphrase, kdf, keepSettings, migrated);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_userprofile_set_settings
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_userprofile_set_settings = findDowncallHandle("uniffi_scaas_sdk_fn_method_userprofile_set_settings", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT, RustBuffer.LAYOUT));
+
+    static long uniffi_scaas_sdk_fn_method_userprofile_set_settings(long ptr, java.lang.foreign.MemorySegment settings, java.lang.foreign.MemorySegment passphrase) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_userprofile_set_settings.invokeExact(ptr, settings, passphrase);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_userprofile_settings
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_userprofile_settings = findDowncallHandle("uniffi_scaas_sdk_fn_method_userprofile_settings", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG));
+
+    static long uniffi_scaas_sdk_fn_method_userprofile_settings(long ptr) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_userprofile_settings.invokeExact(ptr);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_userprofile_show
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_userprofile_show = findDowncallHandle("uniffi_scaas_sdk_fn_method_userprofile_show", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG));
+
+    static long uniffi_scaas_sdk_fn_method_userprofile_show(long ptr) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_userprofile_show.invokeExact(ptr);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_clone_userprofiles
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_clone_userprofiles = findDowncallHandle("uniffi_scaas_sdk_fn_clone_userprofiles", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.ADDRESS));
+
+    static long uniffi_scaas_sdk_fn_clone_userprofiles(long handle, java.lang.foreign.MemorySegment uniffiOutErr) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_clone_userprofiles.invokeExact(handle, uniffiOutErr);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_free_userprofiles
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_free_userprofiles = findDowncallHandle("uniffi_scaas_sdk_fn_free_userprofiles", java.lang.foreign.FunctionDescriptor.ofVoid(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.ADDRESS));
+
+    static void uniffi_scaas_sdk_fn_free_userprofiles(long handle, java.lang.foreign.MemorySegment uniffiOutErr) {
+        try {
+            MH_uniffi_scaas_sdk_fn_free_userprofiles.invokeExact(handle, uniffiOutErr);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_userprofiles_create
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_userprofiles_create = findDowncallHandle("uniffi_scaas_sdk_fn_method_userprofiles_create", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT));
+
+    static long uniffi_scaas_sdk_fn_method_userprofiles_create(long ptr, java.lang.foreign.MemorySegment name) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_userprofiles_create.invokeExact(ptr, name);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_userprofiles_create_hidden
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_userprofiles_create_hidden = findDowncallHandle("uniffi_scaas_sdk_fn_method_userprofiles_create_hidden", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT));
+
+    static long uniffi_scaas_sdk_fn_method_userprofiles_create_hidden(long ptr, long name, long passphrase, java.lang.foreign.MemorySegment kdf) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_userprofiles_create_hidden.invokeExact(ptr, name, passphrase, kdf);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_userprofiles_delete_locked
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_userprofiles_delete_locked = findDowncallHandle("uniffi_scaas_sdk_fn_method_userprofiles_delete_locked", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT, RustBuffer.LAYOUT, java.lang.foreign.ValueLayout.JAVA_BYTE));
+
+    static long uniffi_scaas_sdk_fn_method_userprofiles_delete_locked(long ptr, java.lang.foreign.MemorySegment id, java.lang.foreign.MemorySegment confirm, byte unreadable) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_userprofiles_delete_locked.invokeExact(ptr, id, confirm, unreadable);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_userprofiles_events
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_userprofiles_events = findDowncallHandle("uniffi_scaas_sdk_fn_method_userprofiles_events", java.lang.foreign.FunctionDescriptor.of(RustBuffer.LAYOUT, java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.ADDRESS));
+
+    static java.lang.foreign.MemorySegment uniffi_scaas_sdk_fn_method_userprofiles_events(java.lang.foreign.SegmentAllocator _allocator, long ptr, java.lang.foreign.MemorySegment uniffiOutErr) {
+        try {
+            return (java.lang.foreign.MemorySegment) MH_uniffi_scaas_sdk_fn_method_userprofiles_events.invokeExact(_allocator, ptr, uniffiOutErr);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_userprofiles_hidden_matches
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_userprofiles_hidden_matches = findDowncallHandle("uniffi_scaas_sdk_fn_method_userprofiles_hidden_matches", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG));
+
+    static long uniffi_scaas_sdk_fn_method_userprofiles_hidden_matches(long ptr, long name, long passphrase) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_userprofiles_hidden_matches.invokeExact(ptr, name, passphrase);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_userprofiles_import
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_userprofiles_import = findDowncallHandle("uniffi_scaas_sdk_fn_method_userprofiles_import", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT));
+
+    static long uniffi_scaas_sdk_fn_method_userprofiles_import(long ptr, long review, java.lang.foreign.MemorySegment choices, long profilePassphrase, java.lang.foreign.MemorySegment name) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_userprofiles_import.invokeExact(ptr, review, choices, profilePassphrase, name);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_userprofiles_import_preview
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_userprofiles_import_preview = findDowncallHandle("uniffi_scaas_sdk_fn_method_userprofiles_import_preview", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT, java.lang.foreign.ValueLayout.JAVA_LONG));
+
+    static long uniffi_scaas_sdk_fn_method_userprofiles_import_preview(long ptr, java.lang.foreign.MemorySegment source, long exportPassphrase) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_userprofiles_import_preview.invokeExact(ptr, source, exportPassphrase);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_userprofiles_list
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_userprofiles_list = findDowncallHandle("uniffi_scaas_sdk_fn_method_userprofiles_list", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG));
+
+    static long uniffi_scaas_sdk_fn_method_userprofiles_list(long ptr) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_userprofiles_list.invokeExact(ptr);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_userprofiles_open
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_userprofiles_open = findDowncallHandle("uniffi_scaas_sdk_fn_method_userprofiles_open", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT, RustBuffer.LAYOUT));
+
+    static long uniffi_scaas_sdk_fn_method_userprofiles_open(long ptr, java.lang.foreign.MemorySegment id, java.lang.foreign.MemorySegment unlock) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_userprofiles_open.invokeExact(ptr, id, unlock);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_userprofiles_open_hidden
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_userprofiles_open_hidden = findDowncallHandle("uniffi_scaas_sdk_fn_method_userprofiles_open_hidden", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG));
+
+    static long uniffi_scaas_sdk_fn_method_userprofiles_open_hidden(long ptr, long name, long passphrase) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_userprofiles_open_hidden.invokeExact(ptr, name, passphrase);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_userprofiles_open_hidden_match
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_userprofiles_open_hidden_match = findDowncallHandle("uniffi_scaas_sdk_fn_method_userprofiles_open_hidden_match", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT));
+
+    static long uniffi_scaas_sdk_fn_method_userprofiles_open_hidden_match(long ptr, long name, long passphrase, java.lang.foreign.MemorySegment choice) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_userprofiles_open_hidden_match.invokeExact(ptr, name, passphrase, choice);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_userprofiles_purge_tombstones
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_userprofiles_purge_tombstones = findDowncallHandle("uniffi_scaas_sdk_fn_method_userprofiles_purge_tombstones", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_BYTE));
+
+    static long uniffi_scaas_sdk_fn_method_userprofiles_purge_tombstones(long ptr, byte confirm) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_userprofiles_purge_tombstones.invokeExact(ptr, confirm);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_userprofiles_rebuild_index
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_userprofiles_rebuild_index = findDowncallHandle("uniffi_scaas_sdk_fn_method_userprofiles_rebuild_index", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_BYTE));
+
+    static long uniffi_scaas_sdk_fn_method_userprofiles_rebuild_index(long ptr, byte confirm) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_userprofiles_rebuild_index.invokeExact(ptr, confirm);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_clone_importreview
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_clone_importreview = findDowncallHandle("uniffi_scaas_sdk_fn_clone_importreview", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.ADDRESS));
+
+    static long uniffi_scaas_sdk_fn_clone_importreview(long handle, java.lang.foreign.MemorySegment uniffiOutErr) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_clone_importreview.invokeExact(handle, uniffiOutErr);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_free_importreview
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_free_importreview = findDowncallHandle("uniffi_scaas_sdk_fn_free_importreview", java.lang.foreign.FunctionDescriptor.ofVoid(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.ADDRESS));
+
+    static void uniffi_scaas_sdk_fn_free_importreview(long handle, java.lang.foreign.MemorySegment uniffiOutErr) {
+        try {
+            MH_uniffi_scaas_sdk_fn_free_importreview.invokeExact(handle, uniffiOutErr);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_importreview_accounts
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_importreview_accounts = findDowncallHandle("uniffi_scaas_sdk_fn_method_importreview_accounts", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_INT, java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.ADDRESS));
+
+    static int uniffi_scaas_sdk_fn_method_importreview_accounts(long ptr, java.lang.foreign.MemorySegment uniffiOutErr) {
+        try {
+            return (int) MH_uniffi_scaas_sdk_fn_method_importreview_accounts.invokeExact(ptr, uniffiOutErr);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_importreview_hidden
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_importreview_hidden = findDowncallHandle("uniffi_scaas_sdk_fn_method_importreview_hidden", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_BYTE, java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.ADDRESS));
+
+    static byte uniffi_scaas_sdk_fn_method_importreview_hidden(long ptr, java.lang.foreign.MemorySegment uniffiOutErr) {
+        try {
+            return (byte) MH_uniffi_scaas_sdk_fn_method_importreview_hidden.invokeExact(ptr, uniffiOutErr);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_importreview_name
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_importreview_name = findDowncallHandle("uniffi_scaas_sdk_fn_method_importreview_name", java.lang.foreign.FunctionDescriptor.of(RustBuffer.LAYOUT, java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.ADDRESS));
+
+    static java.lang.foreign.MemorySegment uniffi_scaas_sdk_fn_method_importreview_name(java.lang.foreign.SegmentAllocator _allocator, long ptr, java.lang.foreign.MemorySegment uniffiOutErr) {
+        try {
+            return (java.lang.foreign.MemorySegment) MH_uniffi_scaas_sdk_fn_method_importreview_name.invokeExact(_allocator, ptr, uniffiOutErr);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_importreview_seeds
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_importreview_seeds = findDowncallHandle("uniffi_scaas_sdk_fn_method_importreview_seeds", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_INT, java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.ADDRESS));
+
+    static int uniffi_scaas_sdk_fn_method_importreview_seeds(long ptr, java.lang.foreign.MemorySegment uniffiOutErr) {
+        try {
+            return (int) MH_uniffi_scaas_sdk_fn_method_importreview_seeds.invokeExact(ptr, uniffiOutErr);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_method_importreview_settings
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_importreview_settings = findDowncallHandle("uniffi_scaas_sdk_fn_method_importreview_settings", java.lang.foreign.FunctionDescriptor.of(RustBuffer.LAYOUT, java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.ADDRESS));
+
+    static java.lang.foreign.MemorySegment uniffi_scaas_sdk_fn_method_importreview_settings(java.lang.foreign.SegmentAllocator _allocator, long ptr, java.lang.foreign.MemorySegment uniffiOutErr) {
+        try {
+            return (java.lang.foreign.MemorySegment) MH_uniffi_scaas_sdk_fn_method_importreview_settings.invokeExact(_allocator, ptr, uniffiOutErr);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
     // uniffi_scaas_sdk_fn_clone_seedbackup
     private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_clone_seedbackup = findDowncallHandle("uniffi_scaas_sdk_fn_clone_seedbackup", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.ADDRESS));
 
@@ -2861,6 +3320,15 @@ final class UniffiLib {
     static java.lang.foreign.MemorySegment uniffi_scaas_sdk_fn_func_ua_line_pqz_target(java.lang.foreign.SegmentAllocator _allocator, java.lang.foreign.MemorySegment line, java.lang.foreign.MemorySegment uniffiOutErr) {
         try {
             return (java.lang.foreign.MemorySegment) MH_uniffi_scaas_sdk_fn_func_ua_line_pqz_target.invokeExact(_allocator, line, uniffiOutErr);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_fn_func_user_profiles_new
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_func_user_profiles_new = findDowncallHandle("uniffi_scaas_sdk_fn_func_user_profiles_new", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT, RustBuffer.LAYOUT, RustBuffer.LAYOUT));
+
+    static long uniffi_scaas_sdk_fn_func_user_profiles_new(java.lang.foreign.MemorySegment config, java.lang.foreign.MemorySegment keychain, java.lang.foreign.MemorySegment authenticator) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_func_user_profiles_new.invokeExact(config, keychain, authenticator);
         } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
     }
 
@@ -3572,6 +4040,15 @@ final class UniffiLib {
     static short uniffi_scaas_sdk_checksum_func_ua_line_pqz_target() {
         try {
             return (short) MH_uniffi_scaas_sdk_checksum_func_ua_line_pqz_target.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_func_user_profiles_new
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_func_user_profiles_new = findDowncallHandle("uniffi_scaas_sdk_checksum_func_user_profiles_new", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_func_user_profiles_new() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_func_user_profiles_new.invokeExact();
         } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
     }
 
@@ -5069,6 +5546,15 @@ final class UniffiLib {
         } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
     }
 
+    // uniffi_scaas_sdk_checksum_method_op_follow_imported
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_op_follow_imported = findDowncallHandle("uniffi_scaas_sdk_checksum_method_op_follow_imported", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_op_follow_imported() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_op_follow_imported.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
     // uniffi_scaas_sdk_checksum_method_op_hand_off
     private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_op_hand_off = findDowncallHandle("uniffi_scaas_sdk_checksum_method_op_hand_off", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
 
@@ -5138,6 +5624,15 @@ final class UniffiLib {
     static short uniffi_scaas_sdk_checksum_method_op_resend() {
         try {
             return (short) MH_uniffi_scaas_sdk_checksum_method_op_resend.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_op_resend_imported
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_op_resend_imported = findDowncallHandle("uniffi_scaas_sdk_checksum_method_op_resend_imported", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_op_resend_imported() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_op_resend_imported.invokeExact();
         } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
     }
 
@@ -5429,6 +5924,24 @@ final class UniffiLib {
         } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
     }
 
+    // uniffi_scaas_sdk_checksum_method_vault_lock_key
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_vault_lock_key = findDowncallHandle("uniffi_scaas_sdk_checksum_method_vault_lock_key", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_vault_lock_key() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_vault_lock_key.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_vault_lock_key_separately
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_vault_lock_key_separately = findDowncallHandle("uniffi_scaas_sdk_checksum_method_vault_lock_key_separately", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_vault_lock_key_separately() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_vault_lock_key_separately.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
     // uniffi_scaas_sdk_checksum_method_vault_memory_protection
     private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_vault_memory_protection = findDowncallHandle("uniffi_scaas_sdk_checksum_method_vault_memory_protection", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
 
@@ -5498,6 +6011,15 @@ final class UniffiLib {
     static short uniffi_scaas_sdk_checksum_method_vault_unlock() {
         try {
             return (short) MH_uniffi_scaas_sdk_checksum_method_vault_unlock.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_vault_unlock_key
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_vault_unlock_key = findDowncallHandle("uniffi_scaas_sdk_checksum_method_vault_unlock_key", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_vault_unlock_key() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_vault_unlock_key.invokeExact();
         } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
     }
 
@@ -5843,6 +6365,339 @@ final class UniffiLib {
         } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
     }
 
+    // uniffi_scaas_sdk_checksum_method_profilekeychain_get
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_profilekeychain_get = findDowncallHandle("uniffi_scaas_sdk_checksum_method_profilekeychain_get", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_profilekeychain_get() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_profilekeychain_get.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_profilekeychain_put
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_profilekeychain_put = findDowncallHandle("uniffi_scaas_sdk_checksum_method_profilekeychain_put", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_profilekeychain_put() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_profilekeychain_put.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_profilekeychain_remove
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_profilekeychain_remove = findDowncallHandle("uniffi_scaas_sdk_checksum_method_profilekeychain_remove", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_profilekeychain_remove() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_profilekeychain_remove.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_userprofile_accept_rollback
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_userprofile_accept_rollback = findDowncallHandle("uniffi_scaas_sdk_checksum_method_userprofile_accept_rollback", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_userprofile_accept_rollback() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_userprofile_accept_rollback.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_userprofile_change_passphrase
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_userprofile_change_passphrase = findDowncallHandle("uniffi_scaas_sdk_checksum_method_userprofile_change_passphrase", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_userprofile_change_passphrase() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_userprofile_change_passphrase.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_userprofile_delete
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_userprofile_delete = findDowncallHandle("uniffi_scaas_sdk_checksum_method_userprofile_delete", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_userprofile_delete() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_userprofile_delete.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_userprofile_delete_preview
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_userprofile_delete_preview = findDowncallHandle("uniffi_scaas_sdk_checksum_method_userprofile_delete_preview", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_userprofile_delete_preview() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_userprofile_delete_preview.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_userprofile_disable_platform_unlock
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_userprofile_disable_platform_unlock = findDowncallHandle("uniffi_scaas_sdk_checksum_method_userprofile_disable_platform_unlock", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_userprofile_disable_platform_unlock() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_userprofile_disable_platform_unlock.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_userprofile_enable_platform_unlock
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_userprofile_enable_platform_unlock = findDowncallHandle("uniffi_scaas_sdk_checksum_method_userprofile_enable_platform_unlock", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_userprofile_enable_platform_unlock() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_userprofile_enable_platform_unlock.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_userprofile_export
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_userprofile_export = findDowncallHandle("uniffi_scaas_sdk_checksum_method_userprofile_export", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_userprofile_export() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_userprofile_export.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_userprofile_hide
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_userprofile_hide = findDowncallHandle("uniffi_scaas_sdk_checksum_method_userprofile_hide", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_userprofile_hide() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_userprofile_hide.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_userprofile_lock
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_userprofile_lock = findDowncallHandle("uniffi_scaas_sdk_checksum_method_userprofile_lock", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_userprofile_lock() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_userprofile_lock.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_userprofile_migrated_seeds
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_userprofile_migrated_seeds = findDowncallHandle("uniffi_scaas_sdk_checksum_method_userprofile_migrated_seeds", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_userprofile_migrated_seeds() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_userprofile_migrated_seeds.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_userprofile_rename
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_userprofile_rename = findDowncallHandle("uniffi_scaas_sdk_checksum_method_userprofile_rename", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_userprofile_rename() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_userprofile_rename.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_userprofile_sdk
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_userprofile_sdk = findDowncallHandle("uniffi_scaas_sdk_checksum_method_userprofile_sdk", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_userprofile_sdk() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_userprofile_sdk.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_userprofile_set_passphrase
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_userprofile_set_passphrase = findDowncallHandle("uniffi_scaas_sdk_checksum_method_userprofile_set_passphrase", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_userprofile_set_passphrase() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_userprofile_set_passphrase.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_userprofile_set_settings
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_userprofile_set_settings = findDowncallHandle("uniffi_scaas_sdk_checksum_method_userprofile_set_settings", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_userprofile_set_settings() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_userprofile_set_settings.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_userprofile_settings
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_userprofile_settings = findDowncallHandle("uniffi_scaas_sdk_checksum_method_userprofile_settings", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_userprofile_settings() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_userprofile_settings.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_userprofile_show
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_userprofile_show = findDowncallHandle("uniffi_scaas_sdk_checksum_method_userprofile_show", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_userprofile_show() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_userprofile_show.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_userprofiles_create
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_userprofiles_create = findDowncallHandle("uniffi_scaas_sdk_checksum_method_userprofiles_create", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_userprofiles_create() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_userprofiles_create.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_userprofiles_create_hidden
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_userprofiles_create_hidden = findDowncallHandle("uniffi_scaas_sdk_checksum_method_userprofiles_create_hidden", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_userprofiles_create_hidden() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_userprofiles_create_hidden.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_userprofiles_delete_locked
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_userprofiles_delete_locked = findDowncallHandle("uniffi_scaas_sdk_checksum_method_userprofiles_delete_locked", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_userprofiles_delete_locked() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_userprofiles_delete_locked.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_userprofiles_events
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_userprofiles_events = findDowncallHandle("uniffi_scaas_sdk_checksum_method_userprofiles_events", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_userprofiles_events() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_userprofiles_events.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_userprofiles_hidden_matches
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_userprofiles_hidden_matches = findDowncallHandle("uniffi_scaas_sdk_checksum_method_userprofiles_hidden_matches", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_userprofiles_hidden_matches() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_userprofiles_hidden_matches.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_userprofiles_import
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_userprofiles_import = findDowncallHandle("uniffi_scaas_sdk_checksum_method_userprofiles_import", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_userprofiles_import() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_userprofiles_import.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_userprofiles_import_preview
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_userprofiles_import_preview = findDowncallHandle("uniffi_scaas_sdk_checksum_method_userprofiles_import_preview", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_userprofiles_import_preview() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_userprofiles_import_preview.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_userprofiles_list
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_userprofiles_list = findDowncallHandle("uniffi_scaas_sdk_checksum_method_userprofiles_list", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_userprofiles_list() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_userprofiles_list.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_userprofiles_open
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_userprofiles_open = findDowncallHandle("uniffi_scaas_sdk_checksum_method_userprofiles_open", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_userprofiles_open() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_userprofiles_open.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden = findDowncallHandle("uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden_match
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden_match = findDowncallHandle("uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden_match", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden_match() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden_match.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_userprofiles_purge_tombstones
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_userprofiles_purge_tombstones = findDowncallHandle("uniffi_scaas_sdk_checksum_method_userprofiles_purge_tombstones", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_userprofiles_purge_tombstones() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_userprofiles_purge_tombstones.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_userprofiles_rebuild_index
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_userprofiles_rebuild_index = findDowncallHandle("uniffi_scaas_sdk_checksum_method_userprofiles_rebuild_index", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_userprofiles_rebuild_index() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_userprofiles_rebuild_index.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_importreview_accounts
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_importreview_accounts = findDowncallHandle("uniffi_scaas_sdk_checksum_method_importreview_accounts", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_importreview_accounts() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_importreview_accounts.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_importreview_hidden
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_importreview_hidden = findDowncallHandle("uniffi_scaas_sdk_checksum_method_importreview_hidden", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_importreview_hidden() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_importreview_hidden.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_importreview_name
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_importreview_name = findDowncallHandle("uniffi_scaas_sdk_checksum_method_importreview_name", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_importreview_name() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_importreview_name.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_importreview_seeds
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_importreview_seeds = findDowncallHandle("uniffi_scaas_sdk_checksum_method_importreview_seeds", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_importreview_seeds() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_importreview_seeds.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_importreview_settings
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_importreview_settings = findDowncallHandle("uniffi_scaas_sdk_checksum_method_importreview_settings", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_importreview_settings() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_importreview_settings.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
     // uniffi_scaas_sdk_checksum_method_seedbackup_challenge
     private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_seedbackup_challenge = findDowncallHandle("uniffi_scaas_sdk_checksum_method_seedbackup_challenge", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
 
@@ -5890,6 +6745,7 @@ final class UniffiLib {
         CLEANER = UniffiCleaner.create();
         UniffiCallbackInterfaceForeignAuthenticator.INSTANCE.register();
         UniffiCallbackInterfaceForeignStore.INSTANCE.register();
+        UniffiCallbackInterfaceProfileKeychain.INSTANCE.register();
         }
 }
 

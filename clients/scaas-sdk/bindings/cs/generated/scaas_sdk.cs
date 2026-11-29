@@ -20,7 +20,17 @@ using System.Threading;
 using System.Threading.Tasks;
 namespace uniffi.scaas_sdk;
 using AllowOpaqueCall = Boolean;
+using ChainSettingsMap = Dictionary<string, ChainSettings>;
+using ConfirmDeleteUnbacked = Boolean;
+using ConfirmDeleteUnreadable = Boolean;
+using ConfirmPurgeTombstones = Boolean;
+using ConfirmRebuildIndex = Boolean;
 using FfiConverterTypeAllowOpaqueCall = FfiConverterBoolean;
+using FfiConverterTypeChainSettingsMap = FfiConverterDictionaryStringTypeChainSettings;
+using FfiConverterTypeConfirmDeleteUnbacked = FfiConverterBoolean;
+using FfiConverterTypeConfirmDeleteUnreadable = FfiConverterBoolean;
+using FfiConverterTypeConfirmPurgeTombstones = FfiConverterBoolean;
+using FfiConverterTypeConfirmRebuildIndex = FfiConverterBoolean;
 using FfiConverterTypeMsigSlot = FfiConverterTypeMsigSlotValue;
 using FfiConverterTypeSecret = FfiConverterString;
 using FfiConverterTypeValue = FfiConverterString;
@@ -793,6 +803,18 @@ static class _UniFFILib {
     public delegate void UniffiCallbackInterfaceForeignStoreMethod4(
         ulong @uniffiHandle,ulong @token,IntPtr @uniffiFutureCallback,ulong @uniffiCallbackData,IntPtr /*_UniFFILib.UniffiForeignFutureDroppedCallbackStruct*/ @uniffiOutDroppedCallback
     );
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate void UniffiCallbackInterfaceProfileKeychainMethod0(
+        ulong @uniffiHandle,RustBuffer @name,IntPtr /*RustBuffer*/ @uniffiOutReturn,ref UniffiRustCallStatus _uniffi_out_err
+    );
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate void UniffiCallbackInterfaceProfileKeychainMethod1(
+        ulong @uniffiHandle,RustBuffer @name,RustBuffer @bytes,IntPtr @uniffiOutReturn,ref UniffiRustCallStatus _uniffi_out_err
+    );
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate void UniffiCallbackInterfaceProfileKeychainMethod2(
+        ulong @uniffiHandle,RustBuffer @name,IntPtr @uniffiOutReturn,ref UniffiRustCallStatus _uniffi_out_err
+    );
     [StructLayout(LayoutKind.Sequential)]
     public struct UniffiVTableCallbackInterfaceForeignAuthenticator
     {
@@ -815,6 +837,110 @@ static class _UniFFILib {
         public IntPtr @lock;
         public IntPtr @unlock;
     }
+    [StructLayout(LayoutKind.Sequential)]
+    public struct UniffiVTableCallbackInterfaceProfileKeychain
+    {
+        public IntPtr @uniffiFree;
+        public IntPtr @uniffiClone;
+        public IntPtr @get;
+        public IntPtr @put;
+        public IntPtr @remove;
+    }
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
     
     
     
@@ -1473,6 +1599,7 @@ static class _UniFFILib {
         
         UniffiCallbackInterfaceForeignAuthenticator.Register();
         UniffiCallbackInterfaceForeignStore.Register();
+        UniffiCallbackInterfaceProfileKeychain.Register();
         }
 
     #if NET8_0_OR_GREATER
@@ -3507,6 +3634,17 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ulong uniffi_scaas_sdk_fn_method_op_follow_imported(ulong @ptr,RustBuffer @op
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ulong uniffi_scaas_sdk_fn_method_op_hand_off(ulong @ptr,ulong @prepared
     );
 
@@ -3585,6 +3723,17 @@ static class _UniFFILib {
     public static extern
 #endif
      ulong uniffi_scaas_sdk_fn_method_op_resend(ulong @ptr,RustBuffer @op,RustBuffer @quote
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_op_resend_imported(ulong @ptr,RustBuffer @op,RustBuffer @quote,RustBuffer @confirm
     );
 
     #if NET8_0_OR_GREATER
@@ -4035,6 +4184,28 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ulong uniffi_scaas_sdk_fn_method_vault_lock_key(ulong @ptr,RustBuffer @seed,RustBuffer @key
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_vault_lock_key_separately(ulong @ptr,RustBuffer @seed,RustBuffer @key,ulong @keyPassphrase
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      RustBuffer uniffi_scaas_sdk_fn_method_vault_memory_protection(ulong @ptr,RustBuffer @seed,ref UniffiRustCallStatus _uniffi_out_err
     );
 
@@ -4113,6 +4284,17 @@ static class _UniFFILib {
     public static extern
 #endif
      ulong uniffi_scaas_sdk_fn_method_vault_unlock(ulong @ptr,RustBuffer @seed,RustBuffer @unlock
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_vault_unlock_key(ulong @ptr,RustBuffer @seed,RustBuffer @key,RustBuffer @unlock
     );
 
     #if NET8_0_OR_GREATER
@@ -4607,6 +4789,512 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ulong uniffi_scaas_sdk_fn_clone_profilekeychain(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     void uniffi_scaas_sdk_fn_free_profilekeychain(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     void uniffi_scaas_sdk_fn_init_callback_vtable_profilekeychain(IntPtr /*_UniFFILib.UniffiVTableCallbackInterfaceProfileKeychain*/ @vtable
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_scaas_sdk_fn_method_profilekeychain_get(ulong @ptr,RustBuffer @name,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     void uniffi_scaas_sdk_fn_method_profilekeychain_put(ulong @ptr,RustBuffer @name,RustBuffer @bytes,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     void uniffi_scaas_sdk_fn_method_profilekeychain_remove(ulong @ptr,RustBuffer @name,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_clone_userprofile(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     void uniffi_scaas_sdk_fn_free_userprofile(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofile_accept_rollback(ulong @ptr,RustBuffer @part,RustBuffer @name
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofile_change_passphrase(ulong @ptr,ulong @old,ulong @new,RustBuffer @kdf
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofile_delete(ulong @ptr,RustBuffer @confirm,RustBuffer @unbacked
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofile_delete_preview(ulong @ptr
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofile_disable_platform_unlock(ulong @ptr
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofile_enable_platform_unlock(ulong @ptr,ulong @passphrase,RustBuffer @policy
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofile_export(ulong @ptr,RustBuffer @confirm,ulong @profilePassphrase,ulong @exportPassphrase,RustBuffer @kdf,RustBuffer @target
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofile_hide(ulong @ptr,ulong @passphrase
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofile_lock(ulong @ptr
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofile_migrated_seeds(ulong @ptr
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofile_rename(ulong @ptr,ulong @name,RustBuffer @passphrase
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofile_sdk(ulong @ptr,RustBuffer @config
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofile_set_passphrase(ulong @ptr,ulong @passphrase,RustBuffer @kdf,RustBuffer @keepSettings,RustBuffer @migrated
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofile_set_settings(ulong @ptr,RustBuffer @settings,RustBuffer @passphrase
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofile_settings(ulong @ptr
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofile_show(ulong @ptr
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_clone_userprofiles(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     void uniffi_scaas_sdk_fn_free_userprofiles(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofiles_create(ulong @ptr,RustBuffer @name
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofiles_create_hidden(ulong @ptr,ulong @name,ulong @passphrase,RustBuffer @kdf
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofiles_delete_locked(ulong @ptr,RustBuffer @id,RustBuffer @confirm,sbyte @unreadable
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_scaas_sdk_fn_method_userprofiles_events(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofiles_hidden_matches(ulong @ptr,ulong @name,ulong @passphrase
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofiles_import(ulong @ptr,ulong @review,RustBuffer @choices,ulong @profilePassphrase,RustBuffer @name
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofiles_import_preview(ulong @ptr,RustBuffer @source,ulong @exportPassphrase
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofiles_list(ulong @ptr
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofiles_open(ulong @ptr,RustBuffer @id,RustBuffer @unlock
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofiles_open_hidden(ulong @ptr,ulong @name,ulong @passphrase
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofiles_open_hidden_match(ulong @ptr,ulong @name,ulong @passphrase,RustBuffer @choice
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofiles_purge_tombstones(ulong @ptr,sbyte @confirm
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_userprofiles_rebuild_index(ulong @ptr,sbyte @confirm
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_clone_importreview(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     void uniffi_scaas_sdk_fn_free_importreview(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     uint uniffi_scaas_sdk_fn_method_importreview_accounts(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     sbyte uniffi_scaas_sdk_fn_method_importreview_hidden(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_scaas_sdk_fn_method_importreview_name(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     uint uniffi_scaas_sdk_fn_method_importreview_seeds(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_scaas_sdk_fn_method_importreview_settings(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ulong uniffi_scaas_sdk_fn_clone_seedbackup(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
     );
 
@@ -4949,6 +5637,17 @@ static class _UniFFILib {
     public static extern
 #endif
      RustBuffer uniffi_scaas_sdk_fn_func_ua_line_pqz_target(RustBuffer @line,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_func_user_profiles_new(RustBuffer @config,RustBuffer @keychain,RustBuffer @authenticator
     );
 
     #if NET8_0_OR_GREATER
@@ -5818,6 +6517,17 @@ static class _UniFFILib {
     public static extern
 #endif
      ushort uniffi_scaas_sdk_checksum_func_ua_line_pqz_target(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_func_user_profiles_new(
     );
 
     #if NET8_0_OR_GREATER
@@ -7654,6 +8364,17 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_scaas_sdk_checksum_method_op_follow_imported(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_scaas_sdk_checksum_method_op_hand_off(
     );
 
@@ -7732,6 +8453,17 @@ static class _UniFFILib {
     public static extern
 #endif
      ushort uniffi_scaas_sdk_checksum_method_op_resend(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_op_resend_imported(
     );
 
     #if NET8_0_OR_GREATER
@@ -8094,6 +8826,28 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_scaas_sdk_checksum_method_vault_lock_key(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_vault_lock_key_separately(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_scaas_sdk_checksum_method_vault_memory_protection(
     );
 
@@ -8172,6 +8926,17 @@ static class _UniFFILib {
     public static extern
 #endif
      ushort uniffi_scaas_sdk_checksum_method_vault_unlock(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_vault_unlock_key(
     );
 
     #if NET8_0_OR_GREATER
@@ -8600,6 +9365,413 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_scaas_sdk_checksum_method_profilekeychain_get(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_profilekeychain_put(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_profilekeychain_remove(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofile_accept_rollback(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofile_change_passphrase(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofile_delete(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofile_delete_preview(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofile_disable_platform_unlock(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofile_enable_platform_unlock(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofile_export(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofile_hide(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofile_lock(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofile_migrated_seeds(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofile_rename(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofile_sdk(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofile_set_passphrase(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofile_set_settings(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofile_settings(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofile_show(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofiles_create(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofiles_create_hidden(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofiles_delete_locked(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofiles_events(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofiles_hidden_matches(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofiles_import(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofiles_import_preview(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofiles_list(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofiles_open(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden_match(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofiles_purge_tombstones(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_userprofiles_rebuild_index(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_importreview_accounts(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_importreview_hidden(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_importreview_name(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_importreview_seeds(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_importreview_settings(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_scaas_sdk_checksum_method_seedbackup_challenge(
     );
 
@@ -8805,6 +9977,12 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_func_ua_line_pqz_target();
             if (checksum != 29446) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_func_ua_line_pqz_target` checksum `29446`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_func_user_profiles_new();
+            if (checksum != 51703) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_func_user_profiles_new` checksum `51703`, library returned `{checksum}`");
             }
         }
         {
@@ -9804,6 +10982,12 @@ static class _UniFFILib {
             }
         }
         {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_op_follow_imported();
+            if (checksum != 19103) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_op_follow_imported` checksum `19103`, library returned `{checksum}`");
+            }
+        }
+        {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_op_hand_off();
             if (checksum != 2688) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_op_hand_off` checksum `2688`, library returned `{checksum}`");
@@ -9849,6 +11033,12 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_op_resend();
             if (checksum != 18971) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_op_resend` checksum `18971`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_op_resend_imported();
+            if (checksum != 41129) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_op_resend_imported` checksum `41129`, library returned `{checksum}`");
             }
         }
         {
@@ -10044,6 +11234,18 @@ static class _UniFFILib {
             }
         }
         {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_vault_lock_key();
+            if (checksum != 42227) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_vault_lock_key` checksum `42227`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_vault_lock_key_separately();
+            if (checksum != 31050) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_vault_lock_key_separately` checksum `31050`, library returned `{checksum}`");
+            }
+        }
+        {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_vault_memory_protection();
             if (checksum != 33961) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_vault_memory_protection` checksum `33961`, library returned `{checksum}`");
@@ -10089,6 +11291,12 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_vault_unlock();
             if (checksum != 7239) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_vault_unlock` checksum `7239`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_vault_unlock_key();
+            if (checksum != 62648) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_vault_unlock_key` checksum `62648`, library returned `{checksum}`");
             }
         }
         {
@@ -10317,6 +11525,228 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_prepared_signer();
             if (checksum != 9876) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_prepared_signer` checksum `9876`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_profilekeychain_get();
+            if (checksum != 44074) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_profilekeychain_get` checksum `44074`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_profilekeychain_put();
+            if (checksum != 54247) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_profilekeychain_put` checksum `54247`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_profilekeychain_remove();
+            if (checksum != 1151) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_profilekeychain_remove` checksum `1151`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofile_accept_rollback();
+            if (checksum != 44087) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofile_accept_rollback` checksum `44087`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofile_change_passphrase();
+            if (checksum != 29854) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofile_change_passphrase` checksum `29854`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofile_delete();
+            if (checksum != 36105) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofile_delete` checksum `36105`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofile_delete_preview();
+            if (checksum != 12961) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofile_delete_preview` checksum `12961`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofile_disable_platform_unlock();
+            if (checksum != 61836) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofile_disable_platform_unlock` checksum `61836`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofile_enable_platform_unlock();
+            if (checksum != 45856) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofile_enable_platform_unlock` checksum `45856`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofile_export();
+            if (checksum != 45086) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofile_export` checksum `45086`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofile_hide();
+            if (checksum != 39313) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofile_hide` checksum `39313`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofile_lock();
+            if (checksum != 46659) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofile_lock` checksum `46659`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofile_migrated_seeds();
+            if (checksum != 54109) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofile_migrated_seeds` checksum `54109`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofile_rename();
+            if (checksum != 29051) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofile_rename` checksum `29051`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofile_sdk();
+            if (checksum != 26233) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofile_sdk` checksum `26233`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofile_set_passphrase();
+            if (checksum != 4087) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofile_set_passphrase` checksum `4087`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofile_set_settings();
+            if (checksum != 56186) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofile_set_settings` checksum `56186`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofile_settings();
+            if (checksum != 27400) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofile_settings` checksum `27400`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofile_show();
+            if (checksum != 45403) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofile_show` checksum `45403`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofiles_create();
+            if (checksum != 42851) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofiles_create` checksum `42851`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofiles_create_hidden();
+            if (checksum != 20466) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofiles_create_hidden` checksum `20466`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofiles_delete_locked();
+            if (checksum != 48167) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofiles_delete_locked` checksum `48167`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofiles_events();
+            if (checksum != 27539) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofiles_events` checksum `27539`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofiles_hidden_matches();
+            if (checksum != 54752) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofiles_hidden_matches` checksum `54752`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofiles_import();
+            if (checksum != 55644) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofiles_import` checksum `55644`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofiles_import_preview();
+            if (checksum != 59885) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofiles_import_preview` checksum `59885`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofiles_list();
+            if (checksum != 46714) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofiles_list` checksum `46714`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofiles_open();
+            if (checksum != 59008) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofiles_open` checksum `59008`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden();
+            if (checksum != 52379) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden` checksum `52379`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden_match();
+            if (checksum != 53328) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden_match` checksum `53328`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofiles_purge_tombstones();
+            if (checksum != 59884) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofiles_purge_tombstones` checksum `59884`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_userprofiles_rebuild_index();
+            if (checksum != 54828) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_userprofiles_rebuild_index` checksum `54828`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_importreview_accounts();
+            if (checksum != 1362) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_importreview_accounts` checksum `1362`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_importreview_hidden();
+            if (checksum != 34953) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_importreview_hidden` checksum `34953`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_importreview_name();
+            if (checksum != 8315) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_importreview_name` checksum `8315`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_importreview_seeds();
+            if (checksum != 19018) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_importreview_seeds` checksum `19018`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_importreview_settings();
+            if (checksum != 33723) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_importreview_settings` checksum `33723`, library returned `{checksum}`");
             }
         }
         {
@@ -15943,6 +17373,210 @@ class FfiConverterTypeForeignStore: FfiConverter<ForeignStore, ulong> {
 
 
 /// <summary>
+/// An opened export (spec §10.1): the store's review (its payload in memory only, wiped at drop) with the seed and account
+/// counts of its keystore. No `Debug`.
+/// </summary>
+internal interface IImportReview {
+    /// <summary>
+    /// The accounts of its keystore.
+    /// </summary>
+    uint Accounts();
+    /// <summary>
+    /// Whether the exported profile was hidden.
+    /// </summary>
+    bool Hidden();
+    /// <summary>
+    /// The export's profile name.
+    /// </summary>
+    string Name();
+    /// <summary>
+    /// The seeds of its keystore.
+    /// </summary>
+    uint Seeds();
+    /// <summary>
+    /// Every setting with its item id, the kept ones marked (credential references are never listed).
+    /// </summary>
+    ReviewItem[] Settings();
+}
+/// <summary>
+/// An opened export (spec §10.1): the store's review (its payload in memory only, wiped at drop) with the seed and account
+/// counts of its keystore. No `Debug`.
+/// </summary>
+internal class ImportReview : IImportReview, IDisposable {
+    protected ulong pointer;
+    private int _wasDestroyed = 0;
+    private long _callCounter = 1;
+
+    public ImportReview(ulong pointer) {
+        this.pointer = pointer;
+    }
+
+    ~ImportReview() {
+        Destroy();
+    }
+
+    protected void FreeRustArcPtr() {
+        _UniffiHelpers.RustCall((ref UniffiRustCallStatus status) => {
+            _UniFFILib.uniffi_scaas_sdk_fn_free_importreview(this.pointer, ref status);
+        });
+    }
+
+    protected ulong CloneRustArcPtr() {
+        return _UniffiHelpers.RustCall((ref UniffiRustCallStatus status) => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_clone_importreview(this.pointer, ref status);
+        });
+    }
+
+    public void Destroy()
+    {
+        // Only allow a single call to this method.
+        if (Interlocked.CompareExchange(ref _wasDestroyed, 1, 0) == 0)
+        {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (Interlocked.Decrement(ref _callCounter) == 0)
+            {
+                FreeRustArcPtr();
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        Destroy();
+        GC.SuppressFinalize(this); // Suppress finalization to avoid unnecessary GC overhead.
+    }
+
+    private void IncrementCallCounter() 
+    {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        long count;
+        do
+        {
+            count = Interlocked.Read(ref _callCounter);
+            if (count == 0L) throw new System.ObjectDisposedException(String.Format("'{0}' object has already been destroyed", this.GetType().Name));
+            if (count == long.MaxValue) throw new System.OverflowException(String.Format("'{0}' call counter would overflow", this.GetType().Name));
+
+        } while (Interlocked.CompareExchange(ref _callCounter, count + 1, count) != count);
+    }
+
+    private void DecrementCallCounter() 
+    {
+        // This decrement always matches the increment we performed above.
+        if (Interlocked.Decrement(ref _callCounter) == 0) {
+            FreeRustArcPtr();
+        }
+    }
+
+    internal void CallWithPointer(Action<ulong> action)
+    {
+        IncrementCallCounter();
+        try {
+            action(CloneRustArcPtr());
+        }
+        finally {
+            DecrementCallCounter();
+        }
+    }
+
+    internal T CallWithPointer<T>(Func<ulong, T> func)
+    {   
+        IncrementCallCounter();
+        try {
+            return func(CloneRustArcPtr());
+        }
+        finally {
+            DecrementCallCounter();
+        }
+    }
+
+    
+    /// <summary>
+    /// The accounts of its keystore.
+    /// </summary>
+    public uint Accounts() {
+        return CallWithPointer(thisPtr => FfiConverterUInt32.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_importreview_accounts(thisPtr,  ref _status)
+)));
+    }
+    
+    
+    /// <summary>
+    /// Whether the exported profile was hidden.
+    /// </summary>
+    public bool Hidden() {
+        return CallWithPointer(thisPtr => FfiConverterBoolean.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_importreview_hidden(thisPtr,  ref _status)
+)));
+    }
+    
+    
+    /// <summary>
+    /// The export's profile name.
+    /// </summary>
+    public string Name() {
+        return CallWithPointer(thisPtr => FfiConverterString.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_importreview_name(thisPtr,  ref _status)
+)));
+    }
+    
+    
+    /// <summary>
+    /// The seeds of its keystore.
+    /// </summary>
+    public uint Seeds() {
+        return CallWithPointer(thisPtr => FfiConverterUInt32.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_importreview_seeds(thisPtr,  ref _status)
+)));
+    }
+    
+    
+    /// <summary>
+    /// Every setting with its item id, the kept ones marked (credential references are never listed).
+    /// </summary>
+    public ReviewItem[] Settings() {
+        return CallWithPointer(thisPtr => FfiConverterSequenceTypeReviewItem.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_importreview_settings(thisPtr,  ref _status)
+)));
+    }
+    
+    
+
+    
+}
+class FfiConverterTypeImportReview: FfiConverter<ImportReview, ulong> {
+    public static FfiConverterTypeImportReview INSTANCE = new FfiConverterTypeImportReview();
+
+
+    public override ulong Lower(ImportReview value) {
+        return value.CallWithPointer(thisPtr => thisPtr);
+    }
+
+    public override ImportReview Lift(ulong value) {
+        return new ImportReview(value);
+    }
+
+    public override ImportReview Read(BigEndianStream stream) {
+        return Lift(stream.ReadULong());
+    }
+
+    public override int AllocationSize(ImportReview value) {
+        return 8;
+    }
+
+    public override void Write(ImportReview value, BigEndianStream stream) {
+        stream.WriteULong(Lower(value));
+    }
+}
+
+
+
+/// <summary>
 /// Operations: quote, submit, follow (spec §13).
 /// </summary>
 internal interface IOp {
@@ -15962,6 +17596,8 @@ internal interface IOp {
     /// </summary>
     bool BlsMultiPopPartOk(string @keyData, BlsMultiPart @part);
     /// <exception cref="SdkException"></exception>
+    Task FollowImported(string @op);
+    /// <exception cref="SdkException"></exception>
     Task<SignedOpBlob> HandOff(Prepared @prepared);
     /// <exception cref="SdkException"></exception>
     Task<Prepared> ImportSigned(SignedOpBlob @blob, ImportExpect @expect);
@@ -15977,6 +17613,8 @@ internal interface IOp {
     Task<string> RegisterBlsMulti(string @chain, string @keyData, BlsMultiPart[] @parts, SubmitQuote @quote);
     /// <exception cref="SdkException"></exception>
     Task Resend(string @op, SubmitQuote @quote);
+    /// <exception cref="SdkException"></exception>
+    Task ResendImported(string @op, SubmitQuote @quote, ConfirmImportedResign @confirm);
     /// <exception cref="SdkException"></exception>
     Task<uint> Resume();
     /// <exception cref="SdkException"></exception>
@@ -16133,6 +17771,24 @@ internal class Op : IOp, IDisposable {
 )));
     }
     
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task FollowImported(string @op) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_op_follow_imported(thisPtr, FfiConverterString.INSTANCE.Lower(@op));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
     
     /// <exception cref="SdkException"></exception>
     public async Task<SignedOpBlob> HandOff(Prepared @prepared) {
@@ -16293,6 +17949,24 @@ internal class Op : IOp, IDisposable {
         // Get rust future
         CallWithPointer(thisPtr => {
             return _UniFFILib.uniffi_scaas_sdk_fn_method_op_resend(thisPtr, FfiConverterString.INSTANCE.Lower(@op), FfiConverterTypeSubmitQuote.INSTANCE.Lower(@quote));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task ResendImported(string @op, SubmitQuote @quote, ConfirmImportedResign @confirm) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_op_resend_imported(thisPtr, FfiConverterString.INSTANCE.Lower(@op), FfiConverterTypeSubmitQuote.INSTANCE.Lower(@quote), FfiConverterTypeConfirmImportedResign.INSTANCE.Lower(@confirm));
         }),
         // Poll
         (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
@@ -16801,6 +18475,328 @@ class FfiConverterTypePreparedOrder: FfiConverter<PreparedOrder, ulong> {
     }
 
     public override void Write(PreparedOrder value, BigEndianStream stream) {
+        stream.WriteULong(Lower(value));
+    }
+}
+
+
+
+/// <summary>
+/// The app's keychain (spec §11; `scaas-profile`'s `ProfileKeychain`): the store's anchors, the `protected` marker and the
+/// platform key's item, small items named `scaas.profile.<id>.<what>`. Synchronous in both surfaces (the store calls it on a
+/// blocking thread); `remove` is the item's delete (a C++ keyword). Any error, a foreign exception too, is the store's
+/// `VaultIo`.
+/// </summary>
+internal interface ProfileKeychain {
+    /// <exception cref="StoreException"></exception>
+    byte[]? Get(string @name);
+    /// <exception cref="StoreException"></exception>
+    void Put(string @name, byte[] @bytes);
+    /// <exception cref="StoreException"></exception>
+    void Remove(string @name);
+}
+/// <summary>
+/// The app's keychain (spec §11; `scaas-profile`'s `ProfileKeychain`): the store's anchors, the `protected` marker and the
+/// platform key's item, small items named `scaas.profile.<id>.<what>`. Synchronous in both surfaces (the store calls it on a
+/// blocking thread); `remove` is the item's delete (a C++ keyword). Any error, a foreign exception too, is the store's
+/// `VaultIo`.
+/// </summary>
+internal class ProfileKeychainImpl : ProfileKeychain, IDisposable {
+    protected ulong pointer;
+    private int _wasDestroyed = 0;
+    private long _callCounter = 1;
+
+    public ProfileKeychainImpl(ulong pointer) {
+        this.pointer = pointer;
+    }
+
+    ~ProfileKeychainImpl() {
+        Destroy();
+    }
+
+    protected void FreeRustArcPtr() {
+        _UniffiHelpers.RustCall((ref UniffiRustCallStatus status) => {
+            _UniFFILib.uniffi_scaas_sdk_fn_free_profilekeychain(this.pointer, ref status);
+        });
+    }
+
+    protected ulong CloneRustArcPtr() {
+        return _UniffiHelpers.RustCall((ref UniffiRustCallStatus status) => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_clone_profilekeychain(this.pointer, ref status);
+        });
+    }
+
+    public void Destroy()
+    {
+        // Only allow a single call to this method.
+        if (Interlocked.CompareExchange(ref _wasDestroyed, 1, 0) == 0)
+        {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (Interlocked.Decrement(ref _callCounter) == 0)
+            {
+                FreeRustArcPtr();
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        Destroy();
+        GC.SuppressFinalize(this); // Suppress finalization to avoid unnecessary GC overhead.
+    }
+
+    private void IncrementCallCounter() 
+    {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        long count;
+        do
+        {
+            count = Interlocked.Read(ref _callCounter);
+            if (count == 0L) throw new System.ObjectDisposedException(String.Format("'{0}' object has already been destroyed", this.GetType().Name));
+            if (count == long.MaxValue) throw new System.OverflowException(String.Format("'{0}' call counter would overflow", this.GetType().Name));
+
+        } while (Interlocked.CompareExchange(ref _callCounter, count + 1, count) != count);
+    }
+
+    private void DecrementCallCounter() 
+    {
+        // This decrement always matches the increment we performed above.
+        if (Interlocked.Decrement(ref _callCounter) == 0) {
+            FreeRustArcPtr();
+        }
+    }
+
+    internal void CallWithPointer(Action<ulong> action)
+    {
+        IncrementCallCounter();
+        try {
+            action(CloneRustArcPtr());
+        }
+        finally {
+            DecrementCallCounter();
+        }
+    }
+
+    internal T CallWithPointer<T>(Func<ulong, T> func)
+    {   
+        IncrementCallCounter();
+        try {
+            return func(CloneRustArcPtr());
+        }
+        finally {
+            DecrementCallCounter();
+        }
+    }
+
+    
+    /// <exception cref="StoreException"></exception>
+    public byte[]? Get(string @name) {
+        return CallWithPointer(thisPtr => FfiConverterOptionalByteArray.INSTANCE.Lift(
+    _UniffiHelpers.RustCallWithError(FfiConverterTypeStoreError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_profilekeychain_get(thisPtr, FfiConverterString.INSTANCE.Lower(@name), ref _status)
+)));
+    }
+    
+    
+    /// <exception cref="StoreException"></exception>
+    public void Put(string @name, byte[] @bytes) {
+        CallWithPointer(thisPtr =>
+    _UniffiHelpers.RustCallWithError(FfiConverterTypeStoreError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_profilekeychain_put(thisPtr, FfiConverterString.INSTANCE.Lower(@name), FfiConverterByteArray.INSTANCE.Lower(@bytes), ref _status)
+));
+    }
+    
+    
+    
+    /// <exception cref="StoreException"></exception>
+    public void Remove(string @name) {
+        CallWithPointer(thisPtr =>
+    _UniffiHelpers.RustCallWithError(FfiConverterTypeStoreError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_profilekeychain_remove(thisPtr, FfiConverterString.INSTANCE.Lower(@name), ref _status)
+));
+    }
+    
+    
+    
+
+    
+}
+class UniffiCallbackInterfaceProfileKeychain {
+    static void Get(ulong @uniffiHandle,RustBuffer @name,IntPtr /*RustBuffer*/ @uniffiOutReturn,ref UniffiRustCallStatus _uniffi_out_err) {
+        var handle = @uniffiHandle;
+        try {
+            if (!FfiConverterTypeProfileKeychain.INSTANCE.handleMap.TryGet(handle, out var uniffiObject)) {
+                throw new InternalException($"No callback in handlemap '{handle}'");
+            }
+            var result =
+            uniffiObject.Get(
+                FfiConverterString.INSTANCE.Lift(@name));
+            unsafe {
+                *(RustBuffer*)uniffiOutReturn = FfiConverterOptionalByteArray.INSTANCE.Lower(result);
+            }
+
+            _uniffi_out_err.code = UniffiCallbackResponseStatus.SUCCESS;
+        }
+        catch (StoreException e) {
+            try {
+                _uniffi_out_err.code = UniffiCallbackResponseStatus.ERROR;
+                _uniffi_out_err.error_buf = FfiConverterTypeStoreError.INSTANCE.Lower(e);
+            } catch {
+                _uniffi_out_err.code = UniffiCallbackResponseStatus.UNEXPECTED_ERROR;
+            }
+        }
+        catch (System.Exception e){
+            _uniffi_out_err.code = UniffiCallbackResponseStatus.UNEXPECTED_ERROR;
+            try {
+                _uniffi_out_err.error_buf = FfiConverterString.INSTANCE.Lower(e.Message);
+            }
+            catch {
+            }
+        }
+    }
+    static void Put(ulong @uniffiHandle,RustBuffer @name,RustBuffer @bytes,IntPtr @uniffiOutReturn,ref UniffiRustCallStatus _uniffi_out_err) {
+        var handle = @uniffiHandle;
+        try {
+            if (!FfiConverterTypeProfileKeychain.INSTANCE.handleMap.TryGet(handle, out var uniffiObject)) {
+                throw new InternalException($"No callback in handlemap '{handle}'");
+            }
+            uniffiObject.Put(
+                FfiConverterString.INSTANCE.Lift(@name), 
+                FfiConverterByteArray.INSTANCE.Lift(@bytes));
+
+            _uniffi_out_err.code = UniffiCallbackResponseStatus.SUCCESS;
+        }
+        catch (StoreException e) {
+            try {
+                _uniffi_out_err.code = UniffiCallbackResponseStatus.ERROR;
+                _uniffi_out_err.error_buf = FfiConverterTypeStoreError.INSTANCE.Lower(e);
+            } catch {
+                _uniffi_out_err.code = UniffiCallbackResponseStatus.UNEXPECTED_ERROR;
+            }
+        }
+        catch (System.Exception e){
+            _uniffi_out_err.code = UniffiCallbackResponseStatus.UNEXPECTED_ERROR;
+            try {
+                _uniffi_out_err.error_buf = FfiConverterString.INSTANCE.Lower(e.Message);
+            }
+            catch {
+            }
+        }
+    }
+    static void Remove(ulong @uniffiHandle,RustBuffer @name,IntPtr @uniffiOutReturn,ref UniffiRustCallStatus _uniffi_out_err) {
+        var handle = @uniffiHandle;
+        try {
+            if (!FfiConverterTypeProfileKeychain.INSTANCE.handleMap.TryGet(handle, out var uniffiObject)) {
+                throw new InternalException($"No callback in handlemap '{handle}'");
+            }
+            uniffiObject.Remove(
+                FfiConverterString.INSTANCE.Lift(@name));
+
+            _uniffi_out_err.code = UniffiCallbackResponseStatus.SUCCESS;
+        }
+        catch (StoreException e) {
+            try {
+                _uniffi_out_err.code = UniffiCallbackResponseStatus.ERROR;
+                _uniffi_out_err.error_buf = FfiConverterTypeStoreError.INSTANCE.Lower(e);
+            } catch {
+                _uniffi_out_err.code = UniffiCallbackResponseStatus.UNEXPECTED_ERROR;
+            }
+        }
+        catch (System.Exception e){
+            _uniffi_out_err.code = UniffiCallbackResponseStatus.UNEXPECTED_ERROR;
+            try {
+                _uniffi_out_err.error_buf = FfiConverterString.INSTANCE.Lower(e.Message);
+            }
+            catch {
+            }
+        }
+    }
+
+    static void UniffiFree(ulong @handle) {
+        FfiConverterTypeProfileKeychain.INSTANCE.handleMap.Remove(@handle);
+    }
+
+    static ulong UniffiClone(ulong @handle) {
+        try {
+            if (!FfiConverterTypeProfileKeychain.INSTANCE.handleMap.TryGet(@handle, out var obj)) {
+                throw new InternalException($"No callback in handlemap '{@handle}'");
+            }
+            return FfiConverterTypeProfileKeychain.INSTANCE.handleMap.Insert(obj);
+        } catch (System.Exception) {
+            return 0; // 0 is never a valid handle; ConcurrentHandleMap starts at 1
+        }
+    }
+    static _UniFFILib.UniffiCallbackInterfaceProfileKeychainMethod0 _m0 = new _UniFFILib.UniffiCallbackInterfaceProfileKeychainMethod0(Get);
+    static _UniFFILib.UniffiCallbackInterfaceProfileKeychainMethod1 _m1 = new _UniFFILib.UniffiCallbackInterfaceProfileKeychainMethod1(Put);
+    static _UniFFILib.UniffiCallbackInterfaceProfileKeychainMethod2 _m2 = new _UniFFILib.UniffiCallbackInterfaceProfileKeychainMethod2(Remove);
+    static _UniFFILib.UniffiCallbackInterfaceFree _callback_interface_free = new _UniFFILib.UniffiCallbackInterfaceFree(UniffiFree);
+    static _UniFFILib.UniffiCallbackInterfaceClone _callback_interface_clone = new _UniFFILib.UniffiCallbackInterfaceClone(UniffiClone);
+
+    private static GCHandle? _vtablePin;
+
+    public static void Register() {
+        if (_vtablePin.HasValue) return;
+        _UniFFILib.UniffiVTableCallbackInterfaceProfileKeychain _vtable = new _UniFFILib.UniffiVTableCallbackInterfaceProfileKeychain {
+            @get = Marshal.GetFunctionPointerForDelegate(_m0),
+            @put = Marshal.GetFunctionPointerForDelegate(_m1),
+            @remove = Marshal.GetFunctionPointerForDelegate(_m2),
+            @uniffiFree = Marshal.GetFunctionPointerForDelegate(_callback_interface_free),
+            @uniffiClone = Marshal.GetFunctionPointerForDelegate(_callback_interface_clone),
+        };
+
+        // Pin the vtable so the GC never moves it. The GCHandle is intentionally never freed —
+        // this pin must remain valid for the process lifetime.
+        _vtablePin = GCHandle.Alloc(_vtable, GCHandleType.Pinned);
+        _UniFFILib.uniffi_scaas_sdk_fn_init_callback_vtable_profilekeychain(_vtablePin.Value.AddrOfPinnedObject());
+    }
+}
+
+
+
+
+class FfiConverterTypeProfileKeychain: FfiConverter<ProfileKeychain, ulong> {
+    public ConcurrentHandleMap<ProfileKeychain> handleMap = new ConcurrentHandleMap<ProfileKeychain>();
+    
+    public static FfiConverterTypeProfileKeychain INSTANCE = new FfiConverterTypeProfileKeychain();
+
+    static FfiConverterTypeProfileKeychain() {
+        UniffiCallbackInterfaceProfileKeychain.Register();
+    }
+
+    public override ulong Lower(ProfileKeychain value) {
+        if (value is ProfileKeychainImpl rustObj) {
+            // Rust-implemented object. Clone the handle and return it.
+            return rustObj.CallWithPointer(thisPtr => thisPtr);
+        } else {
+            // C# object, generate a new handle map entry and return it.
+            return handleMap.Insert(value);
+        }
+    }
+
+    public override ProfileKeychain Lift(ulong value) {
+        if ((value & 1UL) == 0UL) {
+            // Rust-generated handle, construct a new wrapper.
+            return new ProfileKeychainImpl(value);
+        } else {
+            // C#-generated handle, retrieve and remove from the handle map.
+            if (handleMap.Remove(value, out var obj)) {
+                return obj;
+            } else {
+                throw new InternalException($"No callback in handlemap '{value}'");
+            }
+        }
+    }
+
+    public override ProfileKeychain Read(BigEndianStream stream) {
+        return Lift(stream.ReadULong());
+    }
+
+    public override int AllocationSize(ProfileKeychain value) {
+        return 8;
+    }
+
+    public override void Write(ProfileKeychain value, BigEndianStream stream) {
         stream.WriteULong(Lower(value));
     }
 }
@@ -17777,6 +19773,893 @@ class FfiConverterTypeSubscription: FfiConverter<Subscription, ulong> {
 
 
 /// <summary>
+/// An open profile (spec §11): its `Sdk`, its settings, its lock.
+/// </summary>
+internal interface IUserProfile {
+    /// <exception cref="SdkException"></exception>
+    Task AcceptRollback(ProfilePart @part, string @name);
+    /// <exception cref="SdkException"></exception>
+    Task ChangePassphrase(SecretBytes @old, SecretBytes @new, KdfParams? @kdf);
+    /// <exception cref="SdkException"></exception>
+    Task Delete(ConfirmDeleteProfile @confirm, ConfirmDeleteUnbacked? @unbacked);
+    /// <exception cref="SdkException"></exception>
+    Task<DeletePreview> DeletePreview();
+    /// <exception cref="SdkException"></exception>
+    Task DisablePlatformUnlock();
+    /// <exception cref="SdkException"></exception>
+    Task EnablePlatformUnlock(SecretBytes @passphrase, KeyPolicy @policy);
+    /// <exception cref="SdkException"></exception>
+    Task Export(ConfirmExportProfile @confirm, SecretBytes @profilePassphrase, SecretBytes @exportPassphrase, KdfParams? @kdf, ExportTarget @target);
+    /// <exception cref="SdkException"></exception>
+    Task Hide(SecretBytes @passphrase);
+    /// <exception cref="SdkException"></exception>
+    Task<string[]> Lock();
+    /// <exception cref="SdkException"></exception>
+    Task<MigratedSeeds?> MigratedSeeds();
+    /// <exception cref="SdkException"></exception>
+    Task Rename(SecretBytes @name, SecretBytes? @passphrase);
+    /// <exception cref="SdkException"></exception>
+    Task<Sdk> Sdk(ProfileSdkConfig @config);
+    /// <exception cref="SdkException"></exception>
+    Task SetPassphrase(SecretBytes @passphrase, KdfParams? @kdf, byte[]? @keepSettings, ConfirmMigratedSeeds? @migrated);
+    /// <exception cref="SdkException"></exception>
+    Task SetSettings(ProfileSettings @settings, SecretBytes? @passphrase);
+    /// <exception cref="SdkException"></exception>
+    Task<ProfileSettings> Settings();
+    /// <exception cref="SdkException"></exception>
+    Task Show();
+}
+/// <summary>
+/// An open profile (spec §11): its `Sdk`, its settings, its lock.
+/// </summary>
+internal class UserProfile : IUserProfile, IDisposable {
+    protected ulong pointer;
+    private int _wasDestroyed = 0;
+    private long _callCounter = 1;
+
+    public UserProfile(ulong pointer) {
+        this.pointer = pointer;
+    }
+
+    ~UserProfile() {
+        Destroy();
+    }
+
+    protected void FreeRustArcPtr() {
+        _UniffiHelpers.RustCall((ref UniffiRustCallStatus status) => {
+            _UniFFILib.uniffi_scaas_sdk_fn_free_userprofile(this.pointer, ref status);
+        });
+    }
+
+    protected ulong CloneRustArcPtr() {
+        return _UniffiHelpers.RustCall((ref UniffiRustCallStatus status) => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_clone_userprofile(this.pointer, ref status);
+        });
+    }
+
+    public void Destroy()
+    {
+        // Only allow a single call to this method.
+        if (Interlocked.CompareExchange(ref _wasDestroyed, 1, 0) == 0)
+        {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (Interlocked.Decrement(ref _callCounter) == 0)
+            {
+                FreeRustArcPtr();
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        Destroy();
+        GC.SuppressFinalize(this); // Suppress finalization to avoid unnecessary GC overhead.
+    }
+
+    private void IncrementCallCounter() 
+    {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        long count;
+        do
+        {
+            count = Interlocked.Read(ref _callCounter);
+            if (count == 0L) throw new System.ObjectDisposedException(String.Format("'{0}' object has already been destroyed", this.GetType().Name));
+            if (count == long.MaxValue) throw new System.OverflowException(String.Format("'{0}' call counter would overflow", this.GetType().Name));
+
+        } while (Interlocked.CompareExchange(ref _callCounter, count + 1, count) != count);
+    }
+
+    private void DecrementCallCounter() 
+    {
+        // This decrement always matches the increment we performed above.
+        if (Interlocked.Decrement(ref _callCounter) == 0) {
+            FreeRustArcPtr();
+        }
+    }
+
+    internal void CallWithPointer(Action<ulong> action)
+    {
+        IncrementCallCounter();
+        try {
+            action(CloneRustArcPtr());
+        }
+        finally {
+            DecrementCallCounter();
+        }
+    }
+
+    internal T CallWithPointer<T>(Func<ulong, T> func)
+    {   
+        IncrementCallCounter();
+        try {
+            return func(CloneRustArcPtr());
+        }
+        finally {
+            DecrementCallCounter();
+        }
+    }
+
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task AcceptRollback(ProfilePart @part, string @name) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofile_accept_rollback(thisPtr, FfiConverterTypeProfilePart.INSTANCE.Lower(@part), FfiConverterString.INSTANCE.Lower(@name));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task ChangePassphrase(SecretBytes @old, SecretBytes @new, KdfParams? @kdf) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofile_change_passphrase(thisPtr, FfiConverterTypeSecretBytes.INSTANCE.Lower(@old), FfiConverterTypeSecretBytes.INSTANCE.Lower(@new), FfiConverterOptionalTypeKdfParams.INSTANCE.Lower(@kdf));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task Delete(ConfirmDeleteProfile @confirm, ConfirmDeleteUnbacked? @unbacked) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofile_delete(thisPtr, FfiConverterTypeConfirmDeleteProfile.INSTANCE.Lower(@confirm), FfiConverterOptionalTypeConfirmDeleteUnbacked.INSTANCE.Lower(@unbacked));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<DeletePreview> DeletePreview() {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofile_delete_preview(thisPtr);
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeDeletePreview.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task DisablePlatformUnlock() {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofile_disable_platform_unlock(thisPtr);
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task EnablePlatformUnlock(SecretBytes @passphrase, KeyPolicy @policy) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofile_enable_platform_unlock(thisPtr, FfiConverterTypeSecretBytes.INSTANCE.Lower(@passphrase), FfiConverterTypeKeyPolicy.INSTANCE.Lower(@policy));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task Export(ConfirmExportProfile @confirm, SecretBytes @profilePassphrase, SecretBytes @exportPassphrase, KdfParams? @kdf, ExportTarget @target) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofile_export(thisPtr, FfiConverterTypeConfirmExportProfile.INSTANCE.Lower(@confirm), FfiConverterTypeSecretBytes.INSTANCE.Lower(@profilePassphrase), FfiConverterTypeSecretBytes.INSTANCE.Lower(@exportPassphrase), FfiConverterOptionalTypeKdfParams.INSTANCE.Lower(@kdf), FfiConverterTypeExportTarget.INSTANCE.Lower(@target));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task Hide(SecretBytes @passphrase) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofile_hide(thisPtr, FfiConverterTypeSecretBytes.INSTANCE.Lower(@passphrase));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<string[]> Lock() {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofile_lock(thisPtr);
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterSequenceString.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<MigratedSeeds?> MigratedSeeds() {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofile_migrated_seeds(thisPtr);
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterOptionalTypeMigratedSeeds.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task Rename(SecretBytes @name, SecretBytes? @passphrase) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofile_rename(thisPtr, FfiConverterTypeSecretBytes.INSTANCE.Lower(@name), FfiConverterOptionalTypeSecretBytes.INSTANCE.Lower(@passphrase));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<Sdk> Sdk(ProfileSdkConfig @config) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofile_sdk(thisPtr, FfiConverterTypeProfileSdkConfig.INSTANCE.Lower(@config));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypeSdk.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task SetPassphrase(SecretBytes @passphrase, KdfParams? @kdf, byte[]? @keepSettings, ConfirmMigratedSeeds? @migrated) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofile_set_passphrase(thisPtr, FfiConverterTypeSecretBytes.INSTANCE.Lower(@passphrase), FfiConverterOptionalTypeKdfParams.INSTANCE.Lower(@kdf), FfiConverterOptionalByteArray.INSTANCE.Lower(@keepSettings), FfiConverterOptionalTypeConfirmMigratedSeeds.INSTANCE.Lower(@migrated));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task SetSettings(ProfileSettings @settings, SecretBytes? @passphrase) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofile_set_settings(thisPtr, FfiConverterTypeProfileSettings.INSTANCE.Lower(@settings), FfiConverterOptionalTypeSecretBytes.INSTANCE.Lower(@passphrase));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<ProfileSettings> Settings() {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofile_settings(thisPtr);
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeProfileSettings.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task Show() {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofile_show(thisPtr);
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+
+    
+}
+class FfiConverterTypeUserProfile: FfiConverter<UserProfile, ulong> {
+    public static FfiConverterTypeUserProfile INSTANCE = new FfiConverterTypeUserProfile();
+
+
+    public override ulong Lower(UserProfile value) {
+        return value.CallWithPointer(thisPtr => thisPtr);
+    }
+
+    public override UserProfile Lift(ulong value) {
+        return new UserProfile(value);
+    }
+
+    public override UserProfile Read(BigEndianStream stream) {
+        return Lift(stream.ReadULong());
+    }
+
+    public override int AllocationSize(UserProfile value) {
+        return 8;
+    }
+
+    public override void Write(UserProfile value, BigEndianStream stream) {
+        stream.WriteULong(Lower(value));
+    }
+}
+
+
+
+/// <summary>
+/// The profiles of one root (spec §10, §11).
+/// </summary>
+internal interface IUserProfiles {
+    /// <exception cref="SdkException"></exception>
+    Task<UserProfileInfo> Create(string @name);
+    /// <exception cref="SdkException"></exception>
+    Task<UserProfile> CreateHidden(SecretBytes @name, SecretBytes @passphrase, KdfParams? @kdf);
+    /// <exception cref="SdkException"></exception>
+    Task DeleteLocked(string @id, ConfirmDeleteProfile @confirm, ConfirmDeleteUnreadable @unreadable);
+    /// <summary>
+    /// The events since the last call (no id, no name): `ProfileIndexMismatch`, `ProfileRollback`, `ProfileDamaged`,
+    /// `ProfileKeychainStale` (review E-8: a list call, not a subscription).
+    /// </summary>
+    Event[] Events();
+    /// <exception cref="SdkException"></exception>
+    Task<HiddenMatch[]> HiddenMatches(SecretBytes @name, SecretBytes @passphrase);
+    /// <exception cref="SdkException"></exception>
+    Task<UserProfileInfo> Import(ImportReview @review, ImportChoices @choices, SecretBytes @profilePassphrase, string? @name);
+    /// <exception cref="SdkException"></exception>
+    Task<ImportReview> ImportPreview(ImportSource @source, SecretBytes @exportPassphrase);
+    /// <exception cref="SdkException"></exception>
+    Task<UserProfileInfo[]> List();
+    /// <exception cref="SdkException"></exception>
+    Task<UserProfile> Open(string @id, ProfileUnlock? @unlock);
+    /// <exception cref="SdkException"></exception>
+    Task<UserProfile> OpenHidden(SecretBytes @name, SecretBytes @passphrase);
+    /// <exception cref="SdkException"></exception>
+    Task<UserProfile> OpenHiddenMatch(SecretBytes @name, SecretBytes @passphrase, HiddenMatch @choice);
+    /// <exception cref="SdkException"></exception>
+    Task PurgeTombstones(ConfirmPurgeTombstones @confirm);
+    /// <exception cref="SdkException"></exception>
+    Task RebuildIndex(ConfirmRebuildIndex @confirm);
+}
+/// <summary>
+/// The profiles of one root (spec §10, §11).
+/// </summary>
+internal class UserProfiles : IUserProfiles, IDisposable {
+    protected ulong pointer;
+    private int _wasDestroyed = 0;
+    private long _callCounter = 1;
+
+    public UserProfiles(ulong pointer) {
+        this.pointer = pointer;
+    }
+
+    ~UserProfiles() {
+        Destroy();
+    }
+
+    protected void FreeRustArcPtr() {
+        _UniffiHelpers.RustCall((ref UniffiRustCallStatus status) => {
+            _UniFFILib.uniffi_scaas_sdk_fn_free_userprofiles(this.pointer, ref status);
+        });
+    }
+
+    protected ulong CloneRustArcPtr() {
+        return _UniffiHelpers.RustCall((ref UniffiRustCallStatus status) => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_clone_userprofiles(this.pointer, ref status);
+        });
+    }
+
+    public void Destroy()
+    {
+        // Only allow a single call to this method.
+        if (Interlocked.CompareExchange(ref _wasDestroyed, 1, 0) == 0)
+        {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (Interlocked.Decrement(ref _callCounter) == 0)
+            {
+                FreeRustArcPtr();
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        Destroy();
+        GC.SuppressFinalize(this); // Suppress finalization to avoid unnecessary GC overhead.
+    }
+
+    private void IncrementCallCounter() 
+    {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        long count;
+        do
+        {
+            count = Interlocked.Read(ref _callCounter);
+            if (count == 0L) throw new System.ObjectDisposedException(String.Format("'{0}' object has already been destroyed", this.GetType().Name));
+            if (count == long.MaxValue) throw new System.OverflowException(String.Format("'{0}' call counter would overflow", this.GetType().Name));
+
+        } while (Interlocked.CompareExchange(ref _callCounter, count + 1, count) != count);
+    }
+
+    private void DecrementCallCounter() 
+    {
+        // This decrement always matches the increment we performed above.
+        if (Interlocked.Decrement(ref _callCounter) == 0) {
+            FreeRustArcPtr();
+        }
+    }
+
+    internal void CallWithPointer(Action<ulong> action)
+    {
+        IncrementCallCounter();
+        try {
+            action(CloneRustArcPtr());
+        }
+        finally {
+            DecrementCallCounter();
+        }
+    }
+
+    internal T CallWithPointer<T>(Func<ulong, T> func)
+    {   
+        IncrementCallCounter();
+        try {
+            return func(CloneRustArcPtr());
+        }
+        finally {
+            DecrementCallCounter();
+        }
+    }
+
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<UserProfileInfo> Create(string @name) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofiles_create(thisPtr, FfiConverterString.INSTANCE.Lower(@name));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeUserProfileInfo.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<UserProfile> CreateHidden(SecretBytes @name, SecretBytes @passphrase, KdfParams? @kdf) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofiles_create_hidden(thisPtr, FfiConverterTypeSecretBytes.INSTANCE.Lower(@name), FfiConverterTypeSecretBytes.INSTANCE.Lower(@passphrase), FfiConverterOptionalTypeKdfParams.INSTANCE.Lower(@kdf));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypeUserProfile.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task DeleteLocked(string @id, ConfirmDeleteProfile @confirm, ConfirmDeleteUnreadable @unreadable) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofiles_delete_locked(thisPtr, FfiConverterString.INSTANCE.Lower(@id), FfiConverterTypeConfirmDeleteProfile.INSTANCE.Lower(@confirm), FfiConverterTypeConfirmDeleteUnreadable.INSTANCE.Lower(@unreadable));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <summary>
+    /// The events since the last call (no id, no name): `ProfileIndexMismatch`, `ProfileRollback`, `ProfileDamaged`,
+    /// `ProfileKeychainStale` (review E-8: a list call, not a subscription).
+    /// </summary>
+    public Event[] Events() {
+        return CallWithPointer(thisPtr => FfiConverterSequenceTypeEvent.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_userprofiles_events(thisPtr,  ref _status)
+)));
+    }
+    
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<HiddenMatch[]> HiddenMatches(SecretBytes @name, SecretBytes @passphrase) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofiles_hidden_matches(thisPtr, FfiConverterTypeSecretBytes.INSTANCE.Lower(@name), FfiConverterTypeSecretBytes.INSTANCE.Lower(@passphrase));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterSequenceTypeHiddenMatch.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<UserProfileInfo> Import(ImportReview @review, ImportChoices @choices, SecretBytes @profilePassphrase, string? @name) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofiles_import(thisPtr, FfiConverterTypeImportReview.INSTANCE.Lower(@review), FfiConverterTypeImportChoices.INSTANCE.Lower(@choices), FfiConverterTypeSecretBytes.INSTANCE.Lower(@profilePassphrase), FfiConverterOptionalString.INSTANCE.Lower(@name));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeUserProfileInfo.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<ImportReview> ImportPreview(ImportSource @source, SecretBytes @exportPassphrase) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofiles_import_preview(thisPtr, FfiConverterTypeImportSource.INSTANCE.Lower(@source), FfiConverterTypeSecretBytes.INSTANCE.Lower(@exportPassphrase));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypeImportReview.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<UserProfileInfo[]> List() {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofiles_list(thisPtr);
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterSequenceTypeUserProfileInfo.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<UserProfile> Open(string @id, ProfileUnlock? @unlock) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofiles_open(thisPtr, FfiConverterString.INSTANCE.Lower(@id), FfiConverterOptionalTypeProfileUnlock.INSTANCE.Lower(@unlock));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypeUserProfile.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<UserProfile> OpenHidden(SecretBytes @name, SecretBytes @passphrase) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofiles_open_hidden(thisPtr, FfiConverterTypeSecretBytes.INSTANCE.Lower(@name), FfiConverterTypeSecretBytes.INSTANCE.Lower(@passphrase));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypeUserProfile.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<UserProfile> OpenHiddenMatch(SecretBytes @name, SecretBytes @passphrase, HiddenMatch @choice) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofiles_open_hidden_match(thisPtr, FfiConverterTypeSecretBytes.INSTANCE.Lower(@name), FfiConverterTypeSecretBytes.INSTANCE.Lower(@passphrase), FfiConverterTypeHiddenMatch.INSTANCE.Lower(@choice));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypeUserProfile.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task PurgeTombstones(ConfirmPurgeTombstones @confirm) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofiles_purge_tombstones(thisPtr, FfiConverterTypeConfirmPurgeTombstones.INSTANCE.Lower(@confirm));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task RebuildIndex(ConfirmRebuildIndex @confirm) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_userprofiles_rebuild_index(thisPtr, FfiConverterTypeConfirmRebuildIndex.INSTANCE.Lower(@confirm));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+
+    
+}
+class FfiConverterTypeUserProfiles: FfiConverter<UserProfiles, ulong> {
+    public static FfiConverterTypeUserProfiles INSTANCE = new FfiConverterTypeUserProfiles();
+
+
+    public override ulong Lower(UserProfiles value) {
+        return value.CallWithPointer(thisPtr => thisPtr);
+    }
+
+    public override UserProfiles Lift(ulong value) {
+        return new UserProfiles(value);
+    }
+
+    public override UserProfiles Read(BigEndianStream stream) {
+        return Lift(stream.ReadULong());
+    }
+
+    public override int AllocationSize(UserProfiles value) {
+        return 8;
+    }
+
+    public override void Write(UserProfiles value, BigEndianStream stream) {
+        stream.WriteULong(Lower(value));
+    }
+}
+
+
+
+/// <summary>
 /// Seeds (spec §6).
 /// </summary>
 internal interface IVault {
@@ -17822,6 +20705,10 @@ internal interface IVault {
     /// </summary>
     /// <exception cref="SdkException"></exception>
     Task<string[]> LockAll();
+    /// <exception cref="SdkException"></exception>
+    Task LockKey(string @seed, ImportedKey @key);
+    /// <exception cref="SdkException"></exception>
+    Task LockKeySeparately(string @seed, ImportedKey @key, SecretBytes @keyPassphrase);
     /// <summary>
     /// The memory protection of an unlocked seed's arena.
     /// </summary>
@@ -17844,6 +20731,8 @@ internal interface IVault {
     SecretBytes SignatureFromCompact(SecretBytes @sig);
     /// <exception cref="SdkException"></exception>
     Task Unlock(string @seed, Unlock @unlock);
+    /// <exception cref="SdkException"></exception>
+    Task UnlockKey(string @seed, ImportedKey @key, Unlock @unlock);
     /// <summary>
     /// Whether a word (a secret) is on the BIP-39 list.
     /// </summary>
@@ -18266,6 +21155,42 @@ internal class Vault : IVault, IDisposable {
     );
     }
     
+    /// <exception cref="SdkException"></exception>
+    public async Task LockKey(string @seed, ImportedKey @key) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_vault_lock_key(thisPtr, FfiConverterString.INSTANCE.Lower(@seed), FfiConverterTypeImportedKey.INSTANCE.Lower(@key));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task LockKeySeparately(string @seed, ImportedKey @key, SecretBytes @keyPassphrase) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_vault_lock_key_separately(thisPtr, FfiConverterString.INSTANCE.Lower(@seed), FfiConverterTypeImportedKey.INSTANCE.Lower(@key), FfiConverterTypeSecretBytes.INSTANCE.Lower(@keyPassphrase));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
     /// <summary>
     /// The memory protection of an unlocked seed's arena.
     /// </summary>
@@ -18397,6 +21322,24 @@ internal class Vault : IVault, IDisposable {
         // Get rust future
         CallWithPointer(thisPtr => {
             return _UniFFILib.uniffi_scaas_sdk_fn_method_vault_unlock(thisPtr, FfiConverterString.INSTANCE.Lower(@seed), FfiConverterTypeUnlock.INSTANCE.Lower(@unlock));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task UnlockKey(string @seed, ImportedKey @key, Unlock @unlock) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_vault_unlock_key(thisPtr, FfiConverterString.INSTANCE.Lower(@seed), FfiConverterTypeImportedKey.INSTANCE.Lower(@key), FfiConverterTypeUnlock.INSTANCE.Lower(@unlock));
         }),
         // Poll
         (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
@@ -20095,6 +23038,40 @@ class FfiConverterTypeCancelWrapOrder: FfiConverterRustBuffer<CancelWrapOrder> {
 
 
 
+internal record Caps (
+    string? MaxFeePerGas, 
+    ulong? MaxGas, 
+    string? MaxCost
+) {
+}
+
+class FfiConverterTypeCaps: FfiConverterRustBuffer<Caps> {
+    public static FfiConverterTypeCaps INSTANCE = new FfiConverterTypeCaps();
+
+    public override Caps Read(BigEndianStream stream) {
+        return new Caps(
+            MaxFeePerGas: FfiConverterOptionalString.INSTANCE.Read(stream),
+            MaxGas: FfiConverterOptionalUInt64.INSTANCE.Read(stream),
+            MaxCost: FfiConverterOptionalString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(Caps value) {
+        return 0
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.MaxFeePerGas)
+            + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.MaxGas)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.MaxCost);
+    }
+
+    public override void Write(Caps value, BigEndianStream stream) {
+            FfiConverterOptionalString.INSTANCE.Write(value.MaxFeePerGas, stream);
+            FfiConverterOptionalUInt64.INSTANCE.Write(value.MaxGas, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.MaxCost, stream);
+    }
+}
+
+
+
 /// <summary>
 /// A chain as the app's release pins it (spec §4).
 /// </summary>
@@ -20352,6 +23329,165 @@ class FfiConverterTypeChainProfile: FfiConverterRustBuffer<ChainProfile> {
 
 
 
+internal record ChainSettings (
+    Endpoint[] Endpoints, 
+    bool StrictMajority, 
+    Caps Caps
+) {
+}
+
+class FfiConverterTypeChainSettings: FfiConverterRustBuffer<ChainSettings> {
+    public static FfiConverterTypeChainSettings INSTANCE = new FfiConverterTypeChainSettings();
+
+    public override ChainSettings Read(BigEndianStream stream) {
+        return new ChainSettings(
+            Endpoints: FfiConverterSequenceTypeEndpoint.INSTANCE.Read(stream),
+            StrictMajority: FfiConverterBoolean.INSTANCE.Read(stream),
+            Caps: FfiConverterTypeCaps.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ChainSettings value) {
+        return 0
+            + FfiConverterSequenceTypeEndpoint.INSTANCE.AllocationSize(value.Endpoints)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.StrictMajority)
+            + FfiConverterTypeCaps.INSTANCE.AllocationSize(value.Caps);
+    }
+
+    public override void Write(ChainSettings value, BigEndianStream stream) {
+            FfiConverterSequenceTypeEndpoint.INSTANCE.Write(value.Endpoints, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.StrictMajority, stream);
+            FfiConverterTypeCaps.INSTANCE.Write(value.Caps, stream);
+    }
+}
+
+
+
+/// <summary>
+/// `delete`'s name typed again (spec §10), compared by `name_key`.
+/// </summary>
+internal record ConfirmDeleteProfile (
+    SecretBytes Name
+) : IDisposable {
+    public void Dispose() {
+    FFIObjectUtil.DisposeAll(
+            this.Name);
+    }
+}
+
+class FfiConverterTypeConfirmDeleteProfile: FfiConverterRustBuffer<ConfirmDeleteProfile> {
+    public static FfiConverterTypeConfirmDeleteProfile INSTANCE = new FfiConverterTypeConfirmDeleteProfile();
+
+    public override ConfirmDeleteProfile Read(BigEndianStream stream) {
+        return new ConfirmDeleteProfile(
+            Name: FfiConverterTypeSecretBytes.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ConfirmDeleteProfile value) {
+        return 0
+            + FfiConverterTypeSecretBytes.INSTANCE.AllocationSize(value.Name);
+    }
+
+    public override void Write(ConfirmDeleteProfile value, BigEndianStream stream) {
+            FfiConverterTypeSecretBytes.INSTANCE.Write(value.Name, stream);
+    }
+}
+
+
+
+/// <summary>
+/// `export`'s name typed again (spec §10.1), compared by `name_key`.
+/// </summary>
+internal record ConfirmExportProfile (
+    SecretBytes Name
+) : IDisposable {
+    public void Dispose() {
+    FFIObjectUtil.DisposeAll(
+            this.Name);
+    }
+}
+
+class FfiConverterTypeConfirmExportProfile: FfiConverterRustBuffer<ConfirmExportProfile> {
+    public static FfiConverterTypeConfirmExportProfile INSTANCE = new FfiConverterTypeConfirmExportProfile();
+
+    public override ConfirmExportProfile Read(BigEndianStream stream) {
+        return new ConfirmExportProfile(
+            Name: FfiConverterTypeSecretBytes.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ConfirmExportProfile value) {
+        return 0
+            + FfiConverterTypeSecretBytes.INSTANCE.AllocationSize(value.Name);
+    }
+
+    public override void Write(ConfirmExportProfile value, BigEndianStream stream) {
+            FfiConverterTypeSecretBytes.INSTANCE.Write(value.Name, stream);
+    }
+}
+
+
+
+/// <summary>
+/// [`Op::resend_imported`]'s confirm (review B-2): the contract a followed imported operation's self-relay calls, with the
+/// calldata of the import (its origin "imported"), shown to the user.
+/// </summary>
+internal record ConfirmImportedResign (
+    string Contract
+) {
+}
+
+class FfiConverterTypeConfirmImportedResign: FfiConverterRustBuffer<ConfirmImportedResign> {
+    public static FfiConverterTypeConfirmImportedResign INSTANCE = new FfiConverterTypeConfirmImportedResign();
+
+    public override ConfirmImportedResign Read(BigEndianStream stream) {
+        return new ConfirmImportedResign(
+            Contract: FfiConverterString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ConfirmImportedResign value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Contract);
+    }
+
+    public override void Write(ConfirmImportedResign value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Contract, stream);
+    }
+}
+
+
+
+/// <summary>
+/// `set_passphrase`'s confirm of a migrated "default"'s seeds: the count the user was shown ([`UserProfile::migrated_seeds`]).
+/// </summary>
+internal record ConfirmMigratedSeeds (
+    uint Seeds
+) {
+}
+
+class FfiConverterTypeConfirmMigratedSeeds: FfiConverterRustBuffer<ConfirmMigratedSeeds> {
+    public static FfiConverterTypeConfirmMigratedSeeds INSTANCE = new FfiConverterTypeConfirmMigratedSeeds();
+
+    public override ConfirmMigratedSeeds Read(BigEndianStream stream) {
+        return new ConfirmMigratedSeeds(
+            Seeds: FfiConverterUInt32.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ConfirmMigratedSeeds value) {
+        return 0
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.Seeds);
+    }
+
+    public override void Write(ConfirmMigratedSeeds value, BigEndianStream stream) {
+            FfiConverterUInt32.INSTANCE.Write(value.Seeds, stream);
+    }
+}
+
+
+
 /// <summary>
 /// The first marker of `remove`.
 /// </summary>
@@ -20509,6 +23645,52 @@ class FfiConverterTypeCreateSeKey: FfiConverterRustBuffer<CreateSeKey> {
 
 
 
+internal record CredentialRef (
+    string ChainProfile, 
+    EndpointList List, 
+    string Label, 
+    CredentialKind Kind, 
+    string? File, 
+    string? Env
+) {
+}
+
+class FfiConverterTypeCredentialRef: FfiConverterRustBuffer<CredentialRef> {
+    public static FfiConverterTypeCredentialRef INSTANCE = new FfiConverterTypeCredentialRef();
+
+    public override CredentialRef Read(BigEndianStream stream) {
+        return new CredentialRef(
+            ChainProfile: FfiConverterString.INSTANCE.Read(stream),
+            List: FfiConverterTypeEndpointList.INSTANCE.Read(stream),
+            Label: FfiConverterString.INSTANCE.Read(stream),
+            Kind: FfiConverterTypeCredentialKind.INSTANCE.Read(stream),
+            File: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Env: FfiConverterOptionalString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(CredentialRef value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.ChainProfile)
+            + FfiConverterTypeEndpointList.INSTANCE.AllocationSize(value.List)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Label)
+            + FfiConverterTypeCredentialKind.INSTANCE.AllocationSize(value.Kind)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.File)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Env);
+    }
+
+    public override void Write(CredentialRef value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.ChainProfile, stream);
+            FfiConverterTypeEndpointList.INSTANCE.Write(value.List, stream);
+            FfiConverterString.INSTANCE.Write(value.Label, stream);
+            FfiConverterTypeCredentialKind.INSTANCE.Write(value.Kind, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.File, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Env, stream);
+    }
+}
+
+
+
 /// <summary>
 /// A position in a chain's logs: a page holds items strictly older than it.
 /// </summary>
@@ -20599,6 +23781,39 @@ class FfiConverterTypeDelegateRevoke: FfiConverterRustBuffer<DelegateRevoke> {
             FfiConverterString.INSTANCE.Write(value.Token, stream);
             FfiConverterString.INSTANCE.Write(value.Epoch, stream);
             FfiConverterTypeEnvelope.INSTANCE.Write(value.Envelope, stream);
+    }
+}
+
+
+
+/// <summary>
+/// What a delete loses (spec §10): the seeds of the profile's keystore and how many have no backup (`backup: pending`).
+/// </summary>
+internal record DeletePreview (
+    uint Seeds, 
+    uint Unbacked
+) {
+}
+
+class FfiConverterTypeDeletePreview: FfiConverterRustBuffer<DeletePreview> {
+    public static FfiConverterTypeDeletePreview INSTANCE = new FfiConverterTypeDeletePreview();
+
+    public override DeletePreview Read(BigEndianStream stream) {
+        return new DeletePreview(
+            Seeds: FfiConverterUInt32.INSTANCE.Read(stream),
+            Unbacked: FfiConverterUInt32.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(DeletePreview value) {
+        return 0
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.Seeds)
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.Unbacked);
+    }
+
+    public override void Write(DeletePreview value, BigEndianStream stream) {
+            FfiConverterUInt32.INSTANCE.Write(value.Seeds, stream);
+            FfiConverterUInt32.INSTANCE.Write(value.Unbacked, stream);
     }
 }
 
@@ -20773,6 +23988,44 @@ class FfiConverterTypeDeriveFromSignature: FfiConverterRustBuffer<DeriveFromSign
             FfiConverterTypeSecretBytes.INSTANCE.Write(value.Signature2, stream);
             FfiConverterTypeSecretBytes.INSTANCE.Write(value.DerivationPassphrase, stream);
             FfiConverterTypeSecretBytes.INSTANCE.Write(value.VaultPassphrase, stream);
+    }
+}
+
+
+
+internal record Endpoint (
+    EndpointList List, 
+    string Label, 
+    string Url, 
+    bool First
+) {
+}
+
+class FfiConverterTypeEndpoint: FfiConverterRustBuffer<Endpoint> {
+    public static FfiConverterTypeEndpoint INSTANCE = new FfiConverterTypeEndpoint();
+
+    public override Endpoint Read(BigEndianStream stream) {
+        return new Endpoint(
+            List: FfiConverterTypeEndpointList.INSTANCE.Read(stream),
+            Label: FfiConverterString.INSTANCE.Read(stream),
+            Url: FfiConverterString.INSTANCE.Read(stream),
+            First: FfiConverterBoolean.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(Endpoint value) {
+        return 0
+            + FfiConverterTypeEndpointList.INSTANCE.AllocationSize(value.List)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Label)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Url)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.First);
+    }
+
+    public override void Write(Endpoint value, BigEndianStream stream) {
+            FfiConverterTypeEndpointList.INSTANCE.Write(value.List, stream);
+            FfiConverterString.INSTANCE.Write(value.Label, stream);
+            FfiConverterString.INSTANCE.Write(value.Url, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.First, stream);
     }
 }
 
@@ -21449,6 +24702,36 @@ class FfiConverterTypeGenerate: FfiConverterRustBuffer<Generate> {
 
 
 
+internal record HiddenMatch (
+    uint Index, 
+    ulong CreatedMs
+) {
+}
+
+class FfiConverterTypeHiddenMatch: FfiConverterRustBuffer<HiddenMatch> {
+    public static FfiConverterTypeHiddenMatch INSTANCE = new FfiConverterTypeHiddenMatch();
+
+    public override HiddenMatch Read(BigEndianStream stream) {
+        return new HiddenMatch(
+            Index: FfiConverterUInt32.INSTANCE.Read(stream),
+            CreatedMs: FfiConverterUInt64.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(HiddenMatch value) {
+        return 0
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.Index)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.CreatedMs);
+    }
+
+    public override void Write(HiddenMatch value, BigEndianStream stream) {
+            FfiConverterUInt32.INSTANCE.Write(value.Index, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.CreatedMs, stream);
+    }
+}
+
+
+
 /// <summary>
 /// One log naming the account in an indexed field.
 /// </summary>
@@ -21564,6 +24847,40 @@ class FfiConverterTypeHistoryPage: FfiConverterRustBuffer<HistoryPage> {
 
 
 /// <summary>
+/// What [`UserProfiles::import`] applies: the review's settings confirmed by item id, and the new passphrase's KDF
+/// parameters (`None`: 64 MiB / 3).
+/// </summary>
+internal record ImportChoices (
+    uint[] Confirm, 
+    KdfParams? Kdf
+) {
+}
+
+class FfiConverterTypeImportChoices: FfiConverterRustBuffer<ImportChoices> {
+    public static FfiConverterTypeImportChoices INSTANCE = new FfiConverterTypeImportChoices();
+
+    public override ImportChoices Read(BigEndianStream stream) {
+        return new ImportChoices(
+            Confirm: FfiConverterSequenceUInt32.INSTANCE.Read(stream),
+            Kdf: FfiConverterOptionalTypeKdfParams.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ImportChoices value) {
+        return 0
+            + FfiConverterSequenceUInt32.INSTANCE.AllocationSize(value.Confirm)
+            + FfiConverterOptionalTypeKdfParams.INSTANCE.AllocationSize(value.Kdf);
+    }
+
+    public override void Write(ImportChoices value, BigEndianStream stream) {
+            FfiConverterSequenceUInt32.INSTANCE.Write(value.Confirm, stream);
+            FfiConverterOptionalTypeKdfParams.INSTANCE.Write(value.Kdf, stream);
+    }
+}
+
+
+
+/// <summary>
 /// What the payee expects of an imported operation: its chain, its own ids (`0x` + 64 hex: a pay or transfer must name one as
 /// `to`), and the native key that will submit it (`SubmitPath::SelfRelay`).
 /// </summary>
@@ -21608,6 +24925,10 @@ class FfiConverterTypeImportExpect: FfiConverterRustBuffer<ImportExpect> {
 /// <param name="Network">
 /// `ua-rs`'s network name (`evm`, `cosmos`, `hedera_ecdsa`, `hedera_ed25519`, `sui`, `stellar`, `ton`, `aptos`, `solana`)
 /// </param>
+/// <param name="KeyPassphrase">
+/// user-profiles spec §7.4, CLI-UPR-24 (plan W7): a key lock, the key sealed under this passphrase of its own
+/// ([`Vault::import_key_locked`]); `None`: under the seed's unlock
+/// </param>
 internal record ImportKey (
     string Seed, 
     /// <summary>
@@ -21615,14 +24936,20 @@ internal record ImportKey (
     /// </summary>
     string Network, 
     SecretBytes Secret, 
-    SecretBytes VaultPassphrase
+    SecretBytes VaultPassphrase, 
+    /// <summary>
+    /// user-profiles spec §7.4, CLI-UPR-24 (plan W7): a key lock, the key sealed under this passphrase of its own
+    /// ([`Vault::import_key_locked`]); `None`: under the seed's unlock
+    /// </summary>
+    SecretBytes? KeyPassphrase
 ) : IDisposable {
     public void Dispose() {
     FFIObjectUtil.DisposeAll(
             this.Seed,
             this.Network,
             this.Secret,
-            this.VaultPassphrase);
+            this.VaultPassphrase,
+            this.KeyPassphrase);
     }
 }
 
@@ -21634,7 +24961,8 @@ class FfiConverterTypeImportKey: FfiConverterRustBuffer<ImportKey> {
             Seed: FfiConverterString.INSTANCE.Read(stream),
             Network: FfiConverterString.INSTANCE.Read(stream),
             Secret: FfiConverterTypeSecretBytes.INSTANCE.Read(stream),
-            VaultPassphrase: FfiConverterTypeSecretBytes.INSTANCE.Read(stream)
+            VaultPassphrase: FfiConverterTypeSecretBytes.INSTANCE.Read(stream),
+            KeyPassphrase: FfiConverterOptionalTypeSecretBytes.INSTANCE.Read(stream)
         );
     }
 
@@ -21643,7 +24971,8 @@ class FfiConverterTypeImportKey: FfiConverterRustBuffer<ImportKey> {
             + FfiConverterString.INSTANCE.AllocationSize(value.Seed)
             + FfiConverterString.INSTANCE.AllocationSize(value.Network)
             + FfiConverterTypeSecretBytes.INSTANCE.AllocationSize(value.Secret)
-            + FfiConverterTypeSecretBytes.INSTANCE.AllocationSize(value.VaultPassphrase);
+            + FfiConverterTypeSecretBytes.INSTANCE.AllocationSize(value.VaultPassphrase)
+            + FfiConverterOptionalTypeSecretBytes.INSTANCE.AllocationSize(value.KeyPassphrase);
     }
 
     public override void Write(ImportKey value, BigEndianStream stream) {
@@ -21651,6 +24980,7 @@ class FfiConverterTypeImportKey: FfiConverterRustBuffer<ImportKey> {
             FfiConverterString.INSTANCE.Write(value.Network, stream);
             FfiConverterTypeSecretBytes.INSTANCE.Write(value.Secret, stream);
             FfiConverterTypeSecretBytes.INSTANCE.Write(value.VaultPassphrase, stream);
+            FfiConverterOptionalTypeSecretBytes.INSTANCE.Write(value.KeyPassphrase, stream);
     }
 }
 
@@ -21727,6 +25057,36 @@ class FfiConverterTypeImportedKey: FfiConverterRustBuffer<ImportedKey> {
     public override void Write(ImportedKey value, BigEndianStream stream) {
             FfiConverterString.INSTANCE.Write(value.Network, stream);
             FfiConverterUInt32.INSTANCE.Write(value.Index, stream);
+    }
+}
+
+
+
+internal record KdfParams (
+    uint MKib, 
+    uint T
+) {
+}
+
+class FfiConverterTypeKdfParams: FfiConverterRustBuffer<KdfParams> {
+    public static FfiConverterTypeKdfParams INSTANCE = new FfiConverterTypeKdfParams();
+
+    public override KdfParams Read(BigEndianStream stream) {
+        return new KdfParams(
+            MKib: FfiConverterUInt32.INSTANCE.Read(stream),
+            T: FfiConverterUInt32.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(KdfParams value) {
+        return 0
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.MKib)
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.T);
+    }
+
+    public override void Write(KdfParams value, BigEndianStream stream) {
+            FfiConverterUInt32.INSTANCE.Write(value.MKib, stream);
+            FfiConverterUInt32.INSTANCE.Write(value.T, stream);
     }
 }
 
@@ -22272,6 +25632,40 @@ class FfiConverterTypeMemoryProtection: FfiConverterRustBuffer<MemoryProtection>
             FfiConverterUInt64.INSTANCE.Write(value.Chunks, stream);
             FfiConverterUInt64.INSTANCE.Write(value.Locked, stream);
             FfiConverterUInt64.INSTANCE.Write(value.NoDump, stream);
+    }
+}
+
+
+
+/// <summary>
+/// The seeds a migrated "default" moves into the profile at `set_passphrase` (owner 2026-11-28, review G-3), from the keystore's
+/// public fields: their count and labels, shown to the user before sealing.
+/// </summary>
+internal record MigratedSeeds (
+    uint Seeds, 
+    string[] Labels
+) {
+}
+
+class FfiConverterTypeMigratedSeeds: FfiConverterRustBuffer<MigratedSeeds> {
+    public static FfiConverterTypeMigratedSeeds INSTANCE = new FfiConverterTypeMigratedSeeds();
+
+    public override MigratedSeeds Read(BigEndianStream stream) {
+        return new MigratedSeeds(
+            Seeds: FfiConverterUInt32.INSTANCE.Read(stream),
+            Labels: FfiConverterSequenceString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(MigratedSeeds value) {
+        return 0
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.Seeds)
+            + FfiConverterSequenceString.INSTANCE.AllocationSize(value.Labels);
+    }
+
+    public override void Write(MigratedSeeds value, BigEndianStream stream) {
+            FfiConverterUInt32.INSTANCE.Write(value.Seeds, stream);
+            FfiConverterSequenceString.INSTANCE.Write(value.Labels, stream);
     }
 }
 
@@ -24245,6 +27639,140 @@ class FfiConverterTypePqzWrapShield: FfiConverterRustBuffer<PqzWrapShield> {
 
 
 /// <summary>
+/// What `UserProfile::sdk` takes: the chain profiles, the passkey RP ID, the module gas tables; the runtime is the `Sdk`'s
+/// own and the clock the device's (as `BindingConfig`).
+/// </summary>
+internal record ProfileSdkConfig (
+    ChainProfile[] ChainProfiles, 
+    string? RpId, 
+    GasTable[] GasTables
+) {
+}
+
+class FfiConverterTypeProfileSdkConfig: FfiConverterRustBuffer<ProfileSdkConfig> {
+    public static FfiConverterTypeProfileSdkConfig INSTANCE = new FfiConverterTypeProfileSdkConfig();
+
+    public override ProfileSdkConfig Read(BigEndianStream stream) {
+        return new ProfileSdkConfig(
+            ChainProfiles: FfiConverterSequenceTypeChainProfile.INSTANCE.Read(stream),
+            RpId: FfiConverterOptionalString.INSTANCE.Read(stream),
+            GasTables: FfiConverterSequenceTypeGasTable.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ProfileSdkConfig value) {
+        return 0
+            + FfiConverterSequenceTypeChainProfile.INSTANCE.AllocationSize(value.ChainProfiles)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.RpId)
+            + FfiConverterSequenceTypeGasTable.INSTANCE.AllocationSize(value.GasTables);
+    }
+
+    public override void Write(ProfileSdkConfig value, BigEndianStream stream) {
+            FfiConverterSequenceTypeChainProfile.INSTANCE.Write(value.ChainProfiles, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.RpId, stream);
+            FfiConverterSequenceTypeGasTable.INSTANCE.Write(value.GasTables, stream);
+    }
+}
+
+
+
+internal record ProfileSettings (
+    ulong Rev, 
+    ChainSettingsMap Chains, 
+    Caps Caps, 
+    string? DefaultChain, 
+    ulong? IdleLockS, 
+    bool Clipboard, 
+    CredentialRef[] Credentials
+) {
+}
+
+class FfiConverterTypeProfileSettings: FfiConverterRustBuffer<ProfileSettings> {
+    public static FfiConverterTypeProfileSettings INSTANCE = new FfiConverterTypeProfileSettings();
+
+    public override ProfileSettings Read(BigEndianStream stream) {
+        return new ProfileSettings(
+            Rev: FfiConverterUInt64.INSTANCE.Read(stream),
+            Chains: FfiConverterTypeChainSettingsMap.INSTANCE.Read(stream),
+            Caps: FfiConverterTypeCaps.INSTANCE.Read(stream),
+            DefaultChain: FfiConverterOptionalString.INSTANCE.Read(stream),
+            IdleLockS: FfiConverterOptionalUInt64.INSTANCE.Read(stream),
+            Clipboard: FfiConverterBoolean.INSTANCE.Read(stream),
+            Credentials: FfiConverterSequenceTypeCredentialRef.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ProfileSettings value) {
+        return 0
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Rev)
+            + FfiConverterTypeChainSettingsMap.INSTANCE.AllocationSize(value.Chains)
+            + FfiConverterTypeCaps.INSTANCE.AllocationSize(value.Caps)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.DefaultChain)
+            + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.IdleLockS)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Clipboard)
+            + FfiConverterSequenceTypeCredentialRef.INSTANCE.AllocationSize(value.Credentials);
+    }
+
+    public override void Write(ProfileSettings value, BigEndianStream stream) {
+            FfiConverterUInt64.INSTANCE.Write(value.Rev, stream);
+            FfiConverterTypeChainSettingsMap.INSTANCE.Write(value.Chains, stream);
+            FfiConverterTypeCaps.INSTANCE.Write(value.Caps, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.DefaultChain, stream);
+            FfiConverterOptionalUInt64.INSTANCE.Write(value.IdleLockS, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Clipboard, stream);
+            FfiConverterSequenceTypeCredentialRef.INSTANCE.Write(value.Credentials, stream);
+    }
+}
+
+
+
+/// <summary>
+/// What [`user_profiles_new`] takes (spec §11): the load check (as `BindingConfig`), the root, every profile's `Sdk` limits
+/// (`max_concurrent_heavy` also the profiles' Argon2id limiter) and this device's largest Argon2id memory in KiB.
+/// </summary>
+internal record ProfilesConfig (
+    uint ExpectApi, 
+    ulong NeedFeatures, 
+    string Root, 
+    Limits Limits, 
+    uint KdfMaxKib
+) {
+}
+
+class FfiConverterTypeProfilesConfig: FfiConverterRustBuffer<ProfilesConfig> {
+    public static FfiConverterTypeProfilesConfig INSTANCE = new FfiConverterTypeProfilesConfig();
+
+    public override ProfilesConfig Read(BigEndianStream stream) {
+        return new ProfilesConfig(
+            ExpectApi: FfiConverterUInt32.INSTANCE.Read(stream),
+            NeedFeatures: FfiConverterUInt64.INSTANCE.Read(stream),
+            Root: FfiConverterString.INSTANCE.Read(stream),
+            Limits: FfiConverterTypeLimits.INSTANCE.Read(stream),
+            KdfMaxKib: FfiConverterUInt32.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ProfilesConfig value) {
+        return 0
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.ExpectApi)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.NeedFeatures)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Root)
+            + FfiConverterTypeLimits.INSTANCE.AllocationSize(value.Limits)
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.KdfMaxKib);
+    }
+
+    public override void Write(ProfilesConfig value, BigEndianStream stream) {
+            FfiConverterUInt32.INSTANCE.Write(value.ExpectApi, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.NeedFeatures, stream);
+            FfiConverterString.INSTANCE.Write(value.Root, stream);
+            FfiConverterTypeLimits.INSTANCE.Write(value.Limits, stream);
+            FfiConverterUInt32.INSTANCE.Write(value.KdfMaxKib, stream);
+    }
+}
+
+
+
+/// <summary>
 /// `prepare_register`: the UA key `key` (a seed's `KeyRef::Ua`) registered on `chain`, its writes self-relayed by `payer` (a
 /// native `evm` key).
 /// </summary>
@@ -24771,6 +28299,40 @@ class FfiConverterTypeReviewField: FfiConverterRustBuffer<ReviewField> {
             FfiConverterString.INSTANCE.Write(value.Value, stream);
             FfiConverterString.INSTANCE.Write(value.Display, stream);
             FfiConverterTypeSource.INSTANCE.Write(value.Source, stream);
+    }
+}
+
+
+
+internal record ReviewItem (
+    uint Id, 
+    bool Kept, 
+    Setting Setting
+) {
+}
+
+class FfiConverterTypeReviewItem: FfiConverterRustBuffer<ReviewItem> {
+    public static FfiConverterTypeReviewItem INSTANCE = new FfiConverterTypeReviewItem();
+
+    public override ReviewItem Read(BigEndianStream stream) {
+        return new ReviewItem(
+            Id: FfiConverterUInt32.INSTANCE.Read(stream),
+            Kept: FfiConverterBoolean.INSTANCE.Read(stream),
+            Setting: FfiConverterTypeSetting.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ReviewItem value) {
+        return 0
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.Id)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Kept)
+            + FfiConverterTypeSetting.INSTANCE.AllocationSize(value.Setting);
+    }
+
+    public override void Write(ReviewItem value, BigEndianStream stream) {
+            FfiConverterUInt32.INSTANCE.Write(value.Id, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Kept, stream);
+            FfiConverterTypeSetting.INSTANCE.Write(value.Setting, stream);
     }
 }
 
@@ -30837,6 +34399,44 @@ class FfiConverterTypeUpdateMsig: FfiConverterRustBuffer<UpdateMsig> {
 
 
 
+internal record UserProfileInfo (
+    string Id, 
+    string Name, 
+    bool Protected, 
+    bool Hidden
+) {
+}
+
+class FfiConverterTypeUserProfileInfo: FfiConverterRustBuffer<UserProfileInfo> {
+    public static FfiConverterTypeUserProfileInfo INSTANCE = new FfiConverterTypeUserProfileInfo();
+
+    public override UserProfileInfo Read(BigEndianStream stream) {
+        return new UserProfileInfo(
+            Id: FfiConverterString.INSTANCE.Read(stream),
+            Name: FfiConverterString.INSTANCE.Read(stream),
+            Protected: FfiConverterBoolean.INSTANCE.Read(stream),
+            Hidden: FfiConverterBoolean.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(UserProfileInfo value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Id)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Name)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Protected)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Hidden);
+    }
+
+    public override void Write(UserProfileInfo value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Id, stream);
+            FfiConverterString.INSTANCE.Write(value.Name, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Protected, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Hidden, stream);
+    }
+}
+
+
+
 /// <summary>
 /// A `registerWebAuthn` key, named.
 /// </summary>
@@ -32412,6 +36012,81 @@ class FfiConverterTypeClass: FfiConverterRustBuffer<Class> {
 
 
 
+internal record CredentialKind {
+    
+    public record Bearer: CredentialKind {}
+    
+    
+    public record Hmac: CredentialKind {}
+    
+    
+    public record Header (
+        string V1
+    ) : CredentialKind {}
+    
+
+    
+}
+
+class FfiConverterTypeCredentialKind : FfiConverterRustBuffer<CredentialKind>{
+    public static FfiConverterRustBuffer<CredentialKind> INSTANCE = new FfiConverterTypeCredentialKind();
+
+    public override CredentialKind Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new CredentialKind.Bearer(
+                );
+            case 2:
+                return new CredentialKind.Hmac(
+                );
+            case 3:
+                return new CredentialKind.Header(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeCredentialKind.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(CredentialKind value) {
+        switch (value) {
+            case CredentialKind.Bearer variant_value:
+                return 4;
+            case CredentialKind.Hmac variant_value:
+                return 4;
+            case CredentialKind.Header variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.V1);
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeCredentialKind.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(CredentialKind value, BigEndianStream stream) {
+        switch (value) {
+            case CredentialKind.Bearer variant_value:
+                stream.WriteInt(1);
+                break;
+            case CredentialKind.Hmac variant_value:
+                stream.WriteInt(2);
+                break;
+            case CredentialKind.Header variant_value:
+                stream.WriteInt(3);
+                FfiConverterString.INSTANCE.Write(variant_value.V1, stream);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeCredentialKind.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
 /// <summary>
 /// One delay sentence of a power bit, by name.
 /// </summary>
@@ -32628,6 +36303,45 @@ class FfiConverterTypeEndpointAuth : FfiConverterRustBuffer<EndpointAuth>{
 
 
 
+internal enum EndpointList: int {
+    Rpc,
+    Gateways,
+    Verifiers
+}
+
+class FfiConverterTypeEndpointList: FfiConverterRustBuffer<EndpointList> {
+    public static FfiConverterTypeEndpointList INSTANCE = new FfiConverterTypeEndpointList();
+
+    public override EndpointList Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1: return EndpointList.Rpc;
+            case 2: return EndpointList.Gateways;
+            case 3: return EndpointList.Verifiers;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeEndpointList.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(EndpointList value) {
+        return 4;
+    }
+
+    public override void Write(EndpointList value, BigEndianStream stream) {
+        switch (value) {
+            case EndpointList.Rpc: stream.WriteInt(1); break;
+            case EndpointList.Gateways: stream.WriteInt(2); break;
+            case EndpointList.Verifiers: stream.WriteInt(3); break;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeEndpointList.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
 /// <summary>
 /// An SDK event (appended only).
 /// </summary>
@@ -32710,6 +36424,13 @@ internal record Event {
     public record ProfileDamaged: Event {}
     
     
+    /// <summary>
+    /// A keychain item the user profile no longer uses (a platform key dropped by a re-seal) could not be removed; the next
+    /// protected open removes it (review A-7, plan W7). No field.
+    /// </summary>
+    public record ProfileKeychainStale: Event {}
+    
+    
 
     
 }
@@ -32777,6 +36498,9 @@ class FfiConverterTypeEvent : FfiConverterRustBuffer<Event>{
             case 14:
                 return new Event.ProfileDamaged(
                 );
+            case 15:
+                return new Event.ProfileKeychainStale(
+                );
             default:
                 throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeEvent.Read()", value));
         }
@@ -32826,6 +36550,8 @@ class FfiConverterTypeEvent : FfiConverterRustBuffer<Event>{
             case Event.ProfileRollback variant_value:
                 return 4;
             case Event.ProfileDamaged variant_value:
+                return 4;
+            case Event.ProfileKeychainStale variant_value:
                 return 4;
             default:
                 throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeEvent.AllocationSize()", value));
@@ -32890,6 +36616,9 @@ class FfiConverterTypeEvent : FfiConverterRustBuffer<Event>{
                 break;
             case Event.ProfileDamaged variant_value:
                 stream.WriteInt(14);
+                break;
+            case Event.ProfileKeychainStale variant_value:
+                stream.WriteInt(15);
                 break;
             default:
                 throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeEvent.Write()", value));
@@ -32990,6 +36719,62 @@ class FfiConverterTypeExecuteCall : FfiConverterRustBuffer<ExecuteCall>{
                 break;
             default:
                 throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeExecuteCall.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// Where an export goes (spec §10.1): a new file at a path (native); the share sheet of mobile and wasm is wave 2.
+/// </summary>
+internal record ExportTarget {
+    
+    public record Path (
+        string V1
+    ) : ExportTarget {}
+    
+
+    
+}
+
+class FfiConverterTypeExportTarget : FfiConverterRustBuffer<ExportTarget>{
+    public static FfiConverterRustBuffer<ExportTarget> INSTANCE = new FfiConverterTypeExportTarget();
+
+    public override ExportTarget Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new ExportTarget.Path(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeExportTarget.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(ExportTarget value) {
+        switch (value) {
+            case ExportTarget.Path variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.V1);
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeExportTarget.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(ExportTarget value, BigEndianStream stream) {
+        switch (value) {
+            case ExportTarget.Path variant_value:
+                stream.WriteInt(1);
+                FfiConverterString.INSTANCE.Write(variant_value.V1, stream);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeExportTarget.Write()", value));
         }
     }
 }
@@ -33484,6 +37269,77 @@ class FfiConverterTypeHolderKind: FfiConverterRustBuffer<HolderKind> {
             case HolderKind.Threshold: stream.WriteInt(2); break;
             case HolderKind.Contract: stream.WriteInt(3); break;
             default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeHolderKind.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// An import's file: a path, or its bytes (at most the file bound, [`scaas_profile::FILE_MAX`]).
+/// </summary>
+internal record ImportSource {
+    
+    public record Path (
+        string V1
+    ) : ImportSource {}
+    
+    public record Bytes (
+        byte[] V1
+    ) : ImportSource {}
+    
+
+    
+}
+
+class FfiConverterTypeImportSource : FfiConverterRustBuffer<ImportSource>{
+    public static FfiConverterRustBuffer<ImportSource> INSTANCE = new FfiConverterTypeImportSource();
+
+    public override ImportSource Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new ImportSource.Path(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 2:
+                return new ImportSource.Bytes(
+                    FfiConverterByteArray.INSTANCE.Read(stream)
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeImportSource.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(ImportSource value) {
+        switch (value) {
+            case ImportSource.Path variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.V1);
+            case ImportSource.Bytes variant_value:
+                return 4
+                    + FfiConverterByteArray.INSTANCE.AllocationSize(variant_value.V1);
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeImportSource.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(ImportSource value, BigEndianStream stream) {
+        switch (value) {
+            case ImportSource.Path variant_value:
+                stream.WriteInt(1);
+                FfiConverterString.INSTANCE.Write(variant_value.V1, stream);
+                break;
+            case ImportSource.Bytes variant_value:
+                stream.WriteInt(2);
+                FfiConverterByteArray.INSTANCE.Write(variant_value.V1, stream);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeImportSource.Write()", value));
         }
     }
 }
@@ -34305,6 +38161,126 @@ class FfiConverterTypePresence: FfiConverterRustBuffer<Presence> {
 
 
 
+internal enum ProfilePart: int {
+    Sdk,
+    PqChat,
+    PqVault
+}
+
+class FfiConverterTypeProfilePart: FfiConverterRustBuffer<ProfilePart> {
+    public static FfiConverterTypeProfilePart INSTANCE = new FfiConverterTypeProfilePart();
+
+    public override ProfilePart Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1: return ProfilePart.Sdk;
+            case 2: return ProfilePart.PqChat;
+            case 3: return ProfilePart.PqVault;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeProfilePart.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(ProfilePart value) {
+        return 4;
+    }
+
+    public override void Write(ProfilePart value, BigEndianStream stream) {
+        switch (value) {
+            case ProfilePart.Sdk: stream.WriteInt(1); break;
+            case ProfilePart.PqChat: stream.WriteInt(2); break;
+            case ProfilePart.PqVault: stream.WriteInt(3); break;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeProfilePart.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// How a protected profile opens (spec §11): its passphrase, typed, or its platform wrap through the configured
+/// authenticator's platform secret (plan W3b, spec §7.6).
+/// </summary>
+internal record ProfileUnlock: IDisposable  {
+    
+    public record Passphrase (
+        SecretBytes V1
+    ) : ProfileUnlock {}
+    
+    public record Platform: ProfileUnlock {}
+    
+    
+
+    
+    public void Dispose() {
+        switch (this) {
+            case ProfileUnlock.Passphrase variant_value:
+                FFIObjectUtil.DisposeAll(
+                    variant_value.V1);
+                break;
+            case ProfileUnlock.Platform variant_value:
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in ProfileUnlock.Dispose()", this));
+        }
+    }
+    
+}
+
+class FfiConverterTypeProfileUnlock : FfiConverterRustBuffer<ProfileUnlock>{
+    public static FfiConverterRustBuffer<ProfileUnlock> INSTANCE = new FfiConverterTypeProfileUnlock();
+
+    public override ProfileUnlock Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new ProfileUnlock.Passphrase(
+                    FfiConverterTypeSecretBytes.INSTANCE.Read(stream)
+                );
+            case 2:
+                return new ProfileUnlock.Platform(
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeProfileUnlock.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(ProfileUnlock value) {
+        switch (value) {
+            case ProfileUnlock.Passphrase variant_value:
+                return 4
+                    + FfiConverterTypeSecretBytes.INSTANCE.AllocationSize(variant_value.V1);
+            case ProfileUnlock.Platform variant_value:
+                return 4;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeProfileUnlock.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(ProfileUnlock value, BigEndianStream stream) {
+        switch (value) {
+            case ProfileUnlock.Passphrase variant_value:
+                stream.WriteInt(1);
+                FfiConverterTypeSecretBytes.INSTANCE.Write(variant_value.V1, stream);
+                break;
+            case ProfileUnlock.Platform variant_value:
+                stream.WriteInt(2);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeProfileUnlock.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
 /// <summary>
 /// A rescue vault's admin operation (CTR-GOV-25): `seq` the vault's shared order, from 1.
 /// </summary>
@@ -34971,6 +38947,21 @@ internal class SdkException: UniffiException {
     }
     
     /// <summary>
+    /// a user profile setting's credential names an environment variable that is not set (review B-3, plan W7)
+    /// </summary>
+    public class CredentialMissing: SdkException {
+        public CredentialMissing(string message): base(message) {}
+    }
+    
+    /// <summary>
+    /// a user profile setting's credential file is not a regular file, cannot be read, is above 64 KiB or is group- or
+    /// world-readable (review B-3, plan W7)
+    /// </summary>
+    public class CredentialFileReadable: SdkException {
+        public CredentialFileReadable(string message): base(message) {}
+    }
+    
+    /// <summary>
     /// A `scaas-ua` wallet error, by its own code.
     /// </summary>
     public class Ua: SdkException {
@@ -35098,8 +39089,10 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case 104: return new SdkException.ProfileRollback(FfiConverterString.INSTANCE.Read(stream));
             case 105: return new SdkException.ProfileDamaged(FfiConverterString.INSTANCE.Read(stream));
             case 106: return new SdkException.ProfileHiddenAmbiguous(FfiConverterString.INSTANCE.Read(stream));
-            case 107: return new SdkException.Ua(FfiConverterString.INSTANCE.Read(stream));
-            case 108: return new SdkException.Rpc(FfiConverterString.INSTANCE.Read(stream));
+            case 107: return new SdkException.CredentialMissing(FfiConverterString.INSTANCE.Read(stream));
+            case 108: return new SdkException.CredentialFileReadable(FfiConverterString.INSTANCE.Read(stream));
+            case 109: return new SdkException.Ua(FfiConverterString.INSTANCE.Read(stream));
+            case 110: return new SdkException.Rpc(FfiConverterString.INSTANCE.Read(stream));
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeSdkError.Read()", value));
         }
@@ -35429,17 +39422,186 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case SdkException.ProfileHiddenAmbiguous:
                 stream.WriteInt(106);
                 break;
-            case SdkException.Ua:
+            case SdkException.CredentialMissing:
                 stream.WriteInt(107);
                 break;
-            case SdkException.Rpc:
+            case SdkException.CredentialFileReadable:
                 stream.WriteInt(108);
+                break;
+            case SdkException.Ua:
+                stream.WriteInt(109);
+                break;
+            case SdkException.Rpc:
+                stream.WriteInt(110);
                 break;
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeSdkError.Write()", value));
         }
     }
 }
+
+
+
+
+
+internal record Setting {
+    
+    public record Caps (
+        string? Chain,
+        uniffi.scaas_sdk.Caps CapsValue
+    ) : Setting {}
+    
+    public record DefaultChain (
+        string V1
+    ) : Setting {}
+    
+    public record StrictMajority (
+        string V1
+    ) : Setting {}
+    
+    public record Endpoint (
+        string Chain,
+        EndpointList List,
+        string Label,
+        string? Host
+    ) : Setting {}
+    
+    public record First (
+        string Chain,
+        EndpointList List,
+        string Label
+    ) : Setting {}
+    
+    public record IdleLock (
+        ulong V1
+    ) : Setting {}
+    
+    public record Clipboard: Setting {}
+    
+    
+
+    
+}
+
+class FfiConverterTypeSetting : FfiConverterRustBuffer<Setting>{
+    public static FfiConverterRustBuffer<Setting> INSTANCE = new FfiConverterTypeSetting();
+
+    public override Setting Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new Setting.Caps(
+                    FfiConverterOptionalString.INSTANCE.Read(stream),
+                    FfiConverterTypeCaps.INSTANCE.Read(stream)
+                );
+            case 2:
+                return new Setting.DefaultChain(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 3:
+                return new Setting.StrictMajority(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 4:
+                return new Setting.Endpoint(
+                    FfiConverterString.INSTANCE.Read(stream),
+                    FfiConverterTypeEndpointList.INSTANCE.Read(stream),
+                    FfiConverterString.INSTANCE.Read(stream),
+                    FfiConverterOptionalString.INSTANCE.Read(stream)
+                );
+            case 5:
+                return new Setting.First(
+                    FfiConverterString.INSTANCE.Read(stream),
+                    FfiConverterTypeEndpointList.INSTANCE.Read(stream),
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 6:
+                return new Setting.IdleLock(
+                    FfiConverterUInt64.INSTANCE.Read(stream)
+                );
+            case 7:
+                return new Setting.Clipboard(
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeSetting.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(Setting value) {
+        switch (value) {
+            case Setting.Caps variant_value:
+                return 4
+                    + FfiConverterOptionalString.INSTANCE.AllocationSize(variant_value.Chain)
+                    + FfiConverterTypeCaps.INSTANCE.AllocationSize(variant_value.CapsValue);
+            case Setting.DefaultChain variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.V1);
+            case Setting.StrictMajority variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.V1);
+            case Setting.Endpoint variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Chain)
+                    + FfiConverterTypeEndpointList.INSTANCE.AllocationSize(variant_value.List)
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Label)
+                    + FfiConverterOptionalString.INSTANCE.AllocationSize(variant_value.Host);
+            case Setting.First variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Chain)
+                    + FfiConverterTypeEndpointList.INSTANCE.AllocationSize(variant_value.List)
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Label);
+            case Setting.IdleLock variant_value:
+                return 4
+                    + FfiConverterUInt64.INSTANCE.AllocationSize(variant_value.V1);
+            case Setting.Clipboard variant_value:
+                return 4;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeSetting.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(Setting value, BigEndianStream stream) {
+        switch (value) {
+            case Setting.Caps variant_value:
+                stream.WriteInt(1);
+                FfiConverterOptionalString.INSTANCE.Write(variant_value.Chain, stream);
+                FfiConverterTypeCaps.INSTANCE.Write(variant_value.CapsValue, stream);
+                break;
+            case Setting.DefaultChain variant_value:
+                stream.WriteInt(2);
+                FfiConverterString.INSTANCE.Write(variant_value.V1, stream);
+                break;
+            case Setting.StrictMajority variant_value:
+                stream.WriteInt(3);
+                FfiConverterString.INSTANCE.Write(variant_value.V1, stream);
+                break;
+            case Setting.Endpoint variant_value:
+                stream.WriteInt(4);
+                FfiConverterString.INSTANCE.Write(variant_value.Chain, stream);
+                FfiConverterTypeEndpointList.INSTANCE.Write(variant_value.List, stream);
+                FfiConverterString.INSTANCE.Write(variant_value.Label, stream);
+                FfiConverterOptionalString.INSTANCE.Write(variant_value.Host, stream);
+                break;
+            case Setting.First variant_value:
+                stream.WriteInt(5);
+                FfiConverterString.INSTANCE.Write(variant_value.Chain, stream);
+                FfiConverterTypeEndpointList.INSTANCE.Write(variant_value.List, stream);
+                FfiConverterString.INSTANCE.Write(variant_value.Label, stream);
+                break;
+            case Setting.IdleLock variant_value:
+                stream.WriteInt(6);
+                FfiConverterUInt64.INSTANCE.Write(variant_value.V1, stream);
+                break;
+            case Setting.Clipboard variant_value:
+                stream.WriteInt(7);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeSetting.Write()", value));
+        }
+    }
+}
+
+
 
 
 
@@ -36411,6 +40573,37 @@ class FfiConverterOptionalTypeForeignAuthenticator: FfiConverterRustBuffer<Forei
 
 
 
+class FfiConverterOptionalTypeProfileKeychain: FfiConverterRustBuffer<ProfileKeychain?> {
+    public static FfiConverterOptionalTypeProfileKeychain INSTANCE = new FfiConverterOptionalTypeProfileKeychain();
+
+    public override ProfileKeychain? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeProfileKeychain.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(ProfileKeychain? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeProfileKeychain.INSTANCE.AllocationSize((ProfileKeychain)value);
+        }
+    }
+
+    public override void Write(ProfileKeychain? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeProfileKeychain.INSTANCE.Write((ProfileKeychain)value, stream);
+        }
+    }
+}
+
+
+
+
 class FfiConverterOptionalTypeRegistryWrite: FfiConverterRustBuffer<RegistryWrite?> {
     public static FfiConverterOptionalTypeRegistryWrite INSTANCE = new FfiConverterOptionalTypeRegistryWrite();
 
@@ -36435,6 +40628,68 @@ class FfiConverterOptionalTypeRegistryWrite: FfiConverterRustBuffer<RegistryWrit
         } else {
             stream.WriteByte(1);
             FfiConverterTypeRegistryWrite.INSTANCE.Write((RegistryWrite)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypeSecretBytes: FfiConverterRustBuffer<SecretBytes?> {
+    public static FfiConverterOptionalTypeSecretBytes INSTANCE = new FfiConverterOptionalTypeSecretBytes();
+
+    public override SecretBytes? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeSecretBytes.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(SecretBytes? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeSecretBytes.INSTANCE.AllocationSize((SecretBytes)value);
+        }
+    }
+
+    public override void Write(SecretBytes? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeSecretBytes.INSTANCE.Write((SecretBytes)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypeConfirmMigratedSeeds: FfiConverterRustBuffer<ConfirmMigratedSeeds?> {
+    public static FfiConverterOptionalTypeConfirmMigratedSeeds INSTANCE = new FfiConverterOptionalTypeConfirmMigratedSeeds();
+
+    public override ConfirmMigratedSeeds? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeConfirmMigratedSeeds.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(ConfirmMigratedSeeds? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeConfirmMigratedSeeds.INSTANCE.AllocationSize((ConfirmMigratedSeeds)value);
+        }
+    }
+
+    public override void Write(ConfirmMigratedSeeds? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeConfirmMigratedSeeds.INSTANCE.Write((ConfirmMigratedSeeds)value, stream);
         }
     }
 }
@@ -36597,6 +40852,37 @@ class FfiConverterOptionalTypeGasSources: FfiConverterRustBuffer<GasSources?> {
 
 
 
+class FfiConverterOptionalTypeKdfParams: FfiConverterRustBuffer<KdfParams?> {
+    public static FfiConverterOptionalTypeKdfParams INSTANCE = new FfiConverterOptionalTypeKdfParams();
+
+    public override KdfParams? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeKdfParams.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(KdfParams? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeKdfParams.INSTANCE.AllocationSize((KdfParams)value);
+        }
+    }
+
+    public override void Write(KdfParams? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeKdfParams.INSTANCE.Write((KdfParams)value, stream);
+        }
+    }
+}
+
+
+
+
 class FfiConverterOptionalTypeKemRecord: FfiConverterRustBuffer<KemRecord?> {
     public static FfiConverterOptionalTypeKemRecord INSTANCE = new FfiConverterOptionalTypeKemRecord();
 
@@ -36652,6 +40938,37 @@ class FfiConverterOptionalTypeKeyPolicy: FfiConverterRustBuffer<KeyPolicy?> {
         } else {
             stream.WriteByte(1);
             FfiConverterTypeKeyPolicy.INSTANCE.Write((KeyPolicy)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypeMigratedSeeds: FfiConverterRustBuffer<MigratedSeeds?> {
+    public static FfiConverterOptionalTypeMigratedSeeds INSTANCE = new FfiConverterOptionalTypeMigratedSeeds();
+
+    public override MigratedSeeds? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeMigratedSeeds.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(MigratedSeeds? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeMigratedSeeds.INSTANCE.AllocationSize((MigratedSeeds)value);
+        }
+    }
+
+    public override void Write(MigratedSeeds? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeMigratedSeeds.INSTANCE.Write((MigratedSeeds)value, stream);
         }
     }
 }
@@ -36938,6 +41255,37 @@ class FfiConverterOptionalTypeL1Fee: FfiConverterRustBuffer<L1Fee?> {
 
 
 
+class FfiConverterOptionalTypeProfileUnlock: FfiConverterRustBuffer<ProfileUnlock?> {
+    public static FfiConverterOptionalTypeProfileUnlock INSTANCE = new FfiConverterOptionalTypeProfileUnlock();
+
+    public override ProfileUnlock? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeProfileUnlock.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(ProfileUnlock? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeProfileUnlock.INSTANCE.AllocationSize((ProfileUnlock)value);
+        }
+    }
+
+    public override void Write(ProfileUnlock? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeProfileUnlock.INSTANCE.Write((ProfileUnlock)value, stream);
+        }
+    }
+}
+
+
+
+
 class FfiConverterOptionalTypeAllowOpaqueCall: FfiConverterRustBuffer<AllowOpaqueCall?> {
     public static FfiConverterOptionalTypeAllowOpaqueCall INSTANCE = new FfiConverterOptionalTypeAllowOpaqueCall();
 
@@ -36962,6 +41310,37 @@ class FfiConverterOptionalTypeAllowOpaqueCall: FfiConverterRustBuffer<AllowOpaqu
         } else {
             stream.WriteByte(1);
             FfiConverterTypeAllowOpaqueCall.INSTANCE.Write((AllowOpaqueCall)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypeConfirmDeleteUnbacked: FfiConverterRustBuffer<ConfirmDeleteUnbacked?> {
+    public static FfiConverterOptionalTypeConfirmDeleteUnbacked INSTANCE = new FfiConverterOptionalTypeConfirmDeleteUnbacked();
+
+    public override ConfirmDeleteUnbacked? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeConfirmDeleteUnbacked.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(ConfirmDeleteUnbacked? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeConfirmDeleteUnbacked.INSTANCE.AllocationSize((ConfirmDeleteUnbacked)value);
+        }
+    }
+
+    public override void Write(ConfirmDeleteUnbacked? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeConfirmDeleteUnbacked.INSTANCE.Write((ConfirmDeleteUnbacked)value, stream);
         }
     }
 }
@@ -37337,6 +41716,98 @@ class FfiConverterSequenceTypeChainProfile: FfiConverterRustBuffer<ChainProfile[
 
 
 
+class FfiConverterSequenceTypeCredentialRef: FfiConverterRustBuffer<CredentialRef[]> {
+    public static FfiConverterSequenceTypeCredentialRef INSTANCE = new FfiConverterSequenceTypeCredentialRef();
+
+    public override CredentialRef[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new CredentialRef[length];
+        var readFn = FfiConverterTypeCredentialRef.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(CredentialRef[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeCredentialRef.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(CredentialRef[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeCredentialRef.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
+class FfiConverterSequenceTypeEndpoint: FfiConverterRustBuffer<Endpoint[]> {
+    public static FfiConverterSequenceTypeEndpoint INSTANCE = new FfiConverterSequenceTypeEndpoint();
+
+    public override Endpoint[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new Endpoint[length];
+        var readFn = FfiConverterTypeEndpoint.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(Endpoint[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeEndpoint.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(Endpoint[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeEndpoint.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
 class FfiConverterSequenceTypeEndpointConfig: FfiConverterRustBuffer<EndpointConfig[]> {
     public static FfiConverterSequenceTypeEndpointConfig INSTANCE = new FfiConverterSequenceTypeEndpointConfig();
 
@@ -37514,6 +41985,52 @@ class FfiConverterSequenceTypeGasVerify: FfiConverterRustBuffer<GasVerify[]> {
 
         stream.WriteInt(value.Length);
         var writerFn = FfiConverterTypeGasVerify.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
+class FfiConverterSequenceTypeHiddenMatch: FfiConverterRustBuffer<HiddenMatch[]> {
+    public static FfiConverterSequenceTypeHiddenMatch INSTANCE = new FfiConverterSequenceTypeHiddenMatch();
+
+    public override HiddenMatch[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new HiddenMatch[length];
+        var readFn = FfiConverterTypeHiddenMatch.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(HiddenMatch[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeHiddenMatch.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(HiddenMatch[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeHiddenMatch.INSTANCE.Write;
         value.ForEach(item => writerFn(item, stream));
     }
 }
@@ -38119,6 +42636,52 @@ class FfiConverterSequenceTypeReviewField: FfiConverterRustBuffer<ReviewField[]>
 
 
 
+class FfiConverterSequenceTypeReviewItem: FfiConverterRustBuffer<ReviewItem[]> {
+    public static FfiConverterSequenceTypeReviewItem INSTANCE = new FfiConverterSequenceTypeReviewItem();
+
+    public override ReviewItem[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new ReviewItem[length];
+        var readFn = FfiConverterTypeReviewItem.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(ReviewItem[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeReviewItem.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(ReviewItem[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeReviewItem.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
 class FfiConverterSequenceTypeSeedInfo: FfiConverterRustBuffer<SeedInfo[]> {
     public static FfiConverterSequenceTypeSeedInfo INSTANCE = new FfiConverterSequenceTypeSeedInfo();
 
@@ -38303,6 +42866,52 @@ class FfiConverterSequenceTypeTokenInfo: FfiConverterRustBuffer<TokenInfo[]> {
 
 
 
+class FfiConverterSequenceTypeUserProfileInfo: FfiConverterRustBuffer<UserProfileInfo[]> {
+    public static FfiConverterSequenceTypeUserProfileInfo INSTANCE = new FfiConverterSequenceTypeUserProfileInfo();
+
+    public override UserProfileInfo[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new UserProfileInfo[length];
+        var readFn = FfiConverterTypeUserProfileInfo.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(UserProfileInfo[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeUserProfileInfo.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(UserProfileInfo[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeUserProfileInfo.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
 class FfiConverterSequenceTypeZetherLeg: FfiConverterRustBuffer<ZetherLeg[]> {
     public static FfiConverterSequenceTypeZetherLeg INSTANCE = new FfiConverterSequenceTypeZetherLeg();
 
@@ -38441,6 +43050,52 @@ class FfiConverterSequenceTypeDelaySentence: FfiConverterRustBuffer<DelaySentenc
 
 
 
+class FfiConverterSequenceTypeEvent: FfiConverterRustBuffer<Event[]> {
+    public static FfiConverterSequenceTypeEvent INSTANCE = new FfiConverterSequenceTypeEvent();
+
+    public override Event[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new Event[length];
+        var readFn = FfiConverterTypeEvent.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(Event[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeEvent.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(Event[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeEvent.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
 class FfiConverterSequenceTypeMsigSlot: FfiConverterRustBuffer<MsigSlot[]> {
     public static FfiConverterSequenceTypeMsigSlot INSTANCE = new FfiConverterSequenceTypeMsigSlot();
 
@@ -38483,6 +43138,107 @@ class FfiConverterSequenceTypeMsigSlot: FfiConverterRustBuffer<MsigSlot[]> {
         value.ForEach(item => writerFn(item, stream));
     }
 }
+
+
+
+
+class FfiConverterDictionaryStringTypeChainSettings: FfiConverterRustBuffer<Dictionary<string, ChainSettings>> {
+    public static FfiConverterDictionaryStringTypeChainSettings INSTANCE = new FfiConverterDictionaryStringTypeChainSettings();
+
+    public override Dictionary<string, ChainSettings> Read(BigEndianStream stream) {
+        var len = stream.ReadInt();
+        var result = new Dictionary<string, ChainSettings>(len);
+        var readerKey = FfiConverterString.INSTANCE.Read;
+        var readerValue = FfiConverterTypeChainSettings.INSTANCE.Read;
+        for (int i = 0; i < len; i++) {
+            var key = readerKey(stream);
+            var value = readerValue(stream);
+            result[key] = value;
+        }
+
+        return result;
+    }
+
+    public override int AllocationSize(Dictionary<string, ChainSettings> value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationKeySizeFn = FfiConverterString.INSTANCE.AllocationSize;
+        var allocationKValueSizeFn = FfiConverterTypeChainSettings.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationKeySizeFn(item.Key) + allocationKValueSizeFn(item.Value));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(Dictionary<string, ChainSettings> value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Count);
+        var writerKey = FfiConverterString.INSTANCE.Write;
+        var writerValue = FfiConverterTypeChainSettings.INSTANCE.Write;
+        foreach (var item in value) {
+            writerKey(item.Key, stream);
+            writerValue(item.Value, stream);
+        }
+    }
+}
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ * It's also what we have an external type that references a custom type.
+ */
+
+
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ * It's also what we have an external type that references a custom type.
+ */
+
+
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ * It's also what we have an external type that references a custom type.
+ */
+
+
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ * It's also what we have an external type that references a custom type.
+ */
+
+
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ * It's also what we have an external type that references a custom type.
+ */
+
+
 
 
 
@@ -38975,5 +43731,30 @@ internal static class ScaasSdkMethods {
     }
 
 
+    /// <summary>
+    /// Starts the profiles of `config.root` (spec §10): the root checked, the clean-up, first run "default"; over the app's
+    /// keychain (`None`: files beside each profile, spec §7.2) and authenticator (platform unlock, and every profile's `Sdk`).
+    /// `AbiMismatch` is the load check (spec §16.3), run first.
+    /// </summary>
+    /// <exception cref="SdkException"></exception>
+   public static async Task<UserProfiles> UserProfilesNew(ProfilesConfig @config, ProfileKeychain? @keychain, ForeignAuthenticator? @authenticator) 
+   {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        _UniFFILib.uniffi_scaas_sdk_fn_func_user_profiles_new(FfiConverterTypeProfilesConfig.INSTANCE.Lower(@config), FfiConverterOptionalTypeProfileKeychain.INSTANCE.Lower(@keychain), FfiConverterOptionalTypeForeignAuthenticator.INSTANCE.Lower(@authenticator)),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypeUserProfiles.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+   }
 }
 

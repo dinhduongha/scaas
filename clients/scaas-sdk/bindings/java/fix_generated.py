@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""Three defects of uniffi-bindgen-java 0.4.2's output, fixed after each generation by runs/2026-11-17-scaas-sdk-gen.sh (plan
+"""Four defects of uniffi-bindgen-java 0.4.2's output, fixed after each generation by runs/2026-11-17-scaas-sdk-gen.sh (plan
 T20e2; decisions CLI-SDK-30, T20e2 change). Its config renames cannot reach an item outside the crate root, so a rename cannot.
 
 1. A tuple variant's object field is closed as `this.` with no name; the record names its components `v1`, `v2`, ….
 2. A variant field named `value` is bound in a converter's `case` over the method's own parameter `value`: bound as `value_`.
 3. The SDK's `Class` (an endpoint's class) shadows `java.lang.Class` in `Class<?>`.
+4. A record's `equals` names its cast local `t`, which shadows a field named `t` (`KdfParams.t`, user-profiles plan W7):
+   the local of such a record is `that`.
 
 Usage: python3 -I fix_generated.py <generated dir>. Prints the files it changed.
 """
@@ -31,7 +33,15 @@ def fix(text):
         elif bound and "INSTANCE." in line:
             lines[i] = re.sub(r"\bvalue\b", "value_", line)
     t = "\n".join(lines)
-    return re.sub(r"(?<![\w.])Class<\?>", "java.lang.Class<?>", t)
+    t = re.sub(r"(?<![\w.])Class<\?>", "java.lang.Class<?>", t)
+
+    def rename(m):
+        body = m.group(0)
+        if not re.search(r"\bt == t\.t\b|\(t, t\.t\)", body):
+            return body
+        return re.sub(r"(?<![\w.])t\.", "that.", body.replace(f"{m.group(1)} t = ", f"{m.group(1)} that = "))
+
+    return re.sub(r"if \(other instanceof (\w+)\) \{.*?\n\s*\};", rename, t, flags=re.S)
 
 
 def main(root):

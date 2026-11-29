@@ -4,7 +4,8 @@
 //! the store calls its keychain on a blocking thread, which waits for the Dart answer), the two objects as handles with their
 //! calls (FRB gives an `Arc<T>` no method of `T`), each call run on the profiles' own runtime (the store's calls need
 //! Tokio's blocking threads; FRB's executor is not Tokio's), the mirrors of the store crate's records (`scaas-profile`), the
-//! settings as their JSON text (UniFFI binds them field by field; FRB has no ordered map), and an import review's accessors.
+//! settings as their JSON text (UniFFI binds them field by field; FRB has no ordered map), an export to a path (freezed 4
+//! cannot build a one-variant union), and an import review's accessors.
 //! Rust-only, as in every binding: `part_store`, `pqchat_part`, `matrix_store`, `on_lock`, `Sdk::close`, the test hooks;
 //! the CLI's migration inputs keep their defaults. Secrets cross as `Arc<SecretBytes>` handles only. UNAUDITED.
 use super::{answer, AssertionAnswer, PasskeyAnswer, SdkHandle, SeKeyAnswer, SignAnswer};
@@ -14,12 +15,13 @@ use scaas_sdk::platform::{AssertionRequest, AuthError, KeyPolicy};
 pub use scaas_sdk::user_profile::{
     Caps, ConfirmDeleteProfile, ConfirmDeleteUnbacked, ConfirmDeleteUnreadable,
     ConfirmExportProfile, ConfirmMigratedSeeds, ConfirmPurgeTombstones, ConfirmRebuildIndex,
-    DeletePreview, EndpointList, ExportTarget, HiddenMatch, ImportChoices, ImportReview,
-    ImportSource, KdfParams, MigratedSeeds, ProfilePart, ProfileSettings, ProfileUnlock,
-    ReviewItem, Setting, UserProfileInfo,
+    DeletePreview, EndpointList, HiddenMatch, ImportChoices, ImportReview, ImportSource, KdfParams,
+    MigratedSeeds, ProfilePart, ProfileSettings, ProfileUnlock, ReviewItem, Setting,
+    UserProfileInfo,
 };
 use scaas_sdk::user_profile::{
-    Error, ProfileKeychain, ProfileSdkConfig, ProfilesConfig, UserProfile, UserProfiles,
+    Error, ExportTarget, ProfileKeychain, ProfileSdkConfig, ProfilesConfig, UserProfile,
+    UserProfiles,
 };
 use scaas_sdk::{ChainProfile, Event, GasTable, Limits, RuntimeChoice, SdkError};
 use scaas_ua::wallet::SecretBytes;
@@ -518,13 +520,19 @@ impl ProfileHandle {
         profile_passphrase: Arc<SecretBytes>,
         export_passphrase: Arc<SecretBytes>,
         kdf: Option<KdfParams>,
-        target: ExportTarget,
+        path: String,
     ) -> Result<(), SdkError> {
         let m = self.m.clone();
         self.rt
             .run(async move {
-                m.export(confirm, profile_passphrase, export_passphrase, kdf, target)
-                    .await
+                m.export(
+                    confirm,
+                    profile_passphrase,
+                    export_passphrase,
+                    kdf,
+                    ExportTarget::Path(path),
+                )
+                .await
             })
             .await
     }
