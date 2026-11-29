@@ -22,7 +22,7 @@ use scaas_tui::config::Keymap;
 use scaas_tui::input::Mode;
 use scaas_tui::ui::Look;
 use scaas_tui::vm::accounts::{Chain, View};
-use scaas_tui::vm::chat::{offers, ChatOp, Client, Pending, Row};
+use scaas_tui::vm::chat::{offers, ChatOp, Client, Row, Session};
 use scaas_tui::vm::ops::Op;
 use scaas_tui::vm::seeds::Dialog;
 use std::time::{Duration, Instant};
@@ -209,7 +209,7 @@ impl A {
     }
 
     /// Opened and signed in, its rows given (`pending` first, then the Matrix rooms).
-    fn rooms(&mut self, pending: Vec<Pending>, rooms: Vec<RoomRow>) {
+    fn rooms(&mut self, pending: Vec<Session>, rooms: Vec<RoomRow>) {
         self.open();
         self.msg(Msg::MatrixOpened {
             seed: SEED.into(),
@@ -404,9 +404,10 @@ fn recovery_key_never_drawn() {
 /// the model and on the operations list the App opens; the pending PqChat sessions are listed before the Matrix invites.
 #[test]
 fn row_kinds_never_mixed() {
-    let p = Row::PqChat(Pending {
+    let p = Row::PqChat(Session {
         session: "0x5e55".into(),
         from: UA.into(),
+        ..Default::default()
     });
     for r in [
         Row::Matrix(room("!a:hs", "a", false)),
@@ -419,9 +420,10 @@ fn row_kinds_never_mixed() {
     assert!(!o.is_empty() && o.iter().all(|x| !x.matrix_room()), "{o:?}");
     let mut a = A::new();
     a.rooms(
-        vec![Pending {
+        vec![Session {
             session: "0x5e55".into(),
             from: UA.into(),
+            ..Default::default()
         }],
         vec![
             room("!j:hs", "joined room", false),
@@ -683,9 +685,10 @@ fn chat_goldens() {
     shot(&mut a, "chat-login");
     let mut a = A::new();
     a.rooms(
-        vec![Pending {
+        vec![Session {
             session: "0x5e55".into(),
             from: UA.into(),
+            ..Default::default()
         }],
         vec![
             room("!j:hs", "general", false),

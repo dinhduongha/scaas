@@ -1,0 +1,501 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! Plan T14 part B2 (sessions of `groupMode` 0; CLI-PQC-08, CLI-PQC-09, CLI-PQC-04, CLI-SDK-36, CLI-TUI-05): the chat view over
+//! the real Runner and `pqchat-core`, on `pqchat-core`'s own test world (`clients/pqchat-core/tests/common`, by `#[path]`: the
+//! SDK on a fake chain, the crate on a recording chain port, three UAs of the repository seed). alice's session with bob,
+//! found by bob from contract state alone: listed pending, previewed (nothing read from its stores, nothing written or
+//! signed), accepted on this device, opened (alice's message read from its chain store and drawn inert), a message written;
+//! a new session built for its review with nothing signed, signed once on the confirm. The Matrix client is opened offline
+//! from a seeded session (feature `test-hooks`). UNAUDITED.
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
+
+#[path = "../../pqchat-core/tests/common/mod.rs"]
+mod common;
+
+use common::epochs::{chain_entry, info, ready, signed, Signed};
+use common::sdk::{sealed, World, CHAIN, FACTORY, HOME, KIND};
+use crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
+use pqchat_core::model::hex;
+use ratatui::backend::TestBackend;
+use ratatui::Terminal;
+use scaas_sdk::account::AccountInfo;
+use scaas_tui::app::{App, Cmd, Msg};
+use scaas_tui::config::Keymap;
+use scaas_tui::runner::Runner;
+use scaas_tui::ui::Look;
+use scaas_tui::vm::accounts::{Chain, View};
+use scaas_tui::vm::chat::{ChatOp, Row};
+use scaas_tui::vm::ops::Op;
+use scaas_tui::vm::seeds::Dialog;
+use serde_json::json;
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+const LOOK: Look = Look {
+    colour: true,
+    ascii: false,
+};
+/// the seed's native EVM row (the payer); its address is the row's text only
+const PAYER: &str = "0x00000000000000000000000000000000000000a1";
+/// alice's message: an escape sequence, a bidi override and a link (drawn inert)
+const BODY: &str = "hello \u{1b}[31mred\u{202e} https://x.example";
+
+fn press(c: KeyCode) -> Event {
+    Event::Key(KeyEvent::new(c, KeyModifiers::NONE))
+}
+
+fn ctrl_y() -> Event {
+    Event::Key(KeyEvent::new(KeyCode::Char('y'), KeyModifiers::CONTROL))
+}
+
+fn row(id: &str, seed: &str, shape: &str, account: u32, id_text: &str) -> AccountInfo {
+    AccountInfo {
+        id: id.into(),
+        seed: seed.into(),
+        name: id.into(),
+        shape: shape.into(),
+        kind: (shape == "ua").then_some(KIND),
+        account: (shape == "ua").then_some(account),
+        index: Some(0),
+        network: (shape == "native").then(|| "evm".into()),
+        id_text: id_text.into(),
+        verified: true,
+        delegated: false,
+    }
+}
+
+/// The factory's index (HOME, version 1), `ua`'s sessions at HOME, the session's epochs at home.
+fn discoverable(w: &World, s: &Signed, uas: &[&str]) {
+    let i = json!({"addr": HOME, "creatorId": hex(&[0; 32]), "contractClass": "3", "kind": "0",
+        "version": "1", "createdBlock": "1", "createdAt": "1"});
+    w.net.answer(
+        FACTORY,
+        "IOpenFactory.contractsPage",
+        json!({"contractClass": "3", "from": "0", "n": "64"}),
+        json!({"page": [i], "total": "1"}),
+    );
+    for ua in uas {
+        w.net.answer(
+            HOME,
+            "IPqChat.sessionCount",
+            json!({ "ua": ua }),
+            json!({"0": "1"}),
+        );
+        w.net.answer(
+            HOME,
+            "IPqChat.sessionsOf",
+            json!({"ua": ua, "offset": "0", "limit": "64"}),
+            json!({ "0": [s.e.id] }),
+        );
+    }
+    w.net.answer(
+        HOME,
+        "IPqChat.epochCount",
+        json!({"sessionId": s.e.session_id}),
+        json!({"0": "1"}),
+    );
+    w.net.answer(
+        HOME,
+        "IPqChat.latestEpoch",
+        json!({"sessionId": s.e.session_id}),
+        json!({ "epochId": s.e.id }),
+    );
+}
+
+/// The App on bob's UA row and the Runner over the world's `pqchat-core`, a Matrix client seeded offline.
+struct D {
+    app: App,
+    r: Runner,
+    rx: tokio::sync::mpsc::UnboundedReceiver<Msg>,
+    w: World,
+    ms: u64,
+    t0: Instant,
+    _data: tempfile::TempDir,
+}
+
+impl D {
+    async fn new(w: World) -> D {
+        let data = tempfile::tempdir().unwrap();
+        let m = Arc::new(
+            scaas_tui::matrix::Matrix::new(&w.sdk, data.path().join("tui-matrix")).unwrap(),
+        );
+        m.seed_session_for_test(
+            &w.bob.key,
+            &w.bob.ua,
+            "http://127.0.0.1:9/",
+            "@bob:localhost",
+            "DEVB",
+            "syt_tok",
+        )
+        .await
+        .unwrap();
+        let topics = scaas_tui::topics::Topics { pq: w.pq.clone() };
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        let r = Runner::new(w.sdk.clone(), tx)
+            .with_topics(Arc::new(topics))
+            .with_matrix(m);
+        let mut app = App::new(vec![], LOOK, Keymap::Basic);
+        app.alt_confirmed = true;
+        app.accounts.chains = vec![Chain {
+            key: CHAIN.into(),
+            index: false,
+        }];
+        app.accounts.chain = Some(CHAIN.into());
+        let mut d = D {
+            app,
+            r,
+            rx,
+            w,
+            ms: 0,
+            t0: Instant::now(),
+            _data: data,
+        };
+        let seeds = d.w.sdk.vault().seeds().await.unwrap();
+        d.app.msg(Msg::Seeds(Ok(seeds)));
+        d.key(KeyCode::Tab).await;
+        let seed = d.w.seed.clone();
+        let bob = d.w.bob.ua.clone();
+        d.app.msg(Msg::Accounts {
+            seed: seed.clone(),
+            chain: None,
+            r: Ok(vec![
+                row("bob", &seed, "ua", 1, &bob),
+                row("pay", &seed, "native", 0, PAYER),
+            ]),
+        });
+        d
+    }
+
+    fn now(&self) -> Instant {
+        self.t0 + Duration::from_millis(self.ms)
+    }
+
+    /// Runs the commands, every result fed back, until nothing is pending.
+    async fn go(&mut self, cmds: Vec<Cmd>) -> Vec<Cmd> {
+        let mut all = vec![];
+        let (mut q, mut pending) = (cmds, 0usize);
+        loop {
+            for c in std::mem::take(&mut q) {
+                all.push(c.clone());
+                if c.local() {
+                    continue;
+                }
+                pending += 1;
+                self.r.run(c);
+            }
+            if pending == 0 {
+                return all;
+            }
+            let m = tokio::time::timeout(Duration::from_secs(120), self.rx.recv())
+                .await
+                .unwrap()
+                .unwrap();
+            if !matches!(m, Msg::Seen { .. }) {
+                pending -= 1;
+            }
+            q = self.app.msg(m);
+        }
+    }
+
+    async fn input(&mut self, batch: &[Event]) -> Vec<Cmd> {
+        self.ms += 10;
+        let c = self.app.input(batch, self.now());
+        self.go(c).await
+    }
+
+    async fn key(&mut self, c: KeyCode) -> Vec<Cmd> {
+        self.input(&[press(c)]).await
+    }
+
+    async fn typed(&mut self, s: &str) {
+        for ch in s.chars() {
+            self.key(KeyCode::Char(ch)).await;
+        }
+    }
+
+    fn frame(&mut self, w: u16, h: u16) -> String {
+        let mut t = Terminal::new(TestBackend::new(w, h)).unwrap();
+        let mut d = None;
+        t.draw(|f| d = Some(self.app.render(f))).unwrap();
+        self.app.frame_done(d.unwrap(), self.now());
+        let b = t.backend().buffer();
+        (0..b.area.height)
+            .map(|y| {
+                (0..b.area.width)
+                    .map(|x| b[(x, y)].symbol())
+                    .collect::<String>()
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    /// The chat view of bob's row: the Matrix client opened, then the list read.
+    async fn open_chat(&mut self) {
+        self.app.dialog = Some(Dialog::Ops {
+            seed: self.w.seed.clone(),
+            account: "bob".into(),
+            chain: CHAIN.into(),
+            ops: vec![Op::Chat(ChatOp::View)],
+            sel: 0,
+        });
+        self.key(KeyCode::Enter).await;
+    }
+
+    fn rows(&self) -> Vec<Row> {
+        match &self.app.accounts.view {
+            View::Chat(c) => match &c.rows {
+                Some(Ok(r)) => r.clone(),
+                r => panic!("no rows: {r:?}"),
+            },
+            v => panic!("not the chat view: {v:?}"),
+        }
+    }
+
+    /// `o`, then `op` chosen from the list.
+    async fn op(&mut self, op: ChatOp) -> Vec<Cmd> {
+        self.key(KeyCode::Char('o')).await;
+        let Some(Dialog::Ops { ops, .. }) = &self.app.dialog else {
+            panic!("no operations list: {:?}", self.app.dialog)
+        };
+        let at = ops
+            .iter()
+            .position(|o| *o == Op::Chat(op))
+            .unwrap_or_else(|| panic!("{op:?} not offered: {ops:?}"));
+        for _ in 0..at {
+            self.key(KeyCode::Down).await;
+        }
+        self.key(KeyCode::Enter).await
+    }
+
+    /// The open form's fields typed in order (Tab between them), then Enter.
+    async fn submit(&mut self, values: &[&str]) -> Vec<Cmd> {
+        let mut all = vec![];
+        for (i, v) in values.iter().enumerate() {
+            self.typed(v).await;
+            all.extend(if i + 1 < values.len() {
+                self.key(KeyCode::Tab).await
+            } else {
+                self.key(KeyCode::Enter).await
+            });
+        }
+        all
+    }
+
+    fn writes(&self) -> usize {
+        self.w.net.writes.lock().unwrap().len()
+    }
+
+    fn signs(&self) -> u64 {
+        self.w.net.signs.load(Ordering::SeqCst)
+    }
+}
+
+/// One test at a time: the scope's labels are claimed once per process (pqchat-core's own tests hold such a lock too).
+static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn run(f: impl std::future::Future<Output = ()>) {
+    let _one = ONE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    tokio::runtime::Builder::new_multi_thread()
+        .thread_stack_size(8 << 20)
+        .enable_all()
+        .build()
+        .unwrap()
+        .block_on(f);
+}
+
+fn names(c: &[Cmd]) -> Vec<&'static str> {
+    c.iter().map(Cmd::name).collect()
+}
+
+/// alice's session with bob over a chain store at HOME, found by bob from contract state alone: listed pending (before any
+/// Matrix row), previewed with its creator, name and the chain stores a message writes, nothing read from its store and
+/// nothing written or signed; accepted on this device (local); then listed accepted, opened: alice's message read from the
+/// chain store, drawn inert (no ESC byte, no bidi override, the link escaped). The control of the pending state: before the
+/// acceptance the open is the preview, never the store read.
+#[test]
+fn session_found_previewed_accepted_opened() {
+    run(async {
+        let w = ready().await;
+        let (alice, bob) = (w.alice.clone(), w.bob.clone());
+        let s = signed(
+            &w,
+            &alice,
+            None,
+            1,
+            &[&alice, &bob],
+            &[&alice],
+            info(vec![chain_entry(HOME)], &[]),
+        )
+        .await;
+        discoverable(&w, &s, &[&bob.ua]);
+        let content = json!({"type": "text", "body": BODY}).to_string();
+        let m0 = sealed(&w, &alice, &s.e, &s.k, 0, &content).await;
+        let hint = w.app.pqchat_hint(s.k.clone()).unwrap();
+        w.net.answer(
+            HOME,
+            "IPqChat.storedRange",
+            json!({"hint": hex(&hint), "offset": "0", "limit": "16"}),
+            json!({"0": [hex(&m0.payload)]}),
+        );
+        let mut d = D::new(w).await;
+        d.open_chat().await;
+        let rows = d.rows();
+        assert!(
+            matches!(&rows[..], [Row::PqChat(x)] if x.session == s.e.session_id && !x.accepted),
+            "{rows:?}"
+        );
+        let f = d.frame(100, 40);
+        assert!(f.contains("PqChat sessions pending"), "{f}");
+        let (writes, signs) = (d.writes(), d.signs());
+        // Enter on the pending row: its preview, nothing read from its stores, nothing written or signed
+        let c = d.key(KeyCode::Enter).await;
+        assert_eq!(names(&c), ["pqchat preview"], "{:?}", names(&c));
+        let f = d.frame(120, 40);
+        for x in [
+            "pending: nothing is read",
+            "name t8",
+            "topic plan T8",
+            "chain stores: 1",
+        ] {
+            assert!(f.contains(x), "{x}: {f}");
+        }
+        assert!(f.contains(&alice.ua[..20]), "the creator: {f}");
+        assert!(
+            !f.contains("hello"),
+            "no message read before the acceptance: {f}"
+        );
+        assert_eq!((d.writes(), d.signs()), (writes, signs));
+        let reads = d.w.net.reads.lock().unwrap().clone();
+        assert!(
+            !reads
+                .iter()
+                .any(|(_, item, _)| item == "IPqChat.storedRange"),
+            "no store read before the acceptance"
+        );
+        // accepted (the chain-spend consent typed), listed accepted
+        d.op(ChatOp::SessionAccept).await;
+        d.submit(&["yes"]).await;
+        let rows = d.rows();
+        assert!(
+            matches!(&rows[..], [Row::PqChat(x)] if x.accepted),
+            "{rows:?}"
+        );
+        assert_eq!(
+            (d.writes(), d.signs()),
+            (writes, signs),
+            "an acceptance is local"
+        );
+        // opened: alice's message read from the chain store, drawn inert
+        let c = d.key(KeyCode::Enter).await;
+        assert_eq!(names(&c)[0], "pqchat open-session", "{:?}", names(&c));
+        let f = d.frame(120, 40);
+        assert!(f.contains("hello"), "{f}");
+        assert!(!f.contains('\u{1b}') && !f.contains('\u{202e}'), "{f:?}");
+        assert!(!f.contains("https://"), "{f}");
+        // a message written: its chain store paid by the payer, the timeline read again
+        d.op(ChatOp::SessionCompose).await;
+        d.typed("hi bob").await;
+        d.key(KeyCode::Tab).await;
+        // the payer picked on its field (the picker's list: the seed's one native row)
+        d.key(KeyCode::Right).await;
+        let c = d.key(KeyCode::Enter).await;
+        assert!(names(&c).contains(&"pqchat send"), "{:?}", names(&c));
+        assert!(
+            d.writes() > writes,
+            "the message's chain write: {:?}",
+            d.w.net.writes.lock().unwrap()
+        );
+    });
+}
+
+/// A session's creation is built for its review with nothing signed (CLI-SDK-36): its review lists the record's fields,
+/// the home and the path; the gate then signs once on `Ctrl-Y` (`pqchat confirm`). The control: before the confirm, no
+/// signature at all.
+#[test]
+fn session_created_reviewed_signed_on_confirm() {
+    run(async {
+        let w = ready().await;
+        let carol = w.carol.ua.clone();
+        let i = json!({"addr": HOME, "creatorId": hex(&[0; 32]), "contractClass": "3", "kind": "0",
+            "version": "1", "createdBlock": "1", "createdAt": "1"});
+        w.net.answer(
+            FACTORY,
+            "IOpenFactory.contractsPage",
+            json!({"contractClass": "3", "from": "0", "n": "64"}),
+            json!({"page": [i], "total": "1"}),
+        );
+        let mut d = D::new(w).await;
+        // the chain profile's pins (the fake chain's: chain id 31337, block 0 the tests' `chain_uid`)
+        d.app
+            .chat_chains
+            .insert(CHAIN.into(), (31337, hex(&[7; 32])));
+        d.open_chat().await;
+        d.op(ChatOp::SessionCreate).await;
+        // members, name, topic, then the payer picked on its field
+        d.submit(&[&carol, "ours", "plan B2"]).await;
+        d.key(KeyCode::Right).await;
+        let c = d.key(KeyCode::Enter).await;
+        assert!(
+            names(&c).contains(&"pqchat prepare-create-session"),
+            "{:?}",
+            names(&c)
+        );
+        assert!(
+            matches!(&d.app.dialog, Some(Dialog::Review { .. })),
+            "{:?}",
+            d.app.dialog
+        );
+        assert_eq!(d.signs(), 0, "nothing signed at build");
+        // the review read to its end, then the confirm: one signature
+        let mut f = d.frame(120, 60);
+        for _ in 0..40 {
+            if f.contains("Ctrl-Y") {
+                break;
+            }
+            d.ms += 10;
+            d.key(KeyCode::PageDown).await;
+            f = d.frame(120, 60);
+        }
+        assert!(f.contains(HOME), "the home in the review: {f}");
+        d.ms += 600;
+        let c = d.input(&[ctrl_y()]).await;
+        assert!(names(&c).contains(&"pqchat confirm"), "{:?}", names(&c));
+        assert_eq!(d.signs(), 1, "signed once, on the confirm");
+    });
+}
+
+/// A pending session declined on this device: nothing written or signed, and the list read again no longer shows it.
+#[test]
+fn session_declined_not_listed() {
+    run(async {
+        let w = ready().await;
+        let (alice, bob) = (w.alice.clone(), w.bob.clone());
+        let s = signed(
+            &w,
+            &alice,
+            None,
+            1,
+            &[&alice, &bob],
+            &[&alice],
+            info(vec![chain_entry(HOME)], &[]),
+        )
+        .await;
+        discoverable(&w, &s, &[&bob.ua]);
+        let mut d = D::new(w).await;
+        d.open_chat().await;
+        assert_eq!(d.rows().len(), 1);
+        let (writes, signs) = (d.writes(), d.signs());
+        let c = d.op(ChatOp::SessionDecline).await;
+        assert!(names(&c).contains(&"pqchat decline"), "{:?}", names(&c));
+        assert!(d.rows().is_empty(), "{:?}", d.rows());
+        assert_eq!((d.writes(), d.signs()), (writes, signs));
+        assert!(d.frame(100, 30).contains("declined on this device"));
+    });
+}

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The chat view's models (plan T14 part B1, spec §5.10, CLI-TUI-31; owner rulings 2026-11-27 G1-G7; feature `pqchat`): a UA
 //! row's chat over the one Matrix client of `scaas-matrix` (its login, its rooms, a room's timeline, the device's SAS
-//! verification, the recovery key) and, beside it and never mixed with it, the row's PqChat sessions (plan B2 fills them).
+//! verification, the recovery key) and, beside it and never mixed with it, the row's PqChat sessions (plan B2: found from
+//! contract state, a pending one previewed, accepted or declined; an accepted one opened, its timeline read, a message
+//! written; a session created, reviewed and confirmed).
 //! Two row kinds (G1): a Matrix room is never offered a PqChat action and a PqChat session never a Matrix one. Pending PqChat
 //! sessions are previewed before the Matrix invites are listed. Matrix bodies, names and ids are untrusted text, drawn inert
 //! by `crate::ui::chat` (CLI-TUI-05). No Matrix logic, no cryptography: every call is `scaas-matrix`'s, run by the Runner.
@@ -37,17 +39,73 @@ pub const SENT: &str = "sent (the room's encryption: classical)";
 pub const RECOVERED: &str = "the recovery key opened this device's secret storage";
 pub const NOT_SIGNED_IN: &str = "not signed in to Matrix: o, then Sign in";
 
-/// A pending PqChat session previewed before the Matrix invites (plan B2 fills it from `pqchat-core`; B1 holds the slot).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Pending {
+/// The compose form's chain-spend field of an acceptance (CLI-PQC-06: each chain store costs gas on every message).
+pub const CHAIN_SPEND: &str = "pay gas per message";
+/// A session's create form: its members (UAs, comma separated), its name and topic (sealed in `sealedInfo`).
+pub const MEMBERS: &str = "members";
+pub const NAME: &str = "name";
+pub const TOPIC: &str = "topic";
+/// Notes.
+pub const ACCEPTED: &str = "accepted on this device: Enter opens it";
+pub const DECLINED: &str = "declined on this device: nothing written";
+pub const NO_PREVIEW: &str =
+    "preview it first (o, then preview): the acceptance confirms the stores it showed";
+
+/// A PqChat session of the row's UA, as found from contract state (`pqchat-core` recovery): pending ones are previewed
+/// before the Matrix invites, accepted ones listed apart.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Session {
     pub session: String,
+    /// its creator, once a preview read it (empty before)
     pub from: String,
+    pub chain: String,
+    pub home: String,
+    pub accepted: bool,
+}
+
+/// What a pending session's preview showed (`pqchat-core`'s `Preview`): its latest epoch opened on this device; the name
+/// and topic from its `sealedInfo` (untrusted text); the chain stores a message writes (each costs gas); a Matrix room listed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Preview {
+    pub creator: String,
+    pub members: Vec<String>,
+    pub admins: Vec<String>,
+    pub name: String,
+    pub topic: String,
+    pub chain_stores: usize,
+    pub matrix: bool,
+}
+
+/// A message of an open session's timeline as drawn: its sender, time, and its text (`None`: a content kind the TUI does
+/// not show; `edited`: the sender's edit shown).
+#[derive(Clone, PartialEq, Eq)]
+pub struct Said {
+    pub id: String,
+    pub sender: String,
+    pub ts: Option<u64>,
+    pub text: Option<String>,
+    pub edited: bool,
+}
+
+impl std::fmt::Debug for Said {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Said")
+    }
+}
+
+/// A PqChat session open in the view: a pending one's preview, or an accepted one's timeline.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pane {
+    pub s: Session,
+    pub preview: Option<R<Preview>>,
+    pub messages: Option<R<Vec<Said>>>,
+    pub note: Option<&'static str>,
 }
 
 /// A row of the chat list: a PqChat session or a Matrix room, never both (G1).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Row {
-    PqChat(Pending),
+    PqChat(Session),
     Matrix(RoomRow),
 }
 
@@ -73,6 +131,10 @@ pub enum ChatOp {
     SessionPreview,
     SessionAccept,
     SessionDecline,
+    /// a message in the open session (its chain stores paid by the payer)
+    SessionCompose,
+    /// a new session of `groupMode` 0 at the chain's newest PqChat instance (reviewed, signed on the confirm)
+    SessionCreate,
 }
 
 impl ChatOp {
@@ -91,14 +153,20 @@ impl ChatOp {
             ChatOp::SessionPreview => "PqChat: preview this pending session",
             ChatOp::SessionAccept => "PqChat: accept this session",
             ChatOp::SessionDecline => "PqChat: decline this session",
+            ChatOp::SessionCompose => "PqChat: write a message to this session",
+            ChatOp::SessionCreate => "PqChat: create a session (groupMode 0)",
         }
     }
 
-    /// A PqChat session's action (never offered on a Matrix room).
+    /// A PqChat session's action (never offered on a Matrix room). A session's creation is no session's action: it is
+    /// offered beside the rows, whichever is selected, as the recovery key is.
     pub fn pqchat(self) -> bool {
         matches!(
             self,
-            ChatOp::SessionPreview | ChatOp::SessionAccept | ChatOp::SessionDecline
+            ChatOp::SessionPreview
+                | ChatOp::SessionAccept
+                | ChatOp::SessionDecline
+                | ChatOp::SessionCompose
         )
     }
 
@@ -113,6 +181,14 @@ impl ChatOp {
             ChatOp::Login => vec![(HOMESERVER, false), (USER, false), (PASSWORD, true)],
             ChatOp::Recover => vec![(RECOVERY_KEY, true)],
             ChatOp::Compose => vec![(MESSAGE, false)],
+            ChatOp::SessionAccept => vec![(CHAIN_SPEND, false)],
+            ChatOp::SessionCompose => vec![(MESSAGE, false), (crate::vm::send::PAYER, false)],
+            ChatOp::SessionCreate => vec![
+                (MEMBERS, false),
+                (NAME, false),
+                (TOPIC, false),
+                (crate::vm::send::PAYER, false),
+            ],
             _ => vec![],
         }
     }
@@ -123,6 +199,7 @@ pub fn offers(row: &Row) -> Vec<ChatOp> {
     match row {
         Row::Matrix(r) if r.invited => vec![ChatOp::AcceptInvite],
         Row::Matrix(_) => vec![ChatOp::Compose],
+        Row::PqChat(s) if s.accepted => vec![ChatOp::SessionCompose],
         Row::PqChat(_) => vec![
             ChatOp::SessionPreview,
             ChatOp::SessionAccept,
@@ -191,6 +268,8 @@ pub struct Chat {
     pub rows: Option<R<Vec<Row>>>,
     pub sel: usize,
     pub room: Option<Room>,
+    /// a PqChat session open (B2): its preview or its timeline
+    pub pane: Option<Pane>,
     pub sas: Option<Sas>,
     pub note: Option<&'static str>,
     pub top: usize,
@@ -213,6 +292,7 @@ impl Chat {
             rows: None,
             sel: 0,
             room: None,
+            pane: None,
             sas: None,
             note: None,
             top: 0,
@@ -220,14 +300,17 @@ impl Chat {
     }
 
     /// The rows in order: pending PqChat sessions first (previewed before any Matrix invite), then the Matrix invites, then
-    /// the Matrix rooms.
-    pub fn set_rows(&mut self, pending: Vec<Pending>, rooms: Vec<RoomRow>) {
+    /// the accepted PqChat sessions, then the Matrix rooms.
+    pub fn set_rows(&mut self, sessions: Vec<Session>, rooms: Vec<RoomRow>) {
         let (invites, joined): (Vec<RoomRow>, Vec<RoomRow>) =
             rooms.into_iter().partition(|r| r.invited);
+        let (accepted, pending): (Vec<Session>, Vec<Session>) =
+            sessions.into_iter().partition(|s| s.accepted);
         let rows: Vec<Row> = pending
             .into_iter()
             .map(Row::PqChat)
             .chain(invites.into_iter().map(Row::Matrix))
+            .chain(accepted.into_iter().map(Row::PqChat))
             .chain(joined.into_iter().map(Row::Matrix))
             .collect();
         self.sel = self.sel.min(rows.len().saturating_sub(1));
@@ -275,12 +358,14 @@ impl Chat {
         }
         match &self.client {
             Client::Open { .. } => {
-                let mut v = match (&self.room, self.row()) {
-                    (Some(_), _) => vec![ChatOp::Compose],
-                    (None, Some(r)) => offers(r),
-                    (None, None) => vec![],
+                let mut v = match (&self.room, &self.pane, self.row()) {
+                    (Some(_), _, _) => vec![ChatOp::Compose],
+                    (None, Some(p), _) if p.s.accepted => vec![ChatOp::SessionCompose],
+                    (None, Some(p), _) => offers(&Row::PqChat(p.s.clone())),
+                    (None, None, Some(r)) => offers(r),
+                    (None, None, None) => vec![],
                 };
-                v.push(ChatOp::Recover);
+                v.extend([ChatOp::SessionCreate, ChatOp::Recover]);
                 v
             }
             Client::SignedOut(_) => vec![ChatOp::Login],

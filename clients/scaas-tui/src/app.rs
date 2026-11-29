@@ -304,6 +304,50 @@ pub enum Cmd {
     /// the Matrix client closed (`pqchat-core` detached first)
     #[cfg(feature = "pqchat")]
     MatrixClose,
+    /// plan B2: a pending PqChat session's preview for the UA `ua` (`key`)
+    #[cfg(feature = "pqchat")]
+    ChatPreview {
+        s: crate::vm::chat::Session,
+        key: KeyRef,
+        ua: String,
+    },
+    /// a session accepted (with the chain-spend consent) or declined on this device: local, nothing written
+    #[cfg(feature = "pqchat")]
+    ChatConsent {
+        s: crate::vm::chat::Session,
+        accept: bool,
+        chain_spend: bool,
+    },
+    /// an accepted session opened and its timeline read
+    #[cfg(feature = "pqchat")]
+    ChatOpen {
+        s: crate::vm::chat::Session,
+        key: KeyRef,
+        ua: String,
+    },
+    /// a text sent to the session's stores, its chain stores paid by `payer` (`Debug`: the name only)
+    #[cfg(feature = "pqchat")]
+    ChatSend {
+        s: crate::vm::chat::Session,
+        key: KeyRef,
+        ua: String,
+        text: String,
+        payer: KeyRef,
+    },
+    /// a session of `groupMode` 0 built for its review (`Msg::Prepared`; nothing signed)
+    #[cfg(feature = "pqchat")]
+    ChatCreate {
+        seed: String,
+        chain: String,
+        key: KeyRef,
+        ua: String,
+        members: Vec<String>,
+        name: String,
+        topic: String,
+        payer: KeyRef,
+        /// the chain's (chain id, chain uid), as its chain profile pins them
+        pair: (u64, String),
+    },
 }
 
 impl Cmd {
@@ -386,6 +430,18 @@ impl Cmd {
             Cmd::MatrixSas { .. } => "matrix verify",
             #[cfg(feature = "pqchat")]
             Cmd::MatrixClose => "matrix close",
+            #[cfg(feature = "pqchat")]
+            Cmd::ChatPreview { .. } => "pqchat preview",
+            #[cfg(feature = "pqchat")]
+            Cmd::ChatConsent { accept: true, .. } => "pqchat accept",
+            #[cfg(feature = "pqchat")]
+            Cmd::ChatConsent { .. } => "pqchat decline",
+            #[cfg(feature = "pqchat")]
+            Cmd::ChatOpen { .. } => "pqchat open-session",
+            #[cfg(feature = "pqchat")]
+            Cmd::ChatSend { .. } => "pqchat send",
+            #[cfg(feature = "pqchat")]
+            Cmd::ChatCreate { .. } => "pqchat prepare-create-session",
         }
     }
 
@@ -574,7 +630,7 @@ pub enum Msg {
     /// the pending PqChat sessions' preview and the Matrix rooms
     #[cfg(feature = "pqchat")]
     MatrixRooms {
-        r: R<(Vec<crate::vm::chat::Pending>, Vec<scaas_matrix::RoomRow>)>,
+        r: R<(Vec<crate::vm::chat::Session>, Vec<scaas_matrix::RoomRow>)>,
     },
     /// a page of a room's timeline (bodies: `Debug` names the variant only), and the token of the page before
     #[cfg(feature = "pqchat")]
@@ -599,6 +655,24 @@ pub enum Msg {
     MatrixUpdate(Box<scaas_matrix::Update>),
     #[cfg(feature = "pqchat")]
     MatrixClosed,
+    /// plan B2: a pending session's preview
+    #[cfg(feature = "pqchat")]
+    ChatPreview {
+        session: String,
+        r: R<crate::vm::chat::Preview>,
+    },
+    /// an accepted session opened: its timeline (bodies inside: `Debug` names the variant only)
+    #[cfg(feature = "pqchat")]
+    ChatTimeline {
+        session: String,
+        r: R<Vec<crate::vm::chat::Said>>,
+    },
+    /// a message's send: the stores that took it, the first refusal
+    #[cfg(feature = "pqchat")]
+    ChatSent {
+        session: String,
+        r: R<crate::topics::Sent2>,
+    },
 }
 
 impl Msg {
@@ -660,6 +734,12 @@ impl Msg {
             Msg::MatrixSas { r, .. } => e(r),
             #[cfg(feature = "pqchat")]
             Msg::MatrixUpdate(_) | Msg::MatrixClosed => None,
+            #[cfg(feature = "pqchat")]
+            Msg::ChatPreview { r, .. } => e(r),
+            #[cfg(feature = "pqchat")]
+            Msg::ChatTimeline { r, .. } => e(r),
+            #[cfg(feature = "pqchat")]
+            Msg::ChatSent { r, .. } => e(r),
             Msg::Locked | Msg::WordInList(..) | Msg::Seen { .. } => None,
         }
     }
@@ -728,6 +808,12 @@ impl Msg {
             Msg::MatrixUpdate(_) => "MatrixUpdate",
             #[cfg(feature = "pqchat")]
             Msg::MatrixClosed => "MatrixClosed",
+            #[cfg(feature = "pqchat")]
+            Msg::ChatPreview { .. } => "ChatPreview",
+            #[cfg(feature = "pqchat")]
+            Msg::ChatTimeline { .. } => "ChatTimeline",
+            #[cfg(feature = "pqchat")]
+            Msg::ChatSent { .. } => "ChatSent",
         }
     }
 }
@@ -829,6 +915,9 @@ pub struct App {
     /// plan T14 part B1: the seed whose UA row opened the Matrix client (its store key is that seed's): its lock closes it
     #[cfg(feature = "pqchat")]
     pub matrix_seed: Option<String>,
+    /// plan B2: per EVM chain profile, its (chain id, chain uid): a new session's `chain` store names its home by them
+    #[cfg(feature = "pqchat")]
+    pub chat_chains: BTreeMap<String, (u64, String)>,
 }
 
 impl App {

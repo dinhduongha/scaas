@@ -51,7 +51,7 @@ struct TopicKept {
     entry: String,
     quote: Option<scaas_sdk::op::SubmitQuote>,
     extra: Vec<ReviewField>,
-    pending: Mutex<Option<pqchat_core::topics::TopicWrite>>,
+    pending: Mutex<Option<crate::topics::Write>>,
 }
 
 /// A topic write's review id starts with this (the App's gate reads it: `Review::app`).
@@ -66,6 +66,11 @@ no transaction from you; p: your payer's own transaction instead";
 /// A paid topic write's review row (the relayed path is the default).
 #[cfg(feature = "pqchat")]
 pub const PAID_PATH: &str = "your payer's own transaction (you chose it); p: relayed by the chain's gateways instead, fee 0";
+
+/// A session's creation's review row (plan B2): `createSession` is the payer's own transaction.
+#[cfg(feature = "pqchat")]
+pub const SESSION_PATH: &str =
+    "your payer's own transaction: createSession with the wraps that fit";
 
 /// A vault write kept for its review: its chain and entry, its quote from the gas rows (`None`: unquoted), what it means
 /// (shown again on a second review), and its unsigned record, taken by the one confirm.
@@ -411,19 +416,23 @@ fn drop_vault_writes(m: &Prepareds) {
 #[cfg(feature = "pqchat")]
 fn keep_topic(
     m: &Prepareds,
-    w: pqchat_core::topics::TopicWrite,
+    w: crate::topics::Write,
     extra: Vec<ReviewField>,
     chain: String,
     signer: scaas_sdk::op::KeyRef,
     entry: &str,
     relayed: bool,
 ) -> Shown {
-    let mut fields = w.review().to_vec();
+    use crate::topics::Write;
+    let (mut fields, quote, paid) = match &w {
+        Write::Topic(t) => (t.review().to_vec(), t.quote().cloned(), PAID_PATH),
+        Write::Session(t) => (t.review().to_vec(), t.quote().cloned(), SESSION_PATH),
+    };
     fields.extend(extra.iter().cloned());
     if relayed {
         fields.push(app_row("send", SIGN_THEN_RELAY, Source::Derived));
     } else {
-        fields.push(app_row("path", PAID_PATH, Source::Derived));
+        fields.push(app_row("path", paid, Source::Derived));
         fields.push(app_row("send", SIGN_THEN_SEND, Source::Derived));
     }
     let shown = Shown {
@@ -441,7 +450,7 @@ fn keep_topic(
     let k = TopicKept {
         chain,
         entry: entry.into(),
-        quote: w.quote().and_then(|q| q.quote.clone()),
+        quote: quote.and_then(|q| q.quote),
         extra,
         pending: Mutex::new(Some(w)),
     };
@@ -449,6 +458,22 @@ fn keep_topic(
         .unwrap_or_else(PoisonError::into_inner)
         .insert(shown.id.clone(), Kept::Topic(Arc::new(k)));
     shown
+}
+
+/// A session row's reference for `pqchat-core`.
+#[cfg(feature = "pqchat")]
+fn sref(s: &crate::vm::chat::Session) -> pqchat_core::reads::SessionRef {
+    pqchat_core::reads::SessionRef {
+        chain: s.chain.clone(),
+        home: s.home.clone(),
+        session_id: s.session.clone(),
+    }
+}
+
+/// The UA a chat command acts for.
+#[cfg(feature = "pqchat")]
+fn me(key: scaas_sdk::op::KeyRef, ua: String) -> pqchat_core::session::Me {
+    pqchat_core::session::Me { key, ua }
 }
 
 fn held(m: &Prepareds, id: &str) -> Result<Kept, &'static str> {
@@ -1088,6 +1113,7 @@ impl Runner {
                                 ua,
                             };
                             t.write(&at, &me, *req, &path).await.map(|(w, extra)| {
+                                let w = crate::topics::Write::Topic(Box::new(w));
                                 keep_topic(&prepared, w, extra, chain, key, entry, relayed)
                             })
                         }
@@ -1120,7 +1146,10 @@ impl Runner {
                 #[cfg(feature = "pqchat")]
                 Cmd::MatrixRooms => Msg::MatrixRooms {
                     r: match &matrix {
-                        Some(m) => match (m.pending_preview().await, m.rooms().await) {
+                        Some(m) => match (
+                            m.pending_preview(topics.as_ref().map(|t| &*t.pq)).await,
+                            m.rooms().await,
+                        ) {
                             (Ok(p), Ok(r)) => Ok((p, r)),
                             (Err(c), _) | (_, Err(c)) => Err(c),
                         },
@@ -1187,6 +1216,85 @@ impl Runner {
                         Err(e) => Err(e),
                     },
                     flow,
+                },
+                // plan B2: a PqChat session's preview, consent, timeline, message and creation (each `pqchat-core`'s)
+                #[cfg(feature = "pqchat")]
+                Cmd::ChatPreview { s, key, ua } => Msg::ChatPreview {
+                    r: match &topics {
+                        Some(t) => t.preview(&sref(&s), &me(key, ua)).await,
+                        None => Err("AppLabelRefused"),
+                    },
+                    session: s.session,
+                },
+                #[cfg(feature = "pqchat")]
+                Cmd::ChatConsent {
+                    s,
+                    accept,
+                    chain_spend,
+                } => Msg::MatrixDone {
+                    op: if accept {
+                        crate::vm::chat::ChatOp::SessionAccept
+                    } else {
+                        crate::vm::chat::ChatOp::SessionDecline
+                    },
+                    r: match &topics {
+                        Some(t) => t.consent(&sref(&s), accept, chain_spend).await,
+                        None => Err("AppLabelRefused"),
+                    },
+                },
+                #[cfg(feature = "pqchat")]
+                Cmd::ChatOpen { s, key, ua } => Msg::ChatTimeline {
+                    r: match &topics {
+                        Some(t) => t.open(&sref(&s), &me(key, ua)).await,
+                        None => Err("AppLabelRefused"),
+                    },
+                    session: s.session,
+                },
+                #[cfg(feature = "pqchat")]
+                Cmd::ChatSend {
+                    s,
+                    key,
+                    ua,
+                    text,
+                    payer,
+                } => Msg::ChatSent {
+                    r: match &topics {
+                        Some(t) => t.send(&sref(&s), &me(key, ua), text, payer).await,
+                        None => Err("AppLabelRefused"),
+                    },
+                    session: s.session,
+                },
+                #[cfg(feature = "pqchat")]
+                Cmd::ChatCreate {
+                    seed,
+                    chain,
+                    key,
+                    ua,
+                    members,
+                    name,
+                    topic,
+                    payer,
+                    pair,
+                } => Msg::Prepared {
+                    r: match &topics {
+                        Some(t) => t
+                            .create(
+                                &chain,
+                                pair,
+                                &me(key.clone(), ua),
+                                members,
+                                (name, topic),
+                                payer,
+                            )
+                            .await
+                            .map(|(w, extra)| {
+                                let w = crate::topics::Write::Session(Box::new(w));
+                                let entry = "IPqChat.createSession";
+                                keep_topic(&prepared, w, extra, chain, key, entry, false)
+                            }),
+                        None => Err("AppLabelRefused"),
+                    },
+                    seed,
                 },
                 #[cfg(feature = "pqchat")]
                 Cmd::MatrixClose => {

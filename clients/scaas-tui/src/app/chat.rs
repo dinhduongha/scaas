@@ -11,7 +11,9 @@ use super::{App, Cmd, Msg};
 use crate::input::secret::Field as Input;
 use crate::input::Action;
 use crate::vm::accounts::View;
-use crate::vm::chat::{Chat, ChatOp, Client, Room, Row, Sas, RECOVERED, SENT, TEXT};
+use crate::vm::chat::{
+    Chat, ChatOp, Client, Pane, Room, Row, Sas, Session, ACCEPTED, DECLINED, RECOVERED, SENT, TEXT,
+};
 use crate::vm::ops::Op;
 use crate::vm::seeds::{Dialog, Form, Kind};
 use crate::vm::send;
@@ -90,6 +92,21 @@ impl App {
                     }],
                     None => vec![],
                 },
+                // plan B2: an accepted PqChat session opened (its timeline read), a pending one previewed
+                (None, Some(Row::PqChat(x))) if c.pane.is_none() => {
+                    let (key, ua) = (c.key.clone(), c.ua.clone());
+                    c.pane = Some(Pane {
+                        s: x.clone(),
+                        preview: None,
+                        messages: None,
+                        note: None,
+                    });
+                    vec![if x.accepted {
+                        Cmd::ChatOpen { s: x, key, ua }
+                    } else {
+                        Cmd::ChatPreview { s: x, key, ua }
+                    }]
+                }
                 (None, Some(Row::Matrix(m))) if !m.invited => {
                     c.room = Some(Room {
                         room: m.room_id.clone(),
@@ -121,7 +138,7 @@ impl App {
                 vec![]
             }
             Action::Back => {
-                if c.room.take().is_none() {
+                if c.room.take().is_none() && c.pane.take().is_none() {
                     self.accounts.view = View::List;
                 }
                 vec![]
@@ -140,6 +157,40 @@ impl App {
             return self.chat_form(op);
         }
         let flow = c.sas.as_ref().map(|s| s.flow.clone());
+        let (key, ua) = (c.key.clone(), c.ua.clone());
+        let session = session_of(c);
+        match op {
+            // plan B2: a pending session's preview (its pane), its decline (local, nothing written)
+            ChatOp::SessionPreview => {
+                let Some(s) = session else {
+                    return vec![];
+                };
+                if let Some(c) = self.chat_mut() {
+                    c.pane = Some(Pane {
+                        s: s.clone(),
+                        preview: None,
+                        messages: None,
+                        note: None,
+                    });
+                }
+                return vec![Cmd::ChatPreview { s, key, ua }];
+            }
+            ChatOp::SessionDecline => {
+                return session
+                    .filter(|s| !s.accepted)
+                    .map(|s| Cmd::ChatConsent {
+                        s,
+                        accept: false,
+                        chain_spend: false,
+                    })
+                    .into_iter()
+                    .collect();
+            }
+            _ => {}
+        }
+        let Some(c) = self.chat() else {
+            return vec![];
+        };
         match (op, c.row()) {
             (ChatOp::AcceptInvite, Some(Row::Matrix(m))) if m.invited => vec![Cmd::MatrixAccept {
                 room: m.room_id.clone(),
@@ -208,6 +259,7 @@ impl App {
         };
         let c = self.chat()?;
         let (seed, key, ua) = (c.seed.clone(), c.key.clone(), c.ua.clone());
+        let session = session_of(c);
         // the open room's, else the selected Matrix room's (a joined one)
         let room = match (&c.room, c.row()) {
             (Some(r), _) => Some(r.room.clone()),
@@ -221,7 +273,7 @@ impl App {
             return Some(vec![]);
         }
         f.note = None;
-        match chat_cmd(op, f, seed, key, ua, room) {
+        match chat_cmd(op, f, (seed, key, ua), room, session, &self.chat_chains) {
             Ok(cmd) => {
                 f.busy = true;
                 Some(vec![cmd])
@@ -312,11 +364,20 @@ impl App {
                     match op {
                         ChatOp::Compose => c.note = Some(SENT),
                         ChatOp::Recover => c.note = Some(RECOVERED),
+                        ChatOp::SessionAccept => c.note = Some(ACCEPTED),
+                        ChatOp::SessionDecline => c.note = Some(DECLINED),
                         _ => {}
                     }
                 }
                 match (op, r) {
                     (ChatOp::AcceptInvite, _) => vec![Cmd::MatrixRooms],
+                    // plan B2: the list read again (an accepted session listed apart, a declined one gone)
+                    (ChatOp::SessionAccept | ChatOp::SessionDecline, Ok(())) => {
+                        if let Some(c) = self.chat_mut() {
+                            c.pane = None;
+                        }
+                        vec![Cmd::MatrixRooms]
+                    }
                     (ChatOp::Compose | ChatOp::Recover, _) => vec![],
                     (_, Err(code)) => {
                         if let Some(c) = self.chat_mut() {
@@ -349,11 +410,51 @@ impl App {
                 }
                 vec![]
             }
+            Msg::ChatPreview { session, r } => {
+                if let Some(p) = self.chat_pane(&session) {
+                    p.preview = Some(r);
+                }
+                vec![]
+            }
+            Msg::ChatTimeline { session, r } => {
+                if let Some(p) = self.chat_pane(&session) {
+                    p.messages = Some(r);
+                }
+                vec![]
+            }
+            // a message's send: the form closed, the timeline read again (the crate shows its own send)
+            Msg::ChatSent { session, r } => {
+                self.chat_form_done(ChatOp::SessionCompose, r.map(|_| ()));
+                let Some(c) = self.chat_mut() else {
+                    return Ok(vec![]);
+                };
+                let (key, ua) = (c.key.clone(), c.ua.clone());
+                let Some(p) = c.pane.as_mut().filter(|p| p.s.session == session) else {
+                    return Ok(vec![]);
+                };
+                p.note = Some(match r {
+                    Ok(x) => x.failed.unwrap_or(SENT_PQ),
+                    Err(code) => code,
+                });
+                vec![Cmd::ChatOpen {
+                    s: p.s.clone(),
+                    key,
+                    ua,
+                }]
+            }
             Msg::MatrixUpdate(u) => self.matrix_update(*u),
             Msg::MatrixClosed => vec![],
             m => return Err(Box::new(m)),
         };
         Ok(out)
+    }
+
+    /// The open pane of `session`.
+    fn chat_pane(&mut self, session: &str) -> Option<&mut Pane> {
+        self.chat_mut()?
+            .pane
+            .as_mut()
+            .filter(|p| p.s.session == session)
     }
 
     fn matrix_update(&mut self, u: Update) -> Vec<Cmd> {
@@ -420,6 +521,19 @@ impl App {
     }
 }
 
+/// A message's send in a PqChat session (each store's outcome is the crate's).
+pub const SENT_PQ: &str =
+    "sent to the session's stores (PqChat: post-quantum end-to-end, UNAUDITED)";
+
+/// The session the view acts on: the open pane's, else the selected PqChat row's.
+fn session_of(c: &Chat) -> Option<Session> {
+    match (&c.pane, c.row()) {
+        (Some(p), _) => Some(p.s.clone()),
+        (None, Some(Row::PqChat(s))) => Some(s.clone()),
+        _ => None,
+    }
+}
+
 fn field<'a>(f: &'a Form, name: &str) -> &'a str {
     f.fields
         .iter()
@@ -440,16 +554,24 @@ fn secret(f: &mut Form, name: &str) -> Result<crate::input::secret::Sec, &'stati
     x.take()
 }
 
+/// The payer a form names, needed (a native EVM account of the seed: the picker's list, CLI-TUI-13).
+fn form_payer(f: &Form) -> Result<KeyRef, &'static str> {
+    let ctx = f.op.as_deref().ok_or(send::EMPTY)?;
+    send::payer(f, ctx)?.ok_or(send::PAYER_NOTE)
+}
+
 /// The command of a chat form.
 fn chat_cmd(
     op: ChatOp,
     f: &mut Form,
-    seed: String,
-    key: KeyRef,
-    ua: String,
+    (seed, key, ua): (String, KeyRef, String),
     room: Option<String>,
+    session: Option<Session>,
+    chains: &std::collections::BTreeMap<String, (u64, String)>,
 ) -> Result<Cmd, &'static str> {
-    use crate::vm::chat::{HOMESERVER, MESSAGE, PASSWORD, RECOVERY_KEY, USER};
+    use crate::vm::chat::{
+        CHAIN_SPEND, HOMESERVER, MEMBERS, MESSAGE, NAME, PASSWORD, RECOVERY_KEY, TOPIC, USER,
+    };
     Ok(match op {
         ChatOp::Login => {
             let homeserver = field(f, HOMESERVER).trim().to_string();
@@ -480,6 +602,47 @@ fn chat_cmd(
             Cmd::MatrixSend {
                 room: room.ok_or(send::EMPTY)?,
                 text,
+            }
+        }
+        // plan B2: the acceptance with its chain-spend answer; a message (its chain stores paid by the payer); a creation
+        ChatOp::SessionAccept => Cmd::ChatConsent {
+            s: session.filter(|s| !s.accepted).ok_or(send::EMPTY)?,
+            accept: true,
+            chain_spend: send::yes_no(f, CHAIN_SPEND)?,
+        },
+        ChatOp::SessionCompose => {
+            let text = field(f, MESSAGE).to_string();
+            if text.trim().is_empty() {
+                return Err(send::EMPTY);
+            }
+            Cmd::ChatSend {
+                s: session.filter(|s| s.accepted).ok_or(send::EMPTY)?,
+                payer: form_payer(f)?,
+                key,
+                ua,
+                text,
+            }
+        }
+        ChatOp::SessionCreate => {
+            let members: Vec<String> = field(f, MEMBERS)
+                .split(',')
+                .map(|m| m.trim().to_string())
+                .filter(|m| !m.is_empty())
+                .collect();
+            if members.is_empty() {
+                return Err(send::EMPTY);
+            }
+            let chain = f.op.as_ref().ok_or(send::EMPTY)?.chain.clone();
+            Cmd::ChatCreate {
+                pair: chains.get(&chain).cloned().ok_or("ChainUnknown")?,
+                chain,
+                payer: form_payer(f)?,
+                seed,
+                key,
+                ua,
+                members,
+                name: field(f, NAME).trim().to_string(),
+                topic: field(f, TOPIC).trim().to_string(),
             }
         }
         _ => return Err(send::EMPTY),

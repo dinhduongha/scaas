@@ -133,11 +133,14 @@ JOBS = {
     + PROFILE
     + UARS,
     # the terminal front-end (scaas-tui plan T1) over the SDK: what the SDK builds, pqvault-core (feature `pqvault`),
-    # pqchat-core (feature `pqchat`, plan T14 part C), its own crate
+    # pqchat-core (feature `pqchat`, plan T14 part C; its tests/common is the session tests' world, part B2), the Matrix
+    # client and its transport trait (feature `pqchat`, part B1), its own crate
     "scaas-tui": [
         "clients/scaas-tui/",
         "clients/pqvault-core/",
         "clients/pqchat-core/",
+        "clients/scaas-matrix/",
+        "clients/pqchat-transport/",
         "clients/scaas-sdk/",
         "clients/scaas-rpc/",
         "clients/zether-prover/",

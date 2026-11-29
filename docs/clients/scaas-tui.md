@@ -5,8 +5,8 @@ front-end only: every call goes to `scaas-sdk` ([CLI-SDK-01](scaas-sdk.md#CLI-SD
 `scaas-rpc`. It implements the screens of scaas-app's view-model contract as that contract's fourth front-end, beside Qt, Flutter and
 the Rust UI. Status: **BUILT in part**, UNAUDITED, on branch `scaas-tui` (plan T0 to T11, T14 parts A and C; the last code commit
 `f75335d3a`; T14 part B1 to `60114c6a0`): each rule below carries its own tag, BUILT only where its code and tests exist, with what
-is not built named; of the chat screens (plan T14 part B), the Matrix screens of part B1 are built and the PqChat sessions (part
-B2) are not. Spec `docs/superpowers/specs/2026-11-17-scaas-tui.md` (reviewed by Fable on
+is not built named; of the chat screens (plan T14 part B), the Matrix screens of part B1 and the PqChat sessions of `groupMode` 0 (part B2's
+first slice) are built, `groupMode` 1 (TreeKEM) is not. Spec `docs/superpowers/specs/2026-11-17-scaas-tui.md` (reviewed by Fable on
 2026-11-17 with every finding applied, its §18); plan `docs/superpowers/plans/2026-11-17-scaas-tui.md`; gate rows
 `clients/scaas-tui/runs/2026-11-17-scaas-tui-summary.txt`. The spec is a frame: parts that depend on SDK sections not yet settled
 are marked there, and what the TUI asks of the SDK is one list in its §15 (D9, D10). Path: `clients/scaas-tui`. The secret
@@ -29,8 +29,8 @@ one program. Rules marked owner below carry the owner's words only; every means 
 ## 1. Scope
 
 <a id="CLI-TUI-01"></a>**CLI-TUI-01** — **The TUI is a thin front-end over `scaas-sdk`, for SCaaS only** (owner 2026-11-09, 2026-11-17;
-BUILT except the PqChat session screens (plan T14 part B2) and "over SSH" by mosh (the T1 verify record's manual check, row 7),
-UNAUDITED: `tests/feature_tree.rs`, `tests/pty.rs`, `tests/vault.rs` (plan T14 part A), `tests/topics.rs` (part C), `tests/chat.rs` (part B1), `tests/e2e_vault.rs` (the vault on anvil)). One binary, working locally and over SSH, a thin layer over the
+BUILT except the PqChat sessions of `groupMode` 1 (plan T14 part B2's next slice) and "over SSH" by mosh (the T1 verify record's manual check, row 7),
+UNAUDITED: `tests/feature_tree.rs`, `tests/pty.rs`, `tests/vault.rs` (plan T14 part A), `tests/topics.rs` (part C), `tests/chat.rs` (part B1), `tests/sessions.rs` (part B2), `tests/e2e_vault.rs` (the vault on anvil)). One binary, working locally and over SSH, a thin layer over the
 same library API as the CLI and the app, with no code path of its own: it calls `scaas-sdk` and nothing below it. It is the fourth
 front-end of scaas-app's view-model contract (`app-common/viewmodel/`). SCaaS only: no native-chain app core and no Trust Wallet Core.
 It links the app cores `pqchat-core` and `pqvault-core` (owner 2026-11-24, spec §16 Q-T2), each as a crate behind its own feature, so
@@ -41,8 +41,9 @@ through the SDK, and no key reaches an app core ([CLI-PQC-03](pqchat-core.md#CLI
 
 **Chat over Matrix and PqChat** (owner 2026-11-27; BUILT for the Matrix rooms, UNAUDITED: plan T14 part B1, `tests/chat.rs`
 (the login with the password in a secret field, the room list with pending PqChat sessions first, a room's timeline and compose,
-the device verification by SAS, the recovery key in a secret field; their Synapse end-to-end run is part B3); SPECIFIED for the
-PqChat sessions, part B2): the TUI chats over plain Matrix too, its list holding Matrix rooms and
+the device verification by SAS, the recovery key in a secret field; their Synapse end-to-end run is part B3); BUILT for the PqChat
+sessions of `groupMode` 0, UNAUDITED: part B2, `tests/sessions.rs` (found from state, previewed, accepted or declined, opened,
+written, created), [decisions.md](../decisions.md) §42, the B2 calls; SPECIFIED for `groupMode` 1): the TUI chats over plain Matrix too, its list holding Matrix rooms and
 PqChat sessions as two row kinds that never mix ([CLI-PQC-19](../decisions.md#CLI-PQC-19)). Its Matrix client is the crate
 `scaas-matrix` of this repository ([scaas-matrix.md](scaas-matrix.md), [CLI-PQC-20](../decisions.md#CLI-PQC-20)), under the feature `pqchat` (one Matrix stack, [decisions.md](../decisions.md) §42, the B1 calls (g)), with Matrix end-to-end encryption, device
 verification and recovery, every secret in a secret field; it replaces the spec's dependency on scaas-app's `app-matrix`. Each user

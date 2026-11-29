@@ -629,6 +629,17 @@ fn start() -> Result<ExitCode, Refused> {
             },
         );
     }
+    // plan B2: each EVM chain profile's (chain id, chain uid), for a new session's `chain` store
+    #[cfg(feature = "pqchat")]
+    for p in chain_profiles
+        .iter()
+        .filter(|p| p.family == scaas_sdk::Family::Evm)
+    {
+        if let Some(id) = p.chain_id {
+            app.chat_chains
+                .insert(p.key.clone(), (id, p.chain_uid.to_ascii_lowercase()));
+        }
+    }
     // the quote's caps in force and the gateways it names by index (CLI-TUI-12, CLI-TUI-06)
     app.limits = limits.clone();
     app.gateways = vm::endpoints::gateway_labels(&chain_profiles);

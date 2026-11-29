@@ -98,6 +98,9 @@ alloy = { version = "~1.6", default-features = false }
 tokio = { version = "1", features = ["net", "io-util"] }
 # tests/vault.rs: the seam `pqvault-core`'s `Net` is (an `async_trait`; the version already in the graph under pqvault-core)
 async-trait = "0.1"
+# tests/sessions.rs: pqchat-core's test world (its tests/common/mod.rs logs through `tracing-core`; the version already in
+# the graph under the SDK)
+tracing-core = "0.1"
 
 # scrypt and the ML-KEM code crawl unoptimised: dependencies at opt-level 3, as the SDK
 [profile.dev.package."*"]
@@ -111,6 +114,12 @@ required-features = ["test-hooks"]
 [[test]]
 name = "chat"
 required-features = ["pqchat"]
+
+# plan T14 part B2: the PqChat sessions over `pqchat-core`'s own test world (its tests/common, by `#[path]`), the Matrix
+# client seeded offline
+[[test]]
+name = "sessions"
+required-features = ["pqchat", "test-hooks"]
 
 [[test]]
 name = "e2e"

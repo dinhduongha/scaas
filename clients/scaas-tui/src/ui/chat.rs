@@ -11,7 +11,7 @@ use super::messages::said;
 use super::topics::utc;
 use super::Look;
 use crate::ui::text::inert_value;
-use crate::vm::chat::{Chat, Client, Room, Row, Sas, HEAD, NOT_SIGNED_IN};
+use crate::vm::chat::{Chat, Client, Pane, Room, Row, Sas, HEAD, NOT_SIGNED_IN};
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -137,6 +137,83 @@ fn room(doc: &mut Doc, r: &Room, look: Look, w: usize, bold: Style) {
     }
 }
 
+/// A PqChat session open (plan B2): a pending one's preview (creator, members, admins, name and topic as untrusted text, the
+/// chain stores a message writes), or an accepted one's timeline (time, sender, text; an edit marked; another kind named).
+fn pane(doc: &mut Doc, p: &Pane, look: Look, w: usize, bold: Style) {
+    doc.push(Line::styled(
+        "PqChat session (post-quantum end-to-end, UNAUDITED)",
+        bold,
+    ));
+    put(doc, "  session ".into(), &p.s.session, look, w);
+    if let Some(n) = p.note {
+        put(doc, "  ".into(), &said(n), look, w);
+    }
+    if !p.s.accepted {
+        match &p.preview {
+            None => doc.push(Line::from("  reading its preview...")),
+            Some(Err(code)) => put(doc, "  preview not read: ".into(), &said(code), look, w),
+            Some(Ok(v)) => {
+                doc.push(Line::from(
+                    "  pending: nothing is read or written for it before you accept",
+                ));
+                put(doc, "  from ".into(), &v.creator, look, w);
+                put(doc, "  name ".into(), &v.name, look, w);
+                put(doc, "  topic ".into(), &v.topic, look, w);
+                for m in &v.members {
+                    put(doc, "  member ".into(), m, look, w);
+                }
+                for a in &v.admins {
+                    put(doc, "  admin ".into(), a, look, w);
+                }
+                doc.push(Line::from(format!(
+                    "  chain stores: {} (each message costs gas on each){}",
+                    v.chain_stores,
+                    if v.matrix { "; a Matrix room" } else { "" }
+                )));
+                doc.push(Line::from("  o: accept or decline"));
+            }
+        }
+        return;
+    }
+    match &p.messages {
+        None => doc.push(Line::from("  reading its messages...")),
+        Some(Err(code)) => put(doc, "  not read: ".into(), &said(code), look, w),
+        Some(Ok(ms)) => {
+            doc.push(Line::from("  o: write a message"));
+            if ms.is_empty() {
+                doc.push(Line::from("  no messages yet"));
+            }
+            for m in ms {
+                let head = match m.ts {
+                    Some(t) => format!(
+                        "{}{}",
+                        utc(t / 1000),
+                        if m.edited { ", edited" } else { "" }
+                    ),
+                    None => format!("(no time){}", if m.edited { ", edited" } else { "" }),
+                };
+                doc.push(Line::from(head));
+                put(doc, "  from ".into(), &m.sender, look, w);
+                match &m.text {
+                    Some(t) => {
+                        let lines: Vec<&str> = t.split('\n').collect();
+                        for l in lines.iter().take(LINES_MAX) {
+                            put(doc, "    ".into(), l, look, w);
+                        }
+                        if lines.len() > LINES_MAX {
+                            doc.push(Line::from(format!(
+                                "    ({} more lines)",
+                                lines.len() - LINES_MAX
+                            )));
+                        }
+                    }
+                    None => doc.push(Line::from("    (a content kind not shown here)")),
+                }
+            }
+        }
+    }
+}
+
 /// The view; the lines drawn and the document's length.
 pub fn draw(f: &mut Frame, area: Rect, c: &Chat, look: Look) -> (Range<usize>, usize) {
     let w = usize::from(area.width).saturating_sub(2);
@@ -168,12 +245,14 @@ pub fn draw(f: &mut Frame, area: Rect, c: &Chat, look: Look) -> (Range<usize>, u
     }
     if let Some(r) = &c.room {
         room(&mut doc, r, look, w, bold);
+    } else if let Some(p) = &c.pane {
+        pane(&mut doc, p, look, w, bold);
     } else if matches!(c.client, Client::Open { .. }) {
         match &c.rows {
             None => doc.push(Line::from("  reading the rooms...")),
             Some(Err(code)) => put(&mut doc, "  rooms not read: ".into(), &said(code), look, w),
             Some(Ok(rows)) => {
-                let (mut pq, mut inv, mut joined) = (false, false, false);
+                let (mut pq, mut inv, mut joined, mut open) = (false, false, false, false);
                 // pending PqChat sessions are previewed before any Matrix invite
                 if !rows.iter().any(|r| matches!(r, Row::PqChat(_))) {
                     doc.push(Line::from("  no pending PqChat session"));
@@ -182,6 +261,16 @@ pub fn draw(f: &mut Frame, area: Rect, c: &Chat, look: Look) -> (Range<usize>, u
                     let mark = if i == c.sel { "> " } else { "  " };
                     let start = doc.len();
                     match r {
+                        Row::PqChat(p) if p.accepted => {
+                            if !std::mem::replace(&mut open, true) {
+                                doc.push(Line::styled(
+                                    "PqChat sessions (post-quantum end-to-end, UNAUDITED)",
+                                    bold,
+                                ));
+                            }
+                            put(&mut doc, format!("{mark}session "), &p.session, look, w);
+                            doc.push(Line::from("    accepted: Enter opens it"));
+                        }
                         Row::PqChat(p) => {
                             if !std::mem::replace(&mut pq, true) {
                                 doc.push(Line::styled(
@@ -190,7 +279,9 @@ pub fn draw(f: &mut Frame, area: Rect, c: &Chat, look: Look) -> (Range<usize>, u
                                 ));
                             }
                             put(&mut doc, format!("{mark}session "), &p.session, look, w);
-                            put(&mut doc, "    from ".into(), &p.from, look, w);
+                            if !p.from.is_empty() {
+                                put(&mut doc, "    from ".into(), &p.from, look, w);
+                            }
                         }
                         Row::Matrix(m) if m.invited => {
                             if !std::mem::replace(&mut inv, true) {

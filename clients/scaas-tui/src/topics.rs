@@ -8,12 +8,17 @@
 //! one (`Confirmed::within_review`), else after a second review. The only value the TUI picks is a record's nonce (P36): 8
 //! bytes of the OS generator. An error crosses as its code only. UNAUDITED.
 
+use crate::vm::chat::{Preview, Said};
 use crate::vm::topics::{Answer, Read, Score, PAGE};
 use pqchat_core::confirm::{Path, Sent};
-use pqchat_core::session::Me;
+use pqchat_core::content::Content;
+use pqchat_core::reads::SessionRef;
+use pqchat_core::session::{CreateSession, Info, Me, SessionWrite, StoreEntry};
+use pqchat_core::stores::{Delivery, SendOpts};
 use pqchat_core::topics::{At, TopicWrite, Vote};
 use pqchat_core::{ChainConf, MemoryStore, PqChat, PqChatConfig, PqChatError};
 use scaas_sdk::app_core::{AppCall, AppQuote, AppRelay};
+use scaas_sdk::op::KeyRef;
 use scaas_sdk::op::{ReviewField, Source};
 use scaas_sdk::pqchat_records::PqEntryRef;
 use scaas_sdk::{ChainProfile, Family, Sdk};
@@ -111,7 +116,10 @@ pub fn conf(chain_profiles: &[ChainProfile]) -> PqChatConfig {
     }
 }
 
-/// The Runner's topics: `pqchat-core` over the SDK (its store in memory: topics keep nothing on the device).
+/// The Runner's `pqchat-core` over the SDK: the topics and (plan B2) the PqChat sessions, one `PqChat` for the process (the
+/// Matrix client attaches to it). Its store is in memory (controller call 2026-11-30, owner: no): a session's consent and
+/// keys last for the process until T15 brings the user profile's store (`ProfileStore`); after a restart the sessions are
+/// found from contract state again, pending again (CLI-PQC-09).
 pub struct Topics {
     pub pq: Arc<PqChat>,
 }
@@ -242,22 +250,181 @@ impl Topics {
 
     /// The user's confirm of `w`'s review (CLI-PQC-21): signed now (`PqChat::confirm`), then sent by its path. A relayed
     /// record goes to the gateways on this confirm (fee 0, no cost to compare); the payer's call is sent on this confirm only
-    /// when its fresh quote is within the reviewed one, else it comes back for a second review. `Err`: nothing signed.
-    pub async fn confirm(&self, w: TopicWrite) -> R<Next> {
+    /// when its fresh quote is within the reviewed one, else it comes back for a second review. `Err`: nothing signed. A
+    /// session's creation (plan B2) is the payer's `createSession` with the wraps that fit, under the same rule.
+    pub async fn confirm(&self, w: Write) -> R<Next> {
+        let w = match w {
+            Write::Topic(w) => *w,
+            Write::Session(w) => {
+                let k = self.pq.confirm(*w).await.map_err(c)?;
+                let call = Box::new(k.out.call.clone());
+                return Ok(if k.within_review(&call) {
+                    Next::Send(call)
+                } else {
+                    Next::Second(call, Box::new(reviewed(k.reviewed)))
+                });
+            }
+        };
         let k = self.pq.confirm(w).await.map_err(c)?;
         Ok(match self.pq.dispatch(&k.out).await {
             Ok(Sent::Relayed(r)) => Next::Relayed(r),
             Ok(Sent::Call(call)) if k.within_review(&call) => Next::Send(call),
-            Ok(Sent::Call(call)) => Next::Second(
-                call,
-                Box::new(k.reviewed.unwrap_or(AppQuote {
-                    review: vec![],
-                    quote: None,
-                })),
-            ),
+            Ok(Sent::Call(call)) => Next::Second(call, Box::new(reviewed(k.reviewed))),
             Err(e) => Next::NotSent(c(e)),
         })
     }
+
+    /// The pending session `s`'s preview for `me` (`pqchat-core`'s `preview`: its latest epoch opened on this device, no
+    /// store read, no join, no write); its name and topic read from `sealedInfo`.
+    pub async fn preview(&self, s: &SessionRef, me: &Me) -> R<Preview> {
+        let p = self.pq.preview(s, me).await.map_err(c)?;
+        let info: Info = p
+            .info
+            .with(|b| serde_json::from_slice(b))
+            .map_err(|_| "Internal")?;
+        Ok(Preview {
+            creator: p.creator,
+            members: p.members,
+            admins: p.admins,
+            name: info.name,
+            topic: info.topic,
+            chain_stores: p.chain_stores,
+            matrix: p.matrix,
+        })
+    }
+
+    /// The user's acceptance of `s` on this device with the chain-spend consent, or its decline (`accept` false): local,
+    /// nothing written.
+    pub async fn consent(&self, s: &SessionRef, accept: bool, chain_spend: bool) -> R<()> {
+        if accept {
+            self.pq.accept(s, chain_spend).await
+        } else {
+            self.pq.decline(s).await
+        }
+        .map_err(c)
+    }
+
+    /// The accepted session `s` opened for `me` (its latest epoch in use, its chain stores and room read) and its timeline
+    /// in the crate's order; a text's body as text, another kind `None`.
+    pub async fn open(&self, s: &SessionRef, me: &Me) -> R<Vec<Said>> {
+        self.pq.open_session(s, me).await.map_err(c)?;
+        Ok(self
+            .pq
+            .timeline(&s.session_id)
+            .into_iter()
+            .map(|m| Said {
+                text: m
+                    .content
+                    .with(Content::from_json)
+                    .ok()
+                    .and_then(|x| match x {
+                        Content::Text { body, .. } => Some(body),
+                        _ => None,
+                    })
+                    .filter(|_| m.supported),
+                id: m.id,
+                sender: m.sender,
+                ts: m.ts,
+                edited: m.edited,
+            })
+            .collect())
+    }
+
+    /// A text sent by `me` to every store of `s`'s current epoch, its chain stores paid by `payer` (CLI-PQC-04: the send
+    /// is its confirm); how many stores took it and the first refusal's code.
+    pub async fn send(&self, s: &SessionRef, me: &Me, text: String, payer: KeyRef) -> R<Sent2> {
+        let content = Content::Text {
+            media_type: None,
+            body: text,
+        };
+        let o = SendOpts {
+            payer,
+            post: false,
+            post_cost_confirmed: false,
+        };
+        let r = self
+            .pq
+            .send_content(s, me, &content, None, &o)
+            .await
+            .map_err(c)?;
+        let sent = r
+            .stores
+            .iter()
+            .filter(|(_, d)| matches!(d, Delivery::Sent(_)))
+            .count();
+        let failed = r.stores.iter().find_map(|(_, d)| match d {
+            Delivery::Failed(code) => Some(*code),
+            _ => None,
+        });
+        Ok(Sent2 { sent, failed })
+    }
+
+    /// A session of `groupMode` 0 built for its review (nothing signed): `me` its creator and admin, `members` beside it,
+    /// one `chain` store at the chain's newest PqChat instance (its home), its name and topic sealed in `sealedInfo`; the
+    /// creation paid by `payer`. Also the rows its review adds (the home).
+    pub async fn create(
+        &self,
+        chain: &str,
+        (id, uid): (u64, String),
+        me: &Me,
+        members: Vec<String>,
+        (name, topic): (String, String),
+        payer: KeyRef,
+    ) -> R<(SessionWrite, Vec<ReviewField>)> {
+        let home = self
+            .pq
+            .instances(chain)
+            .await
+            .map_err(c)?
+            .pop()
+            .ok_or("InstanceUnlisted")?;
+        let info = Info {
+            stores: vec![StoreEntry::Chain {
+                chain_id: id.to_string(),
+                chain_uid: uid,
+                contract: home.clone(),
+            }],
+            name,
+            topic,
+            matrix: Default::default(),
+        };
+        let w = self
+            .pq
+            .create(CreateSession {
+                me: me.clone(),
+                chain: chain.into(),
+                home: home.clone(),
+                nonce: nonce()?,
+                members,
+                admins: vec![],
+                info,
+                payer,
+            })
+            .await
+            .map_err(c)?;
+        Ok((w, vec![row("home", &home, Source::Derived)]))
+    }
+}
+
+/// A reviewed quote, or none (relayed, unquoted).
+fn reviewed(q: Option<AppQuote>) -> AppQuote {
+    q.unwrap_or(AppQuote {
+        review: vec![],
+        quote: None,
+    })
+}
+
+/// A `pqchat-core` write kept for its review: a topic write (CLI-PQC-21) or a session's creation (plan B2).
+pub enum Write {
+    Topic(Box<TopicWrite>),
+    Session(Box<SessionWrite>),
+}
+
+/// What a message's send did: the stores that took it, the first refusal's code.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Sent2 {
+    pub sent: usize,
+    pub failed: Option<&'static str>,
 }
 
 /// What a confirmed topic write became.

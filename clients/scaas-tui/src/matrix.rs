@@ -7,7 +7,7 @@
 //! exit. Matrix errors cross as their codes. No Matrix logic here: every call is the crate's. UNAUDITED.
 
 use crate::input::secret::Sec;
-use crate::vm::chat::{Pending, DEVICE};
+use crate::vm::chat::{Session, DEVICE};
 use pqchat_core::PqChat;
 use scaas_matrix::{Login, MatrixClient, MatrixError, Options, RoomFilter, RoomRow, StoreKey};
 use scaas_sdk::app_core::{AppCore, AppDesc, AppKeyUsage, AppNonce};
@@ -46,6 +46,8 @@ pub struct Matrix {
     base: PathBuf,
     client: Mutex<Option<Arc<MatrixClient>>>,
     pump: Mutex<Option<tokio::task::JoinHandle<()>>>,
+    /// the UA whose client is open (its key and UA): whose PqChat sessions the list shows (plan B2)
+    me: Mutex<Option<pqchat_core::session::Me>>,
 }
 
 fn lk<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -146,6 +148,7 @@ impl Matrix {
             base,
             client: Mutex::new(None),
             pump: Mutex::new(None),
+            me: Mutex::new(None),
         })
     }
 
@@ -203,6 +206,10 @@ impl Matrix {
         client.start_sync();
         let user = client.user_id().unwrap_or_default();
         *lk(&self.client) = Some(client.clone());
+        *lk(&self.me) = Some(pqchat_core::session::Me {
+            key: account.clone(),
+            ua: ua.into(),
+        });
         // CLI-PQC-05: pqchat-core attaches to this client's transport, then learns which rooms it binds
         let bound = match pq {
             Some(pq) => {
@@ -229,6 +236,7 @@ impl Matrix {
         if let Some(h) = pump {
             h.abort();
         }
+        *lk(&self.me) = None;
         let client = lk(&self.client).take();
         if let Some(m) = client {
             m.close().await;
@@ -239,9 +247,26 @@ impl Matrix {
         lk(&self.client).is_some()
     }
 
-    /// The pending PqChat sessions to preview before the Matrix invites: plan B2's hook (none until it lands).
-    pub async fn pending_preview(&self) -> R<Vec<Pending>> {
-        Ok(vec![])
+    /// The open UA's PqChat sessions found from contract state (`pqchat-core`'s recovery: the factory's instances, each
+    /// one's `sessionsOf`), each with its consent on this device: the pending ones listed before the Matrix invites, a
+    /// declined one not listed (plan B2). Nothing is opened, joined or written (CLI-PQC-08). No `pqchat-core`: none.
+    pub async fn pending_preview(&self, pq: Option<&PqChat>) -> R<Vec<Session>> {
+        let me = lk(&self.me).clone();
+        let (Some(pq), Some(me)) = (pq, me) else {
+            return Ok(vec![]);
+        };
+        let found = pq.sessions(&me).await.map_err(|e| e.code())?;
+        Ok(found
+            .into_iter()
+            .filter(|f| f.consent != pqchat_core::consent::Consent::Declined)
+            .map(|f| Session {
+                session: f.s.session_id,
+                from: String::new(),
+                chain: f.s.chain,
+                home: f.s.home,
+                accepted: f.consent == pqchat_core::consent::Consent::Accepted,
+            })
+            .collect())
     }
 
     /// The Matrix rooms (G1: `RoomFilter::Matrix` only; PqChat rooms never listed as rooms).
