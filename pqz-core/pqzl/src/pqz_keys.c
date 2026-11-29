@@ -169,7 +169,7 @@ int pqz_enc_seed_win(const uint8_t *const pks[], unsigned npk, const uint8_t win
         if (ok) {
             if (ctr_used)
                 *ctr_used = ctr;
-            rc = pqz_encrypt_win(pks, npk, win, msgs, r, e1, (const int16_t(*)[16])e2, u, vs);
+            rc = pqz_encrypt_win(pks, npk, win, msgs, r, e1, (const int16_t (*)[16])e2, u, vs);
             if (rc == PQZ_OK)
                 return PQZ_OK;
             break;
