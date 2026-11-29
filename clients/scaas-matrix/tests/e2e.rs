@@ -5,8 +5,9 @@
 //! sent by default, beside positive controls that are counted; recovery and backup refused over existing ones; a second
 //! device refused to send until it recovers; the room-kind rules (a held invite never answered across sync rounds, a joined
 //! Matrix room never taken by a held invite, a bound room marked on a fresh device, events routed by kind); `pqchat-transport`'s
-//! conformance on `transport()`; nothing secret on disk after the run. Run: `cargo test --test e2e -- --ignored --nocapture`
-//! (Docker in PATH).
+//! conformance on `transport()`; nothing secret on disk after the run; one Matrix login, store and device per user profile
+//! (user-profiles plan W8, CLI-UPR-29: `matrix_per_profile_against_synapse`). Run: `cargo test --test e2e -- --ignored
+//! --nocapture` (Docker in PATH).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 #[path = "../../pqchat-core/tests/e2e/matrix.rs"]
@@ -643,4 +644,195 @@ async fn scaas_matrix_against_synapse() {
         let _ = std::fs::remove_dir_all(dir(n));
     }
     println!("[e2e] ok");
+}
+
+/// A secret holding `s`'s bytes (the SDK's handle).
+fn sec(s: &str) -> std::sync::Arc<scaas_sdk::SecretBytes> {
+    std::sync::Arc::new(
+        scaas_sdk::SecretBytes::from_zeroizing(zeroize::Zeroizing::new(s.as_bytes().to_vec()))
+            .unwrap(),
+    )
+}
+
+/// The open profile's Matrix store (blocking work, CLI-UPR-29: off the async threads).
+async fn store_of(
+    p: &std::sync::Arc<scaas_sdk::user_profile::UserProfile>,
+) -> scaas_sdk::user_profile::MatrixStore {
+    let p = p.clone();
+    tokio::task::spawn_blocking(move || p.matrix_store())
+        .await
+        .unwrap()
+        .unwrap()
+}
+
+/// Every file under `d`.
+fn all_files(d: &Path) -> Vec<PathBuf> {
+    let mut out = vec![];
+    let mut stack = vec![d.to_path_buf()];
+    while let Some(p) = stack.pop() {
+        if let Ok(rd) = std::fs::read_dir(&p) {
+            for e in rd.flatten() {
+                let q = e.path();
+                if q.is_dir() {
+                    stack.push(q);
+                } else {
+                    out.push(q);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// CLI-UPR-29, spec §5 / §10 "switch" (user-profiles plan W8): one Matrix login, session, store and device per user profile, over
+/// Synapse. Two profiles of one root, each its own `matrix_store()` (`p/<id>/matrix/`, its own key, a sealed item of its
+/// part `sdk`): two logins, two device ids, two stores under two keys; no file of one profile's directory holds the other's
+/// key, user id or device id; the other profile's key does not open a store (`MatrixStore`). A switch locks the first profile
+/// (its `on_lock` closer closes its client, so its directory lock is free) before the second opens its client. Positive control:
+/// a profile's session survives its lock and reopen (restored from its store key, the same device id).
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "Docker: one Synapse container"]
+async fn matrix_per_profile_against_synapse() {
+    use scaas_sdk::user_profile::{KdfParams, ProfileUnlock, ProfilesConfig, UserProfiles};
+    use std::os::unix::fs::PermissionsExt;
+    use std::sync::Arc;
+    const PASS: &str = "a profile passphrase for the e2e";
+    // the test KDF set (feature `test-hooks`: 8 MiB, 1 pass)
+    const TEST: KdfParams = KdfParams { m_kib: 8192, t: 1 };
+    let s = Synapse::start().await;
+    for u in ["pam", "quin"] {
+        s.register(u, false);
+    }
+    let root = fresh("profiles");
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::set_permissions(&root, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let ps = UserProfiles::new(ProfilesConfig::new(root.to_string_lossy().into()))
+        .await
+        .unwrap();
+    let mut ids = vec![];
+    for name in ["Pam", "Quin"] {
+        let i = ps.create(name.into()).await.unwrap();
+        let p = ps.open(i.id.clone(), None).await.unwrap();
+        p.set_passphrase(sec(PASS), Some(TEST), None, None)
+            .await
+            .unwrap();
+        p.lock().await;
+        ids.push(i.id);
+    }
+    let open = |id: &String| {
+        let (ps, id) = (ps.clone(), id.clone());
+        async move {
+            ps.open(id, Some(ProfileUnlock::Passphrase(sec(PASS))))
+                .await
+                .unwrap()
+        }
+    };
+
+    // ---- profile Pam: its store, its login; the client closed by the profile's lock
+    let pa = open(&ids[0]).await;
+    let mut ma = store_of(&pa).await;
+    let key_a = **ma.key;
+    let ca = Arc::new(
+        MatrixClient::login_password(
+            &ma.dir,
+            Some(StoreKey::from_bytes(&mut ma.key)),
+            SHOWN,
+            Login {
+                homeserver: &s.base,
+                user: "pam",
+                password: PASSWORD,
+                device_name: "pam-profile",
+            },
+        )
+        .await
+        .unwrap(),
+    );
+    let device_a = ca.device_id().unwrap();
+    let c = ca.clone();
+    pa.on_lock(async move { c.close().await }).unwrap();
+    assert_eq!(ca.user_id().unwrap(), uid("pam"));
+
+    // ---- the switch: Pam's lock closes its client first (its directory free), then Quin opens its own
+    pa.lock().await;
+    let again =
+        MatrixClient::restore(&ma.dir, StoreKey::from_bytes(&mut key_a.clone()), SHOWN).await;
+    let again = again.expect("the closer freed the directory lock: a restore opens it");
+    assert_eq!(again.device_id().unwrap(), device_a);
+    again.close().await;
+    let pb = open(&ids[1]).await;
+    let mut mb = store_of(&pb).await;
+    let key_b = **mb.key;
+    assert_ne!(mb.dir, ma.dir, "two profiles, two Matrix directories");
+    assert_ne!(key_b, key_a, "two profiles, two store keys");
+    let cb = Arc::new(
+        MatrixClient::login_password(
+            &mb.dir,
+            Some(StoreKey::from_bytes(&mut mb.key)),
+            SHOWN,
+            Login {
+                homeserver: &s.base,
+                user: "quin",
+                password: PASSWORD,
+                device_name: "quin-profile",
+            },
+        )
+        .await
+        .unwrap(),
+    );
+    let device_b = cb.device_id().unwrap();
+    assert_ne!(device_b, device_a, "two logins, two device ids");
+    let c = cb.clone();
+    pb.on_lock(async move { c.close().await }).unwrap();
+    // the other profile's key opens neither store
+    let wrong =
+        MatrixClient::restore(&ma.dir, StoreKey::from_bytes(&mut key_b.clone()), SHOWN).await;
+    assert!(
+        matches!(wrong.err(), Some(MatrixError::MatrixStore)),
+        "Quin's key on Pam's store"
+    );
+    pb.lock().await;
+
+    // ---- no file of one profile holds the other's key, user id or device id
+    let dir_a = root.join("p").join(&ids[0]);
+    let dir_b = root.join("p").join(&ids[1]);
+    for (d, other) in [
+        (
+            &dir_a,
+            [&key_b[..], uid("quin").as_bytes(), device_b.as_bytes()],
+        ),
+        (
+            &dir_b,
+            [&key_a[..], uid("pam").as_bytes(), device_a.as_bytes()],
+        ),
+    ] {
+        let files = all_files(d);
+        assert!(!files.is_empty(), "control: the profile's files are read");
+        for f in files {
+            let b = std::fs::read(&f).unwrap();
+            for needle in other {
+                assert!(
+                    !b.windows(needle.len()).any(|w| w == needle),
+                    "{} holds the other profile's value",
+                    f.display()
+                );
+            }
+        }
+    }
+
+    // ---- positive control: Pam's session survives its lock and reopen (the same key from its sealed store, the same device)
+    let pa = open(&ids[0]).await;
+    let mut ma2 = store_of(&pa).await;
+    assert_eq!(
+        **ma2.key, key_a,
+        "the store key is the profile's own, across lock and reopen"
+    );
+    let ca = MatrixClient::restore(&ma2.dir, StoreKey::from_bytes(&mut ma2.key), SHOWN)
+        .await
+        .unwrap();
+    assert_eq!(ca.device_id().unwrap(), device_a);
+    ca.sync_once(Duration::ZERO).await.unwrap();
+    ca.close().await;
+    pa.lock().await;
+    println!("[e2e] two profiles, two logins ({device_a}, {device_b}), two stores; the switch closed the first client");
+    let _ = std::fs::remove_dir_all(&root);
 }

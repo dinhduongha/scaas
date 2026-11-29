@@ -47,6 +47,9 @@ required-features = ["testing"]
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
 # the e2e's Synapse helper (clients/pqchat-core/tests/e2e/matrix.rs, included by #[path]) speaks HTTP with reqwest 0.12
 reqwest = { version = "0.12", default-features = false, features = ["json"] }
+# user-profiles plan W8: the per-profile e2e opens its profiles through the SDK's `UserProfiles` (the test KDF set by
+# `test-hooks`); the dev graph only (CLI-MTX-01's tests/deps.rs checks the normal graph)
+scaas-sdk = { path = "../scaas-sdk", default-features = false, features = ["user-profile", "test-hooks"] }
 
 # the dependencies built at opt-level 3 (vodozemac and SQLite crawl unoptimised)
 [profile.dev.package."*"]
