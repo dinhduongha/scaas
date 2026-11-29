@@ -437,7 +437,8 @@ GRAM `pay` only.
 - Port goldens (`layouts.spec.ts`, frozen from the Tact build before the port): every message and event byte for byte, the
   node-built bodies parsed and misplaced fields refused, every emitted event decoded strictly, every getter's stack shape,
   the keccak commitments. Null checks (`nullchecks.spec.ts`): one case per check no ported case reaches;
-  `scripts/mutants.js` removes each check (and moves wire fields) one at a time and requires a case to fail.
+  `scripts/mutants.js` removes each check (and moves wire fields) one at a time and requires a case to fail: 48 mutants,
+  47 killed, NULL-D7 equivalent (its lookup sits inside `parseLeg`'s `try`, so the leg is refunded either way).
 - Format: no TON format check for now (owner ruling 2026-11-29): Tact's `tact-fmt` left with Tact, and no Tolk formatter is
   on npm; the check comes back when one is.
 - Rust: cell/BOC/hash, W5R1 external messages equal to `@ton/ton`, normalized hash, payload/response decoders (proptest),
