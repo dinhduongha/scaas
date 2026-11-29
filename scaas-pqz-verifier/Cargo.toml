@@ -2,7 +2,7 @@
 name = "scaas-pqz-verifier"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.97.1"
+rust-version = "1.100.1"
 publish = false
 license-file = "../LICENSE"
 description = "The reference PQZ verifier (off-chain): verifies public PQZ proofs and signs PqzVerdict (UNAUDITED)"

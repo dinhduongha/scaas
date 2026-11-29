@@ -3,7 +3,7 @@
 name = "scaas-rpc"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.97.1"
+rust-version = "1.100.1"
 publish = false
 license-file = "../../LICENSE"
 description = "SCaaS network crate: endpoint lists (ARCH-POS-15), failover and strict-majority reads, bounded transport, the scaas-node client. No keys, no signing (CLI-RPC-01). UNAUDITED."

@@ -1,7 +1,7 @@
 #!/bin/sh
 # pqz-core reproducibility run, both proof systems (README.md): PQZL (the LaZer fork, C) and PQZH (Ligero, Rust), and
 # pqz-ffi (the one precompile over both). Runs in the Docker image (Dockerfile) or on a local toolchain: clang 18,
-# wasm-ld-18, node, python3, Rust 1.97.1 with wasm32-unknown-unknown and clippy (x86-64 Linux; --upstream also gcc / g++,
+# wasm-ld-18, node, python3, Rust 1.100.1 with wasm32-unknown-unknown and clippy (x86-64 Linux; --upstream also gcc / g++,
 # cmake, unzip, git, libgmp-dev, libmpfr-dev).
 #
 #   artifact/reproduce.sh              quick: PQZL build, KAT, check_tbox_fixes.sh, pqzl/sv/check_sv_fixes.sh, the
@@ -273,7 +273,7 @@ for m in 1 2 4 8 16 32; do
         >>"$OUT/alone-wasm-nosv.jsonl" || true
 done
 
-# ---- PQZH (Ligero, Rust 1.97.1 = the root rust-toolchain.toml), THE proven preset (Params::preset, --regime proven
+# ---- PQZH (Ligero, Rust 1.100.1 = the root rust-toolchain.toml), THE proven preset (Params::preset, --regime proven
 # --r431 1), all six forms (R_TX0 = op 1 by length)
 if [ $MODE = full ]; then
     LNP=5 LNV=1000 LNA=80 LWV=1000 LWA=4 FN=200 # = pqzh/ligero/runs/tx0.sh (gate-B method); pqz-ffi as ffi/run.sh

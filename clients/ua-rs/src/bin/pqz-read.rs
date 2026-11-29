@@ -1317,13 +1317,7 @@ fn proof_log(data: &[u8]) -> Result<(Vec<Word>, Vec<u8>), String> {
     if header.len() != 640 {
         return Err("LOG: a header of other than 640 bytes".into());
     }
-    Ok((
-        header
-            .chunks_exact(32)
-            .map(|c| c.try_into().map_err(|_| "LOG".to_string()))
-            .collect::<Result<_, _>>()?,
-        ab(data, 0, 32)?,
-    ))
+    Ok((header.as_chunks::<32>().0.to_vec(), ab(data, 0, 32)?))
 }
 
 /// One SSTORE2 code per address and read (a shared op 7 blob fetched once: C-PP-7).

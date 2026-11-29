@@ -3,7 +3,7 @@
 name = "scaas-profile"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.97.1"
+rust-version = "1.100.1"
 publish = false
 license-file = "../../LICENSE"
 description = "SCaaS user profiles' local store (CLI-UPR-02): the sealed store of one profile over scaas-ua's profile arena; no SDK. UNAUDITED."

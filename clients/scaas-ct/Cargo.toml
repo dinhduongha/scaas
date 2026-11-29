@@ -3,7 +3,7 @@
 name = "scaas-ct"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.97.1"
+rust-version = "1.100.1"
 publish = false
 description = "secret_mul: blinded fixed-width Montgomery ladder for secret scalars on arkworks short-Weierstrass curves (G1, G2). UNAUDITED."
 

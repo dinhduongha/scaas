@@ -3,7 +3,7 @@
 name = "scaas-matrix"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.97.1"
+rust-version = "1.100.1"
 publish = false
 license-file = "../../LICENSE"
 description = "The Matrix client crate for every chat front-end: one matrix-rust-sdk client per open user profile, the store key from the profile, private defaults, Matrix and PqChat rooms apart, the PqChat transport (CLI-MTX-01..12). No SCaaS signing, no SDK. UNAUDITED."

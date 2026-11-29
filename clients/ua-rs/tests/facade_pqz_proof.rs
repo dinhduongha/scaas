@@ -1183,8 +1183,8 @@ fn check(v: &Value) -> Result<Value, Error> {
 fn packed_sum(cts: &[Vec<u8>]) -> String {
     let mut c = vec![0u64; cts[0].len() / 8];
     for ct in cts {
-        for (a, b) in c.iter_mut().zip(ct.chunks_exact(8)) {
-            *a = (*a + u64::from_be_bytes(b.try_into().unwrap())) % st::Q;
+        for (a, b) in c.iter_mut().zip(ct.as_chunks::<8>().0) {
+            *a = (*a + u64::from_be_bytes(*b)) % st::Q;
         }
     }
     hx(&pack(

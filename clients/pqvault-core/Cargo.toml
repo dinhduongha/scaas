@@ -3,7 +3,7 @@
 name = "pqvault-core"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.97.1"
+rust-version = "1.100.1"
 publish = false
 license-file = "../../LICENSE"
 description = "PqVault's app core above scaas-sdk (CLI-PQV-01): vault records, keys on handles, verification, recovery, merge. UNAUDITED."
