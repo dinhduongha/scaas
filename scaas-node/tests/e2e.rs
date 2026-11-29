@@ -3257,6 +3257,11 @@ async fn router_creations_signed_by_an_eoa() {
     };
     let cfg = ChainCfg {
         governance_routers: vec![router],
+        // A router DEX creation deploys code: under EIP-8037 the job's gas is regular + state, about 4.3 M
+        // (forge, solc 0.8.38 / OZ 5.7.0: regular 329,444 + state 3,951,990 = 4,281,434; anvil 1.9.0's
+        // eth_estimateGas 4,453,209). The fixture's 3 M lane cap only passed under anvil 1.8.5, whose estimate
+        // left the state part out (deps round 2026-11-29). The SCaaS testnet lane runs at 64 M.
+        max_gas_per_tx: 8_000_000,
         ..chain_cfg(chain_id, &rpc, None)
     };
     let mut s = Submitter::start(
