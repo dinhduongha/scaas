@@ -1130,6 +1130,8 @@ trust in its verifier) turns out unacceptable to an issuer and needs a token-pro
   without a per-transaction cap and with blocks large enough for the withdraw, off elsewhere. A spike measures the SIS
   relation in Ligero to replace the estimate. A precompile for the algebraic permutation (a depth-32 insert is
   ≈ 5.3–5.6 M gas in Solidity [measured]) stays a later research item.
+- **No software Zether verify on EVM:** every EVM target has EIP-2537 ([NET-EVM-06](networks/evm.md#NET-EVM-06), Change 2026-11-30), so
+  the research item above for an EVM software path is dropped; Zether and its pool run wherever EIP-2537 is.
 
 **Source.** The Change: owner answers, 2026-11-30, to the questions of the PQZ spike ([research/2026-11-30-pqz-pool-hash.md](research/2026-11-30-pqz-pool-hash.md)) and the Zether spike ([research/2026-11-28-zether-anonymity.md](research/2026-11-28-zether-anonymity.md) §11).
 
@@ -8369,6 +8371,11 @@ Change (2026-11-02, typed-signing CD; controller correction of the text, no code
 Change (2026-11-10, the `ua*` / `mtx*` merge, [CTR-MTX-30](contracts/metatx.md#CTR-MTX-30), spec row R40, owner answer Q4 as recommended; status: the testnet gate BUILT (`script/DeployBase.sol`, `STATE_GAS_PER_BYTE = 1530`, `runtime x 1,530 + 2^24`), the public-chain gate SPECIFIED): the owner's formula stays the testnet gate; a public deploy is gated on the measured regular + state gas x 1.05 of the release transaction, with regular x 1.05 < 2^24.
 
 Change (2026-11-15, owner, TODO 3zh MD-5; status: BUILT on branch `3zh-mldsa`): the same inclusion rule gates the ML-DSA expanded-key cache at deploy time: `DeployBase._cacheFits` enables an ML-DSA kind on the cache only where each part transaction's least working regular gas × 1.05 < 2^24 and (regular + state) × 1.05 ≤ the chain's block gas limit (`script/DeployGas.sol`, measured by `UARegistryPq.t.sol`); otherwise the kind gets no verifier, by name. A deploy-time snapshot: a later cut under a part stops new keys of that kind from being cached (fail closed), the chain operator's change. forge's `enable_tx_gas_limit` stays off (owner ruling (4) on CTR-UA-23's Source line of 2026-11-15): tests assert regular × 1.05 < 2^24 explicitly.
+
+**Change (owner 2026-11-30; SPECIFIED).** Every EVM chain that runs these contracts has EIP-2537 (BLS12-381), on top of
+Glamsterdam and for a contract deployed under NET-EVM-18 too; a chain without it is not a deployment target, so no EVM
+software path for BLS12-381 is built (ARCH-POS-18 is met by the requirement). Glamsterdam includes it (Prague). The
+deploy-time probe is PLANNED. Normative: [networks/evm.md](networks/evm.md#NET-EVM-06).
 
 ### NET-EVM-07 — EIP-7702 is off on the SCaaS testnet and mainnet
 - old: — · status: current · owner: yes · date: 2026-10-30 · normative: networks/evm.md#NET-EVM-07 · superseded-by: —
