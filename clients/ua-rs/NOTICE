@@ -42,4 +42,4 @@ their MIT or Apache-2.0 terms; their notices are carried by the crates themselve
 -------------------------------------------------------------------------------------------------------------------
 3. CC0-1.0 crates (no notice required; listed for the inventory)
 -------------------------------------------------------------------------------------------------------------------
-  - bip39 2.2.2, bitcoin_hashes 0.14.101, hex-conservative 0.2.3.
+  - bip39 3.0.0, bitcoin_hashes 0.14.101, hex-conservative 0.2.3.

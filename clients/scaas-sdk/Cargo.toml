@@ -156,7 +156,7 @@ serde-wasm-bindgen = { version = "0.6", optional = true }
 # "net", "io-util": tests/account.rs's fake JSON-RPC endpoints on 127.0.0.1:0
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "sync", "time", "macros", "net", "io-util"] }
 # the tests' mnemonics of every length (the reference outside the SDK; the pin of scaas-ua)
-bip39 = { version = "=2.2.2", default-features = false, features = ["alloc"] }
+bip39 = { version = "=3.0.0", default-features = false, features = ["alloc"] }
 # the test device's passkey and secure-element keys (plan T13, S1); scaas-ua's pin
 p256 = { version = "=0.14.0", default-features = false, features = ["arithmetic", "ecdsa"] }
 # the NEAR fake's view arguments, the Algorand fake's boxes (plan T24)

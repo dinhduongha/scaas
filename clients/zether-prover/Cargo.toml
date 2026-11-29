@@ -39,7 +39,7 @@ sha2-for-ark = { package = "sha2", version = "0.10" }
 sha3 = "0.12"
 hmac = "0.13"
 hkdf = "0.13"
-bip39 = { version = "2", default-features = false, features = ["std", "unicode-normalization"] }
+bip39 = { version = "3", default-features = false, features = ["std", "unicode-normalization"] }
 # ARCH-POS-30 exception (with rand_chacha, getrandom 0.2): the rand_core 0.6 generation, held by ark-std 0.6.0 (rand ^0.8) and
 # scaas-ct's (frost-core =3.0.0 in scaas-ua); ends with an arkworks release on rand_core >= 0.9; review by 2027-02-28
 rand_core = { version = "0.6", features = ["getrandom"] }
