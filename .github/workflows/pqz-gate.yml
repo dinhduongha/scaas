@@ -39,10 +39,10 @@ concurrency:
 permissions:
   contents: read
 
-# One Rust toolchain for every job (ARCH-POS-12), as scaas-ci: 1.97.1 = the root rust-toolchain.toml.
+# One Rust toolchain for every job (ARCH-POS-12), as scaas-ci: 1.100.1 = the root rust-toolchain.toml.
 env:
-  RUST_TOOLCHAIN: "1.97.1"
-  RUSTUP_TOOLCHAIN: "1.97.1"
+  RUST_TOOLCHAIN: "1.100.1"
+  RUSTUP_TOOLCHAIN: "1.100.1"
 
 jobs:
   gate:

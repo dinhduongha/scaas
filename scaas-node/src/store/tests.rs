@@ -1040,20 +1040,20 @@ async fn digest_and_payload_hash_follow_the_kind() {
          {}, {hash}, 1, 'cancelled', 1, 1)", if kind == "tombstone" { "NULL" } else { "x'00'" })
     };
     assert!(
-        sqlx::query(&raw("call", "NULL"))
+        sqlx::query(sqlx::AssertSqlSafe(raw("call", "NULL")))
             .execute(&s.pool)
             .await
             .is_err(),
         "call without payload_hash"
     );
     assert!(
-        sqlx::query(&raw("tombstone", "zeroblob(32)"))
+        sqlx::query(sqlx::AssertSqlSafe(raw("tombstone", "zeroblob(32)")))
             .execute(&s.pool)
             .await
             .is_err(),
         "tombstone with one"
     );
-    sqlx::query(&raw("tombstone", "NULL"))
+    sqlx::query(sqlx::AssertSqlSafe(raw("tombstone", "NULL")))
         .execute(&s.pool)
         .await
         .unwrap();

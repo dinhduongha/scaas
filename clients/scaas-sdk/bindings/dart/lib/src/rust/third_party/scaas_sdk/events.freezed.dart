@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'events.dart';
@@ -9,6 +9,7 @@ part of 'events.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
@@ -20,7 +21,7 @@ mixin _$Event {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Event);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event);
 }
 
 
@@ -29,7 +30,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'Event()';
+    return 'Event()';
 }
 
 
@@ -262,16 +263,18 @@ $Event_SeedUnlockedCopyWith<Event_SeedUnlocked> get copyWith => _$Event_SeedUnlo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_SeedUnlocked&&(identical(other.seed, seed) || other.seed == seed));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_SeedUnlocked&&(identical(other.seed, seed) || other.seed == seed));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,seed);
+int get hashCode {
+    return Object.hash(runtimeType,seed);
+}
 
 @override
 String toString() {
-  return 'Event.seedUnlocked(seed: $seed)';
+    return 'Event.seedUnlocked(seed: $seed)';
 }
 
 
@@ -328,16 +331,18 @@ $Event_SeedLockedCopyWith<Event_SeedLocked> get copyWith => _$Event_SeedLockedCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_SeedLocked&&(identical(other.seed, seed) || other.seed == seed));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_SeedLocked&&(identical(other.seed, seed) || other.seed == seed));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,seed);
+int get hashCode {
+    return Object.hash(runtimeType,seed);
+}
 
 @override
 String toString() {
-  return 'Event.seedLocked(seed: $seed)';
+    return 'Event.seedLocked(seed: $seed)';
 }
 
 
@@ -394,16 +399,18 @@ $Event_KeystoreChangedCopyWith<Event_KeystoreChanged> get copyWith => _$Event_Ke
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_KeystoreChanged&&(identical(other.rev, rev) || other.rev == rev));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_KeystoreChanged&&(identical(other.rev, rev) || other.rev == rev));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,rev);
+int get hashCode {
+    return Object.hash(runtimeType,rev);
+}
 
 @override
 String toString() {
-  return 'Event.keystoreChanged(rev: $rev)';
+    return 'Event.keystoreChanged(rev: $rev)';
 }
 
 
@@ -460,16 +467,18 @@ $Event_KeystoreMismatchCopyWith<Event_KeystoreMismatch> get copyWith => _$Event_
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_KeystoreMismatch&&(identical(other.seed, seed) || other.seed == seed));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_KeystoreMismatch&&(identical(other.seed, seed) || other.seed == seed));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,seed);
+int get hashCode {
+    return Object.hash(runtimeType,seed);
+}
 
 @override
 String toString() {
-  return 'Event.keystoreMismatch(seed: $seed)';
+    return 'Event.keystoreMismatch(seed: $seed)';
 }
 
 
@@ -521,7 +530,7 @@ class Event_KeystoreRollback extends Event {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_KeystoreRollback);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_KeystoreRollback);
 }
 
 
@@ -530,7 +539,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'Event.keystoreRollback()';
+    return 'Event.keystoreRollback()';
 }
 
 
@@ -558,16 +567,18 @@ $Event_HiddenOpsAbandonedCopyWith<Event_HiddenOpsAbandoned> get copyWith => _$Ev
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_HiddenOpsAbandoned&&(identical(other.count, count) || other.count == count));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_HiddenOpsAbandoned&&(identical(other.count, count) || other.count == count));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,count);
+int get hashCode {
+    return Object.hash(runtimeType,count);
+}
 
 @override
 String toString() {
-  return 'Event.hiddenOpsAbandoned(count: $count)';
+    return 'Event.hiddenOpsAbandoned(count: $count)';
 }
 
 
@@ -624,16 +635,18 @@ $Event_LaggedCopyWith<Event_Lagged> get copyWith => _$Event_LaggedCopyWithImpl<E
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_Lagged&&(identical(other.missed, missed) || other.missed == missed));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_Lagged&&(identical(other.missed, missed) || other.missed == missed));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,missed);
+int get hashCode {
+    return Object.hash(runtimeType,missed);
+}
 
 @override
 String toString() {
-  return 'Event.lagged(missed: $missed)';
+    return 'Event.lagged(missed: $missed)';
 }
 
 
@@ -691,16 +704,18 @@ $Event_OpStateCopyWith<Event_OpState> get copyWith => _$Event_OpStateCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_OpState&&(identical(other.op, op) || other.op == op)&&(identical(other.state, state) || other.state == state));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_OpState&&(identical(other.op, op) || other.op == op)&&(identical(other.state, state) || other.state == state));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,op,state);
+int get hashCode {
+    return Object.hash(runtimeType,op,state);
+}
 
 @override
 String toString() {
-  return 'Event.opState(op: $op, state: $state)';
+    return 'Event.opState(op: $op, state: $state)';
 }
 
 
@@ -769,16 +784,18 @@ $Event_BalanceChangedCopyWith<Event_BalanceChanged> get copyWith => _$Event_Bala
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_BalanceChanged&&(identical(other.account, account) || other.account == account)&&(identical(other.chain, chain) || other.chain == chain)&&(identical(other.token, token) || other.token == token));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_BalanceChanged&&(identical(other.account, account) || other.account == account)&&(identical(other.chain, chain) || other.chain == chain)&&(identical(other.token, token) || other.token == token));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,account,chain,token);
+int get hashCode {
+    return Object.hash(runtimeType,account,chain,token);
+}
 
 @override
 String toString() {
-  return 'Event.balanceChanged(account: $account, chain: $chain, token: $token)';
+    return 'Event.balanceChanged(account: $account, chain: $chain, token: $token)';
 }
 
 
@@ -822,7 +839,7 @@ as String,
 
 
 class Event_HistoryAdded extends Event {
-  const Event_HistoryAdded({required this.account, required this.chain, required final  List<HistoryItem> items}): _items = items,super._();
+  const Event_HistoryAdded({required this.account, required this.chain, required  List<HistoryItem> items}): _items = items,super._();
   
 
  final  String account;
@@ -845,16 +862,18 @@ $Event_HistoryAddedCopyWith<Event_HistoryAdded> get copyWith => _$Event_HistoryA
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_HistoryAdded&&(identical(other.account, account) || other.account == account)&&(identical(other.chain, chain) || other.chain == chain)&&const DeepCollectionEquality().equals(other._items, _items));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_HistoryAdded&&(identical(other.account, account) || other.account == account)&&(identical(other.chain, chain) || other.chain == chain)&&const DeepCollectionEquality().equals(other.items, _items));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,account,chain,const DeepCollectionEquality().hash(_items));
+int get hashCode {
+    return Object.hash(runtimeType,account,chain,const DeepCollectionEquality().hash(_items));
+}
 
 @override
 String toString() {
-  return 'Event.historyAdded(account: $account, chain: $chain, items: $items)';
+    return 'Event.historyAdded(account: $account, chain: $chain, items: $items)';
 }
 
 
@@ -913,16 +932,18 @@ $Event_StateChangedCopyWith<Event_StateChanged> get copyWith => _$Event_StateCha
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_StateChanged&&(identical(other.rev, rev) || other.rev == rev));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_StateChanged&&(identical(other.rev, rev) || other.rev == rev));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,rev);
+int get hashCode {
+    return Object.hash(runtimeType,rev);
+}
 
 @override
 String toString() {
-  return 'Event.stateChanged(rev: $rev)';
+    return 'Event.stateChanged(rev: $rev)';
 }
 
 
@@ -974,7 +995,7 @@ class Event_ProfileIndexMismatch extends Event {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_ProfileIndexMismatch);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_ProfileIndexMismatch);
 }
 
 
@@ -983,7 +1004,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'Event.profileIndexMismatch()';
+    return 'Event.profileIndexMismatch()';
 }
 
 
@@ -1006,7 +1027,7 @@ class Event_ProfileRollback extends Event {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_ProfileRollback);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_ProfileRollback);
 }
 
 
@@ -1015,7 +1036,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'Event.profileRollback()';
+    return 'Event.profileRollback()';
 }
 
 
@@ -1038,7 +1059,7 @@ class Event_ProfileDamaged extends Event {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_ProfileDamaged);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is Event_ProfileDamaged);
 }
 
 
@@ -1047,7 +1068,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'Event.profileDamaged()';
+    return 'Event.profileDamaged()';
 }
 
 
@@ -1065,7 +1086,7 @@ mixin _$OpState {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OpState);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is OpState);
 }
 
 
@@ -1074,7 +1095,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'OpState()';
+    return 'OpState()';
 }
 
 
@@ -1254,16 +1275,18 @@ $OpState_LandedCopyWith<OpState_Landed> get copyWith => _$OpState_LandedCopyWith
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OpState_Landed&&(identical(other.block, block) || other.block == block)&&(identical(other.hash, hash) || other.hash == hash));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is OpState_Landed&&(identical(other.block, block) || other.block == block)&&(identical(other.hash, hash) || other.hash == hash));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,block,hash);
+int get hashCode {
+    return Object.hash(runtimeType,block,hash);
+}
 
 @override
 String toString() {
-  return 'OpState.landed(block: $block, hash: $hash)';
+    return 'OpState.landed(block: $block, hash: $hash)';
 }
 
 
@@ -1321,16 +1344,18 @@ $OpState_ConsumedCopyWith<OpState_Consumed> get copyWith => _$OpState_ConsumedCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OpState_Consumed&&(identical(other.basis, basis) || other.basis == basis));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is OpState_Consumed&&(identical(other.basis, basis) || other.basis == basis));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,basis);
+int get hashCode {
+    return Object.hash(runtimeType,basis);
+}
 
 @override
 String toString() {
-  return 'OpState.consumed(basis: $basis)';
+    return 'OpState.consumed(basis: $basis)';
 }
 
 
@@ -1388,16 +1413,18 @@ $OpState_RevertedCopyWith<OpState_Reverted> get copyWith => _$OpState_RevertedCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OpState_Reverted&&(identical(other.block, block) || other.block == block)&&(identical(other.hash, hash) || other.hash == hash));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is OpState_Reverted&&(identical(other.block, block) || other.block == block)&&(identical(other.hash, hash) || other.hash == hash));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,block,hash);
+int get hashCode {
+    return Object.hash(runtimeType,block,hash);
+}
 
 @override
 String toString() {
-  return 'OpState.reverted(block: $block, hash: $hash)';
+    return 'OpState.reverted(block: $block, hash: $hash)';
 }
 
 
@@ -1455,16 +1482,18 @@ $OpState_ExpiredCopyWith<OpState_Expired> get copyWith => _$OpState_ExpiredCopyW
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OpState_Expired&&(identical(other.basis, basis) || other.basis == basis));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is OpState_Expired&&(identical(other.basis, basis) || other.basis == basis));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,basis);
+int get hashCode {
+    return Object.hash(runtimeType,basis);
+}
 
 @override
 String toString() {
-  return 'OpState.expired(basis: $basis)';
+    return 'OpState.expired(basis: $basis)';
 }
 
 
@@ -1521,16 +1550,18 @@ $OpState_InFlightCopyWith<OpState_InFlight> get copyWith => _$OpState_InFlightCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OpState_InFlight&&(identical(other.detail, detail) || other.detail == detail));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is OpState_InFlight&&(identical(other.detail, detail) || other.detail == detail));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,detail);
+int get hashCode {
+    return Object.hash(runtimeType,detail);
+}
 
 @override
 String toString() {
-  return 'OpState.inFlight(detail: $detail)';
+    return 'OpState.inFlight(detail: $detail)';
 }
 
 

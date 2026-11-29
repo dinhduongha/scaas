@@ -12,7 +12,7 @@ proving for clients. For the terms used here (op, form, `proofSystemId`, SV) see
   §9.1, CTR-PQZ-10. The node side is P6f, the client side (`prove`) P6h.
 - **Byte layouts:** the input, the output, the decoder rules and both proof formats are specified byte by byte in
   [pq-zero-knowledge.md §8.1 "Serialization v1"](../../docs/contracts/pq-zero-knowledge.md#serialization).
-- **Language:** Rust 1.97.1, safe code apart from the C ABI entry, the worker's job hand-off and (feature `pqzl-c`
+- **Language:** Rust 1.100.1, safe code apart from the C ABI entry, the worker's job hand-off and (feature `pqzl-c`
   only) the calls into the PQZL C core.
 - **PQZL backend (CTR-PQZ-09):** the Rust crate [`pqzl`](../pqzl/rust/README.md) by default (feature `pqzl-rust`,
   since 2026-10-18); the C core is opt-in (feature `pqzl-c`). Both give the same proofs and verdicts. See "PQZL

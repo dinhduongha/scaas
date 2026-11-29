@@ -146,7 +146,7 @@ file, `fixture-disclose-receiver-rnd33`:
 
 ## Build (D12)
 
-`build.sh` uses stable Rust 1.97.1 and clang 18: no nightly, no cargo-fuzz.
+`build.sh` uses stable Rust 1.100.1 and clang 18: no nightly, no cargo-fuzz.
 
 - **Rust side.** The oracles (this crate, a `staticlib`), `pqz-ffi`, `pqz-stmt`, `pqzl` and `pqzh-ligero` are
   instrumented by rustc's sanitizer-coverage pass on stable flags (`-C passes=sancov-module` with

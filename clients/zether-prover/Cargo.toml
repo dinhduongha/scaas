@@ -2,7 +2,7 @@
 name = "zether-prover"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.97.1"
+rust-version = "1.100.1"
 publish = false
 description = "Zether client: R33 conf keys, lifted ElGamal, Sigma + Bulletproofs prover/verifier (BLS12-381; bn254 behind the legacy `bn254` feature), WASM. UNAUDITED."
 
@@ -54,7 +54,7 @@ thiserror = "2"
 scaas-ct = { path = "../scaas-ct" }
 # ua-rs-sign T14b (spec no-decryption-oracle §4.7, Fable P3-4): `zether-read-balance --cache-box` opens the holder's own
 # balance-cache box (clientkeys `sealBalanceCache`: AES-256-GCM); the pin of scaas-ua
-aes-gcm = { version = "=0.11.1", default-features = false, features = ["aes", "alloc"] }
+aes-gcm = { version = "0.11.1", default-features = false, features = ["aes", "alloc"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = "0.2"

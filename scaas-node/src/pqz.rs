@@ -242,7 +242,7 @@ pub fn fee_mismatch(p: u64, e: U256, tx: U256, vf: u64, md: U256) -> String {
 
 impl Verifier {
     pub fn new(cfg: &PqzVerifierCfg) -> anyhow::Result<Self> {
-        let http = reqwest::Client::builder()
+        let http = scaas_rpc::tls::client_builder()
             .timeout(Duration::from_millis(cfg.timeout_ms))
             .build()?;
         let backoff = ENDPOINT_BACKOFF.max(Duration::from_millis(cfg.timeout_ms.saturating_mul(4)));

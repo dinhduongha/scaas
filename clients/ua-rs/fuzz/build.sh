@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 # Builds ua-rs's libFuzzer binary (ua-rs-sign T11) into clients/ua-rs/target/fuzz/ua-fuzz, under scripts/capped:
 #   scripts/capped clients/ua-rs/fuzz/build.sh
-# pqz-core/fuzz's pattern: stable Rust (1.97.1, the root rust-toolchain.toml), no nightly / cargo-fuzz; this crate (the
+# pqz-core/fuzz's pattern: stable Rust (1.100.1, the root rust-toolchain.toml), no nightly / cargo-fuzz; this crate (the
 # oracles, src/lib.rs, which exports LLVMFuzzerTestOneInput) with scaas-ua instrumented by rustc's sanitizer-coverage pass
 # (stable -C flags; overflow checks and debug assertions on, panic = abort), linked by clang 18 with libFuzzer
 # (-fsanitize=fuzzer,address,undefined). --target keeps the flags off build scripts. One binary for every target: run.sh

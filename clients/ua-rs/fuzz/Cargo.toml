@@ -8,7 +8,7 @@ publish = false
 
 # The oracles of the libFuzzer targets of ua-rs (ua-rs-sign T11; spec §9.3): a staticlib that exports
 # LLVMFuzzerTestOneInput itself (the target named by UA_FUZZ_TARGET), linked by build.sh with clang 18's libFuzzer, on
-# pqz-core/fuzz's pattern (stable 1.97.1, sancov RUSTFLAGS, no nightly / cargo-fuzz). Feature `vectors` of scaas-ua: the
+# pqz-core/fuzz's pattern (stable 1.100.1, sancov RUSTFLAGS, no nightly / cargo-fuzz). Feature `vectors` of scaas-ua: the
 # bounded reader's parse counter and the backup payload reader (test-only entry points; never a release build).
 [lib]
 crate-type = ["staticlib"]

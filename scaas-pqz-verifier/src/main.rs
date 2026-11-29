@@ -9,6 +9,8 @@ use scaas_pqz_verifier::{chain::Rpc, http, Config, Service, VerdictKey};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    // rustls's provider for any client built outside scaas_rpc::tls (reqwest is built `rustls-no-provider`)
+    scaas_rpc::tls::install_default_provider();
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),

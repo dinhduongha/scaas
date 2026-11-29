@@ -68,7 +68,7 @@ impl Http {
     /// Each request is bounded by `timeout_ms` (and by a read's deadline when it has one).
     pub fn new(timeout_ms: u64) -> Result<Self, crate::RpcError> {
         #[cfg(not(target_arch = "wasm32"))]
-        let client = reqwest::Client::builder()
+        let client = crate::tls::client_builder()
             .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(|_| crate::RpcError::argument("the HTTP client could not be built"))?;
