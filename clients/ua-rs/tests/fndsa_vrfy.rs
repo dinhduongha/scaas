@@ -99,7 +99,7 @@ fn falcon_rs_keys_and_signs_as_pqclean() {
         );
         assert!(round3(kind, &pk, m, &ssig));
     });
-    println!("{n} wallet cases, falcon-rs = PQClean; digest {digest}");
+    println!("{n} wallet cases; digest {digest} (PQClean's)");
     assert_eq!((n, digest.as_str()), (sign::CASES, sign::DIGEST));
 }
 
@@ -121,7 +121,7 @@ fn falcon_rs_key_pairs_equal_pqclean_over_many_seeds() {
         );
     });
     println!(
-        "{n} key pairs, falcon-rs = PQClean; digest {digest}; {:.1} s",
+        "{n} key pairs; digest {digest} (PQClean's); {:.1} s",
         t.elapsed().as_secs_f64()
     );
     assert_eq!(
