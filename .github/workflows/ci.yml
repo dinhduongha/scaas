@@ -70,7 +70,7 @@
 #                          user-profiles review E-2); the vectors cell also: cargo test --features vectors --test pqz_wallet_rows -- --ignored --exact write_wallet_rows; git diff --exit-code (wallet_state.json stays what its generator writes)
 #   ua-rs-features:        plan T42: in clients/ua-rs, bash runs/fam-sizes.sh: cargo build --locked --release --example fam_size with no family, each
 #                          fam-<row> alone and all on (wallet always), each probe's size printed
-#   ua-rs-targets:         compile only, no run (MD-5, plan T0 / T18), wasm32-unknown-unknown, aarch64-linux-android (NDK clang, API 24), aarch64-apple-ios (macOS): cargo build --locked --lib --target <t> <cell> in ua-rs
+#   ua-rs-targets:         compile only, no run (MD-5, plan T0 / T18), wasm32-unknown-unknown, aarch64-linux-android (NDK r30 LTS clang, API 24), aarch64-apple-ios (macOS): cargo build --locked --lib --target <t> <cell> in ua-rs
 #                          for the default, --no-default-features, signers, json, pq, wallet, zether, pqz at n2048-kmax1024; then cargo build --locked --lib --target <t> in ua-c
 #   ua-rs-fndsa-wasm:      CLI-UAL-66 (Fable audit FR-4, FR-5): in clients/ua-rs: cargo test --release --locked --no-default-features --features vectors
 #                          --test fndsa_vrfy -- --include-ignored (the key pairs of 1,000 seeds per degree, falcon-rs = PQClean natively);
@@ -1197,11 +1197,17 @@ jobs:
             clients/ua-rs
             clients/ua-c
           key: ${{ matrix.target }}
-      # the NDK the runner image carries; API 24
-      - name: NDK clang
+      # the NDK's newest LTS, r30 (the 2026 LTS, owner 2026-11-29: an LTS line where the upstream has one), not the image's
+      # default NDK (ANDROID_NDK_HOME: r27 on ubuntu-26.04); installed by the image's sdkmanager when the image lacks it; API 24
+      - name: NDK r30 (LTS) clang
         if: matrix.target == 'aarch64-linux-android'
+        env:
+          ANDROID_NDK_VERSION: "30.0.16248370"
         run: |
-          b="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          d="$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION"
+          [ -d "$d" ] || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ANDROID_NDK_VERSION" >/dev/null
+          grep -qx "Pkg.Revision = $ANDROID_NDK_VERSION" "$d/source.properties"
+          b="$d/toolchains/llvm/prebuilt/linux-x86_64/bin"
           {
             echo "CC_aarch64_linux_android=$b/aarch64-linux-android24-clang"
             echo "AR_aarch64_linux_android=$b/llvm-ar"
