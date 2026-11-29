@@ -322,6 +322,36 @@ in the pool circuit every value is two 32-bit limbs with bit decompositions (64 
   schedule.
 - Every grade: a small pool gives a small set. Ragequit exits and association-set exclusions remove members.
 
+### 9.4 A transaction cap of 32 M instead of 2^24
+
+Asked 2026-11-29: would raising the per-transaction cap on the SCaaS testnet from 2^24 (EIP-7825) to 2^25 ≈ 33.5 M let
+each operation run in one transaction? The precompile is unchanged; only the cap moves. All figures [estimate].
+
+| Operation | Under 2^24 | Under 2^25, one transaction |
+|---|---|---|
+| Hidden deposit, (a): op 1 (PQZL) + `R_NOTE_IN` (PQZH) | two transactions (≈ 9.17 M [measured] + ≈ 13.5–14.8 M) | two proofs in one transaction ≈ 23–24 M: fits |
+| Public withdraw, depth 32, `ALL` | ≈ 12.2 M, one transaction | unchanged |
+| Public withdraw with the association tree | ≈ 14.7 M, one transaction | unchanged |
+| Hidden withdraw, steps A + B | two transactions (≈ 12.2 M + ≈ 15–16 M) | two proofs in one transaction ≈ 27–28 M: fits; one merged Ligero circuit (one ≈ 145 KB fixed part instead of two, ≈ 150 rows ⇒ ≈ 255 KB + 18,816 B of outputs) ≈ 17–18 M: fits with headroom, still over 2^24 |
+
+State gas is a separate dimension (EIP-8037); the testnet's block limit is 200 M gas, so inclusion is not the limit.
+
+What it would cost and buy:
+
+- **Gas is not saved.** The calldata floor is per byte, so two proofs cost about the same in one transaction as in two
+  (one base cost of 21,000 less). The gain is atomicity, which the SDK's single operation and the seed recovery of a
+  pending step-1 credit already give ([ARCH-POS-31](../decisions.md#ARCH-POS-31)).
+- **The two-transaction path stays everywhere.** Ethereum and most chains keep 2^24; the rules "no assumption about a
+  chain" and "one rule on every chain" keep the split path on every chain. A one-transaction path would be an extra
+  entry chosen by the SDK from the chain's measured cap (as the PQ registration split chooses by the block limit), with
+  its own code and audit surface.
+- **The testnet stands for customer chains.** At 32 M the split path would get less real use there.
+- **The node changes.** EIP-7825's cap is a constant in Nethermind; a raised cap needs a chainspec parameter in the
+  `pqz-nethermind` build and a chain reset, and the txpool's transaction-size limit must admit ≈ 330–500 KB of calldata.
+
+Owner ruling 2026-11-29: the SCaaS testnet keeps 2^24. The research spike measures both merged forms (one-transaction
+deposit, one-circuit hidden withdraw); a switchable 32 M cap on the testnet is reconsidered on those measurements.
+
 ## 10. Fit with the repository's rules
 
 | Rule | How the design meets it | Residual |

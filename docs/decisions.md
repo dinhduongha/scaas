@@ -839,6 +839,10 @@ PQZ:
   debit) and recorded with the credit, so a freeze between the steps leaves no credit half-admitted; ragequit stays open
   once the leaf is in the tree. The two steps reveal nothing beyond the deposit's depositor UA and time, plus the gap
   between them.
+- **The SCaaS testnet keeps the 2^24 transaction cap** (EIP-7825); it is not raised to 32 M for the pool. Under 2^25
+  the hidden deposit (two proofs, ≈ 23–24 M) and the hidden withdraw (two proofs ≈ 27–28 M, one merged circuit
+  ≈ 17–18 M) would each fit one transaction [estimate], but the split path stays on every chain and gas is not saved.
+  The spike measures both merged forms; a switchable 32 M cap on the testnet is reconsidered on those numbers.
 
 Zether:
 - **Withdraw proof: PLONK / KZG over BLS12-381** with our own universal multi-party ceremony, open to contributors (sound
