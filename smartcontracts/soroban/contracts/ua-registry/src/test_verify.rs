@@ -631,7 +631,7 @@ const RP_ID_HASH: [u8; 32] = [0x5a; 32];
 /// `(key_data, auth)` for `ua_msg(webauthn-p256, metatx, digest)` with the given clientDataJSON tail after the challenge.
 fn passkey(env: &Env, digest: &BytesN<32>, tail: &str) -> (Bytes, Bytes) {
     let sk = SigningKey::from_bytes(&[7u8; 32].into()).unwrap();
-    let pt = sk.verifying_key().to_encoded_point(false);
+    let pt = sk.verifying_key().to_sec1_point(false);
     let mut kd = pt.as_bytes()[1..].to_vec();
     kd.extend_from_slice(&RP_ID_HASH);
     let kd = b(env, &kd);
@@ -649,7 +649,7 @@ fn passkey(env: &Env, digest: &BytesN<32>, tail: &str) -> (Bytes, Bytes) {
     let mut signed = auth_data.clone();
     signed.extend_from_slice(&env.crypto().sha256(&b(env, cdj.as_bytes())).to_array());
     let sig: Signature = sk.sign(&signed);
-    let sig = sig.normalize_s().unwrap_or(sig).to_bytes();
+    let sig = sig.normalize_s().to_bytes();
     (
         kd,
         b(env, &abi_encode_webauthn(&auth_data, cdj.as_bytes(), &sig)),
