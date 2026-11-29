@@ -16,6 +16,11 @@ nothing in it.
 | `src/kat.rs`, `src/bin/pool_kat.rs` | the vectors `smartcontracts/evm/test/research/pool/poseidon2q-kat.json` (`write`, `check`) |
 | `sis_size.py` | the SIS (Ajtai) hash sizing model (H2), output `runs/2026-11-30-h2-sis.txt`; every figure an estimate |
 | `tests/hash.rs` | the vectors file is this build's; tree paths; domain separation |
+| `src/lig.rs` | pqzh's Ligero prove / verify, copied and generic over the circuit (source and differences in its header) |
+| `src/cs.rs` | the constraint builder: row groups and triples, linear forms, ring rows, ranges, norms, the hash gadget |
+| `src/rel.rs` | the relations (a) public withdraw, (b) + association tree, (a') step A, (c) `R_NOTE_IN`, (d) `R_NOTE_OUT`, (e) merged hidden withdraw; the proven-insert variant; fixtures; mutants |
+| `src/run.rs`, `src/bin/pool_measure.rs` | prove / verify helpers; rows, proof bytes, gas per relation and the (f) preset search |
+| `tests/lig.rs`, `tests/neg.rs`, `tests/mutants.rs` | the copy against the crate; negative tests with positive controls; the mutant records |
 | `runs/` | committed summaries per step |
 
 Rerun (from the repository root; heavy steps through `scripts/capped`, one at a time):
@@ -24,5 +29,6 @@ Rerun (from the repository root; heavy steps through `scripts/capped`, one at a 
 python3 -I pqz-core/research/pool-spike/gen_params.py --check
 CARGO_INCREMENTAL=0 scripts/capped cargo test --manifest-path pqz-core/research/pool-spike/Cargo.toml --release --offline -j2
 CARGO_INCREMENTAL=0 scripts/capped cargo run --manifest-path pqz-core/research/pool-spike/Cargo.toml --release --offline -j2 --bin pool_kat -- check
+CARGO_INCREMENTAL=0 scripts/capped cargo run --manifest-path pqz-core/research/pool-spike/Cargo.toml --release --offline -j2 --bin pool_measure
 (cd smartcontracts/evm && PATH=<the pinned Foundry 1.9.0>/bin:$PATH ../../scripts/capped forge test --match-path test/research/pool/PoolHashGas.t.sol -vv)
 ```

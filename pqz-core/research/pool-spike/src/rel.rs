@@ -1,0 +1,574 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The pool relations of the spike (working design, not a spec; research code, UNAUDITED):
+//!   withdraw   (a) public amount, depth 32, association mode ALL, change note, context word; (b) + the association
+//!              tree (the label as a leaf of a second depth-32 tree under `aspRoot`); (a') the hidden withdraw's step A
+//!              (the amount behind c_w = H_cw(w_lo, w_hi, rho_w)); (e) the merged hidden withdraw (step A and the
+//!              encryption of w of step B in one circuit)
+//!   note_in    (c) R_NOTE_IN: the step-1 credit (u, v_t) under pk_pool opens to digits d < 16, the new leaf commits
+//!              to v = sum d_i 16^i (two 32-bit limbs) and the public label
+//!   note_out   (d) R_NOTE_OUT: c_w opens to w, and (u, v_R, v_a) encrypt w to pk_R and its auditor copy to pk_a with
+//!              one (r, e1)
+//! Note `(v, label, a, rho)`, `a = H_addr(nk)`, leaf `H_leaf(v_lo, v_hi, label, a, rho)`, `nf = H_nf(nk, rho)`. The
+//! encryption rows are PQZ's (the crate's `R_DS` / `R_TX` legs: norms 36 / 164 / 64 at n2048-kmax1024).
+
+use crate::cs::{sum, B, V};
+use crate::hash::{self, D8, TAG_ADDR, TAG_CW, TAG_LEAF, TAG_NF};
+use pqzh_ligero::fq::Fq;
+use pqzh_ligero::ring::{a_matrix, digits, Poly, DELTA, K};
+use pqzh_ligero::set::{BETA_2, BETA_E, BETA_S};
+
+/// A deliberately broken builder (mutation testing): each drops one binding the negative tests rely on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mutant {
+    DropRoot,
+    DropAsp,
+    DropNf,
+    DropLo,
+    DropCtx,
+    DropVRow,
+}
+
+#[derive(Clone, Debug)]
+pub struct Note {
+    pub v: u64,
+    pub label: D8,
+    pub nk: D8,
+    pub rho: D8,
+}
+
+pub fn limbs(x: u64) -> [Fq; 2] {
+    [Fq(x & 0xffff_ffff), Fq(x >> 32)]
+}
+
+impl Note {
+    pub fn addr(&self) -> D8 {
+        hash::sponge(TAG_ADDR, &self.nk)
+    }
+    pub fn leaf(&self) -> D8 {
+        leaf_of(self.v, &self.label, &self.addr(), &self.rho)
+    }
+    pub fn nf(&self) -> D8 {
+        hash::sponge(TAG_NF, &[self.nk, self.rho].concat())
+    }
+}
+
+pub fn leaf_of(v: u64, label: &D8, a: &D8, rho: &D8) -> D8 {
+    hash::sponge(TAG_LEAF, &[&limbs(v)[..], label, a, rho].concat())
+}
+
+pub fn cw_of(w: u64, rho_w: &D8) -> D8 {
+    hash::sponge(TAG_CW, &[&limbs(w)[..], rho_w].concat())
+}
+
+/// a ciphertext's public side: one u, one v per leg under its key
+#[derive(Clone)]
+pub struct Ct {
+    pub pks: Vec<Vec<Poly>>,
+    pub u: Vec<Poly>,
+    pub vs: Vec<Poly>,
+}
+
+/// its randomness: r, e1 (N each), e2 per leg (16)
+#[derive(Clone)]
+pub struct CtWit {
+    pub r: Vec<i64>,
+    pub e1: Vec<i64>,
+    pub e2: Vec<Vec<i64>>,
+}
+
+#[derive(Clone)]
+pub enum Amount {
+    Public(u64),
+    /// step A: c_w in the statement
+    Committed(D8),
+    /// merged: the encryption of w in the statement
+    Encrypted(Ct),
+}
+
+#[derive(Clone)]
+pub struct Withdraw {
+    pub root: D8,
+    /// the change leaf's insertion proven in the circuit: the next index, the stored frontier (filled subtrees) and the
+    /// new root (the contract then writes the root without hashing)
+    pub insert: Option<(u64, Vec<D8>, D8)>,
+    pub asp_root: Option<D8>,
+    pub nf: D8,
+    pub change: D8,
+    pub amount: Amount,
+    pub fee: u64,
+    pub ctx: [u32; 8],
+}
+
+#[derive(Clone)]
+pub struct WithdrawWit {
+    pub note: Note,
+    pub idx: u64,
+    pub path: Vec<D8>,
+    pub asp_idx: u64,
+    pub asp_path: Vec<D8>,
+    pub w: u64,
+    pub rho_w: D8,
+    pub ct: Option<CtWit>,
+    pub change_v: u64,
+    pub change_a: D8,
+    pub change_rho: D8,
+}
+
+#[derive(Clone)]
+pub struct NoteIn {
+    pub ct: Ct,
+    pub cm: D8,
+    pub label: D8,
+    pub ctx: [u32; 8],
+}
+
+#[derive(Clone)]
+pub struct NoteInWit {
+    pub v: u64,
+    pub a: D8,
+    pub rho: D8,
+    pub ct: CtWit,
+}
+
+#[derive(Clone)]
+pub struct NoteOut {
+    pub cw: D8,
+    pub ct: Ct,
+    pub ctx: [u32; 8],
+}
+
+#[derive(Clone)]
+pub struct NoteOutWit {
+    pub w: u64,
+    pub rho_w: D8,
+    pub ct: CtWit,
+}
+
+// ---- statement bytes (the transcript's input; field elements and coefficients as 8-byte big-endian words) ----
+
+fn put(out: &mut Vec<u8>, xs: &[Fq]) {
+    for x in xs {
+        out.extend_from_slice(&x.0.to_be_bytes());
+    }
+}
+fn put_polys(out: &mut Vec<u8>, ps: &[Poly], n: usize) {
+    for p in ps {
+        for &c in &p[..n] {
+            out.extend_from_slice(&(c.rem_euclid(pqzh_ligero::fq::Q as i64) as u64).to_be_bytes());
+        }
+    }
+}
+fn put_ct(out: &mut Vec<u8>, c: &Ct) {
+    for pk in &c.pks {
+        put_polys(out, pk, 64);
+    }
+    put_polys(out, &c.u, 64);
+    put_polys(out, &c.vs, 16);
+}
+fn put_ctx(out: &mut Vec<u8>, ctx: &[u32; 8], m: Option<Mutant>) {
+    if m != Some(Mutant::DropCtx) {
+        ctx.iter()
+            .for_each(|x| out.extend_from_slice(&x.to_be_bytes()));
+    }
+}
+
+impl Withdraw {
+    pub fn op(&self) -> u8 {
+        match (&self.amount, self.asp_root.is_some()) {
+            (Amount::Public(_), false) => 0xa1,
+            (Amount::Public(_), true) => 0xa2,
+            (Amount::Committed(_), _) => 0xa5,
+            (Amount::Encrypted(_), _) => 0xa6,
+        }
+    }
+    pub fn bytes(&self, m: Option<Mutant>) -> Vec<u8> {
+        let mut o = vec![];
+        put(&mut o, &self.root);
+        if let Some(a) = &self.asp_root {
+            put(&mut o, a);
+        }
+        put(&mut o, &self.nf);
+        put(&mut o, &self.change);
+        if let Some((i, f, r)) = &self.insert {
+            o.extend_from_slice(&i.to_be_bytes());
+            f.iter().for_each(|d| put(&mut o, d));
+            put(&mut o, r);
+        }
+        match &self.amount {
+            Amount::Public(w) => o.extend_from_slice(&w.to_be_bytes()),
+            Amount::Committed(c) => put(&mut o, c),
+            Amount::Encrypted(c) => put_ct(&mut o, c),
+        }
+        o.extend_from_slice(&self.fee.to_be_bytes());
+        put_ctx(&mut o, &self.ctx, m);
+        o
+    }
+}
+
+impl NoteIn {
+    pub const OP: u8 = 0xa3;
+    pub fn bytes(&self, m: Option<Mutant>) -> Vec<u8> {
+        let mut o = vec![];
+        put_ct(&mut o, &self.ct);
+        put(&mut o, &self.cm);
+        put(&mut o, &self.label);
+        put_ctx(&mut o, &self.ctx, m);
+        o
+    }
+}
+
+impl NoteOut {
+    pub const OP: u8 = 0xa4;
+    pub fn bytes(&self, m: Option<Mutant>) -> Vec<u8> {
+        let mut o = vec![];
+        put(&mut o, &self.cw);
+        put_ct(&mut o, &self.ct);
+        put_ctx(&mut o, &self.ctx, m);
+        o
+    }
+}
+
+// ---- gadgets ----
+
+fn ctx_bind(b: &mut B, ctx: &[u32; 8], m: Option<Mutant>) {
+    let s = b.frees(&ctx.map(|x| Fq(x as u64)));
+    if m != Some(Mutant::DropCtx) {
+        for (x, &c) in s.iter().zip(ctx) {
+            b.eq_pub(x, Fq(c as u64));
+        }
+    }
+}
+
+/// a value < 2^32 in a free slot with its 32 range bits
+fn limb(b: &mut B, x: u64) -> V {
+    let v = b.free(Fq(x));
+    b.range(&v, 32, 0);
+    v
+}
+
+/// 16 digits < 16 (Free slot + 4 bits each) and the two limbs they form
+fn digit_limbs(b: &mut B, x: u64) -> (Vec<V>, V, V) {
+    let ds: Vec<V> = digits(x)
+        .iter()
+        .map(|&d| {
+            let v = b.free(Fq(d as u64));
+            b.range(&v, 4, 0);
+            v
+        })
+        .collect();
+    let lim = |s: &[V]| {
+        sum(&s
+            .iter()
+            .enumerate()
+            .map(|(i, d)| d.scale(Fq(1 << (4 * i))))
+            .collect::<Vec<_>>())
+    };
+    let (lo, hi) = (lim(&ds[..8]), lim(&ds[8..]));
+    (ds, lo, hi)
+}
+
+/// u = A^T r + e1, v_x = pk_x^T r + e2_x + Delta d (k < 16) for every leg x, with the norms of r, e1, e2_x
+fn enc(b: &mut B, ct: &Ct, w: &CtWit, ds: &[V], m: Option<Mutant>) {
+    use crate::cs::Ring;
+    let r = b.short(&w.r, BETA_S);
+    let e1 = b.short(&w.e1, BETA_E);
+    let x: Vec<usize> = r.iter().map(|v| v.t[0].0).collect();
+    let a = a_matrix();
+    let rhs = |ps: &[Poly], kk: usize| {
+        ps.iter()
+            .flat_map(|p| p[..kk].iter().map(|&c| Fq::from_i64(c)))
+            .collect()
+    };
+    b.rings.push(Ring {
+        mat: (0..K)
+            .map(|i| (0..K).map(|j| a[j * K + i]).collect())
+            .collect(),
+        kk: 64,
+        x: x.clone(),
+        extra: e1,
+        rhs: rhs(&ct.u, 64),
+    });
+    for (leg, pk) in ct.pks.iter().enumerate() {
+        let e2 = b.short(&w.e2[leg], BETA_2);
+        if m == Some(Mutant::DropVRow) {
+            continue;
+        }
+        let extra = (0..16)
+            .map(|k| e2[k].lin(Fq::ONE, &ds[k], Fq(DELTA as u64)))
+            .collect();
+        b.rings.push(Ring {
+            mat: vec![pk.clone()],
+            kk: 16,
+            x: x.clone(),
+            extra,
+            rhs: rhs(&ct.vs[leg..leg + 1], 16),
+        });
+    }
+}
+
+fn konst8(x: &D8) -> Vec<V> {
+    x.iter().map(|&c| V::konst(c)).collect()
+}
+
+// ---- relations ----
+
+pub fn withdraw(s: &Withdraw, w: &WithdrawWit, ell: usize, m: Option<Mutant>) -> B {
+    let mut b = B::new(ell);
+    let n = &w.note;
+    let nk = b.frees(&n.nk);
+    let rho = b.frees(&n.rho);
+    let label = b.frees(&n.label);
+    let v = [limb(&mut b, n.v & 0xffff_ffff), limb(&mut b, n.v >> 32)];
+    let a = b.sponge(TAG_ADDR, &nk);
+    let cm = b.sponge(TAG_LEAF, &[&v[..], &label, &a, &rho].concat());
+    let root = b.path(&cm, w.idx, &w.path);
+    if m != Some(Mutant::DropRoot) {
+        b.eq_pub8(&root, &s.root);
+    }
+    let nf = b.sponge(TAG_NF, &[&nk[..], &rho].concat());
+    if m != Some(Mutant::DropNf) {
+        b.eq_pub8(&nf, &s.nf);
+    }
+    if let Some(ar) = &s.asp_root {
+        let r = b.path(&label, w.asp_idx, &w.asp_path);
+        if m != Some(Mutant::DropAsp) {
+            b.eq_pub8(&r, ar);
+        }
+    }
+    let wl: [V; 2] = match &s.amount {
+        Amount::Public(x) => limbs(*x).map(V::konst),
+        Amount::Committed(c) => {
+            let l = [limb(&mut b, w.w & 0xffff_ffff), limb(&mut b, w.w >> 32)];
+            let rw = b.frees(&w.rho_w);
+            let h = b.sponge(TAG_CW, &[&l[..], &rw].concat());
+            b.eq_pub8(&h, c);
+            l
+        }
+        Amount::Encrypted(ct) => {
+            let (ds, lo, hi) = digit_limbs(&mut b, w.w);
+            enc(
+                &mut b,
+                ct,
+                w.ct.as_ref().expect("ciphertext witness"),
+                &ds,
+                m,
+            );
+            [lo, hi]
+        }
+    };
+    let c = [
+        limb(&mut b, w.change_v & 0xffff_ffff),
+        limb(&mut b, w.change_v >> 32),
+    ];
+    // v_lo + 2^32 k = w_lo + fee_lo + c_lo; v_hi = w_hi + fee_hi + c_hi + k; k in {0, 1, 2, 3} (all sums < 2^35 < q)
+    let fl = limbs(s.fee);
+    let lo = (w.w & 0xffff_ffff) + (s.fee & 0xffff_ffff) + (w.change_v & 0xffff_ffff);
+    let k = b.free(Fq(lo >> 32));
+    b.range(&k, 2, 0);
+    if m != Some(Mutant::DropLo) {
+        b.eq(
+            &v[0].add(&k.scale(Fq(1 << 32))),
+            &wl[0].add(&c[0]).addc(fl[0]),
+        );
+    }
+    b.eq(&v[1], &wl[1].add(&c[1]).add(&k).addc(fl[1]));
+    let a2 = b.frees(&w.change_a);
+    let rho2 = b.frees(&w.change_rho);
+    let cm2 = b.sponge(TAG_LEAF, &[&c[..], &label, &a2, &rho2].concat());
+    b.eq_pub8(&cm2, &s.change);
+    if let Some((idx, filled, new_root)) = &s.insert {
+        // the frontier insert of hash::Tree with public bits: no selection products
+        let zeros = hash::zeros();
+        let mut cur = cm2;
+        for i in 0..hash::DEPTH {
+            cur = if (idx >> i) & 1 == 0 {
+                b.compress(&cur, &konst8(&zeros[i]))
+            } else {
+                b.compress(&konst8(&filled[i]), &cur)
+            };
+        }
+        b.eq_pub8(&cur, new_root);
+    }
+    ctx_bind(&mut b, &s.ctx, m);
+    b
+}
+
+pub fn note_in(s: &NoteIn, w: &NoteInWit, ell: usize, m: Option<Mutant>) -> B {
+    let mut b = B::new(ell);
+    let (ds, lo, hi) = digit_limbs(&mut b, w.v);
+    enc(&mut b, &s.ct, &w.ct, &ds, m);
+    let a = b.frees(&w.a);
+    let rho = b.frees(&w.rho);
+    let cm = b.sponge(
+        TAG_LEAF,
+        &[&[lo, hi][..], &konst8(&s.label), &a, &rho].concat(),
+    );
+    b.eq_pub8(&cm, &s.cm);
+    ctx_bind(&mut b, &s.ctx, m);
+    b
+}
+
+pub fn note_out(s: &NoteOut, w: &NoteOutWit, ell: usize, m: Option<Mutant>) -> B {
+    let mut b = B::new(ell);
+    let (ds, lo, hi) = digit_limbs(&mut b, w.w);
+    enc(&mut b, &s.ct, &w.ct, &ds, m);
+    let rw = b.frees(&w.rho_w);
+    let h = b.sponge(TAG_CW, &[&[lo, hi][..], &rw].concat());
+    b.eq_pub8(&h, &s.cw);
+    ctx_bind(&mut b, &s.ctx, m);
+    b
+}
+
+// ---- fixtures (deterministic) ----
+
+pub mod fixture {
+    use super::*;
+    use crate::hash::{expand, Tree};
+    use pqzh_ligero::client::{keygen, Rng};
+    use pqzh_ligero::ring::{encrypt, polys, N};
+
+    pub fn d8(tag: &str, i: u64) -> D8 {
+        expand(&[tag.as_bytes(), &i.to_be_bytes()].concat(), 8)
+            .try_into()
+            .unwrap()
+    }
+
+    pub fn note(i: u64, v: u64) -> Note {
+        Note {
+            v,
+            label: d8("label", i),
+            nk: d8("nk", i),
+            rho: d8("rho", i),
+        }
+    }
+
+    /// the pool tree with 6 deposits; the spent note at index 5 (bits 101); the association tree of their labels
+    pub struct Pool {
+        pub tree: Tree,
+        pub asp: Tree,
+        pub notes: Vec<Note>,
+    }
+
+    pub fn pool() -> Pool {
+        let notes: Vec<Note> = (0..6)
+            .map(|i| note(i, 1_000_000_007 * (i + 1) + (1 << 40)))
+            .collect();
+        let mut tree = Tree::new();
+        let mut asp = Tree::new();
+        for n in &notes {
+            tree.insert(n.leaf());
+            asp.insert(n.label);
+        }
+        Pool { tree, asp, notes }
+    }
+
+    /// a uniform key (the pool sink's pk_pool: expanded from a seed, no known secret)
+    pub fn uniform_pk(rng: &mut Rng) -> Vec<Poly> {
+        let q = pqzh_ligero::fq::Q;
+        (0..K)
+            .map(|_| std::array::from_fn(|_| pqzh_ligero::ring::centre(rng.next() % q)))
+            .collect()
+    }
+
+    /// an honest encryption of x to the keys (one shared r, e1)
+    pub fn encrypt_to(rng: &mut Rng, pks: Vec<Vec<Poly>>, x: u64) -> (Ct, CtWit) {
+        let r = rng.short(N, 1, BETA_S as i64);
+        let e1 = rng.short(N, 20, BETA_E as i64);
+        let e2: Vec<Vec<i64>> = pks
+            .iter()
+            .map(|_| rng.short(16, 20, BETA_2 as i64))
+            .collect();
+        let refs: Vec<&Vec<Poly>> = pks.iter().collect();
+        let msgs = vec![digits(x); pks.len()];
+        let (u, vs) = encrypt(&refs, &msgs, &polys(&r), &polys(&e1), &e2);
+        (Ct { pks, u, vs }, CtWit { r, e1, e2 })
+    }
+
+    pub const CTX: [u32; 8] = [0x0102_0304, 5, 6, 7, 8, 9, 10, 0xdead_beef];
+
+    /// (a), (b), (a'), (e): spend note 5 of `pool()`, withdraw w with fee 7 and the rest as change
+    pub fn withdraw(asp: bool, mode: u8) -> (Withdraw, WithdrawWit) {
+        let p = pool();
+        let n = p.notes[5].clone();
+        let (w, fee) = (123_456_789_012u64, 7u64);
+        let change_v = n.v - w - fee;
+        let (change_a, change_rho, rho_w) = (d8("a2", 0), d8("rho2", 0), d8("rhow", 0));
+        let mut rng = Rng::new();
+        let (amount, ct) = match mode {
+            0 => (Amount::Public(w), None),
+            1 => (Amount::Committed(cw_of(w, &rho_w)), None),
+            _ => {
+                let pks = vec![keygen(&mut rng).pk, keygen(&mut rng).pk];
+                let (ct, cw) = encrypt_to(&mut rng, pks, w);
+                (Amount::Encrypted(ct), Some(cw))
+            }
+        };
+        let s = Withdraw {
+            root: p.tree.root,
+            insert: None,
+            asp_root: asp.then_some(p.asp.root),
+            nf: n.nf(),
+            change: leaf_of(change_v, &n.label, &change_a, &change_rho),
+            amount,
+            fee,
+            ctx: CTX,
+        };
+        let wit = WithdrawWit {
+            idx: 5,
+            path: p.tree.path(5),
+            asp_idx: 5,
+            asp_path: p.asp.path(5),
+            w,
+            rho_w,
+            ct,
+            change_v,
+            change_a,
+            change_rho,
+            note: n,
+        };
+        (s, wit)
+    }
+
+    /// (a) with the change leaf's insertion proven: the frontier after 6 inserts and the root after the 7th
+    pub fn withdraw_insert() -> (Withdraw, WithdrawWit) {
+        let (mut s, w) = withdraw(false, 0);
+        let mut t = pool().tree;
+        let filled = t.frontier();
+        let idx = t.insert(s.change) as u64;
+        s.insert = Some((idx, filled, t.root));
+        (s, w)
+    }
+
+    /// (c): a step-1 credit of v to the uniform pk_pool, and the new leaf
+    pub fn note_in() -> (NoteIn, NoteInWit) {
+        let mut rng = Rng::new();
+        let v = 987_654_321_987u64;
+        let pk = uniform_pk(&mut rng);
+        let (ct, cw) = encrypt_to(&mut rng, vec![pk], v);
+        let (label, a, rho) = (d8("label-in", 0), d8("a-in", 0), d8("rho-in", 0));
+        let s = NoteIn {
+            ct,
+            cm: leaf_of(v, &label, &a, &rho),
+            label,
+            ctx: CTX,
+        };
+        (s, NoteInWit { v, a, rho, ct: cw })
+    }
+
+    /// (d): c_w of w, and its encryption to pk_R with the auditor copy under pk_a
+    pub fn note_out() -> (NoteOut, NoteOutWit) {
+        let mut rng = Rng::new();
+        let w = 123_456_789_012u64;
+        let rho_w = d8("rhow", 0);
+        let pks = vec![keygen(&mut rng).pk, keygen(&mut rng).pk];
+        let (ct, cw) = encrypt_to(&mut rng, pks, w);
+        (
+            NoteOut {
+                cw: cw_of(w, &rho_w),
+                ct,
+                ctx: CTX,
+            },
+            NoteOutWit { w, rho_w, ct: cw },
+        )
+    }
+}

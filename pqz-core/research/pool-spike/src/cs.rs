@@ -1,0 +1,456 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! A small constraint builder over Ligero rows (research spike, UNAUDITED).
+//!
+//! Slots live in row groups whose rows are tied by product triples, so a value placed in a group's column gets that
+//! group's quadratic relation: `Free` (none), `Bit` (`x x = x`), `Sq` (rows x, z: `x x = z`), `Mul` (rows x, y, z:
+//! `x y = z`), `Cube` (rows a, b, c: `a a = b`, `b a = c`). Values are carried as linear forms over slots (`V`), so linear
+//! layers cost nothing; a linear constraint is a sparse list of terms, weighted rho^e with distinct e >= 1 in the
+//! combination (as the crate's), and dense ring rows (`u = A^T r + e1`, `v = pk^T r + e2 + Delta d`) are written straight
+//! into the combination. The ranges and l2 norms are the crate's (`pqzh/ligero/src/cs.rs`: x + off in bits with
+//! off = 2^blen(B), and sum x^2 + slack = B^2 with the slack in blen(B^2) bits).
+
+use crate::hash::{St, D8};
+use crate::params::{ME, MU, RC_FULL, RC_PART, RF, RP};
+use pqzh_ligero::cs::Comb;
+use pqzh_ligero::fq::{Acc4, Fq, F4};
+use pqzh_ligero::ring::{Poly, D};
+
+/// a linear form sum c_i x_slot_i + k with its value under the witness
+#[derive(Clone, Debug)]
+pub struct V {
+    pub t: Vec<(usize, Fq)>,
+    pub k: Fq,
+    pub v: Fq,
+}
+
+impl V {
+    pub fn konst(c: Fq) -> V {
+        V {
+            t: vec![],
+            k: c,
+            v: c,
+        }
+    }
+    fn slot(s: usize, v: Fq) -> V {
+        V {
+            t: vec![(s, Fq::ONE)],
+            k: Fq::ZERO,
+            v,
+        }
+    }
+    pub fn add(&self, o: &V) -> V {
+        self.lin(Fq::ONE, o, Fq::ONE)
+    }
+    pub fn sub(&self, o: &V) -> V {
+        self.lin(Fq::ONE, o, -Fq::ONE)
+    }
+    pub fn addc(&self, c: Fq) -> V {
+        V {
+            t: self.t.clone(),
+            k: self.k + c,
+            v: self.v + c,
+        }
+    }
+    pub fn scale(&self, c: Fq) -> V {
+        V::konst(Fq::ZERO).lin(Fq::ZERO, self, c)
+    }
+    /// a self + b o, terms merged by slot
+    pub fn lin(&self, a: Fq, o: &V, b: Fq) -> V {
+        let mut t: Vec<(usize, Fq)> = Vec::with_capacity(self.t.len() + o.t.len());
+        let (mut i, mut j) = (0, 0);
+        while i < self.t.len() || j < o.t.len() {
+            let x = self.t.get(i).map(|e| e.0).unwrap_or(usize::MAX);
+            let y = o.t.get(j).map(|e| e.0).unwrap_or(usize::MAX);
+            let (s, c) = if x < y {
+                i += 1;
+                (x, a * self.t[i - 1].1)
+            } else if y < x {
+                j += 1;
+                (y, b * o.t[j - 1].1)
+            } else {
+                i += 1;
+                j += 1;
+                (x, a * self.t[i - 1].1 + b * o.t[j - 1].1)
+            };
+            if c != Fq::ZERO {
+                t.push((s, c));
+            }
+        }
+        V {
+            t,
+            k: a * self.k + b * o.k,
+            v: a * self.v + b * o.v,
+        }
+    }
+}
+
+pub fn sum(vs: &[V]) -> V {
+    vs.iter().fold(V::konst(Fq::ZERO), |a, x| a.add(x))
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum G {
+    Free,
+    Bit,
+    Sq,
+    Mul,
+    Cube,
+}
+
+impl G {
+    fn rows(self) -> usize {
+        match self {
+            G::Free | G::Bit => 1,
+            G::Sq => 2,
+            G::Mul | G::Cube => 3,
+        }
+    }
+}
+
+/// one ring-row block: out_(i, k) = sum_j (mat(i, j) x_j)_k (negacyclic, x_j = 64 slots) + extra_(i, k) = rhs_(i, k),
+/// for i < mat.len(), k < kk
+pub struct Ring {
+    pub mat: Vec<Vec<Poly>>,
+    pub kk: usize,
+    pub x: Vec<usize>,
+    pub extra: Vec<V>,
+    pub rhs: Vec<Fq>,
+}
+
+pub struct B {
+    pub ell: usize,
+    pub vals: Vec<Vec<Fq>>,
+    open: Vec<(G, usize, usize)>,
+    pub triples: Vec<(usize, usize, usize)>,
+    pub lin: Vec<(Vec<(usize, Fq)>, Fq)>,
+    pub rings: Vec<Ring>,
+}
+
+impl B {
+    pub fn new(ell: usize) -> B {
+        B {
+            ell,
+            vals: vec![],
+            open: vec![],
+            triples: vec![],
+            lin: vec![],
+            rings: vec![],
+        }
+    }
+    pub fn m(&self) -> usize {
+        self.vals.len()
+    }
+    /// a fresh column of group g: its rows' base and the column
+    fn col(&mut self, g: G) -> (usize, usize) {
+        if let Some(e) = self.open.iter_mut().find(|e| e.0 == g && e.2 < self.ell) {
+            e.2 += 1;
+            return (e.1, e.2 - 1);
+        }
+        let base = self.vals.len();
+        for _ in 0..g.rows() {
+            self.vals.push(vec![Fq::ZERO; self.ell]);
+        }
+        match g {
+            G::Free => {}
+            G::Bit => self.triples.push((base, base, base)),
+            G::Sq => self.triples.push((base, base, base + 1)),
+            G::Mul => self.triples.push((base, base + 1, base + 2)),
+            G::Cube => self
+                .triples
+                .extend([(base, base, base + 1), (base + 1, base, base + 2)]),
+        }
+        self.open.retain(|e| e.0 != g);
+        self.open.push((g, base, 1));
+        (base, 0)
+    }
+    fn put(&mut self, row: usize, c: usize, v: Fq) -> usize {
+        self.vals[row][c] = v;
+        row * self.ell + c
+    }
+    pub fn free(&mut self, v: Fq) -> V {
+        let (r, c) = self.col(G::Free);
+        V::slot(self.put(r, c, v), v)
+    }
+    pub fn frees(&mut self, v: &[Fq]) -> Vec<V> {
+        v.iter().map(|&x| self.free(x)).collect()
+    }
+    pub fn bit(&mut self, v: Fq) -> V {
+        let (r, c) = self.col(G::Bit);
+        V::slot(self.put(r, c, v), v)
+    }
+    /// a = b as linear forms
+    pub fn eq(&mut self, a: &V, b: &V) {
+        let d = a.sub(b);
+        self.lin.push((d.t, -d.k));
+    }
+    pub fn eq_pub(&mut self, a: &V, c: Fq) {
+        self.lin.push((a.t.clone(), c - a.k));
+    }
+    pub fn eq_pub8(&mut self, a: &[V], c: &D8) {
+        for (x, &y) in a.iter().zip(c) {
+            self.eq_pub(x, y);
+        }
+    }
+    /// x y as a new slot (x, y copied into the Mul column)
+    pub fn mul(&mut self, x: &V, y: &V) -> V {
+        let (r, c) = self.col(G::Mul);
+        let sx = V::slot(self.put(r, c, x.v), x.v);
+        let sy = V::slot(self.put(r + 1, c, y.v), y.v);
+        self.eq(&sx, x);
+        self.eq(&sy, y);
+        let z = x.v * y.v;
+        V::slot(self.put(r + 2, c, z), z)
+    }
+    /// x^3 as a new slot
+    pub fn cube(&mut self, x: &V) -> V {
+        let (r, c) = self.col(G::Cube);
+        let a = V::slot(self.put(r, c, x.v), x.v);
+        self.eq(&a, x);
+        self.put(r + 1, c, x.v * x.v);
+        let z = x.v * x.v * x.v;
+        V::slot(self.put(r + 2, c, z), z)
+    }
+    /// (x, x^2) committed in a Sq column: x's own slot is the value
+    pub fn sq(&mut self, v: Fq) -> (V, V) {
+        let (r, c) = self.col(G::Sq);
+        (
+            V::slot(self.put(r, c, v), v),
+            V::slot(self.put(r + 1, c, v * v), v * v),
+        )
+    }
+    /// x + off in `bits` bits (an out-of-range value gets wrapped bits, so the constraint fails)
+    pub fn range(&mut self, x: &V, bits: usize, off: i64) {
+        let w = (x.v + Fq::from_i64(off)).0;
+        let bs: Vec<V> = (0..bits).map(|j| self.bit(Fq((w >> j) & 1))).collect();
+        let mut s = V::konst(Fq::from_i64(-off));
+        for (j, b) in bs.iter().enumerate() {
+            s = s.add(&b.scale(Fq(1 << j)));
+        }
+        self.eq(x, &s);
+    }
+    /// a short vector: each value in its Sq column with its range bits, and sum x^2 + slack = b^2 (slack in bits)
+    pub fn short(&mut self, xs: &[i64], bound: usize) -> Vec<V> {
+        let (bits, off) = range_of(bound);
+        let mut vs = vec![];
+        let mut sq = vec![];
+        for &x in xs {
+            let (v, z) = self.sq(Fq::from_i64(x));
+            self.range(&v, bits, off);
+            vs.push(v);
+            sq.push(z);
+        }
+        let b2 = (bound * bound) as i64;
+        let l2: i64 = xs.iter().map(|x| x * x).sum();
+        let slack = self.free(Fq::from_i64(b2 - l2));
+        self.range(&slack, blen(b2 as usize), 0);
+        let s = sum(&sq).add(&slack);
+        self.eq_pub(&s, Fq(b2 as u64));
+        vs
+    }
+
+    // ---- the pool hash ----
+
+    pub fn permute(&mut self, s: &[V]) -> Vec<V> {
+        let me = |s: &[V]| -> Vec<V> {
+            (0..16)
+                .map(|i| {
+                    (0..16).fold(V::konst(Fq::ZERO), |a, j| {
+                        a.lin(Fq::ONE, &s[j], Fq(ME[i][j]))
+                    })
+                })
+                .collect()
+        };
+        let mut s = me(s);
+        let full = |b: &mut B, s: &[V], r: usize| -> Vec<V> {
+            let c: Vec<V> = (0..16)
+                .map(|i| b.cube(&s[i].addc(Fq(RC_FULL[r][i]))))
+                .collect();
+            me(&c)
+        };
+        for r in 0..RF / 2 {
+            s = full(self, &s, r);
+        }
+        for &rc in RC_PART.iter().take(RP) {
+            s[0] = self.cube(&s[0].addc(Fq(rc)));
+            let t = sum(&s);
+            s = (0..16).map(|i| t.lin(Fq::ONE, &s[i], Fq(MU[i]))).collect();
+        }
+        for r in RF / 2..RF {
+            s = full(self, &s, r);
+        }
+        s
+    }
+    pub fn compress(&mut self, l: &[V], r: &[V]) -> Vec<V> {
+        let s: Vec<V> = l.iter().chain(r).cloned().collect();
+        let p = self.permute(&s);
+        (0..8).map(|i| p[i].add(&l[i])).collect()
+    }
+    pub fn sponge(&mut self, tag: u64, m: &[V]) -> Vec<V> {
+        let mut s: Vec<V> = (0..16).map(|_| V::konst(Fq::ZERO)).collect();
+        s[8] = V::konst(Fq(tag));
+        s[9] = V::konst(Fq(m.len() as u64));
+        for c in m.chunks(8) {
+            for (i, x) in c.iter().enumerate() {
+                s[i] = s[i].add(x);
+            }
+            s = self.permute(&s);
+        }
+        s.truncate(8);
+        s
+    }
+    /// the root of `leaf` along `path` with the index bits `idx` (bit i = 1: the current node is the right input)
+    pub fn path(&mut self, leaf: &[V], idx: u64, path: &[D8]) -> Vec<V> {
+        let mut cur = leaf.to_vec();
+        for (i, sib) in path.iter().enumerate() {
+            let b = self.bit(Fq((idx >> i) & 1));
+            let sib = self.frees(sib);
+            let p: Vec<V> = (0..8).map(|j| self.mul(&b, &sib[j].sub(&cur[j]))).collect();
+            let l: Vec<V> = (0..8).map(|j| cur[j].add(&p[j])).collect();
+            let r: Vec<V> = (0..8).map(|j| sib[j].sub(&p[j])).collect();
+            cur = self.compress(&l, &r);
+        }
+        cur
+    }
+
+    /// the number of weight exponents the combination uses (its `nweights`) without building it
+    pub fn nweights(&self) -> u64 {
+        1 + self.lin.len() as u64
+            + self
+                .rings
+                .iter()
+                .map(|r| (r.mat.len() * r.kk) as u64)
+                .sum::<u64>()
+    }
+    /// the circuit for the Ligero copy (rows, triples, this builder's combination)
+    pub fn circuit(&self) -> crate::lig::Circuit<'_> {
+        crate::lig::Circuit {
+            m: self.m(),
+            triples: self.triples.clone(),
+            comb: Box::new(|rho| self.comb(rho)),
+        }
+    }
+
+    // ---- checks and the combination ----
+
+    fn val(&self, s: usize) -> Fq {
+        self.vals[s / self.ell][s % self.ell]
+    }
+    /// the honest prover's check: every triple and linear constraint holds (index of the first failure)
+    pub fn check(&self) -> Result<(), String> {
+        for &(x, y, z) in &self.triples {
+            for c in 0..self.ell {
+                if self.vals[x][c] * self.vals[y][c] != self.vals[z][c] {
+                    return Err(format!("triple ({x}, {y}, {z}) column {c}"));
+                }
+            }
+        }
+        for (i, (t, rhs)) in self.lin.iter().enumerate() {
+            if t.iter().fold(Fq::ZERO, |a, &(s, c)| a + c * self.val(s)) != *rhs {
+                return Err(format!("linear constraint {i}"));
+            }
+        }
+        for (i, r) in self.rings.iter().enumerate() {
+            for (o, row) in r.mat.iter().enumerate() {
+                for k in 0..r.kk {
+                    let mut a = r.extra[o * r.kk + k].k;
+                    for &(s, c) in &r.extra[o * r.kk + k].t {
+                        a += c * self.val(s);
+                    }
+                    for (j, p) in row.iter().enumerate() {
+                        for m in 0..D {
+                            a += coef(p, k, m) * self.val(r.x[j * D + m]);
+                        }
+                    }
+                    if a != r.rhs[o * r.kk + k] {
+                        return Err(format!("ring block {i} output ({o}, {k})"));
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+    /// the combination for rho: constraint e gets weight rho^e, e = 1, 2, ... (sparse first, then the ring rows)
+    pub fn comb(&self, rho: F4) -> Comb {
+        let (m, ell) = (self.m(), self.ell);
+        let mut own: Vec<Option<Vec<F4>>> = vec![None; m];
+        let mut acc = vec![Acc4::default(); m * ell];
+        let mut rhs = F4::ZERO;
+        let mut w = rho;
+        let mut n = 1u64;
+        let add = |acc: &mut Vec<Acc4>, t: &[(usize, Fq)], k: Fq, b: Fq, w: F4, rhs: &mut F4| {
+            for &(s, c) in t {
+                acc[s].add(&w, c);
+            }
+            *rhs += w * (b - k);
+        };
+        for (t, b) in &self.lin {
+            add(&mut acc, t, Fq::ZERO, *b, w, &mut rhs);
+            w = w * rho;
+            n += 1;
+        }
+        for r in &self.rings {
+            for (o, row) in r.mat.iter().enumerate() {
+                let ws: Vec<F4> = (0..r.kk)
+                    .map(|_| {
+                        let x = w;
+                        w = w * rho;
+                        n += 1;
+                        x
+                    })
+                    .collect();
+                for k in 0..r.kk {
+                    let e = &r.extra[o * r.kk + k];
+                    add(&mut acc, &e.t, e.k, r.rhs[o * r.kk + k], ws[k], &mut rhs);
+                }
+                // x_(j, m)'s coefficient: sum_k w_k coef(p_j, k, m)
+                for (j, p) in row.iter().enumerate() {
+                    for mm in 0..D {
+                        let mut a = Acc4::default();
+                        for (k, wk) in ws.iter().enumerate() {
+                            a.add(wk, coef(p, k, mm));
+                        }
+                        let g = a.get();
+                        let s = r.x[j * D + mm];
+                        acc[s].add(&g, Fq::ONE);
+                    }
+                }
+            }
+        }
+        for (s, a) in acc.iter().enumerate() {
+            let v = a.get();
+            if v != F4::ZERO {
+                own[s / ell].get_or_insert_with(|| vec![F4::ZERO; ell])[s % ell] = v;
+            }
+        }
+        Comb {
+            own,
+            beta: vec![F4::ZERO; m],
+            ones: vec![F4::ZERO; m],
+            rhs,
+            nweights: n,
+        }
+    }
+}
+
+/// the coefficient of x_m in (p x)_k mod X^64 + 1
+pub fn coef(p: &Poly, k: usize, m: usize) -> Fq {
+    if k >= m {
+        Fq::from_i64(p[k - m])
+    } else {
+        -Fq::from_i64(p[k + D - m])
+    }
+}
+
+/// bits of x
+pub const fn blen(x: usize) -> usize {
+    (usize::BITS - x.leading_zeros()) as usize
+}
+/// (bits, off) of |x| <= b: x + 2^blen(b) in blen(b) + 1 bits (the crate's `range`)
+pub const fn range_of(b: usize) -> (usize, i64) {
+    (blen(b) + 1, 1 << blen(b))
+}
+
+/// a 16-word state of constants
+pub fn konst_state(s: &St) -> Vec<V> {
+    s.iter().map(|&x| V::konst(x)).collect()
+}

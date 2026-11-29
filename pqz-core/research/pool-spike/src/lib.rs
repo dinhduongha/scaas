@@ -4,9 +4,13 @@
 //! Field: pqzh-ligero's default build, q = 2^42 - 215 (n2048-kmax1024).
 #![forbid(unsafe_code)]
 
+pub mod cs;
 pub mod hash;
 pub mod kat;
+pub mod lig;
 pub mod params;
+pub mod rel;
+pub mod run;
 
 const _: () = assert!(
     pqzh_ligero::fq::Q == (1 << 42) - 215,

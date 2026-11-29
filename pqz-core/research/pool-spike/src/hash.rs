@@ -122,6 +122,10 @@ impl Tree {
         self.root = cur;
         idx
     }
+    /// the filled subtrees (the frontier the contract stores)
+    pub fn frontier(&self) -> Vec<D8> {
+        self.filled.clone()
+    }
     /// the siblings of leaf `idx`, bottom up (bit i of idx: 1 = the current node is the right input)
     pub fn path(&self, idx: usize) -> Vec<D8> {
         let mut level = self.leaves.clone();
