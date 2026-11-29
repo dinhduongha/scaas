@@ -44,7 +44,7 @@
 #                  python3 -I smartcontracts/evm/script/pqz/gas-inputs.py --check (the PQZ gas table's inputs = the calibrated or
 #                  provisional precompile rows and each set's proofs; T21 L67)
 #   format:        scripts/format.sh --check (check only, at the pinned versions: rustfmt of rust-toolchain.toml, forge 1.8.5, clientkeys'
-#                  Prettier 3.3.3, ruff 0.17.6, gofmt, dotnet format whitespace, dart format, clang-format 19.1.7, movefmt 1.5.3 (Aptos Move),
+#                  Prettier 3.10.1, ruff 0.17.6, gofmt, dotnet format whitespace, dart format, clang-format 19.1.7, movefmt 1.5.3 (Aptos Move),
 #                  tact-fmt (Tact 1.6.13), shfmt 3.10.0, taplo 0.9.3,
 #                  actionlint 1.7.12, hadolint 2.15.1 on errors; .rustfmt-ignore, .clang-format-ignore and foundry.toml [fmt] keep
 #                  generated and harness-read files out)
@@ -752,7 +752,7 @@ jobs:
           cache-dependency-path: |
             clients/clientkeys/package-lock.json
             smartcontracts/ton/package-lock.json
-      - name: Prettier 3.3.3 (the devDependency of clients/clientkeys)
+      - name: Prettier 3.10.1 (the devDependency of clients/clientkeys)
         working-directory: clients/clientkeys
         run: npm ci --ignore-scripts
       - name: tact-fmt (@tact-lang/compiler 1.6.13, the devDependency of smartcontracts/ton)
