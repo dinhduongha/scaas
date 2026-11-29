@@ -14,7 +14,7 @@
 #   contract-algorand: ALGORAND_ARTIFACTS_CHECK=1 smartcontracts/scripts/build.sh algorand; gen_vectors.py --check; scripts/test_deploy.py
 #                      (test.sh algorand without its last step: pytest on the localnet and the node e2e of both are local only, the gate runner)
 #   contract-aptos:    test.sh aptos (aptos move test --dev; check_entry_visibility.sh; aptos CLI 9.6.0)
-#   contract-sui:      test.sh sui (sui move test; sui CLI 1.81.0, testnet-v1.81.0)
+#   contract-sui:      test.sh sui (sui move test; sui CLI 1.85.1, testnet-v1.85.1)
 #   contract-cosmos:   test.sh cosmos (cargo test)
 #   contract-ton:      test.sh ton (npm ci; npm test = tact build + jest; Node 26.8.1)
 #   Every cargo deny / cargo audit below: cargo-deny 0.20.2, cargo-audit 0.22.2 (taiki-e/install-action at the pinned SHA), after
@@ -496,8 +496,8 @@ jobs:
     if: needs.changes.outputs.contract_sui == 'true'
     runs-on: ubuntu-latest
     env:
-      SUI: testnet-v1.81.0 # sui 1.81.0-bf0c491c17b8, the local CLI
-      SUI_SHA256: e0b38c877fd0c84d559ffa165a65af2fb47bd7b0e2a6413deac6f9e59ee6c31b # GitHub release asset digest; its `sui` is byte-identical to the local one
+      SUI: testnet-v1.85.1 # sui 1.85.1-25e8dad32548
+      SUI_SHA256: c662b7c377fbfd3aa9e2b52fd726334f33432028121ce1030024c0d243cbfd7d # GitHub release asset digest; its `sui` is byte-identical to the local one
     steps:
       - uses: actions/checkout@v7
       # the release tarball is ~1.1 GB (every Sui binary): keep only `sui`, cached by version
