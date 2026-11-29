@@ -276,8 +276,8 @@ token lines): EVM `smartcontracts/src/metatx/ERC20MetaTx.sol` digest l.62–103,
 nonce l.26, l.80, l.102, view l.44; Hedera `smartcontracts/src/hedera/HederaMetaToken.sol` l.15 (`MetaToken is
 ERC20MetaTx`); Cosmos `chains/cosmos/metaop/src/lib.rs` l.119, `chains/cosmos/token/src/lib.rs` l.81, l.194–197, query
 l.239; Sui `chains/sui/sources/meta.move` digest l.322, lanes l.104, l.285–287, view l.484; Aptos
-`chains/aptos/sources/meta.move` l.114, l.110, l.278–279, view l.666; GRAM `chains/ton/contracts/jetton.tact` l.233,
-lanes l.121, l.226–230 (revoke l.229), getter l.359; Solana `chains/solana/programs/scaas/src/account.rs` l.197
+`chains/aptos/sources/meta.move` l.114, l.110, l.278–279, view l.666; GRAM `smartcontracts/ton/contracts/jetton-wallet.tolk` `Wallet.signedOp`,
+lanes `Wallet.laneNext` / `Wallet.setLane` (revoke in `Wallet.signedOp`), getter `get_lane_nonce`; Solana `chains/solana/programs/scaas/src/account.rs` l.197
 (`lib.rs` l.125), lane check l.159–161, l.202; Soroban `chains/soroban/contracts/token/src/lib.rs` l.102, `pay_ref`
 l.203–206.
 
@@ -356,7 +356,7 @@ sender-chosen id; with id = digest the two are one value).
 | `cosmos` | `sha256(payload)` | payload JSON (`MetaOp`) | contract `metaop` (`metaop/src/lib.rs` = `chains/cosmos/metaop/src/lib.rs`), client libraries |
 | `sui` | `blake2b256([3,0,0] ‖ bcs(vector<u8>(payload)))` | `adapters/sui.rs` `MetaOp::decode` (l.136) | `meta.move` `op_digest`, `adapters/sui.rs` `personal_digest`, client libraries |
 | `aptos` | `sha3_256(payload)` | `adapters/aptos.rs` `MetaOp::decode` (l.149) | `meta.move`, client libraries |
-| `ton` | representation hash of the `MetaOp` cell tree carried in `payload` (BOC) | `adapters/ton.rs` `boc_parse` + `parse_metaop` (l.486) | `jetton.tact`, `adapters/ton.rs`, client libraries |
+| `ton` | representation hash of the `MetaOp` cell tree carried in `payload` (BOC) | `adapters/ton.rs` `boc_parse` + `parse_metaop` (l.486) | `jetton-wallet.tolk`, `adapters/ton.rs`, client libraries |
 | `solana` | `sha256(payload)` (336-byte `MetaOp`) | `adapters/solana.rs` `MetaOp::decode` (l.154) | `account.rs` `digest()`, `adapters/solana.rs`, client libraries |
 
 `scaas-node/src/mesh/digest.rs`: `pub fn decode(env: &Envelope) -> Result<Decoded>` returning `{intent_id, from, lane,

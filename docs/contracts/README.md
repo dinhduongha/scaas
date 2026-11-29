@@ -268,7 +268,7 @@ smartcontracts/
 ├── move/sui/     Sui Move package `scaas`
 ├── soroban/      Stellar Soroban cargo workspace (contracts/*)
 ├── cosmos/       CosmWasm cargo workspace
-├── ton/          Tact + jest
+├── ton/          Tolk + jest
 ├── solana/       cargo workspace (programs/*), LiteSVM tests
 └── scripts/      build.sh, test.sh, deploy.sh, devnet.sh
 ```

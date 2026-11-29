@@ -115,7 +115,7 @@
     <text class="s" x="626" y="530" text-anchor="middle">Aptos, Sui</text>
     <rect x="694" y="482" width="116" height="86" rx="8" fill="#ffffff" stroke="#7c3aed"/>
     <text class="b" x="752" y="510" text-anchor="middle">GRAM</text>
-    <text class="s" x="752" y="530" text-anchor="middle">Tact</text>
+    <text class="s" x="752" y="530" text-anchor="middle">Tolk</text>
     <rect x="820" y="482" width="116" height="86" rx="8" fill="#ffffff" stroke="#7c3aed"/>
     <text class="b" x="878" y="510" text-anchor="middle">Solana</text>
     <text class="s" x="878" y="530" text-anchor="middle">SVM, Rust</text>

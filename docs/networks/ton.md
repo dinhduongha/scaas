@@ -1,8 +1,9 @@
-# GRAM, formerly TON (Tact)
+# GRAM, formerly TON (Tolk)
 
-Common rules for every family: [networks/README](README.md). Status: Tact contracts, adapter and client verifier
-**BUILT** (contracts at `smartcontracts/ton/contracts/`; adapter `scaas-node/src/adapters/ton.rs`); items marked SPECIFIED
-are normative and not yet in code.
+Common rules for every family: [networks/README](README.md). Status: Tolk contracts, adapter and client verifier
+**BUILT** (contracts at `smartcontracts/ton/contracts/*.tolk`, a 1:1 port of the earlier Tact ones kept unbuilt in
+`smartcontracts/ton/legacy/tact/`; adapter `scaas-node/src/adapters/ton.rs`); items marked SPECIFIED are normative and
+not yet in code.
 
 > **Blocking rule.** An unbounded forward-TON amount lets one signed `pay` send a lane's balance to an address the signer
 > chooses. **No job-API, mesh or gateway path may reach a GRAM lane until the node half of the forward cap
@@ -24,23 +25,25 @@ are normative and not yet in code.
 
 ## <a id="overview"></a>1. Overview
 
-<a id="overview"></a><a id="NET-TON-01"></a>**NET-TON-01** — **GRAM = a Tact jetton whose custom wallet verifies signed
+<a id="overview"></a><a id="NET-TON-01"></a>**NET-TON-01** — **GRAM = a Tolk jetton whose custom wallet verifies signed
 operations; the DEX is an escrow.** The jetton wallet holds the owner's public key, an optional passkey and a lane table (`lanes: map<uint256, uint64>`),
 and verifies a `SignedOp` relayed as an internal message with GRAM attached for gas. The subject signs with TON Connect
 `signData` (type `cell`) or a passkey. The relayer lane is a **W5** wallet with its own seqno. **W5 gasless extensions
 and Highload wallets of the subject are not used**: the subject's seqno would be an ordering lock
 ([NET-ALL-02](README.md#NET-ALL-02)); a Highload-v3 relayer wallet is a possible future lane type (PLANNED). The actor
-model has no cross-contract atomicity, so the DEX keeps leg A in escrow until leg B arrives ([DEX](#dex)). Tact (npm,
-tested with `@ton/sandbox`) is used rather than FunC — one level lower is not worth it for this scope. Networks: -239
+model has no cross-contract atomicity, so the DEX keeps leg A in escrow until leg B arrives ([DEX](#dex)). The contracts are written
+in Tolk (owner ruling 2026-11-29: every `@tact-lang/compiler` release is deprecated in favour of Tolk), compiled by the
+npm package `@ton/tolk-js` pinned exactly (1.5.0; a move to Tolk 2 is a round of its own) and tested with `@ton/sandbox`
+and jest. Networks: -239
 (mainnet), -3 (testnet), localnet.
 
-<a id="contracts"></a><a id="NET-TON-04"></a>**NET-TON-04** — **The token is a compact Tact rewrite of a TEP-74 Jetton
+<a id="contracts"></a><a id="NET-TON-04"></a>**NET-TON-04** — **The token is a compact Tolk rewrite (ported 1:1 from Tact) of a TEP-74 Jetton
 (`ScaasJettonMaster` + `ScaasJettonWallet`) whose wallet adds `pubkey`, `passkey` and a `lanes` table; no off-the-shelf
 jetton is used.** The wallet must verify meta-tx; TEP-74 opcodes and getters are kept so wallets and explorers understand
 it. BUILT.
 
 - **`ScaasJettonWallet(owner, master, balance, pubkey?, passkey?, lanes)`** — full TEP-74: `transfer` (only `owner`),
-  `internal_transfer` (only the master or a sibling wallet, checked with `initOf`), `burn`, `excesses`,
+  `internal_transfer` (only the master or a sibling wallet, whose address the wallet derives from its own code), `burn`, `excesses`,
   `transfer_notification` when `forward_ton_amount > 0`, bounce restores the balance, getter `get_wallet_data`.
   `SignedOp{op, auth, params?, stateInit?, responseDestination, forwardTon}` (opcode `0x5b0a1d01`; sent by a relayer
   with GRAM for gas): (1) bind the key from `stateInit` if no `pubkey` yet ([NET-TON-07](#NET-TON-07)); (2) check the
@@ -61,12 +64,35 @@ it. BUILT.
   ignored). The owner's withdrawal is **not** limited by the tracked `balance` (the wallet holds the real balance and
   refuses any excess), so tokens arriving without a notification are still withdrawable. `MandatePay{op, signature,
   responseDestination}`: `op = mandate_pay`, `contract = myAddress()`, `from = myAddress()`, a **raw** ed25519 signature of
-  the delegate over the digest (server-side, no TON Connect envelope; `mandate.tact:68` — a key that signs raw 32 bytes,
+  the delegate over the digest (server-side, no TON Connect envelope; `mandate.tolk` `MandatePay` — a key that signs raw 32 bytes,
   so one custody key per family, [NODE-LANE-20](../node/submit-lanes.md#NODE-LANE-20)); checks not revoked, not expired,
   `valid_until`, payee, per-payment and per-period caps, balance, `usedRefs[pay_ref]` once ⇒ `transfer` to the payee with
   a `PayTag`. A bounce from the Mandate's wallet restores `balance`, the period spend and the `pay_ref` (a ring of 64
   in-flight orders). `revoke` / `Withdraw` signed by the subject (TON Connect envelope, `ownerPubkey`, the Mandate's own
   lane/nonce).
+- **Sibling code** (round `ton-tolk`, controller call). Tolk has no `initOf`, so code is deploy-time data: the master stores
+  the wallet's full code (`get_jetton_data` returns it, as TEP-74 asks); the Mandate and the DEX store the wallet code's hash
+  and depth; the router stores the wallet code's hash, depth and size (cells, bits: a recipient wallet's deploy is priced
+  from it), the Mandate code's hash and the executor's full code. Nothing changes them later (no setter, no admin). The
+  deployer checks them against the compiled artefacts (`smartcontracts/ton/build/<name>.json`); the router shows the
+  hashes through `get_codes`. A wrong hash derives wrong wallet addresses and fails closed: notifications from unknown
+  wallets are ignored and payouts go to wallets that do not exist. BUILT.
+- **Wallet data** (flattened in round `ton-tolk`, owner 2026-11-29). One cell: `owner master balance:coins pubkey:uint256
+  passkey:Maybe ^Cell lanes:HashmapE oldLanes:HashmapE rotatedAt:uint32 laneCount:uint32 oldCount:uint32` (1,013 bits and
+  three refs at most). A new wallet's data has a zero balance, no key and empty maps (`walletData` in `common.tolk`); the
+  master, its wallets, the DEX, the Mandate, the router, the node (`jetton_wallet_address`) and the transitional ERP
+  connector derive the wallet's address from it and the code's hash and depth. Tact had put the last five fields in a ref
+  cell, so every wallet address moved with the flatten (as with the new code). For the connector: the wallet data it
+  hashes is now `owner master` then 4 zero bits (coins 0), 256 zero bits (pubkey), 1 zero bit (no passkey), 2 zero bits
+  (two empty maps) and 96 zero bits, in one cell with no refs (depth 0); the code hash and depth come from
+  `get_jetton_data` as before (vectors: `smartcontracts/ton/vectors/ton-vectors.json` `jetton`). BUILT.
+- **Parsing** (round `ton-tolk`). Every message is read with Tolk's `fromSlice`, which refuses bits or refs left after the
+  last field (exit 9) in the root and in every tail cell; Tact ignored trailing data. An address field takes an internal
+  standard address only (Tact's `Address` took any `MsgAddress`). An opcode no receiver takes is exit 130, as in Tact.
+  Bounces carry 256 bits of the body (`BounceMode.Only256BitsOfBody`, Tact's `bounce: true`), read by hand. A value that
+  must exist and does not fails with exit 128 (Tact's `!!`); the build refuses Tolk's `x!`, which checks nothing at run
+  time. Wire layouts, events and getter stack shapes are Tact's, byte for byte (`smartcontracts/ton/vectors/ton-layouts.json`,
+  frozen from the Tact build). BUILT.
 
 ## 2. Payload
 
@@ -99,7 +125,7 @@ metaop$_ domain:bits120 network:int32 op:uint8 amount:uint128 nonce:uint64 valid
   ([NET-TON-14](#NET-TON-14)); op 2 = the hash of the `TradeParams` cell (whose `forwardTon` field is the signed floor;
   the wallet adds a `MIN_LEG_TON` floor of 0.1 GRAM); op 4 = the digest of the cancelled order; op 5 = the hash of the
   `PasskeyRecord` cell (`{pubkey33, rpIdHash, originPrefix}`).
-- **digest** = the representation hash of the root `MetaOp` cell (`0x` + 64 hex) — the client, Rust and Tact compute it;
+- **digest** = the representation hash of the root `MetaOp` cell (`0x` + 64 hex) — the client, Rust and the contract compute it;
   `MetaTransactionExecuted.digest` carries it.
 - Replay: (a) `lanes[lane]` (default 0) must equal `nonce`, then `+1` — the lane is random per `entryRef`, nonce 0; (b)
   `now() < valid_until <= now() + LANE_TTL` (30 days, `E_TTL` 717); (c) another contract/network ⇒ another `contract`/
@@ -150,7 +176,7 @@ uint64BE(timestamp) ‖ ("bin" | "txt") ‖ uint32BE(payload.length) ‖ payload
 Ed25519 detached (`nacl.sign.detached(finalHash, privateKey)`), returned in base64. Wallets listed in `wallets-v2.json`
 with `['text', 'binary', 'cell']`: Tonkeeper (`tonkeeper`, `tonkeeper-pro`), MyTonWallet (`mytonwallet`), Wallet in
 Telegram (`telegram-wallet` / `@wallet`), Tonhub (`tonhub`). The contract verifies with `CHKSIGNU` over the same cell in
-Tact (`ton/contracts/common.tact:252-272`); the FunC reference form is:
+Tolk (`smartcontracts/ton/contracts/common.tolk` `signDataHash`, `checkTonConnect`); the FunC reference form is:
 
 ```func
 () verify_cell_sign_data(cell payload_cell, int schema_crc, int timestamp, slice user_addr, cell domain_cell,
@@ -178,7 +204,7 @@ is multi-tenant and many portals share one token — a pinned hash would need on
 Why a
 contract check at all: `SignedOp` is an ordinary message anyone may relay (relayer `addr_none`), so an off-chain domain
 check never runs when a phishing dApp relays its own; as built `checkTonConnect` hashes the relayer-supplied domain and
-timestamp without checking them (`common.tact:264-272`, `jetton.tact:202-206`). Rejected alternatives: a `domainHash` in each wallet's init data with `hash(domainCell) == domainHash` (otherwise `E_SIG`)
+timestamp without checking them (`common.tolk` `checkTonConnect`, `jetton-wallet.tolk` `Wallet.signedOp`). Rejected alternatives: a `domainHash` in each wallet's init data with `hash(domainCell) == domainHash` (otherwise `E_SIG`)
 — one master per portal domain; requiring `relayer != addr_none` — it would kill open relaying and the mesh. Residual
 risk, stated: a phishing page
 could ask the user for a `SetDomains` wallet transaction; wallets show it as a transaction to the user's own jetton
@@ -193,7 +219,7 @@ decision: domain set + node check at every door). Test: an unknown domain ⇒ re
 <a id="key-binding"></a><a id="NET-TON-07"></a>**NET-TON-07** — **The key binds lazily through the `SignedOp`'s optional
 `stateInit`.** There is no `BindKey` message: a `SignedOp` carries the owner wallet's `stateInit`; the jetton wallet
 checks `hash(stateInit) == owner.hash` and reads the pubkey from the W5R1 / V4R2 / V3R2 data by code hash
-(`jetton.tact:209-212`). No subject transaction is needed, and the pubkey is proven by the address. BUILT.
+(`common.tolk` `pubkeyFromStateInit`). No subject transaction is needed, and the pubkey is proven by the address. BUILT.
 
 <a id="passkey"></a><a id="NET-TON-08"></a>**NET-TON-08** — **A GRAM wallet holds one passkey, attached or detached by
 `set_key`, which must carry a proof of possession of the attached key; origins match exactly.** `PasskeyRecord =
@@ -201,12 +227,12 @@ pubkey:bits264 (compressed) rp_id_hash:bits256 ^origin_prefix` (`origin_prefix` 
 as browsers produce it). `auth.kind = 1`: `{r‖s:bits512, ^authenticatorData, ^cdj_suffix}`; the contract builds
 `clientDataJSON = {"type":"webauthn.get","challenge":"` ‖ base64url(digest) ‖ suffix`, checks that the suffix starts with
 `origin_prefix` **and that the origin ends there** (an exact match — as built, anything after the stored prefix is
-accepted, `common.tact:349`, so `https://a.example.evil` passes for `https://a.example`; the common grammar
+accepted, `common.tolk` `checkPasskey`, so `https://a.example.evil` passes for `https://a.example`; the common grammar
 [NET-ALL-04](README.md#NET-ALL-04) applies), `authenticatorData[0..32] == rp_id_hash`, flags UP (0x01) and UV (0x04),
 `s ≤ n/2`, then `P256_CHKSIGNS(authenticatorData ‖ sha256(clientDataJSON), sig, pubkey)` (TVM hashes the data with
 SHA-256, which is exactly WebAuthn's ECDSA-SHA256; available and checked in the sandbox). `set_key` is signed ed25519 and
 must also carry a signature by the attached key over the Universal Account binding message
-([NET-ALL-20](README.md#NET-ALL-20); as built not present, `jetton.tact:260-271`). A GRAM passkey cannot rotate keys and
+([NET-ALL-20](README.md#NET-ALL-20); as built not present, `jetton-wallet.tolk` `Wallet.signedOp`, `OP_SET_KEY`). A GRAM passkey cannot rotate keys and
 there is no guardian ([NET-ALL-05](README.md#NET-ALL-05)); multiple passkeys, a guardian with delayed passkey rotation and
 Merkle batching are gaps. SPECIFIED for the exact origin and the proof of possession.
 
@@ -293,9 +319,9 @@ Contract (new wallet code and master): a constant
 `SignedOp.responseDestination`, the lane) and `refundLeg` returns tokens to their owner with `responseDestination =
 excessTo`, so a failed leg returns excess GRAM to the lane. Why (critical): as built the attached forward is `max(...)`
 without a cap (`ton.rs:1138-1149`), accepting even the unsigned JSON `extra.forward_nanoton`; the wallet checks only
-`forwardTon >= m.extra` (`jetton.tact:235`); the receiving wallet forwards exactly that amount to its owner
-(`jetton.tact:149-161`); W5 out-action mode 3 (`ton.rs:699`); a broken DEX leg is refunded with `SendRemainingValue` and
-`responseDestination =` the order owner (`dex.tact:279-297`), returning the lane's forward GRAM to the signer; the breaker
+`forwardTon >= m.extra` (`jetton-wallet.tolk` `Wallet.signedOp`); the receiving wallet forwards exactly that amount to its owner
+(the `JettonTransferInternal` receiver of `jetton-wallet.tolk`); W5 out-action mode 3 (`ton.rs:699`); a broken DEX leg is refunded with `SendRemainingValue` and
+`responseDestination =` the order owner (`dex.tolk` `Dex.refundLeg`), returning the lane's forward GRAM to the signer; the breaker
 saw only fees (`adapter.rs:270-276`).
 
 So one `pay` signed with a floor ≈ the lane balance drained the lane to the signer.
@@ -311,7 +337,7 @@ never above `max(attach, cap + 0.1 GRAM)`, the breaker adds the forward; sandbox
 order was already sent (lane at `nonce + 1`), take the next nonce too and send a **0-token** transfer `CancelTag{digest}`
 to the DEX (≥ `CANCEL_TON`) — on the same jetton path as the order leg, so the GRAM arrives **after** it. Both forms leave
 the lane at `nonce + 2` (the first form consumes the second form's slot too), and the node's `build` follows the same
-rule. Why: as built the wallet accepts `next == nonce` or `nonce + 1` (`jetton.tact:229`) and the first form sets
+rule. Why: as built the wallet accepts `next == nonce` or `nonce + 1` (`jetton-wallet.tolk` `Wallet.signedOp`) and the first form sets
 `next + 1`, so a resend of the **same** signature runs again in the second form, consuming `nonce + 1` and sending a
 `CancelTag`. BUILT (metatx-split T16 fix 2: `setLane(lane, nonce + 2)` for every revoke). Test: `jetton.spec.ts` › a signed revoke runs once in either form (resend ⇒ `E_NONCE`, no second `CancelTag`), `relayfee.spec.ts` › a revoke replayed after it ran is refused.
 
@@ -360,7 +386,7 @@ relayer binding (an optional `relayer` in `TradeParams`, compared with `sender()
 [CTR-DEX-09](../contracts/dex.md#CTR-DEX-09), deployed with the same new code.
 
 <a id="NET-TON-19"></a>**NET-TON-19** — **The GRAM DEX keeps nothing that is not its own.** `cancel` of an unknown order
-returns the attached GRAM (`returnExcess`; as built it stays in the DEX balance, `dex.tact:116-127`); `WithdrawFees{master,
+returns the attached GRAM (`returnExcess`; as built it stays in the DEX balance, `dex.tolk` `returnExcess`); `WithdrawFees{master,
 to}` (admin) withdraws fees only and never touches bounced or unclaimed value. SPECIFIED. Test: cancelling an unknown
 order ⇒ GRAM back to the sender; `WithdrawFees` cannot take bounced value.
 
@@ -372,7 +398,7 @@ only fees. The bounce body is truncated to 256 bits, but `query_id` sits in bits
 body, so it survives and the lookup needs no destination in the body. Owner decision (2026-10-07); it removes an admin
 refund power from the admin-power list ([contracts/README](../contracts/README.md)) and replaces the earlier design of a
 separate `bounced[master]` returned by an admin through an evented `RefundBounced{master, to, amount}`. Why: as built `bounced<JettonTransfer>`
-adds to `fees[master]` (`dex.tact:131-136`), which `WithdrawFees` withdraws (`:43,158`). SPECIFIED. Tests (sandbox): a
+adds to `fees[master]` (`dex.tolk` `onBouncedMessage`), which `WithdrawFees` withdraws. SPECIFIED. Tests (sandbox): a
 bounced refund lands in `unclaimed`, `WithdrawFees` cannot take it, `Claim` pays the owner.
 
 ## 8. Finality and events
@@ -404,13 +430,20 @@ GRAM `pay` only.
 
 <a id="conformance"></a>
 
-- Tact (`@ton/sandbox`, jest): TEP-74 basics; signed `pay` (W5R1 + V4R2 bind); replay, expiry, wrong network, wrong
+- Tolk (`@ton/sandbox`, jest; `smartcontracts/scripts/test.sh ton`): TEP-74 basics; signed `pay` (W5R1 + V4R2 bind); replay, expiry, wrong network, wrong
   contract, wrong relayer, wrong domain prefix/schema, unbound key; passkey P-256 (software WebAuthn vectors); Mandate
   (per-payment and per-period caps, payee, expiry, revocation, payRef once); DEX (match, price, counterparty, fee ≤
   maxFee, refund after expiry, cancel before/after deposit, no partial fill); **anti-lock**.
+- Port goldens (`layouts.spec.ts`, frozen from the Tact build before the port): every message and event byte for byte, the
+  node-built bodies parsed and misplaced fields refused, every emitted event decoded strictly, every getter's stack shape,
+  the keccak commitments. Null checks (`nullchecks.spec.ts`): one case per check no ported case reaches;
+  `scripts/mutants.js` removes each check (and moves wire fields) one at a time and requires a case to fail: 48 mutants,
+  47 killed, NULL-D7 equivalent (its lookup sits inside `parseLeg`'s `try`, so the leg is refunded either way).
+- Format: no TON format check for now (owner ruling 2026-11-29): Tact's `tact-fmt` left with Tact, and no Tolk formatter is
+  on npm; the check comes back when one is.
 - Rust: cell/BOC/hash, W5R1 external messages equal to `@ton/ton`, normalized hash, payload/response decoders (proptest),
   end to end `tests/e2e_ton.rs` (`#[ignore]`).
-- Client: cross vectors `smartcontracts/ton/vectors/metaop.json` generated by the Tact tests (BOC, digest, envelope hash),
+- Client: cross vectors `smartcontracts/ton/vectors/ton-vectors.json` generated by `vectors.spec.ts` (BOC, digest, envelope hash),
   jetton-wallet address derivation, verify, issue/accept; connector against a fake bridge.
 - Devnet: end to end on **MyLocalTon** (genesis + API v3) when resources allow, else on an API-v3 shim around
   `@ton/sandbox` (real TVM, fake blocks) — stated in the report of each run.
@@ -437,17 +470,20 @@ Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; r
 - **Pay-meta.** The plain `OP_PAY` `SignedOp` with `params = salt:uint256 ^meta`. The payer's jetton wallet requires
   `payRef == metaPayId(salt, meta)`, `lane == payLane(payRef)`, `nonce == 0` and a plain snake `meta` (else `E_PARAMS` 713;
   malformed `params` is exit 9), then emits `PaymentMeta { master, payId, meta }` (`0x9b1c0d04`) right after
-  `MetaTransactionExecuted`. Measured: 38,100 B settles in the sandbox; the node caps at 2,048 B.
+  `MetaTransactionExecuted`. Measured (Tolk 1.5.0, `@ton/sandbox` 0.45.0, through a W5R1 lane, round `ton-tolk`): 38,100 B
+  (300 snake cells) settles and the 301st cell aborts the emulator, as under Tact; the node caps at 2,048 B. The payer
+  wallet's transaction at the node's 0.15 GRAM attach: plain pay 2,223,057 nanoton (20,014 gas; Tact 2,792,811 / 27,687),
+  pay-meta 0 B 2,609,524 (24,056), 160 B 2,723,924 (24,392), 2,048 B 4,164,324 (29,394), 4,192 B 5,799,057 (35,063).
 - **Payee bounce burns the id.** The payer's wallet writes its lane (the once-set) before the payee's wallet runs. If the
   payee's wallet bounces (any rejected transfer), the `PaymentMeta` was emitted without a
   `PaymentSettled`, and `(payer, payId)` is burnt for good. `PaymentMeta` alone is never proof of payment. A client that
   sees a bounce signs again with a **new salt** (a new `payId`); the indexer joins on `(from, pay_ref)` and rejects a meta
   with more than one ref.
-- **Relay fee.** Escrow router `ScaasRelayFee` (`relayfee.tact`) and a one-shot `RelayExecutor`, served targets = the SCaaS
+- **Relay fee.** Escrow router `ScaasRelayFee` (`relayfee.tolk`, executor `relay-executor.tolk`) and a one-shot `RelayExecutor`, served targets = the SCaaS
   jetton wallet and the Mandate; released only on a positive `RelayAck` from the known target (spec §7.2 TON row, T16 fix 1).
   Open mode only. `RelayCall.deadline` within 3,600 s; anyone can `RelayRefund` after it.
 - **Once per (payer, payId) until the lane rotates.** The once-set of a pay-meta or relay-fee payment is the payer wallet's
-  lane `payLane(payRef)`, and lanes rotate out after one to two `LANE_TTL` (30 days each; `jetton.tact` `rotateLanes`):
+  lane `payLane(payRef)`, and lanes rotate out after one to two `LANE_TTL` (30 days each; `jetton-wallet.tolk` `Wallet.rotateLanes`):
   after that the same `payId` can be signed and settled again. A signed payment never replays (`valid_until <= now +
   LANE_TTL` bounds it). As Solana and Aptos (final review M9).
 - **The node pre-checks the relayed call** (final review I1, final fix wave and its re-review fixes). Before it sends a `RelayCall`
@@ -468,7 +504,7 @@ Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; r
     verified against `get_state`'s `ownerPubkey`. A revoke of an already revoked Mandate would run and change nothing; the
     node refuses it as a no-op (the payer does not pay for nothing; owner rulings list item 6), not as a failure.
 
-  Without the check a failing call bounced and the relayer paid the bounce (about 0.025 TON in the sandbox), repeatable at
+  Without the check a failing call bounced and the relayer paid the bounce (about 0.018 GRAM in the sandbox under Tolk: the refund's 17,637,664 nanoton of fees; 0.024 under Tact), repeatable at
   no cost to the submitter. **Passkey users on TON cannot use the relay-fee router for now** (owner ruling 2026-10-28:
   P-256 in the node is a TODO item): the node cannot verify a passkey's P-256 signature, and any submitter could send a passkey call
   with a garbage signature, so a passkey-signed relayed call is refused until the node verifies P-256 (then
@@ -494,7 +530,7 @@ Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; r
     one paid relay of the submitter;
   - no per-payer failure budget is built (owner's call).
 - **Settlement ring (recorded residual, final review M8).** A settlement transfer is kept for a bounce in a ring of the
-  last `SETTLE_RING = 16` settlements (`relayfee.tact:106`, `settle`). If more than 16 settlements happen between a
+  last `SETTLE_RING = 16` settlements (`relayfee.tolk` `SETTLE_RING`, `Router.settle`). If more than 16 settlements happen between a
   settlement's send and its bounce, the entry is evicted, the bounce is ignored and the tokens stay in the router's jetton
   wallet; there is no admin to recover them. Rare: only an underfunded settlement bounces, and its bounce arrives in the
   next transaction.

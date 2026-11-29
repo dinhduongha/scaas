@@ -16,7 +16,7 @@
 #   contract-aptos:    test.sh aptos (aptos move test --dev; check_entry_visibility.sh; aptos CLI 9.6.0)
 #   contract-sui:      test.sh sui (sui move test; sui CLI 1.85.1, testnet-v1.85.1)
 #   contract-cosmos:   test.sh cosmos (cargo test)
-#   contract-ton:      test.sh ton (npm ci; npm test = tact build + jest; Node 26.13.1)
+#   contract-ton:      test.sh ton (npm ci; npm test = Tolk build (@ton/tolk-js 1.5.0) + jest; Node 26.13.1)
 #   After the cargo deny / cargo audit of scaas-rpc, scaas-pqz-verifier, scaas-node, scaas-sdk and pqchat-core: cargo tree --locked
 #                  --target all -e all -i aws-lc-rs prints nothing (TLS is scaas-rpc's src/tls.rs: rustls, ring, webpki-roots).
 #   Every cargo deny / cargo audit below: cargo-deny 0.22.1, cargo-audit 0.23.0 (taiki-e/install-action at the pinned SHA; ARCH-POS-30
@@ -51,7 +51,7 @@
 #                  provisional precompile rows and each set's proofs; T21 L67)
 #   format:        scripts/format.sh --check (check only, at the pinned versions: rustfmt of rust-toolchain.toml, forge 1.9.0, clientkeys'
 #                  Prettier 3.10.1, ruff 0.17.6, gofmt, dotnet format whitespace, dart format, clang-format 23.1.5, movefmt 1.5.4 (Aptos Move),
-#                  tact-fmt (Tact 1.6.13), shfmt 3.14.1, taplo 0.10.0,
+#                  shfmt 3.14.1, taplo 0.10.0 (no TON part: no Tolk formatter on npm; re-enable when one ships; owner 2026-11-29),
 #                  actionlint 1.7.12 with shellcheck 0.11.0 (missing: the part fails; python3 scripts/test_format_lint.py is its
 #                  control; .github/actionlint.yaml declares the ubuntu-26.04 label it predates), hadolint 2.15.1 on errors; .rustfmt-ignore, .clang-format-ignore and foundry.toml [fmt] keep
 #                  generated and harness-read files out)
@@ -563,7 +563,7 @@ jobs:
           node-version: 26.13.1 # Node 26 (LTS), newest patch (owner 2026-11-29)
           cache: npm
           cache-dependency-path: smartcontracts/ton/package-lock.json
-      # npm ci (lockfile) + npm test (tact build, jest on @ton/sandbox)
+      # npm ci (lockfile) + npm test (Tolk build, jest on @ton/sandbox)
       - name: test.sh ton
         run: smartcontracts/scripts/test.sh ton
 
@@ -796,15 +796,11 @@ jobs:
         with:
           node-version: 26.13.1
           cache: npm
-          cache-dependency-path: |
-            clients/clientkeys/package-lock.json
-            smartcontracts/ton/package-lock.json
+          cache-dependency-path: clients/clientkeys/package-lock.json
       - name: Prettier 3.10.1 (the devDependency of clients/clientkeys)
         working-directory: clients/clientkeys
         run: npm ci --ignore-scripts
-      - name: tact-fmt (@tact-lang/compiler 1.6.13, the devDependency of smartcontracts/ton)
-        working-directory: smartcontracts/ton
-        run: npm ci --ignore-scripts
+      # No TON format step: no Tolk formatter on npm; re-enable when one ships (owner 2026-11-29, scripts/format.sh).
       - uses: actions/setup-python@v7
         with:
           python-version: "3.15"
