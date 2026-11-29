@@ -14,6 +14,7 @@ nothing in it.
 | `gen_params.py` | the one generator of the hash: round numbers, constants, matrices and their checks; writes `src/params.rs` and `smartcontracts/evm/test/research/pool/Poseidon2Q.sol` |
 | `src/hash.rs` | reference permutation, compression, sponge, depth-32 incremental tree |
 | `src/kat.rs`, `src/bin/pool_kat.rs` | the vectors `smartcontracts/evm/test/research/pool/poseidon2q-kat.json` (`write`, `check`) |
+| `sis_size.py` | the SIS (Ajtai) hash sizing model (H2), output `runs/2026-11-30-h2-sis.txt`; every figure an estimate |
 | `tests/hash.rs` | the vectors file is this build's; tree paths; domain separation |
 | `runs/` | committed summaries per step |
 

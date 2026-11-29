@@ -36,8 +36,9 @@ Solidity `smartcontracts/evm/test/research/pool/` (`Poseidon2Q.sol` generated, `
    estimate of 35–60 k: the 11 dense 16 × 16 products of the MDS layer are about half of it (§6).
 4. **Circuit**: 576 committed slots per permutation in Ligero (input, square and cube of each of the 192 S-boxes; the
    other state words stay linear forms) [computed; R1 measures it in the relations].
-5. **SIS hash (H2)**: sized in §7. In the circuit it costs ≈ 19× the algebraic hash per tree level, which puts a
-   depth-32 withdraw over the 2^24 calldata floor in Ligero; it helps only the contract side and only as a precompile.
+5. **SIS hash (H2)**, sized in §7 [estimate]: ring rank 1 already gives BKZ block size 774, but a tree level costs
+   ≈ 13,440 Ligero slots, ≈ 22× the algebraic hash, so a depth-32 withdraw path alone is ≈ 594 KB of proof, over the
+   2^24 calldata ceiling (only ≈ 8 levels fit). It helps only the contract side, as a precompile.
 6. **Open**: an external review (requested, §8), quantum algebraic attacks (unstudied in the literature), the field per
    parameter set (the hash is per `q`; §4.4 gives the other sets' rounds).
 
@@ -198,7 +199,44 @@ row]) and the contract writes the root without hashing, against ≈ 5.3 M of exe
 
 ## 7. The SIS (Ajtai) hash, the second choice: sizing (H2)
 
-Sized in task H2 (next commit).
+ARCH-POS-31 keeps an SIS hash as a precompile op that a chain enables or disables. Sizing only, no code; the model is
+`pqz-core/research/pool-spike/sis_size.py`, its output `runs/2026-11-30-h2-sis.txt`; every figure [estimate].
+
+**Construction sized.** A node `h(l, r) = A · bits(l ‖ r) mod q` over the PQZ ring `R_q = Z_q[X]/(X^64 + 1)`,
+`q = 2^42 − 215`: a digest is `n` ring elements (`N = 64 n` coefficients), the input the binary decomposition of two
+digests, `m = 2 · N · 42` bits; `A` is `n × (m / 64)` uniform ring elements expanded from a seed (as PQZ's `A`). A
+collision is a nonzero `x ∈ {−1, 0, 1}^m` with `A x = 0`: Module-SIS with `ℓ2 ≤ √m` (the `ℓ∞ = 1` bound only makes it
+harder; `ℓ2` is the conservative model). Hardness by the standard SIS estimate: the least BKZ block size `b` with
+`min_d δ(b)^d · q^(N/d) ≤ √m`.
+
+| `n` | Digest | Input bits | BKZ `b` (core-SVP classical / quantum) | Ring products per node | Native per node | Precompile gas per node | Per depth-32 insert | Circuit slots per level | Withdraw path, depth 32: rows / proof |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 64 coefficients (2,688 bits) | 5,376 | 774 (226 / 205 bits) | 84 | 344 k additions: 172–344 µs scalar, ≈ 30 µs with 256-bit vector adds | 62–124 k scalar, ≈ 11 k vector | 2.0–4.0 M scalar, ≈ 0.35 M vector | 13,440 | 619 / ≈ 594 KB |
+| 2 | 128 | 10,752 | 1,567 | 336 | 1.4 M additions | 0.25–0.49 M | 7.9–15.8 M | 26,880 | 1,238 / ≈ 1.04 MB |
+| 4 | 256 (the note's §5 node) | 21,504 | > 3,000 | 1,344 | 5.5 M additions | 1.0–2.0 M | 31.6–63.2 M | 53,760 | 2,476 / ≈ 1.94 MB |
+
+Inputs of the model: native cost = `n · m / 64` products of a dense by a binary polynomial, `64 × 64` conditional
+additions each, at 1–2 additions per ns scalar (no NTT: `q − 1` has only `2^3` of 2-adic order); precompile price =
+0.359 M gas per ms, the repository's calibration (`docs/contracts/pq-zero-knowledge.md` §9.3, `t_ecMul` = 17 µs)
+[cited]; circuit per level = the sibling's bits, the next node's input bits (the output's decomposition, a canonical
+check left out) and one path-select product per bit position (bit replica, difference, product): 5 slots per bit
+position, `42 N` positions; proof = 144.7 KB fixed + 726 B per row of 695 slots (note §6) [measured inputs].
+
+**Reading.**
+
+1. `n = 1` is ample: block size 774 against the repository's 450 target for PQZ's lattice instances; larger `n` buys
+   nothing and costs `n^2`. The note's §5 node (`n = 4`) is far beyond what collision resistance needs.
+2. **The circuit is the obstacle, not the contract.** Even at `n = 1` a tree level costs ≈ 13,440 Ligero slots
+   against ≈ 610 for the algebraic hash (576 for the permutation, the rest the selection), ≈ 22×: a depth-32 withdraw
+   path is ≈ 594 KB of proof, over the 261,909 B calldata ceiling of 2^24 under EIP-7976. At `n = 1` only a tree of
+   about 8 levels fits the ceiling with nothing else in the proof. Ligero's linear cost per bit is why: the SIS hash is
+   linear over `F_q` but its input must be committed bit by bit.
+3. **The contract side gains little**: a vectorised precompile at ≈ 11 k gas per node would make the insert ≈ 0.35 M
+   against 5.3 M for the Solidity algebraic hash (§6); a precompile for the algebraic permutation itself (≈ 3,500
+   field products, a few µs, ≈ 1–2 k gas per node [estimate]) gains the same and keeps the circuit small.
+4. So the SIS row of ARCH-POS-31 does not give a pool that fits 2^24 on its own; it would need a different proof
+   system for membership (a lattice-native one, the note's §6 says LNP22 does not fit either) or a tree of depth ≤ 8.
+   This is a finding for the owner, not a decision.
 
 ## 8. Open points
 
