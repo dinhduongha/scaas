@@ -36,7 +36,7 @@ scaas-ua = { path = "../ua-rs", default-features = false, features = [
   "fam-btc",
   "fam-arweave",
 ] }
-cxx = "=1.0.202"
+cxx = "=1.0.205"
 zeroize = "=1.9.1"
 
 # every call runs in catch_unwind (src/lib.rs `guard`): keep unwinding (pqz-ffi refuses panic = "abort")
@@ -48,4 +48,4 @@ panic = "unwind"
 opt-level = 3
 
 [build-dependencies]
-cxx-build = "=1.0.202"
+cxx-build = "=1.0.205"
