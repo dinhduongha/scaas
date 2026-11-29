@@ -104,37 +104,64 @@ contract ScaasExactMovesTest is Test {
     Tk[] internal ks;
     bool[] internal mlUA; // `uaD` is an ML-DSA UA (the derived seller runs)
 
-    function setUp() public {
-        IRig[6] memory rigs;
-        ExactRegRig rr = new ExactRegRig();
-        rr.init();
-        rr.extra();
-        rigs[0] = IRig(address(rr));
-        PlainRig plain = new PlainRig();
-        plain.init();
-        rigs[1] = IRig(address(plain));
-        PqzRig pqz = new PqzRig();
-        pqz.init();
-        rigs[2] = IRig(address(pqz));
-        ZetherRig zeth = new ZetherRig();
-        zeth.init();
-        rigs[3] = IRig(address(zeth));
-        ExactZetherRegRig zr = new ExactZetherRegRig();
-        zr.init();
-        zr.extra();
-        rigs[4] = IRig(address(zr));
-        ExactPqzRegRig pr = new ExactPqzRegRig();
-        pr.init();
-        pr.extra();
-        rigs[5] = IRig(address(pr));
-        for (uint256 r; r < 6; ++r) {
-            (, address[] memory t,) = rigs[r].setup();
-            for (uint256 i; i < t.length; ++i) {
-                ks.push(KindRig(address(rigs[r])).tkAt(i));
-                mlUA.push(r == 2 || r == 5);
-            }
+    /// One rig per test (owner 2026-11-29): Foundry 1.9.0 charges `vm.deployCode` to the test, and the six rigs in one
+    /// `setUp` passed the 2^33 test gas at n2816-kmax65536 (8,606,450,868 gas; 5,522,201,367 under Foundry 1.8.5, which
+    /// charged the 3,086,303,941 of its `vm.deployCode` frames nothing). Each test loads its rig; per rig its kinds, the
+    /// kinds with a derived UA (the ledger credit) and the ML-DSA ones (the derived seller), summed in
+    /// `test_rigsCoverEveryKind` to the 14, the 13 and the 4 the single test asserted.
+    function _count(uint256 r) internal pure returns (uint256 kinds_, uint256 ledger, uint256 derived) {
+        // 8, 9 and 8 with TAX; NORMAL, WRAPPED, NORMAL ledger off; 4-5; 2-3; 10-11; 12-13
+        return ([uint256(3), 3, 2, 2, 2, 2][r], [uint256(3), 2, 2, 2, 2, 2][r], [uint256(0), 0, 2, 0, 0, 2][r]);
+    }
+
+    function _load(uint256 r) internal {
+        IRig rig;
+        if (r == 0) {
+            ExactRegRig x = new ExactRegRig();
+            x.init();
+            x.extra();
+            rig = IRig(address(x));
+        } else if (r == 1) {
+            PlainRig x = new PlainRig();
+            x.init();
+            rig = IRig(address(x));
+        } else if (r == 2) {
+            PqzRig x = new PqzRig();
+            x.init();
+            rig = IRig(address(x));
+        } else if (r == 3) {
+            ZetherRig x = new ZetherRig();
+            x.init();
+            rig = IRig(address(x));
+        } else if (r == 4) {
+            ExactZetherRegRig x = new ExactZetherRegRig();
+            x.init();
+            x.extra();
+            rig = IRig(address(x));
+        } else {
+            ExactPqzRegRig x = new ExactPqzRegRig();
+            x.init();
+            x.extra();
+            rig = IRig(address(x));
         }
-        assertEq(ks.length, 14, "the twelve kinds 0-5, 8-13, NORMAL with the ledger off and kind 8 with TAX");
+        (, address[] memory t,) = rig.setup();
+        for (uint256 i; i < t.length; ++i) {
+            ks.push(KindRig(address(rig)).tkAt(i));
+            mlUA.push(r == 2 || r == 5);
+        }
+        (uint256 n,,) = _count(r);
+        assertEq(ks.length, n, "the rig's kinds");
+    }
+
+    function test_rigsCoverEveryKind() public pure {
+        (uint256 n, uint256 l, uint256 d) = (0, 0, 0);
+        for (uint256 r; r < 6; ++r) {
+            (uint256 a, uint256 b, uint256 c) = _count(r);
+            (n, l, d) = (n + a, l + b, d + c);
+        }
+        assertEq(n, 14, "the twelve kinds 0-5, 8-13, NORMAL with the ledger off and kind 8 with TAX");
+        assertEq(l, 13, "every kind but the ledger-off one runs the ledger credit");
+        assertEq(d, 4, "the four PQZ kinds run the derived seller");
     }
 
     function _order(Tk memory k, bytes32 from, address dex, uint256 nonce, uint8 flags)
@@ -154,7 +181,37 @@ contract ScaasExactMovesTest is Test {
         }
     }
 
-    function test_everyKind_movesExactly() public {
+    function test_everyKind_movesExactly_regulated() public {
+        _load(0);
+        _movesExactly(0);
+    }
+
+    function test_everyKind_movesExactly_plain() public {
+        _load(1);
+        _movesExactly(1);
+    }
+
+    function test_everyKind_movesExactly_pqz() public {
+        _load(2);
+        _movesExactly(2);
+    }
+
+    function test_everyKind_movesExactly_zether() public {
+        _load(3);
+        _movesExactly(3);
+    }
+
+    function test_everyKind_movesExactly_zetherRegulated() public {
+        _load(4);
+        _movesExactly(4);
+    }
+
+    function test_everyKind_movesExactly_pqzRegulated() public {
+        _load(5);
+        _movesExactly(5);
+    }
+
+    function _movesExactly(uint256 r) internal {
         (uint256 ledger, uint256 derived) = (0, 0);
         for (uint256 i; i < ks.length; ++i) {
             Tk memory k = ks[i];
@@ -201,7 +258,8 @@ contract ScaasExactMovesTest is Test {
                 assertEq(t.balanceOf(dex), d0 + 500, string.concat(k.kind, ": derived pull and refund, dex"));
             }
         }
-        assertEq(ledger, 13, "every kind but the ledger-off one ran the ledger credit");
-        assertEq(derived, 4, "the four PQZ kinds ran the derived seller");
+        (, uint256 l, uint256 d) = _count(r);
+        assertEq(ledger, l, "every kind but the ledger-off one ran the ledger credit");
+        assertEq(derived, d, "the PQZ kinds ran the derived seller");
     }
 }

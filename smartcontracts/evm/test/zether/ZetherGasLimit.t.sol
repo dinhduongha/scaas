@@ -292,10 +292,19 @@ abstract contract ZetherGasLimitSuite is ZetherFixture {
 
     /// @dev The calls run isolated: 100,000 zero calldata bytes alone need a limit over 1 M (EIP-7623's floor, 10 per
     ///      zero byte) and over 6.4 M under Amsterdam (F185: EIP-7976's floor, 15,000 + 64 per byte).
+    ///      Foundry 1.9.0 (contract toolchain round, owner 2026-11-29): an isolated call whose limit is below its intrinsic
+    ///      gas and calldata floor no longer fails; it succeeds and is charged its whole limit. At a 500,000 limit Foundry
+    ///      1.8.5 failed the call (the assertion was `!ok`); 1.9.0 returns ok with `lastCallGas().gasTotalUsed` 479,000 =
+    ///      limit - 21,000 (a call not isolated would use about 2,500: `decimals()` alone). So isolation is asserted from the
+    ///      charge: the whole limit at 500,000, and at 6,500,000 the floor itself, 15,000 + 64 x 100,004 = 6,415,256 (the call fits).
     function test_isolated() public {
         bytes memory cd = bytes.concat(abi.encodeWithSignature("decimals()"), new bytes(100_000));
-        assertFalse(_ok(cd, 500_000, false), "isolated");
-        assertTrue(_ok(cd, 6_500_000, false), "fits");
+        (, uint256 reg,) = _run(cd, 500_000, false);
+        assertEq(reg, 500_000 - 21_000, "isolated: charged the whole limit below the calldata floor");
+        bool ok;
+        (ok, reg,) = _run(cd, 6_500_000, false);
+        assertTrue(ok, "fits");
+        assertEq(reg, 15_000 + 64 * cd.length, "isolated: charged the calldata floor (6,415,256)");
     }
 
     /// @dev `mtxConfidentialTransferSingle` alice → rs[0], auditor on and out, direct and relayed (§19 node cap).
