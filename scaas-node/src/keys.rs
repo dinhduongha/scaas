@@ -100,7 +100,7 @@ impl Seed {
         let seed = m
             .to_seed(passphrase)
             .map_err(|e| anyhow!("bip39 seed: {e}"))?;
-        Ok(Self(Zeroizing::new(seed)))
+        Ok(Self(seed))
     }
 
     pub fn bytes(&self) -> &[u8; 64] {

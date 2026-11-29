@@ -350,8 +350,10 @@ pub(crate) async fn candidates(
     let mut r = vec![0u8; usize::try_from(draws(want)).map_err(|_| SdkError::Argument)? * 8];
     getrandom::getrandom(&mut r).map_err(|_| SdkError::Internal)?;
     let r: Vec<u64> = r
-        .chunks_exact(8)
-        .map(|c| c.try_into().map_or(0, u64::from_be_bytes))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|c| u64::from_be_bytes(*c))
         .collect();
     let pool = &pool;
     let (count, list, r) = (&count, &list, &r);

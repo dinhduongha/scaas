@@ -7,11 +7,15 @@
 // ignore_for_file: argument_type_not_assignable
 
 import 'api.dart';
+
 import 'dart:async';
 import 'dart:convert';
+
 import 'frb_generated.dart';
 import 'lib.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_web.dart';
+
 import 'third_party/scaas_sdk/account.dart';
 import 'third_party/scaas_sdk/account/msig.dart';
 import 'third_party/scaas_sdk/account/smart.dart';

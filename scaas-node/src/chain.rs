@@ -3,7 +3,7 @@
 //! The chain reads go through `scaas_rpc::evm::EvmPool` (CLI-RPC-01, plan T5): the endpoint list, failover, identity, the
 //! bounded transport; this file keeps the lane key, signing and sending, and the reads over the node's own types.
 use alloy::eips::eip2718::Encodable2718;
-use alloy::network::{EthereumWallet, TransactionBuilder};
+use alloy::network::{EthereumWallet, NetworkTransactionBuilder, TransactionBuilder};
 use alloy::primitives::{Address, Bytes, B256, U256};
 use alloy::providers::{DynProvider, Provider};
 use alloy::rpc::types::{Filter, TransactionRequest};

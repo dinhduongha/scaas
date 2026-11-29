@@ -1277,3 +1277,19 @@ sealPqKey({account, index})	renamed	P6h (3), 2026-11-22: the key version is an a
 openPqKey({account, index})	renamed	P6h (3), 2026-11-22: the key version is an argument, `openPqKey({account, index, version})`: clients/signers-clientkeys.md#CLI-SGN-55
 evm:7622	renamed	owner 2026-11-26 (NET-EVM-21): the SCaaS testnet is chain id 22779, `evm:22779`: networks/evm.md#NET-EVM-02
 chainid == 7622	renamed	owner 2026-11-26 (NET-EVM-21): `chainid == 22779` does not prove "our chain": contracts/pq-zero-knowledge.md#chain-integration
+dex.tact:138-144	renamed	Tact source moved to legacy by the Tolk port (round ton-tolk, owner 2026-11-29); now dex.tolk `Match` (networks/README.md)
+dex.tact:208	renamed	Tact source moved to legacy by the Tolk port (round ton-tolk, owner 2026-11-29); now dex.tolk `feeFor` (contracts/dex.md)
+dex.tact:116-127	renamed	Tact source moved to legacy by the Tolk port (round ton-tolk, owner 2026-11-29); now dex.tolk `returnExcess` (networks/ton.md#dex)
+dex.tact:279-297	renamed	Tact source moved to legacy by the Tolk port (round ton-tolk, owner 2026-11-29); now dex.tolk `Dex.refundLeg` (networks/ton.md)
+jetton.tact:235	renamed	Tact source moved to legacy by the Tolk port (round ton-tolk, owner 2026-11-29); now jetton-wallet.tolk `Wallet.signedOp` (networks/ton.md)
+jetton.tact:149-161	renamed	Tact source moved to legacy by the Tolk port (round ton-tolk, owner 2026-11-29); now the JettonTransferInternal receiver of jetton-wallet.tolk (networks/ton.md)
+mandate.tact:68	renamed	Tact source moved to legacy by the Tolk port (round ton-tolk, owner 2026-11-29); now mandate.tolk `MandatePay` (networks/ton.md#NET-TON-04)
+chains/ton/contracts/jetton.tact	renamed	Tact source moved to legacy by the Tolk port (round ton-tolk, owner 2026-11-29); now smartcontracts/ton/contracts/jetton-wallet.tolk (node/mesh.md)
+jetton.tact:149-161, 235	renamed	Tact source moved to legacy by the Tolk port (round ton-tolk, owner 2026-11-29); now jetton-wallet.tolk `JettonTransferInternal`, `Wallet.signedOp` (node/README.md)
+ton/contracts/common.tact:252-272	renamed	Tact source moved to legacy by the Tolk port (round ton-tolk, owner 2026-11-29); now common.tolk `signDataHash`, `checkTonConnect` (networks/ton.md#NET-TON-02)
+0.17	upgraded	deps round 2026-11-29 (ARCH-POS-30): LiteSVM 0.17.0 -> 0.18.2 for the Solana host tests (and Agave 4.3.0 -> 4.4.2): networks/solana.md
+121	changed	line number in the Tact jetton wallet (history/specs/2026-10-05-relayer-mesh-design.md §4.1); the Tolk port names functions instead: node/mesh.md (jetton-wallet.tolk `Wallet.laneNext` / `Wallet.setLane` / `Wallet.signedOp`, getter `get_lane_nonce`)
+226	changed	line number in the Tact jetton wallet (history/specs/2026-10-05-relayer-mesh-design.md §4.1); the Tolk port names functions instead: node/mesh.md (jetton-wallet.tolk `Wallet.laneNext` / `Wallet.setLane` / `Wallet.signedOp`, getter `get_lane_nonce`)
+229	changed	line number in the Tact jetton wallet (history/specs/2026-10-05-relayer-mesh-design.md §4.1); the Tolk port names functions instead: node/mesh.md (jetton-wallet.tolk `Wallet.laneNext` / `Wallet.setLane` / `Wallet.signedOp`, getter `get_lane_nonce`)
+230	changed	line number in the Tact jetton wallet (history/specs/2026-10-05-relayer-mesh-design.md §4.1); the Tolk port names functions instead: node/mesh.md (jetton-wallet.tolk `Wallet.laneNext` / `Wallet.setLane` / `Wallet.signedOp`, getter `get_lane_nonce`)
+359	changed	line number in the Tact jetton wallet (history/specs/2026-10-05-relayer-mesh-design.md §4.1); the Tolk port names functions instead: node/mesh.md (jetton-wallet.tolk `Wallet.laneNext` / `Wallet.setLane` / `Wallet.signedOp`, getter `get_lane_nonce`)

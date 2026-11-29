@@ -5,9 +5,12 @@
 
 import '../../frb_generated.dart';
 import 'account/smart.dart';
+
 import 'dart:convert';
+
 import 'error.dart';
 import 'op.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'wallet.freezed.dart';

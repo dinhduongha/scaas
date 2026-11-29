@@ -7,7 +7,7 @@
 name = "pqchat-core-ffi"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.97.1"
+rust-version = "1.100.1"
 publish = false
 license-file = "../../../LICENSE"
 
@@ -19,6 +19,7 @@ pqchat-core = { path = ".." }
 scaas-sdk = { path = "../../scaas-sdk", default-features = false, features = ["frb", "app-core", "pqchat-records"] }
 # the SDK's secret registry behind the copy calls (the SDK's reference library's dependency, the same version)
 scaas-ua = { path = "../../ua-rs", default-features = false, features = ["wallet"] }
+# exact: the runtime equals flutter_rust_bridge_codegen's version (a generator / runtime pair, owner 2026-11-29)
 flutter_rust_bridge = "=2.13.0"
 # the crate's helpers over a chain read's named JSON (`serde_json::Value`, encoded as JSON by the glue; the SDK's library's too)
 serde_json = "1"

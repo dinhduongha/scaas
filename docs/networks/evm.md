@@ -162,7 +162,7 @@ is always the hard value. Gas is never assumed: Zether-sized transactions do not
 <a id="private-chain"></a><a id="private-7622"></a>
 
 <a id="NET-EVM-02"></a>**NET-EVM-02** — **The private reference chain is chain id 22779 (`0x58fb`); its identity is the pair
-(chain id 22779, genesis hash `0x9693692c4ffc3bdca7d4181dbaab179ade3fe010975f8dd0b51ff7c3dff5be86`, the genesis of
+(chain id 22779, genesis hash `0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2`, the genesis of
 `pqz-core/nethermind/chain/scaas-testnet/genesis.json` as `pqz-core/nethermind/chain/genesis-hash.py` computes it; the
 client test vectors keep the earlier `0x24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464` as a fixed
 constant), profile `scaas-testnet`.** Owner ruling 2026-10-07 (a private chain id of our own); the ids are owner ruling
@@ -327,7 +327,7 @@ siblings are configured. Status: **BUILT** on branch `ua-mtx-merge` (T71–T74, 
 (`scaas-mainnet`) and every `*-mainnet` chain never do.** Owner ruling 2026-11-14; status **BUILT** (vector, patch tool and
 their tests; the SCaaS testnet's reset 4 is the first chain made with it). On the SCaaS testnet the genesis carries the
 `RescueVault` ([CTR-GOV-25](../decisions.md#CTR-GOV-25)) at `RescueLib.SCAAS_DEV_RESCUE`
-`0xd33d17991f57BefB4CcBb3E57c477c10BdE5B465`: its runtime code exactly as the CREATE2 deploy of the committed
+`0xf687dc5A3CdA3ac47032AD9DD07730aAeCEa0e73` (owner 2026-11-29: rebuilt with OpenZeppelin 5.7.0; was `0xd33d17991f57BefB4CcBb3E57c477c10BdE5B465`): its runtime code exactly as the CREATE2 deploy of the committed
 `rescue-vault-init.hex` leaves it (nonce 1), and the storage its constructor would write for admin = the native UA of test key
 `0x…01` (slot 0) and rescuer = test key `0x…02` (slot 1, `seq` 0 in its upper bytes). The account is the vector
 `smartcontracts/vectors/governance/rescue_vault_testnet_alloc.json` (`test_testnetGenesisAlloc` makes and checks it);
@@ -354,7 +354,7 @@ block cannot rotate (a 60 M chain is in practice an `n2304-kmax4096` chain).
 
 <a id="NET-EVM-06"></a>**NET-EVM-06** — **Every Foundry profile compiles for the `amsterdam` EVM: every chain that runs these contracts
 requires Glamsterdam, and a public chain is deployed only after its own fork.** Owner ruling 2026-10-21; status **BUILT**.
-The SCaaS testnet (22779) runs Nethermind 2.2.0 with Amsterdam from block 1, and the test suite runs on Foundry 1.8.5,
+The SCaaS testnet (22779) runs Nethermind 2.2.0 with Amsterdam from block 1, and the test suite runs on Foundry 1.9.0,
 which needs `experimental = true` for `evm_version = "amsterdam"`; the profiles `default`, `scaas-testnet`, `zether`,
 `gnosis`, `celo`, `bsc`, `polygon` and `base` all set it, with one set of gas bounds. No contract reads `block.slotnum`
 (EIP-7843): Clique has no slot, so the opcode is off on the testnet. The bytecode equals the earlier `osaka` build apart
@@ -400,7 +400,7 @@ least one case; else `FORKCHECK_CASES`); the scan places code by the compiler's 
 init code), then the data sections the compiler's legacy assembly lists (`forge build --extra-output evm.legacyAssembly`; none
 without it), then the CBOR metadata (in the runtime), and refuses anything else, a second sub-assembly (code the walk does not
 reach) included; `DUPN`, `SWAPN` and `EXCHANGE`
-(EIP-8024), which solc 0.8.37 does not emit, are bytes the walk cannot place; chain reads take the strict majority of the node
+(EIP-8024), which solc 0.8.38 does not emit, are bytes the walk cannot place; chain reads take the strict majority of the node
 list on the value used, never a whole answer (a block's hash and gas limit at a number 16 below the head a strict majority
 reaches, a code, a call's answer, a receipt's consensus fields; a height, an estimate or a fee is the number a strict majority
 reports at least). Each refusal is named `FORKCHECK_*`.

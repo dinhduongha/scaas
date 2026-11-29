@@ -25,6 +25,8 @@ use pqchat_core::matrix::MatrixTransport;
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "needs Docker and the Synapse image (gate pqc-e2e)"]
 async fn e2e_matrix_conformance() {
+    // matrix.rs (shared with scaas-matrix) builds bare reqwest clients: rustls needs a process provider
+    scaas_rpc::tls::install_default_provider();
     let s = Synapse::start().await;
     s.register("alice", false);
     s.register("witness", false);
@@ -182,6 +184,7 @@ fn e2e_run() {
 }
 
 async fn run() {
+    scaas_rpc::tls::install_default_provider();
     let w = world_and_log().await;
     let hs = Synapse::start().await;
     for u in ["alice", "bob", "carol"] {

@@ -236,18 +236,42 @@ Zether, network pages and the node overview are accepted, and so is the overrun 
 ### ARCH-POS-12 — One Rust toolchain for the repository
 - old: — · status: current · owner: yes · date: 2026-11-05 · normative: decisions.md#ARCH-POS-12 · superseded-by: —
 
-**Rule.** Every Rust crate builds with one Rust toolchain, today 1.97.1, named once: the `rust-toolchain.toml` at the
-repository root (targets `wasm32-unknown-unknown` and `wasm32v1-none`); no crate has its own toolchain file and no script
-names a toolchain. A local run overrides it with the standard `RUSTUP_TOOLCHAIN`; CI sets one workflow variable
-`RUST_TOOLCHAIN` (default 1.97.1, a manual run may choose another), which every job installs and exports as
-`RUSTUP_TOOLCHAIN`. Every package that declares a `rust-version` declares 1.97.1. Solana's `cargo build-sbf` keeps the
-platform-tools rustc it brings. A version above 1.97.1 needs a NEAR wasm build check first. The MSRV-aware resolver no
-longer holds alloy at 1.6, so its requirement does: `alloy = "~1.6"` (scaas-node, the only crate that declares alloy).
-**Why.** The owner asked to raise the version, keep one, and make it one shared variable with 1.97.1 as its default
-(2026-11-05). 1.97.1 is the floor of the Solana host tests (Agave 4.3 crates) and within the rustc cap that cargo-near
-0.22 sets from near-sdk's minimum protocol version; a newer version would split NEAR off.
+**Rule.** Every Rust crate builds with one Rust toolchain, today 1.100.1, an exact patch, never a floating channel, named
+once: the `rust-toolchain.toml` at the repository root (targets `wasm32-unknown-unknown` and `wasm32v1-none`); no crate has
+its own toolchain file and no script names a toolchain. A local run overrides it with the standard `RUSTUP_TOOLCHAIN`; CI
+sets one workflow variable `RUST_TOOLCHAIN` (default 1.100.1, a manual run may choose another), which every job installs
+and exports as `RUSTUP_TOOLCHAIN`. Every package that declares a `rust-version` declares 1.100.1 (the minimum, equal to
+the toolchain, not an exact pin). Docker Rust bases are pinned by digest. Solana's `cargo build-sbf` keeps the
+platform-tools rustc it brings. A newer toolchain needs the NEAR check first: wasm features, sizes and sandbox gas against
+the previous toolchain. The weekly ARCH-POS-30 check warns on a newer patch. alloy's requirement is `~2.6` in every crate
+that declares it (scaas-node, scaas-pqz-verifier, scaas-rpc, scaas-sdk, scaas-cli, pqchat-core, pqvault-core).
+**Why.** The owner asked to raise the version, keep one, and make it one shared variable (2026-11-05), then to take the
+newest stable on an exact patch (2026-11-29). cargo-near 0.23.0 (and 0.22.0) build through `cargo-near-build` 0.11.5,
+which sets no rustc ceiling when near-sdk declares `[package.metadata.near] min_protocol_version` >= 84 (near-sdk 5.30.0
+declares 88, 5.30.2 declares 85; the nearcore 2.12+ VM accepts bulk-memory and trunc-sat), and 1.86 otherwise; so the NEAR
+check is a measured one, not a cap. 1.97.1 remains the floor of the Solana host tests (Agave 4.3 / 4.4 crates).
 **Cost if wrong.** A crate that needs a newer compiler waits until NEAR's cap moves, or the repository moves together.
-**Source.** Owner rulings 2026-11-05 (toolchain; alloy held at `~1.6`).
+**Source.** Owner rulings 2026-11-05 (toolchain; alloy held at `~1.6`); owner 2026-11-29 (newest stable if NEAR allows;
+an exact patch); the Change below.
+
+Change (owner: yes, 2026-11-29; status: BUILT on branch `deps-rust-toolchain`, merged into `deps-bump` as 9847fa97a): the
+toolchain moves 1.97.1 → 1.100.1 (the newest stable, 2026-11-25; 1.100.0 was 2026-11-12) everywhere: `rust-toolchain.toml`,
+CI `RUST_TOOLCHAIN` in `ci.yml`, `pqz-gate.yml` and `deps-weekly.yml`, the 24 `rust-version` fields, the artifact image's
+`RUST_VERSION`; cargo-near 0.22.0 → 0.23.0 (NET-NEAR-12); rustfmt 1.9.0 → 1.11.0 with no format change in any crate; alloy
+`~1.6` → `~2.6` (ARCH-POS-30, the alloy lane). The NEAR evidence, old (1.97.1, cargo-near 0.22.0) against new (1.100.1,
+cargo-near 0.23.0): the build prints that protocol version 88 accepts rustc 1.100.1; `smartcontracts/scripts/test.sh near`
+is green on the new toolchain (the old one had one `gas_pins_hold` timing flake on a loaded host, green on a rerun); wasm
+features identical (sign-extension and bulk-memory only; no reference-types, multi-value, simd, trunc-sat, tail-call,
+exceptions, gc, multi-memory or memory64; wasm-tools 1.263 validate with each feature removed in turn); contract sizes
+−1.5 % to +2.7 % (dex 157,221 → 157,381 B, relayexec 45,561 → 46,802, relayfee 115,351 → 113,679, token 567,538 → 570,445,
+spike_p256 90,394 → 91,372, target_fixture 99,968 → 100,063, test_receiver 94,174 → 94,556); sandbox gas over 627 paired
+figures −0.40 % to +0.13 % per test file (single calls −12.2 % to +3.3 %, every gas-pin test green). Solana (CI run
+46234108223), Soroban and Cosmos pass on the new toolchain. Code changes beyond version lines are lint ports only
+(`chunks_exact` → `as_chunks`, one duplicated attribute, two index loops); the pqz-core sources keep their form (no core
+source change, no full gate). The Nethermind plugin's build image moves with it (ARCH-POS-30, the controller Change of
+2026-11-29). The ARCH-POS-30 Change of 2026-11-28 item (1), "the Rust toolchain stays at 1.97.1", is superseded by this
+Change. Evidence: the lane commits 2bf1ca642, cfe15e93f, 1d46005de and CI `ci-full` run 46253748374 (69 of 70 jobs;
+the red Dart `gen --check` cell fixed by 1d46005de).
 
 <a id="ARCH-POS-13"></a>
 ### ARCH-POS-13 — Never a decryption oracle
@@ -616,6 +640,14 @@ proof the verifier refuses. The vectors and KATs catch it; none moved.
 **Source.** Owner ruling 2026-11-26: the direct RustCrypto uses move to the next generation
 before the pre-freeze tag; it was planned for after the freeze, TODO 8b-2b.
 
+Change (controller, owner: no, owner may override, 2026-11-29; status: BUILT on branch `deps-bump`, the crypto lane): with
+arkworks 0.6.0 the kept uses name their new holders: `sha2` 0.10.9 as `sha2-for-ark` is held by ark-ff 0.6.0's
+`DefaultFieldHasher` (digest ^0.10), no longer arkworks 0.5; the `rand_core` 0.6 generation (`rand_chacha` 0.3, `getrandom`
+0.2) by frost-core =3.0.0 (rand_core ^0.6) and ark-std 0.6.0 (rand ^0.8). The contract families' clause holds only where the
+host SDK itself holds the old generation (ARCH-POS-30's Change of 2026-11-28 item (3)): NEAR moved `p256` 0.13.2 → 0.14.0,
+Cosmos `sha2` 0.10.9 → 0.11.2, `sha3` 0.10.9 → 0.12.0 and `ripemd` 0.1.3 → 0.2.0, and the Soroban, Solana and Cosmos test
+signers moved to p256 0.14 (Soroban and Cosmos also k256 0.14), ed25519-dalek 3.0.0 in the Soroban and Solana tests. Each hold's end and review date: ARCH-POS-30's Change of 2026-11-29 on the round's holds.
+
 <a id="ARCH-POS-26"></a>
 ### ARCH-POS-26 — The pqz-core full gate runs on CI, only when asked, as a post-check
 - old: — · status: current · owner: yes · date: 2026-11-27 · normative: decisions.md#ARCH-POS-26 · superseded-by: —
@@ -745,7 +777,8 @@ Change (owner: yes, 2026-11-28): major bumps are not deferred: every Rust major 
 tag, like the minors; only a written exception (a ruling or an upstream constraint) keeps one behind.
 
 Change (owner: yes, 2026-11-28, on the inventory of the same day): (1) the Rust toolchain stays at 1.97.1 (ARCH-POS-12) with a
-dated exception, reviewed after the tag, although cargo-near 0.23.0 exists; (2) the contract toolchain moves before reset
+dated exception, reviewed after the tag, although cargo-near 0.23.0 exists (superseded 2026-11-29: the toolchain moved to
+1.100.1, ARCH-POS-12's Change of that date); (2) the contract toolchain moves before reset
 8b-6 in one contract round: solc 0.8.37 to 0.8.38, Foundry 1.8.5 to 1.9.0, OpenZeppelin from the 2025-03 master commit to
 the v5.7.0 release, with the full forge matrix at the four sets, every gas pin old to new, the size gate, and the layout and
 typehash pins; (3) ARCH-POS-25's contract-family clause holds only where the host SDK itself holds the crate's older
@@ -761,7 +794,7 @@ language's vector readers when it moves; a formatter move (`prettier`, `ruff`) l
 Change (owner: yes, 2026-11-28): the pre-tag bump round of 2026-11-28 is exempt from the 14-day line: it takes the newest
 stable release (not yanked, not a pre-release) of every dependency and tool, so the dated waits (matrix-sdk 0.20, sqlx
 0.9.1, soroban-sdk 30.0.0) end now. The 14-day line applies again after this round. The Rust toolchain stays at 1.97.1
-(the ruling above).
+(the ruling above; superseded 2026-11-29, ARCH-POS-12).
 
 Change (owner: yes, 2026-11-28, on the inventory supplement for Move, C vendor and Go / Dart): (1) the contract toolchain
 targets stay solc 0.8.38 and Foundry 1.9.0, as ruled before, not the newest releases; (2) the vendored `falcon-rs` moves from
@@ -782,6 +815,204 @@ Change (controller, owner: no, owner may override, 2026-11-28): (1) the `wasm-st
 reqwest 0.12) moves with the alloy lane to the 0.5.x line reqwest 0.13 requires, restated there as an exact pin; (2) the
 stark-backup `p3-*` `=0.9.0-rc.1` pins keep a dated exception (backup proof system, not built into any shipped crate),
 reviewed with the next stark-backup change.
+
+Change (owner: yes, 2026-11-29; status: BUILT on branch `deps-bump`, lanes `deps-ci` and `deps-langs`): **where an upstream
+publishes an LTS line, the target is its newest LTS release at the newest patch, not a newer non-LTS release; without an
+LTS line the target stays the newest stable release.** Applied: .NET major 10 (LTS), not 11 (STS), at the newest 10.0.x and
+never below 10.0.15, everywhere: `clients/ua-cs`, the SDK C# smoke, CI `setup-dotnet` (`10.0.x`), and the PQZ Nethermind
+plugin (`net10.0`, runtime >= 10.0.15; its base image is held, the next Change); Qt 6.12 (LTS, supported to 2031-09-30) at
+its newest patch (CI 6.12.1) until the next LTS, 6.16, with no non-LTS minor; Node.js 26 (Active LTS since 2026-10) at its
+newest patch (26.13.1); Java 25; Ubuntu 26.04 for the pinned CI runners (`scaas-ci` pqz, `scaas-sdk-bindings`, the
+`pqz-gate` gate and summary) and the Docker bases outside `pqz-core/nethermind`, Debian its current stable (trixie);
+the Android NDK r30 (30.0.16248370, the 2026 LTS) for `ua-rs-targets`. Python has no LTS line: the newest stable 3.x every
+Python dependency supports (3.15). `scripts/deps_current.py` takes the newest LTS as the target for .NET, Node.js, Java,
+Ubuntu and the Android NDK (`LTS_KEYS`) and fails a pin on a line that is not LTS (`non-LTS`); an LTS line needs no row in
+`scripts/deps_exceptions.toml`. Qt is outside the check (Qt publishes no machine-readable LTS flag and the check reads no Qt
+pin); its rule stands here and in that file's header.
+
+Change (owner: yes, 2026-11-29; status: a dated exception, beside `BASE` in `pqz-core/nethermind/Dockerfile`): **the PQZ
+plugin's base image stays `nethermind/nethermind:2.2.0` (runtime .NET 10.0.13), below the 10.0.15 floor of the Change
+above.** No stable Nethermind image ships .NET >= 10.0.15: 2.2.0 and 2.2.1 run 10.0.13, 2.2.2 (the newest stable, 2026-10-26)
+runs 10.0.14, and 2.3.0-rc (a pre-release, 2026-11-23) runs .NET 11.0.0 (each image's
+`/usr/share/dotnet/shared/Microsoft.NETCore.App/` read by digest). Ends with the first stable Nethermind image on the 10 line
+whose runtime is >= 10.0.15 (`ref.sh`, `harness.sh`, `leak/run.sh` and `NOTICE-pqz.txt` move with it); review 2026-12-31.
+
+Change (owner: yes, 2026-11-29; status: BUILT on branch `deps-rest`, merged into `deps-bump`): **library crates that other
+code depends on declare semver ranges, never `=x.y.z`; exact versions live in `Cargo.lock`.** This covers `scaas-sdk`,
+`ua-rs` (`scaas-ua`), `scaas-rpc`, `pqvault-core`, `pqchat-core`, `scaas-profile`, `scaas-matrix`, `zether-prover`,
+`pqchat-transport` and every other library crate. `=` stays only (a) in binaries and test tools: `scaas-node`, `scaas-cli`,
+`scaas-tui`, `scaas-pqz-verifier`, `ua-rs/fuzz`, `ua-rs/tests/fndsa/wasm`, `smartcontracts/evm/script/pqz/wallet`; or (b) in
+a library with its reason written beside it: a pre-release (`slh-dsa`, NET-SOR-17; the stark-backup `p3-*`), a generator and
+runtime pair that must match (`uniffi` with every uniffi-bindgen, `wasm-bindgen`, `flutter_rust_bridge`, `cxx` / `cxx-build`
+/ `cxx-gen`, `cxx-qt` / `cxx-qt-lib` / `cxx-qt-build`, `cbindgen` as the dev-only generator of the checked header), or a
+ruling (`wasm-streams`, CLI-SDK-33). `rust-version` stays equal to the repository toolchain (ARCH-POS-12), as the minimum,
+not an exact pin.
+
+Change (owner: yes, 2026-11-29; status: BUILT, ARCH-POS-12): **the Rust toolchain is pinned to an exact patch (1.100.1), never
+a floating minor channel; Docker Rust bases are pinned by digest; the weekly check warns on a newer patch.** The toolchain
+row of `scripts/deps_exceptions.toml` (1.97, cargo-near cap) is removed with the move.
+
+Change (owner: yes, 2026-11-29; status: BUILT in `AGENTS.md` "Machine", commit 10c4995ad): **cargo commands that compile
+nothing (`cargo update`, `metadata`, `tree`, `fetch`, `deny`, `audit`) may run outside `scripts/capped`, inside
+`systemd-run --user --scope -p MemoryMax=1G`.** Every command that compiles still goes through `capped`, in the foreground.
+
+Change (owner: yes, 2026-11-29; status: an exception, NET-SOR-24 names the pin): **`stellar-cli` stays 30.0.0**, although
+30.0.1 (2026-11-03) exists; it is used locally by `smartcontracts/scripts/build.sh soroban` and by NET-SOR-24's Stellar
+testnet run, not in CI. Ends with an owner ruling after that run.
+
+Change (owner: yes, 2026-11-29; status: BUILT on branch `deps-evm-toolchain`, f30839615; the contract round of the Change of
+2026-11-28 item (2)): **Foundry 1.9.0 test gas.** Foundry 1.9.0 charges `vm.deployCode` to the calling test and does not
+honour an inline `gas_limit`, so the every-kind suites `test/merge/ScaasExactMoves.t.sol`,
+`test/liquidity/DexLiquidityKinds.t.sol` and `test/metatx/ServicePullKinds.t.sol` run one rig per test (every assertion
+kept; they ran out at `n2816-kmax65536`), and `test/governance/HolderChainWord.t.sol` deploys one kind per snapshot; the
+test `gas_limit` stays 2^33. `test/zether/ZetherGasLimit.t.sol` `test_isolated` asserts isolation from the charge (the whole
+limit is charged), since Foundry 1.9.0 no longer fails an isolated call below its floor. Gas pins moved old → new in the
+commits: `RegulatedGas` +2,900 each (Foundry 1.9.0 charges the test's CALL to the cooled token cold, 3,000 gas under
+EIP-8038, where 1.8.5 charged it warm, 100; the token's own frames are equal on both), the rest codegen of solc 0.8.38 and
+OpenZeppelin 5.7.0 (`WrapLimitsGas`, `PqChatGas`, `PqVaultGas`, 451 of 5,387 `sdk_gas.json` keys, the size baseline lowered
+for eight contracts). No storage layout, typehash or selector moved. `test/account/SmartKeyAccount.t.sol`
+`test_passkeyOwnerCallWithoutPrecompile` mocks the absent 0x100 precompile as what it is (a successful call without return
+data), since OpenZeppelin 5.7.0's `P256` runs `invalid()` on a failing call.
+
+Change (controller, owner: no, owner may override, 2026-11-29; status: a dated exception, beside the pin in `ci.yml`'s
+header): **cargo-deny stays 0.22.1, not 0.22.2** (cargo-audit 0.22.2 → 0.23.0, cargo-deny 0.20.2 → 0.22.1 moved). Held by
+`taiki-e/install-action` v2.90.11 (2026-11-26, its newest release), whose manifest ends at 0.22.1; a version outside the
+manifest falls back to cargo-binstall without the manifest's sha256 pin. 0.22.2 only turns a PackageSpec panic into an
+error; its verdicts on all 13 locks equal 0.22.1's. Every policy sets `advisories.unmaintained = "all"`, because 0.22.0
+changed its default to `workspace` and the unmaintained ignores stopped matching. Ends with an install-action release whose
+manifest has 0.22.2; review 2026-12-13.
+
+Change (controller, owner: no, owner may override, 2026-11-29; status: BUILT on branch `deps-alloy`, UNAUDITED): **reqwest
+0.12 → 0.13.5 keeps today's TLS: rustls with *ring* and the bundled *webpki-roots* (option (a)).** reqwest is built
+`rustls-no-provider`; one `scaas-rpc` builder (`clients/scaas-rpc/src/tls.rs`) passes the TLS configuration in with
+`tls_backend_preconfigured` (webpki over `webpki_roots::TLS_SERVER_ROOTS`, with ring), and each binary and test helper
+installs ring as the process provider (`install_default_provider`, a no-op the second time). No aws-lc-rs (a CI step in five
+jobs checks `cargo tree -i aws-lc-rs` is empty), no OS trust store, no Android JNI initialisation; the deny allow lists are
+unchanged; `tests/tls.rs` runs a local CA and TLS server (ring only). Rejected, option (b): aws-lc-rs with the platform
+verifier (a C build, OpenSSL / ISC licences, Android JNI). With it: `wasm-streams` `=0.4.2` → `=0.5.0`, the line reqwest
+0.13.5 takes (^0.5), restated as CLI-SDK-33's exact pin; alloy 1.6.3 → 2.6.1 (`~2.6`, ARCH-POS-12).
+
+Change (controller, owner: no, owner may override, 2026-11-29; status: BUILT on branch `deps-rust-toolchain`, cfe15e93f):
+**the Nethermind plugin's Rust build image moves with the toolchain**, `rust:1.97.1-bookworm` → `rust:1.100.0-trixie` by
+digest plus rustup 1.100.1 (no 1.100.1 image was published yet), clang Debian 12 14.0.6 → Debian 13 19.1.7; one re-pin of
+`SelfTest.ExpectedLibrarySha256` per set, old → new: `n2048-kmax1024` 16b4b0cb… → b1db2606…, `n2304-kmax4096` f397d9c1… →
+8383d69e…, `n2560-kmax16384` a5c1a706… → 820b5280…, `n2816-kmax65536` 911818ec… → 89f17244…; two builds per set, the second
+with the apt, rustup and cargo layers rebuilt, are identical. When `rust:1.100.1-trixie` is published the image moves to it by
+digest (same toolchain; a rebuild confirms the library). The values were made on the lane's tree; they are rebuilt on the
+integrated tree and reviewed before an image rolls out (the open item below).
+
+Change (controller, owner: no, owner may override, 2026-11-29; status: a dated exception in `scaas-tui`'s `deny.toml`, on
+branch `scaas-tui` after its merge of `deps-bump`, 5c3e090e6):
+**`scaas-tui` skips the duplicate `curve25519-dalek@4`** in cargo-deny's bans: schnorrkel 0.11.5 (through ua-rs) holds 4,
+matrix-sdk 0.20.0 brings 5. ua-rs's own one-version rule is unchanged. Review 2027-02-28.
+
+Change (controller, owner: no, owner may override, 2026-11-29; status: BUILT on branch `deps-crypto`, 600931636 and d44a281f2,
+UNAUDITED; security-relevant): **arkworks 0.5 → 0.6 keeps every point decode's all-zero verdict.** ark 0.6 gives bn254 and
+BLS12-381 `ZeroFlag = ()`, so `Affine::new_unchecked(0, 0)` is the identity and passes `is_on_curve()`; under 0.5 it was an
+off-curve point and refused. Unguarded, `ua-rs` `verify::g1` (BLS signatures, Schnorr `R` and keys of 0x0104, 0x0105 and
+0x0141, group-kind points, bls12381-multi G1) would have read an all-zero input as the identity, so a zero BLS key with a zero
+signature pairs 1 = 1 and verifies: a forgery. Guarded: `verify::g1` refuses `is_zero()`, and a new helper `verify::g2_key`
+refuses a zero public key for both BLS min-sig verifiers (0x0107 bn254 G2, 0x0106 BLS12-381 G2); the identity checks already
+in `keydata` (bn_g1, bls_g1, bn_g2, bls_g2), `musig2::bn_parse` and FROST-BN254 `deserialize` keep their verdicts; two decodes
+read the all-zero encoding as the identity on purpose, unchanged since 0.5 by an explicit branch: `bls_multi::g2_decode`
+(EIP-2537's encoding, as the precompile reads it) and zether-prover `curve::decode_point` (ZetherCurves' encoding). Only
+scaas-ua, zether-prover and scaas-ct name arkworks; none decodes a compressed arkworks point or uses `CanonicalDeserialize`.
+Tests: `verify::tests::all_zero_points_refused`, `verify::tests::every_point_decode_keeps_its_all_zero_verdict` (every site,
+generators as positive controls), zether-prover `curve::tests::identity_verdicts_{bls,bn254}`. Mutants, one guard removed at
+a time: `verify::g1`, the four `keydata` checks, `musig2::bn_parse`, FROST-BN254 and `verify::g2_key` are killed by the new
+tests (the `verify::g1` mutant by nothing older: no earlier test covered the zero-point forgery); zether-prover's
+`decode_point` branch is equivalent under 0.6. `Affine::infinity` is private in 0.6: four reads became `AffineRepr::is_zero`,
+identity encodings unchanged. No vector moved.
+
+Change (2026-11-29, the owner's Changes of 2026-11-28 on Falcon, items (2) and (3); status: BUILT on branch `deps-crypto`,
+141a2beec, UNAUDITED; the audit read is still owed): **falcon-rs 0.4.0 `round3` replaces the PQClean C on native too**, so
+ua-rs has one Falcon implementation, pure Rust, for wasm32 and native. The vendored 0.4.0 package's `round3` dependency
+points at the vendored 0.3.1 by one named `scripts/vendor.sh` step (`round3_path`); `falcon::round3` is the published 0.3.1
+crate unchanged, the tree the Fable read on wasm32 covers. Before the switch, `tests/fndsa_vrfy.rs` ran falcon-rs beside the
+live PQClean C: 844 FN-DSA rows (48 accept, 796 refuse) equal, 48 wallet cases (four mnemonics × two kinds × three paths × two
+messages) with key pairs and fixed-randomness signatures byte-equal (digest `aad3af3e…`), the key pairs of 1,000 seeds per
+degree equal (`02513c7b…`); after it the same gate passes natively and in wasm32 under Node with the same digests; no vector
+changed. The PQClean seeded glue moved to `clients/ua-rs/legacy/pqclean-falcon-seeded/` (its sources are not committed; the
+legacy README names the `scripts/vendor.sh` revision that rebuilds them); ua-rs's `cc` build dependency is gone; CLI-UAL-66
+matches. Kept on PQClean on purpose: the dev-dependencies `pqcrypto-falcon` =0.4.1 / `pqcrypto-traits` =0.3.5 of
+`scaas-node` and `scaas-pqz-verifier`, an independent cross-check that signs with fresh random keys every run against the
+node's relayer pre-check and the Solidity Falcon verifier (moving them would make falcon-rs check itself); their
+RUSTSEC-2026-0162 / -0163 / -0165 are unmaintained notices, dev-only, ignored with reasons; ends when a second audited
+pure-Rust Falcon signer exists; review 2027-02-28. Owed: the audit read of falcon-rs 0.4.0 `round3` on native
+(ARCH-POS-14); until then UNAUDITED.
+
+Change (controller, owner: no, owner may override, 2026-11-29; status: every hold beside its pin and, where the check reads the
+pin, a row of `scripts/deps_exceptions.toml`): **the round's other holds.** Each names its holder at its version, the release
+that ends it and its review date.
+- `curve25519-dalek` 4.1.3 (ua-rs, pqz-ffi) and `ed25519-dalek` 2.2.0 (ua-rs, scaas-node): schnorrkel 0.11.5 (newest,
+  curve25519-dalek ^4.1.3) and one curve25519-dalek per lock (ARCH-POS-25); pqz-ffi is in scaas-ua's graph and its sealed
+  opening's X25519 is ua-rs `wallet/kem.rs`'s ladder. Ends with a schnorrkel release on curve25519-dalek 5, ua-rs and pqz-ffi
+  together; review 2027-02-28.
+- `rand_core` 0.6, `rand_chacha` 0.3, `getrandom` 0.2 (ua-rs, zether-prover, scaas-ct; getrandom 0.2 also in scaas-rpc,
+  scaas-sdk and pqchat-core, whose wasm32 `js` backend it sets): frost-core 3.0.0 (rand_core ^0.6), ark-std 0.6.0 (rand
+  ^0.8) and alloy 2.6.1 (k256 0.13), each its newest. Ends with their releases on rand_core >= 0.9; review 2027-02-28.
+- `rand` 0.8 (scaas-node) and `rand_core` 0.6 (scaas-pqz-verifier dev): eth-keystore 0.5.0 (newest, rand ^0.8), also
+  alloy-signer-local's rand ^0.8. Ends with an eth-keystore release on rand_core >= 0.9; review 2027-02-28.
+- `sha2` 0.10.9 as `sha2-for-ark` (ua-rs, zether-prover): ark-ff 0.6.0 (newest), whose `DefaultFieldHasher` takes digest
+  ^0.10. Ends with an ark-ff release on digest 0.11; review 2027-02-28.
+- `uniffi` 0.31 at 0.31.2 (scaas-sdk, scaas-sdk/ffi, the CI uniffi-bindgen, uniffi-bindgen-cs v0.11.1+v0.31.0,
+  uniffi-bindgen-java 0.4.2): uniffi-bindgen-go v0.7.1+v0.31.0 and uniffi-bindgen-cpp v0.10.0+v0.31.0, each its newest
+  release. Ends when both release on uniffi >= 0.32; then the crate, the CLI and all four generators move together; review
+  2027-02-28.
+- Solana test types `solana-keypair` 3, `solana-signer` 3, `solana-transaction` 4, `solana-message` 4, `solana-account` 4,
+  `solana-clock` 3: litesvm 0.18.2 (newest) requires them. Ends with a LiteSVM release on the newer majors; review 2027-02-28.
+- TON `typescript` 6.0.3: ts-jest 29.4.15 (newest, peer `typescript >=4.3 <7`). Ends with a ts-jest that accepts 7; review
+  2027-02-28. TON `@tact-lang/compiler` 1.6.13 (newest, npm-deprecated for Tolk): ends with the Tolk port (NET-TON-01's
+  Change of 2026-11-29).
+- Algorand `attrs` 25.4.0, `cattrs` 25.3.0, `mypy` 2.1.0, `packaging` 24.2, `structlog` 25.5.0: puyapy 5.10.1 (newest) pins
+  `attrs<26`, `cattrs<26`, `mypy==2.1.0`, `packaging~=24.0`, `structlog<26`. Ends with a puyapy release that lifts the pin;
+  review 2027-02-28.
+- `pqz-core/artifact` base `ubuntu:24.04` and node 26.8.1 (LTS targets Ubuntu 26.04, Node 26.13.1): the measured toolchain of
+  `expected-results.json` (clang-18 / lld-18 18.1.3, gcc-13 13.3.0, cmake 3.28.3 from the 24.04 snapshot). Ends with an owner
+  re-measure that rewrites `expected-results.json`; review 2027-01-31.
+- clang 18 in the pqz CI jobs (18.1.8 from Ubuntu 26.04's archive, `/usr/lib/llvm-18/bin` first on PATH) and the artifact
+  image: the C core's compiler of record (KATs, constant-time results, fuzz corpora, the artifact's measurements); LLVM
+  publishes no LTS. Moving it is a pqz-core change with a full gate at the four sets; ends with an owner or controller call on
+  the C core's compiler; review 2027-02-28.
+- `buf_redux` 0.8.4 and `multipart` 0.18.0 (a future-incompatibility warning on rustc 1.100): not a repository dependency;
+  the CI tool `wasm-bindgen-cli` 0.2.130 (newest, job `ua-rs-fndsa-wasm`) pulls them through `rouille` 3.6.2 (newest).
+  Ends with a wasm-bindgen-cli release without rouille, or the rustc release that turns the warning into an error (then pin
+  that install's toolchain or replace the runner); review 2027-02-28.
+- Residues under a host SDK, no direct dependency held: crypto-bigint 0.5.5 (RUSTSEC-2026-0387) in every contract-family lock
+  through the host's k256 / p256 0.13 (soroban-env-host 30.0.1; agave-precompiles / solana-secp256k1-program 3.0.1 under
+  LiteSVM; near-vm-runner 0.38.0, near-sdk's `unit-testing` host, in no contract wasm; cosmwasm-crypto 3.0.11, with sha2 0.10
+  through cosmwasm-std): ends with host releases on elliptic-curve 0.14, review 2027-02-28; Solana's agave-precompiles up to
+  4.4.2 pin `ed25519-dalek =1.0.1`, so RUSTSEC-2022-0093, RUSTSEC-2024-0344 and RUSTSEC-2026-0097 stay through LiteSVM,
+  dev-only, under the Dependabot dismissal of 2026-11-08 (litesvm 0.18 ended only RUSTSEC-2026-0385, ctutils).
+- Ended in the round: `sha2` =0.11.1 in scaas-ua (pqz-ffi's pin moved); the Dart binding packages and SDK floor of
+  `clients/scaas-sdk/bindings/dart` (freezed 4 with the generator move, 906796649).
+
+Change (controller, owner: no, owner may override, 2026-11-29; status: BUILT in the policy files of each lane): **advisory
+accepts removed or re-dated.** Removed, because the advisory left the graph: RUSTSEC-2026-0253 (lru 0.16.4; alloy-provider
+2.6.1 takes lru ^0.18.2) and RUSTSEC-2026-0441 (pin-utils, unmaintained; wasmtimer 0.4.5 dropped it) from the deny files of
+scaas-node, scaas-pqz-verifier, scaas-rpc, scaas-sdk and pqchat-core; RUSTSEC-2026-0459 (libsqlite3-sys) from scaas-node
+(sqlx 0.8.6 → 0.9.1, libsqlite3-sys 0.40.0) and from scaas-matrix (matrix-sdk 0.20.0, libsqlite3-sys 0.39.1, patched from
+0.39.0); RUSTSEC-2023-0071 (rsa 0.9.10) from scaas-node's `audit.toml` (rsa left the lock with sqlx 0.9.1); RUSTSEC-2026-0319
+(anymap2, unmaintained) from scaas-matrix (matrix-sdk 0.20.0 uses anymap3 1.1.0); RUSTSEC-2024-0436 (paste, unmaintained) from
+ua-rs's `deny.toml` (ark 0.6 dropped paste). Re-dated: RUSTSEC-2026-0543 (chrono, unmaintained, no vulnerability) stays in
+scaas-matrix, held by oauth2 5.0.0, a hard dependency of matrix-sdk 0.20.0; ends with a matrix-sdk release whose oauth2 drops
+chrono; review 2027-02-28. **RUSTSEC-2026-0387 (crypto-bigint 0.5.5) stays accepted** in scaas-node, scaas-pqz-verifier,
+scaas-rpc, scaas-sdk and pqchat-core (`deny.toml` and `.cargo/audit.toml`) with a new exit text: alloy 2.6.1 (the newest) and
+alloy-primitives 1.7.3 still require k256 ^0.13 (alloy-signer / alloy-signer-local / alloy-primitives → k256 0.13.4 →
+elliptic-curve 0.13.8; alloy-signer-local 2.6's own coins-bip32 0.14 is on k256 0.14); ends with alloy on k256 >= 0.14;
+review 2027-02-28; checked 2026-11-29. ua-rs's FROST accept of RUSTSEC-2026-0387 (the owner's Change of 2026-11-28 under
+[CLI-UAL-51](#CLI-UAL-51)) is unchanged.
+
+Change (open, for the owner, 2026-11-29): **the PQZ plugin's `SelfTest` library-hash pins on `dev` were already stale.** On the
+same tree, dev's Dockerfile (`rust:1.97.1-bookworm`) builds the `n2304-kmax4096` `libpqz_ffi.so` as `b6ff9c8c…`, not the
+pinned `f397d9c1…`: pqz-core moved after the 3zh-core pins, which came from the reviewed commit (`FFI_REV`), not from the
+tree. The four new pins of the controller Change above are rebuilt on the integrated tree (`ffi-hashes.sh`, and again with
+the build cache off) and need the library review step before any image rolls out; the owner decides that review.
+
+Change (owner: yes, 2026-11-29, closes the open Change above, as proposed): the four new pins are reviewed as libraries (the
+W-G step of the 2026-10-19 plugin review fixes: the library built from the reviewed tree, reproducible with and without the
+build cache) in the joint Fable review of user-profiles W7–W8 and round `ton-tolk`, on dev; no PQZ image built from these pins
+rolls out (reset 8b-6 included) before that review passes.
 
 <a id="ARCH-POS-31"></a>
 ### ARCH-POS-31 — Anonymity pools for PQZ and Zether: the owner's direction for the research spikes
@@ -2744,7 +2975,7 @@ Change (owner 2026-11-13, [CTR-GOV-28](#CTR-GOV-28)'s Change; status: BUILT, bui
 ### CTR-GOV-25 — rescueTo 0 means the constant dev address
 - old: — · status: current · owner: yes · date: 2026-11-12 · normative: decisions.md#CTR-GOV-25 · superseded-by: —
 
-**Rule.** One constant, `RescueLib.SCAAS_DEV_RESCUE`, the same on every chain: today `0xd33d17991f57BefB4CcBb3E57c477c10BdE5B465`, the two-role `RescueVault` (the last Change below; it was first the dev EOA `0x0389f77E846ff687d44db57bcC9DCB55dd6f4131`), in one shared library (`src/governance/RescueLib.sol`). A token kind: bit 17 `RESCUABLE` set with `rescueTo` 0 stores the constant at `init`; bit 17 off takes no `rescueTo` (`RescueConfigInvalid`) and has no rescue (`FeatureNotSet(17)`), as before. `DexPuller`: `DexConfig.rescueTo` 0 stores the constant, so the puller and `SCaaSDex.rescue` always have a destination; `RescueOff` is gone (the old puller is in `smartcontracts/evm/legacy/ua-mtx-fix2-contracts/`). Every `rescueTo()` view returns the effective destination (0 on a token without bit 17). The guards of [CTR-GOV-06](#ctr-gov-06--rescue-to-an-immutable-rescueto) are unchanged: never the token's own units, a wrapped leg pays only its surplus, the native coin is refused to an EIP-7702 designator, `nonReentrant`; a given `rescueTo` is still never the token, a pool, the DEX or its puller.
+**Rule.** One constant, `RescueLib.SCAAS_DEV_RESCUE`, the same on every chain: today `0xf687dc5A3CdA3ac47032AD9DD07730aAeCEa0e73`, the two-role `RescueVault` rebuilt under OpenZeppelin 5.7.0 (the Change of 2026-11-29 below; before it `0xd33d17991f57BefB4CcBb3E57c477c10BdE5B465`, the Change of 2026-11-12; it was first the dev EOA `0x0389f77E846ff687d44db57bcC9DCB55dd6f4131`), in one shared library (`src/governance/RescueLib.sol`). A token kind: bit 17 `RESCUABLE` set with `rescueTo` 0 stores the constant at `init`; bit 17 off takes no `rescueTo` (`RescueConfigInvalid`) and has no rescue (`FeatureNotSet(17)`), as before. `DexPuller`: `DexConfig.rescueTo` 0 stores the constant, so the puller and `SCaaSDex.rescue` always have a destination; `RescueOff` is gone (the old puller is in `smartcontracts/evm/legacy/ua-mtx-fix2-contracts/`). Every `rescueTo()` view returns the effective destination (0 on a token without bit 17). The guards of [CTR-GOV-06](#ctr-gov-06--rescue-to-an-immutable-rescueto) are unchanged: never the token's own units, a wrapped leg pays only its surplus, the native coin is refused to an EIP-7702 designator, `nonReentrant`; a given `rescueTo` is still never the token, a pool, the DEX or its puller.
 **Status.** BUILT on branch `ua-mtx-fix2-contracts`, UNAUDITED; tests `test/governance/GovRescue.t.sol` (`test_rescueToZeroIsTheDevAddress`, `test_pullerRescueToZeroIsTheDevAddress`, `test_dexRescueWholeBalance`) and, for the vault, `test/governance/RescueVault.t.sol`.
 **Why.** Owner: a stray sent to a token or DEX created without a destination is otherwise stuck forever; one fixed destination keeps the rescue free of any holder's choice.
 **Cost if wrong.** Strays on such a contract go to the dev address, not back to their sender; refunds stay off chain, as for any rescue.
@@ -2754,6 +2985,8 @@ Change (2026-11-12, owner; status: BUILT on branch `ua-mtx-rescue-vault`, UNAUDI
 Change (2026-11-14, owner; status: BUILT on branch `reset4`): only test networks get the vault in the genesis `alloc`, with test-key admin and rescuer; **mainnet 22776 and every `*-mainnet` chain never get an alloc**: there the vault comes through the public CREATE2 deployer with the real dev admin, as above. The genesis patch tool refuses a mainnet alloc by name. Rule and owner lines: [NET-EVM-14](networks/evm.md#NET-EVM-14).
 
 Change (2026-11-19, owner; status: BUILT on branch `prefreeze-contracts`, UNAUDITED; the rule and the address unchanged): the deployed vault is the committed `smartcontracts/evm/rescue-vault-init.hex`, built with the Solidity metadata hash; it is not regenerated, so `SCAAS_DEV_RESCUE`, `rescue_vault_kat.json` and the SCaaS testnet alloc vector stay as they are. The repository's `bytecode_hash = "none"` (code-format F2) applies to today's compile only: `test_artifactIsTheSource` compares the deployed runtime with the compiled one with the trailing CBOR metadata removed, exact on every other byte, and the tests that deploy a vault at the CREATE2 address deploy the committed creation code. A future code change to `RescueVault.sol` is a new vault: an owner ruling, a new init code built under the settings of its day, a new address. Source: owner 2026-11-19: (a) and (i) as proposed (option (a) of the round-end matrix report).
+
+Change (2026-11-29, owner; owner: yes; status: BUILT on branch `deps-evm-toolchain`, 9aafd2ddc, merged into `deps-bump`; UNAUDITED; a one-time exception to the Change of 2026-11-19, which otherwise stands: the vault is never regenerated without the owner's word): **the vault is regenerated once under OpenZeppelin 5.7.0.** OpenZeppelin 5.7.0 changes the vault's code (its `SafeERC20`, `Address` and `ECDSA`): runtime without the metadata 3,469 → 3,400 B; solc 0.8.38 alone does not (0.8.38 with the old OpenZeppelin commit `fda6b85f` gives the 0.8.37 code byte for byte). The new `smartcontracts/evm/rescue-vault-init.hex` is built as recorded (Solidity metadata hash: `bytecode_hash` ipfs, experimental, optimizer 200, EVM version amsterdam) with solc 0.8.38 and OpenZeppelin 5.7.0 and the same constructor arguments (admin the native UA of `0xAb92b0E9bD2E18F7003c30dAFE93Ef9bc3e1248C`, rescuer `0x0389f77E846ff687d44db57bcC9DCB55dd6f4131`); init keccak `0xd42ad5b7…d1dcd4fd` → `0xb1b6e85f947e53a49c191b664a5edb563df540c71075a808942d0ae93fc663c6`; the CREATE2 address through `0x4e59b44847b379578588920cA78FbF26c0B4956C` with the same salt `keccak256("scaas.rescue-vault.v1")`: `0xd33d17991f57BefB4CcBb3E57c477c10BdE5B465` → `0xf687dc5A3CdA3ac47032AD9DD07730aAeCEa0e73` = `RescueLib.SCAAS_DEV_RESCUE`. The recipe reproduces the old artifact's code exactly with solc 0.8.37 and `fda6b85f`; only its 34-byte IPFS hash differs (it covers today's source text). Moved with it: `rescue_vault_kat.json`, `rescue_vault_testnet_alloc.json` (by its generator), `script/onchain/rescue.sh`, `test_vcheck.py`, `patch-chainspec.py`, `RescueVault.t.sol`, `GovRescue.t.sol`, the scaas-testnet genesis (NET-EVM-02's Change of 2026-11-29), `docs/networks/evm.md`, `docs/node/ops.md`, the vault spec and `RUNBOOK.md`. The live SCaaS testnet keeps the old vault until reset 8b-6, which takes the new genesis. The mainnet rule is unchanged: no alloc on scaas-mainnet or any `*-mainnet` chain. Rejected by the owner: a vault that keeps a pinned copy of the old OpenZeppelin, and holding OpenZeppelin. Gates: RescueVault, GovRescue and HolderChainWord 67 passed (default set); `genesis-hash.py --check` and `patch-chainspec.py --check` ok.
 
 <a id="CTR-GOV-26"></a>
 ### CTR-GOV-26 — rescue on the chain singletons, to the constant dev address
@@ -8046,6 +8279,8 @@ Change (2026-11-19, owner; status: BUILT on branch `prefreeze-contracts`): the U
 **Change (2026-10-31, owner ruling, branch `scaas-testnet-rename`): the SCaaS testnet's identifier is `scaas-testnet`.** Rename `private7622` → `scaas-testnet` everywhere it is a current identifier, replacing the owner's 2026-10-07 name: the Foundry profile `[profile.scaas-testnet]` (`FOUNDRY_PROFILE=scaas-testnet`; Foundry 1.8.5 accepts the hyphen), the directory `smartcontracts/evm/src/chains/scaas-testnet/`, the `chain-uids.json` key, the default profile of `verify-blockscout.sh`, the deploy scripts, CI and the node's end-to-end tests. In prose the chain is "the SCaaS testnet" (bare chain ids are avoided; "chain id 7622" is given once where a legend needs it). The future mainnet, chain id 22776, will be `scaas-mainnet`; nothing is created for it yet. History (`docs/history`, `docs/superpowers`, `docs/reviews`, `docs/research`, `legacy/`, `runs/`, `COMPLETED.md`, `HANDOFF.md`) keeps the old name. No hashed constant or test-vector preimage contained the old string, so no deployed digest changes. Status: **BUILT**.
 
 **Change (2026-11-26, owner ruling, branch `chain-id-22779`, [NET-EVM-21](#NET-EVM-21)): chain id 7622 → 22779, a new genesis.** The genesis is the reset-4 one with `chainId` / `networkID` `0x58fb` and the `extraData` nonce `keccak256("scaas-testnet:22779:2026-11-26")` (NET-ALL-25), committed as `pqz-core/nethermind/chain/scaas-testnet/genesis.json`; genesis hash `0x9ae9048b…5b13` → `0x9693692c…5be86` (`pqz-core/nethermind/chain/genesis-hash.py`, which reproduces reset 4's hash with the nonce zeroed). Every current place moves: `chain-uids.json`, the patch tool (`TESTNET` 22779, `MAINNET` 22777), `DeployBase._isTestChain` and the notice default, the node example and tests, the client tests, the compose file, the env name `RPC_SCAAS_TESTNET` (was `RPC_7622`), and every vector that embeds the id, regenerated by its generator. History (`docs/history`, `docs/superpowers`, `docs/research`, `legacy/`, `runs/`, `COMPLETED.md`) keeps 7622. Status: SPECIFIED in the repository; the chain moves at the reset (RUNBOOK "Chain id 22779").
+
+**Change (2026-11-29, owner ruling; owner: yes; status: BUILT on branch `deps-evm-toolchain`, 0c405684a; the chain moves at reset 8b-6): the prepared scaas-testnet genesis takes the rebuilt RescueVault, so the planned `chainUid` moves.** `pqz-core/nethermind/chain/scaas-testnet/genesis.json`: the account of reset 4's vault `0xd33d17991f57BefB4CcBb3E57c477c10BdE5B465` is replaced by the alloc vector's account at `0xf687dc5A3CdA3ac47032AD9DD07730aAeCEa0e73` ([CTR-GOV-25](#CTR-GOV-25)'s Change of 2026-11-29); the alloc holds only the new vault, nothing else changed. Its genesis hash, the planned scaas-testnet `chain_uid` ([NET-ALL-22](networks/README.md#NET-ALL-22)): `0x9693692c4ffc3bdca7d4181dbaab179ade3fe010975f8dd0b51ff7c3dff5be86` → `0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2`. `genesis-hash.py --check` keeps reset 4's positive control (the nonce zeroed and reset 4's vault account, `scaas-testnet/reset4-rescue-vault.json`, put back give `0x9ae9048b…5b13`, the hash the RPC reported after reset 4). Every current place naming the planned value moved: `chain-uids.json`, `script/test_deploybook.py`, `test/governance/DeployBook.t.sol`, `src/chains/scaas-testnet/README.md`, `docs/networks/evm.md`, `RUNBOOK.md`, scaas-node `adapters/evm.rs`, `config.rs` and `node.example.toml`. No vector moves: the client, node and contract vectors salt with the fixed constant `0x24e43dcb…c464`, not the live `chainUid` (the clientkeys generators byte-identical, `gen_liquidity.py --check` and `gen_servicepull.py --check` ok). Dated records keep the old value (`runs/2026-11-26-chain-id-22779-summary.txt`).
 ### NET-EVM-03 — First target chain is the private PoA chain
 - old: UD:§16, UD:§16:roadmap · status: current · owner: yes · date: 2026-08-30 · normative: networks/evm.md#NET-EVM-03 · superseded-by: —
 
@@ -9565,6 +9800,8 @@ It said: Signed text is domain plus hex digest; replaced by NET-ALL-23.
 **Why.** GRAM's asynchronous actor model has no atomicity across contracts, so the DEX holds the first signed leg in escrow until the second matches or the order expires; Tact was chosen because FunC, one level lower, was not worth it for this scope.
 **Source.** [history/specs/2026-10-03-blockchain-round3-design.md](history/specs/2026-10-03-blockchain-round3-design.md) line 540.
 
+Change (owner 2026-11-29; owner: yes; status: BUILT, round `ton-tolk`, merged into dev by PR #33 (owner 2026-11-29: merge now; the joint Fable review with user-profiles W7–W8 reads it on dev)): **the GRAM contracts move from Tact to Tolk.** Every `@tact-lang/compiler` release, ours (1.6.13) included, is npm-deprecated in favour of Tolk, and Tolk is the recommended language for TON contracts; Tact's "Why" above (Tact over FunC) is replaced by this. The port is not part of the dependency round of 2026-11-29: it is its own round, `ton-tolk` (scope study first, then the port, its tests, the node's TON adapter and the vectors), and the `@tact-lang/compiler` 1.6.13 hold (ARCH-POS-30) ends with it. The owner's answers to the scope study: (1) **scope**: a 1:1 port first, proven by the goldens; the SPECIFIED rules NET-TON-02, -03, -08, -14, -19 and -20 and CTR-DEX-09 and -11 come after, one task each, NET-TON-20 a round of its own; (2) **wallet storage layout**: flattened into one cell (1,013 bits, 3 refs), the one intended byte change of the port, its own task with its goldens; the node's jetton-wallet address derivation, the mesh vectors and the outside connector change in the same round, everywhere at once; (3) **gas**: every TON gas constant and doc figure is re-measured under Tolk in the sandbox, old → new; (4) **formatter**: the TON format check is dropped with a written exception until a Tolk formatter ships on npm, then re-enabled. Controller calls (owner: no, owner may override): sibling code comes from deploy-time data as code hash and depth for Mandate, the DEX and the router, as full code only for the master's wallet and the router's executor; the tests stay jest with `@ton/tolk-js` and `@ton/sandbox`, a test-for-test port with the titles kept; every site Tact checked implicitly (`!!`, address validation) gets an explicit fail-closed check with a test. Order (owner 2026-11-29): `ton-tolk` starts from `dev` after the dependency round merges, runs in parallel with the user-profiles tasks W7 and W8, lands on `dev` before their Fable review, and one joint review round (TON areas added) covers both; it lands before the pre-freeze tag, so the audit reads Tolk. All TON addresses are new on every network (a note for operators: the connector re-reads `get_jetton_data`, the wallet data is one cell).
+
 ### NET-TON-02 — GRAM per-wallet domain set on chain
 - old: CR-R3-7, reorg:Q3 · status: current · owner: yes · date: 2026-10-07 · normative: networks/ton.md#NET-TON-02 · superseded-by: —
 
@@ -9584,6 +9821,8 @@ It said: Signed text is domain plus hex digest; replaced by NET-ALL-23.
 **Rule.** The token is a compact Tact rewrite of a TEP-74 Jetton (`ScaasJettonMaster` + `ScaasJettonWallet`) whose wallet adds `pubkey`, `passkey` and a `lanes` table; no off-the-shelf jetton is used.
 **Why.** The wallet must verify meta-transactions (NET-ALL-02), and keeping the TEP-74 opcodes and getters lets wallets and explorers read it.
 **Source.** [history/specs/2026-10-03-net-ton.md](history/specs/2026-10-03-net-ton.md) line 24.
+
+Change (owner 2026-11-29; owner: yes; status: round `ton-tolk`, branch held): the compact TEP-74 jetton (`ScaasJettonMaster` + `ScaasJettonWallet`, with `pubkey`, `passkey` and `lanes`) is written in Tolk, not Tact, ported 1:1 with the TEP-74 opcodes and getters kept; its one intended byte change is the flattened one-cell wallet storage layout. The full ruling, the order and the controller calls: [NET-TON-01](networks/ton.md#NET-TON-01)'s Change of 2026-11-29.
 
 ### NET-TON-05 — TON Connect signData cell envelope
 - old: R10-2 · status: current · owner: no · date: 2026-10-03 · normative: networks/ton.md#NET-TON-05 · superseded-by: —
@@ -9949,6 +10188,12 @@ Task 1, owner may override). Status: BUILT (`a2a64668`).
 later msig bound uses 20 Tgas per verify.
 **Cost if wrong.** A larger wasm storage stake per deployed account (token 559,120 B today).
 **Source.** near-algorand Task 1 report, concern 1; `smartcontracts/near/runs/2026-10-28-p256-spike.txt`.
+
+Change (2026-11-29; status: BUILT on branch `deps-families`, merged into `deps-bump` as b9e3aabf1, then the toolchain of ARCH-POS-12's Change of 2026-11-29): near-sdk and near-contract-standards 5.30.0 → 5.30.2, near-crypto and near-primitives 0.38.0 → 0.38.1, RustCrypto `p256` 0.13.2 → 0.14.0 (contracts and tests; the 0.14 port normalises `s`), cargo-near 0.22.0 → 0.23.0, Rust 1.100.1. Wasm: the near-sdk patch within ±63 B per contract; `p256` 0.14: token 567,601 → 577,775 B, spike_p256 90,394 → 100,416 B.
+
+Change (open, for the owner, 2026-11-29): **a P-256 verify is about 8.2 Tgas cheaper on `p256` 0.14** (passkey `mtx_add_origin` median 22.385 → 14.175 Tgas; the 9-signature passkey `msig` settle leg 184.963 → 111.156; `relay_fee_mandate_open` max 280.787 → 174.014; ed25519 and secp256k1 operations about 0.011 Tgas dearer; the near-sdk patch moves every figure by less than 0.05 Tgas). The 20.005 Tgas per verify above, from the 2026-10-28 spike on 0.13.2, sizes `MSIG_MAX_MEMBERS` = 12 ([NET-NEAR-04](networks/near.md#NET-NEAR-04)) and the router's 25 Tgas passkey `sig_gas` pin; with 0.14 a verify costs about 12 Tgas. Both stay as they are until the spike is re-run on the new build and the owner decides the cap and the pin (after the round; no gas calibration without the owner).
+
+Change (owner: yes, 2026-11-29, closes the open Change above): **no re-run.** `MSIG_MAX_MEMBERS` stays 12 and the router's passkey `sig_gas` pin stays 25 Tgas, both sized by the 20.005 Tgas of the 0.13.2 spike; on `p256` 0.14 a verify costs about 12 Tgas, so both are now safe upper bounds, not tight ones. The figures measured on 0.13.2 stay in [networks/near.md](networks/near.md#NET-NEAR-12) with that note.
 
 ### NET-NEAR-13 — NEAR: ed25519 via NEP-413, secp256k1 via ecrecover, P-256 in wasm behind a spike gate
 - old: — · status: current · owner: no · date: 2026-10-28 · normative: networks/near.md#NET-NEAR-13 · superseded-by: —
@@ -14773,6 +15018,8 @@ reachable from another profile.
 **Why.** scaas-app's default build links `scaas-matrix` and no SDK (D32, D34, relayed by the coordinator), and `pqchat-core` pulls no Matrix crate (CLI-PQC-01); a trait-only crate is the one layout with both properties.
 **Cost if wrong.** The SDK in the default app build, or a Matrix crate in `pqchat-core`.
 **Source.** Controller call 2026-11-27 (`scaas-matrix` round; owner may override); [spec](superpowers/specs/2026-11-27-scaas-matrix.md) §3; the coordinator's constraint of 2026-11-27.
+
+Change (2026-11-29; status: BUILT on branch `deps-matrix`, 6973464db, merged into `deps-bump`): `matrix-sdk` `=0.19.1` → `=0.20.0` (with its port), `uuid` 1.29.3, the test `reqwest` 0.13. Named exceptions now: the MPL-2.0 list of seven crates, unchanged (`licenses ok` on 0.20.0); RUSTSEC-2026-0543 (chrono, unmaintained) re-dated to review 2027-02-28; RUSTSEC-2026-0459 and RUSTSEC-2026-0319 removed (ARCH-POS-30's Change of 2026-11-29 on advisory accepts). RUSTSEC-2024-0388 (derivative, unmaintained) stays an allowed `cargo audit` warning, as on 0.19.1. matrix-sdk 0.20.0 needs `serde_json ^1.0.154`, which CLI-UAL-67's `=1.0.154` still fits.
 
 Change (owner 2026-11-27; owner: yes; status: BUILT on branch `scaas-matrix`): **the MPL-2.0 licence is accepted for exactly seven crates
 that matrix-sdk 0.19.1 pulls**, `as_variant`, `eyeball`, `eyeball-im`, `imbl`, `imbl-sized-chunks`, `readlock` and `readlock-tokio`, used

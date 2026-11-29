@@ -165,7 +165,7 @@ async fn start_anvil() -> (Anvil, String) {
     for _ in 0..50 {
         tokio::time::sleep(Duration::from_millis(100)).await;
         if ProviderBuilder::new()
-            .connect_http(rpc.parse().unwrap())
+            .connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap())
             .get_chain_id()
             .await
             .is_ok()
@@ -177,7 +177,7 @@ async fn start_anvil() -> (Anvil, String) {
 }
 
 async fn view<C: SolCall>(rpc: &str, to: Address, c: C) -> C::Return {
-    let p = ProviderBuilder::new().connect_http(rpc.parse().unwrap());
+    let p = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     C::abi_decode_returns(
         &p.call(
             TransactionRequest::default()
@@ -193,7 +193,7 @@ async fn view<C: SolCall>(rpc: &str, to: Address, c: C) -> C::Return {
 async fn send(rpc: &str, to: Address, data: Vec<u8>) -> alloy::rpc::types::TransactionReceipt {
     let p = ProviderBuilder::new()
         .wallet(EthereumWallet::from(deployer()))
-        .connect_http(rpc.parse().unwrap());
+        .connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let r = p
         .send_transaction(TransactionRequest::default().to(to).input(data.into()))
         .await
@@ -207,7 +207,7 @@ async fn send(rpc: &str, to: Address, data: Vec<u8>) -> alloy::rpc::types::Trans
 
 /// `eth_call` then send: the return value of a state-changing call.
 async fn create(rpc: &str, to: Address, data: Vec<u8>) -> Address {
-    let p = ProviderBuilder::new().connect_http(rpc.parse().unwrap());
+    let p = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let out = p
         .call(
             TransactionRequest::default()
@@ -224,7 +224,7 @@ async fn create(rpc: &str, to: Address, data: Vec<u8>) -> Address {
 async fn deploy_code(rpc: &str, code: Vec<u8>) -> Address {
     let p = ProviderBuilder::new()
         .wallet(EthereumWallet::from(deployer()))
-        .connect_http(rpc.parse().unwrap());
+        .connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let r = p
         .send_transaction(TransactionRequest::default().with_deploy_code(code))
         .await
@@ -632,7 +632,7 @@ async fn verdict_lands_on_anvil() {
         );
     }
     libs.extend(modules.iter().copied());
-    let pr = ProviderBuilder::new().connect_http(rpc.parse().unwrap());
+    let pr = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let mut hashes = Vec::new();
     for l in &libs {
         hashes.push(keccak256(pr.get_code_at(*l).await.unwrap()));
@@ -1018,7 +1018,7 @@ alloy::sol! {
 
 /// A JSON-RPC call by hand (the anvil_* methods).
 async fn raw(url: &str, method: &str, params: Value) -> Value {
-    let p = ProviderBuilder::new().connect_http(url.parse().unwrap());
+    let p = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), url.parse().unwrap());
     p.raw_request::<Value, Value>(method.to_string().into(), params)
         .await
         .unwrap_or_else(|e| panic!("{method}: {e}"))
@@ -1055,7 +1055,7 @@ async fn another_anvil(state: &std::path::Path) -> (Anvil, String) {
     for _ in 0..50 {
         tokio::time::sleep(Duration::from_millis(100)).await;
         if ProviderBuilder::new()
-            .connect_http(rpc.parse().unwrap())
+            .connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap())
             .get_chain_id()
             .await
             .is_ok()

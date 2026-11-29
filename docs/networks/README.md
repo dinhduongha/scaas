@@ -198,7 +198,7 @@ entries that call the verifier; a contract adds a gasless function by adding one
 | Sui | `scaas::metacall::verify` (`public`) | as Aptos | `mtx_transfer<T>`, `mtx_pay<T>`, `mtx_execute_transfer<T>` |
 | Soroban | none: the host verifies; `SmartKeyAccount.__check_auth` checks contexts ([NET-SOR-04](soroban.md#NET-SOR-04)) | the function itself, `from.require_auth_for_args(args)`, named `mtx_<name>` | SEP-41 `transfer` (standard name), `mtx_pay` |
 | CosmWasm | `scaas-metacall` crate: `verify(deps, env, info, payload, auth) -> Addr` | `MtxExecute{payload, auth}`, `payload.msg` = the inner allowlisted message, matched in the contract's own `execute` with the verified `from` (never a self-message, which would carry the contract as sender) | `MtxTransfer`, `MtxPay`, `MtxExecuteTransfer` |
-| GRAM | Tact trait `MetaCallVerifier` | `MtxExecute{call, auth, body}`: `hash(body) == args_hash`, then the contract dispatches `body`'s opcode over its allowlist | `MtxTransfer`, `MtxPay`, `MtxExecuteTransfer` |
+| GRAM | Tolk verifier functions (`MetaCallVerifier`; Tolk has no traits) | `MtxExecute{call, auth, body}`: `hash(body) == args_hash`, then the contract dispatches `body`'s opcode over its allowlist | `MtxTransfer`, `MtxPay`, `MtxExecuteTransfer` |
 | Solana | `scaas-metacall` crate (instruction-sysvar signature check, lane PDA) | one instruction `mtx_<name>` per gasless function with its fixed accounts ([NET-SOL-04](solana.md#NET-SOL-04)); the library checks `function` = its own discriminator | `mtx_transfer`, `mtx_pay`, `mtx_execute_transfer` |
 
 A third-party contract (the owner's family-tree example) on Aptos: `mtx_add_person(lane, from, parent, data, lane_id,
@@ -439,7 +439,7 @@ on the root. One biometric prompt for N lines, every line bound to the signed ro
 Verifier primitive per family: EVM and Hedera OpenZeppelin 5.2 `P256.verify` (RIP-7212 / EIP-7951 precompile at
 `0x100` when present — probed per chain as `has_p256_precompile` — else a Solidity verifier of ~200–330 k gas); Sui
 `ecdsa_r1::secp256r1_verify`; Soroban `env.crypto().secp256r1_verify` (CAP-51); Cosmos `secp256r1_verify` of
-cosmwasm-std 2.1+; GRAM `P256_CHKSIGNU/P256_CHKSIGNS` (TVM upgrades of 2023/2024, used through `asm` in Tact); Aptos a pure-Move verifier ([NET-APT-14](aptos.md#NET-APT-14)); Solana the
+cosmwasm-std 2.1+; GRAM `P256_CHKSIGNU/P256_CHKSIGNS` (TVM upgrades of 2023/2024, used through `asm` in Tolk); Aptos a pure-Move verifier ([NET-APT-14](aptos.md#NET-APT-14)); Solana the
 secp256r1 precompile through instruction introspection ([NET-SOL-12](solana.md#NET-SOL-12)); NEAR RustCrypto `p256` in
 wasm, 20.005 Tgas per verify ([NET-NEAR-13](near.md#NET-NEAR-13)); Algorand `ecdsa_verify Secp256r1`
 ([NET-ALG-06](algorand.md#NET-ALG-06)). Each family's subject
@@ -763,7 +763,7 @@ Each family supplies a "settlement adapter" — a settlement contract that keeps
    `cosmos/dex/src/lib.rs:29-34, 145`; fix: add `relayer` to `OrderParams`, `info.sender == relayer` when set),
    Soroban (as built `require_auth_for_args((order,))` binds only the order, not the counter-order, `maker_fill` or the
    submitter, `lib.rs:158-159`; fix: `relayer: Address` in `Order` + `relayer.require_auth()`) and GRAM (as built
-   `receive(Match)` is open, `dex.tact:138-144`; fix: optional `relayer` in `TradeParams`, compared with `sender()` at
+   `receive(Match)` is open, `dex.tolk` `Match`; fix: optional `relayer` in `TradeParams`, compared with `sender()` at
    `Match` and on the hint path). Without it, a mempool watcher copies the auth entries, inserts its own pair and
    takes the taker's price improvement.
 

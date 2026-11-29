@@ -16,7 +16,7 @@ sys.path.insert(0, HERE)
 
 import forkcheck as f  # noqa: E402
 
-CBOR = bytes.fromhex("a164736f6c6343000825")  # {"solc": 0.8.37}, as bytecode_hash = "none" writes it
+CBOR = bytes.fromhex("a164736f6c6343000826")  # {"solc": 0.8.38}, as bytecode_hash = "none" writes it
 STOP, INVALID, PUSH1, CLZ, DUPN = 0x00, 0xFE, 0x60, 0x1E, 0xE6
 CTOR = [0x60, 0x0A, 0x60, 0x00, 0xF3]  # PUSH1 PUSH1 RETURN: 3 instructions
 

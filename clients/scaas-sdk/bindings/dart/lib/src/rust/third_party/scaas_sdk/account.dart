@@ -10,7 +10,9 @@ import 'account/smart.dart';
 import 'error.dart';
 import 'line.dart';
 import 'op.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+
 import 'platform.dart';
 import 'wallet.dart';
 

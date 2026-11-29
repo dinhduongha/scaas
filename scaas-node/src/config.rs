@@ -1554,7 +1554,7 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
     #[test]
     fn chain_pair_and_private_genesis_at_start() {
         const AVAX: &str = "0x31ced5b9beb7f8782b014660da0cb18cc409f121f408186886e1ca3e8eeca96b";
-        const SCAAS: &str = "0x9693692c4ffc3bdca7d4181dbaab179ade3fe010975f8dd0b51ff7c3dff5be86";
+        const SCAAS: &str = "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2";
         let (u, v) = (
             format!("{:#x}", B256::repeat_byte(0x77)),
             format!("{:#x}", B256::repeat_byte(0x78)),
@@ -1594,7 +1594,7 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
             .to_string();
         assert!(e.contains(CHAIN_PAIR_TAKEN), "{e}");
         check_resolved_pair("hedera:4242", 4242, B256::repeat_byte(0xa8)).unwrap(); // twin: another genesis
-        let scaas: B256 = "0x9693692c4ffc3bdca7d4181dbaab179ade3fe010975f8dd0b51ff7c3dff5be86"
+        let scaas: B256 = "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2"
             .parse()
             .unwrap();
         let e = check_resolved_pair("evm:7623", 7623, scaas)

@@ -38,6 +38,8 @@ pub mod soroban;
 pub mod substrate;
 #[cfg(feature = "sui")]
 pub mod sui;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod tls;
 #[cfg(feature = "ton")]
 pub mod ton;
 

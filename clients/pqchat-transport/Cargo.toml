@@ -3,7 +3,7 @@
 name = "pqchat-transport"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.97.1"
+rust-version = "1.100.1"
 publish = false
 license-file = "../../LICENSE"
 description = "PqChat's Matrix transport trait and its conformance test, shared by pqchat-core and scaas-matrix (CLI-MTX-01). No Matrix crate, no SDK. UNAUDITED."

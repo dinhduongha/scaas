@@ -7246,12 +7246,12 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     async fn a_pqchatstore_job_runs_on_the_pinned_code_under_the_lane_policy() {
         assert_eq!(
             format!("{:#x}", *PQCHATSTORE_RUNTIME_HASH),
-            "0xb7c149f0bd0016966b2ddb38eac3da410aca45ab4f24bfb966a4747eb2d23a58",
+            "0x889e64101b85d7f2ac86e94dc0880482267e9a11247646cc486fbbffe4d2d513",
             "the release data's runtime code hash"
         );
         assert_eq!(
             *PQCHATSTORE_ADDRESS,
-            "0x99c0548Cb7e59fEbE6Af924B6d5Bfa4AE2BdDe36"
+            "0x3869DEfAD9529dcfFcE3837d64438e30a8Fc84eC"
                 .parse::<Address>()
                 .unwrap(),
             "the release data's address"

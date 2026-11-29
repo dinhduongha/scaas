@@ -8,8 +8,10 @@ import 'account/smart.dart';
 import 'admin/delay.dart';
 import 'error.dart';
 import 'op.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
+
 import 'wallet.dart';
 part 'admin.freezed.dart';
 

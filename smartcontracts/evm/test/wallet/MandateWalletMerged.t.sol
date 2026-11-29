@@ -1025,13 +1025,14 @@ contract MandateWalletMergedTest is MergeBase {
     /// T66b (controller 2026-11-09): the `<X>Core` + flat-face split of `UAMetaTxBase` / `MetaTxBase` moved it, 21,003 -> 21,085 B:
     /// 0xd201866a…5876 -> 0xbede204d…3962; its ABI and behaviour unchanged. B P3-2 (ua-mtx-fix2-contracts): ERC-1271 over
     /// `erc1271Digest(hash)`, the self-call through `isValidOwnDigest`: 0xbede204d…3962 -> 0x4d73f626…33e1; ERC-7739 only
-    /// (owner 2026-11-12; `erc1271Digest` to legacy): -> this.
+    /// (owner 2026-11-12; `erc1271Digest` to legacy): -> 0xfb57bbfb…42da. Contract toolchain round 2026-11-29 (solc 0.8.38,
+    /// OpenZeppelin 5.7.0: its `P256` and `ECDSA` code): 0xfb57bbfb…42da -> this; its ABI and behaviour unchanged.
     function test_smartKeyAccountByteIdentical() public {
         address at = address(0xA002);
         deployCodeTo("SmartKeyAccount.sol:SmartKeyAccount", abi.encode(keccak256("wallet-uid")), at);
         bytes memory c = at.code;
         uint256 meta = (uint256(uint8(c[c.length - 2])) << 8 | uint8(c[c.length - 1])) + 2;
         assembly ("memory-safe") { mstore(c, sub(mload(c), meta)) }
-        assertEq(keccak256(c), 0xfb57bbfbdc8f91765feef8ff715e18a0a6284274f74de4f469ef6cb8b0b842da);
+        assertEq(keccak256(c), 0xc7bd135978bbd12584766e807efc2ddc0c82491e8b3746f4bb3d3388ad8b2b8a);
     }
 }

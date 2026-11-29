@@ -1,0 +1,27 @@
+# deps-rest (dependency bump round 2026-11-29, lane rest): gates at 2019559ee (b151fb2b7 changes one doc sentence and
+# one comment). rustc 1.97.1, CARGO_PROFILE_{DEV,TEST}_DEBUG=0, through scripts/capped; full logs local only.
+step | commit | rc | counts
+pqz kat (pqzl/build.sh native, kat/check.py) | 2019559ee | 0 | 19/19 cases equal the lazer-3330e48 golden
+pqz tbox (check_tbox_fixes.sh) | 2019559ee | 0 | ok
+pqz sv (check_sv_fixes.sh) | 2019559ee | 0 | tree 32 cases 0 mismatches; sz and l2 reverts detected
+pqz fnv (C = Rust = wasm32 bench proofs) | 2019559ee | 0 | 16 relations, the three proofs_fnv lists equal
+pqz rust (pqzl/rust: c-oracle, test-hooks, bench; to_rust.py --check; gen_set.py --all --check) | 2019559ee | 0 | 69 passed, 0 failed
+pqz vectors (pqz-vectors --check; pqz_kat.py --check; tamper.py) | 2019559ee | 0 | 18 files, 25310823 B: ok; pqz_kat ok; tamper 209 / 225 (partial checkers), ok
+pqz ffi tests (prove, test-hooks) | 2019559ee | 0 | 32 passed, 0 failed
+pqz cargo (stmt, pqzh/ligero at n2304-kmax4096) | 2019559ee | 0 | 61 passed, 0 failed
+pqz fuzz build (fuzz/build.sh) | 2019559ee | 0 | 4 targets built
+pqzh stark-backup (cargo test --release; wasm32 build; xcheck/run.sh at n2048-kmax1024) | 2019559ee | 0 | 20 passed; built; reg/tx stmt and wit C = Rust
+ua-rs 18 cells (clippy -D warnings + test) | 2019559ee | 0 | default 645, vectors 754, verify-only 89, signers 5, json 8, pq 40, wallet-mlock 504, core 74, file-core 4, core-arweave 17, zether-only 29, pqz-n2048 86, pqz-n2048-vectors 67, roots 4, app-core 60, pqvault 4, user-profile 92, user-profile-vectors 21; 0 failed
+ua-rs vectors: write_wallet_rows + git diff wallet_state.json | 2019559ee | 0 | no diff
+ua-rs user-profile: key-handles-nm.py | 2019559ee | 0 | ok
+scaas-profile (test, test-hooks, clippy x2) | 2019559ee | 0 | 53 + 133 passed, 0 failed
+pqvault-core (test, vectors, clippy x2) | 2019559ee | 0 | 41 + 5 passed, 0 failed
+pqchat-core (test, vectors, clippy, profile_store + clippy, check user-profile, check wasm32) | 2019559ee | 0 | 181 + 8 + 14 passed, 0 failed
+scaas-ct (clippy vectors, test, test vectors) | 2019559ee | 0 | 4 + 5 passed, 0 failed
+ua-deps cargo tree --locked -e normal (ua-rs, ua-c, ua-cxx, ua-qt, ua-dart-frb/rust, ua-rs/fuzz, zether-prover, scaas-node) | 2019559ee | 0 | 8 ok
+cargo deny --locked (ua-rs --all-features; ua-c, ua-cxx, ua-qt, zether-prover, ua-dart-frb with ua-rs's deny.toml) | 2019559ee | 0 | 6 ok
+cargo audit with ua-rs deny.toml's ignores (ua-rs, ua-c, ua-cxx, ua-qt, ua-dart-frb/rust, zether-prover) | 2019559ee | 0 | 6 ok
+cargo deny --locked check -D index-failure + cargo audit (pqchat-core, scaas-profile (deny only), scaas-rpc, scaas-sdk, scaas-node, scaas-pqz-verifier, scaas-matrix) | 2019559ee | 0 | 13 ok
+cargo metadata --locked --offline over every non-family lock (no lock moved by the range commit) | b4dfd6f79 | 0 | 37 ok
+check_test_features.py | 2019559ee | 0 | ok
+format.sh --check toml sh yaml; docs_check.py check / paths | b151fb2b7 | 0 | ok; 0 errors (8 warnings as before) / 0 machine paths

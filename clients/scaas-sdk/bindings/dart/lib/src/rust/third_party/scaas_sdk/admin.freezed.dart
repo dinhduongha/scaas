@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'admin.dart';
@@ -9,6 +9,7 @@ part of 'admin.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
@@ -25,16 +26,21 @@ $RescueOpCopyWith<RescueOp> get copyWith => _$RescueOpCopyWithImpl<RescueOp>(thi
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is RescueOp&&(identical(other.seq, seq) || other.seq == seq));
+  final _this = this as RescueOp;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is RescueOp&&(identical(other.seq, _this.seq) || other.seq == _this.seq));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,seq);
+int get hashCode {
+  final _this = this as RescueOp;
+  return Object.hash(runtimeType,_this.seq);
+}
 
 @override
 String toString() {
-  return 'RescueOp(seq: $seq)';
+  final _this = this as RescueOp;
+  return 'RescueOp(seq: ${_this.seq})';
 }
 
 
@@ -222,16 +228,18 @@ $RescueOp_SetRescuerCopyWith<RescueOp_SetRescuer> get copyWith => _$RescueOp_Set
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is RescueOp_SetRescuer&&(identical(other.seq, seq) || other.seq == seq)&&(identical(other.newRescuer, newRescuer) || other.newRescuer == newRescuer));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is RescueOp_SetRescuer&&(identical(other.seq, seq) || other.seq == seq)&&(identical(other.newRescuer, newRescuer) || other.newRescuer == newRescuer));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,seq,newRescuer);
+int get hashCode {
+    return Object.hash(runtimeType,seq,newRescuer);
+}
 
 @override
 String toString() {
-  return 'RescueOp.setRescuer(seq: $seq, newRescuer: $newRescuer)';
+    return 'RescueOp.setRescuer(seq: $seq, newRescuer: $newRescuer)';
 }
 
 
@@ -290,16 +298,18 @@ $RescueOp_RotateAdminCopyWith<RescueOp_RotateAdmin> get copyWith => _$RescueOp_R
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is RescueOp_RotateAdmin&&(identical(other.seq, seq) || other.seq == seq)&&(identical(other.newAdmin, newAdmin) || other.newAdmin == newAdmin));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is RescueOp_RotateAdmin&&(identical(other.seq, seq) || other.seq == seq)&&(identical(other.newAdmin, newAdmin) || other.newAdmin == newAdmin));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,seq,newAdmin);
+int get hashCode {
+    return Object.hash(runtimeType,seq,newAdmin);
+}
 
 @override
 String toString() {
-  return 'RescueOp.rotateAdmin(seq: $seq, newAdmin: $newAdmin)';
+    return 'RescueOp.rotateAdmin(seq: $seq, newAdmin: $newAdmin)';
 }
 
 

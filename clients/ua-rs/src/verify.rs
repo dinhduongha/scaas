@@ -326,6 +326,13 @@ where
 
 // --- BLS min-sig ---
 
+/// A BLS min-sig public key in G2: on the curve, in the prime-order subgroup, not the identity. arkworks 0.6 reads `(0, 0)`
+/// as the identity (`ZeroFlag = ()`) and passes it `is_on_curve`; 0.5 refused it as off the curve.
+fn g2_key<P: SWCurveConfig>(pk: Affine<P>) -> Option<Affine<P>> {
+    (!pk.is_zero() && pk.is_on_curve() && pk.is_in_correct_subgroup_assuming_on_curve())
+        .then_some(pk)
+}
+
 /// Port of ZetherCurves.sol `G1Bn254.mapToG1`: `x = keccak256(prefix ‖ uint32 ctr) mod p`, the first `x` with
 /// `x³ + 3` a square, `y = (x³ + 3)^((p+1)/4)` made even.
 pub fn map_to_g1_bn254(prefix: &[u8]) -> ark_bn254::G1Affine {
@@ -360,10 +367,10 @@ fn bls_bn254_minsig(key_data: &[u8], message: &[u8; 32], sig: &[u8], pop: bool) 
     let (Some(xi), Some(xr), Some(yi), Some(yr)) = (w[0], w[1], w[2], w[3]) else {
         return false;
     };
-    let pk = G2Affine::new_unchecked(Fq2::new(xr, xi), Fq2::new(yr, yi)); // EIP-197: imaginary part first
-    if pk.is_zero() || !pk.is_on_curve() || !pk.is_in_correct_subgroup_assuming_on_curve() {
+    // EIP-197: imaginary part first
+    let Some(pk) = g2_key(G2Affine::new_unchecked(Fq2::new(xr, xi), Fq2::new(yr, yi))) else {
         return false;
-    }
+    };
     let h = map_to_g1_bn254(
         &[
             if pop {
@@ -403,10 +410,10 @@ fn bls12381_minsig(key_data: &[u8], message: &[u8; 32], sig: &[u8], pop: bool) -
     let (Some(x0), Some(x1), Some(y0), Some(y1)) = (w[0], w[1], w[2], w[3]) else {
         return false;
     };
-    let pk = G2Affine::new_unchecked(Fq2::new(x0, x1), Fq2::new(y0, y1)); // EIP-2537: c0 first
-    if pk.is_zero() || !pk.is_on_curve() || !pk.is_in_correct_subgroup_assuming_on_curve() {
+    // EIP-2537: c0 first
+    let Some(pk) = g2_key(G2Affine::new_unchecked(Fq2::new(x0, x1), Fq2::new(y0, y1))) else {
         return false;
-    }
+    };
     let h = hash_to_g1_bls12381(
         message,
         if pop {
@@ -429,6 +436,46 @@ mod tests {
         assert_eq!(base64url(b"fo"), "Zm8");
         assert_eq!(base64url(b"foo"), "Zm9v");
         assert_eq!(base64url(&[0xfb, 0xff]), "-_8");
+    }
+
+    /// The other point decodes of the crate, all-zero input, the verdicts of arkworks 0.5 (each guard's mutant fails here or
+    /// in the vectors): refused by `g1` (signatures, Schnorr `R` and keys, the group kinds, bls12381-multi's G1), by
+    /// `validate_key_data` ("identity", the explicit checks before the curve check), by `musig2::bn_parse` and FROST-BN254's
+    /// `deserialize`; the identity on purpose in `bls_multi::g2_decode` (EIP-2537's all-zero encoding, as the precompile).
+    #[test]
+    fn every_point_decode_keeps_its_all_zero_verdict() {
+        assert!(g1::<ark_bn254::g1::Config>(&[0; 64], 32).is_none());
+        assert!(g1::<ark_bls12_381::g1::Config>(&[0; 128], 64).is_none());
+        for (kind, len) in [
+            (0x0104u16, 64),
+            (0x0105, 128),
+            (0x0141, 128),
+            (0x0106, 256),
+            (0x0107, 128),
+        ] {
+            assert_eq!(
+                crate::validate_key_data(kind, &vec![0; len], false),
+                Err(crate::UAError::KeyData("identity")),
+                "{kind:#06x}"
+            );
+        }
+        assert!(crate::bls_multi::g2_decode(&[0; 256]).is_some_and(|p| p.is_zero()));
+        // the BLS min-sig keys' G2 decode (no all-zero signature can pair-match a zero key once `g1` refuses it, so the
+        // guard is tested here), with the generators as positive controls
+        let (bn0, bls0) = (ark_bn254::Fq2::zero(), ark_bls12_381::Fq2::zero());
+        assert!(g2_key(ark_bn254::G2Affine::new_unchecked(bn0, bn0)).is_none());
+        assert!(g2_key(ark_bls12_381::G2Affine::new_unchecked(bls0, bls0)).is_none());
+        assert!(g2_key(ark_bn254::G2Affine::generator()).is_some());
+        assert!(g2_key(ark_bls12_381::G2Affine::generator()).is_some());
+        #[cfg(feature = "signers")]
+        {
+            use frost_core::{Group, GroupError};
+            assert!(crate::musig2::bn_parse(&[0; 64]).is_none());
+            assert!(matches!(
+                crate::frost::Bn254Group::deserialize(&[0; 64]),
+                Err(GroupError::InvalidIdentityElement)
+            ));
+        }
     }
 
     /// arkworks 0.6 reads `(0, 0)` as the identity of bn254 and BLS12-381 (`ZeroFlag = ()`), which passes `is_on_curve`:

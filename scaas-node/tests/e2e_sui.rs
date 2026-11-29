@@ -64,7 +64,7 @@ fn sha256(b: &[u8]) -> [u8; 32] {
 
 async fn rpc(method: &str, params: Value) -> Value {
     let body = json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params});
-    let v: Value = reqwest::Client::new()
+    let v: Value = scaas_rpc::tls::client()
         .post(RPC)
         .json(&body)
         .send()
@@ -94,7 +94,7 @@ async fn start_localnet() -> Net {
     let net = Net(child);
     for _ in 0..120 {
         tokio::time::sleep(Duration::from_millis(1000)).await;
-        let ok = reqwest::Client::new()
+        let ok = scaas_rpc::tls::client()
             .post(format!("{FAUCET}/v2/gas"))
             .json(&json!({"FixedAmountRequest": {"recipient": addr_hex(&[0u8; 32])}}))
             .send()
@@ -108,7 +108,7 @@ async fn start_localnet() -> Net {
 }
 
 async fn faucet(to: &Addr) {
-    let r = reqwest::Client::new()
+    let r = scaas_rpc::tls::client()
         .post(format!("{FAUCET}/v2/gas"))
         .json(&json!({"FixedAmountRequest": {"recipient": addr_hex(to)}}))
         .send()
