@@ -633,7 +633,7 @@ PDAs through `VerifyingKey::from_bytes`), `sha2`, `bs58`, `base64`. `tx_id` = `0
 computed before sending; base58 when calling RPC.
 
 Vector: the v1 message + signature pinned from `@solana/kit` ≥ 8.0
-(8.4.0 installed locally with `npm i` in `smartcontracts/solana/scripts/`, script `tx_vector.mjs`, `node_modules` not committed),
+(8.6.0 installed locally with `npm i` in `smartcontracts/solana/scripts/`, script `tx_vector.mjs`, `node_modules` not committed),
 matching the kit codec byte for byte (account order is the adapter's choice; kit sorts by string collation, the validator
 does not require it); end to end compares with the RPC's signature. Durable nonce in a v1 transaction runs on a local
 validator (`AdvanceNonceAccount` first, lifetime = the nonce value). A client transaction never outlives `valid_until`: the

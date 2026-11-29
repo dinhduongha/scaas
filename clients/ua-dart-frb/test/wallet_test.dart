@@ -45,9 +45,8 @@ Future<UaWallet> walletOf(String id) =>
     walletFromMnemonic(words: secs(mn[id]!['words'] as String), bip39Passphrase: secs(mn[id]!['passphrase'] as String));
 Future<UaWallet> w(String id) async => _wallets[id] ??= await walletOf(id);
 Future<UaKemKey> kemOf(Map r) async {
-  final k = await (await w(
-    (r['mnemonic'] ?? 'pq_kat') as String,
-  )).uaKey(kind: num_(r['kind']), account: num_(r['account']), index: num_(r['index']));
+  final k = await (await w((r['mnemonic'] ?? 'pq_kat') as String))
+      .uaKey(kind: num_(r['kind']), account: num_(r['account']), index: num_(r['index']));
   return keyKemKey(k: k, version: BigInt.parse('${r['version']}'));
 }
 
@@ -170,9 +169,8 @@ void main() {
     }
     expect(n, greaterThanOrEqualTo(184));
     for (final r in keys['native'] as List) {
-      final k = await (await w(
-        r['mnemonic'],
-      )).nativeKey(networkName: r['network'], index: r['index'], coinType: r['coinType']);
+      final k = await (await w(r['mnemonic']))
+          .nativeKey(networkName: r['network'], index: r['index'], coinType: r['coinType']);
       expect(hx(k.keyData()), '0x${r['publicKey']}', reason: r['network']);
       if (r['address'] == null) {
         expect(await code(() async => k.address()), 'UAArgument');
@@ -382,9 +380,8 @@ void main() {
     var refusals = 0;
     for (final r in k['refusals'] as List) {
       if (r['mnemonic'] == null || '${r['version']}'.length > 19) continue;
-      final key = await (await w(
-        r['mnemonic'],
-      )).uaKey(kind: num_(r['kind']), account: num_(r['account']), index: num_(r['index']));
+      final key = await (await w(r['mnemonic']))
+          .uaKey(kind: num_(r['kind']), account: num_(r['account']), index: num_(r['index']));
       expect(
         await code(() => keyKemKey(k: key, version: BigInt.parse('${r['version']}'))),
         'UA${r['error']}',
@@ -1209,9 +1206,8 @@ void main() {
         if (call == 'polkadot_key') {
           await (await nw(a['mnemonic'])).polkadotKey(path: a['path']);
         } else if (call == 'bitcoin_key') {
-          await (await nw(
-            a['mnemonic'],
-          )).bitcoinKey(networkName: a['network'], coinType: null, change: a['change'], index: 0);
+          await (await nw(a['mnemonic']))
+              .bitcoinKey(networkName: a['network'], coinType: null, change: a['change'], index: 0);
         } else if (call == 'ss58') {
           (await (await nw(a['mnemonic'])).polkadotKey(path: '')).ss58Address(prefix: a['prefix']);
         } else {

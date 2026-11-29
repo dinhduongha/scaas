@@ -212,7 +212,8 @@ bin/corpus-ffi-<rev>.jsonl` and `e2e.py … --corpus bin/corpus-ffi-<rev>.jsonl`
 
 **Port** (commits on branch `nethermind-2.2`): base `nethermind/nethermind:2.2.0@sha256:5cc0061e…`, SDK
 `10.0.402-resolute@sha256:6924c5c6…` (2.2.0's build SDK; its runtime is .NET 10.0.13 with OpenSSL 3.5.5, as the base
-image). Changes Nethermind 2.x forced:
+image; since 2026-11-29 `10.0.404-resolute@sha256:2d64f50b…`, runtime 10.0.15, the owner's floor: the base image stays
+2.2.0 until a stable Nethermind image ships >= 10.0.15, see the Dockerfile). Changes Nethermind 2.x forced:
 
 | Nethermind 2.x | Plugin change |
 |---|---|

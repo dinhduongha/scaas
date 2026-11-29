@@ -16,7 +16,7 @@
 #   contract-aptos:    test.sh aptos (aptos move test --dev; check_entry_visibility.sh; aptos CLI 9.6.0)
 #   contract-sui:      test.sh sui (sui move test; sui CLI 1.81.0, testnet-v1.81.0)
 #   contract-cosmos:   test.sh cosmos (cargo test)
-#   contract-ton:      test.sh ton (npm ci; npm test = tact build + jest; Node 26.8.1)
+#   contract-ton:      test.sh ton (npm ci; npm test = tact build + jest; Node 26.13.1)
 #   Every cargo deny / cargo audit below: cargo-deny 0.22.1, cargo-audit 0.23.0 (taiki-e/install-action at the pinned SHA; ARCH-POS-30
 #                  exception: cargo-deny 0.22.2 (2026-11-27) is held by install-action v2.90.11, whose manifests end at 0.22.1, and a
 #                  version outside them falls back to cargo-binstall without the sha256 pin; ends with the next install-action
@@ -48,7 +48,7 @@
 #                  python3 -I smartcontracts/evm/script/pqz/gas-inputs.py --check (the PQZ gas table's inputs = the calibrated or
 #                  provisional precompile rows and each set's proofs; T21 L67)
 #   format:        scripts/format.sh --check (check only, at the pinned versions: rustfmt of rust-toolchain.toml, forge 1.8.5, clientkeys'
-#                  Prettier 3.3.3, ruff 0.16.4, gofmt, dotnet format whitespace, dart format, clang-format 23.1.5, movefmt 1.5.3 (Aptos Move),
+#                  Prettier 3.10.1, ruff 0.17.6, gofmt, dotnet format whitespace, dart format, clang-format 23.1.5, movefmt 1.5.3 (Aptos Move),
 #                  tact-fmt (Tact 1.6.13), shfmt 3.14.1, taplo 0.10.0,
 #                  actionlint 1.7.12 with shellcheck 0.11.0 (missing: the part fails; python3 scripts/test_format_lint.py is its
 #                  control), hadolint 2.15.1 on errors; .rustfmt-ignore, .clang-format-ignore and foundry.toml [fmt] keep
@@ -74,7 +74,7 @@
 #                          for the default, --no-default-features, signers, json, pq, wallet, zether, pqz at n2048-kmax1024; then cargo build --locked --lib --target <t> in ua-c
 #   ua-rs-fndsa-wasm:      CLI-UAL-66 (Fable audit FR-4, FR-5): in clients/ua-rs: cargo test --release --locked --no-default-features --features vectors
 #                          --test fndsa_vrfy -- --include-ignored (the key pairs of 1,000 seeds per degree against PQClean's digest, falcon-rs natively);
-#                          wasm-bindgen-cli 0.2.130, Node 26.8.1; in clients/ua-rs/tests/fndsa/wasm: cargo clippy --locked
+#                          wasm-bindgen-cli 0.2.130, Node 26.13.1; in clients/ua-rs/tests/fndsa/wasm: cargo clippy --locked
 #                          --target wasm32-unknown-unknown -- -D warnings; ./run.sh (ua-rs for wasm32, falcon-rs: every FN-DSA row, the wallet's Falcon
 #                          keys and signatures, the key pairs of 1,000 seeds per degree, against PQClean's digests)
 #   ua-deps:               cargo tree --locked -e normal for ua-rs, ua-c, ua-cxx, ua-qt, ua-dart-frb/rust, ua-rs/fuzz, zether-prover, scaas-node (no lockfile moves);
@@ -130,7 +130,7 @@
 #                          clients/scaas-sdk/bindings/python: python3 -I test_smoke.py (the keystore and vault rows, a Python
 #                          async store and authenticator, the PRF by the copy call, a panic as Internal, Python exceptions)
 #   [kotlin]:              uniffi 0.31.0 (as [python]); SCAAS_GEN=kotlin clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh
-#                          --check; JDK 17, kotlinc 2.4.21 (the compiler zip of its GitHub release, KOTLINC); in
+#                          --check; JDK 25, kotlinc 2.4.21 (the compiler zip of its GitHub release, KOTLINC); in
 #                          clients/scaas-sdk/bindings/kotlin: bash run.sh (JNA 5.17.0 and kotlinx-coroutines-core-jvm 1.10.2 from
 #                          Maven Central by sha256; the keystore and vault rows, a Kotlin async store and authenticator, the PRF
 #                          by the copy call, a panic as Internal, Kotlin exceptions as the SDK's errors)
@@ -149,7 +149,7 @@
 #                          run.sh (the keystore and vault rows, a Java async store and authenticator, the PRF by the copy call, a
 #                          panic as Internal, Java exceptions as the SDK's errors)
 #   [go]:                  uniffi-bindgen-go v0.7.1+v0.31.0 (cargo install --git --tag --locked); SCAAS_GEN=go
-#                          clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh --check; Go 1.22; in clients/scaas-sdk/bindings/go:
+#                          clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh --check; Go 1.27.4; in clients/scaas-sdk/bindings/go:
 #                          bash run.sh (go vet, go test ./smoke with cgo over the reference library: the keystore and vault rows, a
 #                          Go store and authenticator, the PRF by the copy call, a panic as Internal, Go errors as the SDK's)
 #   scaas-cli:             in clients/scaas-cli: cargo test --locked; cargo test --locked --features dev-chain-profiles (the review and the quote
@@ -476,7 +476,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.15"
       - name: build (puyapy, artifacts.json --check)
         run: ALGORAND_ARTIFACTS_CHECK=1 smartcontracts/scripts/build.sh algorand
       - name: vectors --check
@@ -556,7 +556,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 26.8.1 # the local node; package-lock.json pins no engine above >= 20
+          node-version: 26.13.1 # Node 26 (LTS), newest patch (owner 2026-11-29)
           cache: npm
           cache-dependency-path: smartcontracts/ton/package-lock.json
       # npm ci (lockfile) + npm test (tact build, jest on @ton/sandbox)
@@ -691,7 +691,7 @@ jobs:
           ../../scripts/vendor.sh check
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.15"
       # the Algorand adapter's unit tests read the compiled apps (git-ignored smartcontracts/algorand/out)
       - name: Algorand artifacts for the adapter tests
         working-directory: .
@@ -703,7 +703,7 @@ jobs:
       # the e2e signs through clients/clientkeys (zetherPop and others): its node_modules
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26.13.1
       - name: clientkeys dependencies for the e2e
         working-directory: clients/clientkeys
         run: npm ci --ignore-scripts
@@ -763,12 +763,12 @@ jobs:
           version: v1.8.5
       - uses: actions/setup-node@v7
         with:
-          node-version: 26.8.1
+          node-version: 26.13.1
           cache: npm
           cache-dependency-path: |
             clients/clientkeys/package-lock.json
             smartcontracts/ton/package-lock.json
-      - name: Prettier 3.3.3 (the devDependency of clients/clientkeys)
+      - name: Prettier 3.10.1 (the devDependency of clients/clientkeys)
         working-directory: clients/clientkeys
         run: npm ci --ignore-scripts
       - name: tact-fmt (@tact-lang/compiler 1.6.13, the devDependency of smartcontracts/ton)
@@ -776,24 +776,24 @@ jobs:
         run: npm ci --ignore-scripts
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
-      - name: ruff 0.16.4 and clang-format 23.1.5 (pinned wheels, hashes checked)
+          python-version: "3.15"
+      - name: ruff 0.17.6 and clang-format 23.1.5 (pinned wheels, hashes checked)
         run: |
           printf '%s\n' \
-            'ruff==0.16.4 --hash=sha256:f2d812e482f5a7e02eee26cd73d2a37ebbdf47d795ea63ba1b89110ae93e9fb3' \
+            'ruff==0.17.6 --hash=sha256:aa3b08254a732acba246891089a152c47c5733dc36b8ecb76ce8602f8326e5e4' \
             'clang-format==23.1.5 --hash=sha256:d97ce49911ba8c89ef3f3c0735a9c7818e4780ab4812c67d1c5fcd829d16ae52' \
             > "$RUNNER_TEMP/format-req.txt"
           pip install --require-hashes --only-binary :all: -r "$RUNNER_TEMP/format-req.txt"
       - uses: actions/setup-go@v7
         with:
-          go-version: "1.25"
+          go-version: "1.27.4"
           cache: false
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: "10.0.x" # the 10 LTS line, newest patch, never below 10.0.15 (owner 2026-11-29)
       - uses: dart-lang/setup-dart@v1
         with:
-          sdk: 3.12.2
+          sdk: 3.14.1
       - name: shfmt 3.14.1, actionlint 1.7.12, shellcheck 0.11.0, hadolint 2.15.1, movefmt 1.5.3 (release binaries, each checked against the release's sha256)
         run: |
           set -eu
@@ -857,7 +857,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26.13.1
       - name: install (no lifecycle scripts)
         run: npm ci --ignore-scripts
       # The vendored-bundle tests skip here: the bundle lives in the client repo that embeds scaas.
@@ -983,7 +983,7 @@ jobs:
           tool: wasm-bindgen@0.2.130
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26.13.1
       - name: clippy (default, hazmat)
         run: |
           cargo clippy --locked --all-targets -- -D warnings
@@ -1247,7 +1247,7 @@ jobs:
         run: cargo install wasm-bindgen-cli --version =0.2.130 --locked
       - uses: actions/setup-node@v7
         with:
-          node-version: 26.8.1
+          node-version: 26.13.1
       - name: clippy (wasm32)
         run: cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings
       - name: run.sh (wasm32 under Node)
@@ -1384,7 +1384,7 @@ jobs:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
       - uses: jurplel/install-qt-action@v4
         with:
-          version: 6.8.2
+          version: 6.12.1
           cache: true
       - run: sudo apt-get update && sudo apt-get install -y ninja-build libgl1-mesa-dev libxkbcommon-dev
       - name: Build
@@ -1427,7 +1427,7 @@ jobs:
         run: cargo build --release --locked
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.15"
       - name: install
         run: pip install -r requirements.txt
       - name: vectors and the wallet
@@ -1461,7 +1461,7 @@ jobs:
         run: cargo build --release --locked
       - uses: actions/setup-go@v7
         with:
-          go-version: "1.25"
+          go-version: "1.27.4"
           cache-dependency-path: clients/ua-go/go.sum
       - name: vet
         run: go vet ./...
@@ -1500,7 +1500,7 @@ jobs:
         run: cargo build --release --locked
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: "10.0.x" # the 10 LTS line, newest patch, never below 10.0.15 (owner 2026-11-29)
       - name: vectors
         run: dotnet test
 
@@ -1528,7 +1528,7 @@ jobs:
           workspaces: clients/ua-dart-frb/rust
       - uses: dart-lang/setup-dart@v1
         with:
-          sdk: 3.12.2
+          sdk: 3.14.1
       - run: dart pub get --enforce-lockfile
       - run: cargo build --locked --manifest-path rust/Cargo.toml
       - run: cargo test --locked --manifest-path rust/Cargo.toml
@@ -1905,7 +1905,7 @@ jobs:
       - uses: dart-lang/setup-dart@v1
         if: matrix.lang == 'dart'
         with:
-          sdk: 3.12.2
+          sdk: 3.14.1
       # the Dart test's e2e smoke runs a local anvil
       - uses: foundry-rs/foundry-toolchain@v1
         if: matrix.lang == 'dart'
@@ -1914,12 +1914,12 @@ jobs:
       - uses: actions/setup-dotnet@v6
         if: matrix.lang == 'cs'
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: "10.0.x" # the 10 LTS line, newest patch, never below 10.0.15 (owner 2026-11-29)
       - uses: actions/setup-java@v6 # v6.3.0 makes the problem matcher opt-in
         if: matrix.lang == 'kotlin'
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "25"
       - uses: actions/setup-java@v6 # v6.3.0 makes the problem matcher opt-in
         if: matrix.lang == 'java'
         with:
@@ -1943,11 +1943,11 @@ jobs:
       - uses: actions/setup-go@v7
         if: matrix.lang == 'go'
         with:
-          go-version: "1.22"
+          go-version: "1.27.4"
       - uses: actions/setup-node@v7
         if: matrix.lang == 'js'
         with:
-          node-version: 26.8.1
+          node-version: 26.13.1
       # the drift check of this language's part (JS: no generated part)
       - name: the generated ${{ matrix.lang }} has no drift
         if: matrix.lang != 'js'
