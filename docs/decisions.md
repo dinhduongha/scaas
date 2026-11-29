@@ -829,6 +829,16 @@ PQZ:
   both as one user operation: step 2 refers to the step-1 credit (`entryRef`) and consumes it once; until step 2 lands the
   value waits in the sink and step 2 may be retried. The spike also measures smaller Ligero parameters (rate, rows, opened
   columns); if step 2 falls far enough that both fit one transaction, a single entry is considered then.
+- **A step-1 credit never expires and is recovered from the seed and the chain.** If the app stops between the steps,
+  the value waits in the sink: step 2 has no deadline. The SDK finds the depositor UA's own op-1 credits to the sink with
+  no step 2, re-derives their randomness `(r, e1, e2)` from the seed (the CTR-PQZ-23 path), recovers the digits from
+  `v_t − pk_poolᵀr − e2 = Δ·d` (no decryption: the sink has no secret), and sends step 2; a test stops between the steps
+  and recovers with a fresh install from the seed alone. Nobody else can consume a pending credit: step 2 needs its
+  opening and the depositor UA's signature, and its proof binds the new leaf and its owner. A lost seed leaves the credit
+  in the sink for good, the same loss as a lost wallet key. Under `CHAIN_DERIVED` the admission is decided at step 1 (the
+  debit) and recorded with the credit, so a freeze between the steps leaves no credit half-admitted; ragequit stays open
+  once the leaf is in the tree. The two steps reveal nothing beyond the deposit's depositor UA and time, plus the gap
+  between them.
 
 Zether:
 - **Withdraw proof: PLONK / KZG over BLS12-381** with our own universal multi-party ceremony, open to contributors (sound
