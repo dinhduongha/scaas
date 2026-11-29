@@ -105,7 +105,7 @@
 #                          user_profile; cargo clippy --locked --all-targets --features user-profile,test-hooks -- -D warnings
 #   scaas-sdk-wasm:        in clients/scaas-sdk: cargo check --locked --target wasm32-unknown-unknown --no-default-features --features vault,account,wallet,evm
 #   scaas-sdk-bindings     one matrix cell per language of clients/scaas-sdk/bindings/langs (decisions CLI-SDK-33 (102)):
-#   [dart]:                SCAAS_GEN=dart clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh --check (flutter_rust_bridge_codegen 2.13.0 with cargo-expand 1.0.127: the
+#   [dart]:                SCAAS_GEN=dart clients/scaas-sdk/runs/2026-11-17-scaas-sdk-gen.sh --check (flutter_rust_bridge_codegen 2.13.0 with cargo-expand 1.0.128: the
 #                          generated FRB Dart surface of the whole SDK equals the committed one); in clients/scaas-sdk/ffi: cargo clippy --locked --all-targets
 #                          -- -D warnings; cargo build --locked; in clients/scaas-sdk/bindings/dart: dart pub get --enforce-lockfile; dart test (the load check,
 #                          the vault and keystore rows, the e2e smoke on a local anvil: foundry v1.8.5)
@@ -1854,11 +1854,11 @@ jobs:
             clients/scaas-sdk/ffi
             clients/scaas-sdk/bindings/js
       # the generators at their pins
-      - name: flutter_rust_bridge_codegen 2.13.0 and cargo-expand 1.0.127 (its scan of the scaas-sdk crate)
+      - name: flutter_rust_bridge_codegen 2.13.0 and cargo-expand 1.0.128 (its scan of the scaas-sdk crate)
         if: matrix.lang == 'dart'
         run: |
           cargo install flutter_rust_bridge_codegen --version 2.13.0 --locked
-          cargo install cargo-expand --version 1.0.127 --locked
+          cargo install cargo-expand --version 1.0.128 --locked
       - name: uniffi-bindgen-cpp v0.10.0+v0.31.0
         if: matrix.lang == 'cpp'
         run: cargo install --git https://github.com/NordSecurity/uniffi-bindgen-cpp --rev c592133cac069d4e870744c1cdf09558b148c9fc --locked uniffi-bindgen-cpp
