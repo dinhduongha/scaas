@@ -602,8 +602,12 @@ jobs:
       # reqwest 0.13 is built `rustls-no-provider`; TLS is scaas-rpc's src/tls.rs (ring, webpki-roots): no aws-lc-rs in the graph
       - name: aws-lc-rs stays out of the graph
         run: |
-          out=$(cargo tree --locked --target all -e all -i aws-lc-rs 2>/dev/null)
-          if [ -n "$out" ]; then echo "$out"; echo "::error::aws-lc-rs is in the graph"; exit 1; fi
+          # `cargo tree -i` exits 101 when the crate is absent ("did not match any packages"): that is the pass
+          if out=$(cargo tree --locked --target all -e all -i aws-lc-rs 2>&1); then
+            echo "$out"; echo "::error::aws-lc-rs is in the graph"; exit 1
+          elif ! grep -q 'did not match any packages' <<<"$out"; then
+            echo "$out"; echo "::error::cargo tree failed"; exit 1
+          fi
       - uses: foundry-rs/foundry-toolchain@v1
         with:
           version: v1.9.0
@@ -653,8 +657,12 @@ jobs:
       # reqwest 0.13 is built `rustls-no-provider`; TLS is scaas-rpc's src/tls.rs (ring, webpki-roots): no aws-lc-rs in the graph
       - name: aws-lc-rs stays out of the graph
         run: |
-          out=$(cargo tree --locked --target all -e all -i aws-lc-rs 2>/dev/null)
-          if [ -n "$out" ]; then echo "$out"; echo "::error::aws-lc-rs is in the graph"; exit 1; fi
+          # `cargo tree -i` exits 101 when the crate is absent ("did not match any packages"): that is the pass
+          if out=$(cargo tree --locked --target all -e all -i aws-lc-rs 2>&1); then
+            echo "$out"; echo "::error::aws-lc-rs is in the graph"; exit 1
+          elif ! grep -q 'did not match any packages' <<<"$out"; then
+            echo "$out"; echo "::error::cargo tree failed"; exit 1
+          fi
       # the RUSTSEC-2026-0387 accept rests on it (CTR-PQZ-28 Change, review VK-11): alloy's PrivateKeySigner is a dev-dependency
       - name: alloy-signer-local stays out of the normal graph
         run: |
@@ -698,8 +706,12 @@ jobs:
       # reqwest 0.13 is built `rustls-no-provider`; TLS is scaas-rpc's src/tls.rs (ring, webpki-roots): no aws-lc-rs in the graph
       - name: aws-lc-rs stays out of the graph
         run: |
-          out=$(cargo tree --locked --target all -e all -i aws-lc-rs 2>/dev/null)
-          if [ -n "$out" ]; then echo "$out"; echo "::error::aws-lc-rs is in the graph"; exit 1; fi
+          # `cargo tree -i` exits 101 when the crate is absent ("did not match any packages"): that is the pass
+          if out=$(cargo tree --locked --target all -e all -i aws-lc-rs 2>&1); then
+            echo "$out"; echo "::error::aws-lc-rs is in the graph"; exit 1
+          elif ! grep -q 'did not match any packages' <<<"$out"; then
+            echo "$out"; echo "::error::cargo tree failed"; exit 1
+          fi
       - uses: foundry-rs/foundry-toolchain@v1
         with:
           version: v1.9.0 # the forge every local build, gas figure and KAT was made with (stable drifts; Amsterdam since F185)
@@ -1606,8 +1618,12 @@ jobs:
       # reqwest 0.13 is built `rustls-no-provider`; TLS is scaas-rpc's src/tls.rs (ring, webpki-roots): no aws-lc-rs in the graph
       - name: aws-lc-rs stays out of the graph
         run: |
-          out=$(cargo tree --locked --target all -e all -i aws-lc-rs 2>/dev/null)
-          if [ -n "$out" ]; then echo "$out"; echo "::error::aws-lc-rs is in the graph"; exit 1; fi
+          # `cargo tree -i` exits 101 when the crate is absent ("did not match any packages"): that is the pass
+          if out=$(cargo tree --locked --target all -e all -i aws-lc-rs 2>&1); then
+            echo "$out"; echo "::error::aws-lc-rs is in the graph"; exit 1
+          elif ! grep -q 'did not match any packages' <<<"$out"; then
+            echo "$out"; echo "::error::cargo tree failed"; exit 1
+          fi
       - name: cargo test (full feature set)
         run: cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton
       - name: the test feature vectors (pqchat-core T1 rows, PqVault V9 rows)
@@ -1807,8 +1823,12 @@ jobs:
       # reqwest 0.13 is built `rustls-no-provider`; TLS is scaas-rpc's src/tls.rs (ring, webpki-roots): no aws-lc-rs in the graph
       - name: aws-lc-rs stays out of the graph
         run: |
-          out=$(cargo tree --locked --target all -e all -i aws-lc-rs 2>/dev/null)
-          if [ -n "$out" ]; then echo "$out"; echo "::error::aws-lc-rs is in the graph"; exit 1; fi
+          # `cargo tree -i` exits 101 when the crate is absent ("did not match any packages"): that is the pass
+          if out=$(cargo tree --locked --target all -e all -i aws-lc-rs 2>&1); then
+            echo "$out"; echo "::error::aws-lc-rs is in the graph"; exit 1
+          elif ! grep -q 'did not match any packages' <<<"$out"; then
+            echo "$out"; echo "::error::cargo tree failed"; exit 1
+          fi
 
   # the Matrix client crate (CLI-MTX-01, CLI-PQC-20): its tests, its dependency rule, deny and audit; only when it, the trait
   # crate or pqchat-core changes. No vendor/: nothing over ua-rs. The Synapse e2e stays local.
