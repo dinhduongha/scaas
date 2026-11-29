@@ -25,7 +25,7 @@ public enum FfiConverterTypeSdkError implements FfiConverterRustBuffer<SdkExcept
             case 16 -> new SdkException.OriginSignature(FfiConverterString.INSTANCE.read(buf));
             case 17 -> new SdkException.AuthenticatorRefused(FfiConverterString.INSTANCE.read(buf));
             case 18 -> new SdkException.ChainUnknown(FfiConverterString.INSTANCE.read(buf));
-            case 19 -> new SdkException.ProfileMismatch(FfiConverterString.INSTANCE.read(buf));
+            case 19 -> new SdkException.ChainProfileMismatch(FfiConverterString.INSTANCE.read(buf));
             case 20 -> new SdkException.FeatureMissing(FfiConverterString.INSTANCE.read(buf));
             case 21 -> new SdkException.PreparedStale(FfiConverterString.INSTANCE.read(buf));
             case 22 -> new SdkException.PreparedUnknown(FfiConverterString.INSTANCE.read(buf));
@@ -181,7 +181,7 @@ public enum FfiConverterTypeSdkError implements FfiConverterRustBuffer<SdkExcept
             case SdkException.ChainUnknown x -> {
                 buf.putInt(18);
             }
-            case SdkException.ProfileMismatch x -> {
+            case SdkException.ChainProfileMismatch x -> {
                 buf.putInt(19);
             }
             case SdkException.FeatureMissing x -> {

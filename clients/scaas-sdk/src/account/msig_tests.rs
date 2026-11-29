@@ -75,7 +75,7 @@ async fn setup_auth(
         chain.lock().unwrap().genesis = g.into();
     }
     let url = serve(chain.clone()).await;
-    let profile = ChainProfile {
+    let chain_profile = ChainProfile {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
@@ -107,7 +107,7 @@ async fn setup_auth(
         family_params: None,
     };
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![profile],
+        chain_profiles: vec![chain_profile],
         store: MemoryStore::new(),
         authenticator,
         rp_id: None,
@@ -1228,7 +1228,7 @@ async fn msig_on_a_two_generation_line() {
 }
 
 /// [`msig_on_a_two_generation_line`] on a chain with pinned reads, and on one without (owner 2026-11-23, sticky endpoint:
-/// Moonbeam's profile; the same views by the sticky read, where `PinnedReadsUntrusted` refused them before).
+/// Moonbeam's chain profile; the same views by the sticky read, where `PinnedReadsUntrusted` refused them before).
 async fn msig_line(pinned: bool) {
     const G1: &str = "0x5ca00000000000000000000000000000000000c1";
     let t = setup_auth(REGISTRY, None, None, pinned).await;

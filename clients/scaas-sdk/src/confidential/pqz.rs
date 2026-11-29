@@ -4,9 +4,9 @@
 //! (`PqzKey::call`): every decryption runs there, over words this layer read at one final block. Zether is separate
 //! ([`super::read`]).
 //!
-//! - **R1** every request is `Purpose::FeedsDecryption` through the profile's list; **R2** the session's pool is pinned to the
-//!   profile's `(chain_id, chain_uid)` and the token's `ChainEnv.chainUid` must be the profile's; **R3** one final block
-//!   (`Finalized` or the profile's `Depth(d)`), every request by number and hash.
+//! - **R1** every request is `Purpose::FeedsDecryption` through the chain profile's list; **R2** the session's pool is pinned to the
+//!   chain profile's `(chain_id, chain_uid)` and the token's `ChainEnv.chainUid` must be the chain profile's; **R3** one final block
+//!   (`Finalized` or the chain profile's `Depth(d)`), every request by number and hash.
 //! - **R4** storage (`eth_getStorageAt`) and code (`eth_getCode`) only, except the line's two address reads: this file makes no
 //!   `eth_call` (a test reads it); the `eth_call`s reached are `words.rs`'s `holderOf` (`held_at`) and `kindHome`
 //!   (`kind_home`) on the bound registry, at the same block under the same purpose, which choose the address the key records
@@ -336,14 +336,14 @@ fn check(
     op7: bool,
     others: usize,
 ) -> Result<PqzRead, SdkError> {
-    // R5: catalogued by the profile's factory as a PQZ token, a clone of a chain-neutral release; R2: of the profile's chain
+    // R5: catalogued by the chain profile's factory as a PQZ token, a clone of a chain-neutral release; R2: of the chain profile's chain
     let (class, kind) = class_kind(&r.rec);
     if class != CLASS_TOKEN || !PQZ_KINDS.contains(&kind) {
         return Err(SdkError::TokenUncatalogued);
     }
     let (_, env) = scaas_ua::factory::clone_env(&r.code).ok_or(SdkError::TokenUncatalogued)?;
     if env.chain_uid != *chain_uid {
-        return Err(SdkError::ProfileMismatch);
+        return Err(SdkError::ChainProfileMismatch);
     }
     // the set (spec §9.2), before any account word is parsed; a token with the sealed opening is the `pqz3k` handles'
     // (P-T16-4)
@@ -408,9 +408,9 @@ fn check(
     })
 }
 
-/// The words of `ua`'s account of key version `version` on PQZ token `token`, at the profile's final block (R1 to R7), the
+/// The words of `ua`'s account of key version `version` on PQZ token `token`, at the chain profile's final block (R1 to R7), the
 /// handle's key `pk` checked against the registry's; with `others`, each one's current key and the auditor's (a debit's
-/// second set). `ChainUnknown`; `Argument`: no factory in the profile; `TokenUncatalogued`, `ProfileMismatch`,
+/// second set). `ChainUnknown`; `Argument`: no factory in the chain profile; `TokenUncatalogued`, `ChainProfileMismatch`,
 /// `PqzOpeningUnsupported`, `PqzSetMismatch`, `LegKeyMismatch`, `ReceiverUnregistered`; the pool's codes.
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn read(
@@ -441,7 +441,7 @@ pub(crate) async fn read(
     )
 }
 
-/// The profile's final block, pool, `chain_uid` and the token of a read, and its plan.
+/// The chain profile's final block, pool, `chain_uid` and the token of a read, and its plan.
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn setup(
     sdk: &Sdk,
@@ -461,16 +461,16 @@ fn setup(
     ),
     SdkError,
 > {
-    let (profile, _, pool) = evm(sdk, chain)?;
+    let (chain_profile, _, pool) = evm(sdk, chain)?;
     let factory = addr20(
-        &profile
+        &chain_profile
             .factory
             .clone()
             .ok_or(SdkError::Argument)?
             .to_ascii_lowercase(),
     )?;
     let t = addr20(&token.to_ascii_lowercase())?;
-    let uid: W = unhex(&profile.chain_uid)?
+    let uid: W = unhex(&chain_profile.chain_uid)?
         .try_into()
         .map_err(|_| SdkError::Argument)?;
     let plan = Plan {
@@ -481,7 +481,7 @@ fn setup(
         op7,
         others: others.to_vec(),
     };
-    Ok((final_block(&profile), pool, uid, t, plan))
+    Ok((final_block(&chain_profile), pool, uid, t, plan))
 }
 
 /// The latest key version a `pqzVersions` word names.
@@ -612,9 +612,9 @@ pub(crate) async fn call(
 }
 
 impl super::Confidential {
-    /// The holder's PQZ balance on `token` (spec §9.2, §9.4): the words read at the profile's final block under R1 to R7, then
+    /// The holder's PQZ balance on `token` (spec §9.2, §9.4): the words read at the chain profile's final block under R1 to R7, then
     /// decrypted by the facade; the amount goes to the caller only. A word set the facade refuses is `Argument` and nothing is
-    /// read again. `WalletLocked`, `ChainUnknown`, `ProfileMismatch`, `TokenUncatalogued`, `PqzSetMismatch`, `LegKeyMismatch`,
+    /// read again. `WalletLocked`, `ChainUnknown`, `ChainProfileMismatch`, `TokenUncatalogued`, `PqzSetMismatch`, `LegKeyMismatch`,
     /// the pool's codes.
     pub async fn pqz_balance(&self, r: PqzBalanceRequest) -> Result<PqzBalance, SdkError> {
         Ok(self.balance_of(r).await?.0)
@@ -781,7 +781,7 @@ impl super::Confidential {
         Ok(p)
     }
 
-    /// Prepares `pqz_shield` (`UAShield` on a PQZ token; spec §9.2): `ProfileMismatch`, `Argument` (not a PQZ token).
+    /// Prepares `pqz_shield` (`UAShield` on a PQZ token; spec §9.2): `ChainProfileMismatch`, `Argument` (not a PQZ token).
     pub async fn prepare_pqz_shield(
         &self,
         r: PqzShield,

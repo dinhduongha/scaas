@@ -34,7 +34,7 @@ pub enum Gw {
 }
 
 pub struct Chain {
-    /// the chain id `eth_chainId` answers, [`CHAIN_ID`] by default (plan T40: a profile's own)
+    /// the chain id `eth_chainId` answers, [`CHAIN_ID`] by default (plan T40: a chain profile's own)
     pub chain_id: u64,
     pub head: u64,
     pub finalized: u64,

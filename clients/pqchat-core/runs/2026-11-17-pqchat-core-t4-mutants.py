@@ -21,7 +21,7 @@ MUTANTS = [
     # the home's membership check after the signature (a posted record reaches it; a stored one is dropped before the
     # registry read since chainstore R-2, whose own mutant is in 2026-11-28-pqchat-chainstore-mutants.py)
     ("skip the membership check",
-     [(MS, "        if !ep.epoch.has_member(&sender) {\n            return Err(DropReason::Member);\n        }\n", "")],
+     [(MS, "        if !ep.epoch.has_member(&sender) {\n            return Err(DropReason::Member.into());\n        }\n", "")],
      C + "posted_message_from_a_listed_instance"),
     ("read membership from the replica",
      [(RD, "        let (home, home_kept) = self.checked_at(s, &s.home, epoch_id, true).await?;",

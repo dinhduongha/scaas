@@ -5,7 +5,7 @@ Public EVM mainnet. Row `avalanche-mainnet` of [`chain-uids.json`](../../../chai
 
 **EVM tier** ([NET-EVM-20](../../../../../docs/networks/evm.md#NET-EVM-20), owner 2026-11-26): Tier 2: deployable once the chain raises its code size. Block 80 M, every kind fits; Cancun, runtime 24,576 B, until its Amsterdam fork.
 
-Profile [`profile.json`](profile.json) (`draft`, chains-arweave plan T2; the format of SDK plan T40), from the probes of
+Chain profile [`chain-profile.json`](chain-profile.json) (`draft`, chains-arweave plan T2; the format of SDK plan T40), from the probes of
 2026-11-22 (`clients/scaas-rpc/runs/2026-11-22-evm-probes.py`, chains-arweave T12; summary `2026-11-22-evm-probes-summary.txt`
 beside it; **one sample each**: the 24-h and 7-day windows of NET-EVM-19 are the operator's scheduler's, still to run):
 

@@ -267,7 +267,7 @@ pub(crate) fn sign_tx(
     let id = hex(&scaas_ua::keccak256(&signed.raw));
     // the payer's next nonce after this one, the floor of its next quote in this session
     if let (Some(c), Ok(from)) = (
-        sdk.chain_where(|c| c.profile.chain_id == Some(chain_id))
+        sdk.chain_where(|c| c.chain_profile.chain_id == Some(chain_id))
             .ok(),
         payer_address(sdk, payer),
     ) {
@@ -276,7 +276,7 @@ pub(crate) fn sign_tx(
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         let e = n
-            .entry((c.profile.key.clone(), format!("{from:#x}")))
+            .entry((c.chain_profile.key.clone(), format!("{from:#x}")))
             .or_insert(0);
         *e = (*e).max(nonce.saturating_add(1));
     }
@@ -284,7 +284,7 @@ pub(crate) fn sign_tx(
 }
 
 /// `submit`'s re-check of the quote it takes: a resolved path and the SDK's caps. A gateway quote, built by `quote` or by hand,
-/// is checked as `quote` checks it: a door-A entry and gateways that announce the profile's `chain_uid`.
+/// is checked as `quote` checks it: a door-A entry and gateways that announce the chain profile's `chain_uid`.
 async fn check_quote(sdk: &Sdk, p: Option<&Prepared>, q: &SubmitQuote) -> Result<(), SdkError> {
     match &q.path {
         SubmitPath::Gateway => {
@@ -378,9 +378,11 @@ impl Op {
     /// Signs `prepared` under its check, writes the operation's row (state `signed`) and returns its id (spec §13.4, R17;
     /// owner 2026-11-19, ruling A); the simulation of a self-relay and the send run on and report as `Event::OpState`. An `Err`
     /// means nothing was written or sent (a signature made before a failed write never leaves the SDK): `PreparedUnknown`,
-    /// `PreparedStale`, `PolicyRefused`, `FeeAboveCap`, `SubmitPathNone`, `ProfileMismatch`, a store failure; a self-relay's
+    /// `PreparedStale`, `PolicyRefused`, `FeeAboveCap`, `SubmitPathNone`, `ChainProfileMismatch`, a store failure; a self-relay's
     /// gas recomputed from the signed calldata (owner 2026-11-19, G3: never below the quote's, its transaction sent with it)
-    /// above `Limits::max_gas` `SignedGasAboveCap`, above the chain's per-transaction cap `GasAboveTxCap`.
+    /// above `Limits::max_gas` `SignedGasAboveCap`, above the chain's per-transaction cap `GasAboveTxCap`. An earlier operation
+    /// of the same message on the lane answers with its id and nothing is signed or sent, an `imported` one too (review B-10:
+    /// its state stays `InFlight { Imported }` until [`Op::follow_imported`]).
     pub async fn submit(
         &self,
         prepared: Arc<Prepared>,
@@ -402,12 +404,12 @@ impl Op {
                 Op::known(&sdk, &prepared)?;
                 check_quote(&sdk, Some(&prepared), &quote).await?;
                 fresh(&sdk, &prepared).await?;
-                let (profile, chain_id, pool) = evm(&sdk, &prepared.chain())?;
+                let (chain_profile, chain_id, pool) = evm(&sdk, &prepared.chain())?;
                 if quote.path == SubmitPath::Gateway {
                     check_gateways(&sdk, &prepared.chain()).await?;
                 }
                 // the first block the operation may land in: the final block now, before it is signed (P2-5)
-                let from_block = super::final_number(&pool, &profile).await?;
+                let from_block = super::final_number(&pool, &chain_profile).await?;
                 // a retry on the lane of an operation not yet `Expired` by a chain fact is that operation (T13b ruling 7)
                 if let Some(op) = earlier_on_lane(&sdk, &prepared).await? {
                     return Ok(op);
@@ -526,6 +528,7 @@ impl Op {
                     state: "signed".into(),
                     detail: "Signed".into(),
                     landed: None,
+                    imported: false,
                     relayer_bound: envelope(&prepared.t.message)
                         .and_then(|e| e.get("mode"))
                         .map(dec)
@@ -571,8 +574,32 @@ impl Op {
     /// gateway's operation self-relayed: its gas recomputed from the row's stored signed calldata as `submit` does (owner
     /// 2026-11-19, Q5, G3's rule): never below `quote`'s, above `Limits::max_gas` `SignedGasAboveCap`, above the chain's
     /// per-transaction cap `GasAboveTxCap`, a cost above the caps `FeeAboveCap`, nothing written or sent; a row without the
-    /// signer's kind and unsigned length (written before Q5): `Argument`.
+    /// signer's kind and unsigned length (written before Q5), or neither `signed` nor `sent` (an `imported` one before
+    /// [`Op::follow_imported`]): `Argument`.
+    /// A followed imported gateway operation self-relayed is `ConfirmationMissing` (review B-2: the payer would sign the
+    /// export author's `contract` and `calldata`): [`Op::resend_imported`].
     pub async fn resend(&self, op: String, quote: SubmitQuote) -> Result<(), SdkError> {
+        self.resend_with(op, quote, None).await
+    }
+
+    /// [`Op::resend`] of a followed imported gateway operation self-relayed by a payer (review B-2): `confirm` names the
+    /// `contract` the payer's transaction calls with the import's calldata, as the client showed it (`ConfirmationMissing`
+    /// for another). Rust-only until plan W7's bindings.
+    pub async fn resend_imported(
+        &self,
+        op: String,
+        quote: SubmitQuote,
+        confirm: ConfirmImportedResign,
+    ) -> Result<(), SdkError> {
+        self.resend_with(op, quote, Some(confirm)).await
+    }
+
+    async fn resend_with(
+        &self,
+        op: String,
+        quote: SubmitQuote,
+        confirm: Option<ConfirmImportedResign>,
+    ) -> Result<(), SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
@@ -590,6 +617,12 @@ impl Op {
                         if row.relayer_bound {
                             return Err(SdkError::Argument);
                         }
+                        let named = confirm
+                            .as_ref()
+                            .is_some_and(|c| c.contract.eq_ignore_ascii_case(&row.contract));
+                        if row.imported && !named {
+                            return Err(SdkError::ConfirmationMissing);
+                        }
                         let (_, chain_id, _) = evm(&sdk, &row.chain)?;
                         let to = super::addr20(&row.contract)?;
                         let (Some(signer), Some(unsigned_len)) =
@@ -603,10 +636,10 @@ impl Op {
                         // its stored message and arguments), so a payer's quote of another operation never lowers it
                         let own = {
                             let c = sdk.chain(&row.chain)?;
-                            let profile = &c.profile;
+                            let chain_profile = &c.chain_profile;
                             figure(
                                 &sdk,
-                                profile,
+                                chain_profile,
                                 (&row.entry, &row.kind, signer, row.nonce == "0"),
                                 &row.extra,
                                 &row.message,
@@ -651,6 +684,13 @@ impl Op {
             })
             .await
     }
+}
+
+/// [`Op::resend_imported`]'s confirm (review B-2): the contract a followed imported operation's self-relay calls, with the
+/// calldata of the import (its origin "imported"), shown to the user.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConfirmImportedResign {
+    pub contract: String,
 }
 
 /// Runs `f` on as a task of the SDK's runtime, whatever happens to the caller (spec §13.4); on wasm32 a task of the page's event

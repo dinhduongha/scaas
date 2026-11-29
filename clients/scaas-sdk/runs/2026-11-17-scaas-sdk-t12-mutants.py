@@ -28,7 +28,7 @@ MUTANTS = [
                                          "                        if false {\n                            return Err(SdkError::OpaqueCallRefused);")],
      T + "ua_execute_decoded_only"),
     # each check of the task
-    ("the domain's salt not compared", [(O, "|| hex(word(&b, 5)?) != profile.chain_uid.to_ascii_lowercase()", "|| false")],
+    ("the domain's salt not compared", [(O, "|| hex(word(&b, 5)?) != chain_profile.chain_uid.to_ascii_lowercase()", "|| false")],
      T + "domain_kind_from_the_contract"),
     ("the transfer on ids posted to /v1/op (ruling 6)", [(S, 'let outcome = if row.entry == "mtxExecuteTransfer" {', "let outcome = if false {")],
      T + "transfer_on_ids_is_its_vector_and_posts_ua_metatx"),

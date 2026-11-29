@@ -42,7 +42,7 @@ pub(crate) struct Row {
     /// `gateway` or `self`
     pub path: String,
     pub payer: Option<String>,
-    /// the first block a log of the operation may be in: the profile's final block when it was signed (P2-5: never the
+    /// the first block a log of the operation may be in: the chain profile's final block when it was signed (P2-5: never the
     /// head, which an endpoint ahead on a fork may name)
     pub from_block: u64,
     pub state: String,
@@ -52,6 +52,10 @@ pub(crate) struct Row {
     pub landed: Option<(u64, String)>,
     /// the signed `relayer` is bound (mode bit 0): only that relayer may send it
     pub relayer_bound: bool,
+    /// an operation that came with a user profile import and was followed (review B-2): kept by [`super::Op::follow_imported`],
+    /// absent from every other row
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub imported: bool,
     /// a self-relay's confirmed gas limit: the signed calldata's simulation above it is `SimRefused`
     #[serde(default)]
     pub gas_limit: Option<u64>,

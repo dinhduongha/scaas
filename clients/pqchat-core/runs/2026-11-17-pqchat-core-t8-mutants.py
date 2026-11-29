@@ -12,8 +12,8 @@ FAKE = "clients/pqchat-core/tests/common/matrix.rs"
 T = "cd clients/pqchat-core && ../../scripts/capped cargo test --locked --offline -j2 --test "
 MUTANTS = [
     ("process events of any room",
-     [(MX, "        let Some(sid) = self.room_session(room)? else {",
-       "        let Some(sid) = self.room_session(room)?.or_else(|| self.timelines.lock().ok()?.keys().next().cloned()) else {")],
+     [(MX, "        let Some(sid) = self.room_session(room).await? else {",
+       "        let Some(sid) = self.room_session(room).await?.or_else(|| self.timelines.lock().ok()?.keys().next().cloned()) else {")],
      T + "matrix_fake events_of_an_unbound_room_ignored"),
     ("use a room joined before",
      [(MX, "            if !members.iter().all(|m| *m == me || known.contains(&m)) {\n                return refuse(RoomRefusal::JoinedBefore);\n            }\n", "")],

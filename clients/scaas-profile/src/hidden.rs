@@ -176,16 +176,18 @@ pub(crate) fn search(
     Ok(found)
 }
 
-/// The label `{name, hidden}` sealed under the held `DEK_p` for the envelope of profile `id` at `rev` (owner 2026-11-28, review
-/// F-2: the rev in its AD; re-sealed at every envelope write), base64.
+/// The label `{name, hidden, platform}` sealed under the held `DEK_p` for the envelope of profile `id` at `rev` (owner
+/// 2026-11-28, review F-2: the rev in its AD; re-sealed at every envelope write), `platform` that envelope's `platform.id`
+/// (controller 2026-11-28, review H-8), base64.
 pub(crate) fn seal_label(
     keys: &ProfileKeys,
     id: &str,
     rev: u64,
     name: &str,
     hidden: bool,
+    platform: Option<&str>,
 ) -> Result<String, Error> {
-    let pt = label_json(name, hidden)?;
+    let pt = label_json(name, hidden, platform)?;
     let sealed = keys.seal_label(id, rev, &pt).map_err(kdf_code)?;
     Ok(B64.encode(sealed))
 }
@@ -200,8 +202,9 @@ pub(crate) fn unchanged(core: &Core, id: &str, bytes: &[u8]) -> Result<Envelope,
 }
 
 /// `env` written with its rev raised and, on a protected profile, its label `{name, hidden}` re-sealed at that rev (review
-/// F-2), under the store write lock `w`; the anchor follows.
-fn write_envelope(
+/// F-2), naming `env`'s platform wrap if it has one (review H-8: a disable's write drops it), under the store write lock
+/// `w`; the anchor follows.
+pub(crate) fn write_envelope(
     core: &Core,
     w: &WriteGuard,
     env: &mut Envelope,
@@ -210,7 +213,8 @@ fn write_envelope(
 ) -> Result<(), Error> {
     env.rev = env.rev.checked_add(1).ok_or(Error::ProfileFormat)?;
     if let Some(keys) = core.keys() {
-        env.label = Some(seal_label(&keys, &env.id, env.rev, name, hidden)?);
+        let platform = env.platform.as_ref().map(|p| p.id.as_str());
+        env.label = Some(seal_label(&keys, &env.id, env.rev, name, hidden, platform)?);
     }
     let b = env.json()?;
     file::write(core.dir(), &core.dir().join(envelope::FILE), &b)?;
@@ -261,7 +265,7 @@ impl Profiles {
         let keys = Arc::new(ProfileKeys::new());
         let built = (|| {
             keys.create_dek().map_err(kdf_code)?;
-            env.label = Some(seal_label(&keys, &id, env.rev, &name, true)?);
+            env.label = Some(seal_label(&keys, &id, env.rev, &name, true, None)?);
             let wrap = {
                 let _h = self.heavy.acquire();
                 keys.wrap_pass(passphrase, &salt, argon, &env.public_json()?)
@@ -437,6 +441,7 @@ impl Profiles {
             return Err(Error::Argument);
         }
         self.room(false, true)?;
+        self.died(crate::Step::Hiding)?;
         // the wrap check and the duplicate search before the store write lock (review F-5)
         let (env, bytes) = read_envelope(core.dir(), &info.id)?.ok_or(Error::ProfileFormat)?;
         o.check_pass(&env, passphrase)?;
@@ -449,17 +454,24 @@ impl Profiles {
         )?;
         taken(found, &info.id)?;
         let w = core.write_lock()?;
+        // the name again under the lock (A-5's class): a rename committed since `info` was read is not undone
+        let now = o.info();
+        if now.name != info.name || now.hidden {
+            return Err(Error::StoreConflict);
+        }
         let mut env = unchanged(core, &info.id, &bytes)?;
         // the row first, then the envelope (review A-7): a crash between them leaves no row naming a hidden profile
         self.drop_row(&info.id)?;
         env.name = None;
         env.platform = None;
         write_envelope(core, &w, &mut env, &info.name, true)?;
+        // hidden from the write on (review A-2): a failed keychain delete below is returned, and `rename` and
+        // `enable_platform` on this instance still see the profile hidden; a retry of the delete is `disable_platform`'s
+        o.set_hidden(true);
         if let Some(kc) = &self.keychain {
             kc.delete(&keychain_name(&info.id, "unlock"))?;
         }
         drop(w);
-        o.set_hidden(true);
         Ok(())
     }
 
@@ -468,8 +480,11 @@ impl Profiles {
     /// drops), then the public name and the label re-sealed visible, one envelope write; the anchor rewritten. No passphrase.
     pub fn show(&self, o: &OpenProfile) -> Result<(), Error> {
         self.mine(o)?;
-        let (core, info) = (o.core(), o.info());
+        let core = o.core();
+        self.died(crate::Step::Showing)?;
         let w = core.write_lock()?;
+        // the name under the lock (A-5's class): a rename committed before it is not undone
+        let info = o.info();
         let (mut env, _) = read_envelope(core.dir(), &info.id)?.ok_or(Error::ProfileFormat)?;
         core.keys().ok_or(Error::ProfilePassphraseRequired)?;
         if !info.hidden {
@@ -513,7 +528,13 @@ impl Profiles {
             }
             _ => None,
         };
+        self.died(crate::Step::Renaming)?;
         let w = core.write_lock()?;
+        // the hidden flag again under the lock (A-5's class): a `hide()` or `show()` committed since the arm was chosen
+        // (and the hidden arm's checks ran) is not undone
+        if o.info().hidden != hidden {
+            return Err(Error::StoreConflict);
+        }
         let mut env = match &seen {
             Some(b) => unchanged(core, &info.id, b)?,
             None => {

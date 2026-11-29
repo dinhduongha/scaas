@@ -35,7 +35,7 @@ pub enum Event {
         op: String,
         state: OpState,
     },
-    /// A watched token's balance moved at the profile's final block (spec §14).
+    /// A watched token's balance moved at the chain profile's final block (spec §14).
     BalanceChanged {
         account: String,
         chain: String,
@@ -60,7 +60,7 @@ pub enum Event {
     ProfileDamaged,
 }
 
-/// An operation's state (spec §13.5, CLI-SDK-18): terminal only on a chain fact from a decisive read at the profile's final
+/// An operation's state (spec §13.5, CLI-SDK-18): terminal only on a chain fact from a decisive read at the chain profile's final
 /// block.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
@@ -147,6 +147,9 @@ pub enum InFlight {
     /// by this SDK (owner 2026-11-19, ruling A). It is signed and may still land by another relayer until its nonce is spent or
     /// `validUntil` passes; `resend` tries again, a cancel of the lane's nonce ends it.
     SimRefused,
+    /// imported with a profile (user-profiles spec §10.1, CLI-UPR-18): its stored state only, never read on the chain or sent
+    /// until the user's word, `Op::follow_imported`
+    Imported,
 }
 
 /// One subscriber's queue.

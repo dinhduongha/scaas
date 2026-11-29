@@ -336,9 +336,9 @@ async fn alice_sends_on(w: &World, pq: &PqChat, stores: Vec<Value>) -> (Built, S
         )
         .await
         .unwrap();
-    pq.confirm_stores(&ep).unwrap();
+    pq.confirm_stores(&ep).await.unwrap();
     // accepted with the spend consent (CLI-PQC-08)
-    pq.accept(&s, true).unwrap();
+    pq.accept(&s, true).await.unwrap();
     // its room (if listed) joined through the session and bound (CLI-PQC-05), then the client detached again
     pq.attach_matrix(Arc::new(Room::default()));
     pq.join_room(&ep).await.unwrap();
@@ -412,8 +412,8 @@ async fn typing_to_the_room_only() {
             .await
             .unwrap();
     assert_eq!((rep.message_id, rep.stores.len()), (None, 0));
-    let d = w.pq.device().unwrap();
-    assert_eq!(w.pq.next_counter(&b.e.id, &d).unwrap(), 0);
+    let d = w.pq.device().await.unwrap();
+    assert_eq!(w.pq.next_counter(&b.e, &d).await.unwrap(), 0);
     assert_eq!(w.net.writes(), 0);
 }
 
@@ -438,8 +438,8 @@ async fn stored_range_paged_sixteen() {
             .await
             .unwrap();
     let ep = w.pq.use_epoch(&s, ep).await.unwrap();
-    w.pq.confirm_stores(&ep).unwrap();
-    w.pq.accept(&s, false).unwrap();
+    w.pq.confirm_stores(&ep).await.unwrap();
+    w.pq.accept(&s, false).await.unwrap();
     let hint = w.app.pqchat_hint(b.k.clone()).unwrap();
     let mut payloads = vec![];
     for c in 0..16u64 {
@@ -520,17 +520,19 @@ async fn chain_cost_unconfirmed() {
     let _one = ONE.lock().await;
     let w = ready().await;
     let (b, s) = alice_sends(&w, vec![chain(HOME)]).await;
-    w.pq.consent_chain_spend(&s.session_id, false).unwrap();
+    w.pq.consent_chain_spend(&s.session_id, false)
+        .await
+        .unwrap();
     let e =
         w.pq.send_content(&s, &me(&w.alice), &txt("x"), None, &opts(&w))
             .await;
     assert_eq!(code(e), "ChainCostUnconfirmed");
-    let d = w.pq.device().unwrap();
+    let d = w.pq.device().await.unwrap();
     assert_eq!(
-        (w.pq.next_counter(&b.e.id, &d).unwrap(), w.net.writes()),
+        (w.pq.next_counter(&b.e, &d).await.unwrap(), w.net.writes()),
         (0, 0)
     );
-    w.pq.consent_chain_spend(&s.session_id, true).unwrap();
+    w.pq.consent_chain_spend(&s.session_id, true).await.unwrap();
     let rep =
         w.pq.send_content(&s, &me(&w.alice), &txt("x"), None, &opts(&w))
             .await
@@ -555,7 +557,7 @@ async fn receipt_off_with_a_chain_store() {
             .unwrap();
     assert_eq!(rep.message_id, None);
     assert_eq!((w.net.writes(), r.0.lock().unwrap().len()), (0, 0));
-    w.pq.set_receipts(&s.session_id, true).unwrap();
+    w.pq.set_receipts(&s.session_id, true).await.unwrap();
     let rep =
         w.pq.send_content(&s, &me(&w.alice), &rc, None, &opts(&w))
             .await
@@ -632,7 +634,7 @@ async fn send_takes_the_content_json_as_a_handle() {
     let (b, s) = alice_sends(&w, vec![room(), chain(HOME)]).await;
     let r = Arc::new(Room::default());
     w.pq.attach_matrix(r.clone());
-    let d = w.pq.device().unwrap();
+    let d = w.pq.device().await.unwrap();
     let n = w.net.writes();
     let long = format!(r#"{{"type":"text","body":"{}"}}"#, "a".repeat(BODY_MAX + 1));
     let obo = format!(
@@ -674,7 +676,7 @@ async fn send_takes_the_content_json_as_a_handle() {
     assert_eq!(w.net.writes(), n, "nothing sent to the chain store");
     assert!(r.0.lock().unwrap().is_empty(), "nothing sent to the room");
     assert_eq!(
-        w.pq.next_counter(&b.e.id, &d).unwrap(),
+        w.pq.next_counter(&b.e, &d).await.unwrap(),
         0,
         "no counter taken"
     );
@@ -712,8 +714,12 @@ async fn hcs_listed_refused_before_signing() {
         w.pq.send_content(&s, &me(&w.alice), &txt("x"), None, &opts(&w))
             .await;
     assert_eq!(code(e), "StoreUnsupported");
-    let d = w.pq.device().unwrap();
-    assert_eq!(w.pq.next_counter(&b.e.id, &d).unwrap(), 0, "nothing signed");
+    let d = w.pq.device().await.unwrap();
+    assert_eq!(
+        w.pq.next_counter(&b.e, &d).await.unwrap(),
+        0,
+        "nothing signed"
+    );
     assert_eq!(w.net.writes(), 0);
     // bob reads the chain store
     let bob = PqChat::with_net(
@@ -727,8 +733,8 @@ async fn hcs_listed_refused_before_signing() {
         .await
         .unwrap();
     let ep = bob.use_epoch(&s, ep).await.unwrap();
-    bob.confirm_stores(&ep).unwrap();
-    bob.accept(&s, false).unwrap();
+    bob.confirm_stores(&ep).await.unwrap();
+    bob.accept(&s, false).await.unwrap();
     let hint = w.app.pqchat_hint(b.k.clone()).unwrap();
     let m = sealed(
         &w,
@@ -773,8 +779,8 @@ async fn store_list_invalid() {
             w.pq.send_content(&s, &me(&w.alice), &txt("x"), None, &opts(&w))
                 .await;
         assert_eq!(code(e), "StoreListInvalid", "{stores:?}");
-        let d = w.pq.device().unwrap();
-        assert_eq!(w.pq.next_counter(&b.e.id, &d).unwrap(), 0);
+        let d = w.pq.device().await.unwrap();
+        assert_eq!(w.pq.next_counter(&b.e, &d).await.unwrap(), 0);
         assert_eq!(w.net.writes(), 0);
     }
 }
@@ -826,12 +832,12 @@ async fn rekey_by_a_member_adds_an_unconfirmed_store() {
     );
     assert_eq!(w.net.reads_of("IPqChat.storedRange"), 0);
     // confirmed, the new chain store asks the spend consent again (E-3): refused before anything is signed, then sent
-    w.pq.confirm_stores(&ep1).unwrap();
+    w.pq.confirm_stores(&ep1).await.unwrap();
     let e =
         w.pq.send_content(&s, &me(&w.alice), &txt("y"), None, &opts(&w))
             .await;
     assert_eq!(code(e), "ChainCostUnconfirmed");
-    w.pq.consent_chain_spend(&s.session_id, true).unwrap();
+    w.pq.consent_chain_spend(&s.session_id, true).await.unwrap();
     let rep =
         w.pq.send_content(&s, &me(&w.alice), &txt("y"), None, &opts(&w))
             .await
@@ -872,9 +878,9 @@ async fn matrix_detached() {
         w.pq.send_content(&s, &me(&w.alice), &txt("x"), None, &opts(&w))
             .await;
     assert_eq!(code(e), "MatrixDetached");
-    let d = w.pq.device().unwrap();
+    let d = w.pq.device().await.unwrap();
     assert_eq!(
-        (w.pq.next_counter(&b.e.id, &d).unwrap(), w.net.writes()),
+        (w.pq.next_counter(&b.e, &d).await.unwrap(), w.net.writes()),
         (0, 0)
     );
 }
@@ -1055,9 +1061,9 @@ async fn bob_reads(
         .unwrap();
     let ep = bob.use_epoch(s, ep).await.unwrap();
     if confirm {
-        bob.confirm_stores(&ep).unwrap();
+        bob.confirm_stores(&ep).await.unwrap();
     }
-    bob.accept(s, false).unwrap();
+    bob.accept(s, false).await.unwrap();
     (bob, ep)
 }
 
@@ -1238,17 +1244,19 @@ async fn chainstore_cost_unconfirmed() {
     let w = ready().await;
     store_at(&w, STORE, true);
     let (b, s) = alice_sends(&w, vec![chainstore(STORE)]).await;
-    w.pq.consent_chain_spend(&s.session_id, false).unwrap();
+    w.pq.consent_chain_spend(&s.session_id, false)
+        .await
+        .unwrap();
     let e =
         w.pq.send_content(&s, &me(&w.alice), &txt("x"), None, &opts(&w))
             .await;
     assert_eq!(code(e), "ChainCostUnconfirmed");
-    let d = w.pq.device().unwrap();
+    let d = w.pq.device().await.unwrap();
     assert_eq!(
-        (w.pq.next_counter(&b.e.id, &d).unwrap(), w.net.writes()),
+        (w.pq.next_counter(&b.e, &d).await.unwrap(), w.net.writes()),
         (0, 0)
     );
-    w.pq.consent_chain_spend(&s.session_id, true).unwrap();
+    w.pq.consent_chain_spend(&s.session_id, true).await.unwrap();
     let rep =
         w.pq.send_content(&s, &me(&w.alice), &txt("x"), None, &opts(&w))
             .await
@@ -1266,7 +1274,7 @@ async fn chainstore_unconfirmed_neither_read_nor_written() {
     store_at(&w, STORE, true);
     let (b, s) = alice_sends(&w, vec![chainstore(STORE)]).await;
     let (bob, ep) = bob_reads(&w, &s, &b, false).await;
-    bob.consent_chain_spend(&s.session_id, true).unwrap();
+    bob.consent_chain_spend(&s.session_id, true).await.unwrap();
     let st = entry(&chainstore(STORE));
     assert_eq!(
         code(bob.read_chain_store(&ep, &st).await),
@@ -1292,7 +1300,7 @@ async fn chainstore_unconfirmed_neither_read_nor_written() {
         json!({"hint": hex(&hint), "offset": "0", "limit": "16"}),
         json!({"0": []}),
     );
-    bob.confirm_stores(&ep).unwrap();
+    bob.confirm_stores(&ep).await.unwrap();
     assert_eq!(bob.read_chain_store(&ep, &st).await.unwrap(), 0);
     assert_eq!(w.net.reads_of("IPqChat.storedCount"), 1);
 }
@@ -1347,8 +1355,8 @@ async fn chainstore_code_hash_pinned() {
             .await
             .unwrap();
         let ep = carol.use_epoch(&s, ep).await.unwrap();
-        carol.confirm_stores(&ep).unwrap();
-        carol.accept(&s, false).unwrap();
+        carol.confirm_stores(&ep).await.unwrap();
+        carol.accept(&s, false).await.unwrap();
         let e = carol
             .read_chain_store(&ep, &entry(&chainstore(STORE)))
             .await;
@@ -1357,7 +1365,7 @@ async fn chainstore_code_hash_pinned() {
     assert_eq!(w.net.reads_of("IPqChat.storedRange"), 0);
 }
 
-/// The crate over the world's port serving the test profile (`fuji-testnet`, chain id 43113) first and then `local` (31337),
+/// The crate over the world's port serving the test chain profile (`fuji-testnet`, chain id 43113) first and then `local` (31337),
 /// both of one `chain_uid` with the store pinned (C-Chain and Fuji share `chain_uid`).
 fn two_ids(w: &World) -> Arc<PqChat> {
     let mut c = conf();
@@ -1373,10 +1381,10 @@ fn two_ids(w: &World) -> Arc<PqChat> {
 }
 
 /// Reviews A-4, A-5, D-1, A-9 (a), (b): a `chain` or `chainstore` entry resolves by its `(chainId, chainUid)` pair, the chain id
-/// the SDK profile's (no second copy): two served chains of one `chain_uid`, the first of another id, still serve the 31337
+/// the SDK chain profile's (no second copy): two served chains of one `chain_uid`, the first of another id, still serve the 31337
 /// entry; a `chain` entry naming a chain id no served chain has is not written (its `chain_uid` alone no longer serves it); a
-/// served chain without a profile, or whose `chain_uid` is not its profile's (R-8: neither an entry naming that copy nor one
-/// naming the profile's own pair), serves no entry; and only the entry of the test chain's id is warned as a test store.
+/// served chain without a chain profile, or whose `chain_uid` is not its chain profile's (R-8: neither an entry naming that
+/// copy nor one naming the chain profile's own pair), serves no entry; and only the entry of the test chain's id is warned as a test store.
 #[tokio::test(flavor = "multi_thread")]
 async fn store_entries_resolve_by_the_chain_pair() {
     let _one = ONE.lock().await;
@@ -1401,13 +1409,13 @@ async fn store_entries_resolve_by_the_chain_pair() {
         pq.test_chain_stores(&info),
         [entry(&chainstore_on("43113", STORE))]
     );
-    // a served chain the SDK has no profile of names no entry, whatever its `chain_uid`
+    // a served chain the SDK has no chain profile of names no entry, whatever its `chain_uid`
     let mut c = conf();
     let mut x = c.chains[0].clone();
     x.chain = "nowhere".into();
     x.chain_uid = hex(&[9; 32]);
     c.chains.push(x);
-    // review R-8: a `ChainConf` whose `chain_uid` is not its profile's (a mis-set copy) serves nothing either
+    // review R-8: a `ChainConf` whose `chain_uid` is not its chain profile's (a mis-set copy) serves nothing either
     let mut y = c.chains[0].clone();
     y.chain_uid = hex(&[9; 32]);
     c.chains.push(y);
@@ -1425,7 +1433,8 @@ async fn store_entries_resolve_by_the_chain_pair() {
         .unwrap();
     assert!(sent(&rep.stores[0].1), "{rep:?}");
     assert_eq!(rep.stores[1].1, Delivery::Failed("InstanceUnlisted"));
-    // review R-8: the profile's only `ChainConf` with a mis-set `chain_uid`: the profile's own pair is not served through it
+    // review R-8: the chain profile's only `ChainConf` with a mis-set `chain_uid`: the chain profile's own pair is not
+    // served through it
     let mut c = conf();
     c.chains[0].chain_uid = hex(&[9; 32]);
     let pq = PqChat::with_net(
@@ -1456,8 +1465,8 @@ async fn read_position_per_chain() {
         .await
         .unwrap();
     let ep = bob.use_epoch(&s, ep).await.unwrap();
-    bob.confirm_stores(&ep).unwrap();
-    bob.accept(&s, false).unwrap();
+    bob.confirm_stores(&ep).await.unwrap();
+    bob.accept(&s, false).await.unwrap();
     let hint = w.app.pqchat_hint(b.k.clone()).unwrap();
     let m = sealed(
         &w,
@@ -1758,7 +1767,7 @@ async fn a_kept_envelope_survives_an_rpc_failure() {
         Arc::new(MemoryStore::new()),
         conf(),
     );
-    bob.accept(&s, false).unwrap();
+    bob.accept(&s, false).await.unwrap();
     let ep = bob
         .open_epoch(&s, &b.e.id, &w.bob.key, &w.bob.ua, None)
         .await
@@ -1936,4 +1945,68 @@ async fn chain_entries_by_identity() {
     for (i, d) in &rep.stores[1..] {
         assert_eq!(*d, Delivery::Failed("InstanceUnlisted"), "entry {i}");
     }
+}
+
+/// Review C-3 = F-2 (d) (CLI-PQC-07, CLI-PQC-09): a store fault while a chain store's payload is checked (the user profile locked
+/// part-way: its `seen/` items refused) stops the read there by name (`ProfileLocked`): the kept position stays at that
+/// payload, nothing is counted as a drop (no `counter`) and no try is spent (past `CHECK_TRIES` reads it is still not dropped
+/// as `signature`). Control: the next read, the store answering, shows both from offset 0.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_store_fault_keeps_the_chain_store_position() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let b = signed_epoch(
+        &w,
+        &w.alice,
+        None,
+        1,
+        &[&w.alice, &w.bob],
+        vec![chain(HOME)],
+    )
+    .await;
+    let s = sref(&b.e);
+    let store = Arc::new(common::Locking::default());
+    let bob = PqChat::with_net(w.app.clone(), w.net.clone(), store.clone(), conf());
+    let ep = bob
+        .open_epoch(&s, &b.e.id, &w.bob.key, &w.bob.ua, None)
+        .await
+        .unwrap();
+    let ep = bob.use_epoch(&s, ep).await.unwrap();
+    bob.confirm_stores(&ep).await.unwrap();
+    bob.accept(&s, false).await.unwrap();
+    let hint = w.app.pqchat_hint(b.k.clone()).unwrap();
+    let mut p = vec![];
+    for c in 0..2u64 {
+        let m = sealed(&w, &w.alice, &b.e, &b.k, c, r#"{"body":"m","type":"text"}"#).await;
+        p.push(hex(&m.payload));
+    }
+    w.net.answer(
+        HOME,
+        "IPqChat.storedRange",
+        json!({"hint": hex(&hint), "offset": "0", "limit": "16"}),
+        json!({ "0": p }),
+    );
+    let st = entry(&chain(HOME));
+    store.arm(Some("/seen/"));
+    for _ in 0..pqchat_core::chain_store::CHECK_TRIES {
+        assert_eq!(code(bob.read_chain_store(&ep, &st).await), "ProfileLocked");
+    }
+    assert!(
+        bob.dropped(&s.session_id).is_empty(),
+        "{:?}",
+        bob.dropped(&s.session_id)
+    );
+    store.arm(None);
+    assert_eq!(bob.read_chain_store(&ep, &st).await.unwrap(), 2);
+    assert!(bob.dropped(&s.session_id).is_empty());
+    let offs: Vec<String> = w
+        .net
+        .reads
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|r| r.1 == "IPqChat.storedRange")
+        .map(|r| r.2["offset"].as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(offs, ["0"; 4], "the position kept at the payload");
 }

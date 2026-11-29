@@ -150,7 +150,7 @@ it only over its own preparation (`PreparedStale` otherwise; review 2026-11-20, 
 registry, collecting a `registerMsig` PoP slot from another device, and the local check of a slot's signatures (the registry
 checks them; PLANNED). PLANNED (review 2026-11-20, F26): SDK calls for the registry entries `setPqzKey` (a new PQZ key version),
 `setPqzScopedKey`, `storePqzScopedPop`, `registerMuSig2` and `registerFrost`; their rows exist in `ua-rs`
-(`wallet/entries/registry.rs`). F2, registry records on a line of generations: BUILT (owner 2026-11-23; controller call (120) of CLI-SDK-33's T26 area A entry, UNAUDITED): every SDK registry read that chooses a domain, a signer set or a write target goes through one line reader (`line::read_line`: the bound registry's line walked and checked, every call by one endpoint at one block; a holder off the line, a broken line or a revert is an error, never a fallback): a record is read at the generation that holds it (`holderOf`), its PQZ attachment at its home; a native member of an `msig` signs `UAAuth` in the holder's domain, a native signer in the profile's registry's own, each at its generation; on the generic app-record entries, PqVault's and PqChat's paths, `msig` signing and writes, the write targets and `registration_of`; tested on a two-generation anvil (`clients/pqvault-core/tests/e2e.rs` `pqvault_records_on_a_two_generation_line`). A chain with `pinnedReads` false (Moonbeam, Moonbase) reads them by the sticky read (owner 2026-11-23, decisions CLI-SDK-33 (160), [scaas-rpc CLI-RPC-04](scaas-rpc.md#CLI-RPC-04); BUILT, `line::read_one`): every call of one read by one endpoint at its latest block, its head read before and after, a moved head retried at most 3 times, then `HeadMoving`; so signing and the `msig` writes work there, while a read that feeds a decryption (app-record verification) stays `PinnedReadsUntrusted`. **Sponsored registration** (owner 2026-11-17): a payment to an unregistered derived UA is `ReceiverUnregistered`; the receiver's app makes its portable registration blob (the `register` arguments with the PoP, which binds no caller, and the KEM record when set), the sender's app checks it (the UA equals the intended receiver and its key data, the kind is enabled on the chain, the PoP verifies locally, the KEM record is present and verifies when `kemPkHash` is set) before anything is sent, submits it paying the gas, adds the KEM key by `setKemKey`, and pays only after the registration lands. BUILT (plan T13b; `clients/scaas-sdk/src/account/sponsor.rs`, clientkeys `registrationBlob` and `smartcontracts/vectors/ua/registration_blobs.json`, `tests/account_ops.rs`, the `sdk-e2e` sponsored registration then pay): `registration_blob` and `prepare_submit_registration` for the single-key entries (`register`, `registerWebAuthn`); a blob is the typed `RegistrationBlob` (`from_json` / `to_json`, the named-field JSON text), at most 768 KiB, the largest registration any parameter set allows with headroom (spec §7.1 gives the derivation), depth 4, so a registration carrying a PQZ key's proof fits one and is split by the sender as §7's; `prepare_submit_registration` takes the payer and returns `RegistryWrite` values; `wallet`'s `prepare_pay` answers `ReceiverUnregistered` for a derived UA the profile's registry does not hold, and for any derived UA on a profile naming no registry (fail closed); a registry write whose payer transaction fails to sign stays submittable (owner 2026-11-19, the four rulings recorded under CLI-SDK-30 in decisions.md).
+(`wallet/entries/registry.rs`). F2, registry records on a line of generations: BUILT (owner 2026-11-23; controller call (120) of CLI-SDK-33's T26 area A entry, UNAUDITED): every SDK registry read that chooses a domain, a signer set or a write target goes through one line reader (`line::read_line`: the bound registry's line walked and checked, every call by one endpoint at one block; a holder off the line, a broken line or a revert is an error, never a fallback): a record is read at the generation that holds it (`holderOf`), its PQZ attachment at its home; a native member of an `msig` signs `UAAuth` in the holder's domain, a native signer in the chain profile's registry's own, each at its generation; on the generic app-record entries, PqVault's and PqChat's paths, `msig` signing and writes, the write targets and `registration_of`; tested on a two-generation anvil (`clients/pqvault-core/tests/e2e.rs` `pqvault_records_on_a_two_generation_line`). A chain with `pinnedReads` false (Moonbeam, Moonbase) reads them by the sticky read (owner 2026-11-23, decisions CLI-SDK-33 (160), [scaas-rpc CLI-RPC-04](scaas-rpc.md#CLI-RPC-04); BUILT, `line::read_one`): every call of one read by one endpoint at its latest block, its head read before and after, a moved head retried at most 3 times, then `HeadMoving`; so signing and the `msig` writes work there, while a read that feeds a decryption (app-record verification) stays `PinnedReadsUntrusted`. **Sponsored registration** (owner 2026-11-17): a payment to an unregistered derived UA is `ReceiverUnregistered`; the receiver's app makes its portable registration blob (the `register` arguments with the PoP, which binds no caller, and the KEM record when set), the sender's app checks it (the UA equals the intended receiver and its key data, the kind is enabled on the chain, the PoP verifies locally, the KEM record is present and verifies when `kemPkHash` is set) before anything is sent, submits it paying the gas, adds the KEM key by `setKemKey`, and pays only after the registration lands. BUILT (plan T13b; `clients/scaas-sdk/src/account/sponsor.rs`, clientkeys `registrationBlob` and `smartcontracts/vectors/ua/registration_blobs.json`, `tests/account_ops.rs`, the `sdk-e2e` sponsored registration then pay): `registration_blob` and `prepare_submit_registration` for the single-key entries (`register`, `registerWebAuthn`); a blob is the typed `RegistrationBlob` (`from_json` / `to_json`, the named-field JSON text), at most 768 KiB, the largest registration any parameter set allows with headroom (spec §7.1 gives the derivation), depth 4, so a registration carrying a PQZ key's proof fits one and is split by the sender as §7's; `prepare_submit_registration` takes the payer and returns `RegistryWrite` values; `wallet`'s `prepare_pay` answers `ReceiverUnregistered` for a derived UA the chain profile's registry does not hold, and for any derived UA on a chain profile naming no registry (fail closed); a registry write whose payer transaction fails to sign stays submittable (owner 2026-11-19, the four rulings recorded under CLI-SDK-30 in decisions.md).
 
 ## 5. Operations
 
@@ -184,14 +184,14 @@ or relayed by the holder** (BUILT on EVM: plan T10, T10b, T12, T13, T38, T41.evm
 freeze, owner 2026-11-22). Paths: a scaas-node gateway, for the entries the gateway takes
 ([NODE-GW-03](../node/gateway.md#NODE-GW-03): a registered token's `mtx*` entries, the transfer on ids, the DEX routes, and UA
 registration once served), with the same body to the gateways chosen ([CLI-RPC-08](scaas-rpc.md#CLI-RPC-08)): those that announce the
-profile's `chain_uid`, one that cannot be read or announces another left out and none left refused (review T26 B-7,
+chain profile's `chain_uid`, one that cannot be read or announces another left out and none left refused (review T26 B-7,
 `a_gateway_down_or_of_another_chain_is_left_out`); or self-relay, for any
 entry, as a transaction (type 2 where the chain has a base fee, else 0) from the holder's own native account, which pays the gas, with the
 entry's calldata from `ua-rs`. A signed operation handed off to its payee is self-relayed by the payee's key after the import's checks (`Op::hand_off`,
 `Op::import_signed`; spec §27.5 (c), decisions CLI-SDK-33 (49); BUILT on EVM, plan T41.evm). The quote never makes or sends a signature (owner 2026-11-18, ruling 1); its gas comes from the gas table (execution gas: regular plus EIP-8037 state gas,
 so the gas limit covers both; owner 2026-11-19; measured with the registry, the router and the release envs as a real deploy configures
 them, G4): a base row for (entry, domain kind, fresh lane), with an optional per-byte part for an input that grows (ruling B), a saved record's `save`, a fee's `fee_extra` (owner 2026-11-19, rulings 1 and 3; a wrap-in entry's measured against a signer who already holds units, A6) and, once when either party the entry debits is a derived UA (the signer, or the attached signature's owner: `mtxPayWithPayeeFee`'s payer), the row's `ua_extra` (A1, G1; measured on every variant a derived signer can sign, else the largest measured for the entry, G2), plus a verify row for the signer kind with 64 gas a byte of its `sig_bytes` (ruling 2; every verify row carries it, a row without it is refused as `GasSigBytesMissing`, A4; a variable-length kind's longest or worst case, A5; every kind's verify gas at its worst case, or where that cannot be determined the most expensive of many measurements plus its `margin`, added) and, for `mtxPayWithPayeeFee`'s attached signature (the payer's, A2), its kind's verify gas without its bytes (they are in the unsigned calldata already, A3) or the dearest accepted kind's (ruling 4), each rounded up to 1,000 and each looked up on its
-own in the order the chain's measured rows, the module tables and the SCaaS reference table the profile opts in to; without
+own in the order the chain's measured rows, the module tables and the SCaaS reference table the chain profile opts in to; without
 both, the app's own figure, one total (at most `max_gas`); then a margin; the quote carries the figure and names both
 sources on every path (owner 2026-11-19, ruling B, the gas-table rulings and part 3b; BUILT in the SDK; the forge measurement, the generator and
 the reference table BUILT for the entries and signer kinds spec §13.3 lists (the confidential, order, `account`, `dex` and
@@ -203,7 +203,7 @@ and the SDK never converts a token fee to or from gas. `submit` signs once, writ
 before any post, a simulation that failed in transport, every gateway unreachable; only a revert or more gas than the quote is
 `SimRefused`, every gateway refusing is `GivenUpByEveryNode`); `resume` sends EVM rows only (B-8); a row's path decides how it is
 sent, so a self-relayed row `resend` to the gateways is posted to them (B-5). Before
-`submit` a quote shows the payer, the gas limit, the maximum fee per gas and the maximum cost; the user confirms it; above the profile's
+`submit` a quote shows the payer, the gas limit, the maximum fee per gas and the maximum cost; the user confirms it; above the chain profile's
 caps it is `FeeAboveCap`, and the caps come from the SDK's configuration, never from the answering endpoint. A gas limit above the
 chain's per-transaction cap (its regular part: EIP-8037; the quote's `regular_gas`, from the rows' `regular` figures, else the
 whole) or the block limit is `GasAboveTxCap` (a registration carrying its PQZ key's proof goes in two steps when one does not fit, each
@@ -252,7 +252,7 @@ that per-transaction cap holds the registration to half its block gas limit and 
 
 <a id="CLI-SDK-18"></a>**CLI-SDK-18** — **An operation ends only on a chain fact** (follows [CLI-RPC-09](scaas-rpc.md#CLI-RPC-09);
 BUILT: plan T10, T11b, `src/op/follow.rs`, `src/op/tests.rs`, `tests/wallet.rs`, `soroban_ops.rs`; PLANNED (review 2026-11-20,
-F12): DEX order and cancel rows ending without their event). Terminal, from a decisive read at the profile's final block only: `Landed` (the executed event of the operation's digest,
+F12): DEX order and cancel rows ending without their event). Terminal, from a decisive read at the chain profile's final block only: `Landed` (the executed event of the operation's digest,
 `UAMetaTransactionExecuted` on tokens, mandate wallets and the governance router, `MetaTransactionExecuted` on `SmartKeyAccount`; for a
 registry write, its record present), `Consumed` (the lane nonce spent without that event; a `GovernanceRouter` op of a derived id reads
 the map the router checks it on, `mtxNonceFor(target, …)`, as prepare and submit do: review D-1, BUILT on branch `router-cancel`,
@@ -281,7 +281,7 @@ a source; a verdict comes before a send** (ARCH-POS-13 and ARCH-POS-15 as stated
 below state, with their PLANNED parts; UNAUDITED). Zether and PQZ operations run their proofs
 inside the `ua-rs` facades, whose requests carry no key. Every read that feeds a decryption is marked so in `scaas-rpc`
 ([CLI-RPC-06](scaas-rpc.md#CLI-RPC-06)) and meets [CLI-UAL-31](ua-libraries.md#CLI-UAL-31) to [CLI-UAL-37](ua-libraries.md#CLI-UAL-37):
-the profile's sources; the pinned chain pair; one block final by the profile's finality rule, by number and hash; storage words and code
+the chain profile's sources; the pinned chain pair; one block final by the chain profile's finality rule, by number and hash; storage words and code
 hashes, never views; the token catalogued by the factory, read as storage with `ua-rs`'s layout constants; the leg's registered key
 equal to the handle's. The read fetches a fixed set of words chosen by the operation, the token and the handle, and returns before any
 secret-dependent parsing; decryption and word checks run after it, so a failure never triggers a read of another source, and the
@@ -292,7 +292,7 @@ through `scaas-rpc`'s verifier client, checked before it is attached; refused or
 PQZ token of another parameter set than the build's is `PqzSetMismatch`. The SDK builds no operation that drops a ciphertext from
 contract state.
 The Zether reading layer and part of the Zether operations are BUILT (plan T15; `clients/scaas-sdk/src/confidential/`,
-`tests/confidential.rs`; UNAUDITED): one read at the profile's final block through `Purpose::FeedsDecryption` fetches a fixed set of
+`tests/confidential.rs`; UNAUDITED): one read at the chain profile's final block through `Purpose::FeedsDecryption` fetches a fixed set of
 storage words and code (the factory's `_rec[token]`, the token's clone code and `ChainEnv`, `psid`, modes, auditor key, the account's
 six slots and every point's four data words, each named UA's registry record and key pointer code) and checks it only after the pool
 returned; `zether_balance` decrypts it in the facade; every Zether entry of spec §9.1 is a prepared operation, the Zether UA signing
@@ -384,25 +384,25 @@ app core can export such a key to a key pair of its own; never the root or a key
 does not isolate: an app holding the user's unlocked seed set acts for that UA in every app namespace, so only reviewed app
 cores are linked. (2) The app signing call takes typed data, never a digest, and signs only a portable record under
 `appPurpose(appId)` whose domain is exactly `name, version, salt` with `salt = appId`, or a chain-bound record under the
-app's own purpose with the profile's `chainId` and the app's `verifyingContract`; it refuses by name every `UAKinds`
+app's own purpose with the chain profile's `chainId` and the app's `verifyingContract`; it refuses by name every `UAKinds`
 purpose constant (the guard on the chain-bound path) and every domain of a SCaaS contract or of the registry (by name, by
 address, by chain), each refusal tested with a positive control and a mutant. Reads of ciphertexts the app core decrypts are decryption reads under
 [CLI-SDK-10](#CLI-SDK-10); writes are operations under [CLI-SDK-08](#CLI-SDK-08). Design: spec §12.
 
 Built additions (pqchat-core T1, 2026-11-21; BUILT, UNAUDITED): `read_app(chain, contract, entry, args)` reads a
-`view` or `pure` entry of any contract by its JSON ABI item and named arguments at the profile's final block and answers
+`view` or `pure` entry of any contract by its JSON ABI item and named arguments at the chain profile's final block and answers
 named JSON (outputs and tuple components by name, integers as decimal strings, bytes and addresses as `0x` hex), bounded
 (entry 64 KiB, arguments 128 KiB, answer 1 MiB, output types nesting at most 16 levels: `Argument`), as a read that feeds a
 decryption by default (`read_app`; `read_app_plain` for a read that never feeds one, T26 B-17); `read_app_agreed`, the same
 read as an agreed read (CLI-RPC-05) whatever the chain's list policy, an app core's explicit option, also a read that feeds a
 decryption (CTR-CHAT-23 (d), owner 2026-11-23; `src/app_core/agreed.rs`, BUILT on `pqchat-sigs`). `code_hash_app(chain, contract, agreed)` is the keccak-256 of
-a contract's runtime code at the profile's final block (scaas-rpc `code_at`, `eth_getCode`), a read that feeds a decryption,
+a contract's runtime code at the chain profile's final block (scaas-rpc `code_at`, `eth_getCode`), a read that feeds a decryption,
 agreed on the option as `read_app_agreed`: an app core's check of a contract its release data pins by code hash
 (pqchat-core's `PqChatStore`, spec 2026-11-21-avax-polkadot-arweave §5.5 C4; controller call 2026-11-28; BUILT on
 `pqchat-chainstore`, test `tests/app_core.rs` `code_hash_app_is_a_trusted_code_read`, which also holds the read to the final
 block's hash with the head past it and refuses code above the app reads' 1 MiB answer bound, `Argument`). `chain_pair(chain)` is
-the profile's `(chain id, chain_uid)`, the pair its node list checks every endpoint against (CLI-RPC-03), read from the
-profile alone (`ChainUnknown` for no such profile), so an app core names a chain by it without a copy of its own
+the chain profile's `(chain id, chain_uid)`, the pair its node list checks every endpoint against (CLI-RPC-03), read from the
+chain profile alone (`ChainUnknown` for no such chain profile), so an app core names a chain by it without a copy of its own
 (pqchat-core's `chain` and `chainstore` entries; review chainstore D-1, R-8, R-9, BUILT on `chainstore-fixes`, the same test). `read_app_agreed_named`
 is that agreed read over the chain's named endpoints only (scaas-rpc `read_at_block_agreed_named`: at least 3 named, else
 `AgreementNeedsThree`), the read the TreeKEM ruling 13 asks for; `read_app_latest` is `read_app` at the latest block instead of
@@ -446,7 +446,7 @@ a composed and a decomposed form of one passphrase give one key; the normalisati
 the verification); what they leave out: the 2026-11-21 Changes of [CLI-PQV-12](pqvault-core.md#CLI-PQV-12) in decisions.md.
 PqVault's records are signed and verified by `prepare_pqvault_record` and `verify_pqvault_record` (owner 2026-11-22,
 [CLI-PQV-13](../decisions.md#CLI-PQV-13); BUILT, UNAUDITED): thin calls of `ua-rs`'s `wallet::pqvault` with the generic
-calls' profile checks, accepting PqVault's domains `DS_V` / `DS_B` and its seven structs only; `prepare_app_record` and
+calls' chain profile checks, accepting PqVault's domains `DS_V` / `DS_B` and its seven structs only; `prepare_app_record` and
 `verify_app_record` refuse every PqVault record (its domain name, its app id, its purpose `P_V`). `prepare_pqvault_record`
 signs as an `msig` too (`KeyRef::Msig`; owner 2026-11-22, [CLI-PQV-15](../decisions.md#CLI-PQV-15); BUILT, UNAUDITED):
 the `msig`'s records read as the generic `msig` path reads them, local key slots only, `ua-rs`'s `pqvault::sign_msig`;
@@ -471,11 +471,11 @@ A signed record's call of the app's own contract may go relayed (owner 2026-11-2
 BUILT, UNAUDITED): `AppCore::relay_app_call(chain, kind, contract, entry, args)` checks `entry` and `args` as `prepare_app_call`
 does (`Argument`, `AppDomainRefused`), takes `kind` `pqchat` only (the one app kind door A takes), writes every `int8` as a JSON
 number (the job API's form; every other value as given: a caller passes the job API's forms) and posts `{chain, op: {entry,
-contract: kind, token: contract, args, validUntil}}` to every gateway the profile keeps (`POST /v1/op`,
-[NODE-GW-09](../node/gateway.md#NODE-GW-09)); `validUntil` is now plus the profile's validity window, a job field the record
+contract: kind, token: contract, args, validUntil}}` to every gateway the chain profile keeps (`POST /v1/op`,
+[NODE-GW-09](../node/gateway.md#NODE-GW-09)); `validUntil` is now plus the chain profile's validity window, a job field the record
 does not sign; nothing is simulated here (the gateway simulates). `AppRelay { queued, refused, unreachable }`: whether a gateway
 queued it (a queue is no landing), each refusal as its code and detail (a revert the simulation named, an operator's limit),
-and the gateways unreachable; a profile with no gateway is `SubmitPathNone`. No row is kept: the signed record is the
+and the gateways unreachable; a chain profile with no gateway is `SubmitPathNone`. No row is kept: the signed record is the
 caller's. `pqchat_entry_hash(PqTopicEntry)` and `pqchat_edit_hash(PqTopicEdit)` give the typed digest a topic `ref` pins
 (G5, [CTR-CHAT-31](../contracts/pqchat.md#CTR-CHAT-31)); no key.
 
@@ -557,7 +557,7 @@ queue; a slow subscriber gets `Lagged` with the count missed and re-reads state,
 poll. No event callback crosses a binding: the only interfaces an app implements are `SecureStore` and `Authenticator`, whose errors
 include an unexpected-callback case, so a host exception never panics the SDK. A change of the SDK's state by another process is the event `StateChanged` (found by a cheap read of the state's revision on each poll, or at once where the store reports changes) (owner 2026-11-17).
 History and watching are BUILT (plan T14; `clients/scaas-sdk/src/wallet/history.rs`, `src/watch.rs`, `tests/history.rs`): history
-pages backwards from the profile's final block, one log window per request with both bounds, newest first, the account's operations
+pages backwards from the chain profile's final block, one log window per request with both bounds, newest first, the account's operations
 on the first page; `watch` takes only an account a keystore row names (a hidden set's account is never written, so no event or
 cursor names it), reads at most `max_watch` (account, chain, token) triples per poll in turn, and keeps each triple's cursor in the
 SDK's state; `StateChanged` and `state_rev` are built as stated.
@@ -572,7 +572,7 @@ thing in both (`VaultOpen`, `VaultParams`, `VaultVersion`, `VaultFormat`, `Vault
 code of a send outcome, never final ([CLI-RPC-08](scaas-rpc.md#CLI-RPC-08)). A node's `detail` text is untrusted: a UI shows a message
 by `code`. The SDK's own names include `StoreConflict`, `KeystoreMismatch`, `KeystoreRollback`, `AccountUnverified`, `SeedUnknown`,
 `SeedExists`, `AccountExists`, `LabelTaken`, `ConfirmationMissing`, `VaultPassphraseWeak`, `DerivationPassphraseShort`, `OriginSignature`,
-`AuthenticatorRefused`, `ProfileMismatch`, `FeatureMissing`, `PreparedStale`, `PreparedUnknown`, `OpaqueCallRefused`, `FeeAboveCap`,
+`AuthenticatorRefused`, `ChainProfileMismatch`, `FeatureMissing`, `PreparedStale`, `PreparedUnknown`, `OpaqueCallRefused`, `FeeAboveCap`,
 `GasAboveTxCap`, `GasUnquoted`, `PayerDelegated`, `SubmitPathNone`, `VerdictRefused`, `TxTypeRefused`, `RawDigestRefused`, `AppDomainRefused`,
 `AppPurposeRefused`, `AppSaltMismatch`, `AppHandleForeign`, `AppLabelRefused`, `AppKeyUsage`, `AppArenaFull`, `KemKeyGone`,
 `ReceiverUnregistered`, `RegistrationUaMismatch`, `RegistrationKindDisabled`, `RegistrationPopInvalid`, `RegistrationKemMissing`,
@@ -618,17 +618,17 @@ residual of a `webauthn-p256` key under another extension's host permissions is 
 ## 10. Chain profiles and native chains
 
 <a id="CLI-SDK-15"></a>**CLI-SDK-15** — **Chain profiles are the app's pinned data; the chain is asked, never assumed** (BUILT: plan T1,
-T11, T24, T40, `tests/config.rs`, `wallet.rs`, `evm_profiles.rs`).
-A profile names its chain key (`<chain>-mainnet`, `<chain>-testnet`, `scaas-testnet`), family, chain id, `chain_uid`
+T11, T24, T40, `tests/config.rs`, `wallet.rs`, `evm_chain_profiles.rs`).
+A chain profile names its chain key (`<chain>-mainnet`, `<chain>-testnet`, `scaas-testnet`), family, chain id, `chain_uid`
 ([NET-ALL-24](../networks/README.md#NET-ALL-24)), the RPC node list and the gateways with a credential per endpoint where one is
 needed ([CLI-RPC-02](scaas-rpc.md#CLI-RPC-02); an end-user app uses none, and no credential is ever stored in the keystore or the SDK's
 state), the finality rule of its decisive and decryption reads, the chain's per-transaction gas cap where it has one, the SCaaS
 contracts, the reviewed tokens and DEX list and the PQZ verifiers. Every chain connection pins its `chain_uid`. A gateway's or a
-contract's `chain_uid` that differs from the profile is `ProfileMismatch` and that source is not used
+contract's `chain_uid` that differs from the chain profile is `ChainProfileMismatch` and that source is not used
 ([CLI-SGN-33](signers-clientkeys.md#CLI-SGN-33)); a token found through the factory's index
-([CTR-TOK-27](../contracts/token-wrappers.md#CTR-TOK-27)) but not on the profile's list is shown as unlisted, its name and symbol
+([CTR-TOK-27](../contracts/token-wrappers.md#CTR-TOK-27)) but not on the chain profile's list is shown as unlisted, its name and symbol
 bounded and stripped of control and direction-override characters. Fees, gas limits and block gas come from the chain, under the
-profile's caps; a gas price of 0 is a value like any other; no block limit is configured.
+chain profile's caps; a gas price of 0 is a value like any other; no block limit is configured.
 
 <a id="CLI-SDK-16"></a>**CLI-SDK-16** — **EVM keys sign only built transactions; other native chains sign through one guarded entry**
 (owner 2026-11-17; BUILT: plan T11, T11b, T19, `tests/wallet.rs`, `src/wallet/raw_tests.rs`; UNAUDITED). EVM native sends (`evm`, `hedera_ecdsa`) are transactions of type 0, 1 or 2 built and signed in `ua-rs`
@@ -669,33 +669,33 @@ identity with its own keystore, app-core state and settings; a **chain profile**
 UNAUDITED.
 
 <a id="CLI-UPR-01"></a>**CLI-UPR-01** — **"Profile" on screen, `UserProfile` in code; a chain's pinned data is a "chain profile"**
-(owner 2026-11-27; BUILT: the names `UserProfile` / `user_profile`, the SDK module and the crate `scaas-profile`; SPECIFIED: the
-chain-profile rename, wave 2). The per-chain profile of §10, the CLI's and the TUI's profile files and their default, caps and
-features are called chain profiles (`ChainProfile`) in docs and code. The rename touches no on-chain byte and is a later task,
-listed in the spec §15, the stable code `ProfileMismatch` becoming `ChainProfileMismatch` with it (owner 2026-11-27); it lands
-before the CLI's `--profile` flag.
+(owner 2026-11-27; BUILT: the names `UserProfile` / `user_profile`, the SDK module and the crate `scaas-profile`, and the
+chain-profile rename, wave 2 W5; the TUI's crate and docs follow at its next merge with `dev`). The per-chain profile of §10, the
+CLI's and the TUI's profile files and their default, caps and features are called chain profiles (`ChainProfile`) in docs and
+code. The rename touches no on-chain byte (spec §15): the stable code `ProfileMismatch` became `ChainProfileMismatch` with it
+(owner 2026-11-27), before the CLI's `--profile` flag; `scripts/chain_profile_rename_check.py` holds the old names out.
 
 <a id="CLI-UPR-02"></a>**CLI-UPR-02** — **User profiles live in the SDK layer and every client uses them** (owner 2026-11-27;
 BUILT: the one surface, `scaas-profile` and the SDK's `user_profile`, plan UP5 to UP10, `scaas-profile` `tests/*.rs` and the SDK's
-`tests/user_profile.rs`; SPECIFIED: its use by the CLI, `scaas-tui` and scaas-app, and its bindings, wave 2): scaas-app desktop and mobile, `scaas-tui` and the CLI `scaas` open, lock and switch profiles through one SDK surface
+`tests/user_profile.rs`; its use by the CLI, plan W6, `clients/scaas-cli`; SPECIFIED: its use by `scaas-tui` and scaas-app, and its bindings, wave 2): scaas-app desktop and mobile, `scaas-tui` and the CLI `scaas` open, lock and switch profiles through one SDK surface
 (spec §11), with no profile logic of their own. **Change (owner 2026-11-27, decisions CLI-UPR-02's Change of that date;
 BUILT, `74b860488` and plan UP6 to UP10):** the store lives in `scaas-profile`, used by the SDK and by scaas-app's default build: a crate of its own over `ua-rs`
 only (the profile root, the index, the envelope, the instance lock, the sealed store with its journal, generations, manifests and
 anchor, hidden profiles, delete, migration, export and import, the storage of settings), with its own error codes named as the
 SDK's. The SDK depends on it and adds what needs the SDK: an `Sdk` opened on a profile, `Sdk::close()` at lock and switch, the
-chain-profile meaning of the settings (SPECIFIED, wave 2: the SDK re-exports the crate's `ProfileSettings` and wraps `settings` /
-`set_settings`; nothing applies them to the chain profiles yet, review E-7), the store keys handed to app cores, and the
+chain-profile meaning of the settings (BUILT, plan W6, review E-7: `UserProfile::sdk` applies them to the chain profiles and limits
+its `Sdk` opens with, `user_profile::apply`; decisions CLI-UPR-02's Change of 2026-11-28), the store keys handed to app cores, and the
 `SecureStore` face with the mapping of the store's codes to `StoreError` and `SdkError`.
 
 <a id="CLI-UPR-03"></a>**CLI-UPR-03** — **A machine holds many profiles, each its own data directory** (owner 2026-11-27;
 BUILT: one directory `p/<id>/` per profile with its keystore, `sdk.state`, settings and the parts `pqchat` and `pqvault`,
-`scaas-profile` `tests/profiles.rs`, `tests/settings.rs`; SPECIFIED: the pqchat-core and pqvault-core store adapters, wave 2): its encrypted store (many seeds, many native secret keys, hidden sets: the keystore of §3 unchanged), its chat and vault
+`scaas-profile` `tests/profiles.rs`, `tests/settings.rs`; BUILT (plan W1): pqchat-core's adapter, `ProfileStore` over `UserProfile::pqchat_part`, pqchat-core `tests/profile_store.rs`; pqvault-core has no adapter (no store or cache of its own: its cache is the app's, through `part_store(PqVault)`; plan W1, open point 4; review B-11, F-11)): its encrypted store (many seeds, many native secret keys, hidden sets: the keystore of §3 unchanged), its chat and vault
 state, and its own settings, its chain-profile settings included. The release chain profiles stay the build's (CLI-TUI-11); a
 profile only selects and overlays them under CLI-TUI-06.
 
 <a id="CLI-UPR-04"></a>**CLI-UPR-04** — **Each profile is protected separately; opening one unlocks nothing of another** (owner
 2026-11-27; BUILT: each profile's own data key, passphrase wrap and KDF parameters, `ua-rs` `ProfileKeys` (`tests/profile.rs`),
-`scaas-profile` `tests/profiles.rs`, `tests/reseal.rs`; SPECIFIED: the biometric unlock, wave 2): its own passphrase and KDF parameters, an optional biometric unlock, opt-in (the pattern of PqVault's
+`scaas-profile` `tests/profiles.rs`, `tests/reseal.rs`; BUILT in the SDK (plan W3): the biometric unlock, as platform unlock ([CLI-UPR-23](#CLI-UPR-23)), the SDK's `g6_*`; review F-11): its own passphrase and KDF parameters, an optional biometric unlock, opt-in (the pattern of PqVault's
 O7 (b)). Each seed keeps its own vault passphrase inside (CLI-SDK-03).
 
 <a id="CLI-UPR-05"></a>**CLI-UPR-05** — **A first run with no profile creates "default"; its passphrase is asked when its first
@@ -710,8 +710,14 @@ so two-person chat is tested on one machine.
 <a id="CLI-UPR-07"></a>**CLI-UPR-07** — **Switching locks the current profile, forgetting its secrets exactly as a seed lock does
 (CLI-SDK-06), then opens the other** (owner 2026-11-27; BUILT: the lock, `UserProfile::lock` (`lock_all`, `Sdk::close`, the arena wiped, the
 instance lock released), the SDK's `g11_sdk_twice_and_locked`, `g11_no_request_after_lock`,
-`g11_lock_revokes_hidden_set_of_a_locked_seed`; SPECIFIED: the clients' switch and the Matrix client closed at lock, wave 2), on
+`g11_lock_revokes_hidden_set_of_a_locked_seed`; the Matrix client closed at lock and switch on the profile layer's side,
+`UserProfile::on_lock` (its closers run before `Sdk::close`, at delete, and at a drop without lock), plan W2,
+`w2_on_lock_closers_run_before_the_stores_close`, `w2_switch_closes_before_the_next_open`; SPECIFIED: the clients' switch, wave 2), on
 desktop and mobile.
+**Change (controller 2026-11-28, review D-4 = F-8 = H-4, D-5; BUILT, `d4_closer_registered_while_locking_is_refused`,
+`d5_hanging_or_panicking_closer_still_locks`):** `lock` and `delete` take the closers once, so `on_lock` from then on is
+`ProfileLocked`; both run them before the `sdk` mutex is taken, each as its own task awaited at most 15 s (aborted past it, a panic
+ending at its join), then `Sdk::close` and the store close run whatever happened.
 
 <a id="CLI-UPR-08"></a>**CLI-UPR-08** — **The profile list shows the user-given names only; a profile may be hidden from it and is
 then opened only by typing its name** (owner 2026-11-27; BUILT: `list`, `open_hidden`, `scaas-profile` `tests/hidden.rs`, the
@@ -751,8 +757,12 @@ and labels (the keystore's public fields), `set_passphrase` takes `ConfirmMigrat
 <a id="CLI-UPR-12"></a>**CLI-UPR-12** — **A profile's items are sealed under its own random data key, wrapped by Argon2id of its
 passphrase; every state refuses what does not belong to it** (controller call; BUILT: `vectors/profile/envelope.json`, `ua-rs`
 `tests/profile.rs`, `scaas-profile` `g3_state_flipped_and_marker`, `g3_unprotected_refuses_sealed`, `name_hint`,
-`set_passphrase_seals_and_keeps`; hide and a hidden rename take the passphrase ([CLI-UPR-13](#CLI-UPR-13)); SPECIFIED: the biometric
-wrap's use (its associated-data row built) and the clients' announcement, wave 2). An envelope with per-profile parameters
+`set_passphrase_seals_and_keeps`; hide and a hidden rename take the passphrase ([CLI-UPR-13](#CLI-UPR-13)); BUILT (plan W3b): the
+biometric wrap's use, `UserProfile::{enable_platform_unlock, disable_platform_unlock}`, `ProfileUnlock::Platform`, `scaas-profile`
+`Profiles::{open_platform, platform_salt}`, `OpenProfile::{enable_platform, disable_platform}`, the SDK's `g6_*`,
+`name_hint_platform_open_after_rename`, `settings_platform_unlock_cannot_weaken`, `scaas-profile`
+`platform_vector_file_opens_by_its_secret` (the wrap's associated-data row); Rust-only until the bindings (plan W7); SPECIFIED:
+the clients' announcement, wave 2). An envelope with per-profile parameters
 (default 64 MiB / 3 / 4); the wraps' associated data the canonical object of exactly its public fields format, version, id, state,
 generation and parameters with their salt, after `ua-rs`'s `seal_key` prefix; the visible name a clear hint outside it, checked
 against the sealed label after unlock (`ProfileIndexMismatch`, the hint rewritten from the label), so rename, hide and show need no
@@ -766,7 +776,17 @@ the default is 64 MiB / 3 / 4, stronger allowed within the bounds, no timing run
 seed's vault passphrase are two entries. **Change (owner 2026-11-28; BUILT, vectors first):** the label's associated data
 binds the envelope's revision, `lp("scaas.profile.label") ‖ be16(1) ‖ lp(id) ‖ be64(rev)`; every envelope write re-seals the label
 at its new revision; an older envelope written back with its revision raised opens its wrap and fails its label:
-`ProfileRollback` with its event, nothing written.
+`ProfileRollback` with its event, nothing written. **Change (controller 2026-11-28, review A-3, A-7; BUILT, `ua-rs`
+`platform_rows`, `scaas-profile` `platform_enable_and_disable`, `platform_key_left_by_a_reseal_is_removed_at_open`):** the
+platform secret is exactly 32 bytes (the platform key's output; another length `Argument`, as an all-zero one), and a protected
+open of an envelope with no `platform` wrap removes the keychain item `scaas.profile.<id>.unlock` best-effort (a delete that
+failed at a re-seal or a `hide()` leaves no item for good). **Change (controller 2026-11-28, review H-8, A-4; BUILT, vectors
+first: `envelope.json` `platform`, `labels`, `wrap_refusals`, `platform_refusals`; `scaas-profile`
+`platform_wrap_put_back_after_disable_is_refused`, `platform_checked_at_parse`, `platform_survives_a_rename_not_a_hide`):** the
+envelope's `platform` is `{id, salt, wrap}`, `id` 16 random bytes fresh at each enable and in the platform wrap's associated data
+after its domain; the sealed label names that id (`platform`) at every envelope write, and an open whose label does not name
+the envelope's `platform.id` is `ProfileFormat`, so a wrap put back after `disable_platform_unlock` opens nothing; a `platform`
+with a salt not 32 bytes, a wrap not 60, an id not 16, or on an envelope without a name is `ProfileFormat` at parse.
 
 <a id="CLI-UPR-13"></a>**CLI-UPR-13** — **At most 16 hidden profiles, created without ever being listed, never two with one name and
 passphrase, found by a bounded search over the envelopes with no early stop and one error; hidden from the list, not deniable on
@@ -805,11 +825,15 @@ reported) and at open (`ProfileRollback`), never listed, searched or opened, its
 
 <a id="CLI-UPR-16"></a>**CLI-UPR-16** — **Clients open a profile by name, a hidden one only through a prompt; the CLI never follows
 the last profile an app opened** (controller call; BUILT: `ProfilesConfig.write_last` in `scaas-profile` and the SDK, an open that never writes `last` (the CLI's
-setting), `scaas-profile` `e5_cli_never_writes_last`, the SDK's `e5_write_last_through_sdk`; SPECIFIED: the CLI's flags and
-commands, the apps' pickers, wave 2). `--profile <name>` or `--profile-name-fd` (else "default"; an unknown
+setting), `scaas-profile` `e5_cli_never_writes_last`, the SDK's `e5_write_last_through_sdk`; the CLI's flags, descriptors and
+`profile` commands, plan W6, `clients/scaas-cli` `tests/cli.rs` (`cli_never_follows_last`, `profile_unknown_without_a_prompt`,
+`one_descriptor_per_secret`, `list_create_import_rebuild_open_no_profile`, `hidden_by_descriptors`, `write_last_never`, …);
+SPECIFIED: the TUI's flags, the apps' pickers, wave 2). `--profile <name>` or `--profile-name-fd` (else "default"; an unknown
 name `ProfileUnknown`) and `--profile-hidden`, the hidden name and every passphrase from the terminal without echo or one file
-descriptor per secret, never the command line or the environment; commands that need no profile open none; the CLI names the profile
-on stderr (a line that lands in CI logs, stated); `scaas profile settings` replaces `--overlay`; the apps' pickers always offer
+descriptor per secret, never the command line or the environment, a descriptor never read for two secrets (owner 2026-11-28,
+decisions CLI-UPR-16's Change); commands that need no profile open none; the CLI names the profile
+on stderr (a line that lands in CI logs, stated); `scaas profile set-settings --file` replaces `--overlay`, the commands named after
+their SDK calls (owner 2026-11-28, spec §13); the apps' pickers always offer
 "Open another profile"; a hidden profile's name is never drawn; the clipboard value a client set is cleared at lock. Owner
 2026-11-27: the idle lock locks the seeds, as today, not the profile.
 
@@ -822,8 +846,9 @@ file never overwrites an existing profile. Vectors in clientkeys and `ua-rs` bef
 
 <a id="CLI-UPR-18"></a>**CLI-UPR-18** — **The export file holds no id, so an import is always a new profile; it is sealed in pinned
 chunks, bounded, verified before it is parsed, and brings no setting that could weaken the profile** (controller call; BUILT: `scaas-profile` `tests/export.rs`, `tests/settings.rs` `import_filter`, the
-SDK's `g9_every_refusal_row_is_import_open`; the imported operations in flight marked `imported`; SPECIFIED: the call that follows
-one on the user's word, wave 2).
+SDK's `g9_every_refusal_row_is_import_open`; the imported operations in flight marked `imported`; BUILT (plan W4): the call that
+follows one on the user's word, `Op::follow_imported`, before which no call reads or sends it, `w4_*` tests; Rust-only until the
+bindings, W7).
 The file holds the label (name, hidden flag), the keystore and the operation state (operations in flight followed only on the user's
 word), and the settings without credential references; never `keystore.prev`, the PqChat store, caches, locks, the envelope or
 keychain items (owner 2026-11-27 for `keystore.prev`, the PqChat store and credential references). Export needs the name typed and
@@ -831,7 +856,14 @@ the profile passphrase, writes a new `0600` file never through a symlink; the se
 last 1 byte to 1 MiB) with a last-chunk flag, a header of at most 4 KiB, the items `keystore` and `sdk.state` only, the payload at most
 64 MiB (`ProfileExportTooLarge`); import keeps a stronger policy, lowered caps and the default chain profile, every endpoint, `first`
 mark, idle-lock and clipboard choice only on the user's confirm of each, and always drops a credential reference; one error
-`ProfileImportOpen`, header reasons in the local log, a new profile passphrase and a new PqChat device id.
+`ProfileImportOpen`, header reasons in the local log, a new profile passphrase and a new PqChat device id. **Change (controller
+2026-11-28, review B-10; BUILT, `scaas-profile` `import_drops_the_cursors`):** the imported `sdk.state` loses its history
+`cursors` (a cursor as written would set where a watch starts; `u64::MAX` silenced it), so every watch starts again.
+**Change (controller 2026-11-28, review B-1, B-2; BUILT, `b1_relay_fee_refuses_an_imported_call`,
+`b2_followed_import_not_resigned_without_its_confirm`):** a relay fee whose paid call is an `imported` operation not yet followed
+is `Argument`; a followed imported operation keeps `imported` in its row, and its self-relay re-sign (the payer's key over the
+import's `contract` and calldata) is `ConfirmationMissing` unless `Op::resend_imported` names that contract
+(`ConfirmImportedResign`, Rust-only until W7); the same-bytes arms of `resend` are unchanged.
 
 <a id="CLI-UPR-19"></a>**CLI-UPR-19** — **The sealed store: AES-256-GCM-SIV with a random nonce per seal, pinned length-framed
 associated data, HMAC file names, one manifest per part with tombstones, and an anchor over generation, manifests and envelope**
@@ -841,11 +873,38 @@ part and name under a key derived from `DEK_p`, no part name handed to another s
 reserved part `profile`, holding every item's rev and a tombstone per deleted item (a re-created item continuing above it; tombstones
 dropped at a re-seal), at most 65,536 entries (`ProfilePartFull`), written under the store write lock with `put_if`; an item below its manifest or at its tombstone is `ProfileRollback`
 (an event; the item stays readable, its writes refused until `accept_rollback(part, name)`; BUILT, `scaas-profile`
-`c3_item_rollback_readable_until_accepted`, the SDK's `c3_accept_rollback_through_sdk`), a listed item
+`c3_item_rollback_readable_until_accepted`, the SDK's `c3_accept_rollback_through_sdk`; part `pqchat` below), a listed item
 missing `ProfileDamaged` (an event, `c3_listed_item_missing_damaged`); the label's associated data binds the envelope's revision
 ([CLI-UPR-12](#CLI-UPR-12)); the anchor compared as the keystore's ([CLI-UPR-28](#CLI-UPR-28)); the anchor a file every client
 writes, and also a keychain item where there is one; a covered set put back together with the file is not seen (stated); every derived key separated by its own HKDF label, distinct from PqVault's; every
-key and plaintext buffer zeroized at the end of its call; `DEK_p` in a new profile arena of `ua-rs`.
+key and plaintext buffer zeroized at the end of its call; `DEK_p` in a new profile arena of `ua-rs`. **Change (controller
+2026-11-28, review A-6 = F-12, F-3, H-2; BUILT in `scaas-profile`, `raw_face_one_part_one_face`,
+`raw_old_item_put_back_fails_closed`):** part `pqchat` has one face, the raw one (`Core::{get_raw, put_raw}`, `RawPart`):
+`put_if`, `delete` and `accept_rollback` refuse it (`Argument`), the raw face refuses every other part (`Argument`), and a name
+with a tombstone is absent, its first raw write stored above it (call 5 below; it was `VaultFormat` while no call left one); a
+rolled-back raw item is `ProfileRollback` on read as on write (its
+reader keeps no other copy, so it fails closed), and since `accept_rollback` refuses the part a counter is never re-anchored
+below what was used; the way out is pqchat-core's (a new device id, CTR-CHAT-12). **Change (controller 2026-11-28 call 3,
+review C-1 = F-1; BUILT in `scaas-profile`, `raw_delete_leaves_no_tombstone`, `pruned_epochs_are_gone_and_refused`,
+`pruned_watermark_kept_at_reseal`; reopens plan W1 call 1):** the raw face has a delete (`Core::delete_raw`, `RawPart::delete`,
+at the stored rev, else `StoreConflict`) that keeps no tombstone (the name leaves the manifest; an old copy of a deleted item
+put back reads as present, so pqchat-core deletes only a cleared draft), and part `pqchat` keeps instead one monotonic
+**pruned-epoch watermark** per session in its sealed manifest (`pruned`, absent when empty, each an entry under the bound):
+`Core::prune_raw(part, session, epoch)` / `RawPart::prune` removes every epoch item `e/<session>/<epoch>/<rest>` at or below it
+in the same manifest write, then its file, and those names are `Argument` on read, write and delete from then on, so a pruned
+item put back is never read as live; the watermark only rises and a re-seal carries it (`Core::pruned_raw` reads it).
+**Change (controller 2026-11-29 call 5, review C2; BUILT in `scaas-profile`, `raw_unread_delete_moves_the_store_forward`,
+`raw_face_one_part_one_face`; UNAUDITED):** the raw face has one delete that keeps a tombstone, the **unread delete**
+(`Core::delete_raw_unread(part, name)`, `RawPart::delete_unread`): it opens nothing, so it removes a rolled-back or damaged item
+too, and moves the store forward: a tombstone at the name's last rev (its manifest entry's, an earlier tombstone's, or its
+file's rev when higher, the file not opened; a rev above 2^53 is no item's and is not taken) in the manifest first, the anchor,
+then the file. The old bytes put back then read as rolled back (`ProfileRollback`), and the name's next raw write (`expected`
+0) is stored at the tombstone's rev + 1, which replaces the tombstone, so the old bytes stay below it. The store takes the name
+as given and refuses only an epoch item's name (`e/…`, `Argument`: an epoch's items are pruned, never deleted unread) and
+another part (`Argument`); which names it is used for is pqchat-core's closed list (`sessions`, `prefs/…`;
+[CLI-PQC-09](pqchat-core.md#CLI-PQC-09)), never the store's. Bound: a tombstone takes its name's place in the manifest, so part
+`pqchat` holds at most one per name deleted so (`sessions` and the `prefs/…` names), under the 65,536 entries; a re-seal drops
+them. `accept_rollback(PqChat)` stays refused (H-2).
 
 <a id="CLI-UPR-20"></a>**CLI-UPR-20** — **No crash loses a profile: re-seals by a journal written as protected and a new generation,
 generations removed only when lower or journaled, root work under a briefly held root lock, deletes by tombstone** (controller call;
@@ -865,8 +924,8 @@ the general bounds `ProfileFormat`, above this device's maximum `ProfileKdfTooLa
 <a id="CLI-UPR-22"></a>**CLI-UPR-22** — **The profile layer fits the SDK: its own config, its own `Sdk` closed at lock, named store
 errors, a sealed size bound and a synchronous store face for pqchat-core** (controller call; BUILT: `ProfilesConfig`, `UserProfile::sdk`, `Sdk::close`, the
 `StoreError` codes, `rev_of`'s sealed bound, the synchronous core in `scaas-profile`, the SDK's face, the SDK's `secure_store_face`,
-`store_codes_are_the_sdks`, `g11_*`; SPECIFIED: pqchat-core's `PqChatStore` face and `StoreFault`, wave 2; the browser's core
-PLANNED; the crate is CLI-UPR-02's Change). `UserProfiles` takes a root
+`store_codes_are_the_sdks`, `g11_*`; BUILT (plan W1): pqchat-core's `PqChatStore` face and `StoreFault`, `profile_store_round_trip`,
+`store_fault_carries_profile_locked` (review F-11); the browser's core PLANNED; the crate is CLI-UPR-02's Change). `UserProfiles` takes a root
 directory, the app's keychain interface, an authenticator and its own heavy limiter; a profile opens and keeps its `Sdk` (a second
 call returns it), and its lock calls the new `Sdk::close` (tasks stopped, pools dropped, a closed flag) and leaves a state every later
 call meets (`ProfileLocked`); `StoreError` gains `VaultFormat`, `ProfileLocked`, `ProfilePassphraseRequired`, `ProfileRollback`,
@@ -879,11 +938,16 @@ codes: the store face passes them through by name (they were `Unavailable`), `va
 name, and the wasm store's JS names and the bindings carry them.
 
 <a id="CLI-UPR-23"></a>**CLI-UPR-23** — **Platform unlock on a shared OS account is an accepted risk; each seed and each imported
-secret key may carry its own passphrase, never opened by platform unlock** (owner 2026-11-27; SPECIFIED: platform unlock and the SDK's key-lock calls, wave 2; the key-lock
-vault label BUILT in `ua-rs` and clientkeys, [CLI-UPR-24](#CLI-UPR-24)). Everyone enrolled on the
+secret key may carry its own passphrase, never opened by platform unlock** (owner 2026-11-27; BUILT in the SDK (plan W3): platform unlock of a profile ([CLI-UPR-12](#CLI-UPR-12)) and the key-lock calls
+([CLI-UPR-24](#CLI-UPR-24)), Rust-only until the bindings (plan W7); the key-lock vault label BUILT in `ua-rs` and clientkeys). Everyone enrolled on the
 OS account opens a profile whose platform unlock is on. The user may lock each secret item with its own passphrase, optional per
 item: every seed (its own vault passphrase) and every imported native secret key; that passphrase is only typed, never opened by
-platform or biometric unlock.
+platform or biometric unlock. **Change (controller 2026-11-28, review B-6, G-2, H-8; BUILT):** the platform key's removal is
+the keychain's: `disable_platform_unlock`, `hide()` and a re-seal delete `scaas.profile.<id>.unlock` through `ProfileKeychain`,
+and an app whose `Authenticator` keeps the platform key under that name removes the key there. With an authenticator and no
+`ProfileKeychain` nothing removes the key; `disable_platform_unlock` still guarantees that no wrap made before it opens the
+profile again (the label no longer names its id, [CLI-UPR-12](#CLI-UPR-12)), whether or not the key survives. Not covered
+without a keychain: a whole older envelope written back with its file anchor (spec §14).
 
 <a id="CLI-UPR-24"></a>**CLI-UPR-24** — **The key lock: an imported key under its own passphrase, opened only by typing it, untouched
 by every seed-wide operation; what a platform unlock leaves readable is stated** (controller call; BUILT in `ua-rs` and clientkeys: the label, the `prf`
@@ -892,8 +956,12 @@ refusal, the loops' skips, the backup and link left out, `ua-rs` `tests/wallet_v
 `native-import:` vault refused at every open path and the mark kept against an older manifest, `ua-rs`
 `key_lock_refuses_the_old_plain_vault`, `key_lock_mark_kept_against_an_older_manifest` (review B-1, B-4); BUILT in the SDK (controller call
 2026-11-28): the seed-wide loops of `vault/unlock.rs` and `vault/prf.rs` (the unlock, the passphrase re-wrap, the PRF enable and
-disable) skip it, `key_locked_vault_skipped_by_seed_wide_loops`; SPECIFIED: the SDK's calls (`import_key`'s key passphrase,
-`unlock_key`, `lock_key`, `lock_key_separately`, `KeyLocked`), wave 2). `import_key` takes an
+disable) skip it, `key_locked_vault_skipped_by_seed_wide_loops`; BUILT in the SDK (plan W3a): `Vault::{import_key_locked,
+unlock_key, lock_key, lock_key_separately}` and `KeyLocked`, `vault::tests::kl_*`, `ua-rs` `Wallet::forget_import`
+(`forget_import_drops_one_held_import`) and review B-1's reverse order (a manifest that newly marks a held import drops it,
+`key_lock_reverse_order_drops_the_held_key`); the key passphrase is `Vault::import_key_locked`'s argument, Rust-only until
+the bindings' regeneration (plan W7) makes it `ImportKey.key_passphrase` (controller call W3); the SDK has no backup or link
+call, so `Wallet::backup_left_out` is the count an app shows). `import_key` takes an
 optional key passphrase; such a key is the vault `native-import-locked:<network>:<n>` with a pin envelope only, opened by
 `unlock_key` alone, never by the seed's unlock of any kind, a passkey, a platform secret or the profile's unlock; every seed-wide loop
 (re-wrap, PRF enable and disable, same-DEK re-seal, retained-PRF open) skips it, and a reader refuses one that carries a `prf`
@@ -901,12 +969,25 @@ envelope; the seed's sealed backup and device link leave it out and say so; a si
 `lock_key_separately` moves an existing import under its own passphrase and rewrites `keystore.prev` in the same procedure. A
 platform unlock of the profile leaves readable its settings, the keystore's public fields, the operation history, the PqChat and
 Matrix stores and PqVault's cache; no seed, imported key, key-locked key, PqVault item or sealed PqChat history.
+**Change (controller 2026-11-28, review B-7; BUILT, `vault::tests::b7_lock_key_separately_retry_finishes_the_scrub`):** a key
+already key-locked with no plain vault (the second write failed, or a crash between the two) gets the `keystore.prev` scrub write
+alone from `lock_key_separately`, `Ok`; residual stated: until that call, or any later keystore write, `keystore.prev` may still
+hold the plain vault.
 
 <a id="CLI-UPR-25"></a>**CLI-UPR-25** — **A re-seal holds the profile's exclusive store write lock for its whole run; no write is
-lost** (controller call; BUILT: `scaas-profile` `writer_waits_then_busy`, `writer_through_change_waits_and_lands`; SPECIFIED: the
-pqchat-core and pqvault-core writers through their adapters, wave 2). Every writer of every part (the SDK, pqchat-core, pqvault-core) takes the store write lock for a
+lost** (controller call; BUILT: `scaas-profile` `writer_waits_then_busy`, `writer_through_change_waits_and_lands`; BUILT (plan W1): the
+pqchat-core writer through its adapter, `writer_through_change_passphrase_waits`; pqvault-core has no writer of its own (its cache is
+the app's, through `part_store(PqVault)`; review F-11)). Every writer of every part (the SDK, pqchat-core, pqvault-core) takes the store write lock for a
 write; a re-seal takes it from before its journal to its commit, so writers wait (never `StoreConflict`), at most 120 s, then
 `ProfileBusy` with nothing written, and otherwise write into the new generation; a pqchat counter never goes backwards.
+**Change (controller 2026-11-28, review H-5 = F-9; BUILT, `scaas-profile` `lock_waits_for_a_reseal_in_flight`):** a lock waits
+for the write in flight: it closes the store, takes the store write lock (the same bound, whatever the closed flag), then locks
+the current generation's keys and frees the instance lock, so a re-seal's commit never leaves a new `DEK_p` open in a closed
+store and no second instance opens while it commits. **Cost per raw call (review C-4 = F-1; stated, not measured):** every
+read opens part `pqchat`'s whole manifest once; every write reads it twice, writes the item and the manifest, then the anchor,
+which reads the three parts' manifest files and writes `profile.head` (three atomic file writes, each `fsync`ed) and, where
+there is one, the keychain item. The manifest grows linearly with the part's entries (about 175 B each for a `seen/` name: about
+1 MiB at 5,000 entries); pqchat-core's pruning (CLI-PQC-09) bounds what one session keeps.
 
 <a id="CLI-UPR-26"></a>**CLI-UPR-26** — **A settings change that could weaken the profile needs the profile passphrase typed**
 (controller call; BUILT: `scaas-profile` `weakening_rule`, `set_settings_needs_the_passphrase_to_weaken`, the SDK's
@@ -915,6 +996,14 @@ it, and turning the clipboard opt-in on need the passphrase, checked against the
 that only strengthens, or picks the default chain profile, does not. **Change (owner 2026-11-28; BUILT, `scaas-profile`
 `reverse_of_a_strengthening_weakens`):** the reverse of a strengthening counts as weakening: a chain profile's `strict_majority`
 turned off, a lowered cap raised or removed, per chain profile and global.
+**Change (controller 2026-11-28 call 2, review H-1 = B-4, F-7; BUILT, the SDK's `user_profile::apply`,
+`h1_unprotected_settings_apply_only_what_strengthens`, `apply::tests::{h1_*, b4_*, e7_*}`):** an unprotected profile's settings
+are a plain file anyone who writes the root can plant, so `UserProfile::sdk` applies only what strengthens there (lowered caps,
+`strict_majority`); settings that add an endpoint or name a credential are `ProfilePassphraseRequired` until the profile is
+protected. On any profile a credential's label names exactly one endpoint of its list after the merge (else `Argument`), and an
+`http://` endpoint takes a credential only when local: an IP literal in 127.0.0.0/8 or `::1`, or the literal host `localhost`
+(no DNS lookup decides it); a credential file is a regular file. No verifier endpoint is added from settings (CLI-TUI-06), and
+`strict_majority` sets the verifier policy too.
 
 <a id="CLI-UPR-27"></a>**CLI-UPR-27** — **An import is two calls: a preview of everything in the file, then the import of the user's
 choices** (controller call; BUILT: `scaas-profile` `preview_then_import`, `import_temporary_directory`, the SDK's
@@ -935,8 +1024,10 @@ and the anchor's, or a write by a client that could not reach this anchor) moves
 hash at the same revision, is `ProfileRollback`. Every client writes the anchor file; a client with a keychain also writes the
 keychain item, and both are compared by this rule, so the CLI and the desktop app taking turns raise no event.
 
-**The Matrix store key** (owner 2026-11-27; BUILT: the sealed item, `matrix_store()`, `scaas-profile`
-`matrix_store_key_per_profile`; SPECIFIED: one `scaas-matrix` client per profile, closed at lock and switch, wave 2): a sealed item of the profile that owns the Matrix client, not an OS
+**The Matrix store key** (owner 2026-11-27; BUILT: the sealed item, `matrix_store()` (`MatrixStore { dir, key }`, the key a
+`Zeroizing<[u8; 32]>` for `StoreKey::from_bytes`), `scaas-profile` `matrix_store_key_per_profile`, the SDK's
+`w2_matrix_key_stable_per_profile_and_apart` (across reopen and re-seal), `scaas-matrix` `two_profiles_two_stores_no_shared_file`;
+the client closed at lock and switch by `UserProfile::on_lock`, plan W2; SPECIFIED: the clients registering it, wave 2): a sealed item of the profile that owns the Matrix client, not an OS
 secret-storage item; `scaas-matrix` holds it until the profile locks: [CLI-UPR-29](../decisions.md#CLI-UPR-29). Each profile has its
 own Matrix (logins, session, store, keys, device id), one `scaas-matrix` client per open profile, closed at a switch before the
 other opens ([CLI-PQC-20](../decisions.md#CLI-PQC-20)).

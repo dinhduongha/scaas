@@ -194,7 +194,7 @@ struct World {
 /// The vault UAs 1 (`a`, the user), 2 (`b`) and 3 (`c`) of the repository seed, each with KEM keys 1 to 9.
 async fn world() -> World {
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![],
+        chain_profiles: vec![],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,

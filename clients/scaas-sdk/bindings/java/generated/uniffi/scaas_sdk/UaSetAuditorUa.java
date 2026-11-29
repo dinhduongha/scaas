@@ -1,7 +1,7 @@
 package uniffi.scaas_sdk;
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetAuditorUA
  */
 public class UaSetAuditorUa {
@@ -16,7 +16,7 @@ public class UaSetAuditorUa {
     private java.lang.String epoch;
     private java.lang.String consent;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     private java.lang.String chainUid;
     private Envelope envelope;

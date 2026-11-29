@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Soroban's balances (spec §8.7, Soroban row; docs/networks/soroban.md NET-SOR-22): through the profile's Soroban RPC
+//! Soroban's balances (spec §8.7, Soroban row; docs/networks/soroban.md NET-SOR-22): through the chain profile's Soroban RPC
 //! endpoints, each named by the network passphrase of `FamilyParams::Soroban` (whose SHA-256, `ua-rs`'s, is `chain_uid`). A
 //! read set is **one** `getLedgerEntries` of every key, so its answer is one ledger, `latestLedger` (SCP: a closed ledger is
 //! final): a `G…` holder's account entry (native stroops), a `C…` holder's `Balance(Address)` entry of the params' XLM SAC
@@ -313,7 +313,7 @@ pub(crate) async fn balances(c: &Chain, id: &str) -> Result<Balances, SdkError> 
         Holder::Ua(_) => {}
     }
     let native = !keys.is_empty();
-    for t in &c.profile.tokens {
+    for t in &c.chain_profile.tokens {
         match strkey(&t.address) {
             Some((CONTRACT_VERSION, k)) => keys.push((balance_key(&k, &h), Form::Token)),
             _ => return Err(SdkError::Argument),
@@ -335,7 +335,7 @@ pub(crate) async fn balances(c: &Chain, id: &str) -> Result<Balances, SdkError> 
         block,
         native,
         tokens: c
-            .profile
+            .chain_profile
             .tokens
             .iter()
             .zip(amounts)

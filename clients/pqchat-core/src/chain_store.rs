@@ -9,6 +9,7 @@ use crate::message::{OpenEpoch, Outgoing};
 use crate::model::{at, bytes, hex};
 use crate::reads::SessionRef;
 use crate::session::StoreEntry;
+use crate::store::epoch_item;
 use crate::{ChainConf, DropReason, Items, PqChat, PqChatError};
 use scaas_sdk::op::KeyRef;
 use serde_json::json;
@@ -50,9 +51,9 @@ pub const IPQCHATSTORE_ID: &str = "0xf33ad180";
 
 impl PqChat {
     /// Whether `c` is the chain an entry names by `(chainId, chainUid)` (UA-7 §4.2 O3 (a), NET-ALL-25: C-Chain and Fuji share
-    /// `chain_uid`): its SDK profile's pair (the one the profile's endpoints are checked against, CLI-RPC-03), the chain id in
-    /// decimal, equal to the entry's, and `c.chain_uid` equal to the profile's (a mis-set copy serves nothing). A chain without a
-    /// profile names no entry.
+    /// `chain_uid`): its SDK chain profile's pair (the one the chain profile's endpoints are checked against, CLI-RPC-03), the
+    /// chain id in decimal, equal to the entry's, and `c.chain_uid` equal to the chain profile's (a mis-set copy serves
+    /// nothing). A chain without a chain profile names no entry.
     pub(crate) fn serves(&self, c: &ChainConf, chain_id: &str, chain_uid: &str) -> bool {
         self.app.chain_pair(&c.chain).is_ok_and(|(i, u)| {
             i.to_string() == chain_id
@@ -187,27 +188,29 @@ impl PqChat {
     /// time and at most [`READ_PAGES`] pages, from the kept position (by chain id, `chain_uid`, contract and hint); each payload
     /// checked (CLI-PQC-07), one that does not decode or names another hint dropped (`decode`). An RPC failure while checking a
     /// payload's signature stops the read at that payload (the position kept there); the [`CHECK_TRIES`]th read failing at the
-    /// same payload drops it (`signature`) and goes on. Only a store of `ep`'s list the user confirmed (`StoreUnconfirmed`).
+    /// same payload drops it (`signature`) and goes on. A store fault while checking a payload stops the read there by the
+    /// store's code, the position kept, nothing counted and no try spent (review C-3). Only a store of `ep`'s list the user confirmed (`StoreUnconfirmed`).
     pub(crate) async fn read_store(
         &self,
         ep: &OpenEpoch,
         e: &StoreEntry,
     ) -> Result<StoreRead, PqChatError> {
         let sid = ep.epoch.session_id.clone();
-        self.require_accepted(&sid)?;
-        if !self.info_of(ep)?.stores.contains(e) || !self.prefs(&sid)?.confirmed.contains(e) {
+        self.require_accepted(&sid).await?;
+        if !self.info_of(ep)?.stores.contains(e) || !self.prefs(&sid).await?.confirmed.contains(e) {
             return Err(PqChatError::StoreUnconfirmed);
         }
         let (c, contract) = self.chain_store(e).await?;
         let hint = self.app.pqchat_hint(ep.k.clone())?;
-        let key = format!(
-            "read/{}/{}/{contract}/{}",
+        // an epoch item (the hint is the epoch key's), pruned with its epoch (review C-1)
+        let pos = format!(
+            "{}/{}/{contract}/{}",
             self.app.chain_pair(&c.chain)?.0,
             c.chain_uid.to_ascii_lowercase(),
             hex(&hint)
         );
-        let keep = |o: u64| Items(&*self.store).update::<u64, _>(&key, |_| Ok(o));
-        let mut offset: u64 = Items(&*self.store).get(&key)?.unwrap_or(0);
+        let key = epoch_item(&ep.epoch, &format!("read/{pos}"));
+        let mut offset: u64 = Items(&*self.store).get(&key).await?.unwrap_or(0);
         let v = self
             .net
             .read(
@@ -262,15 +265,30 @@ impl PqChat {
                 match env {
                     Some(pl) => match self.receive_checked(ep, pl.env).await {
                         Ok(m) => r.shown += usize::from(m.is_ok()),
+                        // review C-3: a store fault stops the read at this payload by its code, the position kept there,
+                        // nothing counted and no try spent
+                        Err(x) if !crate::message::unchecked(&x) => {
+                            Items(&*self.store)
+                                .update::<u64, _>(&key, |_| Ok(offset))
+                                .await?;
+                            r.remaining = n - offset;
+                            r.failed = Some(x);
+                            return Ok(r);
+                        }
                         Err(x) => {
-                            let tries = format!("tries/{key}");
-                            let (at_, n_): (u64, u32) =
-                                Items(&*self.store).get(&tries)?.unwrap_or((u64::MAX, 0));
+                            let tries = epoch_item(&ep.epoch, &format!("tries/{pos}"));
+                            let (at_, n_): (u64, u32) = Items(&*self.store)
+                                .get(&tries)
+                                .await?
+                                .unwrap_or((u64::MAX, 0));
                             let t = if at_ == offset { n_ + 1 } else { 1 };
                             if t < CHECK_TRIES {
                                 Items(&*self.store)
-                                    .update::<(u64, u32), _>(&tries, |_| Ok((offset, t)))?;
-                                keep(offset)?;
+                                    .update::<(u64, u32), _>(&tries, |_| Ok((offset, t)))
+                                    .await?;
+                                Items(&*self.store)
+                                    .update::<u64, _>(&key, |_| Ok(offset))
+                                    .await?;
                                 r.remaining = n - offset;
                                 r.failed = Some(x);
                                 return Ok(r);
@@ -283,7 +301,9 @@ impl PqChat {
                 }
                 offset += 1;
             }
-            keep(offset)?;
+            Items(&*self.store)
+                .update::<u64, _>(&key, |_| Ok(offset))
+                .await?;
         }
         r.remaining = n.saturating_sub(offset);
         Ok(r)

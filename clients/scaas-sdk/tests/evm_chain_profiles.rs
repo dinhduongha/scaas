@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T40: the EVM profiles of `smartcontracts/evm/chain-uids.json` (Ethereum, OP Mainnet, Arbitrum One, Linea; mainnet and
+//! Plan T40: the EVM chain profiles of `smartcontracts/evm/chain-uids.json` (Ethereum, OP Mainnet, Arbitrum One, Linea; mainnet and
 //! testnet each; Ethereum Classic dropped by the owner 2026-11-22, decisions CLI-SDK-32; and the chains-arweave plan's T2 and
-//! T11: Avalanche C-Chain and Fuji, the two Polkadot Hub profiles (Westend dropped by the owner 2026-11-22), Moonbeam and Moonbase Alpha) as release data: the row's chain id
-//! and `chain_uid`, the `profile.json` finality, per-transaction cap, transaction type, L1 fee model and disabled kinds. Each
-//! profile loads; a native send's type follows the chain's base fee; a kind the profile disables is `KindDisabled` before
+//! T11: Avalanche C-Chain and Fuji, the two Polkadot Hub chain profiles (Westend dropped by the owner 2026-11-22), Moonbeam and Moonbase Alpha) as release data: the row's chain id
+//! and `chain_uid`, the `chain-profile.json` finality, per-transaction cap, transaction type, L1 fee model and disabled kinds. Each
+//! chain profile loads; a native send's type follows the chain's base fee; a kind the chain profile disables is `KindDisabled` before
 //! anything is signed (owner 2026-11-22: OP and Arbitrum), against the fake chain of `tests/common/fake_chain.rs` answering
-//! the profile's own identity.
+//! the chain profile's own identity.
 #![allow(
     clippy::unwrap_used,
     clippy::indexing_slicing,
@@ -39,7 +39,7 @@ const KEYS: [&str; 14] = [
     "arbitrum-testnet",
     "linea-mainnet",
     "linea-testnet",
-    // chains-arweave T2 and T11: draft profiles; Fuji disables the kinds above its block (owner 2026-11-22)
+    // chains-arweave T2 and T11: draft chain profiles; Fuji disables the kinds above its block (owner 2026-11-22)
     "avalanche-mainnet",
     "avalanche-testnet",
     "polkadot-hub-mainnet",
@@ -57,9 +57,9 @@ fn json(path: &str) -> Value {
         .unwrap()
 }
 
-/// The profile of `key` on endpoint `rpc`, with the finality its profile.json states (`None` when it states none), its
+/// The chain profile of `key` on endpoint `rpc`, with the finality its chain-profile.json states (`None` when it states none), its
 /// transaction type and its chain id.
-fn profile(key: &str, rpc: &str) -> (ChainProfile, Finality, u8) {
+fn chain_profile(key: &str, rpc: &str) -> (ChainProfile, Finality, u8) {
     let rows = json(&format!("{EVM}/chain-uids.json"));
     let row = rows["chains"]
         .as_array()
@@ -68,8 +68,8 @@ fn profile(key: &str, rpc: &str) -> (ChainProfile, Finality, u8) {
         .find(|r| r["key"] == key)
         .unwrap()
         .clone();
-    let p = json(&format!("{EVM}/src/chains/{key}/profile.json"));
-    // a profile states its finality: the tag or a depth; none is no profile (fail closed)
+    let p = json(&format!("{EVM}/src/chains/{key}/chain-profile.json"));
+    // a chain profile states its finality: the tag or a depth; none is no chain profile (fail closed)
     let finality = match &p["finality"] {
         Value::String(t) if t == "tag" => Finality::Finalized,
         Value::Object(o) => Finality::Depth(o["depth"].as_u64().unwrap()),
@@ -121,7 +121,7 @@ fn profile(key: &str, rpc: &str) -> (ChainProfile, Finality, u8) {
 
 async fn open(p: ChainProfile) -> (Arc<Sdk>, String) {
     let s = Sdk::open(SdkConfig {
-        profiles: vec![p],
+        chain_profiles: vec![p],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -163,25 +163,25 @@ fn send(seed: &str, chain: &str, tx_type: Option<u8>) -> NativeSend {
     }
 }
 
-/// Every profile loads with its own chain id and `chain_uid` and the tag (each chain serves `finalized`); Ethereum shares
+/// Every chain profile loads with its own chain id and `chain_uid` and the tag (each chain serves `finalized`); Ethereum shares
 /// block 0 with ETC (chain id 61) and differs by chain id; an endpoint answering the other chain of the pair is never used
 /// (control: its own chain's endpoint).
 #[tokio::test(flavor = "multi_thread")]
 async fn each_profile_loads() {
     for key in KEYS {
         let c = fake();
-        let (p, finality, _) = profile(key, "http://127.0.0.1:9");
+        let (p, finality, _) = chain_profile(key, "http://127.0.0.1:9");
         {
             let mut f = c.lock().unwrap();
             f.chain_id = p.chain_id.unwrap();
             f.genesis = p.chain_uid.clone();
             f.native_balance = 10u64.pow(18);
-            // GasPriceOracle.getL1Fee on an OP Stack profile (plan T38)
+            // GasPriceOracle.getL1Fee on an OP Stack chain profile (plan T38)
             f.answers
                 .push((ORACLE.into(), "0x49948e0e".into(), format!("0x{:064x}", 7)));
         }
         let url = serve(c.clone()).await;
-        let (p, _, _) = profile(key, &url);
+        let (p, _, _) = chain_profile(key, &url);
         assert_eq!(finality, Finality::Finalized, "{key}: the tag");
         let (s, seed) = open(p.clone()).await;
         s.wallet()
@@ -204,19 +204,19 @@ async fn each_profile_loads() {
                 .prepare_native_send(send(&seed, key, None))
                 .await
                 .is_err(),
-            "{key}: an endpoint of chain {other} is not this profile's"
+            "{key}: an endpoint of chain {other} is not this chain profile's"
         );
     }
 }
 
-/// A native send's type is the profile's (2: every profile's head carries a base fee); the same profile on a head without a
+/// A native send's type is the chain profile's (2: every chain profile's head carries a base fee); the same chain profile on a head without a
 /// base fee quotes type 0 and refuses an asked type 2 (`TxTypeRefused`).
 #[tokio::test(flavor = "multi_thread")]
 async fn a_native_send_type_follows_the_base_fee() {
     for key in KEYS {
         for no_base_fee in [false, true] {
             let c = fake();
-            let (p, _, ty) = profile(key, "http://127.0.0.1:9");
+            let (p, _, ty) = chain_profile(key, "http://127.0.0.1:9");
             {
                 let mut f = c.lock().unwrap();
                 f.chain_id = p.chain_id.unwrap();
@@ -227,7 +227,7 @@ async fn a_native_send_type_follows_the_base_fee() {
                 f.no_base_fee = no_base_fee;
             }
             let url = serve(c.clone()).await;
-            let (s, seed) = open(profile(key, &url).0).await;
+            let (s, seed) = open(chain_profile(key, &url).0).await;
             let q = s
                 .wallet()
                 .prepare_native_send(send(&seed, key, None))
@@ -244,7 +244,11 @@ async fn a_native_send_type_follows_the_base_fee() {
                     "{key}: type 2 without a base fee"
                 );
             } else {
-                assert_eq!((ty, q.quote.tx_type), (2, 2), "{key}: the profile's type");
+                assert_eq!(
+                    (ty, q.quote.tx_type),
+                    (2, 2),
+                    "{key}: the chain profile's type"
+                );
                 assert_eq!(two.unwrap().quote.tx_type, 2, "{key}: control");
             }
         }
@@ -253,13 +257,13 @@ async fn a_native_send_type_follows_the_base_fee() {
 
 /// Owner 2026-11-22 (decisions ARCH-POS-20 (2), wired into the SDK the same day): Moonbeam's and Moonbase's `pinnedReads` false
 /// reaches the pool, so a pinned read (a balance at one block) is `PinnedReadsUntrusted` by name while a plain read (a native
-/// send's quote) works; the twin with `pinned_reads` true on the same profile reads the balance; every other profile states
+/// send's quote) works; the twin with `pinned_reads` true on the same chain profile reads the balance; every other chain profile states
 /// none and is trusted.
 #[tokio::test(flavor = "multi_thread")]
 async fn pinned_reads_follow_the_profile() {
     let mut untrusted = 0;
     for key in KEYS {
-        let (p, _, _) = profile(key, "http://127.0.0.1:9");
+        let (p, _, _) = chain_profile(key, "http://127.0.0.1:9");
         assert_eq!(
             !p.pinned_reads,
             key.starts_with("moonbeam-"),
@@ -276,7 +280,7 @@ async fn pinned_reads_follow_the_profile() {
                     .push((ORACLE.into(), "0x49948e0e".into(), format!("0x{:064x}", 7)));
             }
             let url = serve(c.clone()).await;
-            let mut q = profile(key, &url).0;
+            let mut q = chain_profile(key, &url).0;
             q.pinned_reads = trusted;
             let (s, seed) = open(q).await;
             let who = "0x00000000000000000000000000000000000000aa".to_string();
@@ -303,14 +307,14 @@ async fn pinned_reads_follow_the_profile() {
 }
 
 /// The owner's ruling of 2026-11-22 (decisions CLI-SDK-32): on OP and Arbitrum the kinds whose largest transaction is above the
-/// chain's limit are disabled in the profile (`mldsa44`, `mldsa65`, `mldsa87`, `pqz`) and every other profile disables none; a
+/// chain's limit are disabled in the chain profile (`mldsa44`, `mldsa65`, `mldsa87`, `pqz`) and every other chain profile disables none; a
 /// registration of a disabled kind is `KindDisabled` before anything is read or signed. Twins: a kind that fits on the same
-/// profile (`fndsa512`), and the disabled kind on a profile where it fits (Ethereum), pass the check to the next step (no
-/// registry in these profiles: `Argument`).
+/// chain profile (`fndsa512`), and the disabled kind on a chain profile where it fits (Ethereum), pass the check to the next step (no
+/// registry in these chain profiles: `Argument`).
 #[tokio::test(flavor = "multi_thread")]
 async fn a_disabled_kind_is_refused_before_signing() {
     for key in KEYS {
-        let (p, _, _) = profile(key, "http://127.0.0.1:9");
+        let (p, _, _) = chain_profile(key, "http://127.0.0.1:9");
         // owner 2026-11-22: OP and Arbitrum (decisions CLI-SDK-32); Avalanche Fuji's 32 M block (ARCH-POS-20)
         let off =
             key.starts_with("op-") || key.starts_with("arbitrum-") || key == "avalanche-testnet";
@@ -330,7 +334,10 @@ async fn a_disabled_kind_is_refused_before_signing() {
         ("celo-mainnet", true),
         ("celo-testnet", true),
     ] {
-        let n = profile(key, "http://127.0.0.1:9").0.disabled_kinds.len();
+        let n = chain_profile(key, "http://127.0.0.1:9")
+            .0
+            .disabled_kinds
+            .len();
         assert_eq!(n, if off { 4 } else { 0 }, "{key}");
     }
     let register = |seed: &str, chain: &str, kind: u16| Register {
@@ -351,15 +358,15 @@ async fn a_disabled_kind_is_refused_before_signing() {
             index: 0,
         },
     };
-    // a name the SDK does not know is no profile (`Argument` at `Sdk::open`); control: the known names
+    // a name the SDK does not know is no chain profile (`Argument` at `Sdk::open`); control: the known names
     for (names, ok) in [
         (vec!["mldsa65".to_string(), "pqz".into()], true),
         (vec!["nope".to_string()], false),
     ] {
-        let mut p = profile("op-mainnet", "http://127.0.0.1:9").0;
+        let mut p = chain_profile("op-mainnet", "http://127.0.0.1:9").0;
         p.disabled_kinds = names;
         let r = Sdk::open(SdkConfig {
-            profiles: vec![p],
+            chain_profiles: vec![p],
             store: MemoryStore::new(),
             authenticator: None,
             rp_id: None,
@@ -381,14 +388,14 @@ async fn a_disabled_kind_is_refused_before_signing() {
         ("ethereum-mainnet", MLDSA65, false),
     ] {
         let c = fake();
-        let (p, _, _) = profile(key, "http://127.0.0.1:9");
+        let (p, _, _) = chain_profile(key, "http://127.0.0.1:9");
         {
             let mut f = c.lock().unwrap();
             f.chain_id = p.chain_id.unwrap();
             f.genesis = p.chain_uid.clone();
         }
         let url = serve(c.clone()).await;
-        let (s, seed) = open(profile(key, &url).0).await;
+        let (s, seed) = open(chain_profile(key, &url).0).await;
         let r = s
             .account()
             .prepare_register(register(&seed, key, kind))
@@ -400,14 +407,14 @@ async fn a_disabled_kind_is_refused_before_signing() {
     }
 }
 
-/// Plan T38's profile data: the profiles with the OP Stack L1 data fee are exactly Base, Celo and OP (mainnet and testnet), and
-/// the SDK's profile of each carries `L1Fee::OpStack`.
+/// Plan T38's chain profile data: the chain profiles with the OP Stack L1 data fee are exactly Base, Celo and OP (mainnet and testnet), and
+/// the SDK's chain profile of each carries `L1Fee::OpStack`.
 #[test]
 fn the_op_stack_profiles_are_base_celo_and_op() {
     let mut op = vec![];
     for e in std::fs::read_dir(format!("{EVM}/src/chains")).unwrap() {
         let k = e.unwrap().file_name().into_string().unwrap();
-        let f = format!("{EVM}/src/chains/{k}/profile.json");
+        let f = format!("{EVM}/src/chains/{k}/chain-profile.json");
         if std::path::Path::new(&f).exists() && json(&f)["l1Fee"] == "op-stack" {
             op.push(k);
         }
@@ -425,7 +432,7 @@ fn the_op_stack_profiles_are_base_celo_and_op() {
         ]
     );
     for k in &op {
-        let (p, _, _) = profile(k, "http://127.0.0.1:9");
+        let (p, _, _) = chain_profile(k, "http://127.0.0.1:9");
         assert_eq!(p.l1_fee, Some(L1Fee::OpStack), "{k}");
     }
     // T26 B2-1: Arbitrum's L1 cost is in the gas, Linea's in the fees; Ethereum has none (the control)
@@ -436,6 +443,6 @@ fn the_op_stack_profiles_are_base_celo_and_op() {
         ("linea-testnet", Some(L1Fee::Linea)),
         ("ethereum-mainnet", None),
     ] {
-        assert_eq!(profile(k, "http://127.0.0.1:9").0.l1_fee, m, "{k}");
+        assert_eq!(chain_profile(k, "http://127.0.0.1:9").0.l1_fee, m, "{k}");
     }
 }

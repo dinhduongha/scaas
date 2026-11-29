@@ -37,7 +37,7 @@ pub const HOME: &str = "0x5ca00000000000000000000000000000000000c1";
 pub const REPLICA: &str = "0x5ca00000000000000000000000000000000000c2";
 pub const UNLISTED: &str = "0x5ca00000000000000000000000000000000000c3";
 pub const CHAIN: &str = "local";
-/// A second profile of the SDK on the same fake chain, a test chain of another chain id (C-Chain and Fuji share `chain_uid`,
+/// A second chain profile of the SDK on the same fake chain, a test chain of another chain id (C-Chain and Fuji share `chain_uid`,
 /// so a store entry names its chain by the pair, UA-7 §4.2 O3 (a)); no `ChainConf` serves it unless a test lists it.
 pub const TESTNET: &str = "fuji-testnet";
 pub const TESTNET_ID: u64 = 43113;
@@ -53,7 +53,7 @@ fn sec(s: &str) -> Arc<SecretBytes> {
     Arc::new(SecretBytes::from_zeroizing(Zeroizing::new(s.as_bytes().to_vec())).unwrap())
 }
 
-pub fn profile(rpc: Vec<EndpointConfig>, genesis: String) -> ChainProfile {
+pub fn chain_profile(rpc: Vec<EndpointConfig>, genesis: String) -> ChainProfile {
     ChainProfile {
         key: CHAIN.into(),
         family: Family::Evm,
@@ -102,11 +102,11 @@ pub fn discovered(url: String) -> EndpointConfig {
 
 /// The SDK over `rpc` (the fake chains' URLs), the repository mnemonic imported; its seed id.
 pub async fn sdk_on(rpc: Vec<EndpointConfig>, genesis: String) -> (Arc<Sdk>, String) {
-    let mut testnet = profile(rpc.clone(), genesis.clone());
+    let mut testnet = chain_profile(rpc.clone(), genesis.clone());
     testnet.key = TESTNET.into();
     testnet.chain_id = Some(TESTNET_ID);
     let s = Sdk::open(SdkConfig {
-        profiles: vec![profile(rpc, genesis), testnet],
+        chain_profiles: vec![chain_profile(rpc, genesis), testnet],
         store: Vaults::new(),
         authenticator: None,
         rp_id: None,

@@ -112,8 +112,12 @@ export const stretch = (passphrase, k) =>
   argon2id(passphraseBytes(passphrase), unb64(k.salt), { t: k.t, m: k.m, p: k.p, dkLen: 32, maxmem: 2 ** 31 });
 const hk = (ikm, info) => hkdf(sha256, ikm, EMPTY, utf8ToBytes(info), 32);
 export const kekPass = (stretched) => hk(stretched, "scaas.profile.wrap.v1");
-/** `K_plat` from the platform secret the app returns for the handle and `platform.salt`. */
-export const kPlat = (secret) => hk(secret, "scaas.profile.platform.v1");
+/** `K_plat` from the platform secret the app returns for the handle and `platform.salt`: exactly 32 bytes, not all zero,
+ *  else `Argument` (as ua-rs `k_platform`, review A-3: `K_plat` has no KDF behind it). */
+export function kPlat(secret) {
+  if (secret.length !== 32 || secret.every((x) => x === 0)) throw new ProfileError("Argument");
+  return hk(secret, "scaas.profile.platform.v1");
+}
 export const exportKey = (stretched) => hk(stretched, "scaas.profile-export.v1");
 export const subKeys = (dek) => ({
   label: hk(dek, "scaas.profile.label.v1"),
@@ -146,37 +150,78 @@ export function envelopeJson(e) {
   if (e.name !== undefined) o.name = e.name;
   if (e.kdf !== undefined) o.kdf = kdfJson(e.kdf);
   if (e.pass !== undefined) o.pass = e.pass;
-  if (e.platform !== undefined) o.platform = { salt: e.platform.salt, wrap: e.platform.wrap };
+  if (e.platform !== undefined) o.platform = { id: e.platform.id, salt: e.platform.salt, wrap: e.platform.wrap };
   if (e.label !== undefined) o.label = e.label;
   return JSON.stringify(o);
 }
-/** A wrap's AD: ua-rs `seal_key`'s prefix (`"scaas/ua/v1/keywrap" ‖ u8(Derive)`, `DEK_p` a Derive handle) ‖ lp(domain) ‖ JSON. */
-export const wrapAd = (domain, pub) =>
-  concatBytes(utf8ToBytes(KEYWRAP_LABEL), Uint8Array.of(USAGE.Derive), lp(domain), utf8ToBytes(pub));
-/** `pass` (domain `WRAP_PASS`, under `KEK_pass`) or `platform.wrap` (`WRAP_PLATFORM`, under `K_plat`): 60 bytes. */
-export const sealWrap = (kek, nonce, dek, domain, pub) => seal(kek, nonce, wrapAd(domain, pub), dek);
-export function openWrap(kek, wrap, domain, pub) {
+/** A wrap's AD: ua-rs `seal_key`'s prefix (`"scaas/ua/v1/keywrap" ‖ u8(Derive)`, `DEK_p` a Derive handle) ‖ lp(domain) ‖
+ *  JSON; the platform wrap's with its 16-byte `platform.id` `wid` after the domain (controller 2026-11-28, review H-8), the
+ *  pass wrap's with none (else `Argument`). */
+export function wrapAd(domain, pub, wid) {
+  if ((domain === WRAP_PLATFORM) !== (wid !== undefined) || (wid !== undefined && wid.length !== 16))
+    throw new ProfileError("Argument");
+  return concatBytes(
+    utf8ToBytes(KEYWRAP_LABEL),
+    Uint8Array.of(USAGE.Derive),
+    lp(domain),
+    wid ?? EMPTY,
+    utf8ToBytes(pub),
+  );
+}
+/** `pass` (domain `WRAP_PASS`, under `KEK_pass`) or `platform.wrap` (`WRAP_PLATFORM`, under `K_plat`, its id `wid`): 60
+ *  bytes. */
+export const sealWrap = (kek, nonce, dek, domain, pub, wid) => seal(kek, nonce, wrapAd(domain, pub, wid), dek);
+export function openWrap(kek, wrap, domain, pub, wid) {
   if (wrap.length !== 60) throw new ProfileError("Argument");
-  return open(kek, wrap, wrapAd(domain, pub));
+  return open(kek, wrap, wrapAd(domain, pub, wid));
+}
+const isB64 = (s, n) => {
+  try {
+    return typeof s === "string" && unb64(s).length === n && b64(unb64(s)) === s;
+  } catch {
+    return false;
+  }
+};
+/** An envelope's `platform` checked at parse (review A-4): absent, or exactly `{id, salt, wrap}` of 16, 32 and 60 bytes on an
+ *  envelope with a name (never a hidden one); else `ProfileFormat`. */
+export function checkPlatform(e) {
+  const pl = e.platform;
+  if (pl === undefined) return;
+  const ok =
+    e.name !== undefined &&
+    pl !== null &&
+    typeof pl === "object" &&
+    Object.keys(pl).join() === "id,salt,wrap" &&
+    isB64(pl.id, 16) &&
+    isB64(pl.salt, 32) &&
+    isB64(pl.wrap, 60);
+  if (!ok) throw new ProfileError("ProfileFormat", "platform");
 }
 /** The label's AD: `lp("scaas.profile.label") ‖ be16(1) ‖ lp(id) ‖ be64(rev)`, `rev` the envelope's that holds it (owner
  * 2026-11-28, review F-2: an older envelope written back with its rev raised fails its label). */
 export const labelAd = (id, rev) => concatBytes(lp("scaas.profile.label"), be(1, 2), lp(id), be(rev, 8));
-/** The label plaintext `{"name":"<NFC>","hidden":bool}` (pinned format 5). */
-export function labelJson(name, hidden) {
-  if (typeof hidden !== "boolean") throw new ProfileError("ProfileFormat");
-  return JSON.stringify({ name: checkName(name), hidden });
+/** The label plaintext `{"name":"<NFC>","hidden":bool}`, with `"platform":"<platform.id>"` last while the envelope holds a
+ *  platform wrap (pinned format 5; controller 2026-11-28, review H-8). An export's label never has `platform`. */
+export function labelJson(name, hidden, platform) {
+  if (typeof hidden !== "boolean" || (platform !== undefined && !isB64(platform, 16)))
+    throw new ProfileError("ProfileFormat");
+  return JSON.stringify(
+    platform === undefined ? { name: checkName(name), hidden } : { name: checkName(name), hidden, platform },
+  );
 }
-export const sealLabel = (kLabel, nonce, id, rev, name, hidden) =>
-  seal(kLabel, nonce, labelAd(id, rev), utf8ToBytes(labelJson(name, hidden)));
+export const sealLabel = (kLabel, nonce, id, rev, name, hidden, platform) =>
+  seal(kLabel, nonce, labelAd(id, rev), utf8ToBytes(labelJson(name, hidden, platform)));
+/** An envelope's label: `{name, hidden}` and `platform` when it names one. */
 export function openLabel(kLabel, sealed, id, rev) {
-  return parseLabel(open(kLabel, sealed, labelAd(id, rev)));
+  return parseLabel(open(kLabel, sealed, labelAd(id, rev)), true);
 }
-function parseLabel(pt) {
+function parseLabel(pt, envelope = false) {
   try {
     const text = decode(pt);
     const l = JSON.parse(text);
-    if (labelJson(l.name, l.hidden) === text) return { name: l.name, hidden: l.hidden };
+    const platform = envelope ? l.platform : undefined;
+    if (labelJson(l.name, l.hidden, platform) === text)
+      return platform === undefined ? { name: l.name, hidden: l.hidden } : { name: l.name, hidden: l.hidden, platform };
   } catch {
     // refused below
   }
@@ -198,20 +243,25 @@ export function itemJson(rev, sealed) {
   return JSON.stringify({ rev, sealed: b64(sealed) });
 }
 /** The plaintext of the item `manifest:<part>` of part `profile` (pinned format 7): each list sorted by the name's UTF-8 bytes,
- *  a name at most once in both lists (`ProfileFormat`), at most 65,536 entries (`ProfilePartFull`). */
-export function manifestJson(part, rev, items, tombstones) {
+ *  a name at most once in both lists (`ProfileFormat`), at most 65,536 entries (`ProfilePartFull`). `pruned` (part `pqchat`,
+ *  controller 2026-11-28 call 3): each session's pruned-epoch watermark `[session, epoch]`, a session at most once
+ *  (`ProfileFormat`), each an entry; the field is absent when the list is empty. */
+export function manifestJson(part, rev, items, tombstones, pruned = []) {
   const names = [...items, ...tombstones].map(([n]) => n);
   if (new Set(names).size !== names.length) throw new ProfileError("ProfileFormat", "manifest");
-  if (names.length > 65536) throw new ProfileError("ProfilePartFull");
+  if (new Set(pruned.map(([s]) => s)).size !== pruned.length) throw new ProfileError("ProfileFormat", "manifest");
+  if (names.length + pruned.length > 65536) throw new ProfileError("ProfilePartFull");
   const sorted = (l) => [...l].sort((a, c) => cmpUtf8(a[0], c[0])).map(([n, r]) => [n, r]);
-  return JSON.stringify({
+  const m = {
     format: MANIFEST_FORMAT,
     v: 1,
     part,
     rev,
     items: sorted(items),
     tombstones: sorted(tombstones),
-  });
+  };
+  if (pruned.length) m.pruned = sorted(pruned);
+  return JSON.stringify(m);
 }
 /** The first 16 bytes of SHA-256 of a file, lower-case hex (the anchor's `sha256`). */
 export const digest16 = (file) => bytesToHex(sha256(file).subarray(0, 16));

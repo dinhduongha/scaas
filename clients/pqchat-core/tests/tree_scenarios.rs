@@ -1052,7 +1052,7 @@ async fn a_changed_info_is_taken_whatever_the_majority() {
             .iter()
             .any(|e| e.info.as_deref() == Some("changed")));
         assert_eq!(
-            pinned(&store, &tree_id).unwrap(),
+            pinned(&store, &tree_id).await.unwrap(),
             sc["replays"]["A"]["pin"],
             "{named} / {agrees}: the pin moved to the head"
         );
@@ -1179,9 +1179,10 @@ fn scenario(v: &Value, name: &str) -> Value {
 }
 
 /// The pin `store` keeps for `tree_id` (C26).
-fn pinned(store: &MemoryStore, tree_id: &str) -> Option<Value> {
+async fn pinned(store: &MemoryStore, tree_id: &str) -> Option<Value> {
     pqchat_core::Items(store)
         .get::<Value>(&format!("tree/pin/{}", tree_id.to_ascii_lowercase()))
+        .await
         .unwrap()
         .filter(|p| !p.is_null())
 }
@@ -1308,7 +1309,7 @@ async fn a_hidden_exit_under_the_true_tree_of_is_refused() {
     let r = crate_with(&w, net.clone(), store.clone());
     let e = replay(&r, &v, &s, "A").await.err().map(|e| e.code());
     assert_eq!(e, Some("TreeHeadRoot"), "the replay");
-    assert!(pinned(&store, &tree_id).is_none(), "nothing pinned");
+    assert!(pinned(&store, &tree_id).await.is_none(), "nothing pinned");
     let e = confirmed(
         &r.pq,
         r.pq.tree_commit(
@@ -1408,7 +1409,7 @@ async fn a_first_pin_needs_the_majority() {
         let st = replay(&r, &v, &s, "A").await.unwrap();
         assert_eq!(st.unconfirmed, !pins, "{named} / {agrees}");
         assert_eq!(
-            pinned(&store, &tree_id).is_some(),
+            pinned(&store, &tree_id).await.is_some(),
             pins,
             "{named} / {agrees}"
         );
@@ -1461,6 +1462,7 @@ async fn a_twin_at_the_pin_is_settled_by_the_majority() {
                 &format!("tree/pin/{}", tree_id.to_ascii_lowercase()),
                 |_| Ok(twin.clone()),
             )
+            .await
             .unwrap();
         let net = if majority_other {
             let mut m = Home::scenario(&v, &sc, None);
@@ -1474,12 +1476,12 @@ async fn a_twin_at_the_pin_is_settled_by_the_majority() {
             (true, Ok(st)) => {
                 assert!(st.pin_replaced, "{what}: the event shown");
                 assert_eq!(st.replay.pin, want, "{what}");
-                assert_eq!(pinned(&store, &tree_id).unwrap(), want, "{what}");
+                assert_eq!(pinned(&store, &tree_id).await.unwrap(), want, "{what}");
             }
             (false, Err(e)) => {
                 assert_eq!(e.code(), "TreeConflict", "{what}");
                 assert_eq!(
-                    pinned(&store, &tree_id).unwrap(),
+                    pinned(&store, &tree_id).await.unwrap(),
                     twin,
                     "{what}: the pin kept"
                 );
@@ -1599,7 +1601,7 @@ async fn a_tree_epoch_sends_no_receipt_by_default() {
         info.with(|b| String::from_utf8(b.to_vec()).unwrap()),
         head.in_force.clone().unwrap()
     );
-    r.pq.accept(&s, false).unwrap();
+    r.pq.accept(&s, false).await.unwrap();
     let me = pqchat_core::session::Me {
         key: KeyRef::Ua {
             seed: w.seed.clone(),
@@ -1755,7 +1757,7 @@ async fn a_tree_send_meets_its_child_and_an_exit_its_lag() {
         .unwrap();
     let ep = r.pq.tree_open(&s, &st, &older.epoch_id).unwrap();
     r.pq.use_epoch(&s, ep).await.unwrap();
-    r.pq.accept(&s, false).unwrap();
+    r.pq.accept(&s, false).await.unwrap();
     let me = pqchat_core::session::Me {
         key: KeyRef::Ua {
             seed: w.seed.clone(),
@@ -1892,7 +1894,7 @@ async fn a_resume_never_lowers_the_checkpoint() {
     .unwrap();
     let r = crate_with(&w, HomeNet::new(at(7)), store.clone());
     let st2 = resume(&r, &v, &s, "A", Some(&st1.replay)).await.unwrap();
-    assert_eq!(pinned(&store, &tree_id).unwrap(), st2.replay.pin);
+    assert_eq!(pinned(&store, &tree_id).await.unwrap(), st2.replay.pin);
     let r = crate_with(&w, HomeNet::new(at(6)), store.clone());
     let e = resume(&r, &v, &s, "A", Some(&st1.replay))
         .await
@@ -1900,7 +1902,7 @@ async fn a_resume_never_lowers_the_checkpoint() {
         .map(|e| e.code());
     assert_eq!(e, Some("TreeCheckpoint"), "a resume below the pin");
     assert_eq!(
-        pinned(&store, &tree_id).unwrap(),
+        pinned(&store, &tree_id).await.unwrap(),
         st2.replay.pin,
         "the pin kept"
     );
@@ -1934,7 +1936,7 @@ async fn a_restart_keeps_k_below_the_pin() {
     )
     .await
     .unwrap();
-    assert!(pinned(&store, &tree_id).is_some());
+    assert!(pinned(&store, &tree_id).await.is_some());
     let r = crate_with(&w, HomeNet::new(Home::scenario(&v, &sc, None)), store);
     let st = replay(&r, &v, &s, "A").await.unwrap();
     let below = st
@@ -2144,7 +2146,7 @@ async fn a_failed_pin_write_keeps_the_replay_resumed_from() {
             value: &[u8],
         ) -> Result<bool, pqchat_core::StoreFault> {
             if key.starts_with("tree/pin/") {
-                return Err(pqchat_core::StoreFault);
+                return Err(pqchat_core::StoreFault::Io);
             }
             self.0.replace(key, expected, value)
         }
@@ -2196,7 +2198,7 @@ async fn a_send_without_the_info_in_force_is_refused() {
     );
     let ep = r.pq.tree_open(&s, &st, &head.epoch_id).unwrap();
     r.pq.use_epoch(&s, ep).await.unwrap();
-    r.pq.accept(&s, false).unwrap();
+    r.pq.accept(&s, false).await.unwrap();
     let me = pqchat_core::session::Me {
         key: KeyRef::Ua {
             seed: w.seed.clone(),
@@ -2317,12 +2319,13 @@ async fn a_head_below_the_checkpoint_is_refused() {
             &format!("tree/pin/{}", tree_id.to_ascii_lowercase()),
             |_| Ok(pin.clone()),
         )
+        .await
         .unwrap();
     let net = HomeNet::new(home);
     let r = crate_with(&w, net.clone(), store.clone());
     let e = replay(&r, &v, &s, "A").await.err().unwrap();
     assert_eq!(e.code(), "TreeCheckpoint");
-    assert_eq!(pinned(&store, &tree_id).unwrap(), pin);
+    assert_eq!(pinned(&store, &tree_id).await.unwrap(), pin);
     assert_eq!(*net.writes.lock().unwrap(), 0);
 }
 
@@ -2350,72 +2353,88 @@ async fn the_pathless_form_from_the_state() {
     let store = Arc::new(MemoryStore::new());
     let r = crate_with(&w, HomeNet::new(home), store.clone());
     let st = replay(&r, &v, &s, "A").await.unwrap();
-    let form = |c: &pqchat_core::tree::TreeCommit, seen: &Value| {
-        r.pq.pathless_form(&st, c, &adds, seen).unwrap()
+    let form = async |c: &pqchat_core::tree::TreeCommit, seen: &Value| {
+        r.pq.pathless_form(&st, c, &adds, seen).await.unwrap()
     };
-    assert_eq!(form(&req("A"), &seen), Ok(()), "the default form");
+    assert_eq!(form(&req("A"), &seen).await, Ok(()), "the default form");
     let mut owed = seen.clone();
     owed["owed"] = json!("1");
     assert!(
-        form(&req("A"), &owed).is_err_and(|e| e.contains("owed")),
+        form(&req("A"), &owed)
+            .await
+            .is_err_and(|e| e.contains("owed")),
         "an exit owed"
     );
     let mut c = req("A");
     c.admins.push(ua("B"));
     assert!(
-        form(&c, &seen).is_err_and(|e| e.contains("admin change")),
+        form(&c, &seen)
+            .await
+            .is_err_and(|e| e.contains("admin change")),
         "an admin change"
     );
     let mut c = req("A");
     c.removes = vec![json!({"leaf": 1, "ua": ua("B"), "keyId": "0"})];
     assert!(
-        form(&c, &seen).is_err_and(|e| e.contains("Remove")),
+        form(&c, &seen).await.is_err_and(|e| e.contains("Remove")),
         "a Remove"
     );
-    let staged = |parent: &str| {
+    let staged = async |parent: &str| {
         pqchat_core::Items(&*store)
             .update::<Value, _>(
                 &format!("tree/staged/{}", st.session_id.to_ascii_lowercase()),
                 |_| Ok(json!({"epochId": ZERO, "parent": parent})),
             )
+            .await
             .unwrap();
     };
-    staged(&st.ids[st.ids.len() - 2]);
-    assert_eq!(form(&req("A"), &seen), Ok(()), "a marker on another parent");
-    staged(st.ids.last().unwrap());
+    staged(&st.ids[st.ids.len() - 2]).await;
+    assert_eq!(
+        form(&req("A"), &seen).await,
+        Ok(()),
+        "a marker on another parent"
+    );
+    staged(st.ids.last().unwrap()).await;
     assert!(
-        form(&req("A"), &seen).is_err_and(|e| e.contains("in progress")),
+        form(&req("A"), &seen)
+            .await
+            .is_err_and(|e| e.contains("in progress")),
         "its own path commit staged on the head"
     );
-    staged(&st.ids[st.ids.len() - 2]);
+    staged(&st.ids[st.ids.len() - 2]).await;
     // C47: eight path-less Adds signed on this head use every `try`; a counter of another head holds nothing back
-    let tries = |parent: &str, next: u32| {
+    let tries = async |parent: &str, next: u32| {
         pqchat_core::Items(&*store)
             .update::<Value, _>(
                 &format!("tree/tries/{}", st.session_id.to_ascii_lowercase()),
                 |_| Ok(json!({"parent": parent, "next": next})),
             )
+            .await
             .unwrap();
     };
-    tries(st.ids.last().unwrap(), 7);
-    assert_eq!(form(&req("A"), &seen), Ok(()), "a try left");
-    tries(st.ids.last().unwrap(), 8);
+    tries(st.ids.last().unwrap(), 7).await;
+    assert_eq!(form(&req("A"), &seen).await, Ok(()), "a try left");
+    tries(st.ids.last().unwrap(), 8).await;
     assert!(
-        form(&req("A"), &seen).is_err_and(|e| e.contains("try")),
+        form(&req("A"), &seen)
+            .await
+            .is_err_and(|e| e.contains("try")),
         "no try left"
     );
-    tries(&st.ids[st.ids.len() - 2], 8);
+    tries(&st.ids[st.ids.len() - 2], 8).await;
     assert_eq!(
-        form(&req("A"), &seen),
+        form(&req("A"), &seen).await,
         Ok(()),
         "the counter of another head"
     );
     // fable-D-3: a resume that finds no new epoch reads the head's admins from the walk, so the form stays path-less
-    tries(&st.ids[st.ids.len() - 2], 0);
+    tries(&st.ids[st.ids.len() - 2], 0).await;
     let idle = resume(&r, &v, &s, "A", Some(&st.replay)).await.unwrap();
     assert!(idle.replay.epochs.is_empty(), "control: no new epoch");
     assert_eq!(
-        r.pq.pathless_form(&idle, &req("A"), &adds, &seen).unwrap(),
+        r.pq.pathless_form(&idle, &req("A"), &adds, &seen)
+            .await
+            .unwrap(),
         Ok(()),
         "the default form after an idle resume"
     );
@@ -2426,6 +2445,7 @@ async fn the_pathless_form_from_the_state() {
     assert!(!st.replay.holds_head);
     assert!(
         r.pq.pathless_form(&st, &req("B"), &adds, &seen)
+            .await
             .unwrap()
             .is_err_and(|e| e.contains("the head's epoch")),
         "a device that does not hold the head"

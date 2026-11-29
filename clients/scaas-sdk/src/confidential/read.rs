@@ -3,11 +3,11 @@
 //! over, read so that requirements 1 to 7 of [CLI-UAL-31] to [CLI-UAL-37] hold. Ported from zether-prover's
 //! `zether-read-balance` (the factory record, the clone check, the account words) and its `state::LAYOUT`.
 //!
-//! - **R1** every request is `Purpose::FeedsDecryption` through the profile's list (`scaas-rpc`: no discovered endpoint alone;
+//! - **R1** every request is `Purpose::FeedsDecryption` through the chain profile's list (`scaas-rpc`: no discovered endpoint alone;
 //!   under `strict_majority` a named or default member in the agreeing group).
-//! - **R2** the session's pool is pinned to the profile's `(chain_id, chain_uid)`; an endpoint of another pair is dropped; the
-//!   token's `ChainEnv.chainUid` must be the profile's too.
-//! - **R3** one block, the profile's final block ([`final_block`]: `Finalized` or `Depth(d)`, never the plain reads' `Depth(1)`),
+//! - **R2** the session's pool is pinned to the chain profile's `(chain_id, chain_uid)`; an endpoint of another pair is dropped; the
+//!   token's `ChainEnv.chainUid` must be the chain profile's too.
+//! - **R3** one block, the chain profile's final block ([`final_block`]: `Finalized` or `Depth(d)`, never the plain reads' `Depth(1)`),
 //!   every request by number and hash (EIP-1898, `requireCanonical`).
 //! - **R4** storage words (`eth_getStorageAt`) and code (`eth_getCode`) only, except the line's two address reads: this file
 //!   makes no `eth_call` (a test reads it); the `eth_call`s reached are `words.rs`'s `holderOf` (`held_at`) and `kindHome`
@@ -15,7 +15,7 @@
 //!   are read at (a test counts them; reviews A2-10, B-18). Each pointer's code is checked by what it must hold: the token's code is exactly a clone of a
 //!   chain-neutral release with its `ChainEnv` (`scaas_ua::factory::clone_env`), a key pointer's code is `0x00 ‖ Y` with
 //!   `UA(Y)` the UA it is the record of.
-//! - **R5** the token is catalogued by the profile's factory: `_rec[token]` (slot 8, word 1) is class TOKEN and a Zether kind.
+//! - **R5** the token is catalogued by the chain profile's factory: `_rec[token]` (slot 8, word 1) is class TOKEN and a Zether kind.
 //! - **R6** the registry the token's `ChainEnv` names holds, for the holder's UA, the record of kind `0x0141` whose `Y` is the
 //!   handle's (and for each recipient UA its own `Y`).
 //! - **R7** [`zether`] fetches a **fixed set** of words, chosen by the token and the UAs only (every point's four data words
@@ -201,15 +201,15 @@ fn check(
     y: Option<&[u8]>,
     uas: &[W],
 ) -> Result<Read, SdkError> {
-    // R5: catalogued by the profile's factory, a Zether kind
+    // R5: catalogued by the chain profile's factory, a Zether kind
     let (class, kind) = class_kind(&r.rec);
     if class != CLASS_TOKEN || !ZETHER_KINDS.contains(&kind) {
         return Err(SdkError::TokenUncatalogued);
     }
-    // R4, R5: a clone of a chain-neutral release; R2: its chain is the profile's
+    // R4, R5: a clone of a chain-neutral release; R2: its chain is the chain profile's
     let (_, env) = scaas_ua::factory::clone_env(&r.code).ok_or(SdkError::TokenUncatalogued)?;
     if env.chain_uid != *chain_uid {
-        return Err(SdkError::ProfileMismatch);
+        return Err(SdkError::ChainProfileMismatch);
     }
     // R6: the holder's registered Y is the handle's; each recipient's Y is its UA's
     let mut ys = Vec::with_capacity(uas.len());
@@ -256,10 +256,10 @@ fn check(
     })
 }
 
-/// The words of Zether token `token` on `chain` for the handle `(y, ua)` and the recipient UAs `others`, at the profile's final
-/// block (R1 to R7). `ChainUnknown`; `Argument`: no factory in the profile; `TokenUncatalogued`: a token not catalogued as Zether
+/// The words of Zether token `token` on `chain` for the handle `(y, ua)` and the recipient UAs `others`, at the chain profile's final
+/// block (R1 to R7). `ChainUnknown`; `Argument`: no factory in the chain profile; `TokenUncatalogued`: a token not catalogued as Zether
 /// or not a clone; `ReceiverUnregistered`: a recipient UA with no registry record (P2); `LegKeyMismatch`: the holder not
-/// registered, a UA's record of another kind or key, the holder's `Y` not the handle's; `ProfileMismatch`: the
+/// registered, a UA's record of another kind or key, the holder's `Y` not the handle's; `ChainProfileMismatch`: the
 /// token's `ChainEnv` of another chain; the pool's codes (`NoTrustedEndpoint`, `AgreementNeedsThree`, …).
 pub(crate) async fn zether(
     sdk: &Sdk,
@@ -269,16 +269,16 @@ pub(crate) async fn zether(
     ua: W,
     others: &[W],
 ) -> Result<Read, SdkError> {
-    let (profile, chain_id, pool) = evm(sdk, chain)?;
+    let (chain_profile, chain_id, pool) = evm(sdk, chain)?;
     let factory = addr20(
-        &profile
+        &chain_profile
             .factory
             .clone()
             .ok_or(SdkError::Argument)?
             .to_ascii_lowercase(),
     )?;
     let t = addr20(&token.to_ascii_lowercase())?;
-    let uid: W = unhex(&profile.chain_uid)?
+    let uid: W = unhex(&chain_profile.chain_uid)?
         .try_into()
         .map_err(|_| SdkError::Argument)?;
     let mut uas = vec![ua];
@@ -295,7 +295,9 @@ pub(crate) async fn zether(
     };
     let (pool, plan) = (&pool, &plan);
     let a = pool
-        .read_at_block(final_block(&profile), PURPOSE, |at| fetch(pool, at, plan))
+        .read_at_block(final_block(&chain_profile), PURPOSE, |at| {
+            fetch(pool, at, plan)
+        })
         .await?;
     check(a.value, a.number, chain_id, &uid, &t, y, &uas)
 }
@@ -330,7 +332,7 @@ fn sample(n: u64, want: u64, r: &[u64]) -> Option<Vec<u64>> {
 
 /// The decoy candidates of a multi-recipient transfer on `token` (CTR-UA-29, the default: uniform over the whole list): a
 /// uniform sample of `want` entries of the registry's `0x0141` list as the token's `ChainEnv` names it (the whole list when
-/// it holds at most `2 * want`), at the profile's final block, through the same sources as every read here (R1 to R3). A
+/// it holds at most `2 * want`), at the chain profile's final block, through the same sources as every read here (R1 to R3). A
 /// fixed set too: the list's length, then the words at [`sample`]'s indexes, chosen by that public length and draws made
 /// before the read, never by a decryption; `want` words read, whatever the list's length (F19). `TokenUncatalogued`: the
 /// token's code is not a clone. Each picked decoy's record and key are then checked by [`zether`] (R6).
@@ -340,7 +342,7 @@ pub(crate) async fn candidates(
     token: &str,
     want: u64,
 ) -> Result<Vec<W>, SdkError> {
-    let (profile, _, pool) = evm(sdk, chain)?;
+    let (chain_profile, _, pool) = evm(sdk, chain)?;
     let t = Address::from(addr20(&token.to_ascii_lowercase())?);
     let kind = be(u64::from(ZETHER_UA_KIND));
     let count = map_slot(&kind, &be(REG_COUNT_SLOT));
@@ -354,7 +356,7 @@ pub(crate) async fn candidates(
     let pool = &pool;
     let (count, list, r) = (&count, &list, &r);
     let a = pool
-        .read_at_block(final_block(&profile), PURPOSE, |at| async move {
+        .read_at_block(final_block(&chain_profile), PURPOSE, |at| async move {
             let code = pool.code_at(&at, t).await?;
             let Some((_, env)) = scaas_ua::factory::clone_env(&code) else {
                 return Ok(None);

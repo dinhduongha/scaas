@@ -12,6 +12,7 @@ use crate::model::{bytes, h, list, num, Epoch, ZERO32};
 use crate::order::{self, Shown};
 use crate::reads::SessionRef;
 use crate::session::Me;
+use crate::store::epoch_item;
 use crate::{Items, PqChat, PqChatError};
 use scaas_sdk::app_core::AppKey;
 use scaas_sdk::pqchat_keys::{PqMessageHeader, PqSealedMessage};
@@ -37,8 +38,15 @@ pub const POST_BUCKET: usize = 1024;
 pub const TAG: usize = 16;
 /// Epochs followed at home in one send before it gives up (`EpochNotFinal`).
 pub const EPOCH_STEPS: usize = 64;
+/// Distinct devices read per (epoch, sender) (review C-1): a record from one more is dropped (`devices`) before any store write.
+pub const DEVICES_MAX: usize = 16;
+/// Epochs kept per session below the newest one put in use (review C-1, CLI-PQC-09): when epoch `n` is put in use, the items
+/// of the session's epochs at or below `n - EPOCHS_KEPT` (seen counters, own counters, read positions) are pruned and their
+/// records dropped (`pruned`).
+// ponytail: a fixed count, not the head's completed ancestors walked; enough for a late send under a parent until its child is final
+pub const EPOCHS_KEPT: u64 = 4;
 
-/// An epoch the user can read: its record at home and its key handle (unwrapped or drawn), on the home chain's profile.
+/// An epoch the user can read: its record at home and its key handle (unwrapped or drawn), on the home chain's chain profile.
 #[derive(Clone)]
 pub struct OpenEpoch {
     pub chain: String,
@@ -110,24 +118,79 @@ pub fn record_json(r: &PqChatMessage) -> String {
     .to_string()
 }
 
-fn seen_key(epoch: &str, sender: &str, device: &str) -> String {
-    format!("seen/{epoch}/{sender}/{device}")
+/// Why a record read did not count: a drop (counted), or a store fault (review C-3 = F-2 (d): the check could not run;
+/// nothing counted, the store's code by name, the caller hands the record in again).
+#[derive(Debug)]
+pub enum Unread {
+    Dropped(DropReason),
+    Store(PqChatError),
+}
+
+impl Unread {
+    /// The drop reason; `None` for a store fault.
+    pub fn dropped(&self) -> Option<DropReason> {
+        match self {
+            Unread::Dropped(d) => Some(*d),
+            Unread::Store(_) => None,
+        }
+    }
+}
+
+impl From<DropReason> for Unread {
+    fn from(d: DropReason) -> Self {
+        Unread::Dropped(d)
+    }
+}
+
+impl From<PqChatError> for Unread {
+    fn from(e: PqChatError) -> Self {
+        Unread::Store(e)
+    }
+}
+
+/// A check's outcome as the receive paths take it: `Err` a store fault, `Ok(Err)` a drop.
+fn split(r: Result<Received, Unread>) -> Result<Result<Received, DropReason>, PqChatError> {
+    match r {
+        Ok(m) => Ok(Ok(m)),
+        Err(Unread::Dropped(d)) => Ok(Err(d)),
+        Err(Unread::Store(e)) => Err(e),
+    }
+}
+
+/// An RPC failure of the registry read while checking a record's signature (CLI-PQC-07: not a failed check); any other `Err`
+/// of [`PqChat::receive_checked`] is a store fault.
+pub(crate) fn unchecked(e: &PqChatError) -> bool {
+    matches!(e, PqChatError::Sdk(scaas_sdk::SdkError::Rpc(_)))
+}
+
+fn seen_key(e: &Epoch, sender: &str, device: &str) -> String {
+    epoch_item(e, &format!("seen/{}/{sender}/{device}", e.id))
+}
+
+/// The devices read so far from `sender` in `e` (at most [`DEVICES_MAX`]).
+fn devices_key(e: &Epoch, sender: &str) -> String {
+    epoch_item(e, &format!("devices/{}/{sender}", e.id))
 }
 
 impl PqChat {
     /// An envelope of `ep` read from a store: the checked message, or the reason it was dropped (counted). An RPC error while
     /// verifying its signature counts as `signature` here (the caller holds the envelope); a store read keeps its position
-    /// instead ([`PqChat::read_chain_store`]).
-    pub async fn receive(&self, ep: &OpenEpoch, env: Vec<u8>) -> Result<Received, DropReason> {
-        let sid = ep.epoch.session_id.clone();
-        self.receive_checked(ep, env).await.unwrap_or_else(|_| {
-            self.drops.add(&sid, DropReason::Signature);
-            Err(DropReason::Signature)
-        })
+    /// instead ([`PqChat::read_chain_store`]). A store fault is [`Unread::Store`] by the store's code (review C-3), nothing
+    /// counted: the caller holds the envelope and hands it in again.
+    pub async fn receive(&self, ep: &OpenEpoch, env: Vec<u8>) -> Result<Received, Unread> {
+        match self.receive_checked(ep, env).await {
+            Ok(r) => r.map_err(Unread::Dropped),
+            Err(e) if unchecked(&e) => {
+                self.drops.add(&ep.epoch.session_id, DropReason::Signature);
+                Err(Unread::Dropped(DropReason::Signature))
+            }
+            Err(e) => Err(Unread::Store(e)),
+        }
     }
 
     /// [`PqChat::receive`] with an RPC error while verifying the record's signature apart (CLI-PQC-07: drop what fails, not
-    /// what could not be checked): `Err`, nothing counted, the caller reads it again.
+    /// what could not be checked): `Err`, nothing counted, the caller reads it again; so is a store fault ([`unchecked`]
+    /// tells them apart).
     pub(crate) async fn receive_checked(
         &self,
         ep: &OpenEpoch,
@@ -178,23 +241,23 @@ impl PqChat {
             Err(e @ scaas_sdk::SdkError::Rpc(_)) if e.code() != "Revert" => return Err(e.into()),
             _ => return Ok(Err(DropReason::Signature)),
         }
-        Ok(self.accept_record(ep, r).await)
+        split(self.accept_record(ep, r).await)
     }
 
     /// A message posted at `instance` (`messageAt(sessionId, index)`, a trusted read), only from a listed instance: on an
     /// `sstore2` instance with the sender's kept signature verified (CLI-PQC-15); on a `none` one on the contract's check
     /// (K12), or refused under `require_signed_records`; then the sender's membership checked again at the home (`ep`, read
-    /// there) and the checks after the signature.
+    /// there) and the checks after the signature. A store fault is [`Unread::Store`] by the store's code (review C-3),
+    /// nothing counted.
     pub async fn posted(
         &self,
         instance: &str,
         index: u64,
         ep: &OpenEpoch,
-    ) -> Result<Received, DropReason> {
-        let sid = ep.epoch.session_id.clone();
+    ) -> Result<Received, Unread> {
         let r = self.posted_inner(instance, index, ep).await;
-        if let Err(d) = &r {
-            self.drops.add(&sid, *d);
+        if let Err(Unread::Dropped(d)) = &r {
+            self.drops.add(&ep.epoch.session_id, *d);
         }
         r
     }
@@ -204,13 +267,13 @@ impl PqChat {
         instance: &str,
         index: u64,
         ep: &OpenEpoch,
-    ) -> Result<Received, DropReason> {
+    ) -> Result<Received, Unread> {
         if !self
             .listed(&ep.chain, instance)
             .await
             .map_err(|_| DropReason::Unlisted)?
         {
-            return Err(DropReason::Unlisted);
+            return Err(DropReason::Unlisted.into());
         }
         let a = serde_json::json!({ "sessionId": ep.epoch.session_id, "index": index.to_string() });
         let v = self
@@ -230,7 +293,7 @@ impl PqChat {
             ciphertext: bytes(at(m, "ciphertext")).map_err(d)?,
         };
         if r.session_id != ep.epoch.session_id || r.epoch_id != ep.epoch.id {
-            return Err(DropReason::Control);
+            return Err(DropReason::Control.into());
         }
         // CLI-PQC-15: an `sstore2` instance keeps the message's signature, so it counts only when the sender's verifies; a
         // `none` one counts on the contract's check (K12), or is refused under `require_signed_records`
@@ -253,34 +316,39 @@ impl PqChat {
     }
 
     /// The checks after the signature (or, for a `messageAt` record, after the contract's): member at home, dedupe,
-    /// counter, walk, content.
-    pub(crate) async fn accept_record(
-        &self,
-        ep: &OpenEpoch,
-        r: PqChatMessage,
-    ) -> Result<Received, DropReason> {
+    /// counter, walk, content. A store fault is [`Unread::Store`] (review C-3 = F-2 (d)), never a drop.
+    async fn accept_record(&self, ep: &OpenEpoch, r: PqChatMessage) -> Result<Received, Unread> {
         let sid = &ep.epoch.session_id;
         let sender = r.sender.to_ascii_lowercase();
         let device = r.device.to_ascii_lowercase();
         if !ep.epoch.has_member(&sender) {
-            return Err(DropReason::Member);
+            return Err(DropReason::Member.into());
         }
         let id = self
             .app
             .pqchat_message_id(r.clone())
             .map_err(|_| DropReason::Decode)?;
         if self.chains().seen_id(sid, &id) {
-            return Err(DropReason::Duplicate);
+            return Err(DropReason::Duplicate.into());
         }
-        let key = seen_key(&ep.epoch.id, &sender, &device);
-        let seen: Vec<u64> = Items(&*self.store)
-            .get(&key)
-            .map_err(|_| DropReason::Counter)?
-            .unwrap_or_default();
+        // review C-1: an epoch pruned, then a device past the bound, before any store write
+        let store = Items(&*self.store);
+        let w = store.pruned(sid).await?;
+        if w.is_some_and(|w| ep.epoch.epoch <= w) {
+            return Err(DropReason::Pruned.into());
+        }
+        let dkey = devices_key(&ep.epoch, &sender);
+        let devices: Vec<String> = store.get(&dkey).await?.unwrap_or_default();
+        let new_device = !devices.contains(&device);
+        if new_device && devices.len() >= DEVICES_MAX {
+            return Err(DropReason::Devices.into());
+        }
+        let key = seen_key(&ep.epoch, &sender, &device);
+        let seen: Vec<u64> = store.get(&key).await?.unwrap_or_default();
         if seen.contains(&r.counter)
             || (seen.len() >= SEEN_MAX && seen.first().is_some_and(|m| r.counter <= *m))
         {
-            return Err(DropReason::Counter);
+            return Err(DropReason::Counter.into());
         }
         let pos = self.position(ep, &sender, &device, r.counter)?;
         let content = Arc::new(
@@ -289,8 +357,24 @@ impl PqChat {
                 .map_err(|_| DropReason::Content)?,
         );
         // counted only once it opened: a record that fails later spends nothing of the scope
+        if new_device {
+            let mut full = false;
+            store
+                .update::<Vec<String>, _>(&dkey, |v| {
+                    let mut v = v.unwrap_or_default();
+                    full = !v.contains(&device) && v.len() >= DEVICES_MAX;
+                    if !full && !v.contains(&device) {
+                        v.push(device.clone());
+                    }
+                    Ok(v)
+                })
+                .await?;
+            if full {
+                return Err(DropReason::Devices.into());
+            }
+        }
         let c = r.counter;
-        Items(&*self.store)
+        store
             .update::<Vec<u64>, _>(&key, |v| {
                 let mut v = v.unwrap_or_default();
                 if let Err(i) = v.binary_search(&c) {
@@ -301,7 +385,7 @@ impl PqChat {
                 }
                 Ok(v)
             })
-            .map_err(|_| DropReason::Counter)?;
+            .await?;
         self.chains().add_id(sid, id.clone());
         let p = content.with(Content::parse);
         self.show(ep, &r, &id, p, content.clone());
@@ -502,7 +586,11 @@ impl PqChat {
                 .find(|(_, e)| e.epoch.id == ep.epoch.parent)
                 .map(|(_, e)| e.epoch.admins.clone())
         };
-        self.stores_changed(&ep, parent.as_deref());
+        self.stores_changed(&ep, parent.as_deref()).await;
+        // review C-1: the epochs EPOCHS_KEPT or more below this one pruned (the watermark only rises)
+        if let Some(w) = ep.epoch.epoch.checked_sub(EPOCHS_KEPT) {
+            Items(&*self.store).prune(&sid, w).await?;
+        }
         if parent.is_some() && ep.epoch.epoch > 0 {
             let c = self
                 .net
@@ -517,33 +605,40 @@ impl PqChat {
                 self.saw_child(&ep.epoch.parent, &ep.epoch.id);
             }
         }
-        let mut kept = vec![];
         let key = pending_key(&sid);
         let ours = |h: &String| *h == crate::model::hex(&hint);
-        let waiting: Option<Vec<(String, String)>> = Items(&*self.store).get(&key)?;
-        if waiting.is_some_and(|v| v.iter().any(|(h, _)| ours(h))) {
-            Items(&*self.store).update::<Vec<(String, String)>, _>(&key, |v| {
-                let (mine, rest): (Vec<_>, Vec<_>) = v
-                    .unwrap_or_default()
-                    .into_iter()
-                    .partition(|(h, _)| ours(h));
-                kept = mine;
-                Ok(rest)
-            })?;
-        }
-        for (h, env) in kept {
-            if let Ok(b) = crate::model::unhex(&env) {
-                // a check that could not run (an RPC failure) keeps the envelope for the next use (R-7)
-                if self.receive_checked(&ep, b).await.is_err() {
-                    Items(&*self.store).update::<Vec<(String, String)>, _>(&key, |v| {
-                        let mut v = v.unwrap_or_default();
-                        v.push((h.clone(), env.clone()));
-                        Ok(v)
-                    })?;
+        let waiting: Vec<(String, String)> =
+            Items(&*self.store).get(&key).await?.unwrap_or_default();
+        // each kept envelope of this epoch read, and removed once read (shown or dropped); a check that could not run (an RPC
+        // failure) keeps it for the next use (R-7); a store fault stops here by its code, every unread one still kept
+        // (review C-3: removed only after the read, so a lock part-way loses none)
+        let (mut done, mut fault) = (vec![], None);
+        for x in waiting.into_iter().filter(|(h, _)| ours(h)) {
+            if let Ok(b) = crate::model::unhex(&x.1) {
+                match self.receive_checked(&ep, b).await {
+                    Err(e) if unchecked(&e) => continue,
+                    Err(e) => {
+                        fault = Some(e);
+                        break;
+                    }
+                    Ok(_) => {}
                 }
             }
+            done.push(x);
         }
-        Ok(ep)
+        if !done.is_empty() {
+            Items(&*self.store)
+                .update::<Vec<(String, String)>, _>(&key, |v| {
+                    let mut v = v.unwrap_or_default();
+                    v.retain(|x| !done.contains(x));
+                    Ok(v)
+                })
+                .await?;
+        }
+        match fault {
+            Some(e) => Err(e),
+            None => Ok(ep),
+        }
     }
 
     /// An envelope under `hint` handed in from a store of `session`: read under its epoch, or kept (at most
@@ -580,25 +675,29 @@ impl PqChat {
                     Incoming::Shown(r.message_id),
                     Some(r.record.sender.to_ascii_lowercase()),
                 ),
-                Err(d) => (Incoming::Dropped(d), None),
+                Err(Unread::Dropped(d)) => (Incoming::Dropped(d), None),
+                Err(Unread::Store(e)) => return Err(e),
             });
         }
         let item = (crate::model::hex(hint), crate::model::hex(&env));
-        Items(&*self.store).update::<Vec<(String, String)>, _>(&pending_key(&sid), |v| {
-            let mut v = v.unwrap_or_default();
-            v.push(item.clone());
-            while v.len() > PENDING_MAX {
-                v.remove(0);
-            }
-            Ok(v)
-        })?;
+        Items(&*self.store)
+            .update::<Vec<(String, String)>, _>(&pending_key(&sid), |v| {
+                let mut v = v.unwrap_or_default();
+                v.push(item.clone());
+                while v.len() > PENDING_MAX {
+                    v.remove(0);
+                }
+                Ok(v)
+            })
+            .await?;
         Ok((Incoming::Buffered, None))
     }
 
     /// How many envelopes `session` keeps for epochs not in use.
-    pub fn pending(&self, session: &str) -> Result<usize, PqChatError> {
+    pub async fn pending(&self, session: &str) -> Result<usize, PqChatError> {
         Ok(Items(&*self.store)
-            .get::<Vec<(String, String)>>(&pending_key(&session.to_ascii_lowercase()))?
+            .get::<Vec<(String, String)>>(&pending_key(&session.to_ascii_lowercase()))
+            .await?
             .map_or(0, |v| v.len()))
     }
 
@@ -749,8 +848,8 @@ impl PqChat {
         if !ep.epoch.has_member(&ua) {
             return Err(PqChatError::NotMember);
         }
-        let device = self.device()?;
-        let counter = self.take_counter(&ep.epoch.id, &device)?;
+        let device = self.device().await?;
+        let counter = self.take_counter(&ep.epoch, &device).await?;
         let heads = self
             .timelines()
             .get(&sid)

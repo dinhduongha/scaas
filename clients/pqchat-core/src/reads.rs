@@ -144,13 +144,15 @@ impl PqChat {
         }
         let key = format!("kem/{chain}/{}", ua.to_ascii_lowercase());
         let mut raised = false;
-        let kept = Items(&*self.store).update::<u64, _>(&key, |high| {
-            raised = high.is_some_and(|h| version > h);
-            if high.is_some_and(|h| version < h) {
-                return Err(PqChatError::KemVersionLowered);
-            }
-            Ok(version)
-        })?;
+        let kept = Items(&*self.store)
+            .update::<u64, _>(&key, |high| {
+                raised = high.is_some_and(|h| version > h);
+                if high.is_some_and(|h| version < h) {
+                    return Err(PqChatError::KemVersionLowered);
+                }
+                Ok(version)
+            })
+            .await?;
         Ok((kept, raised))
     }
 
@@ -228,7 +230,7 @@ impl PqChat {
     }
 }
 
-/// Where a session lives: the SDK profile of its home chain and its home instance (fixed for its life, UA-7 §4.2).
+/// Where a session lives: the SDK chain profile of its home chain and its home instance (fixed for its life, UA-7 §4.2).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SessionRef {
     pub chain: String,
@@ -364,6 +366,7 @@ impl PqChat {
         let items = Items(&*self.store);
         let mut w: Walked = items
             .get(&key)
+            .await
             .map_err(|_| DropReason::Control)?
             .unwrap_or_default();
         let mut chain = vec![(e, k)];
@@ -448,6 +451,7 @@ impl PqChat {
                 }
                 Ok(m)
             })
+            .await
             .map_err(|_| DropReason::Control)?;
         let (e, k) = chain.into_iter().next().ok_or(DropReason::Control)?;
         Ok((e, Some(k)))

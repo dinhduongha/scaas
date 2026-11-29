@@ -22,7 +22,7 @@ pub enum Family {
     Ton,
 }
 
-/// One endpoint of a profile's RPC or gateway list (CLI-RPC-02): `{url, class, label, auth}`; `auth` belongs to this endpoint
+/// One endpoint of a chain profile's RPC or gateway list (CLI-RPC-02): `{url, class, label, auth}`; `auth` belongs to this endpoint
 /// only and is built by the app from its own secret source.
 #[derive(Clone)]
 #[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
@@ -112,7 +112,7 @@ pub struct ChainProfile {
     pub family_params: Option<FamilyParams>,
     /// the chain's L1 data fee model of a self-relay quote (plan T38, spec §27.3; T26 B2-1): `OpStack` on Base, Celo and OP
     /// (the node's `params.l1_fee = "op-stack"`), added to `max_cost`; `InEstimate` on Arbitrum, in the gas limit; `Linea` on
-    /// Linea, in the fees; `None`: no L1 fee and no L1 read. EVM profiles only (`Argument` at
+    /// Linea, in the fees; `None`: no L1 fee and no L1 read. EVM chain profiles only (`Argument` at
     /// `Sdk::open` on another family)
     pub l1_fee: Option<L1Fee>,
     /// the kinds this chain cannot carry, disabled by the owner (2026-11-22, ARCH-POS-18 confirmed: OP, Arbitrum, Base mainnet
@@ -121,9 +121,9 @@ pub struct ChainProfile {
     /// `KindDisabled` before anything is signed. A name the SDK does not know is `Argument` at `Sdk::open`
     pub disabled_kinds: Vec<String>,
     /// Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-20 (2); the
-    /// profile's `pinnedReads`, default true): false on Moonbeam and Moonbase, whose RPC answers a read pinned by a made-up
+    /// chain profile's `pinnedReads`, default true): false on Moonbeam and Moonbase, whose RPC answers a read pinned by a made-up
     /// hash. With false, every pinned read (CLI-RPC-05: a decisive read, a read feeding a decryption) is refused by name,
-    /// `PinnedReadsUntrusted`; plain reads work. EVM profiles only (`Argument` at `Sdk::open` on another family)
+    /// `PinnedReadsUntrusted`; plain reads work. EVM chain profiles only (`Argument` at `Sdk::open` on another family)
     #[cfg_attr(feature = "uniffi", uniffi(default = true))]
     #[cfg_attr(
         feature = "wasm",
@@ -132,7 +132,7 @@ pub struct ChainProfile {
     pub pinned_reads: bool,
 }
 
-/// `ChainProfile::pinned_reads`'s default (a JS profile without the field): trusted.
+/// `ChainProfile::pinned_reads`'s default (a JS chain profile without the field): trusted.
 #[cfg(feature = "wasm")]
 pub(crate) fn pinned_reads_default() -> bool {
     true
@@ -145,15 +145,15 @@ pub(crate) fn pinned_reads_default() -> bool {
 pub enum L1Fee {
     /// OP Stack: `GasPriceOracle.getL1Fee(bytes)` (`0x4200…000F`) over the unsigned transaction, read at the quote's block
     OpStack,
-    /// the L1 cost charged as gas (Arbitrum, the profile's `in-estimate`): a table-quoted transaction's gas limit adds
+    /// the L1 cost charged as gas (Arbitrum, the chain profile's `in-estimate`): a table-quoted transaction's gas limit adds
     /// `NodeInterface.gasEstimateL1Component` (`0x…C8`) over its calldata, with the margin; an estimate holds it already
     InEstimate,
-    /// the L1 cost carried by the priority fee (Linea, the profile's `linea`): the fees are `linea_estimateGas`'s over the
+    /// the L1 cost carried by the priority fee (Linea, the chain profile's `linea`): the fees are `linea_estimateGas`'s over the
     /// transaction, never below the chain's own
     Linea,
 }
 
-/// A family's own profile data (spec §8.7 rule 2; decisions CLI-SDK-15's Changes of 2026-11-21).
+/// A family's own chain profile data (spec §8.7 rule 2; decisions CLI-SDK-15's Changes of 2026-11-21).
 #[derive(Debug, Clone)]
 #[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
@@ -161,7 +161,7 @@ pub enum L1Fee {
 #[cfg_attr(feature = "wasm", serde(deny_unknown_fields))]
 pub enum FamilyParams {
     /// Cosmos: the chain id the gateways' `node_info` must name (the identity a Cosmos node answers; `chain_uid` stays the
-    /// profile's 32-byte network id), the REST gateways with their policy (the profile's `rpc` are the CometBFT endpoints),
+    /// chain profile's 32-byte network id), the REST gateways with their policy (the chain profile's `rpc` are the CometBFT endpoints),
     /// the native denom and the bech32 prefix of the chain's addresses
     Cosmos {
         chain_id: String,
@@ -182,14 +182,14 @@ pub enum FamilyParams {
     /// and the XLM SAC contract (`C…`), pinned, whose balance entry is a `C…` holder's native XLM (never derived here)
     Soroban { passphrase: String, xlm_sac: String },
     /// Sui: the GraphQL endpoints the reads go to, with their policy (public fullnodes refuse JSON-RPC, docs/networks/sui.md
-    /// §14; the profile's `rpc` are the JSON-RPC endpoints), each named by `chain_uid`, the genesis checkpoint's digest, whose
+    /// §14; the chain profile's `rpc` are the JSON-RPC endpoints), each named by `chain_uid`, the genesis checkpoint's digest, whose
     /// 32 bytes in base58 `chainIdentifier` must answer
     Sui {
         graphql: Vec<EndpointConfig>,
         #[cfg_attr(feature = "wasm", serde(with = "crate::wasm::PolicyDef"))]
         graphql_policy: Policy,
     },
-    /// Polkadot Hub's Substrate side on its EVM profile (decisions CLI-SDK-32's Change of 2026-11-22, plan T32's read part): the
+    /// Polkadot Hub's Substrate side on its EVM chain profile (decisions CLI-SDK-32's Change of 2026-11-22, plan T32's read part): the
     /// Substrate JSON-RPC endpoints with their policy, each named by `genesis` (`0x` + 64 hex, `chain_getBlockHash(0)`), and the
     /// SS58 prefix of the chain's addresses (0 to 16,383, not 46 or 47); `balances` of an SS58 id reads its `System.Account`
     /// there. The same params serve the relay chain's Substrate side
@@ -779,7 +779,7 @@ impl GasBase {
     }
 }
 
-/// A token of a profile's reviewed list (spec §8.2).
+/// A token of a chain profile's reviewed list (spec §8.2).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
@@ -807,7 +807,7 @@ pub struct Limits {
     /// scrypt, Argon2id, proofs, slow key generation at once
     pub max_concurrent_heavy: u32,
     /// the longest an operation's `validUntil` may lie ahead of the SDK's clock, in seconds (the signing check's window), where
-    /// a profile names none
+    /// a chain profile names none
     pub max_valid_secs: u64,
     pub event_queue: u32,
     /// how long a terminal operation row stays in `sdk.state` after it ended, in seconds (default 90 days); a non-terminal row
@@ -825,7 +825,7 @@ pub struct Limits {
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct NativeCap {
-    /// the profile's key
+    /// the chain profile's key
     pub chain: String,
     /// decimal, the chain's smallest unit (stroops on Soroban)
     pub max: String,
@@ -864,7 +864,7 @@ pub type Clock = std::sync::Arc<dyn Fn() -> u64 + Send + Sync>;
 #[derive(Clone)]
 #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 pub struct SdkConfig {
-    pub profiles: Vec<ChainProfile>,
+    pub chain_profiles: Vec<ChainProfile>,
     /// where the keystore and the SDK's state live (spec §6.9); `FileStore` on native by default
     pub store: Arc<dyn SecureStore>,
     /// passkeys, platform secrets, secure-element keys (spec §6.10); `None`: passphrase only
@@ -875,7 +875,7 @@ pub struct SdkConfig {
     pub limits: Limits,
     /// the clock an operation's `validUntil` is held to; `None`: the device's
     pub clock: Option<Clock>,
-    /// module gas tables (a module above the SDK ships its own, [`GasTable::parse`]); a chain uses one only when its profile
+    /// module gas tables (a module above the SDK ships its own, [`GasTable::parse`]); a chain uses one only when its chain profile
     /// names it in `gas_opt_in`; the name `reference` is the SDK's own and refused here (`Argument`), as are two of one name
     pub gas_tables: Vec<GasTable>,
 }
@@ -883,7 +883,7 @@ pub struct SdkConfig {
 impl std::fmt::Debug for SdkConfig {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("SdkConfig")
-            .field("profiles", &self.profiles)
+            .field("chain_profiles", &self.chain_profiles)
             .field("authenticator", &self.authenticator.is_some())
             .field("rp_id", &self.rp_id)
             .field("runtime", &self.runtime)

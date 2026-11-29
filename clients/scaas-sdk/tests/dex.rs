@@ -91,7 +91,7 @@ async fn setup(gateways: usize, dead: usize) -> T {
     setup_with(gateways, dead, |_| {}).await
 }
 
-/// [`setup`] with the profile changed by `edit` before `Sdk::open` (T26 B2-8: a profile that disables a kind).
+/// [`setup`] with the chain profile changed by `edit` before `Sdk::open` (T26 B2-8: a chain profile that disables a kind).
 async fn setup_with(gateways: usize, dead: usize, edit: impl FnOnce(&mut ChainProfile)) -> T {
     let v = load();
     let salt = v["ops"]["UABurn"]["domains"]["token"]["domain"]["salt"]
@@ -147,7 +147,7 @@ async fn setup_with(gateways: usize, dead: usize, edit: impl FnOnce(&mut ChainPr
             gws.push(endpoint(&serve(chain.clone()).await));
         }
     }
-    let mut profile = ChainProfile {
+    let mut chain_profile = ChainProfile {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
@@ -191,9 +191,9 @@ async fn setup_with(gateways: usize, dead: usize, edit: impl FnOnce(&mut ChainPr
         disabled_kinds: vec![],
         family_params: None,
     };
-    edit(&mut profile);
+    edit(&mut chain_profile);
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![profile],
+        chain_profiles: vec![chain_profile],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -437,7 +437,7 @@ async fn place_posts_the_named_order_signed_in_its_form() {
         c.gw_info["chains"][0]["chain_uid"] = json!(fake_chain::hash_of(9));
         (uid, c.bodies.len())
     };
-    assert_eq!(code(dex.place(p).await), "ProfileMismatch");
+    assert_eq!(code(dex.place(p).await), "ChainProfileMismatch");
     {
         let mut c = t.chain.lock().unwrap();
         assert_eq!(c.bodies.len(), n);
@@ -576,7 +576,7 @@ async fn cancel_and_wrap_rows_equal_the_vectors() {
             .review()
             .iter()
             .any(|f| f.name == "target" && f.value == WRAPPER));
-        // a wrapper off the profile's list
+        // a wrapper off the chain profile's list
         let off = WrapOrder {
             wrapped_token: UNLISTED.into(),
             ..req
@@ -684,9 +684,9 @@ async fn a_group_is_no_order_signer() {
     );
 }
 
-/// T26 B2-8: the DEX's own signing path holds `Op::prepare`'s two checks. A UA signer of a kind the profile disables is
+/// T26 B2-8: the DEX's own signing path holds `Op::prepare`'s two checks. A UA signer of a kind the chain profile disables is
 /// `KindDisabled` at the trade and liquidity prepares and at `cancel_all`, before anything is read or signed; `sign_order`
-/// checks the order's window against the head's time when it signs, not the prepare's. Controls: the same signer on a profile
+/// checks the order's window against the head's time when it signs, not the prepare's. Controls: the same signer on a chain profile
 /// that does not disable its kind prepares; an order signed before its window ends signs.
 #[tokio::test(flavor = "multi_thread")]
 async fn dex_signing_holds_the_kind_gate_and_a_fresh_clock() {

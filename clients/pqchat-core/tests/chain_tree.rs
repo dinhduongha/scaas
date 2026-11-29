@@ -337,6 +337,7 @@ async fn chain_tree_session() {
     // C47: the device's next path-less Add on this head takes the next `try`
     let tries: Value = pqchat_core::Items(&*alice_store)
         .get(&format!("tree/tries/{}", s.session_id.to_ascii_lowercase()))
+        .await
         .unwrap()
         .expect("the try counter");
     assert_eq!(
@@ -370,8 +371,8 @@ async fn chain_tree_session() {
         .use_epoch(&s, pq.tree_open(&s, &a1, &head1).unwrap())
         .await
         .unwrap();
-    pq.confirm_stores(&ea).unwrap();
-    pq.consent_chain_spend(&s.session_id, true).unwrap();
+    pq.confirm_stores(&ea).await.unwrap();
+    pq.consent_chain_spend(&s.session_id, true).await.unwrap();
     let o = SendOpts {
         payer: l.payer.clone(),
         post: false,
@@ -390,8 +391,8 @@ async fn chain_tree_session() {
         .use_epoch(&s, pc.tree_open(&s, &c1s, &head1).unwrap())
         .await
         .unwrap();
-    pc.confirm_stores(&ec).unwrap();
-    pc.accept(&s, true).unwrap();
+    pc.confirm_stores(&ec).await.unwrap();
+    pc.accept(&s, true).await.unwrap();
     let store = info(&l).stores[0].clone();
     assert_eq!(pc.read_chain_store(&ec, &store).await.unwrap(), 1);
     assert!(pc

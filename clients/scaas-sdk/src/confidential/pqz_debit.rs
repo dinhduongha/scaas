@@ -190,7 +190,7 @@ fn no_verdict() -> Value {
 impl super::Confidential {
     /// Prepares `UAPqzTransferSingle` (spec §9.2): the holder's words and the recipient's (and the auditor's) current key read at
     /// the final block, the proof by the facade, `PqzAuth` signed by `submit` first. `WalletLocked`, `ChainUnknown`,
-    /// `ProfileMismatch`, `TokenUncatalogued`, `PqzOpeningUnsupported`, `PqzSetMismatch`, `LegKeyMismatch`,
+    /// `ChainProfileMismatch`, `TokenUncatalogued`, `PqzOpeningUnsupported`, `PqzSetMismatch`, `LegKeyMismatch`,
     /// `ReceiverUnregistered`, `VerdictRefused` (an `OFFCHAIN` token), `Argument` (a word set the facade refuses, a balance
     /// below the amount and fee), the pool's codes.
     pub async fn prepare_pqz_transfer(&self, r: PqzTransfer) -> Result<Arc<Prepared>, SdkError> {
@@ -351,16 +351,16 @@ impl super::Confidential {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                // a profile disabling `pqz` refuses before any read, proof or verdict request (T26 B2-11)
+                // a chain profile disabling `pqz` refuses before any read, proof or verdict request (T26 B2-11)
                 crate::op::kind_enabled(&evm(&sdk, &d.chain)?.0, "pqz")?;
                 let (ua, key) = holder(&sdk, &d.signer, d.key_version)?;
                 if let Form::Multi { legs, decoys, .. } = &mut d.form {
                     *legs = drawn(&sdk, &d.signer, d.key_version, &d.chain, &ua, legs, *decoys).await?;
                 }
                 let pk = key.1.pk();
-                let (profile, chain_id, pool) = evm(&sdk, &d.chain)?;
+                let (chain_profile, chain_id, pool) = evm(&sdk, &d.chain)?;
                 let t = addr20(&d.token.to_ascii_lowercase())?;
-                let uid: W = unhex(&profile.chain_uid)?.try_into().map_err(|_| SdkError::Argument)?;
+                let uid: W = unhex(&chain_profile.chain_uid)?.try_into().map_err(|_| SdkError::Argument)?;
                 let others: Vec<W> = match &d.form {
                     Form::Single { to, .. } => vec![*to],
                     Form::Multi { legs, .. } => legs.iter().map(|l| l.0).collect(),

@@ -311,7 +311,8 @@ fn parse_payload(pl: &[u8]) -> Result<ImportReview, Refusal> {
     let label = r.field(4)?;
     let l: Label = serde_json::from_slice(label).map_err(|_| no("label"))?;
     let name = Zeroizing::new(l.name);
-    let canonical = label_json(&name, l.hidden);
+    // an export's label never names a platform wrap (review H-8): `platform` there is not canonical
+    let canonical = label_json(&name, l.hidden, None);
     let ok =
         canonical.is_ok_and(|c| c[..] == *label) && check_name(&name).is_ok_and(|n| n == *name);
     if !ok {
@@ -445,8 +446,10 @@ fn field<'a>(v: &'a mut Ordered, key: &str) -> Option<&'a mut Ordered> {
 }
 
 /// `sdk.state` with every operation a chain fact has not ended (`landed`, `reverted`, `consumed`, `expired`) marked
-/// `imported` in its `state`: none is sent or followed without the user's word. Its keys keep their order (the SDK's own:
-/// `rev` first). A state of no such form (`ops`, each with a string `state`) is refused (`item`).
+/// `imported` in its `state`: none is sent or followed without the user's word; its `cursors` dropped (review B-10: a
+/// cursor as written would set where a watch starts, `u64::MAX` silencing it for good; the watch starts again). Its other
+/// keys keep their order (the SDK's own: `rev` first). A state of no such form (`ops`, each with a string `state`) is
+/// refused (`item`).
 // ponytail: the parsed strings are plain heap copies, freed unwiped, as the SDK's parse of the same item
 fn mark_imported(bytes: &[u8]) -> Result<Zeroizing<Vec<u8>>, Refusal> {
     use serde_json::Value;
@@ -454,6 +457,9 @@ fn mark_imported(bytes: &[u8]) -> Result<Zeroizing<Vec<u8>>, Refusal> {
         return Err(no("item"));
     }
     let mut v: Ordered = serde_json::from_slice(bytes).map_err(|_| no("item"))?;
+    if let Ordered::Object(f) = &mut v {
+        f.retain(|(k, _)| k != "cursors");
+    }
     let Some(Ordered::Array(ops)) = field(&mut v, "ops") else {
         return Err(no("item"));
     };
@@ -532,7 +538,7 @@ impl OpenProfile {
         let (argon, salt) = k.check(self.kdf_max_kib)?;
         let (env, _) = read_envelope(self.core.dir(), &info.id)?.ok_or(Error::ProfileFormat)?;
         self.check_pass(&env, profile_pass)?;
-        let label = label_json(&info.name, info.hidden)?;
+        let label = label_json(&info.name, info.hidden, None)?;
         let mut s = self.settings()?;
         s.credentials.clear();
         let mut items = Vec::new();
@@ -625,7 +631,7 @@ impl Profiles {
         let keys = Arc::new(ProfileKeys::new());
         let built = (|| {
             keys.create_dek().map_err(kdf_code)?;
-            env.label = Some(seal_label(&keys, &id, env.rev, &name, hidden)?);
+            env.label = Some(seal_label(&keys, &id, env.rev, &name, hidden, None)?);
             let wrap = {
                 let _h = self.heavy.acquire();
                 keys.wrap_pass(passphrase, &salt, argon, &env.public_json()?)

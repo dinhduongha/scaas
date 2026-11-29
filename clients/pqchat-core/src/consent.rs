@@ -71,20 +71,28 @@ fn drop_err(d: DropReason) -> PqChatError {
 
 impl PqChat {
     /// Every session this device knows, by id.
-    pub fn known(&self) -> Result<BTreeMap<String, Known>, PqChatError> {
-        Ok(Items(&*self.store).get(KNOWN)?.unwrap_or_default())
+    pub async fn known(&self) -> Result<BTreeMap<String, Known>, PqChatError> {
+        match Items(&*self.store).get(KNOWN).await {
+            Ok(m) => Ok(m.unwrap_or_default()),
+            // rolled back: deleted unread, rebuilt from the chain by recovery (CLI-PQC-09)
+            Err(e) => self
+                .reset_rolled_back(KNOWN, e)
+                .await
+                .map(|()| BTreeMap::new()),
+        }
     }
 
     /// `session`'s consent on this device (`None`: never seen here).
-    pub fn consent(&self, session: &str) -> Result<Option<Consent>, PqChatError> {
+    pub async fn consent(&self, session: &str) -> Result<Option<Consent>, PqChatError> {
         Ok(self
-            .known()?
+            .known()
+            .await?
             .get(&session.to_ascii_lowercase())
             .map(|k| k.consent))
     }
 
     /// `s` recorded with `consent` (`force`: replacing the one held; else only when none is).
-    pub(crate) fn set_consent(
+    pub(crate) async fn set_consent(
         &self,
         s: &SessionRef,
         consent: Consent,
@@ -92,7 +100,7 @@ impl PqChat {
     ) -> Result<Consent, PqChatError> {
         let sid = s.session_id.to_ascii_lowercase();
         let mut out = consent;
-        Items(&*self.store).update::<BTreeMap<String, Known>, _>(KNOWN, |m| {
+        let mut f = |m: Option<BTreeMap<String, Known>>| {
             let mut m = m.unwrap_or_default();
             match m.get(&sid) {
                 Some(k) if !force => out = k.consent,
@@ -103,17 +111,21 @@ impl PqChat {
                 }
             }
             Ok(m)
-        })?;
+        };
+        if let Err(e) = Items(&*self.store).update(KNOWN, &mut f).await {
+            self.reset_rolled_back(KNOWN, e).await?;
+            Items(&*self.store).update(KNOWN, &mut f).await?;
+        }
         Ok(out)
     }
 
-    pub(crate) fn is_accepted(&self, session: &str) -> Result<bool, PqChatError> {
-        Ok(self.consent(session)? == Some(Consent::Accepted))
+    pub(crate) async fn is_accepted(&self, session: &str) -> Result<bool, PqChatError> {
+        Ok(self.consent(session).await? == Some(Consent::Accepted))
     }
 
     /// `SessionPending` unless the user accepted `session` on this device.
-    pub(crate) fn require_accepted(&self, session: &str) -> Result<(), PqChatError> {
-        if self.is_accepted(session)? {
+    pub(crate) async fn require_accepted(&self, session: &str) -> Result<(), PqChatError> {
+        if self.is_accepted(session).await? {
             Ok(())
         } else {
             Err(PqChatError::SessionPending)
@@ -124,21 +136,22 @@ impl PqChat {
     /// [`PqChat::open_session`]): the store list of the epoch last shown by [`PqChat::preview`] is confirmed with it, so a
     /// later epoch's new store waits for the user's confirmation (CLI-PQC-06). Accepted without a preview, the list of the
     /// latest epoch at the first open is confirmed.
-    pub fn accept(&self, s: &SessionRef, chain_spend: bool) -> Result<(), PqChatError> {
-        self.set_consent(s, Consent::Accepted, true)?;
+    pub async fn accept(&self, s: &SessionRef, chain_spend: bool) -> Result<(), PqChatError> {
+        self.set_consent(s, Consent::Accepted, true).await?;
         self.set_prefs(&s.session_id, |p| {
             for e in &p.seen.clone() {
                 if !p.confirmed.contains(e) {
                     p.confirmed.push(e.clone());
                 }
             }
-        })?;
-        self.consent_chain_spend(&s.session_id, chain_spend)
+        })
+        .await?;
+        self.consent_chain_spend(&s.session_id, chain_spend).await
     }
 
     /// The user declines `s`: recorded on this device, nothing written, nothing sent.
-    pub fn decline(&self, s: &SessionRef) -> Result<(), PqChatError> {
-        self.set_consent(s, Consent::Declined, true)?;
+    pub async fn decline(&self, s: &SessionRef) -> Result<(), PqChatError> {
+        self.set_consent(s, Consent::Declined, true).await?;
         Ok(())
     }
 
@@ -168,7 +181,8 @@ impl PqChat {
         let handle = self.info(&ep)?;
         let info = crate::stores::read_info(&handle)?;
         // what an acceptance confirms (CLI-PQC-06: the list the user saw, not a later epoch's)
-        self.set_prefs(&s.session_id, |p| p.seen = info.stores.clone())?;
+        self.set_prefs(&s.session_id, |p| p.seen = info.stores.clone())
+            .await?;
         if let (Some(room), Some(t)) = (room_of(&info.stores), self.matrix()) {
             // a room the transport refuses to hold (scaas-matrix: one the account already uses as a Matrix room) is not
             // this session's: the preview fails closed
@@ -207,15 +221,15 @@ impl PqChat {
     /// chain stores (`storedRange`) and the room's history. A chain store that cannot be read is skipped with its code
     /// ([`Opened::skipped`]), the others and the room read.
     pub async fn open_session(&self, s: &SessionRef, me: &Me) -> Result<Opened, PqChatError> {
-        self.require_accepted(&s.session_id)?;
+        self.require_accepted(&s.session_id).await?;
         let latest = self.latest_epoch(s).await?;
         let ep = self
             .open_epoch(s, &latest, &me.key, &me.ua.to_ascii_lowercase(), None)
             .await
             .map_err(drop_err)?;
         let ep = self.use_epoch(s, ep).await?;
-        if self.prefs(&s.session_id)?.confirmed.is_empty() {
-            self.confirm_stores(&ep)?;
+        if self.prefs(&s.session_id).await?.confirmed.is_empty() {
+            self.confirm_stores(&ep).await?;
         }
         let info = self.info_of(&ep)?;
         let (mut shown, mut skipped, mut behind) = (0, vec![], vec![]);

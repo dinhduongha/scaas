@@ -330,9 +330,9 @@ async fn pending_session_reaches_nothing() {
     assert_eq!(bob.unwrap_calls(), 1);
     assert_eq!(c.calls_of("hold_invite"), std::slice::from_ref(&room));
     assert_eq!(c.acting(), 0);
-    bob.decline(&sr).unwrap();
+    bob.decline(&sr).await.unwrap();
     assert_eq!(
-        bob.consent(&sr.session_id).unwrap(),
+        bob.consent(&sr.session_id).await.unwrap(),
         Some(Consent::Declined)
     );
     assert_eq!(w.net.writes(), 0);
@@ -384,7 +384,7 @@ async fn accepted_reads_the_stores_and_the_room() {
     bob.attach_matrix(c.clone());
     bob.sessions(&me(&w.bob)).await.unwrap();
     let sr = sref(&s.e);
-    bob.accept(&sr, true).unwrap();
+    bob.accept(&sr, true).await.unwrap();
     let o = bob.open_session(&sr, &me(&w.bob)).await.unwrap();
     assert_eq!((o.room, o.shown), (RoomUse::Bound, 3));
     assert_eq!(bob.timeline(&sr.session_id).len(), 3);
@@ -421,7 +421,7 @@ async fn open_skips_an_unservable_chain_store() {
     bob.attach_matrix(Client::new(&server, BOB));
     bob.sessions(&me(&w.bob)).await.unwrap();
     let sr = sref(&s.e);
-    bob.accept(&sr, true).unwrap();
+    bob.accept(&sr, true).await.unwrap();
     let o = bob.open_session(&sr, &me(&w.bob)).await.unwrap();
     assert_eq!((o.room, o.shown), (RoomUse::Bound, 2));
     assert_eq!(o.skipped, [(1, "InstanceUnlisted".to_string())]);
@@ -449,7 +449,7 @@ async fn open_does_not_confirm_a_rekeyed_store() {
     let bob = device(&w, Arc::new(MemoryStore::new()));
     bob.sessions(&me(&w.bob)).await.unwrap();
     let sr = sref(&s0.e);
-    bob.accept(&sr, true).unwrap();
+    bob.accept(&sr, true).await.unwrap();
     assert!(bob
         .open_session(&sr, &me(&w.bob))
         .await
@@ -522,7 +522,7 @@ async fn accept_confirms_the_previewed_list() {
     at_home(&w, &s0.e, 2, &s1.e.id);
     nothing_at(&w, HOME, &s1.k);
     nothing_at(&w, REPLICA, &s1.k);
-    bob.accept(&sr, true).unwrap();
+    bob.accept(&sr, true).await.unwrap();
     let o = bob.open_session(&sr, &me(&w.bob)).await.unwrap();
     assert_eq!(o.epoch.epoch.id, s1.e.id);
     assert_eq!(o.skipped, [(1, "StoreUnconfirmed".to_string())]);
@@ -549,7 +549,7 @@ async fn first_open_keeps_the_spend_consent() {
     let bob = device(&w, Arc::new(MemoryStore::new()));
     bob.sessions(&me(&w.bob)).await.unwrap();
     let sr = sref(&s.e);
-    bob.accept(&sr, true).unwrap();
+    bob.accept(&sr, true).await.unwrap();
     assert!(bob
         .open_session(&sr, &me(&w.bob))
         .await
@@ -589,7 +589,7 @@ async fn bob_accepted(w: &World, s: &Signed) -> (Arc<PqChat>, pqchat_core::reads
     let bob = device(w, Arc::new(MemoryStore::new()));
     bob.sessions(&me(&w.bob)).await.unwrap();
     let sr = sref(&s.e);
-    bob.accept(&sr, true).unwrap();
+    bob.accept(&sr, true).await.unwrap();
     (bob, sr)
 }
 
@@ -763,7 +763,7 @@ async fn fresh_device_asks_again() {
     let _one = ONE.lock().await;
     let w = ready().await;
     let s = found_one(&w, vec![chain_entry(HOME)]).await;
-    w.pq.accept(&sref(&s.e), true).unwrap();
+    w.pq.accept(&sref(&s.e), true).await.unwrap();
     let kept = w.pq.sessions(&me(&w.alice)).await.unwrap();
     assert_eq!(
         (kept[0].consent, kept[0].info.as_deref().map(name_of)),
@@ -783,28 +783,31 @@ async fn fresh_device_asks_again() {
 async fn device_bound_to_its_anchor() {
     let _one = ONE.lock().await;
     let w = ready().await;
-    let d1 = w.pq.start_device(Some("anchor-a".into())).unwrap();
-    assert_eq!(w.pq.start_device(Some("anchor-a".into())).unwrap(), d1);
-    assert_eq!(w.pq.device().unwrap(), d1);
+    let d1 = w.pq.start_device(Some("anchor-a".into())).await.unwrap();
+    assert_eq!(
+        w.pq.start_device(Some("anchor-a".into())).await.unwrap(),
+        d1
+    );
+    assert_eq!(w.pq.device().await.unwrap(), d1);
     let copied = device(&w, Arc::new(w.store.copy()));
     assert_eq!(
-        copied.device().unwrap(),
+        copied.device().await.unwrap(),
         d1,
         "the copy holds the id until its start"
     );
-    let d2 = copied.start_device(Some("anchor-b".into())).unwrap();
+    let d2 = copied.start_device(Some("anchor-b".into())).await.unwrap();
     assert_ne!(d2, d1);
     let missing = device(&w, Arc::new(w.store.copy()));
-    let d3 = missing.start_device(None).unwrap();
+    let d3 = missing.start_device(None).await.unwrap();
     assert!(d3 != d1 && d3 != d2);
-    assert_ne!(missing.start_device(None).unwrap(), d3);
+    assert_ne!(missing.start_device(None).await.unwrap(), d3);
     let fresh = device(&w, Arc::new(MemoryStore::new()));
-    assert!(![d1.clone(), d2.clone()].contains(&fresh.device().unwrap()));
+    assert!(![d1.clone(), d2.clone()].contains(&fresh.device().await.unwrap()));
     // sends of the original and the copy under one epoch: distinct chains, counter 0 each
     let s = found_one(&w, vec![chain_entry(HOME)]).await;
     let mut ids = vec![];
     for pq in [&w.pq, &copied] {
-        pq.accept(&sref(&s.e), true).unwrap();
+        pq.accept(&sref(&s.e), true).await.unwrap();
         pq.use_epoch(&sref(&s.e), s.open()).await.unwrap();
         let out = pq
             .seal(&sref(&s.e), &me(&w.alice), &txt("x"), None)
@@ -838,7 +841,7 @@ async fn locked_events_kept_and_read_at_unlock() {
     let c = Client::new(&server, BOB);
     bob.attach_matrix(c.clone());
     bob.sessions(&me(&w.bob)).await.unwrap();
-    bob.accept(&sref(&s.e), false).unwrap();
+    bob.accept(&sref(&s.e), false).await.unwrap();
     assert_eq!(
         bob.open_session(&sref(&s.e), &me(&w.bob))
             .await
@@ -880,15 +883,15 @@ async fn locked_events_kept_and_read_at_unlock() {
             MatrixIn::Kept
         );
     }
-    assert_eq!(bob.kept(&room).unwrap(), (LOCKED_MAX, true));
-    assert_eq!(bob.kept(&other).unwrap(), (1, false));
+    assert_eq!(bob.kept(&room).await.unwrap(), (LOCKED_MAX, true));
+    assert_eq!(bob.kept(&other).await.unwrap(), (1, false));
     assert_eq!(w.net.reads.lock().unwrap().len(), reads);
     assert_eq!(c.calls.lock().unwrap().len(), calls);
     assert_eq!(w.net.writes(), 0);
     let shown = bob.resume(&me(&w.bob)).await.unwrap();
     assert_eq!(shown as u64, total);
     assert_eq!(bob.timeline(&s.e.session_id).len() as u64, total);
-    assert_eq!(bob.kept(&room).unwrap(), (0, false));
+    assert_eq!(bob.kept(&room).await.unwrap(), (0, false));
     assert!(c.calls_of("send_event").is_empty());
     assert_eq!(w.net.writes(), 0);
 }
@@ -958,4 +961,95 @@ async fn ev(w: &World, from: &Acc, s: &Signed, counter: u64) -> RoomEvent {
         sender: ALICE.into(),
         content: matrix::event(&m.hint, &m.env).to_string().into_bytes(),
     }
+}
+
+/// A store whose item `key` fails with a fault while armed; the unread delete of it disarms and removes it: a rolled-back
+/// item of the profile store (controller 2026-11-29 call 5).
+#[derive(Default)]
+struct Rolling {
+    inner: MemoryStore,
+    armed: std::sync::Mutex<Option<(String, pqchat_core::StoreFault)>>,
+}
+
+impl Rolling {
+    fn arm(&self, key: &str, f: pqchat_core::StoreFault) {
+        *self.armed.lock().unwrap() = Some((key.into(), f));
+    }
+    fn check(&self, key: &str) -> Result<(), pqchat_core::StoreFault> {
+        match &*self.armed.lock().unwrap() {
+            Some((k, f)) if k == key => Err(*f),
+            _ => Ok(()),
+        }
+    }
+}
+
+impl pqchat_core::PqChatStore for Rolling {
+    fn load(&self, key: &str) -> Result<Option<pqchat_core::Item>, pqchat_core::StoreFault> {
+        self.check(key)?;
+        self.inner.load(key)
+    }
+    fn replace(&self, key: &str, expected: u64, v: &[u8]) -> Result<bool, pqchat_core::StoreFault> {
+        self.check(key)?;
+        self.inner.replace(key, expected, v)
+    }
+    fn delete_unread(&self, key: &str) -> Result<(), pqchat_core::StoreFault> {
+        let mut a = self.armed.lock().unwrap();
+        if a.as_ref()
+            .is_some_and(|(k, f)| k == key && *f == pqchat_core::StoreFault::ProfileRollback)
+        {
+            *a = None;
+        }
+        self.inner.delete_unread(key)
+    }
+}
+
+/// Controller 2026-11-29 call 5 (CLI-PQC-09, state-only recovery): a rolled-back `sessions` (the store's `ProfileRollback`) is
+/// deleted unread, the app told (`ItemReset` with no session), read as absent, and rebuilt from the chain by recovery as on a
+/// fresh device: the session found again and pending (asked again), never the rolled-back consent. A rolled-back
+/// `prefs/<session>` read at the session's open is deleted unread, the app told (`ItemReset` with the session), the defaults
+/// used (the stores confirmed again at that first open). Twin: another store fault on `sessions` (`ProfileLocked`) is
+/// returned by its code, nothing deleted, no event.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rolled_back_session_list_is_rebuilt_from_the_chain() {
+    use pqchat_core::{PqChatStore, StoreFault};
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let s = found_one(&w, vec![chain_entry(HOME)]).await;
+    let store = Arc::new(Rolling::default());
+    let bob = PqChat::with_net(w.app.clone(), w.net.clone(), store.clone(), conf());
+    bob.sessions(&me(&w.bob)).await.unwrap();
+    bob.accept(&sref(&s.e), true).await.unwrap();
+    assert_eq!(bob.consent(&s.e.id).await.unwrap(), Some(Consent::Accepted));
+    let reset = |b: &PqChat| {
+        b.events()
+            .into_iter()
+            .filter(|e| matches!(e, Event::ItemReset { .. }))
+            .collect::<Vec<_>>()
+    };
+    let prefs = format!("prefs/{}", s.e.id.to_ascii_lowercase());
+    store.arm(&prefs, StoreFault::ProfileRollback);
+    bob.open_session(&sref(&s.e), &me(&w.bob)).await.unwrap();
+    assert_eq!(
+        reset(&bob),
+        [Event::ItemReset {
+            session: Some(s.e.id.to_ascii_lowercase())
+        }]
+    );
+    let p: Value =
+        serde_json::from_slice(&store.inner.load(&prefs).unwrap().unwrap().value).unwrap();
+    assert_eq!(p["confirmed"].as_array().map(Vec::len), Some(1), "{p}");
+    store.arm("sessions", StoreFault::ProfileLocked);
+    assert_eq!(code(bob.known().await), "ProfileLocked");
+    assert!(
+        store.inner.load("sessions").unwrap().is_some(),
+        "nothing deleted"
+    );
+    assert!(reset(&bob).is_empty());
+    store.arm("sessions", StoreFault::ProfileRollback);
+    assert!(bob.known().await.unwrap().is_empty());
+    assert_eq!(reset(&bob), [Event::ItemReset { session: None }]);
+    assert!(store.inner.load("sessions").unwrap().is_none());
+    let f = bob.sessions(&me(&w.bob)).await.unwrap();
+    assert_eq!((f.len(), f[0].consent), (1, Consent::Pending));
+    assert_eq!(bob.consent(&s.e.id).await.unwrap(), Some(Consent::Pending));
 }

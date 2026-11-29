@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Solana's balances (spec §8.7, Solana row; docs/networks/solana.md): through the profile's JSON-RPC endpoints, each named by
+//! Solana's balances (spec §8.7, Solana row; docs/networks/solana.md): through the chain profile's JSON-RPC endpoints, each named by
 //! the cluster's genesis hash (`chain_uid`'s 32 bytes in base58). A read set is one JSON-RPC batch (`scaas-rpc`
 //! `Solana::batch`: its calls answered together) at `finalized`: the holder's `getBalance` (lamports, a u64 integer) and, per
 //! listed mint, `getTokenAccountsByOwner(pda, {mint}, jsonParsed)` on the owner's SCaaS Account, the `["acct", owner]` program
@@ -175,7 +175,12 @@ pub(crate) async fn balances(c: &Chain, id: &str) -> Result<Balances, SdkError> 
         return Err(SdkError::Argument);
     };
     let sol = sol.as_ref();
-    let mints: Vec<String> = c.profile.tokens.iter().map(|t| t.address.clone()).collect();
+    let mints: Vec<String> = c
+        .chain_profile
+        .tokens
+        .iter()
+        .map(|t| t.address.clone())
+        .collect();
     let owner = key(id).ok_or(SdkError::Argument)?;
     if !mints.iter().all(|m| key(m).is_some()) {
         return Err(SdkError::Argument);
@@ -200,7 +205,7 @@ pub(crate) async fn balances(c: &Chain, id: &str) -> Result<Balances, SdkError> 
         block,
         native,
         tokens: c
-            .profile
+            .chain_profile
             .tokens
             .iter()
             .zip(amounts)

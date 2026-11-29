@@ -17,7 +17,7 @@ rules: `docs/contracts/` (start at `docs/contracts/README.md`); reasons and old 
 | Accounts and wallets | `account/SmartKeyAccount.sol` (+ factory), `wallet/MandateWallet.sol` | built |
 | Hedera | `hedera/` | built and kept unchanged (owner 2026-11-26): HIP-632 / long-zero helpers and the HTS calls (`0x167`) behind `IS_HEDERA`; Hedera is a tier-3 chain, not yet eligible, nothing deployed there ([networks/hedera.md](../../docs/networks/hedera.md)) |
 | Shared | `common/` (`MetaTxLib`, `FeePolicy`, `SigCheck`, `SaltedEIP712`, `SSTORE2`, curves and hashes) | built |
-| Chain profiles | `chains/<key>/` (`profile.json`, `README.md`) | one per EVM chain; each README states the chain's tier ([NET-EVM-20](../../docs/networks/evm.md#NET-EVM-20): **tier 1 bold**, tier 2 plain, *tier 3 italic*) |
+| Chain profiles | `chains/<key>/` (`chain-profile.json`, `README.md`) | one per EVM chain; each README states the chain's tier ([NET-EVM-20](../../docs/networks/evm.md#NET-EVM-20): **tier 1 bold**, tier 2 plain, *tier 3 italic*) |
 
 `legacy/` keeps superseded lines for reference (`legacy/README.md`): not compiled, not tested, never deployed.
 
@@ -65,9 +65,9 @@ Limits: token implementations 20,480 B, other contracts 24,576 B (EIP-170), init
 `external` library functions (the four PQZ libraries, `ZetherLib`, `WrappedLib`, `GovernanceLib`, …) is a separately deployed contract
 reached by DELEGATECALL and does not count towards a token's size; `internal` library functions are copied into it.
 
-## EVM profiles
+## Foundry profiles
 
-| Profile | EVM | Why |
+| Foundry profile | EVM | Why |
 |---|---|---|
 | `default`, `scaas-testnet` | osaka | SCaaS testnet: private Nethermind (Clique, one signer), Fusaka + BPO2, EIP-2537 live, the `PQZ` and ML-DSA precompiles (`src/chains/scaas-testnet/`) |
 | `gnosis`, `celo` | osaka | Pectra, then Fusaka; EIP-2537 measured live |

@@ -74,12 +74,22 @@ impl Kdf {
     }
 }
 
-/// The envelope's `platform`.
+/// The envelope's `platform`: `id` the wrap's 16 random bytes (in its AD, named by the label: controller 2026-11-28, review
+/// H-8), `salt` the 32 bytes the platform secret is asked with, `wrap` 60 bytes; base64.
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Platform {
+    pub id: String,
     pub salt: String,
     pub wrap: String,
+}
+
+impl Platform {
+    /// Whether each field decodes to its length (review A-4: `platform_salt` never hands out a salt of another length).
+    fn ok(&self) -> bool {
+        let n = |s: &str, n: usize| B64.decode(s).is_ok_and(|b| b.len() == n);
+        n(&self.id, 16) && n(&self.salt, 32) && n(&self.wrap, 60)
+    }
 }
 
 /// `profile.envelope`. No `Debug`: it holds the id and the name.
@@ -116,20 +126,28 @@ struct Public<'a> {
     kdf: &'a Kdf,
 }
 
-/// The sealed label's plaintext (pinned format 5).
+/// The sealed label's plaintext (pinned format 5): `platform` the envelope's `platform.id` while it holds a platform wrap
+/// (controller 2026-11-28, review H-8), absent otherwise and in an export's label.
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Label {
     pub name: String,
     pub hidden: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub platform: Option<String>,
 }
 
-/// The label's canonical plaintext `{name, hidden}` (pinned format 5) in a wiped buffer; the copy of the name it serializes
-/// from is wiped too (review A-11).
-pub(crate) fn label_json(name: &str, hidden: bool) -> Result<zeroize::Zeroizing<Vec<u8>>, Error> {
+/// The label's canonical plaintext `{name, hidden}`, `platform` last when given (pinned format 5), in a wiped buffer; the
+/// copy of the name it serializes from is wiped too (review A-11).
+pub(crate) fn label_json(
+    name: &str,
+    hidden: bool,
+    platform: Option<&str>,
+) -> Result<zeroize::Zeroizing<Vec<u8>>, Error> {
     let l = Label {
         name: name.into(),
         hidden,
+        platform: platform.map(Into::into),
     };
     let mut out = zeroize::Zeroizing::new(Vec::with_capacity(32 + 6 * name.len()));
     let r = serde_json::to_writer(&mut *out, &l);
@@ -165,7 +183,8 @@ impl Envelope {
     /// The envelope of directory `id`: bounded, canonical, `format` `scaas.profile` (else `ProfileFormat`), `v` 1 (else
     /// `ProfileVersion`), its `id` the directory's, `rev` at most 2^53, a valid name hint, and the fields its state allows (spec §7.1): an
     /// unprotected one has `gen` 0, a name and no key field; a protected one `gen` above 0, `kdf` within the general bounds,
-    /// `pass` and `label`. Else `ProfileFormat`.
+    /// `pass` and `label`, and a `platform` only beside a name, its id, salt and wrap of 16, 32 and 60 bytes (review A-4).
+    /// Else `ProfileFormat`.
     pub fn parse(bytes: &[u8], id: &str) -> Result<Envelope, Error> {
         if bytes.len() > MAX || scaas_ua::json::depth_within(bytes, 2).is_err() {
             return Err(Error::ProfileFormat);
@@ -199,6 +218,9 @@ impl Envelope {
                     && e.pass.is_some()
                     && e.label.is_some()
                     && e.kdf.as_ref().is_some_and(|k| k.check(u32::MAX).is_ok())
+                    && e.platform
+                        .as_ref()
+                        .is_none_or(|p| e.name.is_some() && p.ok())
             }
         };
         if !(name_ok && migration_ok && state_ok) {

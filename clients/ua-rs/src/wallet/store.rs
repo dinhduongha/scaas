@@ -173,7 +173,7 @@ pub(crate) fn copied() {
     vectors::copied();
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct Slot {
     chunk: usize,
     start: usize,
@@ -208,6 +208,10 @@ pub(crate) struct Arena {
     /// Slots of destroyed app-core key handles, wiped, reused by a secret of the same length (scaas-sdk spec §12.2: a ratchet
     /// makes and destroys a key per message), and the app-core handles live in this arena (feature `key-handles`).
     free: Vec<Slot>,
+    /// Slots of imports dropped by [`Arena::forget_import`]: wiped, never reused, and `KeyRevoked` to a handle taken before
+    /// (review A-1: an ed25519 handle would otherwise sign under the all-zero seed).
+    #[cfg(feature = "wallet")]
+    revoked: HashSet<Slot>,
     #[cfg(feature = "key-handles")]
     app_live: usize,
 }
@@ -242,6 +246,8 @@ impl Arena {
             #[cfg(feature = "wallet")]
             prf_kek: None,
             free: Vec::new(),
+            #[cfg(feature = "wallet")]
+            revoked: HashSet::new(),
             #[cfg(feature = "key-handles")]
             app_live: 0,
         }
@@ -286,6 +292,10 @@ impl Arena {
     }
 
     fn get(&self, s: Slot) -> Result<&[u8]> {
+        #[cfg(feature = "wallet")]
+        if self.revoked.contains(&s) {
+            return Err(Error::KeyRevoked);
+        }
         self.chunks
             .get(s.chunk)
             .and_then(|c| c.page.0.get(s.start..s.start + s.len))
@@ -293,6 +303,10 @@ impl Arena {
     }
 
     fn get_mut(&mut self, s: Slot) -> Result<&mut [u8]> {
+        #[cfg(feature = "wallet")]
+        if self.revoked.contains(&s) {
+            return Err(Error::KeyRevoked);
+        }
         self.chunks
             .get_mut(s.chunk)
             .and_then(|c| c.page.0.get_mut(s.start..s.start + s.len))
@@ -364,6 +378,33 @@ impl Arena {
         let (slot, v) = self.deks.get(label)?;
         let dek: [u8; 32] = self.get(*slot).ok()?.try_into().ok()?;
         Some((Zeroizing::new(dek), v.clone()))
+    }
+
+    #[cfg(feature = "wallet")]
+    /// Drops import `e` from this arena (plan W3: `Wallet::forget_import`, a key-locked key locked again, review B-1's reverse
+    /// order): its secret and the DEKs of its two labels wiped and forgotten, the manifest untouched.
+    // ponytail: the wiped slots are revoked and not reused (a handle taken before is `KeyRevoked`) until `lock`.
+    pub(crate) fn forget_import(&mut self, e: &super::manifest::ImportEntry) {
+        let n = e.network.name();
+        let labels = [
+            format!("native-import:{n}:{}", e.n),
+            format!("{}{n}:{}", super::vault::KEY_LOCKED, e.n),
+        ];
+        let id = KeyId::Import(e.n);
+        let mut slots: Vec<Slot> = self.keys.remove(&id).map(|k| k.0).into_iter().collect();
+        slots.extend(
+            labels
+                .iter()
+                .filter_map(|l| self.deks.remove(l))
+                .map(|d| d.0),
+        );
+        self.tested.remove(&id);
+        for s in slots {
+            if let Ok(b) = self.get_mut(s) {
+                b.zeroize();
+            }
+            self.revoked.insert(s);
+        }
     }
 
     #[cfg(feature = "wallet")]
@@ -512,6 +553,17 @@ impl SecretStore {
             if !keeps_held(a, &g.manifest, &m) {
                 return Err(Error::WalletMismatch);
             }
+        }
+        // review B-1's reverse order (plan W3): a held import `m` newly marks key-locked was opened from its plain vault; it
+        // opens again only by its own passphrase, so it is dropped here
+        let marked: Vec<_> = m
+            .key_locked
+            .iter()
+            .filter(|e| !g.manifest.key_locked.contains(e))
+            .copied()
+            .collect();
+        if let Some(a) = g.arena.as_mut() {
+            marked.iter().for_each(|e| a.forget_import(e));
         }
         g.manifest = m;
         Ok(())

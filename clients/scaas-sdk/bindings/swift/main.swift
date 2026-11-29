@@ -89,7 +89,7 @@ final class FakeAuth: ForeignAuthenticator, @unchecked Sendable {
 
 func config(expectApi: UInt32 = 1, needFeatures: UInt64 = features()) -> BindingConfig {
     BindingConfig(
-        expectApi: expectApi, needFeatures: needFeatures, profiles: [], rpId: "wallet.example", limits: limitsDefault(),
+        expectApi: expectApi, needFeatures: needFeatures, chainProfiles: [], rpId: "wallet.example", limits: limitsDefault(),
         gasTables: [])
 }
 

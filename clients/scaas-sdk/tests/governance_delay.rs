@@ -63,7 +63,7 @@ async fn setup_with(factory: Option<String>) -> (Arc<Sdk>, Fake) {
     let chain = fake();
     let url = serve(chain.clone()).await;
     let genesis = chain.lock().unwrap().genesis.clone();
-    let profile = ChainProfile {
+    let chain_profile = ChainProfile {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
@@ -95,7 +95,7 @@ async fn setup_with(factory: Option<String>) -> (Arc<Sdk>, Fake) {
         family_params: None,
     };
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![profile],
+        chain_profiles: vec![chain_profile],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -235,7 +235,7 @@ async fn a_failed_read_is_an_error() {
 }
 
 /// T26 A2-2 / A2-3: one logical read at the final block (every `eth_call` pinned to a block hash); a token whose `factory()` is
-/// not the profile's, or that the factory did not catalogue as a token, or a profile without a factory, is `TokenUncatalogued`.
+/// not the chain profile's, or that the factory did not catalogue as a token, or a chain profile without a factory, is `TokenUncatalogued`.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_token_is_the_profile_factorys() {
     let (sdk, chain) = setup().await;

@@ -137,8 +137,8 @@ async fn creator_uses(
         )
         .await
         .unwrap();
-    pq.confirm_stores(&ep).unwrap();
-    pq.consent_chain_spend(sid, true).unwrap();
+    pq.confirm_stores(&ep).await.unwrap();
+    pq.consent_chain_spend(sid, true).await.unwrap();
     ep
 }
 
@@ -208,7 +208,7 @@ async fn run() {
     // --- 1:1 session S1: the Matrix room and H's chain store
     let store_a = Arc::new(MemoryStore::new());
     let pa = w.device_with(store_a.clone());
-    pa.start_device(Some("a-1".into())).unwrap();
+    pa.start_device(Some("a-1".into())).await.unwrap();
     pa.attach_matrix(ta.clone());
     let room = pa.create_room().await.unwrap();
     w.net.clear();
@@ -253,7 +253,7 @@ async fn run() {
 
     // B finds it from state, pending; nothing read from a store before accept
     let pb = w.device();
-    let db1 = pb.start_device(Some("b-1".into())).unwrap();
+    let db1 = pb.start_device(Some("b-1".into())).await.unwrap();
     pb.attach_matrix(tb.clone());
     w.net.clear();
     let found = pb.sessions(&b).await.unwrap();
@@ -281,7 +281,7 @@ async fn run() {
     w.delivered(&r.stores[1].1).await;
     w.delivered(r.post.as_ref().unwrap()).await;
     // B accepts; the room cannot be joined without an invite, so B's client opens the session with Matrix detached
-    pb.accept(&s1, true).unwrap();
+    pb.accept(&s1, true).await.unwrap();
     pb.detach_matrix();
     let ob = pb.open_session(&s1, &b).await.unwrap();
     assert_eq!(ob.shown, 1);
@@ -289,7 +289,7 @@ async fn run() {
     // mutant 7's fixture: one record on two stores (the chain store and postMessage; the room has no peer, see T11's call)
     let posted = pb.posted(&w.l.home, 0, &eb1).await;
     assert_eq!(
-        posted.err(),
+        posted.err().and_then(|e| e.dropped()),
         Some(DropReason::Duplicate),
         "mutant 7: duplicate"
     );
@@ -383,7 +383,7 @@ async fn run() {
         .any(|f| f.s == s2 && f.consent == Consent::Pending));
     pb.preview(&s2, &b).await.unwrap();
     assert_eq!(tb.calls_of("join"), 0, "no join before acceptance");
-    pb.accept(&s2, false).unwrap();
+    pb.accept(&s2, false).await.unwrap();
     let o = pb.open_session(&s2, &b).await.unwrap();
     assert_eq!((o.room, o.shown), (RoomUse::Bound, 1));
     assert_eq!(tb.calls_of("join"), 1);
@@ -410,7 +410,7 @@ async fn run() {
 
     // --- group S3 (A admin; B, C), H's chain store
     let pc = w.device();
-    pc.start_device(Some("c-1".into())).unwrap();
+    pc.start_device(Some("c-1".into())).await.unwrap();
     let s3b = confirmed(
         &pa,
         pa.create(create(&w, &a, 3, &[&b, &c], vec![h.clone()], "s3"))
@@ -429,7 +429,7 @@ async fn run() {
         .unwrap();
     w.delivered(&r.stores[0].1).await;
     assert_eq!(pc.sessions(&c).await.unwrap().len(), 1);
-    pc.accept(&s3, true).unwrap();
+    pc.accept(&s3, true).await.unwrap();
     let oc = pc.open_session(&s3, &c).await.unwrap();
     assert_eq!(
         (oc.shown, texts(&pc, &sid3)),
@@ -557,7 +557,7 @@ async fn run() {
 
     // --- fresh device for B: same seed, new store, new anchor
     let pb2 = w.device();
-    let d2 = pb2.start_device(Some("b-2".into())).unwrap();
+    let d2 = pb2.start_device(Some("b-2".into())).await.unwrap();
     assert_ne!(d2, db1);
     w.net.clear();
     let (joins, hist) = (tb.calls_of("join"), tb.calls_of("history"));
@@ -590,8 +590,8 @@ async fn run() {
         (joins, hist),
         "the room neither joined nor read before accept"
     );
-    pb2.accept(&s1, true).unwrap();
-    pb2.accept(&s3, true).unwrap();
+    pb2.accept(&s1, true).await.unwrap();
+    pb2.accept(&s3, true).await.unwrap();
     let o1 = pb2.open_session(&s1, &b).await.unwrap();
     assert_eq!(o1.shown, 2);
     assert_eq!(
@@ -607,7 +607,7 @@ async fn run() {
     // S2 from the room's history: the room B's account joined before, used once its members check against the epoch
     // (attached now: S1's room never invited B, so a join of it would fail)
     pb2.attach_matrix(tb.clone());
-    pb2.accept(&s2, false).unwrap();
+    pb2.accept(&s2, false).await.unwrap();
     let o2 = pb2.open_session(&s2, &b).await.unwrap();
     assert_eq!(
         (o2.room, o2.shown),
@@ -680,7 +680,7 @@ async fn run() {
         "mutant 4: membership from the replica"
     );
     // B's first device, e0 in use, follows the home's slot: its next message goes under A's e1
-    pb.accept(&s3, true).unwrap();
+    pb.accept(&s3, true).await.unwrap();
     let e0b = pb
         .open_epoch(&s3, &sid3, &b.key, &b.ua, None)
         .await
@@ -960,7 +960,7 @@ async fn run() {
         .open_epoch(&sc, &cb.session_id, &b.key, &b.ua, None)
         .await
         .unwrap();
-    pb2.confirm_stores(&ep).unwrap();
+    pb2.confirm_stores(&ep).await.unwrap();
     let joins = tb.calls_of("join");
     assert_eq!(
         pb2.join_room(&ep).await.err().map(|e| e.code()),
@@ -991,8 +991,8 @@ async fn run() {
         v
     }));
     let pb3 = w.device();
-    pb3.start_device(Some("b-3x".into())).unwrap();
-    pb3.accept(&s2, false).unwrap();
+    pb3.start_device(Some("b-3x".into())).await.unwrap();
+    pb3.accept(&s2, false).await.unwrap();
     let r = pb3.open_session(&s2, &b).await;
     *w.net.tamper.lock().unwrap() = None;
     assert_eq!(
@@ -1014,9 +1014,9 @@ async fn run() {
     );
     w.land(spaced).await;
     let pb4 = w.device();
-    pb4.start_device(Some("b-4".into())).unwrap();
+    pb4.start_device(Some("b-4".into())).await.unwrap();
     pb4.attach_matrix(tb.clone());
-    pb4.accept(&s21, false).unwrap();
+    pb4.accept(&s21, false).await.unwrap();
     let (joins, hist) = (tb.calls_of("join"), tb.calls_of("history"));
     let r = pb4.open_session(&s21, &b).await;
     assert_eq!(
@@ -1028,13 +1028,13 @@ async fn run() {
         (
             tb.calls_of("join"),
             tb.calls_of("history"),
-            pb4.room_session(&room2).unwrap()
+            pb4.room_session(&room2).await.unwrap()
         ),
         (joins, hist, None),
         "mutant 11: no store joined from it"
     );
 
-    // --- mutant 15's fixture: A's device on the profile whose first endpoint is a discovered one that serves C's KEM key
+    // --- mutant 15's fixture: A's device on the chain profile whose first endpoint is a discovered one that serves C's KEM key
     // for B's; the key read feeds a wrap, so only the named endpoint answers it
     let kem_at = selector("kemKeyAt(bytes32,uint64)");
     let word = |x: &str| x.trim_start_matches("0x").to_string();
@@ -1043,7 +1043,7 @@ async fn run() {
         format!("{kem_at}{}{:064x}", word(&c.ua), 0),
     ));
     let pad_ = w.device_on(DISC);
-    pad_.start_device(Some("a-d".into())).unwrap();
+    pad_.start_device(Some("a-d".into())).await.unwrap();
     let mut req = create(&w, &a, 15, &[&b], vec![h.clone()], "s15");
     req.chain = DISC.into();
     let b15 = confirmed(&pad_, pad_.create(req).await).await.unwrap();
@@ -1075,9 +1075,9 @@ async fn run() {
         ..s2.clone()
     };
     let pbf = w.device_on(FINAL);
-    pbf.start_device(Some("b-f".into())).unwrap();
+    pbf.start_device(Some("b-f".into())).await.unwrap();
     pbf.attach_matrix(tb.clone());
-    pbf.accept(&sf, false).unwrap();
+    pbf.accept(&sf, false).await.unwrap();
     assert_eq!(
         pbf.open_session(&sf, &b).await.unwrap().room,
         RoomUse::Bound
@@ -1142,12 +1142,12 @@ async fn run() {
         }
     }
     let pb5 = w.device();
-    pb5.start_device(Some("b-5".into())).unwrap();
+    pb5.start_device(Some("b-5".into())).await.unwrap();
     pb5.attach_matrix(Arc::new(LastN {
         inner: tb.clone(),
         n: 10,
     }));
-    pb5.accept(&s2, false).unwrap();
+    pb5.accept(&s2, false).await.unwrap();
     let o = pb5.open_session(&s2, &b).await.unwrap();
     assert_eq!(
         (o.room, o.shown),

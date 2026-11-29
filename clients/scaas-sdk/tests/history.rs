@@ -61,7 +61,7 @@ async fn chain(n: usize, fin: u64) -> (Fake, String) {
 }
 
 async fn open(url: &str, n: usize, store: Arc<dyn SecureStore>, limits: Limits) -> Arc<Sdk> {
-    let profile = ChainProfile {
+    let chain_profile = ChainProfile {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
@@ -99,7 +99,7 @@ async fn open(url: &str, n: usize, store: Arc<dyn SecureStore>, limits: Limits) 
         family_params: None,
     };
     Sdk::open(SdkConfig {
-        profiles: vec![profile],
+        chain_profiles: vec![chain_profile],
         store,
         authenticator: None,
         rp_id: None,

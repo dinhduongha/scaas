@@ -55,6 +55,8 @@ ARCH-POS-15. Order of sources: AGENTS.md "Which source wins".
 | O21 | 2026-11-28 | `ProfileBusy` and `ProfilePartFull` become `StoreError` codes: the store face passes them through by name (they were `Unavailable`), `vault::io` maps each to the `SdkError` of the same name, a foreign or wasm store names them, and every SDK caller sees them (§7.2 "Errors"). | CLI-UPR-22 |
 | O22 | 2026-11-28 | The migration's `migration: pending` is cleared at `set_passphrase`'s commit (the re-seal's new envelope carries none), not as a step of the move: an unprotected `g0` accepts the moved keystore only under `migration: pending`, so the flag stays until the seal (§12's step order fixed to the code). | CLI-UPR-11 |
 | O23 | 2026-11-28 | A root another user owns is refused (`ProfileRootUnsafe`): on Unix its owner is compared with the process's uid without `unsafe`, read from `/proc/self`'s owner on Linux where it exists, else from a probe file the process creates in the root (`O_CREAT | O_EXCL`, mode `0600`) and removes (§5, review Q5). | CLI-UPR-11 |
+| O24 | 2026-11-28 | The CLI's profile commands follow its built naming rule, one command per SDK call named after the call (`profile set-passphrase`, `change-passphrase`, `enable-platform-unlock`, `disable-platform-unlock`, `settings`, `set-settings` with `--file`, …), not the names this spec first gave (`passphrase`, `platform-unlock`, `settings (show \| set \| import)`); §13 lists the built names. | CLI-UPR-16 |
+| O25 | 2026-11-28 | One descriptor per secret, as CLI-UPR-16 states: a descriptor is never read for two secrets (refused, nothing read), replacing the CLI page's earlier "two secrets on one descriptor are read in turn" (scaas-cli.md §4 changed to match). | CLI-UPR-16 |
 
 Standing rules applied: secrets never leave the SDK and every KDF, AEAD and MAC runs in `ua-rs` (CLI-SDK-01, CLI-SDK-02); fail closed
 with named errors; no decryption oracle (ARCH-POS-13); every RPC consumer takes a list of nodes (ARCH-POS-15); the node is open and
@@ -243,15 +245,15 @@ drop, never written in clear, never across the FFI). `profile.envelope` is canon
 | `name` | a visible profile's name (NFC), in clear: a hint, outside the wraps' associated data, checked against `label` after unlock; absent on a hidden profile |
 | `kdf` | protected: `{alg: "argon2id", v: 1, m, t, p: 4, salt: <16 random bytes, base64>}`, memory in KiB, the bounds of §7.5 |
 | `pass` | protected: `DEK_p` wrapped under `KEK_pass` (below) |
-| `platform` | optional, never on a hidden profile: `{salt: <32 random bytes>, wrap}`, `DEK_p` wrapped under `K_plat` |
-| `label` | protected: `{name, hidden}` sealed under `K_label` |
+| `platform` | optional, never on a hidden profile: `{id: <16 random bytes>, salt: <32 random bytes>, wrap}`, `DEK_p` wrapped under `K_plat`, `id` fresh at each enable; checked at parse (a salt not 32 bytes, a wrap not 60, an id not 16, or a `platform` on an envelope without `name`: `ProfileFormat`, review A-4) |
+| `label` | protected: `{name, hidden}`, and `platform: <platform.id>` while the envelope holds a platform wrap (controller 2026-11-28, review H-8), sealed under `K_label` |
 
 **Keys, each separated by its HKDF-SHA256 label** (distinct from each other and from PqVault's `P_k`, which is a bare Argon2id output):
 
 | Key | Derivation |
 |---|---|
 | `KEK_pass` | `HKDF(ikm = Argon2id(OpaqueString(passphrase), salt; m, t, 4) → 32 bytes, salt = none, info = "scaas.profile.wrap.v1")` |
-| `K_plat` | `HKDF(ikm = platform_secret(handle, platform.salt), salt = none, info = "scaas.profile.platform.v1")`; handle `scaas.profile.<id>.unlock`, its own per profile, never a seed's (`scaas.unlock.<seed>`) |
+| `K_plat` | `HKDF(ikm = platform_secret(handle, platform.salt), salt = none, info = "scaas.profile.platform.v1")`, the secret exactly 32 bytes (review A-3); handle `scaas.profile.<id>.unlock`, its own per profile, never a seed's (`scaas.unlock.<seed>`) |
 | `K_label` | `HKDF(DEK_p, info = "scaas.profile.label.v1")` |
 | `K_item` | `HKDF(DEK_p, info = "scaas.profile.item.v1")` |
 | `K_name` | `HKDF(DEK_p, info = "scaas.profile.item-name.v1")` |
@@ -268,11 +270,17 @@ would give the authentication key. Every sealed value is `nonce ‖ ciphertext �
 shown, without a terminator; integers big-endian at the width shown.
 
 - `pass` and `platform.wrap` are `ua-rs` `seal_key` wraps of `DEK_p` and keep its prefix (`"scaas/ua/v1/keywrap" ‖ u8(usage)`,
-  `appkey.rs`), followed by the caller's AD: `lp("scaas.profile.wrap")` (or `lp("scaas.profile.platform")`) ‖ the canonical JSON
-  object of **exactly** the public fields `format`, `v`, `id`, `state`, `gen` and `kdf`, in that order, with no other field (not
-  `rev`, not `name`). A changed state, generation, parameter or salt fails the wrap; clientkeys produces the same bytes. So `rename`,
-  `hide()` and `show()` re-seal only `label` under `DEK_p` and never touch the wraps: they need no passphrase and no biometric, and no
-  key outlives its call (`hide()` still drops the platform wrap, §7.6).
+  `appkey.rs`), followed by the caller's AD: `lp("scaas.profile.wrap")` (or `lp("scaas.profile.platform") ‖ platform.id`, its 16
+  bytes) ‖ the canonical JSON object of **exactly** the public fields `format`, `v`, `id`, `state`, `gen` and `kdf`, in that
+  order, with no other field (not `rev`, not `name`). A changed state, generation, parameter or salt fails the wrap, and a
+  platform wrap under another `platform.id`; clientkeys produces the same bytes. So `rename`, `hide()` and `show()` re-seal only
+  `label` under `DEK_p` and never touch the wraps: they need no passphrase and no biometric, and no key outlives its call
+  (`hide()` still drops the platform wrap, §7.6).
+- the label names the platform wrap it allows (controller 2026-11-28, review H-8): every envelope write seals the label with
+  `platform` = the envelope's `platform.id` (absent without a wrap). At open, by the passphrase or by the platform secret, a
+  label whose `platform` is not the envelope's `platform.id` (a `platform` object put back after a disable, or one the label
+  does not name) is `ProfileFormat`, nothing written. A disable's envelope write drops the id from the label, so an old wrap
+  put back opens nothing even where nothing removed the platform key (§7.6).
 - `label`: AD = `lp("scaas.profile.label") ‖ be16(1) ‖ lp(id) ‖ be64(rev)`, `rev` the envelope's own (owner O16, 2026-11-28):
   the domain, the profile-format version, the id, then the revision of the envelope that holds the label, last. Every envelope
   write (rename, `hide()`, `show()`, a re-seal's commit, a hint removed or repaired, anything that raises `rev`) re-seals the
@@ -312,8 +320,21 @@ shown, without a terminator; integers big-endian at the width shown.
   name continues **above** its tombstone: the core stores `rev = tombstone rev + the caller's revision`, and the face shows the caller
   its own revision (pqchat-core's 0 = absent, then 1), so a re-created item is never a false rollback. **Tombstones are dropped at a
   re-seal**: the new generation's key opens no item of the old one, so nothing deleted can be put back. Bound: at most 65,536 entries
-  per part, tombstones included (a write that would pass it is refused, `ProfilePartFull`; pqchat-core prunes what it no longer needs;
-  a re-seal retires the tombstones) and the 16 MiB plain bound.
+  per part, tombstones included (a write that would pass it is refused, `ProfilePartFull`; pqchat-core prunes the epochs it no longer keeps, part
+  `pqchat` below; a re-seal retires the tombstones) and the 16 MiB plain bound. **Part `pqchat`** (controller 2026-11-28 call 3, review C-1;
+  BUILT on branch `user-profiles`): its raw face's delete keeps no tombstone (the name leaves the manifest; an old copy of a
+  deleted item put back reads as present, so pqchat-core deletes only a cleared draft); its manifest keeps instead one
+  monotonic **pruned-epoch watermark** per session (`pruned`, `[session, epoch]` pairs, absent when empty, each an entry under
+  the bound): a prune removes every epoch item `e/<session>/<epoch>/<rest>` at or below it in the same manifest write, then its
+  file; those names are refused (`Argument`) on read, write and delete from then on, so a pruned item put back is never read
+  as live; the watermark only rises and a re-seal carries it. Its one delete that keeps a tombstone (controller 2026-11-29
+  call 5) is the **unread delete**: it opens nothing, so it removes a rolled-back item, writes a tombstone at the name's last
+  rev (manifest, earlier tombstone or file, whichever is highest), and the name's next write lands above it, so the
+  rolled-back bytes put back are refused before and after the rebuild; never an epoch item (`e/…`, `Argument`). pqchat-core
+  uses it only for the items it rebuilds from other data, a closed list of its own (`sessions` from the chain, `prefs/…`
+  reset to the defaults, the app told), so the part holds at most one such tombstone per such name. Cost per call (stated, not measured; review C-4): a read opens
+  the part's whole manifest once, a write reads it twice and makes three atomic file writes and a keychain write (CLI-UPR-25);
+  the manifest grows linearly with the part (about 1 MiB at 5,000 entries), and pruning bounds what one session keeps.
 - **Writes.** Under the profile's **store write lock** (§7.3): the item (`put_if` as today), then the part's manifest with that item's
   new `rev` (`put_if` at the manifest's read `rev`, three tries, then `StoreConflict`), then the anchor. A delete writes the manifest
   first with the item's tombstone, then removes the file. Cost, stated (arithmetic, not a timing): one item write is three atomic file
@@ -329,7 +350,9 @@ shown, without a terminator; integers big-endian at the width shown.
   hash at the same** `rev`, is `ProfileRollback`. So a kill between a manifest (or an envelope) and its anchor opens with no event,
   and the CLI (no keychain) and the desktop app (a keychain) taking turns on one profile open with no event.
 - **Rollback, exactly what holds.** On read: an item whose `rev` is below its manifest's, or at or below its own tombstone's, is
-  `Event::ProfileRollback` (shown, not fatal, writes refused for that item until the user accepts, as `KeystoreRollback`); an item
+  `Event::ProfileRollback` (shown, not fatal, writes refused for that item until the user accepts, as `KeystoreRollback`; in part
+  `pqchat`, the raw face's alone, a read of it is `ProfileRollback` too and `accept_rollback` refuses the part: review F-3, H-2,
+  CLI-UPR-19); an item
   above the manifest's is a crash between the two writes, and the manifest is brought forward; an item the manifest **lists but whose
   file is missing** is `Event::ProfileDamaged` (a removed `settings` does not silently fall back to defaults); a manifest, an
   envelope or a `gen` below the anchor, or another hash at the same rev, is `ProfileRollback` for the profile, so an envelope from
@@ -349,13 +372,20 @@ shown, without a terminator; integers big-endian at the width shown.
 - **One store core, two faces.** The sealed store is one synchronous core (file I/O and AEAD are blocking work), holding the store
   write lock and the manifests for every part. The SDK's `SecureStore` face runs it on `spawn_blocking`; **pqchat-core's
   `PqChatStore` face is synchronous** and pqchat-core calls it from a blocking task: the one helper is pqchat-core's `Items`
-  (`store.rs:91`), whose `get` and `update` become `async` and run the synchronous store call on `spawn_blocking`; its 33
-  construction sites in 9 files (`chain_state.rs`, `chain_store.rs`, `consent.rs`, `device.rs`, `matrix.rs`, `message.rs`,
-  `reads.rs`, `signed.rs`, `stores.rs`, counted at `9f2ee89b7`) gain an `.await` and nothing else.
+  (`store.rs:91`), whose `get` and `update` become `async` and run the synchronous store call on `spawn_blocking`; its
+  construction sites (53 at `7763350a4`, in `chain_state.rs`, `chain_store.rs`, `consent.rs`, `device.rs`, `matrix.rs`,
+  `message.rs`, `reads.rs`, `signed.rs`, `stores.rs`, `topics.rs`, `tree.rs`; 33 in 9 files at `9f2ee89b7`) gain an `.await`, and
+  fifteen public methods of `PqChat` that read the store became `async` (plan W1, Built (5); review C-9).
   Chosen over an async adapter because a synchronous face never waits on a future, so it cannot deadlock or panic on a
   current-thread runtime, and pqchat-core's trait, its other stores and its tests stay as they are. pqchat-core's revision (0 =
   absent, then +1) is the item's `rev`. `StoreFault` **carries the code** (`ProfileLocked`, `VaultFormat`, `ProfileRollback`,
-  `ProfileDamaged`, `Io`), so after a profile lock pqchat-core reports `ProfileLocked`, not `StoreIo`. pqvault-core has no store or
+  `ProfileDamaged`, `Io`, and (review C-2, under O21) `ProfilePartFull`, `ProfileBusy`, `ProfilePassphraseRequired`, `Argument`),
+  so after a profile lock pqchat-core reports `ProfileLocked`, not `StoreIo`, and a writer held past the wait `ProfileBusy`; a
+  store fault while a received record is checked is a read that could not run (by its code, the read's position kept, nothing
+  counted), never a drop (review C-3). The blocking task needs a Tokio runtime around the call: polled outside one (a
+  binding's own executor), the store call runs in place on the caller's thread and can block it up to the 120 s write-lock wait
+  (review C-7; taking the SDK's runtime handle instead is W7's, with the bindings' executors). A caller future dropped while its
+  call runs does not cancel the write (a counter it takes is then skipped, never used twice). pqvault-core has no store or
   cache in code today (its one trait is `Net`): its offline cache is a plan task of the app, written through the `SecureStore` face of
   part `pqvault`. The Matrix store keeps its own encryption; its store key is a sealed item, and it is **the one key that leaves the
   arena** (matrix-rust-sdk needs its bytes): it lives in the Matrix client until the profile locks, and the lock closes that client.
@@ -364,7 +394,9 @@ shown, without a terminator; integers big-endian at the width shown.
 - **Zeroisation.** Every key above (`KEK_pass`, `K_plat` and the platform secret, `K_label`, `K_item`, `K_name`, `K_x`), every
   Argon2id output, dummy runs included, the OpaqueString bytes of a passphrase, a typed hidden name, and every plaintext buffer of an
   item, a label, an export or an import live in `Zeroizing` buffers or the arena and are dropped at the end of the call; `DEK_p` and
-  the derived item keys stay in the profile arena until lock.
+  the derived item keys stay in the profile arena until lock. One exception, recorded (review C-5 (d)): pqchat-core's face copies an
+  item's plaintext out of the store's `Zeroizing` buffer into its plain `Item.value` (`ProfileStore::load`), and a topic draft's
+  text stays a plain `String`, as the post's body the user sends from it (a `ponytail:` note in `topics.rs`).
 - **The browser** (PLANNED): IndexedDB has no synchronous form, so the synchronous core and pqchat-core's synchronous face do not
   carry to wasm32; the browser store needs an async core of its own, the same formats and rules, and is a later task.
 
@@ -468,8 +500,14 @@ only after the commit.
   secret is refused if the app left the lent buffer all zero (`prf.rs`'s `written` check, `AuthenticatorRefused`). Off by default, per
   profile and per device. The text at enable says: "every fingerprint or face enrolled in this OS account opens this profile on this
   device" (O11). An enrollment change invalidates the key; the passphrase remains. Desktop Linux has passphrase only.
-  `disable_platform_unlock`, a passphrase change and a parameter raise drop the wrap and the key. **Platform unlock never reaches a
-  hidden profile**: `enable_platform_unlock` on a hidden profile is `Argument`, and `hide()` drops an existing platform wrap and its
+  `disable_platform_unlock`, a passphrase change and a parameter raise drop the wrap and the key. **The key's removal**
+  (review B-6, G-2): the store drops the key through `ProfileKeychain::delete("scaas.profile.<id>.unlock")`, so an app whose
+  authenticator holds the platform key under that name removes it there; with an authenticator and no `ProfileKeychain`
+  nothing removes the key (the app may delete it itself). Either way `disable_platform_unlock` guarantees that no wrap made
+  before it opens the profile again: the label no longer names its `platform.id` (§7.1), so a wrap put back is `ProfileFormat`
+  whether or not the key survives; a passphrase change or a parameter raise gives a new `DEK_p` that no old wrap holds. Not
+  covered without a keychain: a whole older envelope written back with its file anchor (§14, the root writer). **Platform
+  unlock never reaches a hidden profile**: `enable_platform_unlock` on a hidden profile is `Argument`, and `hide()` drops an existing platform wrap and its
   key in the same envelope write.
 
 ### 7.7 Settings changes (CLI-UPR-26)
@@ -569,7 +607,7 @@ re-seal or a dialog; work inside a profile runs under its instance lock.
 | **create hidden** | name and passphrase, no duplicate, fewer than 16 hidden (§8) | as create, protected and without a public name from the first write, no row |
 | **open** (by id) | the instance lock; the passphrase, or the platform unlock if enabled | the profile's own clean-up (§7.3); `*.tmp.*` files of its generation removed; envelope bounded and refused by state (§7.1), `DEK_p` unwrapped, the anchor compared, the row checked against the envelope (§6), `last` written if it changed, settings read |
 | **open** (hidden) | name and passphrase | §8 |
-| **lock** | — | `vault.lock_all()` on the profile's `Sdk` (every seed and hidden set; it relies on review A-8's code fix, `lock_all` also walking hidden sets on seeds that are not unlocked, branch `fix-lock-all-hidden`), key-locked keys closed, then **`Sdk::close()`** (new: watchers, followers and operation trackers stopped, RPC and gateway pools dropped with the credential values they hold, a closed flag every later call meets), the profile's stores refuse every call (`ProfileLocked`), the profile arena destroyed, the Matrix client closed, the instance lock released; the client clears its view models and what it put on the clipboard (CLI-TUI-14). The `Sdk` object may outlive the lock in a binding's `Arc`; every call on it then fails `ProfileLocked` and no request leaves on it |
+| **lock** | — | `vault.lock_all()` on the profile's `Sdk` (every seed and hidden set; it relies on review A-8's code fix, `lock_all` also walking hidden sets on seeds that are not unlocked, branch `fix-lock-all-hidden`), key-locked keys closed, then **`Sdk::close()`** (new: watchers, followers and operation trackers stopped, RPC and gateway pools dropped with the credential values they hold, a closed flag every later call meets), the profile's stores refuse every call (`ProfileLocked`), the profile arena destroyed, the instance lock released; the Matrix client is closed first, before `lock_all` (its closer registered by `UserProfile::on_lock`, CLI-UPR-07, plan W2 call 1; review F-11); the client clears its view models and what it put on the clipboard (CLI-TUI-14). The `Sdk` object may outlive the lock in a binding's `Arc`; every call on it then fails `ProfileLocked` and no request leaves on it |
 | **switch** | — | lock, then open the other (O7); nothing is carried over |
 | **rename** | open; for a hidden profile no duplicate (§8); no passphrase | the sealed label re-sealed under `DEK_p`, and for a visible profile its public hint and row; the wraps untouched; the anchor rewritten |
 | **hide / show** | open, protected | §8 |
@@ -695,8 +733,9 @@ pub struct ProfileSdkConfig { pub chain_profiles: Vec<ChainProfile>, pub rp_id: 
 impl UserProfile {
     pub async fn sdk(&self, config: ProfileSdkConfig) -> Result<Arc<Sdk>, SdkError>;  // the store, authenticator and limits are the profile's; a second call returns the same Sdk
     pub fn part_store(&self, part: ProfilePart) -> Result<Arc<dyn SecureStore>, SdkError>;   // pqvault
-    pub fn pqchat_store(&self) -> Result<Arc<dyn PqChatStore>, SdkError>;                   // the synchronous face (§7.2)
+    pub fn pqchat_part(&self) -> Result<RawPart, SdkError>;                                 // part `pqchat`'s raw face; pqchat-core's `ProfileStore` over it is the synchronous face (§7.2)
     pub fn matrix_store(&self) -> Result<MatrixStore, SdkError>;                            // its directory and its store key (the one key that crosses)
+    pub fn on_lock(&self, closer: impl Future<Output = ()> + Send + 'static) -> Result<(), SdkError>;  // the Matrix client's close, run first at lock (plan W2)
     pub async fn settings(&self) -> Result<ProfileSettings, SdkError>;
     pub async fn set_settings(&self, s: ProfileSettings, passphrase: Option<Arc<SecretBytes>>) -> Result<(), SdkError>;  // §7.7
     pub async fn set_passphrase(&self, p: Arc<SecretBytes>, kdf: Option<KdfParams>, keep: SettingsChoices) -> Result<(), SdkError>;
@@ -724,7 +763,8 @@ hidden profile's duplicate search; decisions CLI-UPR-13's Change); `set_passphra
 the settings bytes the user kept; `ImportChoices { confirm, kdf }` (the confirmed item ids and the new profile's KDF parameters);
 `ProfilesConfig` adds `kdf_max_kib`, `legacy` and `legacy_overlay` (the migration's sources, computed by the caller; the SDK reads
 no environment); `ProfileUnlock` has `Passphrase` only; `ProfileKeychain` is synchronous as sketched (decisions CLI-UPR-22's
-Change); `pqchat_store`, platform unlock and the `Vault` key-lock calls are wave 2. Added by the owner's rulings of
+Change); `pqchat_store`, platform unlock and the `Vault` key-lock calls are wave 2 (built: `pqchat_part`, plan W1, with
+pqchat-core's `ProfileStore` over it; review C-9). Added by the owner's rulings of
 2026-11-28 (§1 O16 to O23): `set_passphrase(…, migrated: Option<ConfirmMigratedSeeds>)` and `migrated_seeds()` (O18),
 `UserProfiles::purge_tombstones(ConfirmPurgeTombstones)` (O17), `UserProfiles::hidden_matches` and `open_hidden_match` (O20). Added
 by the review's fix round (2026-11-28): `UserProfile::accept_rollback(part, name)` (§7.2), `ProfilesConfig.write_last` (an open
@@ -750,8 +790,10 @@ Every chain is test-only, so **a one-time move into "default" is enough**; no ol
 
 - **Source:** the CLI's data directory as today on every OS: `--data-dir <dir>` when the command gives one (every test and CI run),
   else `$XDG_DATA_HOME/scaas`, else `$HOME/.local/share/scaas` (`clients/scaas-cli/src/config.rs`; on Windows `HOME` is normally unset
-  and there was no store), and its overlay at `$XDG_CONFIG_HOME/scaas/overlay.json`, else `~/.config/scaas/overlay.json`. On macOS and
-  Windows the new root (§5) differs from that path; on Linux it is the same directory.
+  and there was no store), and its overlay at `$XDG_CONFIG_HOME/scaas/overlay.json`, else `~/.config/scaas/overlay.json`, which
+  belongs to the default data directory only: a `--data-dir` store migrates without it (review E-10, H-9). An overlay given by
+  the old `--overlay <file>` is not migrated (the CLI page states the hand conversion). On macOS and Windows the new root (§5)
+  differs from that path; on Linux it is the same directory.
 - **When:** at `UserProfiles::new`, under the root lock **and** the legacy `keystore.lock`, only when the legacy items (`keystore`,
   `keystore.prev`, `sdk.state`) exist at the source **and** `p/` holds no profile directory; once started, it resumes only into the
   profile whose envelope says `migration: pending`. Legacy items at a source whose root already has profiles are ignored **and
@@ -769,8 +811,15 @@ Every chain is test-only, so **a one-time move into "default" is enough**; no ol
   client shows `migrated_seeds()` (the count and labels of the keystore's seeds, its public fields, no unlock) and
   `set_passphrase` takes `ConfirmMigratedSeeds { seeds }` with that count; without it, or with another count,
   `ConfirmationMissing`, nothing written.
+- **The migrated overlay is kept at the seal** (review E-3): the CLI's `profile set-passphrase --migrated <n>` keeps the
+  settings (`--keep-settings false` drops them); elsewhere it drops them unless `--keep-settings true`, and says so on stderr.
+- **The migration's cost** (controller call 7, 2026-11-29; review H-1 as a named refusal): the migrated "default" is
+  unprotected, so an endpoint or a credential of the overlay in its settings is `ProfilePassphraseRequired` at its `Sdk` until
+  the seal: every command that needs the `Sdk` fails until then. The CLI names the setting (`credential` or `endpoint`, its chain
+  profile and label) and the exact command that protects the profile with its settings kept; its `profile` commands do not open
+  the `Sdk` (review B-3), so the seal itself is never locked out.
 
-## 13. Per-client notes (CLI-UPR-16; SPECIFIED)
+## 13. Per-client notes (CLI-UPR-16; SPECIFIED; the CLI BUILT in wave 2, W6)
 
 - **scaas-app desktop.** A start screen lists the visible names (`last` preselected) and always offers "Open another profile" (name
   and passphrase, the name field masked). A menu Profile → Lock, Switch, Rename, Hide / Show, Change passphrase, Settings, Export,
@@ -783,25 +832,54 @@ Every chain is test-only, so **a one-time move into "default" is enough**; no ol
   without echo (CLI-TUI-16's means); with neither, a picker, else the one profile. An action `profile` (lock and switch) on every
   screen; the status line shows the visible name or "Hidden profile". The idle lock locks the seeds, not the profile (Q-UP6). At lock
   and switch the TUI clears an OSC 52 clipboard value it set.
-- **CLI `scaas`.**
-  - **Which profile:** `--profile <name>`, or `--profile-name-fd <fd>` (a visible profile chosen without argv), else the profile named
-    "default"; a name with no visible profile is **`ProfileUnknown`**, never a passphrase prompt. **The CLI never follows `last`** (the
-    apps' choice), and it prints the profile it uses on stderr on every command (`profile: <name>`, or `profile: hidden`).
+- **CLI `scaas`** (BUILT in wave 2, plan W6; `clients/scaas-cli`, tests `tests/cli.rs`; UNAUDITED).
+  - **The root:** `--data-dir <dir>`, else the platform's root of §5 (on Linux and BSD `$XDG_DATA_HOME/scaas`, else
+    `~/.local/share/scaas`); today's data directory (§12's source, `--data-dir` included) and its `overlay.json` are migrated into
+    "default" once, the overlay only without `--data-dir` (§12). The CLI opens with `write_last` false.
+  - **Which profile:** `--profile <name>`, else `--profile-name-fd <fd>` (a visible profile chosen without argv), else the profile
+    named "default"; a name with no visible profile is **`ProfileUnknown`**, never a passphrase prompt; two visible profiles with
+    the name are `ProfileNameTaken`, none picked. **The CLI never follows `last`** (the apps' choice), and it prints the profile it
+    uses on stderr on every command that opens one (`profile: <name>`, or `profile: hidden`), and says when it is unprotected.
     `--profile-hidden` reads the name and the passphrase from the terminal without echo or from `--profile-name-fd` and
-    `--profile-passphrase-fd`.
-  - **One descriptor per secret:** `--profile-passphrase-fd` (the profile's, the old one for a change), `--new-profile-passphrase-fd`
-    (the new one of a change, and of `set_passphrase`), `--passphrase-fd` (a seed's vault passphrase, as today), `--key-passphrase-fd`
-    (a key lock), `--export-passphrase-fd` (an export file); never the command line or the environment; one descriptor is never read
-    for two secrets.
-  - **Commands:** `scaas profile list | create | create-hidden | rename | hide | show | passphrase | platform-unlock | settings (show |
-    set | import <file>) | export <file> | import <file> | delete | rebuild-index`. `list`, `create`, `create-hidden`, `import` and
-    `rebuild-index` **open no profile** (and so never meet `ProfileInUse` for "default"). `settings import <file>` replaces the
-    withdrawn `--overlay <file>`, applies CLI-TUI-06 and §7.7 (a weakening change asks the profile passphrase).
-  - Each command that opens a profile is one instance (`ProfileInUse` while the TUI or the app has it open).
+    `--profile-passphrase-fd`; when two hidden profiles match, `profile hidden-matches` lists them and
+    `--profile-hidden-match <match>` opens the one chosen.
+  - **One descriptor per secret** (owner 2026-11-28, decisions CLI-UPR-16's Change of that date): `--profile-passphrase-fd` (the
+    profile's, the old one for a change), `--new-profile-passphrase-fd` (the new one of a change, of `set-passphrase`, of a new
+    hidden profile and of an import), `--passphrase-fd` (a seed's vault passphrase, as today, with the seed's own descriptor names
+    such as `--vault-passphrase-fd`), `--key-passphrase-fd` (a key lock), `--export-passphrase-fd` (an export file), and for the
+    names a hidden profile makes secret `--profile-name-fd`, `--new-name-fd`, `--confirm-name-fd`; never the command line or the
+    environment. The profile's descriptors go before a command that opens a profile, a descriptor after a command names one of
+    its own secrets, and descriptor 0 is refused in a session (review E-1, H-7). **One descriptor is never read for two
+    secrets:** a descriptor this process read once is refused for any further secret (`SecretFdReused`, nothing read), in one
+    command and in a session. The profile passphrase is read once, at the open, and
+    serves every call of that command that takes it. **In `scaas session`** the profile passphrase typed at the session's start
+    is remembered for the whole session and stands in for §7.7's re-asks (owner 2026-11-28, decisions CLI-UPR-16's Change of
+    that date, review G-5 (b)): a session is one unlocked-profile scope, and a session left open acts as an unlocked profile (a
+    weakening `set-settings`, `export`, `hide`, `change-passphrase` and `enable-platform-unlock` take the remembered passphrase,
+    never ask it again).
+  - **Commands** (owner 2026-11-28, decisions CLI-UPR-16's Change of that date: the CLI's built rule, one command per SDK call
+    named after it): `scaas profile list | create | create-hidden | hidden-matches | delete-locked | rebuild-index |
+    purge-tombstones | import-preview | import | migrated-seeds | set-passphrase | change-passphrase | hide | show | rename |
+    enable-platform-unlock | disable-platform-unlock | delete-preview | delete | settings | set-settings | export |
+    accept-rollback`, and `import-review name | hidden | settings` over a review a session holds. `list`, `create`, `create-hidden`,
+    `hidden-matches`, `delete-locked`, `rebuild-index`, `purge-tombstones`, `import-preview`, `import` and the `import-review`
+    commands **open no profile** (and so never meet `ProfileInUse` for "default"); a session opens its profile at its first
+    other line (review E-2). `rebuild-index` and `purge-tombstones` take the user's confirm (`--yes`; review E-9).
+    `set-passphrase --keep-settings true | false` keeps or drops the stored settings (default: dropped, said on stderr; kept
+    with `--migrated <n>`; review E-3). A hidden export's new name at `import` comes by `--new-name-fd`, never `--name`
+    (review E-5). `set-settings --file <file>` replaces the
+    withdrawn `--overlay <file>`: the file is the profile's settings JSON, and §7.7 applies (a weakening change takes the profile
+    passphrase the open read); the profile's `Sdk` opens with them applied (endpoints, `first` marks, a strengthened policy,
+    lowered caps, credential references under CLI-TUI-06; review E-7). `import-preview` keeps its review as an object
+    (`scaas session`, `--as`) that `import` takes by name. The key lock's commands are `vault import-key-locked`, `unlock-key`,
+    `lock-key`, `lock-key-separately`; an imported operation is followed by `op follow-imported`.
+  - Each command that opens a profile is one instance (`ProfileInUse` while the TUI or the app has it open) and locks it at its
+    end (a session at its end).
   - **Stated limits:** `--profile <name>` is visible in process listings to every local user, and `--profile-hidden` there tells that
     this user has a hidden profile (`--profile-name-fd` avoids the first); the `profile: <name>` line on stderr lands in CI and job
-    logs.
-  - **The chain-profile rename (§15) lands first**, so `--profiles <file>` and `--profile <name>` never sit one letter apart.
+    logs. The CLI configures no authenticator: `enable-platform-unlock` is `AuthenticatorRefused` there.
+  - **The chain-profile rename (§15) landed first** (W5), so `--chain-profiles <file>` and `--profile <name>` never sit one letter
+    apart.
 - **Browser (wasm), PLANNED.** One IndexedDB database per profile named by its id, the index in its own database, Web Locks, the same
   formats and parameters up to 256 MiB, and an async store core of its own: the synchronous core and pqchat-core's synchronous face
   do not carry there (§7.2).
@@ -831,7 +909,7 @@ Every chain is test-only, so **a one-time move into "default" is enough**; no ol
   §7.7 (no weakening settings change without the typed passphrase).
 - **The profile id's creation time** (O9, §4).
 
-## 15. The chain-profile rename (CLI-UPR-01; a later task, PLANNED; nothing renamed here)
+## 15. The chain-profile rename (CLI-UPR-01; BUILT in wave 2 W5, the TUI following at its next merge with `dev`)
 
 `ChainProfile` is already the code type (`clients/scaas-sdk/src/config.rs:65`, generated as `ChainProfile` in every binding) and SDK
 rules §10 is already titled "Chain profiles": the type stays. What changes, in one commit across every place below (no on-chain

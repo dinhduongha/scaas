@@ -5,7 +5,7 @@ Public EVM testnet. Row `avalanche-testnet` of [`chain-uids.json`](../../../chai
 
 **EVM tier** ([NET-EVM-20](../../../../../docs/networks/evm.md#NET-EVM-20), owner 2026-11-26): *Tier 3: not yet eligible.* Block 32 M: `mldsa44`, `mldsa65`, `mldsa87` and PQZ disabled.
 
-Profile [`profile.json`](profile.json) (`draft`, chains-arweave plan T2; the format of SDK plan T40), from the probes of
+Chain profile [`chain-profile.json`](chain-profile.json) (`draft`, chains-arweave plan T2; the format of SDK plan T40), from the probes of
 2026-11-22 (`clients/scaas-rpc/runs/2026-11-22-evm-probes.py`, chains-arweave T12; summary `2026-11-22-evm-probes-summary.txt`
 beside it; **one sample each**: the 24-h and 7-day windows of NET-EVM-19 are the operator's scheduler's, still to run):
 
@@ -39,7 +39,7 @@ beside it; **one sample each**: the 24-h and 7-day windows of NET-EVM-19 are the
   | PQZ (`pqz`) | an operation ≈ 43 M (`storePqzPop` 49.1 M at `n2304-kmax4096`) | — | ≈ 43,000,000 | ≈ 45,150,000 | **no** |
 
   **Disabled kinds** (owner 2026-11-22, decisions ARCH-POS-20, ARCH-POS-18 confirmed): `mldsa44` (43.5 M), `mldsa65` (45.7 M),
-  `mldsa87` (47.9 M) and PQZ (≈ 45.2 M) do not fit this 32 M block (× 1.05 above): `profile.json` `disabledKinds`; the SDK
+  `mldsa87` (47.9 M) and PQZ (≈ 45.2 M) do not fit this 32 M block (× 1.05 above): `chain-profile.json` `disabledKinds`; the SDK
   refuses a disabled kind `KindDisabled` before anything is signed. Fuji is Cancun without EIP-8037, so these Amsterdam figures
   stand in until its own are measured at deploy. C-Chain (80 M) keeps every kind.
 - **Deterministic deployer:** `0x4e59b44847b379578588920cA78FbF26c0B4956C` present (the research note §2).

@@ -125,7 +125,7 @@ jobs:
         run: |
           GATE_ENV=$(sed -n 's/^GATE_ENV="\(.*\)"$/\1/p' gate.sh)
           test -n "$GATE_ENV"
-          T=$(export GATE_TOP="$(git rev-parse --show-toplevel)" GATE_FZ=60 GATE_ENV && . ./resume.sh && gate_tree)
+          T=$(GATE_TOP="$(git rev-parse --show-toplevel)" && export GATE_TOP GATE_FZ=60 GATE_ENV && . ./resume.sh && gate_tree)
           mkdir -p runs/gate
           for s in $SEED; do echo "step/$s $T"; done >"runs/gate/$PQZ_SET-state"
           echo "tree $T; recorded for the other part: $SEED"

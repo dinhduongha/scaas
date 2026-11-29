@@ -26,7 +26,7 @@ async fn open_with(store: Arc<dyn SecureStore>) -> Arc<Sdk> {
 
 async fn open_limits(store: Arc<dyn SecureStore>, limits: Limits) -> Arc<Sdk> {
     Sdk::open(SdkConfig {
-        profiles: vec![],
+        chain_profiles: vec![],
         store,
         authenticator: None,
         rp_id: None,

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T38 (spec §27.3, decisions CLI-SDK-33 (11)): on a profile with `l1_fee = OpStack` (Base, Celo, OP) the quote's
+//! Plan T38 (spec §27.3, decisions CLI-SDK-33 (11)): on a chain profile with `l1_fee = OpStack` (Base, Celo, OP) the quote's
 //! `max_cost` is `gas_limit × max fee per gas` + `GasPriceOracle.getL1Fee(unsigned)`, read at the quote's block (pinned by
 //! hash); without the field no L1 read is made; an answer that is not a `uint256` is the endpoint's `AnswerMalformed`;
 //! `FeeAboveCap` counts the L1 fee. Against the fake chain of `tests/common/fake_chain.rs`.
@@ -34,7 +34,7 @@ const GET_L1_FEE: &str = "0x49948e0e";
 const TO: &str = "0x00000000000000000000000000000000000000aa";
 const L1: u64 = 12_345_678_901;
 
-fn profile(rpc: &str, l1_fee: Option<L1Fee>) -> ChainProfile {
+fn chain_profile(rpc: &str, l1_fee: Option<L1Fee>) -> ChainProfile {
     ChainProfile {
         key: "local".into(),
         family: Family::Evm,
@@ -79,7 +79,7 @@ async fn on(l1_fee: Option<L1Fee>, answer: &str, limits: Limits) -> (Arc<Sdk>, S
     }
     let url = serve(c.clone()).await;
     let s = Sdk::open(SdkConfig {
-        profiles: vec![profile(&url, l1_fee)],
+        chain_profiles: vec![chain_profile(&url, l1_fee)],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -258,7 +258,7 @@ async fn fee_above_cap_counts_the_l1_fee() {
     );
 }
 
-/// T26 B2-1: on a `Linea` profile the fees are `linea_estimateGas`'s over the transaction (its priority fee carries the L1
+/// T26 B2-1: on a `Linea` chain profile the fees are `linea_estimateGas`'s over the transaction (its priority fee carries the L1
 /// cost), never below the chain's own, and `max_cost` counts them; an answer without both fees is the endpoint's
 /// `AnswerMalformed`. Control: without the model the chain's own fees and no Linea read.
 #[tokio::test(flavor = "multi_thread")]
@@ -303,7 +303,7 @@ async fn linea_fees_are_linea_estimate_gas() {
     }
 }
 
-/// T26 B2-1: a native send's estimate holds Arbitrum's L1 part already: on an `InEstimate` profile its gas limit is the
+/// T26 B2-1: a native send's estimate holds Arbitrum's L1 part already: on an `InEstimate` chain profile its gas limit is the
 /// estimate and no `NodeInterface` read is made.
 #[tokio::test(flavor = "multi_thread")]
 async fn in_estimate_native_send_is_its_estimate() {

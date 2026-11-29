@@ -74,7 +74,7 @@ async fn app() -> (Arc<AppCore>, String, Fake) {
     let chain = fake();
     let url = serve(chain.clone()).await;
     let genesis = chain.lock().unwrap().genesis.clone();
-    let profile = ChainProfile {
+    let chain_profile = ChainProfile {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(31337),
@@ -106,7 +106,7 @@ async fn app() -> (Arc<AppCore>, String, Fake) {
         family_params: None,
     };
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![profile],
+        chain_profiles: vec![chain_profile],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,

@@ -231,10 +231,10 @@ from a malicious issuer; in the app, `shown` is the user's own input. Why: it cl
 signer's own chain profile, and a different salt is refused.** Status: clientkeys **BUILT** (P5), the app **SPECIFIED**. The app, the portal signer and
 clientkeys fill `domain.salt` with the chain profile's `chain_uid` ([NET-ALL-24](../networks/README.md#NET-ALL-24)),
 which works offline, or from the contract's `eip712Domain()` read once and cached; clientkeys refuses typed data whose
-`salt` differs from its pinned profile, or a domain without one for a SCaaS contract. This covers tokens (transfers,
+`salt` differs from its pinned chain profile, or a domain without one for a SCaaS contract. This covers tokens (transfers,
 payments, self-calls, trade orders), mandate wallets, subject accounts, the DEX and the registry. What protects the
 user is the contract — a contract on another chain computes its digest with that chain's `chain_uid`, so the signature
-fails there whichever wallet made it; the client check catches a wrong profile or a hostile server before the user is
+fails there whichever wallet made it; the client check catches a wrong chain profile or a hostile server before the user is
 asked. Built (P5): clientkeys builds and checks `salt` for the Universal Account (PoP flow,
 [integration.md](../integration.md)), the owner call, payments, self-calls and trade orders; no unsalted check is left.
 
@@ -265,7 +265,7 @@ overriding needs an explicit expert setting and is never offered in a portal. It
 (someone else receives the proceeds), and it defaults `relayer` to the venue node's lane from the gateway profile
 (with `relayer = 0` anyone who submits can earn the relayer share of the fee, and the order can be copied from the
 mempool). Why: the token requires only that `dex` is a contract (owner decision 2026-10-08, accepted residual risk);
-the signer is the last place a phishing `dex` can be stopped. Cost: a new DEX needs a profile update before users can
+the signer is the last place a phishing `dex` can be stopped. Cost: a new DEX needs a chain profile update before users can
 trade on it.
 
 **`minFill` in base units (owner 2026-10-29).** `minFill` is counted in the **sell** token
@@ -934,7 +934,7 @@ operation itself is never signed (§3.1). A signer other than `ua-rs` commits bl
 as for `PayMeta`). Status: clientkeys `buildServicePull` (the JS reference, `ua-mtx-merge` T78) BUILT; `ua-rs`
 `wallet::service_pull` and `json::service_pull_json`, the C entry `scaas_ua_service_pull`, `ua-cxx` `servicePull`, `ua-dart-frb`
 `servicePull` BUILT (ua-rs-sign T20e2), held to `smartcontracts/vectors/metatx/servicepull.json`; not yet the warning for a
-service off the chain profile's list (§10: the profile has no service list yet), `ua-qt` (its `scaas-ua` is built with `json`
+service off the chain profile's list (§10: the chain profile has no service list yet), `ua-qt` (its `scaas-ua` is built with `json`
 only) and the native ports (`ua-py`, `ua-go`, `ua-cs`, `ua-dart` carry no pay surface). UNAUDITED.
 
 ### 9.2 Native networks of an app's native backend: BUILT

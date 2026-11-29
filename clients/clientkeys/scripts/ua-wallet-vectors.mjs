@@ -970,9 +970,9 @@ const policy = [
   ["cancel order", cancel, cancelExpect],
   ["cancel: not the account's order", cancel, { ...cancelExpect, account: "0x" + "bd".repeat(32) }],
   ["trade order", trade, tradeExpect],
-  ["trade order: a DEX off the profile", trade, { ...tradeExpect, dexes: [BUYS] }],
+  ["trade order: a DEX off the chain profile", trade, { ...tradeExpect, dexes: [BUYS] }],
   ["wrap order", wrap, wrapExpect],
-  ["wrap order: a wrapper off the profile", wrap, { ...wrapExpect, wrappers: [DEX] }],
+  ["wrap order: a wrapper off the chain profile", wrap, { ...wrapExpect, wrappers: [DEX] }],
   ["Any: an unrelated struct as supplied", order, { check: "Any", allowAnyTypedData: true }],
   ["Any without its marker", order, { check: "Any" }],
 ].map(([id, td, expect]) => {

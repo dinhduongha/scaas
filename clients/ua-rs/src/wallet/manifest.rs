@@ -784,6 +784,20 @@ impl Wallet {
         self.imported_key(network, n)
     }
 
+    /// Drops import `n` of `network` from this session (plan W3, user-profiles spec §7.4: `lock_key`): its secret and its
+    /// vaults' DEKs wiped, listed and marked as before, so it opens again only by a vault of it (a key-locked one by its
+    /// passphrase). `Argument` for an import the manifest does not list, `WalletLocked` while locked.
+    pub fn forget_import(&self, network: Network, n: u32) -> Result<()> {
+        self.store.with_all(|a, m| {
+            let e = ImportEntry { network, n };
+            if !m.imports.contains(&e) {
+                return Err(Error::Argument);
+            }
+            a.forget_import(&e);
+            Ok(())
+        })
+    }
+
     /// Imported key `n`, only for the network it was imported for (CLI-SGN-11): `Argument` for another network or an unknown
     /// `n`. Its `index()` is `n`.
     pub fn imported_key(&self, network: Network, n: u32) -> Result<NativeKey> {

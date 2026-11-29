@@ -346,6 +346,14 @@ pub struct ImportedKey {
     pub index: u32,
 }
 
+/// `key` as `scaas-ua`'s import entry (`Argument` for a network it does not name).
+pub(crate) fn import_entry(key: &ImportedKey) -> Result<scaas_ua::wallet::ImportEntry, SdkError> {
+    Ok(scaas_ua::wallet::ImportEntry {
+        network: scaas_ua::wallet::Network::from_name(&key.network).ok_or(SdkError::Argument)?,
+        n: key.index,
+    })
+}
+
 /// `Ok` when `p` opens the seed's `seed` vault (`VaultOpen` otherwise): every vault of a seed opens with one passphrase.
 fn seed_passphrase(seed_vault: &scaas_ua::wallet::Vault, p: &str) -> Result<(), SdkError> {
     let check = Wallet::open_vault(seed_vault, scaas_ua::wallet::Unlock::VaultPassphrase(p), "")?;
@@ -501,6 +509,30 @@ impl Vault {
     /// (its label taken, its manifest another: a second SDK on the same store). Any failure after the open wallet took the key
     /// locks the seed, so no later re-seal writes a manifest that lists an import with no vault (closing review P2-7).
     pub async fn import_key(&self, req: ImportKey) -> Result<ImportedKey, SdkError> {
+        self.import(req, None).await
+    }
+
+    /// [`Vault::import_key`] under a key lock (user-profiles spec §7.4, CLI-UPR-24): the key sealed under `key_passphrase` (vault
+    /// v1's rule, `VaultPassphraseWeak`) as `native-import-locked:<network>:<n>` with a pin envelope only, whatever unlock the
+    /// seed has; it stays open in this session until [`Vault::lock_key`] or the seed's lock, and later opens only by
+    /// [`Vault::unlock_key`]. Rust-only until the bindings' wave-2 regeneration (plan W7), where it becomes `ImportKey`'s
+    /// `key_passphrase` (controller call W3).
+    pub async fn import_key_locked(
+        &self,
+        req: ImportKey,
+        key_passphrase: Arc<SecretBytes>,
+    ) -> Result<ImportedKey, SdkError> {
+        passphrase(&key_passphrase, |p| {
+            scaas_ua::wallet::check_passphrase(p).map_err(|_| SdkError::VaultPassphraseWeak)
+        })?;
+        self.import(req, Some(key_passphrase)).await
+    }
+
+    async fn import(
+        &self,
+        req: ImportKey,
+        key_passphrase: Option<Arc<SecretBytes>>,
+    ) -> Result<ImportedKey, SdkError> {
         self.sdk.secrets_allowed()?;
         let sdk = self.sdk.clone();
         self.sdk
@@ -511,8 +543,9 @@ impl Vault {
                 let e = sdk.entry(&req.seed).await?;
                 let manifest_read = e.vaults.get("manifest").cloned();
                 let seed_vault = super::unlock::vault_of(&e, "seed")?;
-                // a seed with passkey or platform unlock: the new vault carries the PRF envelope too, one assertion
-                let prf = match seed_vault.prf_params() {
+                // a seed with passkey or platform unlock: the new vault carries the PRF envelope too, one assertion; a key-locked
+                // vault never (CLI-UPR-24: a pin envelope only)
+                let prf = match seed_vault.prf_params().filter(|_| key_passphrase.is_none()) {
                     None => None,
                     Some((credential, salt)) => {
                         let how = if credential.starts_with(super::prf::PLATFORM_PREFIX) {
@@ -537,8 +570,12 @@ impl Vault {
                         let key = secret.with(|b| wallet.wallet.import_native_key(network, b))?;
                         took.store(true, std::sync::atomic::Ordering::SeqCst);
                         let n = key.index();
-                        let label = format!("native-import:{}:{n}", network.name());
-                        let vault = passphrase(&pass, |p| match &prf {
+                        let label = match key_passphrase {
+                            None => format!("native-import:{}:{n}", network.name()),
+                            Some(_) => format!("{}{}:{n}", super::KEY_LOCKED, network.name()),
+                        };
+                        let pin = key_passphrase.as_ref().unwrap_or(&pass);
+                        let vault = passphrase(pin, |p| match &prf {
                             None => Ok(wallet.wallet.seal_label_vault(&label, p, None)?),
                             Some((out, credential, salt)) => out.with(|b| {
                                 let output: &[u8; 32] =
@@ -602,6 +639,105 @@ impl Vault {
                     network: req.network,
                     index: n,
                 })
+            })
+            .await
+    }
+
+    /// Moves the existing import `key` under its own passphrase (user-profiles spec §7.4, CLI-UPR-24): the seed unlocked
+    /// (`WalletLocked`), its plain vault `native-import:<network>:<n>` (`Argument` without one) opened if it is not, the key
+    /// sealed as a new `native-import-locked:<network>:<n>` vault under a fresh data key and `key_passphrase` (vault v1's rule,
+    /// `VaultPassphraseWeak`), the plain vault dropped and the manifest re-sealed in one write, then the container written a
+    /// second time so `keystore.prev` holds no plain vault of the key either; the held key is dropped (review B-1: a signature
+    /// needs [`Vault::unlock_key`] now). A failure after the open wallet marked the key locks the seed. A key already
+    /// key-locked with no plain vault (the second write failed, or a crash between the two: review B-7) gets the second write
+    /// alone, `Ok`; an import with neither vault `Argument`. Residual, stated: old
+    /// disk blocks, an export made before and any copy made elsewhere may keep the plain vault. Rust-only until plan W7.
+    pub async fn lock_key_separately(
+        &self,
+        seed: String,
+        key: ImportedKey,
+        key_passphrase: Arc<SecretBytes>,
+    ) -> Result<(), SdkError> {
+        passphrase(&key_passphrase, |p| {
+            scaas_ua::wallet::check_passphrase(p).map_err(|_| SdkError::VaultPassphraseWeak)
+        })?;
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move {
+                let ie = import_entry(&key)?;
+                let open = sdk.open_seed(&seed)?;
+                let e = sdk.entry(&seed).await?;
+                let plain = format!("native-import:{}:{}", key.network, key.index);
+                let locked = format!("{}{}:{}", super::KEY_LOCKED, key.network, key.index);
+                if !e.vaults.contains_key(&plain) {
+                    // review B-7: already key-locked (an earlier call whose second write failed): the scrub write alone
+                    if !e.vaults.contains_key(&locked) {
+                        return Err(SdkError::Argument);
+                    }
+                    let ks = sdk.keystore.update(|_| Ok(())).await?;
+                    sdk.emit(Event::KeystoreChanged { rev: ks.rev });
+                    return Ok(());
+                }
+                sdk.open_on_use(&seed, &plain).await?;
+                let read = (
+                    e.vaults.get(&plain).cloned(),
+                    e.vaults.get("manifest").cloned(),
+                );
+                let wallet = open.clone();
+                let label = locked.clone();
+                let sealed = sdk
+                    .heavy(move || {
+                        let v = passphrase(&key_passphrase, |p| {
+                            Ok(wallet.wallet.seal_label_vault(&label, p, None)?)
+                        })?;
+                        let m = wallet.wallet.reseal_label_vault("manifest")?;
+                        Ok((v.to_json(), m.to_json()))
+                    })
+                    .await;
+                let written = match sealed {
+                    Err(e) => Err(e),
+                    Ok((vault, manifest)) => {
+                        sdk.keystore
+                            .update(|ks| {
+                                let e = ks
+                                    .seeds
+                                    .iter_mut()
+                                    .find(|s| s.id == seed)
+                                    .ok_or(SdkError::SeedUnknown)?;
+                                stored_ok(&open.wallet, e)?;
+                                // the seed as read: its plain vault and its manifest the ones the open wallet sealed from
+                                if (
+                                    e.vaults.get(&plain).cloned(),
+                                    e.vaults.get("manifest").cloned(),
+                                ) != read
+                                {
+                                    return Err(SdkError::StoreConflict);
+                                }
+                                e.vaults.remove(&plain);
+                                e.vaults.insert(locked.clone(), vault.clone());
+                                e.vaults.insert("manifest".into(), manifest.clone());
+                                e.index_mac = mac(&open.wallet, e)?;
+                                Ok(())
+                            })
+                            .await
+                    }
+                };
+                // the second write: the replaced container (with the plain vault) leaves `keystore.prev`
+                let written = match written {
+                    Ok(_) => sdk.keystore.update(|_| Ok(())).await,
+                    e => e,
+                };
+                let ks = match written {
+                    Ok(ks) => ks,
+                    Err(e) => {
+                        drop(open);
+                        sdk.lock_seed(&seed).await;
+                        return on_mismatch(&sdk, &seed, Err(e)).await;
+                    }
+                };
+                open.wallet.forget_import(ie.network, ie.n)?;
+                sdk.emit(Event::KeystoreChanged { rev: ks.rev });
+                Ok(())
             })
             .await
     }

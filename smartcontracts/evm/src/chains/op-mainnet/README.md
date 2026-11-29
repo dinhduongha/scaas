@@ -5,7 +5,7 @@ Public EVM mainnet. Row `op-mainnet` of [`chain-uids.json`](../../../chain-uids.
 
 **EVM tier** ([NET-EVM-20](../../../../../docs/networks/evm.md#NET-EVM-20), owner 2026-11-26): *Tier 3: not yet eligible.* Block 40 M: `mldsa44`, `mldsa65`, `mldsa87` and PQZ disabled.
 
-Profile [`profile.json`](profile.json) (`draft`, SDK plan T40), from the probes of 2026-11-22
+Chain profile [`chain-profile.json`](chain-profile.json) (`draft`, SDK plan T40), from the probes of 2026-11-22
 (`clients/scaas-rpc/runs/2026-11-22-evm-probes.py`; summary `2026-11-22-evm-probes-summary.txt` beside it; one sample each, the
 24-h and 7-day windows of NET-EVM-19 still to run):
 
@@ -24,7 +24,7 @@ Profile [`profile.json`](profile.json) (`draft`, SDK plan T40), from the probes 
 - **RPC:** from the environment, passed to `smartcontracts/scripts/deploy.sh evm <rpc>`; no URL or key committed.
 - **Disabled kinds** (owner 2026-11-22: the kinds disabled, ARCH-POS-18 confirmed, decisions CLI-SDK-32):
   each PQ kind's largest transaction, regular and regular + EIP-8037 state gas (Amsterdam, measured), against the block gas limit 40,000,000 by
-  accounts.md's MD-5 rule (regular × 1.05 < 2^24, total × 1.05 within the limit); `profile.json` `disabledKinds`; the SDK
+  accounts.md's MD-5 rule (regular × 1.05 < 2^24, total × 1.05 within the limit); `chain-profile.json` `disabledKinds`; the SDK
   refuses a disabled kind `KindDisabled` before anything is signed:
 
   | Kind | Largest transaction | Regular | Total | Total × 1.05 | Verdict |

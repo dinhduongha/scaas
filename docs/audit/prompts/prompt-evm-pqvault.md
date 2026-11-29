@@ -174,7 +174,7 @@ with its id and say it belongs to the base.
    and a contract address, which a shared genesis with a deterministic factory makes hold on both chains. Check what the
    contract binds (`_checkCreate`: `homeChain == chainUid()` and `homeVaultContract == address(this)`; mode 1 only at home),
    and that the deploy gate's refusal (`script/deploybook.py`, `script/DeployBook.sol`: a kind that keeps `homeChain` records
-   on a profile whose pair or genesis is shared) covers PqVault; a replica's version counts only as CTR-PQV-14 states.
+   on a chain profile whose pair or genesis is shared) covers PqVault; a replica's version counts only as CTR-PQV-14 states.
 8. **Typehash and layout pins:** every typehash equals the struct the clients sign (clientkeys `pqvault.js`, `ua-rs`
    `pqvault_keys`, the vectors), each pinned (`PqVaultTypes.t.sol`); the layout equals `test/v2/layout/PqVault.json`; the
    factory's `FactoryInfo` (class, kind, version) as CTR-PQV-02 / -13.

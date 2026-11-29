@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T24.solana (spec §8.7; decisions CLI-SDK-15's Changes of 2026-11-21): `wallet().balances` on a Solana profile, against
+//! Plan T24.solana (spec §8.7; decisions CLI-SDK-15's Changes of 2026-11-21): `wallet().balances` on a Solana chain profile, against
 //! a fake JSON-RPC endpoint (`tests/common/fake_http.rs`, local only) answering in Solana's shapes: `getGenesisHash`, `getSlot`
 //! and one batch per read set of `getBalance` and `getTokenAccountsByOwner(pda, {mint}, jsonParsed)` at `finalized`, every
 //! answer naming its context slot. The Account's address is `ua-rs`'s `["acct", owner]` PDA under the params' program. Every
@@ -207,7 +207,7 @@ fn token(address: &str, symbol: &str, decimals: u8) -> ListedToken {
     }
 }
 
-fn profile(rpc: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
+fn chain_profile(rpc: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
     ChainProfile {
         key: "solana-devnet".into(),
         family: Family::Solana,
@@ -240,7 +240,7 @@ fn profile(rpc: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
 
 async fn open(p: ChainProfile) -> Result<Arc<Sdk>, SdkError> {
     Sdk::open(SdkConfig {
-        profiles: vec![p],
+        chain_profiles: vec![p],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -261,7 +261,7 @@ async fn read(p: ChainProfile, id: &str) -> Result<Balances, SdkError> {
 }
 
 async fn balances(rpc: &[&str], id: &str) -> Result<Balances, SdkError> {
-    read(profile(rpc, scaas_rpc::Policy::Failover), id).await
+    read(chain_profile(rpc, scaas_rpc::Policy::Failover), id).await
 }
 
 fn code<T>(r: Result<T, SdkError>) -> &'static str {
@@ -418,7 +418,7 @@ async fn solana_malformed_answers_are_refused() {
 }
 
 /// The holder, each token and the program are base58 of 32 bytes: a `0x` UA id, a key of 31 or 33 bytes, a character out of
-/// the alphabet: `Argument`, nothing read. Params of another family, a Solana profile without params, a program out of form:
+/// the alphabet: `Argument`, nothing read. Params of another family, a Solana chain profile without params, a program out of form:
 /// `Argument`. Control: the right forms read.
 #[tokio::test(flavor = "multi_thread")]
 async fn solana_holder_token_and_program_forms() {
@@ -435,17 +435,17 @@ async fn solana_holder_token_and_program_forms() {
         assert_eq!(code(balances(&[&u], &id).await), "Argument", "{id}");
     }
     assert!(f.lock().unwrap().seen.is_empty(), "nothing read");
-    let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+    let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
     p.tokens.push(token("0xa", "X", 0));
     assert_eq!(
         code(read(p, &al).await),
         "Argument",
         "a token not of the form"
     );
-    let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+    let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
     p.family = Family::Sui;
     assert_eq!(code(open(p).await), "Argument", "params of another family");
-    let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+    let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
     p.family_params = None;
     assert_eq!(code(read(p, &al).await), "Argument", "no params");
     for program in [
@@ -453,7 +453,7 @@ async fn solana_holder_token_and_program_forms() {
         "0".repeat(32),
         String::new(),
     ] {
-        let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+        let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
         p.family_params = Some(FamilyParams::Solana {
             program: program.clone(),
         });
@@ -493,7 +493,11 @@ async fn solana_endpoint_of_another_cluster_is_dropped() {
 }
 
 async fn majority(urls: &[&str]) -> Result<Balances, SdkError> {
-    read(profile(urls, scaas_rpc::Policy::StrictMajority), &alice()).await
+    read(
+        chain_profile(urls, scaas_rpc::Policy::StrictMajority),
+        &alice(),
+    )
+    .await
 }
 
 /// `strict_majority`: the other endpoints read the set with `minContextSlot` = the answering endpoint's slot (Solana reads no

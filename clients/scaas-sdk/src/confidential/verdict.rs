@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! PQZ verdicts (spec §9.3, CTR-PQZ-29; plan T16): a verifier-mode token's debit carries the `PqzSignedVerdict` of the
-//! verifier the token names. The SDK asks the profile's verifiers (`ChainProfile.verifiers` with its own policy, owner
+//! verifier the token names. The SDK asks the chain profile's verifiers (`ChainProfile.verifiers` with its own policy, owner
 //! 2026-11-19, T16-a) through `scaas-rpc`'s `VerifierClient` and checks the answer before it is attached: every field of the
-//! `PqzVerdict` against the token's state read at the profile's final block (`pqzVerifierUA`, `pqzVerifierEpoch`, `psid`, by
+//! `PqzVerdict` against the token's state read at the chain profile's final block (`pqzVerifierUA`, `pqzVerifierEpoch`, `psid`, by
 //! `STATE_LAYOUT`, storage only), the statement and proof hashes, `validUntil` against the SDK's clock, and its signer: the
 //! verifier UA's registry record read at the same block by the same rules as the words it serves (R1 to R4, owner 2026-11-19,
 //! T16-c), its key the signature's, `UA(key)` the token's verifier, the signature over `uaMessage(kind, pqz-verdict, digest)`
@@ -119,25 +119,25 @@ pub struct PqzVerdictRequest {
 }
 
 /// The verdict of `r`, checked (module doc): the `PqzSignedVerdict` an entry takes last, `{pqzVerdict, sig}`.
-/// `VerdictRefused` on every failure past the token's own checks; `TokenUncatalogued`, `ProfileMismatch`, `ChainUnknown`, the
+/// `VerdictRefused` on every failure past the token's own checks; `TokenUncatalogued`, `ChainProfileMismatch`, `ChainUnknown`, the
 /// pool's codes before any verifier is asked.
 pub(crate) async fn request(sdk: &Sdk, r: &PqzVerdictRequest) -> Result<Value, SdkError> {
-    let (profile, chain_id, pool) = evm(sdk, &r.chain)?;
+    let (chain_profile, chain_id, pool) = evm(sdk, &r.chain)?;
     let factory = Address::from(addr20(
-        &profile
+        &chain_profile
             .factory
             .clone()
             .ok_or(SdkError::Argument)?
             .to_ascii_lowercase(),
     )?);
     let t = addr20(&r.token.to_ascii_lowercase())?;
-    let uid: W = unhex(&profile.chain_uid)?
+    let uid: W = unhex(&chain_profile.chain_uid)?
         .try_into()
         .map_err(|_| SdkError::Argument)?;
     let (stmt, proof) = (unhex(&r.statement)?, unhex(&r.proof)?);
     let pool = &pool;
     let a = pool
-        .read_at_block(final_block(&profile), PURPOSE, |at| {
+        .read_at_block(final_block(&chain_profile), PURPOSE, |at| {
             fetch(pool, at, factory, Address::from(t))
         })
         .await?;
@@ -149,7 +149,7 @@ pub(crate) async fn request(sdk: &Sdk, r: &PqzVerdictRequest) -> Result<Value, S
     }
     let (_, env) = scaas_ua::factory::clone_env(&x.code).ok_or(SdkError::TokenUncatalogued)?;
     if env.chain_uid != uid {
-        return Err(SdkError::ProfileMismatch);
+        return Err(SdkError::ChainProfileMismatch);
     }
     let (_, eb, ew) = slot_of("pqzVerifierEpoch");
     let epoch = x
@@ -279,7 +279,7 @@ fn checked(
 
 impl super::Confidential {
     /// The checked verdict of a verifier-mode PQZ operation (spec §9.3): the `PqzSignedVerdict` to attach, `{pqzVerdict,
-    /// sig}`. `VerdictRefused` when the token names no verifier, the profile lists none, every verifier refused or was
+    /// sig}`. `VerdictRefused` when the token names no verifier, the chain profile lists none, every verifier refused or was
     /// unreachable, or the answer does not check (another signer, another statement, proof, epoch or token, past its
     /// `validUntil`); nothing is attached then.
     pub async fn request_verdict(&self, r: PqzVerdictRequest) -> Result<Value, SdkError> {

@@ -125,8 +125,8 @@ public class SdkException extends java.lang.Exception {
       }
     }
     
-    public static class ProfileMismatch extends SdkException {
-      public ProfileMismatch(java.lang.String message) {
+    public static class ChainProfileMismatch extends SdkException {
+      public ChainProfileMismatch(java.lang.String message) {
         super(message);
       }
     }
@@ -326,7 +326,7 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
-     * A confidential token the profile's factory does not catalogue as a token of the family, or whose code is not the
+     * A confidential token the chain profile's factory does not catalogue as a token of the family, or whose code is not the
      * factory's clone (spec §9.4 R5; owner 2026-11-19, C4).
      */
     public static class TokenUncatalogued extends SdkException {

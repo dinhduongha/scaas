@@ -106,9 +106,9 @@ pub enum RpcError {
     NoTrustedEndpoint,
     /// the same under strict majority with a `discovered` endpoint and `n < 3`
     AgreementNeedsThree,
-    /// a pinned read on a chain whose pinned reads are not trusted (the profile's `pinnedReads` false)
+    /// a pinned read on a chain whose pinned reads are not trusted (the chain profile's `pinnedReads` false)
     PinnedReadsUntrusted,
-    /// a sticky read (the profile's `pinnedReads` false) whose endpoint's head moved during each of its tries
+    /// a sticky read (the chain profile's `pinnedReads` false) whose endpoint's head moved during each of its tries
     HeadMoving,
     /// the first endpoint's revert (failover) or the agreed revert (strict majority), its data as bytes
     Revert {

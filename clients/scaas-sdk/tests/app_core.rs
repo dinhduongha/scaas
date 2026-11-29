@@ -3,7 +3,7 @@
 //! overlap, either order), handles of one usage that never leave `scaas-ua` (`AppHandleForeign`, `AppKeyUsage`, revoked at the
 //! seed's lock), plaintexts as `SecretBytes` only, the KEM wrap to the account's own key and back, the app root key, and app
 //! record signing on both paths with the review and each refusal by name beside its control. Local only (no chain is read: a
-//! chain-bound UA-key record needs the profile alone).
+//! chain-bound UA-key record needs the chain profile alone).
 #![allow(
     clippy::unwrap_used,
     clippy::indexing_slicing,
@@ -38,7 +38,7 @@ fn sec(s: &str) -> Arc<SecretBytes> {
 fn code<T>(r: Result<T, SdkError>) -> &'static str {
     r.map_or_else(|e| e.code(), |_| "Ok")
 }
-fn profile() -> ChainProfile {
+fn chain_profile() -> ChainProfile {
     ChainProfile {
         key: "local".into(),
         family: Family::Evm,
@@ -77,7 +77,7 @@ fn profile() -> ChainProfile {
 }
 async fn sdk() -> (Arc<Sdk>, String) {
     let s = Sdk::open(SdkConfig {
-        profiles: vec![profile()],
+        chain_profiles: vec![chain_profile()],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -331,7 +331,7 @@ async fn read_app_feeds_decryption_by_default() {
 }
 
 /// Spec 2026-11-21-avax-polkadot-arweave §5.5 (C4; pqchat-core's `chainstore` entry): `code_hash_app` is the keccak-256 of the
-/// contract's code at the profile's final block (`eth_getCode`), a read that feeds a decryption (a list of discovered nodes only:
+/// contract's code at the chain profile's final block (`eth_getCode`), a read that feeds a decryption (a list of discovered nodes only:
 /// `NoTrustedEndpoint`, nothing asked); an address without code answers the empty code's hash; `agreed` is the agreed read's own
 /// check (`Argument` on a one-endpoint list, the control answering).
 #[tokio::test(flavor = "multi_thread")]
@@ -421,7 +421,7 @@ async fn code_hash_app_is_a_trusted_code_read() {
         hash(a.clone(), APP_CONTRACT, false).await.unwrap(),
         keccak_hex(&vec![0x60; 1 << 20])
     );
-    // the profile's pair, the one its endpoints are checked against (CLI-RPC-03); no such profile: `ChainUnknown`
+    // the chain profile's pair, the one its endpoints are checked against (CLI-RPC-03); no such chain profile: `ChainUnknown`
     let uid = chain.lock().unwrap().genesis.clone();
     assert_eq!(a.chain_pair("local").unwrap(), (CHAIN_ID, uid));
     assert_eq!(code(a.chain_pair("nowhere")), "ChainUnknown");
@@ -533,7 +533,7 @@ async fn app_records_both_paths() {
         ),
         "Argument"
     );
-    // path B: the control (the app's contract, the profile's chain), then each refusal
+    // path B: the control (the app's contract, the chain profile's chain), then each refusal
     let b = |chain_id: u64, contract: &str| {
         record(
             json!({"name": "My App", "version": "1", "chainId": chain_id.to_string(), "verifyingContract": contract}),
@@ -668,14 +668,14 @@ async fn on_fake_gas(
 ) -> (Arc<Sdk>, String, Fake) {
     let chain = fake();
     let url = serve(chain.clone()).await;
-    let mut p = profile();
+    let mut p = chain_profile();
     p.chain_uid = chain.lock().unwrap().genesis.clone();
     p.rpc[0].url = url;
     p.rpc[0].class = class;
     p.factory = factory.map(Into::into);
     p.gas = gas;
     let s = Sdk::open(SdkConfig {
-        profiles: vec![p],
+        chain_profiles: vec![p],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -1161,7 +1161,7 @@ async fn verify_app_record_reads_the_registry() {
     }
 }
 
-/// Spec §12.4: a chain-bound domain's `verifyingContract` made by the profile's factory is refused unless of the scope's class
+/// Spec §12.4: a chain-bound domain's `verifyingContract` made by the chain profile's factory is refused unless of the scope's class
 /// (the factory's `infoOf` record); a contract the factory did not make (class 0) passes.
 #[tokio::test(flavor = "multi_thread")]
 async fn factory_instance_of_another_class_refused() {
@@ -1205,7 +1205,7 @@ async fn factory_instance_of_another_class_refused() {
     answer(&chain, FACTORY, "infoOf(address)", &c, info(0));
     assert_eq!(sign(&a).await, "Ok");
     assert_eq!(sign(&none).await, "Ok");
-    // T26 A-10: the class is read at the profile's final block, never the head: a head answering another class is not read
+    // T26 A-10: the class is read at the chain profile's final block, never the head: a head answering another class is not read
     answer(&chain, FACTORY, "infoOf(address)", &c, info(7));
     {
         let mut ch = chain.lock().unwrap();
@@ -1631,15 +1631,15 @@ async fn the_app_root_never_leaves_by_a_kem_wrap() {
     );
 }
 
-/// CLI-PQC-18 F3 (NODE-GW-09): `relay_app_call` posts the signed record's call to the profile's gateways as the job API's
+/// CLI-PQC-18 F3 (NODE-GW-09): `relay_app_call` posts the signed record's call to the chain profile's gateways as the job API's
 /// `{chain, op: {entry, contract, token, args, validUntil}}`, an `int8` as a JSON number, nothing simulated; `true` when a
 /// gateway queued it, `false` when every gateway refused; a kind no app factory class names and an entry or arguments that do
-/// not parse are `Argument`, nothing posted; a SCaaS contract of the profile is `AppDomainRefused`.
+/// not parse are `Argument`, nothing posted; a SCaaS contract of the chain profile is `AppDomainRefused`.
 #[tokio::test(flavor = "multi_thread")]
 async fn relay_app_call_posts_the_job_to_the_gateways() {
     let chain = fake();
     let url = serve(chain.clone()).await;
-    let mut p = profile();
+    let mut p = chain_profile();
     p.chain_uid = chain.lock().unwrap().genesis.clone();
     p.rpc[0].url = url.clone();
     p.gateways = vec![EndpointConfig {
@@ -1649,7 +1649,7 @@ async fn relay_app_call_posts_the_job_to_the_gateways() {
         auth: None,
     }];
     let s = Sdk::open(SdkConfig {
-        profiles: vec![p],
+        chain_profiles: vec![p],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -1725,7 +1725,7 @@ async fn relay_app_call_posts_the_job_to_the_gateways() {
     let window = Limits::default().max_valid_secs;
     assert!(
         until > now && until <= now + window + 60,
-        "now plus the profile's window"
+        "now plus the chain profile's window"
     );
     assert!(chain.lock().unwrap().sent.is_empty(), "no transaction");
     let posted = chain.lock().unwrap().bodies.len();

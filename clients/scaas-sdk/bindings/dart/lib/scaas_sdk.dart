@@ -165,7 +165,7 @@ final _none = Uint8List(0);
 /// Opens the SDK over [store] and [auth] (the records of closures the SDK wraps into its traits). The Rust side runs the load
 /// check first ([expectApi], [needFeatures], and a test-only `vectors` build refused): `AbiMismatch` (review T26 C-2).
 Future<SdkHandle> openSdk(SecureStore store, Authenticator auth,
-        {List<ChainProfile> profiles = const [],
+        {List<ChainProfile> chainProfiles = const [],
         String? rpId,
         Limits? limits,
         List<GasTable> gasTables = const [],
@@ -174,7 +174,7 @@ Future<SdkHandle> openSdk(SecureStore store, Authenticator auth,
     sdkOpen(
       expectApi: expectApi,
       needFeatures: BigInt.from(needFeatures),
-      profiles: profiles,
+      chainProfiles: chainProfiles,
       rpId: rpId,
       limits: limits ?? limitsDefault(),
       gasTables: gasTables,

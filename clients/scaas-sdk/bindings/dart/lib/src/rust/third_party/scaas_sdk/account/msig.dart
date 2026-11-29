@@ -151,7 +151,7 @@ class MsigSlotState {
           sigHash == other.sigHash;
 }
 
-/// An `msig` on the profile's registry (`msig_state`).
+/// An `msig` on the chain profile's registry (`msig_state`).
 class MsigState {
   final String ua;
 

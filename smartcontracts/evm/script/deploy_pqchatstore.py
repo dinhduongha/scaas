@@ -12,7 +12,7 @@ build, through the deterministic deployer 0x4e59b448…956c with salt 0, so one 
   CHATSTORE_NO_DEPLOYER  the deployer's code is absent or not the deployer's (on Polkadot Hub it may be absent);
   CHATSTORE_CODE_HASH    the code at the pinned address is not the pinned runtime: before the send (someone deployed other
                          code there), after it, or at the probe; the pinned code already there is done, with no send;
-  CHATSTORE_FORKCHECK    NET-EVM-18's five checks (forkcheck.py) refuse, before any send, on a profile without amsterdam;
+  CHATSTORE_FORKCHECK    NET-EVM-18's five checks (forkcheck.py) refuse, before any send, on a chain profile without amsterdam;
   CHATSTORE_SEND         no strict majority on the chain id, nonce or fees; the signed bytes are not the transaction asked;
                          no node took them, the nodes answered other hashes, the receipt failed or never came;
   CHATSTORE_FEE          the majority's priority fee is above the max fee (FEE_FACTOR x the majority's gas price);
@@ -21,20 +21,20 @@ The book is written from reads at the `finalized` block once the transaction's b
 decided at latest, the code hash and the probe's read taken at the final block; not final within the wait: CHATSTORE_SEND,
 no entry, and a rerun sends nothing.
   CHATSTORE_BOOK         the chain's key (deploybook.py: chain-uids.json by (chainId, chain_uid), else DEPLOY_NAME).
-The chain's key names both its profile (src/chains/<key>/profile.json) and its book (deployments/<key>.json, the deploybook
+The chain's key names both its chain profile (src/chains/<key>/chain-profile.json) and its book (deployments/<key>.json, the deploybook
 header, the entry under `PqChatStore`). Reads take the strict majority of the node list; a write sends the same signed bytes
 to every node (ARCH-POS-15). Signing is cast's (`cast mktx`, its wallet options after `--`, e.g. `--account <name>`), the
 chain id, nonce and fees given explicitly from the majority's reads, the signed bytes decoded and compared before any send.
   python3 -I script/deploy_pqchatstore.py deploy <rpc>[,<rpc>…] --out <forge out> [-- <cast wallet options>]
   python3 -I script/deploy_pqchatstore.py probe <rpc>[,<rpc>…] --out <forge out> [-- <cast wallet options>]
-      the probes before a profile lists the store: the deployer's code, eth_getCode equal to the pinned bytes, an SSTORE2
+      the probes before a chain profile lists the store: the deployer's code, eth_getCode equal to the pinned bytes, an SSTORE2
       write and read (one storeMessage under PROBE_HINT, read back by storedAt); recorded as the book entry's `probe`
   scripts/capped python3 -I script/deploy_pqchatstore.py local --out <forge out>
-      the gate: a fresh `anvil --hardfork cancun --code-size-limit 24576` as a cancun profile `local-testnet`: deploy (sent),
+      the gate: a fresh `anvil --hardfork cancun --code-size-limit 24576` as a cancun chain profile `local-testnet`: deploy (sent),
       deploy again (done, no send), probe; books in a temp dir
   python3 -I script/deploy_pqchatstore.py local --out <forge out> --rpc <url>
       the same three steps on a running local anvil at amsterdam (a client's chain test, e.g. pqchat-core's), the key
-      `local-pqchatstore-testnet` with no profile file (forkcheck: amsterdam, nothing to check), its first account signing;
+      `local-pqchatstore-testnet` with no chain-profile file (forkcheck: amsterdam, nothing to check), its first account signing;
       the pinned code already there (a rerun on the same chain) is done with no send; an empty <url> is refused (the usage),
       a node that answers no account CHATSTORE_SEND
   python3 -I script/deploy_pqchatstore.py cases     prints the cases NET-EVM-18 (4) runs at the chain's fork on the
@@ -344,7 +344,7 @@ def deploy(
     out,
     release=os.path.join(EVM, RELEASE),
     books=EVM,
-    profiles=None,
+    chain_profiles=None,
     env=os.environ,
     say=print,
     run4=None,
@@ -362,13 +362,13 @@ def deploy(
     if have is None:
         data = "0x" + SALT + a["bytecode"]["object"][2:]
         gas = _number(nodes, "eth_estimateGas", [{"to": DEPLOYER, "data": data}])
-        try:  # NET-EVM-18 on a profile without amsterdam, before any send; (4) runs the generated cases
+        try:  # NET-EVM-18 on a chain profile without amsterdam, before any send; (4) runs the generated cases
             with tempfile.TemporaryDirectory() as t:
                 cs = os.path.join(t, "cases.json")
                 with open(cs, "w") as fh:
                     json.dump(cases(), fh)
                 f.deploy_gate(
-                    key, os.path.join(out, ARTIFACT), nodes, cs, "0x", gas, release, say, EVM, run4, out, profiles
+                    key, os.path.join(out, ARTIFACT), nodes, cs, "0x", gas, release, say, EVM, run4, out, chain_profiles
                 )
         except f.ForkError as e:
             raise StoreError(f"CHATSTORE_FORKCHECK: {e}") from None
@@ -408,7 +408,7 @@ def probe(
     final_wait=1800,
     **_,
 ):
-    """The probes before a profile lists the store; returns the book entry's `probe`, written from reads at the `final`
+    """The probes before a chain profile lists the store; returns the book entry's `probe`, written from reads at the `final`
     block once the store's block is final."""
     rel, a = _load(out, release)
     key, header = chain_key(nodes, env)
@@ -452,7 +452,7 @@ def local(out, say=print, url=None):
     ):
         if url is None:
             os.makedirs(os.path.join(t, "src/chains/local-testnet"))
-            with open(os.path.join(t, "src/chains/local-testnet/profile.json"), "w") as fh:
+            with open(os.path.join(t, "src/chains/local-testnet/chain-profile.json"), "w") as fh:
                 json.dump(cancun, fh)
         try:
             frm = rpc("eth_accounts", [])["result"][0]
@@ -462,7 +462,7 @@ def local(out, say=print, url=None):
         o = {
             "out": out,
             "books": t,
-            "profiles": t,
+            "chain_profiles": t,
             "env": {"DEPLOY_NAME": key},
             "say": say,
             "final": "latest",

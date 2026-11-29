@@ -385,7 +385,7 @@ const REPO: &[u8] = b"bench hurt jump file august wise shallow faculty impulse s
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn passphrase_unlock_opens_every_vault() {
     let s = crate::Sdk::open(crate::SdkConfig {
-        profiles: vec![],
+        chain_profiles: vec![],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -443,12 +443,21 @@ impl crate::platform::Authenticator for Platform {
     ) -> Result<crate::platform::PasskeyCreated, crate::platform::AuthError> {
         Err(crate::platform::AuthError::Unavailable)
     }
+    /// A passkey with PRF (plan W3's key-lock tests): HMAC("passkey", salt) as the PRF output, credential `c0`.
     async fn get_assertion(
         &self,
-        _: crate::platform::AssertionRequest,
-        _: Arc<scaas_ua::wallet::SecretBytes>,
+        req: crate::platform::AssertionRequest,
+        out: Arc<scaas_ua::wallet::SecretBytes>,
     ) -> Result<crate::platform::Assertion, crate::platform::AuthError> {
-        Err(crate::platform::AuthError::Unavailable)
+        let salt = req.prf_salt.ok_or(crate::platform::AuthError::Refused)?;
+        out.with_mut(|b| b.copy_from_slice(&scaas_ua::wallet::hmac_sha256(b"passkey", &salt)));
+        Ok(crate::platform::Assertion {
+            credential_id: vec![0xc0],
+            authenticator_data: vec![],
+            client_data_json: vec![],
+            signature: vec![],
+            prf: true,
+        })
     }
     async fn platform_secret(
         &self,
@@ -482,7 +491,7 @@ impl crate::platform::Authenticator for Platform {
 /// A seed with platform unlock and one import, locked, then unlocked by the platform secret.
 async fn platform_session() -> (Arc<crate::Sdk>, String) {
     let s = crate::Sdk::open(crate::SdkConfig {
-        profiles: vec![],
+        chain_profiles: vec![],
         store: MemoryStore::new(),
         authenticator: Some(Arc::new(Platform)),
         rp_id: None,
@@ -578,7 +587,7 @@ async fn lock_drops_the_retained_key() {
 async fn import_key_failed_write_leaves_no_ghost_import() {
     let m = Arc::new(Mem::default());
     let s = crate::Sdk::open(crate::SdkConfig {
-        profiles: vec![],
+        chain_profiles: vec![],
         store: m.clone(),
         authenticator: None,
         rp_id: None,
@@ -633,7 +642,7 @@ async fn import_key_failed_write_leaves_no_ghost_import() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn unlock_of_an_open_seed_keeps_its_session() {
     let s = crate::Sdk::open(crate::SdkConfig {
-        profiles: vec![],
+        chain_profiles: vec![],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -729,7 +738,7 @@ async fn key_locked_vault_skipped_by_seed_wide_loops() {
     .await
     .unwrap();
     let s = crate::Sdk::open(crate::SdkConfig {
-        profiles: vec![],
+        chain_profiles: vec![],
         store: m.clone(),
         authenticator: Some(Arc::new(Platform)),
         rp_id: None,
@@ -759,6 +768,16 @@ async fn key_locked_vault_skipped_by_seed_wide_loops() {
         .await
         .unwrap();
     assert_eq!(stored().await, locked, "the re-wrap skips it");
+    // plan W3: the key open (by its own passphrase, unchanged by the seed's change) while platform unlock is turned on
+    vault
+        .unlock_key(
+            id.clone(),
+            imported(0),
+            Unlock::Passphrase(secret(KEY_PASS)),
+        )
+        .await
+        .unwrap();
+    assert!(s.open_seed(&id).unwrap().wallet.label_open(LOCKED));
     let policy = crate::platform::KeyPolicy {
         biometry_current_set: true,
         invalidated_by_enrollment: true,
@@ -768,4 +787,509 @@ async fn key_locked_vault_skipped_by_seed_wide_loops() {
         .await
         .unwrap();
     assert_eq!(stored().await, locked, "the PRF enable skips it");
+    vault
+        .unlock(id.clone(), Unlock::Passphrase(secret(NEW)))
+        .await
+        .unwrap();
+    vault.disable_prf_unlock(id.clone()).await.unwrap();
+    assert_eq!(stored().await, locked, "the PRF disable skips it");
+}
+
+// ---- plan W3: the key lock's SDK calls (user-profiles spec §7.4, §17 "key lock"; CLI-UPR-24) ----
+
+const KEY_PASS: &[u8] = "own key-lock 9 ünï".as_bytes();
+const LOCKED_EVM0: &str = "native-import-locked:evm:0";
+
+fn imported(index: u32) -> ImportedKey {
+    ImportedKey {
+        network: "evm".into(),
+        index,
+    }
+}
+
+#[cfg(feature = "evm")]
+/// A seed on `store` (a passkey, platform or passphrase-only unlock as `how` says) with import 0 key-locked under
+/// `KEY_PASS` and import 1 plain; the seed open as made.
+async fn key_lock_session(
+    store: Arc<dyn SecureStore>,
+    how: Option<Unlock>,
+) -> (Arc<crate::Sdk>, String) {
+    let s = crate::Sdk::open(crate::SdkConfig {
+        chain_profiles: vec![],
+        store,
+        authenticator: Some(Arc::new(Platform)),
+        rp_id: Some("example.org".into()),
+        runtime: crate::RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
+        limits: crate::Limits::default(),
+        clock: None,
+        gas_tables: vec![],
+    })
+    .await
+    .unwrap();
+    let v = s.vault();
+    let id = v
+        .import_words(ImportWords {
+            label: "Main".into(),
+            words: secret(REPO),
+            vault_passphrase: secret(PASS),
+        })
+        .await
+        .unwrap()
+        .id;
+    let policy = crate::platform::KeyPolicy {
+        biometry_current_set: true,
+        invalidated_by_enrollment: true,
+    };
+    match how {
+        Some(Unlock::Platform) => v
+            .enable_platform_unlock(id.clone(), secret(PASS), policy)
+            .await
+            .unwrap(),
+        Some(Unlock::Passkey) => v
+            .enable_passkey_unlock(id.clone(), secret(PASS))
+            .await
+            .unwrap(),
+        _ => {}
+    }
+    let req = |b: u8| ImportKey {
+        seed: id.clone(),
+        network: "evm".into(),
+        secret: secret(&[b; 32]),
+        vault_passphrase: secret(PASS),
+    };
+    v.import_key_locked(req(0x11), secret(KEY_PASS))
+        .await
+        .unwrap();
+    v.import_key(req(0x22)).await.unwrap();
+    (s, id)
+}
+
+#[cfg(feature = "evm")]
+fn signer(seed: &str, index: u32) -> crate::op::KeyRef {
+    crate::op::KeyRef::Imported {
+        seed: seed.into(),
+        network: "evm".into(),
+        index,
+    }
+}
+
+#[cfg(feature = "evm")]
+/// The code of `key_opened` for import `index` (a signature's key lookup): `Ok` or the refusal.
+async fn sign_code(s: &crate::Sdk, seed: &str, index: u32) -> &'static str {
+    match crate::op::key_opened(s, &signer(seed, index)).await {
+        Ok(_) => "Ok",
+        Err(e) => e.code(),
+    }
+}
+
+#[cfg(feature = "evm")]
+/// `ImportKey` with a key passphrase (`import_key_locked` until W7): the vault `native-import-locked:evm:0` with a pin
+/// envelope only though the seed has platform unlock (the plain import beside it carries the seed's PRF envelope, the
+/// positive twin), no plain vault of it, the manifest marking it; held after the import; a weak key passphrase refused.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn kl_import_with_key_passphrase_is_pin_only() {
+    let (s, id) = key_lock_session(MemoryStore::new(), Some(Unlock::Platform)).await;
+    let e = s.entry(&id).await.unwrap();
+    assert_eq!(
+        super::unlock::vault_of(&e, LOCKED_EVM0)
+            .unwrap()
+            .prf_params(),
+        None
+    );
+    assert!(!e.vaults.contains_key("native-import:evm:0"));
+    assert!(
+        super::unlock::vault_of(&e, "native-import:evm:1")
+            .unwrap()
+            .prf_params()
+            .is_some(),
+        "the positive twin: a plain import takes the seed's PRF envelope"
+    );
+    let w = s.open_seed(&id).unwrap();
+    assert_eq!(w.wallet.backup_left_out(), 1);
+    assert_eq!(sign_code(&s, &id, 0).await, "Ok", "held after the import");
+    let weak = s
+        .vault()
+        .import_key_locked(
+            ImportKey {
+                seed: id.clone(),
+                network: "evm".into(),
+                secret: secret(&[0x33; 32]),
+                vault_passphrase: secret(PASS),
+            },
+            secret(b"short"),
+        )
+        .await;
+    assert_eq!(weak.unwrap_err().code(), "VaultPassphraseWeak");
+}
+
+#[cfg(feature = "evm")]
+/// §17 "key lock": no unlock of the seed opens a key-locked import, by its passphrase, its passkey or its platform secret
+/// (eager or on first use); a signature by it is `KeyLocked`. The positive twin: the plain import signs after each.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn kl_not_opened_by_seed_unlock() {
+    for how in [Unlock::Passkey, Unlock::Platform] {
+        let (s, id) = key_lock_session(
+            MemoryStore::new(),
+            Some(match how {
+                Unlock::Passkey => Unlock::Passkey,
+                _ => Unlock::Platform,
+            }),
+        )
+        .await;
+        for again in [Unlock::Passphrase(secret(PASS)), how] {
+            s.vault().lock(id.clone()).await;
+            s.vault().unlock(id.clone(), again).await.unwrap();
+            assert!(!s.open_seed(&id).unwrap().wallet.label_open(LOCKED_EVM0));
+            assert!(s.open_on_use(&id, LOCKED_EVM0).await.is_err());
+            assert_eq!(sign_code(&s, &id, 0).await, "KeyLocked");
+            assert_eq!(sign_code(&s, &id, 1).await, "Ok", "the positive twin");
+        }
+    }
+}
+
+#[cfg(feature = "evm")]
+/// §17 "key lock": `unlock_key` with its passphrase opens it (a wrong one `VaultOpen`; a plain import `Argument`), the
+/// key signs; `lock_key` drops it (`KeyLocked` again; a plain import `Argument`); a locked seed `WalletLocked`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn kl_unlock_key_opens_and_lock_key_drops() {
+    let (s, id) = key_lock_session(MemoryStore::new(), None).await;
+    let v = s.vault();
+    v.lock(id.clone()).await;
+    let pass = |p: &[u8]| Unlock::Passphrase(secret(p));
+    assert_eq!(
+        v.unlock_key(id.clone(), imported(0), pass(KEY_PASS))
+            .await
+            .unwrap_err()
+            .code(),
+        "WalletLocked"
+    );
+    v.unlock(id.clone(), pass(PASS)).await.unwrap();
+    assert_eq!(sign_code(&s, &id, 0).await, "KeyLocked");
+    assert_eq!(
+        v.unlock_key(id.clone(), imported(0), pass(PASS))
+            .await
+            .unwrap_err()
+            .code(),
+        "VaultOpen",
+        "the seed's passphrase"
+    );
+    assert_eq!(
+        v.unlock_key(id.clone(), imported(1), pass(PASS))
+            .await
+            .unwrap_err()
+            .code(),
+        "Argument"
+    );
+    v.unlock_key(id.clone(), imported(0), pass(KEY_PASS))
+        .await
+        .unwrap();
+    assert_eq!(sign_code(&s, &id, 0).await, "Ok");
+    assert_eq!(
+        v.lock_key(id.clone(), imported(1))
+            .await
+            .unwrap_err()
+            .code(),
+        "Argument"
+    );
+    v.lock_key(id.clone(), imported(0)).await.unwrap();
+    assert_eq!(sign_code(&s, &id, 0).await, "KeyLocked");
+    assert_eq!(sign_code(&s, &id, 1).await, "Ok", "the positive twin");
+}
+
+#[cfg(feature = "evm")]
+/// §17 "key lock": `unlock_key` refuses `Unlock::Passkey` and `Unlock::Platform` (`Argument`, nothing asked), on a seed
+/// with either unlock; the key stays locked. The positive twin: its passphrase opens it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn kl_unlock_key_refuses_passkey_and_platform() {
+    let (s, id) = key_lock_session(MemoryStore::new(), Some(Unlock::Platform)).await;
+    let v = s.vault();
+    v.lock_key(id.clone(), imported(0)).await.unwrap();
+    for u in [Unlock::Passkey, Unlock::Platform] {
+        assert_eq!(
+            v.unlock_key(id.clone(), imported(0), u)
+                .await
+                .unwrap_err()
+                .code(),
+            "Argument"
+        );
+        assert_eq!(sign_code(&s, &id, 0).await, "KeyLocked");
+    }
+    v.unlock_key(
+        id.clone(),
+        imported(0),
+        Unlock::Passphrase(secret(KEY_PASS)),
+    )
+    .await
+    .unwrap();
+    assert_eq!(sign_code(&s, &id, 0).await, "Ok");
+}
+
+#[cfg(feature = "evm")]
+/// §17 "key lock" (`keystore.prev`): `lock_key_separately` moves the plain import 1 under its own passphrase: the container
+/// and `keystore.prev` hold no `native-import:evm:1` vault, the new vault is pin-only; a plain import's seed still opens.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn kl_lock_key_separately_no_plain_vault_in_keystore_or_prev() {
+    let m = MemoryStore::new();
+    let (s, id) = key_lock_session(m.clone(), Some(Unlock::Platform)).await;
+    s.vault()
+        .lock_key_separately(id.clone(), imported(1), secret(KEY_PASS))
+        .await
+        .unwrap();
+    for item in [KEYSTORE, PREV] {
+        let b = m
+            .get(item.into(), String::new())
+            .await
+            .unwrap()
+            .unwrap()
+            .bytes;
+        let ks = Keystore::parse(&b).unwrap();
+        let e = ks.seeds.iter().find(|e| e.id == id).unwrap();
+        assert!(!e.vaults.contains_key("native-import:evm:1"), "{item}");
+        assert!(
+            e.vaults.contains_key("native-import-locked:evm:1"),
+            "{item}"
+        );
+        assert_eq!(
+            super::unlock::vault_of(e, "native-import-locked:evm:1")
+                .unwrap()
+                .prf_params(),
+            None
+        );
+    }
+    let v = s.vault();
+    v.lock(id.clone()).await;
+    v.unlock(id.clone(), Unlock::Passphrase(secret(PASS)))
+        .await
+        .unwrap();
+    assert_eq!(sign_code(&s, &id, 1).await, "KeyLocked");
+    // review B-7: a key already key-locked (import 0, locked at its import) gets the scrub write alone, `Ok`; an import the
+    // seed does not hold is refused, as is a weak key passphrase
+    v.lock_key_separately(id.clone(), imported(0), secret(KEY_PASS))
+        .await
+        .unwrap();
+    assert_eq!(
+        v.lock_key_separately(id.clone(), imported(7), secret(KEY_PASS))
+            .await
+            .unwrap_err()
+            .code(),
+        "Argument"
+    );
+    assert_eq!(
+        v.lock_key_separately(id.clone(), imported(1), secret(b"short"))
+            .await
+            .unwrap_err()
+            .code(),
+        "VaultPassphraseWeak"
+    );
+}
+
+#[cfg(feature = "evm")]
+/// A [`MemoryStore`] whose `keystore.prev` write fails once, after `allow` more pass, while armed.
+struct PrevFails {
+    inner: Arc<MemoryStore>,
+    armed: std::sync::atomic::AtomicBool,
+    allow: AtomicUsize,
+}
+
+#[cfg(feature = "evm")]
+#[async_trait]
+impl SecureStore for PrevFails {
+    async fn get(&self, name: String, reason: String) -> Result<Option<StoredItem>, StoreError> {
+        self.inner.get(name, reason).await
+    }
+    async fn put_if(
+        &self,
+        name: String,
+        prev: Option<u64>,
+        bytes: Vec<u8>,
+        policy: StorePolicy,
+    ) -> Result<(), StoreError> {
+        if name == PREV && self.armed.load(Ordering::SeqCst) {
+            if self.allow.load(Ordering::SeqCst) == 0 {
+                self.armed.store(false, Ordering::SeqCst);
+                return Err(StoreError::Io);
+            }
+            self.allow.fetch_sub(1, Ordering::SeqCst);
+        }
+        self.inner.put_if(name, prev, bytes, policy).await
+    }
+    async fn delete(&self, name: String) -> Result<(), StoreError> {
+        self.inner.delete(name).await
+    }
+    async fn lock(&self, name: String) -> Result<Arc<StoreLock>, StoreError> {
+        self.inner.lock(name).await
+    }
+}
+
+#[cfg(feature = "evm")]
+/// Review B-7: the second write of `lock_key_separately` failing (its `keystore.prev` write refused) returns the error with
+/// the key already key-locked and the plain vault still in `keystore.prev`; the same call again (the seed unlocked) runs the
+/// scrub write alone and returns `Ok`: neither the container nor `keystore.prev` holds the plain vault.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn b7_lock_key_separately_retry_finishes_the_scrub() {
+    let m = MemoryStore::new();
+    let st = Arc::new(PrevFails {
+        inner: m.clone(),
+        armed: Default::default(),
+        allow: AtomicUsize::new(1),
+    });
+    let (s, id) = key_lock_session(st.clone(), None).await;
+    let v = s.vault();
+    st.armed.store(true, Ordering::SeqCst);
+    assert!(v
+        .lock_key_separately(id.clone(), imported(1), secret(KEY_PASS))
+        .await
+        .is_err());
+    let plain_in = |item: &str| {
+        let m = m.clone();
+        let item = item.to_string();
+        let id = id.clone();
+        async move {
+            let b = m.get(item, String::new()).await.unwrap().unwrap().bytes;
+            let ks = Keystore::parse(&b).unwrap();
+            let e = ks.seeds.into_iter().find(|e| e.id == id).unwrap();
+            e.vaults.contains_key("native-import:evm:1")
+        }
+    };
+    assert!(!plain_in(KEYSTORE).await, "the first write landed");
+    assert!(plain_in(PREV).await, "the scrub write failed");
+    v.unlock(id.clone(), Unlock::Passphrase(secret(PASS)))
+        .await
+        .unwrap();
+    v.lock_key_separately(id.clone(), imported(1), secret(KEY_PASS))
+        .await
+        .unwrap();
+    assert!(!plain_in(KEYSTORE).await && !plain_in(PREV).await);
+    assert_eq!(sign_code(&s, &id, 1).await, "KeyLocked");
+}
+
+#[cfg(feature = "evm")]
+/// Review B-1 (plan W3): `lock_key_separately` marks a held import and drops the held key at the mark, in the session that
+/// opened its plain vault (here on first use, the seed opened by its platform secret): `KeyLocked` until `unlock_key`, which
+/// opens it with the new passphrase. The control: the key signed before the call.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn kl_lock_key_separately_drops_the_held_key() {
+    let (s, id) = key_lock_session(MemoryStore::new(), Some(Unlock::Platform)).await;
+    let v = s.vault();
+    v.lock(id.clone()).await;
+    v.unlock(id.clone(), Unlock::Platform).await.unwrap();
+    assert_eq!(
+        sign_code(&s, &id, 1).await,
+        "Ok",
+        "control: opened on first use"
+    );
+    v.lock_key_separately(id.clone(), imported(1), secret(KEY_PASS))
+        .await
+        .unwrap();
+    assert_eq!(sign_code(&s, &id, 1).await, "KeyLocked");
+    v.unlock_key(
+        id.clone(),
+        imported(1),
+        Unlock::Passphrase(secret(KEY_PASS)),
+    )
+    .await
+    .unwrap();
+    assert_eq!(sign_code(&s, &id, 1).await, "Ok");
+}
+
+/// keystore.json `keyLocked` (CLI-UPR-24, the reader's refusal): the container's key-locked vault replaced by the row's with
+/// a `prf` envelope is `VaultFormat` at `unlock_key`; the pin-only row opens with its passphrase (the positive twin).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn kl_container_locked_with_prf_is_vault_format() {
+    let v = rows();
+    let row = |id: &str| -> String {
+        v["valid"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .chain(v["keyLocked"].as_array().unwrap())
+            .find(|r| r["id"] == id)
+            .unwrap()
+            .clone()
+            .to_string()
+    };
+    let text: String =
+        serde_json::from_str::<serde_json::Value>(&row("a seed with a key-locked import vault"))
+            .unwrap()["text"]
+            .as_str()
+            .unwrap()
+            .into();
+    let with_prf: serde_json::Value =
+        serde_json::from_str(&row("a key-locked import vault with a prf envelope")).unwrap();
+    let m = MemoryStore::new();
+    m.put_if(
+        KEYSTORE.into(),
+        None,
+        text.clone().into_bytes(),
+        StorePolicy::default(),
+    )
+    .await
+    .unwrap();
+    let s = crate::Sdk::open(crate::SdkConfig {
+        chain_profiles: vec![],
+        store: m.clone(),
+        authenticator: None,
+        rp_id: None,
+        runtime: crate::RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
+        limits: crate::Limits::default(),
+        clock: None,
+        gas_tables: vec![],
+    })
+    .await
+    .unwrap();
+    let id = Keystore::parse(text.as_bytes()).unwrap().seeds[0]
+        .id
+        .clone();
+    let vault = s.vault();
+    vault
+        .unlock(id.clone(), Unlock::Passphrase(secret(PASS)))
+        .await
+        .unwrap();
+    let mut ks = Keystore::parse(text.as_bytes()).unwrap();
+    ks.seeds[0].vaults.insert(
+        LOCKED_EVM0.into(),
+        with_prf["vault"].as_str().unwrap().into(),
+    );
+    let planted = ks.serialize().unwrap().into_bytes();
+    let rev = || async {
+        m.get(KEYSTORE.into(), String::new())
+            .await
+            .unwrap()
+            .unwrap()
+            .rev
+    };
+    m.put_if(
+        KEYSTORE.into(),
+        Some(rev().await),
+        planted,
+        StorePolicy::default(),
+    )
+    .await
+    .unwrap();
+    let k = Unlock::Passphrase(secret(KEY_PASS));
+    assert_eq!(
+        vault
+            .unlock_key(id.clone(), imported(0), k)
+            .await
+            .unwrap_err()
+            .code(),
+        "VaultFormat"
+    );
+    m.put_if(
+        KEYSTORE.into(),
+        Some(rev().await),
+        text.into_bytes(),
+        StorePolicy::default(),
+    )
+    .await
+    .unwrap();
+    vault
+        .unlock_key(
+            id.clone(),
+            imported(0),
+            Unlock::Passphrase(secret(KEY_PASS)),
+        )
+        .await
+        .unwrap();
+    assert!(s.open_seed(&id).unwrap().wallet.label_open(LOCKED_EVM0));
 }

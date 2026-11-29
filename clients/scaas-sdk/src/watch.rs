@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Watching (spec §14, §8.4; R17): `watch(account, chains)` polls every `Limits::watch_poll_ms`, at most `Limits::max_watch`
 //! `(account, chain, token)` triples per poll (round robin: the rest next poll). A triple's poll reads the token's balance at
-//! the profile's final block (`BalanceChanged` when it moved) and one span window of its logs past the triple's cursor
+//! the chain profile's final block (`BalanceChanged` when it moved) and one span window of its logs past the triple's cursor
 //! (`HistoryAdded`); the cursor lives in `sdk.state`. Only an account a keystore row names is watched, so no event and no
 //! cursor names a hidden set's account (a hidden set is never written). Each poll first reads `sdk.state`'s `rev`:
 //! `StateChanged` when another process moved it. No websockets. A watched Zether UA (a row of kind `0x0141`) also has each
@@ -52,7 +52,7 @@ fn rows_id(r: &AccountRow) -> &str {
 
 #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl Sdk {
-    /// Watches `account` (a `0x` address or UA that an account row of the keystore names) on `chains` (EVM profiles) and
+    /// Watches `account` (a `0x` address or UA that an account row of the keystore names) on `chains` (EVM chain profiles) and
     /// starts the poll loop once. `Argument`: an id no row names (a hidden set's account is never watched) or a bad id;
     /// `ChainUnknown`.
     pub async fn watch(
@@ -155,23 +155,27 @@ impl Sdk {
         token: Address,
     ) -> Result<(), SdkError> {
         let (word, _) = id_word(account)?;
-        let (profile, _, pool) = evm(self, chain)?;
+        let (chain_profile, _, pool) = evm(self, chain)?;
         let key = format!("{chain}|{account}|{}", crate::op::hex(token.as_slice()));
         let mut data = selector("balanceOfUA(bytes32)");
         data.extend_from_slice(&word);
         let (p, data) = (&pool, &data);
         let a = pool
-            .read_at_block(final_block(&profile), Purpose::Plain, |at| async move {
-                let w = p.call_at(&at, token, Bytes::from(data.clone())).await?;
-                if w.len() != 32 {
-                    return Err(ReadError::Failure(scaas_rpc::EndpointFailure::new(
-                        at.endpoint,
-                        scaas_rpc::FailureKind::AnswerMalformed,
-                        "a balance of no word",
-                    )));
-                }
-                Ok(U256::from_be_slice(&w))
-            })
+            .read_at_block(
+                final_block(&chain_profile),
+                Purpose::Plain,
+                |at| async move {
+                    let w = p.call_at(&at, token, Bytes::from(data.clone())).await?;
+                    if w.len() != 32 {
+                        return Err(ReadError::Failure(scaas_rpc::EndpointFailure::new(
+                            at.endpoint,
+                            scaas_rpc::FailureKind::AnswerMalformed,
+                            "a balance of no word",
+                        )));
+                    }
+                    Ok(U256::from_be_slice(&w))
+                },
+            )
             .await?;
         let moved = {
             let mut w = self.watching.lock().unwrap_or_else(PoisonError::into_inner);

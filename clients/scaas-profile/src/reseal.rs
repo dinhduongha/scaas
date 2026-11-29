@@ -58,6 +58,17 @@ pub enum Step {
     MigrationMoved,
     /// import: the new profile complete in its `p/.tmp-*`, not yet committed
     ImportBuilt,
+    /// platform unlock (`enable_platform`, `disable_platform`): before the store write lock (review A-5); the hook's answer
+    /// is not used
+    PlatformLocking,
+    /// `rename`: before the store write lock (the carry-over of review A-5); `Profiles`' hook (an `OpenProfile` hook may
+    /// itself rename)
+    Renaming,
+    /// `show`: before the store write lock (the carry-over of review A-5); `Profiles`' hook
+    Showing,
+    /// `hide`: between its read of the profile's name and its read of the envelope (the carry-over of review A-5);
+    /// `Profiles`' hook
+    Hiding,
 }
 
 /// A test hook: called after each step; `true` stops the re-seal there, the files left as they are.
@@ -196,6 +207,7 @@ impl OpenProfile {
             next.rev,
             &info.name,
             info.hidden,
+            None,
         )?);
         let wrap = {
             let _heavy = self.heavy.acquire();
@@ -240,6 +252,10 @@ impl OpenProfile {
         if let (Some(kc), State::Unprotected) = (&self.keychain, env.state) {
             let _ = kc.put(&keychain_name(&info.id, "protected"), b"1");
         }
+        // spec §7.6: a passphrase change and a KDF raise drop the platform wrap (the new envelope has none) and its key
+        if let (Some(kc), Some(_)) = (&self.keychain, &env.platform) {
+            let _ = kc.delete(&keychain_name(&info.id, "unlock"));
+        }
         if self.died(Step::Committed) {
             return Err(Error::VaultIo);
         }
@@ -247,6 +263,19 @@ impl OpenProfile {
         // step 5
         let _ = remove_dir(&dir.join(format!("g{}", env.gen))).and_then(|()| sync_dir(&dir));
         Ok(())
+    }
+
+    /// Whether `passphrase` opens this open, protected profile's `pass` wrap (one Argon2id run, nothing written): `ProfileOpen`
+    /// when it does not, `ProfilePassphraseRequired` on an unprotected profile, `ProfileLocked` after lock. A caller's check
+    /// before work the call it precedes would refuse (review B-5: the platform key asked for only after it).
+    pub fn verify_passphrase(&self, passphrase: &[u8]) -> Result<(), Error> {
+        self.core.live()?;
+        if !self.core.protected() {
+            return Err(Error::ProfilePassphraseRequired);
+        }
+        let (env, _) =
+            read_envelope(self.core.dir(), &self.info().id)?.ok_or(Error::ProfileFormat)?;
+        self.check_pass(&env, passphrase)
     }
 
     /// Whether `passphrase` opens this profile's `pass` wrap in `env` to the held `DEK_p` (one Argon2id run in the heavy
@@ -264,7 +293,7 @@ impl OpenProfile {
     }
 
     #[cfg(feature = "test-hooks")]
-    fn died(&self, step: Step) -> bool {
+    pub(crate) fn died(&self, step: Step) -> bool {
         let mut h = self
             .hook
             .lock()
@@ -273,7 +302,7 @@ impl OpenProfile {
     }
 
     #[cfg(not(feature = "test-hooks"))]
-    fn died(&self, _: Step) -> bool {
+    pub(crate) fn died(&self, _: Step) -> bool {
         false
     }
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Substrate JSON-RPC (SDK plan T32's read part; decisions CLI-SDK-32's Change of 2026-11-22) on the family client: one code
-//! path for Polkadot Hub's Substrate side and the relay chain alike, the profile naming which by its genesis hash. The network
+//! path for Polkadot Hub's Substrate side and the relay chain alike, the chain profile naming which by its genesis hash. The network
 //! identity is `chain_getBlockHash(0)`; the head is the finalized head (`chain_getFinalizedHead`, its number by
 //! `chain_getHeader`); storage is read at a block hash (`state_getStorage`), and `System.Account`'s value is decoded by a bounded
 //! SCALE reader of the fixed `AccountInfo` layout. The storage key is the caller's (`scaas-ua`'s `system_account_key`). No key,

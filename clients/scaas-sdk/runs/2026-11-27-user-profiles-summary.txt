@@ -245,3 +245,253 @@ FINAL | ci_changes self-test; ci.yml parses | d267f33e1 | 0 | ok; 39 jobs
 FINAL | mutants check (every runner) | d267f33e1 | 0 | 5 rows did not load, updated to the current code with the same intent: up6 "a missing index treated as a first run" (index_locked's empty-index return now `parsed.is_none() && scan.is_empty()`, R1e G-10), up6 "a rebuild listing only unprotected profiles" (the rows' filter_map `name: env?.name?`, R1e G-10), up9 "delete without the name check" (delete checks the unbacked keystore between, R1f E-3), up10 "settings imported whole" (import parses the review's settings, R4), up10 "start removing a temporary directory whose build.lock is held" (start's match on the free lock, R1a); 19 stale rows
 FINAL | mutants re-run (one at a time: run "<name>"; rows "d267f33e1 dirty" = the three runner edits only) | d267f33e1 | 0 | kh 1, up5 8, up6 4, up7 1, up8 1, up9 2, up10 2: all 19 killed
 FINAL | mutants records | d267f33e1 | 0 | kh 2/2, up1 5/5, up2 5/5, up3 3/3, up4 3/3, up5 8/8, up6 11/11, up7 7/7, up8 7/7, up9 4/4, up10 6/6, r1 44/44, r2 13/13, r3 13/13, r4 10/10, r6 28/28 killed: 169 mutants, 169 killed, 0 survived, 0 not loaded, 0 other failure; check: every row loads, no stale row
+W1 | prof (scaas-profile: cargo test; --features test-hooks; clippy --all-targets both -D warnings; cargo deny check) | 5934d8267 | 0 | 46 / 46 (43 + 3 raw_*), test-hooks 111 / 111; 0 warnings; advisories ok, bans ok, licenses ok, sources ok
+W1 | sdk-up (UPF --test user_profile; UPF --lib user_profile) | 5934d8267 | 0 | 27 / 27 (25 + 2 w1_*); 1 / 1
+W1 | sdk-clippy (UPF and default, --all-targets -D warnings) | 5934d8267 | 0 | 0 warnings
+W1 | pqc (pqchat-core: cargo test --locked; --features test-hooks --test profile_store; --features vectors --test vectors --test tree_scenarios; clippy --all-targets default and --features test-hooks,vectors -D warnings; check --target wasm32-unknown-unknown; check_reads.py; pqchat_tree_rows --check) | 5934d8267 | 0 | 151 passed, 8 ignored (deps 2 among them); profile_store 6 / 6; vectors 8 / 8, tree_scenarios 32 / 32; 0 warnings; wasm32 ok; reads 60 (49 trusted), writes 19, 0 refused; tree rows equal
+W1 | pqc-bind (runs/2026-11-17-pqchat-core-bind.sh) | 5934d8267 | 0 | 112 Dart classes; 6 holding types, 6 calls, 3 send entries checked, 0 refused; 92 generated symbols, the three copy calls exported, no vectors entry
+W1 | cli (scaas-cli: cargo test; clippy --all-targets --features dev-profiles -D warnings; the plan's `--features test-hooks` does not exist in scaas-cli) | 5934d8267 | 0 | main 11, cli 11 (one_command_per_sdk_call_both_ways among them), e2e 0; 0 clippy warnings
+W1 | features (check_test_features; SDK --test feature_tree) | 5934d8267 | 0 | 74 manifests, 0 findings, every graph 0 findings, positive controls True; feature_tree 5 / 5
+W1 | fmt (format.sh --check rust toml py yaml) | 5934d8267 | 0 | 26 parts ok
+W1 | docs (docs_check check; test_docs_check; paths) | 5934d8267 | 0 | 0 errors, 8 warnings (old budgets), 16 notes; ok; 0 machine paths
+W1 | mutants w1 (run one at a time) | 5934d8267 | 0 | 6 mutants, 6 killed, 0 survived, 0 not loaded, 0 other failure
+W1 | mutant rows whose text W1 moved (same intent: `.await`, rustfmt's layout, the C-6 check), re-run | 5934d8267 | 0 | r3 C-6; pqchat-core t2 1, t5 1, t6 2, t8 1, t9 3, confirm 1, treekem-t6 1 (its runner rewrites its record with the run's rows only: record kept as committed): all killed; e2e "14 the pending gate removed (join)" text updated, not re-run (Synapse e2e, W8)
+W2 | prof (scaas-profile: cargo test; --features test-hooks; clippy --all-targets both -D warnings) | fd3808b3d | 0 | 46 / 46, test-hooks 111 / 111; 0 warnings
+W2 | sdk-up (UPF --test user_profile; UPF --lib user_profile) | fd3808b3d | 0 | 31 / 31 (27 + 4 w2_*); 1 / 1
+W2 | sdk-clippy (UPF and default, --all-targets -D warnings) | fd3808b3d | 0 | 0 warnings
+W2 | mtx (scaas-matrix: cargo test --features testing; clippy --all-targets --features testing -D warnings; pqchat-transport clippy, as its CI job) | fd3808b3d | 0 | lib 14, deps 1, profile 9 / 9 (8 + two_profiles_two_stores_no_shared_file), e2e 1 ignored; 0 warnings
+W2 | cli (scaas-cli: cargo test; clippy --all-targets --features dev-profiles -D warnings) | fd3808b3d | 0 | main 11, cli 11 (one_command_per_sdk_call_both_ways among them, `UserProfile::on_lock` EXCLUDED), e2e 0; 0 clippy warnings
+W2 | features (check_test_features; SDK --test feature_tree) | fd3808b3d | 0 | 74 manifests, 0 findings; feature_tree 5 / 5
+W2 | fmt (format.sh --check rust toml py yaml) | fd3808b3d | 0 | 26 parts ok
+W2 | docs (docs_check check; test_docs_check; paths) | fd3808b3d | 0 | 0 errors, 8 warnings (old budgets), 16 notes; ok; 0 machine paths
+W2 | mutants w2 (run one at a time) | fd3808b3d | 0 | 6 mutants, 6 killed, 0 survived, 0 not loaded, 0 other failure
+W2 | binding, bind-gen, bind-python | - | - | not run: the binding of UserProfiles::{new, list, open} and UserProfile::{sdk, lock} moved to W7 (controller 2026-11-28); no exported type changed
+W3 | ua-vault (wallet_vault, wallet_custody, retained_key, wallet_import_ua, wallet_link) | e7f464f05 | 0 | 33 (31 + forget_import_drops_one_held_import, key_lock_reverse_order_drops_the_held_key), 13, 2, 8, 5: all pass
+W3 | ua-profile (--features app-core,user-profile,test-hooks,vectors --test profile --test app_core) | e7f464f05 | 0 | 21 / 21, 22 / 22
+W3 | ua-clippy (--all-targets -D warnings: default; user-profile,test-hooks,vectors; --no-default-features user-profile; --no-default-features key-handles) | e7f464f05 | 0 | 4 cells, 0 warnings
+W3 | kh-nm | bffd53a64 | 0 | user-profile 7546 symbols, 0 signing; wallet 24538 symbols, 7686 signing (control); scaas-profile's scaas-ua features json, key-handles, mlock, rand_core, user-profile
+W3 | sdk-reg (--test vault --test keystore_vectors --test passkey; --lib vault) | e7f464f05 | 0 | vault 28 / 28, keystore_vectors 2 / 2, passkey 11 / 11; --lib vault 26 / 26 (19 + 7 kl_*)
+W3 | sdk imported-key signers (--test wallet --test wallet_ops) | e7f464f05 | 0 | wallet 12 / 12 (1 ignored), wallet_ops 11 / 11
+W3 | prof (scaas-profile: cargo test; --features test-hooks; clippy --all-targets both -D warnings) | bffd53a64 | 0 | 46 / 46, test-hooks 112 / 112 (111 + platform_vector_file_opens_by_its_secret); 0 warnings
+W3 | sdk-up (UPF --test user_profile; UPF --lib user_profile) | bffd53a64 | 0 | 40 / 40 (31 + 8 g6_ / name_hint / settings + kl_not_opened_by_profile_platform_unlock); 1 / 1
+W3 | sdk-clippy (UPF and default, --all-targets -D warnings) | bffd53a64 | 0 | 0 warnings (also at e7f464f05)
+W3 | cli (scaas-cli: cargo test; clippy --all-targets --features dev-profiles -D warnings) | bffd53a64 | 0 | main 11, cli 11 (one_command_per_sdk_call_both_ways: 6 new calls EXCLUDED), e2e 0; 0 clippy warnings
+W3 | features (check_test_features; SDK --test feature_tree) | bffd53a64 | 0 | 74 manifests, 0 findings; feature_tree 5 / 5
+W3 | fmt (format.sh --check rust toml) | bffd53a64 | 0 | every part ok
+W3 | docs (docs_check check; test_docs_check; paths) | bffd53a64 | 0 | 0 errors, 8 warnings (old budgets), 16 notes; ok; 0 machine paths
+W3 | mutants w3 (run one at a time) | bffd53a64 | 0 | 12 mutants, 12 killed, 0 survived, 0 not loaded, 0 other failure (one row's text first did not compile, fixed to `SdkError::from(e)` and re-run)
+W3 | stale mutant rows on the files W3 touched in ua-rs, re-run | bffd53a64 | 0 | r2 B-1, B-4; up3 reseal skip, backup payload: all 4 killed; other stale-by-file rows (SDK vault, user_profile, scaas-profile) left for the round end
+W3 | binding, bind-gen | - | - | not run: the bindings are W7's (no exported type changed; the six new calls Rust-only, tests/binding.rs rust_only); `--test binding` needs the pqz set generated in this tree
+W4 | sdk-up (UPF --test user_profile; UPF --lib user_profile) | 9e728ad83 | 0 | 41 / 41 (40 + w4_attacker_export_ops_never_sent_or_read); 1 / 1
+W4 | op suites (--lib op::; --lib; --test wallet_ops --test handoff --test history; --features soroban --test soroban_ops --test soroban) | 9e728ad83 | 0 | op:: 108 / 108 (102 + 6 w4_), --lib 158 / 158, wallet_ops 11, handoff 8, history 9, soroban_ops 17 / 17 (16 + 1 w4_), soroban 5
+W4 | sdk-reg (--test vault --test keystore_vectors; --lib vault) | 9e728ad83 | 0 | vault 28 / 28, keystore_vectors 2 / 2, --lib vault 26 / 26
+W4 | sdk-clippy (--all-targets: UPF, default, --features soroban; --lib --no-default-features --features wallet,soroban; -D warnings) | 9e728ad83 | 0 | 4 cells, 0 warnings
+W4 | cli (scaas-cli: cargo test; clippy --all-targets --features dev-profiles -D warnings) | 9e728ad83 | 0 | main 11, cli 11 (one_command_per_sdk_call_both_ways: Op::follow_imported EXCLUDED), e2e 0; 0 clippy warnings
+W4 | features (check_test_features; SDK --test feature_tree) | 9e728ad83 | 0 | 74 manifests, 0 findings; feature_tree 5 / 5
+W4 | fmt (format.sh --check rust toml) | 9e728ad83 | 0 | every part ok
+W4 | docs (docs_check check; test_docs_check; paths) | 9e728ad83 | 0 | 0 errors, 8 warnings (old budgets), 16 notes; ok; 0 machine paths
+W4 | mutants w4 (run one at a time) | 9e728ad83 | 0 | 10 mutants, 10 killed, 0 survived, 0 not loaded, 0 other failure
+W4 | binding, bind-gen | - | - | not run: the bindings are W7's; InFlight::Imported (an exported enum) leaves the generated bindings and ffi/src/frb_generated.rs stale until W7's regeneration; Op::follow_imported Rust-only (tests/binding.rs rust_only)
+W5 | rename (chain_profile_rename_check.py; its self-test) | 9898ca6db | 0 | 3,338 hits on b91951a29 (1,694 hand-written, 1,644 generated), 0 at 9898ca6db; self-test 6 / 6
+W5 | sdk-test (cargo test --features <gates.sh F>) | 9898ca6db | 0 | 42 binaries, 522 passed, 0 failed, 18 ignored (lib 187; evm_chain_profiles 5)
+W5 | sdk-up (user-profile,test-hooks: --test user_profile; --lib user_profile) | 9898ca6db | 0 | 41; 1
+W5 | sdk-clippy (V; default; user-profile,test-hooks) | 9898ca6db | 0 | three cells clean
+W5 | rpc (--all-features --test evm_chain_profiles; --all-features; clippy) | 9898ca6db | 0 | 5; 237; clean
+W5 | cli (cargo test; --features dev-chain-profiles; clippy --features dev-chain-profiles) | 9898ca6db | 0 | 11 + 11; 11 + 13 (1 ignored e2e); clean (the default cell's clippy has dead test helpers, as at b91951a29; CI runs the dev cell only)
+W5 | pqc (clippy user-profile; clippy test-hooks,vectors; --features vectors --test vectors) | 9898ca6db | 0 | clean; clean; 8
+W5 | pqvault (clippy vectors; vectors, core, devices, exits) | 9898ca6db | 0 | clean; 8, 5, 3, 4
+W5 | ua-rs (--features vectors --test wallet_typed --test wallet_external: sign.json's rows) | 9898ca6db | 0 | 6; 31
+W5 | ck (npm test) and the sign.json generator (scripts/ua-wallet-vectors.mjs) | 9898ca6db | 0 | 705 tests, 700 pass, 0 fail, 5 skipped; regenerated: only sign.json's two row ids moved
+W5 | binding (sdk-uniffi: --test binding; --lib binding::tests), ffi cargo check, bind-python | 9898ca6db | 0 | 4; 2; builds; 5
+W5 | bind-gen (gen.sh in place, then --check) | 9898ca6db | 0 | no drift, no test-only entry (the regeneration carries W3's and W4's drift: InFlight::Imported everywhere; Dart Op::follow_imported, Vault import_key_locked / unlock_key / lock_key / lock_key_separately)
+W5 | sol-same (forge build src before / after; size gate) | 9898ca6db | 0 | 326 artifacts, runtime and init byte-identical; size gate 0 errors, 185 contracts
+W5 | forkcheck and deploy script tests (smartcontracts/evm/script/test_*.py; scaas-rpc runs/test_evm_probes.py) | 9898ca6db | 0 | forkcheck 19, deploy_pqchatstore 18, tx_gas_cap 7, deploybook ok, pq_verifiers ok; probes 16
+W5 | features (check_test_features) | 9898ca6db | 0 | 74 manifests, 0 findings, controls found
+W5 | fmt (format.sh --check, every part) | 9898ca6db | 0 | 38 parts ok
+W5 | docs (check; test_docs_check; paths; facts; consumer) | 9898ca6db | 0 | 0 errors, 8 warnings (old budgets), 16 notes; ok; 0; 0 misses; 0
+W5 | fixups (ruff format of the gate; t15, t26 B2-14 texts after rustfmt; t26 B-7 via chain_where) | 41432f19f, 13a0b89f4 | 0 | format.sh --check py ok; gate 0 hits, self-test 6 / 6; every touched runner loads
+W5 | mutants w5 (the gate against its self-test) | 13a0b89f4 dirty (other runners' records only) | 0 | 5 mutants, 5 killed, 0 survived, 0 not loaded, 0 other failure
+W5 | mutants re-run: the 55 rows whose texts, commands or expects the rename moved (20 runners) | 9898ca6db to 13a0b89f4 | 0 | 54 killed; 1 not loaded: avax t12-owner "rpc: the pinned-reads refusal dropped" (its old text occurs 3 times in scaas-rpc src/evm.rs since b03e200d8, before W5); 13 rows "dirty" (the summary and the gate's format in the tree, not files their tests read)
+MERGE2 | merge origin/dev a07a15915 (3 textual conflicts: decisions.md (49), tests/arweave.rs core(), deploy_pqchatstore.py local()) | 00135379a | 0 | 13 calls of dev's tests awaited (W1 async), 16 rename hits fixed
+MERGE2 | rename (chain_profile_rename_check.py; its self-test) | 00135379a | 0 | 16 hits on the merged tree before the fix, 0 after; self-test 6 / 6
+MERGE2 | pqc-test (pqchat-core cargo test --locked) | 00135379a | 0 | 181 passed, 0 failed, 9 ignored (stores 20, topics 22, session 20, signed 17, message 17, ...)
+MERGE2 | pqc vectors + tree_scenarios (--features vectors) | 00135379a | 0 | vectors 8, tree_scenarios 32
+MERGE2 | pqc profile_store (--features test-hooks) | 00135379a | 0 | 6 / 6
+MERGE2 | pqc clippy (--all-targets: default; test-hooks; test-hooks,vectors; -D warnings) | 00135379a | 0 | 3 cells, 0 warnings
+MERGE2 | pqc wasm32 (cargo check --target wasm32-unknown-unknown) | 00135379a | 0 | builds
+MERGE2 | pqc-reads (check_reads.py); pqchat_tree_rows --check | 00135379a | 0 | reads 61 (50 trusted), writes 19, 0 refused; equal
+MERGE2 | pqc-chain (anvil: -- --ignored --test-threads 1 chain_) | 00135379a | 0 | 9 / 9 incl. chain_chainstore_over_matrix_and_pqchatstore; no anvil of this run left
+MERGE2 | pqc-bind (2026-11-17-pqchat-core-bind.sh) | 00135379a | 0 | 112 Dart classes, 92 symbols, 0 refused
+MERGE2 | pqvault (cargo test; --features vectors --test vectors; clippy default + vectors) | 00135379a | 0 | lib 24, core 8, devices 6, exits 3, e2e 6 ignored; vectors 5; clippy clean
+MERGE2 | sdk touched (--features F: --lib, arweave, app_core, app_core_vault_records, evm_chain_profiles) | 00135379a | 0 | 187, 13, 16, 6, 5
+MERGE2 | sdk vectors (--features V: app_core_vault_rows, arweave, pqchat_keys) | 00135379a | 0 | 5, 13, 18
+MERGE2 | sdk-up (user-profile,test-hooks: --test user_profile; --lib user_profile) | 00135379a | 0 | 41; 1
+MERGE2 | sdk-clippy (--all-targets: V; default; user-profile,test-hooks) | 00135379a | 0 | 3 cells, 0 warnings
+MERGE2 | cli (cargo test; --features dev-chain-profiles; clippy --features dev-chain-profiles) | 00135379a | 0 | 11 + 11 (one_command_per_sdk_call_both_ways green: app-core code-hash-app from dev); 11 + 13 (1 ignored e2e); clean
+MERGE2 | prof (scaas-profile: test + clippy, default and test-hooks) | 00135379a | 0 | 46; 112; clippy clean
+MERGE2 | ua-rs (--features app-core,user-profile,test-hooks,vectors --test profile; kh-nm) | 00135379a | 0 | 21 / 21; wallet 7686 signing (control), user-profile 0, ok
+MERGE2 | bind-gen (gen.sh --check, every part) | 00135379a | 0 | no drift, no test-only entry
+MERGE2 | deny + audit, offline (cargo deny --offline --locked check -D index-failure; cargo audit --no-fetch) | 00135379a | 0 | scaas-rpc, scaas-node, scaas-pqz-verifier, pqchat-core, scaas-sdk: deny ok, audit ok; ua-c, ua-dart-frb/rust, zether-prover by ua-rs/deny.toml (CI's form): deny ok, audit ok with its ignores
+MERGE2 | features (check_test_features) | 00135379a | 0 | 74 manifests, 0 findings, controls found
+MERGE2 | fmt (format.sh --check, every part) | 00135379a | 0 | 38 parts ok
+MERGE2 | docs (check; test_docs_check; paths) | 00135379a | 0 | 0 errors, 8 warnings (old budgets), 16 notes; ok; 0
+MERGE2 | mutants check (user-profiles runners 21; pqchat-core runners 19) | 943f0ed82 | 0 | every row loads (chainstore "an unconfirmed store read" text moved: 7878d902b); no user-profiles row on a file the merge changed
+MERGE2 | mutants re-run: pqchat-core rows on files the merge changed (chainstore 9, t4 1, t5 7, t7 6, t8 1, sigs 5, confirm 7, t12 6) | 7878d902b, 943f0ed82 | 0 | 42 killed; confirm "a creation accepts ..." not loaded first (set_consent async since W1), fixed 943f0ed82, killed; e2e 2 rows (Synapse) left for W8
+W6 | sdk-up (user-profile,test-hooks: --test user_profile; --lib user_profile) + sdk-clippy (user-profile,test-hooks; default) | a785d8726 | 0 | 42; 3; clippy clean (E-7, red first: e7_settings_apply_to_chain_profiles on a no-op apply)
+W6 | cli (cargo test --locked; --features dev-chain-profiles; clippy --all-targets --features dev-chain-profiles; cli-e2e) | 9d3f3f06b | 0 | 9 + 24; 9 + 26 + 1 ignored (one_command_per_sdk_call_both_ways green); clean (default cell: its pre-existing dead test helpers, TODO 2e0b0); cli_pay_on_anvil 1, no anvil left
+W6 | features (check_test_features; feature_tree) | 9d3f3f06b | 0 | 74 manifests, 0 findings; 5
+W6 | split of the wip commit c7f5e4d1f (same tree) | 47d631e42 (docs), 03e474421 (runner) | 0 | tree equal to c7f5e4d1f's
+MERGE3 | merge origin/dev c301e18fb (chainstore-fixes; 10 textual conflicts) | 2249a32c6 | 0 | W1 async kept on dev's code (36 + 5 test calls awaited, 2 src sites); rename: 26 dev hits fixed; 6 chainstore + 1 t10b mutant anchors moved, all load
+MERGE3 | check --all-targets (pqchat-core default, user-profile; scaas-sdk default, user-profile,test-hooks; scaas-cli default, dev-chain-profiles) | 2249a32c6 | 0 | clean (CLI default cell: pre-existing dead test helpers)
+MERGE3 | pqchat-core cargo test --locked; --features test-hooks --test profile_store | 2249a32c6 | 0 | 176 passed, 0 failed, 9 ignored; 6
+MERGE3 | sdk --features app-core --test app_core (chain_pair) | 2249a32c6 | 0 | 16
+MERGE3 | cli --features dev-chain-profiles | 2249a32c6 | 0 | 9 + 26 + 1 ignored (one_command_per_sdk_call_both_ways green with app-core chain-pair: 379 commands)
+MERGE3 | mutants check (every runner in clients/pqchat-core/runs, clients/scaas-sdk/runs, runs/) | 2249a32c6 | 0 | no row newly fails to load; 24 rows that did not load before the merge still do not (other plans' runners, e.g. treekem t10b R2-D-3 / R2-C-5, pathless p7 x3)
+MERGE3 | locks; deny / audit | 2249a32c6 | - | no lock of this branch changed (scaas-pqz-verifier's is dev's verbatim): not run (owner rule for this merge)
+W6 | rename (chain_profile_rename_check.py; self-test) | 636606db5 | 0 | 180 W6 hits on 03e474421 (CLI user-profile forms), 0 after the exemptions; self-test 6 / 6
+W6 | fmt (format.sh --check, every part) | 636606db5 | 0 | 38 parts ok (sol with forge 1.8.5 on PATH)
+W6 | docs (check; test_docs_check; paths) | 636606db5 | 0 | 0 errors, 8 warnings (old budgets), 16 notes; ok; 0
+W6 | mutants w6 (each run alone) | 636606db5 | 0 | 16 mutants, 16 killed, 0 survived, 0 not loaded, 0 other failure
+W1-6 | closing gates of W1-W6 (controller 2026-11-28: every crate W1-W6 touched, on the W6 head; runner scratchpad w16-gates.sh, logs runs/2026-11-28-user-profiles-w16-<step>.log; SDK steps by 2026-11-17-scaas-sdk-gates.sh --only) | 7763350a4 | - | rows below
+W1-6 | prof (scaas-profile: test default, test-hooks; clippy both --all-targets -D warnings; cargo deny --offline --locked check; cargo audit --no-fetch) | 7763350a4 | 0 | 46; 112; 0 warnings; advisories ok, bans ok, licenses ok, sources ok; audit ok
+W1-6 | ua-profile (--features app-core,user-profile,test-hooks,vectors --test profile --test app_core) | 7763350a4 | 0 | 43 passed (2 binaries)
+W1-6 | ua-clippy (--all-targets -D warnings: default; user-profile,test-hooks,vectors; --no-default-features user-profile; --no-default-features key-handles) | 7763350a4 | 0 | 4 cells, 0 warnings
+W1-6 | ua-vault (wallet_vault, wallet_custody, retained_key, wallet_import_ua, wallet_link; W3's forget_import tests among them) | 7763350a4 | 0 | 61 passed (5 binaries)
+W1-6 | ua-test (cargo test default; --features vectors --test wallet_typed --test wallet_external) | 7763350a4 | 0 | 681 passed, 0 failed, 4 ignored (68 binaries)
+W1-6 | kh-nm | 7763350a4 | 0 | user-profile 7546 symbols, 0 signing; wallet 24538 symbols, 7686 signing (control); ok
+W1-6 | sdk-up (UPF --test user_profile; --lib user_profile) | 7763350a4 | 0 | 45 passed (2 binaries)
+W1-6 | sdk-reg (--test vault --test keystore_vectors --test passkey; --lib vault) | 7763350a4 | 0 | 67 passed (4 binaries)
+W1-6 | sdk-clippy UPF (--all-targets -D warnings) | 7763350a4 | 0 | 0 warnings
+W1-6 | sdk-test (gates.sh: cargo test --features F) | 7763350a4 | 0 | 524 passed, 0 failed, 18 ignored (42 binaries)
+W1-6 | sdk-clippy (gates.sh: F), sdk-clippy-default, sdk-wasm (wasm32 check) | 7763350a4 | 0 | 0 warnings; 0 warnings; builds
+W1-6 | sdk-uniffi (gates.sh), ffi (clippy + test), bind-gen --check (drift only, no regeneration) | 7763350a4 | 0 | 21 passed (4 binaries); 1 passed; no drift
+W1-6 | features (check_test_features; --test feature_tree) | 7763350a4 | 0 | 0 findings; 5 passed
+W1-6 | rpc-test (--all-features), rpc-clippy (W5 touched scaas-rpc) | 7763350a4 | 0 | 237 passed, 0 failed, 10 ignored (23 binaries); 0 warnings
+W1-6 | ck-test (clientkeys npm test; W5 touched evm.js) | 7763350a4 | 0 | node: 701 pass, 0 fail, 4 skipped
+W1-6 | pqc (--features vectors --test vectors --test tree_scenarios; --test deps; clippy default, user-profile, test-hooks,vectors; wasm32 check; check_reads.py; pqchat_tree_rows --check) | 7763350a4 | 0 | 42 passed (3 binaries); clippy 3 cells clean; wasm32 builds; reads ok; rows equal
+W1-6 | pqc test (cargo test; --features test-hooks --test profile_store) | 2249a32c6 (clients/ unchanged to 7763350a4: git diff empty) | 0 | 176 passed, 0 failed, 9 ignored; 6
+W1-6 | pqc-chain (anvil: -- --ignored --test-threads 1 chain_) | 7763350a4 | 0 | 9 passed; first run red on the environment (anvil not on PATH: ~/.foundry/bin added), green after; no anvil left
+W1-6 | pqc-bind (2026-11-17-pqchat-core-bind.sh) | 7763350a4 | 0 | 112 Dart classes; 6 holding types, 6 calls, 3 send entries, 0 refused; 92 generated symbols
+W1-6 | pqc-deny (pqchat-core: lock changed by W1; cargo deny --offline --locked check; cargo audit --no-fetch) | 7763350a4 | 0 | advisories ok, bans ok, licenses ok, sources ok; audit ok (5 allowed warnings)
+W1-6 | pqv (pqvault-core: cargo test; --features vectors --test vectors; clippy default + vectors) | 7763350a4 | 0 | 46 passed, 0 failed, 6 ignored (7 binaries; the anvil e2e stays local, W1-W6 renamed words only there); 0 warnings
+W1-6 | mtx (scaas-matrix: cargo test --features testing; clippy --features testing; pqchat-transport clippy) | 7763350a4 | 0 | 24 passed, 1 ignored (the Synapse e2e: W2 changed only tests/profile.rs, not run); 0 warnings. FLAKY: 2 of 3 runs red (tests/profile.rs one_client_per_profile_directory: remove_dir_all DirectoryNotEmpty after close; two_profiles_two_stores_no_shared_file: a file gone during the walk after close), 9 later runs green (5 --test profile, 3 full, 1 runner); open point, no change
+W1-6 | cli (scaas-cli: cargo test default; clippy --all-targets --features dev-chain-profiles -D warnings) | 7763350a4 | 0 | 33 passed (3 binaries); 0 warnings
+W1-6 | cli dev-chain-profiles cell (cargo test --features dev-chain-profiles) | 2249a32c6 (clients/ unchanged to 7763350a4) | 0 | 9 + 26 + 1 ignored
+W1-6 | cli-e2e (gates.sh: --features dev-chain-profiles --test e2e -- --ignored, anvil) | 7763350a4 | 0 | 1 passed; no anvil left
+W1-6 | cli audit (scaas-cli: lock changed by W6, scaas-profile added; no deny.toml there; cargo audit --no-fetch --ignore RUSTSEC-2026-0387) | 7763350a4 | 0 | ok; without the ignore 1 vulnerability: crypto-bigint 0.5.5 RUSTSEC-2026-0387, already in dev's scaas-cli lock (frost / alloy path, accepted for the SDK by CLI-UAL-51's Change)
+W1-6 | evm-scripts (test_forkcheck.py; test_deploy_pqchatstore.py; W5 renamed their chain-profile words) | 7763350a4 | 0 | 19 / 19 each
+W1-6 | rename (chain_profile_rename_check.py; self-test) | 7763350a4 | 0 | 0 hits; 6 / 6
+W1-6 | fmt (format.sh --check, every part; tools from the main checkout's scratchpad/tools/bin, forge on PATH) | 7763350a4 | 0 | 38 parts ok (first run red on the environment: tools not on PATH)
+W1-6 | docs (check; test_docs_check; paths) | 7763350a4 | 0 | 0 errors, 8 warnings (old budgets), 16 notes; ok; 0
+W1-6 | mutants: wave-2 rows stale by file (w1 2, w2 6, w3 4, w4 10, w5 5), each run alone | 7763350a4 | 0 | 27 killed; records w1 6/6, w2 6/6, w3 12/12, w4 10/10, w5 5/5, w6 16/16: 55 mutants, 55 killed, 0 stale
+W1-6 | mutants not re-run | - | - | wave-1 runners: 93 rows stale by file after wave 2 (up5 7, up6 9, up7 7, up8 6, up9 2, up4 1, up10 1, r1 30, r3 12, r6 18), all load; other plans' runners: no row newly fails to load (MERGE3)
+RV D-1 D-2 D-3 D-6 D-7(1) D-10 | scaas-matrix cargo test --locked --offline -j2 --features testing, 4 full runs | f32683dbc | 0 | lib 14, deps 1, profile 15, e2e 1 ignored, each run
+RV D-1 D-2 D-3 D-6 D-7(1) D-10 | scaas-matrix formerly flaky tests (one_client_per_profile_directory, two_profiles_two_stores_no_shared_file, close_*, logout_*) repeated | 213c735b7 | 0 | 20 of 20 runs green
+RV D-1 D-2 D-3 D-6 D-7(1) D-10 | scaas-matrix clippy --all-targets --features testing -D warnings; --lib default; pqchat-transport clippy --all-targets | 213c735b7 | 0 | clean
+RV D-1 D-2 D-3 D-6 D-7(1) D-10 | docs_check check; format rust, py | 213c735b7 | 0 | 0 errors, 8 warnings (old budgets); clean
+RV D-1 D-2 D-3 D-7(1) | mutants rv, each run alone | f32683dbc | 0 | 9 mutants, 9 killed (record rv 9/9)
+RV D-1 D-2 D-3 | mutants r1 rows whose anchors moved (close keeps the client for the transport; records stored in the clear; a login over an existing store), each run alone | f32683dbc | 0 | 3 killed (record r1 37/37)
+RV A-1 A-3 A-9(c) | ua-rs cargo test --features app-core,user-profile,test-hooks,vectors --test profile --test app_core | 4aac557bf | 0 | profile 22, app_core 21
+RV A-1 A-3 A-9(c) | ua-rs cargo test --test wallet_vault --test wallet_custody --test retained_key --test wallet_import_ua --test wallet_link | 4aac557bf | 0 | 34, 13, 2, 8, 5
+RV A-1 A-3 A-9(c) | ua-rs clippy --all-targets -D warnings: default; user-profile,test-hooks,vectors; --no-default-features user-profile; --no-default-features key-handles | 4aac557bf | 0 | clean (4 cells)
+RV A-1 A-3 A-9(c) | key-handles-nm.py | 4aac557bf | 0 | ok (user-profile 7544 symbols, 0 signing)
+RV A-2 A-3 A-5 A-6 A-7 A-8 A-9 B-10 F-3 H-2 H-5 H-10 H-11 | scaas-profile cargo test; --features test-hooks | af9aef25c | 0 | 50; 123
+RV A-2 A-3 A-5 A-6 A-7 A-8 A-9 B-10 F-3 H-2 H-5 H-10 H-11 | scaas-profile clippy --all-targets -D warnings, default and test-hooks | af9aef25c | 0 | clean
+RV A-2 A-3 A-5 A-6 A-7 A-8 A-9 B-10 F-3 H-2 H-5 H-10 H-11 | SDK --features user-profile,test-hooks --test user_profile; --lib user_profile | af9aef25c | 0 | 42; 3
+RV A-8 | scaas-matrix cargo test --features testing; clippy --all-targets --features testing (boxed StoreKey, reverted by 1ca6cdf76: lib.rs identical to 5ac95265a) | af9aef25c | 0 | lib 14, deps 1, profile 15, e2e 1 ignored; clean
+RV F-3 A-6 | pqchat-core --features test-hooks --test profile_store | af9aef25c | 0 | 6
+RV group 2a | docs_check check; paths; test_docs_check; format.sh --check rust py | af9aef25c | 0 | 0 errors, 8 warnings (old budgets); 0; ok; clean
+RV group 2a | mutants rv (18 new rows, each named; 4 D-1 rows re-run after lib.rs moved and moved back) | 1ca6cdf76 | 0 | 27 mutants, 27 killed (18 group-2a rows recorded at af9aef25c, marked dirty: the runner file itself was uncommitted then)
+RV A-8 | mutant rv "D-1: close not waiting for the store's files" with scaas-matrix StoreKey boxed | af9aef25c | 1 | survived twice; killed at the array form (1ca6cdf76): controller
+RV A-3 | mutant r2 "B-6 an all-zero platform secret accepted" (anchor moved to k_platform's length check), run alone | 0169afbd4 | 0 | killed (record r2 13/13)
+RV group 2a | every runner's check (scaas-sdk, pqchat-core, scaas-matrix, runs/) | 0169afbd4 | 0 | only r2 "B-6 an all-zero platform secret accepted" stopped loading (fixed above); other not-loading rows pre-date this group (files untouched)
+RV H-8 A-4 A-3 A-5(rename) | scaas-profile cargo test, default and --features test-hooks | 61750f301 | 0 | 50 passed; 127 passed
+RV H-8 A-4 A-3 A-5(rename) | scaas-profile clippy --all-targets -D warnings, default and test-hooks | 61750f301 | 0 | clean
+RV H-8 A-4 A-3 A-5(rename) | ua-rs --features app-core,user-profile,test-hooks,vectors --test profile --test app_core | 61750f301 | 0 | 22 passed; 21 passed
+RV H-8 A-4 A-3 A-5(rename) | ua-rs clippy, four cells (default; user-profile,test-hooks,vectors; nd user-profile; nd key-handles); kh-nm | 61750f301 | 0 | clean; ok
+RV H-8 A-4 A-3 A-5(rename) | clientkeys npm test; ck-gen (generator to a temp dir, diff -r vectors/profile) | 61750f301 | 0 | 705 tests, 700 pass, 0 fail; identical
+RV H-8 A-4 A-3 A-5(rename) | SDK --features user-profile,test-hooks --test user_profile; --lib user_profile; clippy --all-targets | 61750f301 | 0 | 42 passed; 3 passed; clean
+RV H-8 A-4 A-3 A-5(rename) | format.sh --check rust js py; docs_check check; paths; test_docs_check | 61750f301 | 0 | clean; 0 errors, 8 warnings (old budgets); 0; ok
+RV H-8 A-4 A-3 A-5(rename) | mutants rv (7 new rows, each run alone) | 61750f301 | 0 | 34 mutants, 34 killed
+RV H-8 A-4 A-3 A-5(rename) | moved anchors re-run alone: r1 "G-2 an export takes hidden from the hint on disk", r6 "F-2 hide, show and rename keep the old label …", r6 "F-2 the hint repair keeps the old label" | 61750f301 | 0 | killed (r1 44/44, r6 28/28)
+RV H-8 A-4 A-3 A-5(rename) | platform-wrap rows of changed files re-run alone: r2 B-6 x2; rv A-3, A-5, A-9, A-7; w3 "the platform wrap kept at a passphrase change", "the platform key kept at a passphrase change", "the platform key kept at disable" | 61750f301 | 0 | killed (r2 13/13, rv 34/34, w3 12/12)
+RV H-8 A-4 A-3 A-5(rename) | every runner's check (scaas-sdk, pqchat-core, scaas-matrix, runs/) | 61750f301 | 0 | only the 3 r1/r6 rows above stopped loading (updated); other not-loading rows pre-date this group (files untouched)
+RV C-1 F-1 C-5(b) A-5(show,hide) | scaas-profile cargo test; --features test-hooks | 0b4f01662 | 0 | 52 passed; 132 passed
+RV C-1 F-1 C-5(b) A-5(show,hide) | scaas-profile clippy --all-targets -D warnings, default and test-hooks | 0b4f01662 | 0 | clean
+RV C-1 F-1 C-5(b) A-5(show,hide) | pqchat-core cargo test; --features test-hooks --test profile_store; --features vectors --test vectors --test tree_scenarios | 0b4f01662 | 0 | 177 passed, 9 ignored; 8 passed; 32 + 8 passed
+RV C-1 F-1 C-5(b) A-5(show,hide) | pqchat-core clippy --all-targets -D warnings: default, user-profile, test-hooks,vectors; check wasm32; check_reads | 0b4f01662 | 0 | clean; ok; ok
+RV C-1 F-1 C-5(b) A-5(show,hide) | pqchat-core bind script | 0b4f01662 | 0 | 112 Dart classes, 92 symbols, ok
+RV C-1 F-1 C-5(b) A-5(show,hide) | pqchat-core chain_ (anvil, --ignored --test-threads 1) | 0b4f01662 | 0 | 9 passed, no anvil left
+RV C-1 F-1 C-5(b) A-5(show,hide) | SDK --features user-profile,test-hooks --test user_profile; --lib user_profile | 0b4f01662 | 0 | 42 passed; 3 passed
+RV C-1 F-1 C-5(b) A-5(show,hide) | clientkeys npm test; ck-gen (generator to a temp dir, compared with vectors/profile) | 0b4f01662 | 0 | 705 tests, 700 pass, 0 fail; only items.json differs (2 new rows), committed
+RV C-1 F-1 C-5(b) A-5(show,hide) | format.sh --check rust js py; docs_check check; paths; test_docs_check | 0b4f01662 | 0 | clean; 0 errors, 8 warnings (old budgets); 0; ok
+RV C-1 F-1 C-5(b) A-5(show,hide) | mutants rv (13 new rows, each run alone) | 0b4f01662 | 0 | 47 mutants, 47 killed
+RV C-1 F-1 C-5(b) A-5(show,hide) | moved anchors re-run alone: t6 "counter persisted after the send" (take_counter takes &Epoch), up7 "tombstones carried into the new generation" (the re-seal manifest carries pruned); every other runner's check: no other row stopped loading in a touched file | 0b4f01662 | 0 | killed (t6 7/7, up7 7/7)
+RV C-2 C-3 F-3 H-2 C-5 C-6 C-7 | pqchat-core cargo test | cb9e8bcab | 0 | 179 passed, 9 ignored
+RV C-2 C-3 F-3 H-2 C-5 C-6 C-7 | pqchat-core --features test-hooks --test profile_store | cb9e8bcab | 0 | 13 passed
+RV C-2 C-3 F-3 H-2 C-5 C-6 C-7 | pqchat-core --features vectors --test vectors --test tree_scenarios | cb9e8bcab | 0 | 32 + 8 passed
+RV C-2 C-3 F-3 H-2 C-5 C-6 C-7 | pqchat-core clippy --all-targets -D warnings: default, user-profile, test-hooks,vectors; check wasm32; check_reads | cb9e8bcab | 0 | clean; ok; reads 61 (50 trusted), writes 19, R2 50, 0 refused
+RV C-2 C-3 F-3 H-2 C-5 C-6 C-7 | pqchat-core bind script | cb9e8bcab | 0 | 114 Dart classes, 94 symbols, surface 0 refused
+RV C-2 C-3 F-3 H-2 C-5 C-6 C-7 | pqchat-core chain_ (anvil, --ignored --test-threads 1) | cb9e8bcab | 0 | 9 passed, no anvil left
+RV C-2 C-3 F-3 H-2 C-5 C-6 C-7 | format.sh --check rust; docs_check check; paths; test_docs_check | cb9e8bcab | 0 | clean; 0 errors, 8 warnings (old budgets); 0; ok
+RV C-2 C-3 F-3 H-2 C-5 C-6 C-7 | mutants rv (17 new rows; 5 C-1 / C-5(b) rows in touched files re-run), one at a time | cb9e8bcab | 0 | 64 mutants, 64 killed
+RV C-2 C-3 F-3 H-2 C-5 C-6 C-7 | moved anchors re-run alone: t4 "skip the membership check", chainstore "R-7 (a): the pending replay drops a check that could not run"; e2e rows 6, 7 updated, not run (Docker, Synapse) | cb9e8bcab | 0 | killed (t4 11/11, chainstore 51/51)
+RV H-1 B-4 F-7 B-8 G-6(c) C-2 H-2 B-5 H-8 D-4 D-5 B-9 D-7 D-8 B-11 B-1 B-2 B-10 B-7 | 2026-11-17-scaas-sdk-gates.sh --only sdk-test (features F) | fcd82a745 | 0 | 527 passed, 0 failed, 18 ignored (42 binaries)
+RV H-1 B-4 F-7 B-8 G-6(c) C-2 H-2 B-5 H-8 D-4 D-5 B-9 D-7 D-8 B-11 B-1 B-2 B-10 B-7 | gates.sh sdk-clippy, sdk-clippy-default, sdk-wasm, features | fcd82a745 | 0 | clean; clean; ok; 5 passed
+RV H-1 B-4 F-7 B-8 G-6(c) C-2 H-2 B-5 H-8 D-4 D-5 B-9 D-7 D-8 B-11 B-1 B-2 B-10 B-7 | scaas-sdk --features user-profile,test-hooks --test user_profile; --lib user_profile | fcd82a745 | 0 | 47 passed; 7 passed
+RV H-1 B-4 F-7 B-8 G-6(c) C-2 H-2 B-5 H-8 D-4 D-5 B-9 D-7 D-8 B-11 B-1 B-2 B-10 B-7 | scaas-sdk clippy --features user-profile,test-hooks --all-targets -D warnings | fcd82a745 | 0 | clean
+RV H-1 B-4 F-7 B-8 G-6(c) C-2 H-2 B-5 H-8 D-4 D-5 B-9 D-7 D-8 B-11 B-1 B-2 B-10 B-7 | scaas-profile cargo test; --features test-hooks; clippy --all-targets -D warnings default and test-hooks | fcd82a745 | 0 | 52 passed; 132 passed; clean
+RV H-1 B-4 F-7 B-8 G-6(c) C-2 H-2 B-5 H-8 D-4 D-5 B-9 D-7 D-8 B-11 B-1 B-2 B-10 B-7 | scaas-cli cargo test --locked (one_command_per_sdk_call_both_ways with Op::resend_imported's EXCLUDED row) | fcd82a745 | 0 | 33 passed
+RV H-1 B-4 F-7 B-8 G-6(c) C-2 H-2 B-5 H-8 D-4 D-5 B-9 D-7 D-8 B-11 B-1 B-2 B-10 B-7 | format.sh --check rust py; docs_check check; paths; test_docs_check | fcd82a745 | 0 | clean; 0 errors, 8 warnings (old budgets); 0; ok
+RV H-1 B-4 F-7 B-8 G-6(c) C-2 H-2 B-5 H-8 D-4 D-5 B-9 D-7 D-8 B-11 B-1 B-2 B-10 B-7 | mutants rv (18 new rows), one at a time | fcd82a745 | 0 | 82 mutants, 82 killed
+RV H-1 B-4 F-7 B-8 G-6(c) C-2 H-2 B-5 H-8 D-4 D-5 B-9 D-7 D-8 B-11 B-1 B-2 B-10 B-7 | mutants w2 (D-7 (3): 3 new rows; 3 moved anchors), one at a time | fcd82a745 | 0 | 9 mutants, 9 killed
+RV H-1 B-4 F-7 B-8 G-6(c) C-2 H-2 B-5 H-8 D-4 D-5 B-9 D-7 D-8 B-11 B-1 B-2 B-10 B-7 | moved anchors re-run alone: w4 "follow_imported sending instead of following", w6 "the settings not applied at sdk()" | fcd82a745 | 0 | killed (w4 10/10, w6 16/16)
+RV C2 (call 5) | scaas-profile cargo test default; --features test-hooks | 59e00a8bc | 0 | 53 passed; 133 passed
+RV C2 (call 5) | scaas-profile clippy --all-targets -D warnings, default and test-hooks | 59e00a8bc | 0 | clean
+RV C2 (call 5) | pqchat-core cargo test | 59e00a8bc | 0 | 181 passed, 9 ignored
+RV C2 (call 5) | pqchat-core --features test-hooks --test profile_store; --features vectors --test vectors --test tree_scenarios | 59e00a8bc | 0 | 14 passed; 40 passed
+RV C2 (call 5) | pqchat-core clippy --all-targets -D warnings default, user-profile, test-hooks,vectors; check wasm32 | 59e00a8bc | 0 | clean; ok
+RV C2 (call 5) | pqchat-core check_reads; bind script | 59e00a8bc | 0 | reads 61 (50 trusted), writes 19, R2 50, 0 refused; 114 Dart classes, 94 symbols, surface 0 refused
+RV C2 (call 5) | pqchat-core chain_ (anvil, --ignored --test-threads 1) | 59e00a8bc | 0 | 9 passed, no anvil left
+RV C2 (call 5) | SDK --features user-profile,test-hooks --test user_profile | 59e00a8bc | 0 | 47 passed
+RV C2 (call 5) | format.sh --check rust py; docs_check check; paths; test_docs_check | 59e00a8bc | 0 | clean; 0 errors, 8 warnings (old budgets); 0; ok
+RV C2 (call 5) | mutants rv (19 new rows, A-6 "a raw write over a tombstone" moved), one at a time | 59e00a8bc | 0 | 101 mutants, 101 killed
+RV C2 (call 5) | moved anchors re-run alone: w1 "put_raw does not compare expected", "put_raw reads the rev from the bytes" | 59e00a8bc | 0 | killed (w1 6/6)
+RV group 5 (scaas-cli) | red: the new and changed CLI tests on the old src (default cell, then the dev cell) | 3d229f9c9 | 101 | 16 of 19 failed at their rows' assertions (default); 2 of 2 (dev); E-7, E-16 terminal arm, G-6 no red (unobservable / no pty)
+RV group 5 (scaas-cli) | scaas-cli cargo test --locked (default) | 336b942c2 | 0 | 9 + 37 passed
+RV group 5 (scaas-cli) | scaas-cli cargo test --locked --features dev-chain-profiles | 336b942c2 | 0 | 9 + 40 passed, 1 ignored (e2e)
+RV group 5 (scaas-cli) | scaas-cli cargo clippy --locked --all-targets --features dev-chain-profiles -- -D warnings | 336b942c2 | 0 | clean
+RV group 5 (scaas-cli) | scaas-cli e2e on anvil (--features dev-chain-profiles --test e2e -- --ignored; run before the controller's skip order) | 336b942c2 src | 0 | 1 passed, no anvil left
+RV group 5 (scaas-cli) | format.sh --check rust py; docs_check check; paths; test_docs_check | 336b942c2 | 0 | clean; 0 errors, 8 warnings (old budgets); 0; ok
+RV group 5 (scaas-cli) | chain_profile_rename_check.py (one narrow exemption: the CLI's command line `scaas profile <call>`) | 336b942c2 | 1 | 9 hits, none in scaas-cli files (pqchat-core, scaas-sdk op/state.rs, tests/wallet_ops.rs, pqchat-core.md: F-10, group 6)
+RV group 5 (scaas-cli) | mutants rv (29 new rows, group 5), one at a time | 336b942c2 | 0 | 130 mutants, 130 killed
+RV group 5 (scaas-cli) | moved anchors re-run alone: w6 "one descriptor read for two secrets" (u32 set); w6 rows on the renamed test set_settings_weakening_takes_the_open_passphrase (3) | 336b942c2 | 0 | killed (w6 16/16)
+RV F-10 | chain_profile_rename_check.py | 795d098a2 | 0 | 0 hits (was 9; +2 found by the narrowed gate, fixed)
+RV F-10 | test_chain_profile_rename_check.py | 795d098a2 | 0 | 7 tests OK (red at bbabe4796's gate: 0 != 1)
+RV F-10 | mutants rv (2 new rows), one at a time | 795d098a2 | 0 | 2 killed
+RV F-11 B-11 C-9 E-13 E-14 E-11 H-16 G-5 | docs_check check; paths; test_docs_check | 8e33ec43a | 0 | 0 errors, 8 warnings (old budgets); 0; ok
+RV C-9 | pqchat-core cargo check --locked --offline --features user-profile (the new CI line) | 8e33ec43a | 0 | Finished
+RV group 6 | format.sh --check py yaml lint (actionlint) rust | 0ad968b4f | 0 | ok
+RV A-8 D-1 (group 1b) | scaas-matrix cargo test --features testing, 3 runs | 0ad968b4f | 0 | 14 + 1 + 0 (1 ignored) + 16 + 0 passed, each run
+RV A-8 D-1 (group 1b) | scaas-matrix clippy --all-targets --features testing -D warnings; pqchat-transport clippy -D warnings | 0ad968b4f | 0 | clean
+RV A-8 D-1 (group 1b) | mutant "D-1: close not waiting for the store's files" (anchor moved, test close_waits_for_a_store_file_held_past_pause), alone, 2 runs, StoreKey boxed | 0ad968b4f | 0 | killed, killed
+RV A-8 D-1 (group 1b) | mutants "D-1: a refused restore…", "D-1: no pause at close", "D-1: close releases the lock before pause" re-run alone with StoreKey boxed | 0ad968b4f | 0 | killed (3)
+RV F-10 | scaas-sdk cargo test --locked --lib (comments of lib.rs, op/state.rs, platform.rs) | 0ad968b4f | 0 | 160 passed
+RV group 6 + 1b | every runner's check (scaas-sdk, pqchat-core, scaas-matrix, runs/) against bbabe4796 | 0ad968b4f | 0 | 25 rows not loading before, the same 25 after; 2 moved: w5 "the exemption list ignored", "a path exempt as a whole scanned" (now through `applies`), re-run alone: killed; rv "D-1: close not waiting for the store's files" moved to the hook's line and test
+RVG | touched gates of the review round (controller 2026-11-29; no Docker / Synapse, no localnet, no opt-in anvil: after deps bump); runner scratchpad rv-gates.sh, logs runs/2026-11-29-user-profiles-rvg-<step>.log | 865e84701, d827d4891, 8358b1ca8 | - | rows below
+RVG | mtx (scaas-matrix test --features testing; clippy; pqchat-transport clippy) | 865e84701 | 0 | 31 passed, 1 ignored; clean
+RVG | prof (scaas-profile test default, test-hooks; clippy both; deny; audit) | 865e84701 | 0 | 186 passed; clean; ok
+RVG | ua-rs user-profile cell (--no-default-features --features user-profile: clippy, test) | 865e84701 | 0 | 92 passed; clean
+RVG | ua-rs user-profile-vectors cell (--features test-hooks,vectors: clippy, --test profile) | 865e84701 | 0 | 21 passed; clean
+RVG | ua-rs wallet suites (wallet_vault, wallet_custody, retained_key, wallet_import_ua, wallet_link) + default clippy; kh-nm | 865e84701 | 0 | 62 passed; clean; ok
+RVG | ck (clientkeys npm test; profile-vectors into a mktemp dir, diff -r) | 865e84701 | 0 | ok; identical
+RVG | pqc (pqchat-core test; test-hooks profile_store; vectors + tree_scenarios; deps; clippy default / user-profile / test-hooks,vectors; wasm32; check_reads; tree rows --check), bind, deny + audit | 865e84701 | 0 | 237 passed, 9 ignored; clean; ok
+RVG | sdk-up (UPF --test user_profile, --lib user_profile, clippy UPF) | 865e84701, d827d4891 | 0 | 54 passed; clean
+RVG | sdk-test (gates.sh, F) | 865e84701 | 0 | 527 passed, 18 ignored; still valid at d827d4891: cfg(evm) attributes only
+RVG | sdk-min, sdk-noevm, sdk-clippy-noevm, sdk-arweave (red at 865e84701: W3/W4 tests using crate::op without evm) | d827d4891 | 0 | 85; 178 (1 ignored); clean; 16
+RVG | sdk-sets, sdk-clippy, sdk-clippy-default, sdk-clippy-min, sdk-vectors, sdk-raw, sdk-wasm, sdk-uniffi, features, gas-gen | d827d4891 | 0 | 9; clean ×3; 23; 198; ok; 21; 5; ok
+RVG | bind-gen --check (red at d827d4891: FRB Dart surface only; regenerated by SCAAS_GEN=dart at 8358b1ca8), ffi | 8358b1ca8 | 0 | every language unchanged; 1 passed
+RVG | cli (scaas-cli test default; dev-chain-profiles; clippy dev-chain-profiles; audit --ignore RUSTSEC-2026-0387) | d827d4891 | 0 | 95 passed, 1 ignored; clean; ok
+RVG | docs (check; test_docs_check; paths), rename gate + self-test, format.sh --check (every part) | 8358b1ca8 | 0 | 0 errors (8 old budgets); ok; 0; 0 hits; ok; ok
+RVG | mutants | 8358b1ca8 | - | rv 132/132, w1-w6 all killed (anchors moved re-run by each group); 85 rows stale by file, anchor intact: re-run at round close (controller 2026-11-29)
+RVG | open, after deps bump (owner 2026-11-29) | - | - | pqc-e2e and its mutant rows 6/7 (Docker + Synapse), family localnet e2e, the opt-in anvil tests of this round; W7: SdkError::{CredentialMissing, CredentialFileReadable} and A-7's event

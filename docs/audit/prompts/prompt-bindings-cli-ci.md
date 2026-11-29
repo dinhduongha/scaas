@@ -165,7 +165,7 @@ b. **Secrets in host strings.** No key, seed, passphrase or plaintext copied int
 c. **The same surface and the same bytes.** Each binding exposes what `scaas_ua.h` exposes, maps every error code, and reads
    the same vector rows (`T/smartcontracts/vectors/`); the pure-Dart `ua-dart` reader equals `ua-rs` on its rows.
 d. **The CLI asks first.** Every signing command shows the review of what it signs before signing (prepare -> review -> sign,
-   `every_signing_command_asks_first`); `dev-profiles` (chain 31337, `Depth(0)`, B-22) never on by default; config
+   `every_signing_command_asks_first`); `dev-chain-profiles` (chain 31337, `Depth(0)`, B-22) never on by default; config
    (`config.rs`) holds names of keys or env variables, never a secret; no secret in its output or errors.
 e. **CI covers what it claims.** `ci_changes.py` runs every job whose inputs changed (a path a job reads that does not trigger
    it is a finding); no `pull_request_target` or untrusted input interpolated into a `run:` step; least `permissions:`; tool
@@ -189,7 +189,7 @@ i. **The new crates in CI and the supply chain** (added 2026-11-28): `clients/sc
    (landed): their CI jobs and `ci_changes.py` paths, `cargo deny` / `cargo audit` over matrix-sdk's tree, the format and
    temp-path checks; **PENDING LANDING:** `clients/scaas-profile/` (branch `user-profiles`) and `clients/scaas-tui/` (branch
    `scaas-tui`): their CI jobs, `ci_changes.py` and `format.sh` rows, `scripts/check_test_features.py`'s refusal of the
-   test-only features (`test-hooks`, `dev-profiles`) in a release build; `clients/scaas-cli/src/calls.rs`'s topic calls
+   test-only features (`test-hooks`, `dev-chain-profiles`) in a release build; `clients/scaas-cli/src/calls.rs`'s topic calls
    (landed from `pqchat-core-confirm`): built from named fields, signed only after the review, sent to door A as NODE-GW-09
    takes them. The crates themselves are units `scaas-matrix`, `scaas-profile`, `scaas-tui`.
 

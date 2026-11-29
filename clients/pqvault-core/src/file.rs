@@ -26,7 +26,7 @@ pub const SIGNATURE_TYPE: u16 = 2;
 
 /// A file to save in a vault: its bytes (1 B to 16 MiB, wiped when dropped; moved into the seal, never copied), the item's
 /// title (1–256 B), its media type (1–64 B) and display name (1–255 B), and the bundler profile's largest single request
-/// (`FileTooLarge` above its bucket): the same `max_object` as the `ArweaveFiles` profile that will post it, else
+/// (`FileTooLarge` above its bucket): the same `max_object` as the `ArweaveFiles` chain profile that will post it, else
 /// `upload_file` refuses the item after the review (review E-10).
 pub struct FileToSave {
     pub file: Zeroizing<Vec<u8>>,

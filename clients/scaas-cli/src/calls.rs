@@ -16,9 +16,16 @@ use scaas_sdk::op::{
 };
 use scaas_sdk::pqchat_keys::*;
 use scaas_sdk::pqchat_records::*;
+use scaas_sdk::user_profile::{
+    ConfirmDeleteProfile, ConfirmDeleteUnbacked, ConfirmDeleteUnreadable, ConfirmExportProfile,
+    ConfirmMigratedSeeds, ConfirmPurgeTombstones, ConfirmRebuildIndex, ExportTarget, ImportChoices,
+    ImportReview, ImportSource, KdfParams, ProfilePart, ProfileSettings, ReviewItem, Setting,
+    UserProfile, UserProfileInfo,
+};
 use scaas_sdk::vault::{
     keystore, store, ConfirmRemove, ConfirmRemoveUnbacked, DeriveChild, DeriveFromKey,
-    DeriveFromSignature, Generate, ImportKey, ImportWords, Keystore, Remove, SeedBackup, Unlock,
+    DeriveFromSignature, Generate, ImportKey, ImportWords, ImportedKey, Keystore, Remove,
+    SeedBackup, Unlock,
 };
 use scaas_sdk::wallet::*;
 use scaas_sdk::{GasTable, Sdk, SdkError, SecretBytes};
@@ -165,7 +172,7 @@ pub const EXCLUDED: &[(&str, &str)] = &[
     ),
     (
         "Sdk::open",
-        "every command opens the SDK over the data directory, the profiles and the overlay",
+        "every command's `Sdk` is its profile's (`UserProfile::sdk`, the chain profiles and the profile's settings)",
     ),
     (
         "SdkError::code",
@@ -197,13 +204,13 @@ pub const EXCLUDED: &[(&str, &str)] = &[
     ("AppCore::new", "the group `app-core`, from `--app <file>`"),
     (
         "StoreLock::new",
-        "the store's own lock: the CLI's store is the data directory",
+        "the store's own lock: the CLI's store is the profile's",
     ),
     (
         "MemoryStore::new",
-        "the CLI's store is the data directory (`FileStore`)",
+        "the CLI's store is the profile's sealed store",
     ),
-    ("FileStore::new", "the data directory (`--data-dir`)"),
+    ("FileStore::new", "the CLI's store is the profile's sealed store"),
     (
         "Wallet::native_sign",
         "feature raw-native: off in the CLI (no input that signs undecoded bytes, as CLI-TUI-17)",
@@ -231,44 +238,68 @@ pub const EXCLUDED: &[(&str, &str)] = &[
         "AppCore::seal_for_arweave",
         "feature arweave: off in the CLI",
     ),
-    // the user profiles (wave 1, CLI-UPR-01..32): the SDK's profile calls; the CLI's commands come in wave 2
-    ("Sdk::close", "wave 2: the CLI's profile commands"),
-    ("ProfilesConfig::new", "wave 2: the CLI's profile commands"),
-    ("PartStore::new", "wave 2: the CLI's profile commands"),
-    ("ImportReview::name", "wave 2: the CLI's profile commands"),
-    ("ImportReview::hidden", "wave 2: the CLI's profile commands"),
-    ("ImportReview::settings", "wave 2: the CLI's profile commands"),
-    ("UserProfiles::new", "wave 2: the CLI's profile commands"),
-    ("UserProfiles::list", "wave 2: the CLI's profile commands"),
-    ("UserProfiles::create", "wave 2: the CLI's profile commands"),
-    ("UserProfiles::create_hidden", "wave 2: the CLI's profile commands"),
-    ("UserProfiles::open", "wave 2: the CLI's profile commands"),
-    ("UserProfiles::open_hidden", "wave 2: the CLI's profile commands"),
-    ("UserProfiles::hidden_matches", "wave 2: the CLI's profile commands"),
-    ("UserProfiles::open_hidden_match", "wave 2: the CLI's profile commands"),
-    ("UserProfiles::events", "wave 2: the CLI's profile commands"),
-    ("UserProfiles::delete_locked", "wave 2: the CLI's profile commands"),
-    ("UserProfiles::rebuild_index", "wave 2: the CLI's profile commands"),
-    ("UserProfiles::purge_tombstones", "wave 2: the CLI's profile commands"),
-    ("UserProfiles::import_preview", "wave 2: the CLI's profile commands"),
-    ("UserProfiles::import", "wave 2: the CLI's profile commands"),
-    ("UserProfile::sdk", "wave 2: the CLI's profile commands"),
-    ("UserProfile::part_store", "wave 2: the CLI's profile commands"),
-    ("UserProfile::matrix_store", "wave 2: the CLI's profile commands"),
-    ("UserProfile::settings", "wave 2: the CLI's profile commands"),
-    ("UserProfile::set_settings", "wave 2: the CLI's profile commands"),
-    ("UserProfile::set_passphrase", "wave 2: the CLI's profile commands"),
-    ("UserProfile::change_passphrase", "wave 2: the CLI's profile commands"),
-    ("UserProfile::migrated_seeds", "wave 2: the CLI's profile commands"),
-    ("UserProfile::accept_rollback", "wave 2: the CLI's profile commands"),
-    ("UserProfile::hide", "wave 2: the CLI's profile commands"),
-    ("UserProfile::show", "wave 2: the CLI's profile commands"),
-    ("UserProfile::rename", "wave 2: the CLI's profile commands"),
-    ("UserProfile::export", "wave 2: the CLI's profile commands"),
-    ("UserProfile::delete_preview", "wave 2: the CLI's profile commands"),
-    ("UserProfile::delete", "wave 2: the CLI's profile commands"),
-    ("UserProfile::lock", "wave 2: the CLI's profile commands"),
+    // the user profiles (CLI-UPR-16; plan W6): every command opens its profile; these calls are the options and the frame
+    (
+        "Sdk::close",
+        "at every command's end, inside `UserProfile::lock`",
+    ),
+    (
+        "ProfilesConfig::new",
+        "every command, from `--data-dir` (else the platform's root)",
+    ),
+    (
+        "PartStore::new",
+        "an app core's store face; the CLI's `Sdk` is the profile's (`UserProfile::sdk`)",
+    ),
+    (
+        "UserProfiles::new",
+        "every command starts the profile root of `--data-dir` (else the platform's root)",
+    ),
+    (
+        "UserProfiles::open",
+        "every command opens `--profile <name>`, else `--profile-name-fd`, else \"default\" (never `last`)",
+    ),
+    (
+        "UserProfiles::open_hidden",
+        "the option `--profile-hidden` (its name and passphrase from descriptors or the terminal)",
+    ),
+    (
+        "UserProfiles::open_hidden_match",
+        "the option `--profile-hidden-match <match>` beside `--profile-hidden` (after `profile hidden-matches`)",
+    ),
+    (
+        "UserProfiles::events",
+        "printed on stderr by every command (`profile event: <name>`)",
+    ),
+    (
+        "UserProfile::sdk",
+        "every command's `Sdk`: the profile's, with its settings applied",
+    ),
+    (
+        "UserProfile::lock",
+        "at every command's end (a session's end)",
+    ),
+    (
+        "UserProfile::part_store",
+        "an app core's store face; no CLI app core holds one",
+    ),
+    (
+        "UserProfile::matrix_store",
+        "the Matrix store key of an app's Matrix client; the CLI has no Matrix client",
+    ),
+    (
+        "UserProfile::pqchat_part",
+        "Rust-only: pqchat-core's store adapter over the raw face (plan W1)",
+    ),
+    (
+        "UserProfile::on_lock",
+        "Rust-only: an app's Matrix client closed at lock (plan W2), no CLI client",
+    ),
     ("UserProfile::core", "feature test-hooks: debug-build tests only, never a command"),
+    (
+        "UserProfile::reseal_hook",
+        "feature test-hooks: debug-build tests only, never a command",
+    ),
     ("mod::set_sdk_hook", "feature test-hooks: debug-build tests only, never a command"),
     ("mod::open_sets", "feature test-hooks: debug-build tests only, never a command"),
 ];
@@ -349,8 +380,68 @@ macro_rules! calls {
     };
 }
 
-fn sdk(cx: &Cx) -> Arc<Sdk> {
-    cx.sdk.clone()
+fn sdk(cx: &Cx) -> Result<Arc<Sdk>, Fail> {
+    cx.sdk()
+}
+
+fn prof(cx: &Cx) -> Result<Arc<UserProfile>, Fail> {
+    cx.profile
+        .clone()
+        .ok_or_else(|| Fail::cli("Internal", "no profile open"))
+}
+
+/// `KdfParams` as a flag (`--kdf.m-kib N --kdf.t N`, or its JSON); `None`: the default (64 MiB, 3 passes).
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Kdf {
+    m_kib: u32,
+    t: u32,
+}
+
+fn kdf_of(k: Option<Kdf>) -> Option<KdfParams> {
+    k.map(|k| KdfParams {
+        m_kib: k.m_kib,
+        t: k.t,
+    })
+}
+
+/// A profile as listed or made: its name only when visible (spec §8: a hidden name is never drawn); never its id.
+fn info(i: &UserProfileInfo) -> Out {
+    js(
+        json!({"name": (!i.hidden).then_some(&i.name), "protected": i.protected, "hidden": i.hidden}),
+    )
+}
+
+/// An import review's setting as named fields (its URL never: an endpoint's host only).
+fn item(r: &ReviewItem) -> Value {
+    let s = match &r.setting {
+        Setting::Caps { chain, caps } => json!({"caps": caps, "chain": chain}),
+        Setting::DefaultChain(c) => json!({"default_chain": c}),
+        Setting::StrictMajority(c) => json!({"strict_majority": c}),
+        Setting::Endpoint {
+            chain,
+            list,
+            label,
+            host,
+        } => {
+            json!({"endpoint": {"chain": chain, "list": list, "label": label, "host": host}})
+        }
+        Setting::First { chain, list, label } => {
+            json!({"first": {"chain": chain, "list": list, "label": label}})
+        }
+        Setting::IdleLock(s) => json!({"idle_lock_s": s}),
+        Setting::Clipboard => json!({"clipboard": true}),
+    };
+    json!({"id": r.id, "kept": r.kept, "setting": s})
+}
+
+/// A part by name; never `pqchat` (review H-2: its counters never re-anchor lower; pqchat-core's remedy is a new device).
+fn part_by(p: &str) -> Result<ProfilePart, Fail> {
+    ProfilePart::ALL
+        .into_iter()
+        .filter(|x| *x != ProfilePart::PqChat)
+        .find(|x| x.name() == p)
+        .ok_or_else(|| Fail::cli("Argument", "--part sdk | pqvault"))
 }
 
 /// `Unlock` by its name (`passphrase` reads the secret `passphrase`).
@@ -397,80 +488,94 @@ calls! { cx;
     // ---- Sdk
     "sdk api-version" "Sdk::api_version" {} => named("api_version", Sdk::api_version());
     "sdk features" "Sdk::features" {} => named("features", Sdk::features());
-    "sdk limits" "Sdk::limits" {} => js(cx.sdk.limits());
-    "sdk heavy-peak" "Sdk::heavy_peak" {} => named("heavy_peak", cx.sdk.heavy_peak());
-    "sdk subscribe" "Sdk::subscribe" {} => handle(cx.sdk.subscribe(), json!({"subscription": "open"}));
-    "sdk watch" "Sdk::watch" {account: String, chains: Vec<String>} => { cx.sdk.watch(account, chains).await?; ok() };
-    "sdk state-rev" "Sdk::state_rev" {} => named("state_rev", cx.sdk.state_rev().await?);
-    "sdk poll" "Sdk::poll" {} => { cx.sdk.poll().await?; ok() };
+    "sdk limits" "Sdk::limits" {} => js(cx.sdk()?.limits());
+    "sdk heavy-peak" "Sdk::heavy_peak" {} => named("heavy_peak", cx.sdk()?.heavy_peak());
+    "sdk subscribe" "Sdk::subscribe" {} => handle(cx.sdk()?.subscribe(), json!({"subscription": "open"}));
+    "sdk watch" "Sdk::watch" {account: String, chains: Vec<String>} => { cx.sdk()?.watch(account, chains).await?; ok() };
+    "sdk state-rev" "Sdk::state_rev" {} => named("state_rev", cx.sdk()?.state_rev().await?);
+    "sdk poll" "Sdk::poll" {} => { cx.sdk()?.poll().await?; ok() };
     "subscription next" "Subscription::next" {subscription: H<Arc<Subscription>>, timeout_ms: u64} => named("event", subscription.0.next(timeout_ms).await);
     "op-state is-terminal" "OpState::is_terminal" (s: OpState) => named("is_terminal", s.is_terminal());
     "gas-table parse" "GasTable::parse" {text: String} => js(GasTable::parse(&text)?);
 
     // ---- vault
-    "vault seeds" "Vault::seeds" {} => js(sdk(cx).vault().seeds().await?);
-    "vault accept-rollback" "Vault::accept_rollback" {} => { sdk(cx).vault().accept_rollback().await?; ok() };
-    "vault seed" "Vault::seed" {seed: String} => js(sdk(cx).vault().seed(seed).await?);
+    "vault seeds" "Vault::seeds" {} => js(sdk(cx)?.vault().seeds().await?);
+    "vault accept-rollback" "Vault::accept_rollback" {} => { sdk(cx)?.vault().accept_rollback().await?; ok() };
+    "vault seed" "Vault::seed" {seed: String} => js(sdk(cx)?.vault().seed(seed).await?);
     "vault generate" "Vault::generate" {label: String} ["vault-passphrase"] => {
         let vault_passphrase = cx.secret("vault-passphrase")?;
-        Out::Seed(sdk(cx).vault().generate(Generate { label, vault_passphrase }).await?)
+        Out::Seed(sdk(cx)?.vault().generate(Generate { label, vault_passphrase }).await?)
     };
     "vault derive-child" "Vault::derive_child" {parent: String, label: String} ["vault-passphrase"] => {
         let vault_passphrase = cx.secret("vault-passphrase")?;
-        Out::Seed(sdk(cx).vault().derive_child(DeriveChild { parent, label, vault_passphrase }).await?)
+        Out::Seed(sdk(cx)?.vault().derive_child(DeriveChild { parent, label, vault_passphrase }).await?)
     };
     "vault import-words" "Vault::import_words" {label: String} ["words", "vault-passphrase"] => {
         let words = cx.secret("words")?;
         let vault_passphrase = cx.secret("vault-passphrase")?;
-        js(sdk(cx).vault().import_words(ImportWords { label, words, vault_passphrase }).await?)
+        js(sdk(cx)?.vault().import_words(ImportWords { label, words, vault_passphrase }).await?)
     };
     "vault import-key" "Vault::import_key" {seed: String, network: String} ["secret", "vault-passphrase"] => {
         let secret = cx.secret("secret")?;
         let vault_passphrase = cx.secret("vault-passphrase")?;
-        js(sdk(cx).vault().import_key(ImportKey { seed, network, secret, vault_passphrase }).await?)
+        js(sdk(cx)?.vault().import_key(ImportKey { seed, network, secret, vault_passphrase }).await?)
     };
-    "vault word-in-list" "Vault::word_in_list" {} ["word"] => { let w = cx.secret("word")?; named("in_list", sdk(cx).vault().word_in_list(w)) };
-    "vault confirm-backup" "Vault::confirm_backup" {seed: String} => { sdk(cx).vault().confirm_backup(seed).await?; ok() };
-    "vault rename" "Vault::rename" {seed: String, label: String} => { sdk(cx).vault().rename(seed, label).await?; ok() };
+    "vault word-in-list" "Vault::word_in_list" {} ["word"] => { let w = cx.secret("word")?; named("in_list", sdk(cx)?.vault().word_in_list(w)) };
+    "vault confirm-backup" "Vault::confirm_backup" {seed: String} => { sdk(cx)?.vault().confirm_backup(seed).await?; ok() };
+    "vault rename" "Vault::rename" {seed: String, label: String} => { sdk(cx)?.vault().rename(seed, label).await?; ok() };
     "vault remove" "Vault::remove" {seed: String, unbacked: bool} @sign => {
         cx.confirm(json!({"remove": seed, "unbacked": unbacked}))?;
-        sdk(cx).vault().remove(Remove { seed, confirm: ConfirmRemove {}, unbacked: unbacked.then_some(ConfirmRemoveUnbacked {}) }).await?;
+        sdk(cx)?.vault().remove(Remove { seed, confirm: ConfirmRemove {}, unbacked: unbacked.then_some(ConfirmRemoveUnbacked {}) }).await?;
         ok()
     };
-    "vault unlock" "Vault::unlock" {seed: String, by: String} ["passphrase"] => { let u = unlock_by(cx, &by)?; sdk(cx).vault().unlock(seed, u).await?; ok() };
+    "vault unlock" "Vault::unlock" {seed: String, by: String} ["passphrase"] => { let u = unlock_by(cx, &by)?; sdk(cx)?.vault().unlock(seed, u).await?; ok() };
     "vault open-hidden" "Vault::open_hidden" {seed: String, by: String} ["passphrase", "bip39-passphrase"] => {
         let u = unlock_by(cx, &by)?;
         let p = cx.secret("bip39-passphrase")?;
-        js(sdk(cx).vault().open_hidden(seed, u, p).await?)
+        js(sdk(cx)?.vault().open_hidden(seed, u, p).await?)
     };
-    "vault lock" "Vault::lock" {seed: String} => named("locked", sdk(cx).vault().lock(seed).await);
-    "vault lock-all" "Vault::lock_all" {} => named("locked", sdk(cx).vault().lock_all().await);
-    "vault keystore-rollback" "Vault::keystore_rollback" {} => named("rollback", sdk(cx).vault().keystore_rollback().await?);
-    "vault memory-protection" "Vault::memory_protection" {seed: String} => named("memory_protection", format!("{:?}", sdk(cx).vault().memory_protection(seed)?));
+    "vault lock" "Vault::lock" {seed: String} => named("locked", sdk(cx)?.vault().lock(seed).await);
+    "vault lock-all" "Vault::lock_all" {} => named("locked", sdk(cx)?.vault().lock_all().await);
+    "vault keystore-rollback" "Vault::keystore_rollback" {} => named("rollback", sdk(cx)?.vault().keystore_rollback().await?);
+    "vault memory-protection" "Vault::memory_protection" {seed: String} => named("memory_protection", format!("{:?}", sdk(cx)?.vault().memory_protection(seed)?));
     "vault enable-passkey-unlock" "Vault::enable_passkey_unlock" {seed: String} ["vault-passphrase"] => {
-        let p = cx.secret("vault-passphrase")?; sdk(cx).vault().enable_passkey_unlock(seed, p).await?; ok()
+        let p = cx.secret("vault-passphrase")?; sdk(cx)?.vault().enable_passkey_unlock(seed, p).await?; ok()
     };
     "vault enable-platform-unlock" "Vault::enable_platform_unlock" {seed: String, policy: scaas_sdk::platform::KeyPolicy} ["vault-passphrase"] => {
-        let p = cx.secret("vault-passphrase")?; sdk(cx).vault().enable_platform_unlock(seed, p, policy).await?; ok()
+        let p = cx.secret("vault-passphrase")?; sdk(cx)?.vault().enable_platform_unlock(seed, p, policy).await?; ok()
     };
-    "vault disable-prf-unlock" "Vault::disable_prf_unlock" {seed: String} => { sdk(cx).vault().disable_prf_unlock(seed).await?; ok() };
+    "vault disable-prf-unlock" "Vault::disable_prf_unlock" {seed: String} => { sdk(cx)?.vault().disable_prf_unlock(seed).await?; ok() };
     "vault change-passphrase" "Vault::change_passphrase" {seed: String} ["old", "new"] => {
-        let (old, new) = (cx.secret("old")?, cx.secret("new")?); sdk(cx).vault().change_passphrase(seed, old, new).await?; ok()
+        let (old, new) = (cx.secret("old")?, cx.secret("new")?); sdk(cx)?.vault().change_passphrase(seed, old, new).await?; ok()
     };
-    "vault key-derivation-typed-data" "Vault::key_derivation_typed_data" {account_hex: String, set: u32} => named("typed_data", sdk(cx).vault().key_derivation_typed_data(account_hex, set)?);
+    "vault key-derivation-typed-data" "Vault::key_derivation_typed_data" {account_hex: String, set: u32} => named("typed_data", sdk(cx)?.vault().key_derivation_typed_data(account_hex, set)?);
     "vault signature-from-compact" "Vault::signature_from_compact" {} ["sig"] => {
         // the expanded signature is itself secret material of a root (d): it stays in this process
-        let s = cx.secret("sig")?; let _ = sdk(cx).vault().signature_from_compact(s)?; named("ok", "the signature is valid; it is not printed")
+        let s = cx.secret("sig")?; let _ = sdk(cx)?.vault().signature_from_compact(s)?; named("ok", "the signature is valid; it is not printed")
     };
     "vault derive-from-signature" "Vault::derive_from_signature" {label: String, account: String, set: u32} ["signature1", "signature2", "derivation-passphrase", "vault-passphrase"] => {
         let (signature1, signature2) = (cx.secret("signature1")?, cx.secret("signature2")?);
         let (derivation_passphrase, vault_passphrase) = (cx.secret("derivation-passphrase")?, cx.secret("vault-passphrase")?);
-        Out::Seed(sdk(cx).vault().derive_from_signature(DeriveFromSignature { label, account, set, signature1, signature2, derivation_passphrase, vault_passphrase }).await?)
+        Out::Seed(sdk(cx)?.vault().derive_from_signature(DeriveFromSignature { label, account, set, signature1, signature2, derivation_passphrase, vault_passphrase }).await?)
     };
     "vault derive-from-key" "Vault::derive_from_key" {label: String, network: String, index: u32} ["key", "derivation-passphrase", "vault-passphrase"] => {
         let key = cx.secret("key")?;
         let (derivation_passphrase, vault_passphrase) = (cx.secret("derivation-passphrase")?, cx.secret("vault-passphrase")?);
-        Out::Seed(sdk(cx).vault().derive_from_key(DeriveFromKey { label, network, key, derivation_passphrase, index, vault_passphrase }).await?)
+        Out::Seed(sdk(cx)?.vault().derive_from_key(DeriveFromKey { label, network, key, derivation_passphrase, index, vault_passphrase }).await?)
+    };
+    // plan W3: the key lock (spec §7.4), its own passphrase on `--key-passphrase-fd`
+    "vault import-key-locked" "Vault::import_key_locked" {seed: String, network: String} ["secret", "vault-passphrase", "key-passphrase"] => {
+        let secret = cx.secret("secret")?;
+        let vault_passphrase = cx.secret("vault-passphrase")?;
+        let key_passphrase = cx.secret("key-passphrase")?;
+        js(sdk(cx)?.vault().import_key_locked(ImportKey { seed, network, secret, vault_passphrase }, key_passphrase).await?)
+    };
+    "vault unlock-key" "Vault::unlock_key" {seed: String, key: ImportedKey} ["key-passphrase"] => {
+        let p = cx.secret("key-passphrase")?; sdk(cx)?.vault().unlock_key(seed, key, Unlock::Passphrase(p)).await?; ok()
+    };
+    "vault lock-key" "Vault::lock_key" {seed: String, key: ImportedKey} => { sdk(cx)?.vault().lock_key(seed, key).await?; ok() };
+    "vault lock-key-separately" "Vault::lock_key_separately" {seed: String, key: ImportedKey} ["key-passphrase"] => {
+        let p = cx.secret("key-passphrase")?; sdk(cx)?.vault().lock_key_separately(seed, key, p).await?; ok()
     };
     "seed-backup reveal" "SeedBackup::reveal" {backup: H<Arc<SeedBackup>>} => {
         if !cx.typed_reveal() {
@@ -491,45 +596,45 @@ calls! { cx;
     "keystore accounts-json" "keystore::accounts_json" {rows: Vec<scaas_sdk::vault::AccountRow>} => named("accounts", keystore::accounts_json(&rows));
 
     // ---- account
-    "account accounts" "Account::accounts" {seed: String} => js(sdk(cx).account().accounts(seed).await?);
-    "account next-account" "Account::next_account" {seed: String} => named("next_account", sdk(cx).account().next_account(seed).await?);
-    "account add-ua" "Account::add_ua" (r: scaas_sdk::account::AddUa) => js(sdk(cx).account().add_ua(r).await?);
-    "account add-native" "Account::add_native" (r: scaas_sdk::account::AddNative) => js(sdk(cx).account().add_native(r).await?);
-    "account create-passkey-key" "Account::create_passkey_key" (r: scaas_sdk::account::CreatePasskeyKey) => js(sdk(cx).account().create_passkey_key(r).await?);
-    "account create-se-key" "Account::create_se_key" (r: scaas_sdk::account::CreateSeKey) => js(sdk(cx).account().create_se_key(r).await?);
-    "account add-watch" "Account::add_watch" (r: scaas_sdk::account::AddWatch) => js(sdk(cx).account().add_watch(r).await?);
-    "account signs" "Account::signs" {seed: String, id: String} => named("signs", sdk(cx).account().signs(seed, id).await?);
-    "account msig-state" "Account::msig_state" {chain: String, ua: String} => js(sdk(cx).account().msig_state(chain, ua).await?);
-    "account prepare-msig-register" "Account::prepare_msig_register" (r: MsigRegister) @op => sdk(cx).account().prepare_msig_register(r).await?;
-    "account prepare-accept-membership" "Account::prepare_accept_membership" (r: AcceptMembership) @op => sdk(cx).account().prepare_accept_membership(r).await?.into_iter().collect::<Vec<_>>();
+    "account accounts" "Account::accounts" {seed: String} => js(sdk(cx)?.account().accounts(seed).await?);
+    "account next-account" "Account::next_account" {seed: String} => named("next_account", sdk(cx)?.account().next_account(seed).await?);
+    "account add-ua" "Account::add_ua" (r: scaas_sdk::account::AddUa) => js(sdk(cx)?.account().add_ua(r).await?);
+    "account add-native" "Account::add_native" (r: scaas_sdk::account::AddNative) => js(sdk(cx)?.account().add_native(r).await?);
+    "account create-passkey-key" "Account::create_passkey_key" (r: scaas_sdk::account::CreatePasskeyKey) => js(sdk(cx)?.account().create_passkey_key(r).await?);
+    "account create-se-key" "Account::create_se_key" (r: scaas_sdk::account::CreateSeKey) => js(sdk(cx)?.account().create_se_key(r).await?);
+    "account add-watch" "Account::add_watch" (r: scaas_sdk::account::AddWatch) => js(sdk(cx)?.account().add_watch(r).await?);
+    "account signs" "Account::signs" {seed: String, id: String} => named("signs", sdk(cx)?.account().signs(seed, id).await?);
+    "account msig-state" "Account::msig_state" {chain: String, ua: String} => js(sdk(cx)?.account().msig_state(chain, ua).await?);
+    "account prepare-msig-register" "Account::prepare_msig_register" (r: MsigRegister) @op => sdk(cx)?.account().prepare_msig_register(r).await?;
+    "account prepare-accept-membership" "Account::prepare_accept_membership" (r: AcceptMembership) @op => sdk(cx)?.account().prepare_accept_membership(r).await?.into_iter().collect::<Vec<_>>();
     "account prepare-update-msig" "Account::prepare_update_msig" (r: UpdateMsig) @op => {
-        let plan = sdk(cx).account().prepare_update_msig(r).await?;
+        let plan = sdk(cx)?.account().prepare_update_msig(r).await?;
         if !plan.warnings.is_empty() { crate::print_warnings(cx, &plan.warnings)?; }
         vec![plan.write]
     };
-    "account prepare-register" "Account::prepare_register" (r: Register) @op => sdk(cx).account().prepare_register(r).await?;
-    "account quote-registry-write" "Account::quote_registry_write" {write: H<Arc<RegistryWrite>>} => { let q = sdk(cx).account().quote_registry_write(write.0).await?; let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) };
+    "account prepare-register" "Account::prepare_register" (r: Register) @op => sdk(cx)?.account().prepare_register(r).await?;
+    "account quote-registry-write" "Account::quote_registry_write" {write: H<Arc<RegistryWrite>>} => { let q = sdk(cx)?.account().quote_registry_write(write.0).await?; let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) };
     "account submit-registry-write" "Account::submit_registry_write" {write: H<Arc<RegistryWrite>>, quote: H<SubmitQuote>} @sign => {
         cx.confirm(json!({"review": review(&write.0.review()), "quote": quote.0, "write": write.0.id(), "chain": write.0.chain(), "entry": write.0.entry(), "ua": write.0.ua()}))?;
-        { let op = sdk(cx).account().submit_registry_write(write.0, quote.0).await?; cx.sent(op).await }
+        { let op = sdk(cx)?.account().submit_registry_write(write.0, quote.0).await?; cx.sent(op).await }
     };
-    "account registration-of" "Account::registration_of" {chain: String, ua: String} => js(sdk(cx).account().registration_of(chain, ua).await?);
-    "account prepare-kem-repair" "Account::prepare_kem_repair" {key: KeyRef, chain: String, payer: KeyRef} @op => sdk(cx).account().prepare_kem_repair(key, chain, payer).await?.into_iter().collect::<Vec<_>>();
-    "account prepare-set-kem-key" "Account::prepare_set_kem_key" {key: KeyRef, chain: String, version: u64, payer: KeyRef} @op => sdk(cx).account().prepare_set_kem_key(key, chain, version, payer).await?.into_iter().collect::<Vec<_>>();
-    "account marks" "Account::marks" {seed: String, chain: String} => js(sdk(cx).account().marks(seed, chain).await?);
-    "account restore" "Account::restore" (r: Restore) => js(sdk(cx).account().restore(r).await?);
-    "account prepare-smart-add-key" "Account::prepare_smart_add_key" {op: SmartOp, key: SubjectKeyArgs} @op => sdk(cx).account().prepare_smart_add_key(op, key).await?;
-    "account prepare-smart-remove-key" "Account::prepare_smart_remove_key" {op: SmartOp, index: String} @op => sdk(cx).account().prepare_smart_remove_key(op, index).await?;
-    "account prepare-smart-rotate-key" "Account::prepare_smart_rotate_key" {op: SmartOp, index: String, key: SubjectKeyArgs} @op => sdk(cx).account().prepare_smart_rotate_key(op, index, key).await?;
-    "account prepare-smart-set-guardian" "Account::prepare_smart_set_guardian" {op: SmartOp, guardian: String} @op => sdk(cx).account().prepare_smart_set_guardian(op, guardian).await?;
-    "account prepare-smart-cancel-recovery" "Account::prepare_smart_cancel_recovery" {op: SmartOp} @op => sdk(cx).account().prepare_smart_cancel_recovery(op).await?;
-    "account prepare-smart-cancel-nonce" "Account::prepare_smart_cancel_nonce" {op: SmartOp, lane: String} @op => sdk(cx).account().prepare_smart_cancel_nonce(op, lane).await?;
-    "account prepare-smart-execute" "Account::prepare_smart_execute" {op: SmartOp, call: SmartCall} @op => sdk(cx).account().prepare_smart_execute(op, call).await?;
-    "account prepare-initiate-recovery" "Account::prepare_initiate_recovery" {op: SmartOp, account: String, new_key: SubjectKeyArgs} @op => sdk(cx).account().prepare_initiate_recovery(op, account, new_key).await?;
-    "account prepare-smart-deploy" "Account::prepare_smart_deploy" {key: KeyRef, chain: String, factory: String, first_key: SubjectKeyArgs, guardian: String} @op => sdk(cx).account().prepare_smart_deploy(key, chain, factory, first_key, guardian).await?;
-    "account prepare-complete-recovery" "Account::prepare_complete_recovery" {key: KeyRef, chain: String, account: String, new_key: SubjectKeyArgs} @op => sdk(cx).account().prepare_complete_recovery(key, chain, account, new_key).await?;
-    "account registration-blob" "Account::registration_blob" {key: KeyRef, attrs: RegisterAttrs} => js(sdk(cx).account().registration_blob(key, attrs).await?);
-    "account prepare-submit-registration" "Account::prepare_submit_registration" {blob: RegistrationBlob, chain: String, expected_ua: String, payer: KeyRef} @op => sdk(cx).account().prepare_submit_registration(blob, chain, expected_ua, payer).await?;
+    "account registration-of" "Account::registration_of" {chain: String, ua: String} => js(sdk(cx)?.account().registration_of(chain, ua).await?);
+    "account prepare-kem-repair" "Account::prepare_kem_repair" {key: KeyRef, chain: String, payer: KeyRef} @op => sdk(cx)?.account().prepare_kem_repair(key, chain, payer).await?.into_iter().collect::<Vec<_>>();
+    "account prepare-set-kem-key" "Account::prepare_set_kem_key" {key: KeyRef, chain: String, version: u64, payer: KeyRef} @op => sdk(cx)?.account().prepare_set_kem_key(key, chain, version, payer).await?.into_iter().collect::<Vec<_>>();
+    "account marks" "Account::marks" {seed: String, chain: String} => js(sdk(cx)?.account().marks(seed, chain).await?);
+    "account restore" "Account::restore" (r: Restore) => js(sdk(cx)?.account().restore(r).await?);
+    "account prepare-smart-add-key" "Account::prepare_smart_add_key" {op: SmartOp, key: SubjectKeyArgs} @op => sdk(cx)?.account().prepare_smart_add_key(op, key).await?;
+    "account prepare-smart-remove-key" "Account::prepare_smart_remove_key" {op: SmartOp, index: String} @op => sdk(cx)?.account().prepare_smart_remove_key(op, index).await?;
+    "account prepare-smart-rotate-key" "Account::prepare_smart_rotate_key" {op: SmartOp, index: String, key: SubjectKeyArgs} @op => sdk(cx)?.account().prepare_smart_rotate_key(op, index, key).await?;
+    "account prepare-smart-set-guardian" "Account::prepare_smart_set_guardian" {op: SmartOp, guardian: String} @op => sdk(cx)?.account().prepare_smart_set_guardian(op, guardian).await?;
+    "account prepare-smart-cancel-recovery" "Account::prepare_smart_cancel_recovery" {op: SmartOp} @op => sdk(cx)?.account().prepare_smart_cancel_recovery(op).await?;
+    "account prepare-smart-cancel-nonce" "Account::prepare_smart_cancel_nonce" {op: SmartOp, lane: String} @op => sdk(cx)?.account().prepare_smart_cancel_nonce(op, lane).await?;
+    "account prepare-smart-execute" "Account::prepare_smart_execute" {op: SmartOp, call: SmartCall} @op => sdk(cx)?.account().prepare_smart_execute(op, call).await?;
+    "account prepare-initiate-recovery" "Account::prepare_initiate_recovery" {op: SmartOp, account: String, new_key: SubjectKeyArgs} @op => sdk(cx)?.account().prepare_initiate_recovery(op, account, new_key).await?;
+    "account prepare-smart-deploy" "Account::prepare_smart_deploy" {key: KeyRef, chain: String, factory: String, first_key: SubjectKeyArgs, guardian: String} @op => sdk(cx)?.account().prepare_smart_deploy(key, chain, factory, first_key, guardian).await?;
+    "account prepare-complete-recovery" "Account::prepare_complete_recovery" {key: KeyRef, chain: String, account: String, new_key: SubjectKeyArgs} @op => sdk(cx)?.account().prepare_complete_recovery(key, chain, account, new_key).await?;
+    "account registration-blob" "Account::registration_blob" {key: KeyRef, attrs: RegisterAttrs} => js(sdk(cx)?.account().registration_blob(key, attrs).await?);
+    "account prepare-submit-registration" "Account::prepare_submit_registration" {blob: RegistrationBlob, chain: String, expected_ua: String, payer: KeyRef} @op => sdk(cx)?.account().prepare_submit_registration(blob, chain, expected_ua, payer).await?;
     "account msig-structure" "msig::msig_structure" {members: Vec<MsigMemberArgs>, threshold: u16} => js(msig_structure(members, threshold)?);
     "account smart-account-address" "smart::smart_account_address" {factory: String, implementation: String, first_key: SubjectKeyArgs, guardian: String} => named("address", smart_account_address(&factory, &implementation, &first_key, &guardian)?);
     "msig-structure ua" "MsigStructureArgs::ua" (m: MsigStructureArgs) => named("ua", m.ua()?);
@@ -538,11 +643,11 @@ calls! { cx;
     "registration-blob to-json" "RegistrationBlob::to_json" (b: RegistrationBlob) => named("json", b.to_json()?);
     "registry-write id" "RegistryWrite::id" {write: H<Arc<RegistryWrite>>} => named("id", write.0.id());
     // the registry line of ua-rs-sign (merged 6e7e71142): the bound registry's walk and its targets
-    "account ua-line" "Account::ua_line" {chain: String, ua: String} => { let l = sdk(cx).account().ua_line(chain, ua).await?; let v = serde_json::json!({"holder": l.holder, "kind": l.kind, "pqz_home": l.pqz_home}); handle(l, v) };
+    "account ua-line" "Account::ua_line" {chain: String, ua: String} => { let l = sdk(cx)?.account().ua_line(chain, ua).await?; let v = serde_json::json!({"holder": l.holder, "kind": l.kind, "pqz_home": l.pqz_home}); handle(l, v) };
     "ua-line key-target" "UaLine::key_target" {line: H<scaas_sdk::UaLine>} => named("key_target", line.0.key_target());
     "ua-line pqz-target" "UaLine::pqz_target" {line: H<scaas_sdk::UaLine>} => named("pqz_target", line.0.pqz_target()?);
-    "account register-target" "Account::register_target" {chain: String, kind: u16} => named("register_target", sdk(cx).account().register_target(chain, kind).await?);
-    "account pqz-decoy-candidates" "Account::pqz_decoy_candidates" {chain: String} => named("pqz_decoy_candidates", sdk(cx).account().pqz_decoy_candidates(chain).await?);
+    "account register-target" "Account::register_target" {chain: String, kind: u16} => named("register_target", sdk(cx)?.account().register_target(chain, kind).await?);
+    "account pqz-decoy-candidates" "Account::pqz_decoy_candidates" {chain: String} => named("pqz_decoy_candidates", sdk(cx)?.account().pqz_decoy_candidates(chain).await?);
     "registry-write chain" "RegistryWrite::chain" {write: H<Arc<RegistryWrite>>} => named("chain", write.0.chain());
     "registry-write entry" "RegistryWrite::entry" {write: H<Arc<RegistryWrite>>} => named("entry", write.0.entry());
     "registry-write ua" "RegistryWrite::ua" {write: H<Arc<RegistryWrite>>} => named("ua", write.0.ua());
@@ -552,43 +657,52 @@ calls! { cx;
     "registry-write registration-gas" "RegistryWrite::registration_gas" {write: H<Arc<RegistryWrite>>} => named("registration_gas", write.0.registration_gas());
 
     // ---- op
-    "op state" "Op::state" {op: String} => js(sdk(cx).op().state(op).await?);
-    "op quote" "Op::quote" {prepared: H<Arc<Prepared>>, path: SubmitPath} => { let q = sdk(cx).op().quote(prepared.0, path).await?; let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) };
-    "op quote-with-gas" "Op::quote_with_gas" {prepared: H<Arc<Prepared>>, path: SubmitPath, gas: u64} => { let q = sdk(cx).op().quote_with_gas(prepared.0, path, gas).await?; let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) };
-    "op submit" "Op::submit" {prepared: H<Arc<Prepared>>, quote: H<SubmitQuote>} @sign => { cx.confirm_op(&prepared.0, &quote.0)?; { let op = sdk(cx).op().submit(prepared.0, quote.0).await?; cx.sent(op).await } };
-    "op resume" "Op::resume" {} => named("resumed", sdk(cx).op().resume().await?);
-    "op resend" "Op::resend" {op: String, quote: H<SubmitQuote>} @sign => { cx.confirm(json!({"resend": op, "quote": quote.0}))?; sdk(cx).op().resend(op.clone(), quote.0).await?; cx.sent(op).await };
+    "op state" "Op::state" {op: String} => js(sdk(cx)?.op().state(op).await?);
+    "op quote" "Op::quote" {prepared: H<Arc<Prepared>>, path: SubmitPath} => { let q = sdk(cx)?.op().quote(prepared.0, path).await?; let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) };
+    "op quote-with-gas" "Op::quote_with_gas" {prepared: H<Arc<Prepared>>, path: SubmitPath, gas: u64} => { let q = sdk(cx)?.op().quote_with_gas(prepared.0, path, gas).await?; let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) };
+    "op submit" "Op::submit" {prepared: H<Arc<Prepared>>, quote: H<SubmitQuote>} @sign => { cx.confirm_op(&prepared.0, &quote.0)?; { let op = sdk(cx)?.op().submit(prepared.0, quote.0).await?; cx.sent(op).await } };
+    "op resume" "Op::resume" {} => named("resumed", sdk(cx)?.op().resume().await?);
+    // plan W4: an imported operation followed on the user's word (CLI-UPR-18)
+    "op follow-imported" "Op::follow_imported" {op: String} => { sdk(cx)?.op().follow_imported(op).await?; ok() };
+    "op resend" "Op::resend" {op: String, quote: H<SubmitQuote>} @sign => { cx.confirm(json!({"resend": op, "quote": quote.0}))?; sdk(cx)?.op().resend(op.clone(), quote.0).await?; cx.sent(op).await };
+    // review B-2: a followed imported operation self-relayed by a payer signs the export author's call: the confirm names the
+    // contract and that the calldata is the import's
+    "op resend-imported" "Op::resend_imported" {op: String, quote: H<SubmitQuote>, contract: String} @sign => {
+        cx.confirm(json!({"resend": op, "quote": quote.0, "contract": contract, "calldata": "imported"}))?;
+        sdk(cx)?.op().resend_imported(op.clone(), quote.0, scaas_sdk::op::ConfirmImportedResign { contract }).await?;
+        cx.sent(op).await
+    };
     // T41.evm (spec §27.5 (c)): the signer's hand-off signs once and sends nothing; the payee's import is an operation object,
     // quoted and submitted as any (`op quote`, `op submit`)
     "op hand-off" "Op::hand_off" {prepared: H<Arc<Prepared>>} @sign => {
         cx.confirm(json!({"review": review(&prepared.0.review()), "op": prepared.0.id(), "sign": "a hand-off: signed once, sent by its payee"}))?;
-        js(sdk(cx).op().hand_off(prepared.0).await?)
+        js(sdk(cx)?.op().hand_off(prepared.0).await?)
     };
-    "op import-signed" "Op::import_signed" {blob: SignedOpBlob, expect: ImportExpect} @op => sdk(cx).op().import_signed(blob, expect).await?;
+    "op import-signed" "Op::import_signed" {blob: SignedOpBlob, expect: ImportExpect} @op => sdk(cx)?.op().import_signed(blob, expect).await?;
     "signed-op-blob from-json" "SignedOpBlob::from_json" {text: String} => js(SignedOpBlob::from_json(&text)?);
     "signed-op-blob to-json" "SignedOpBlob::to_json" (b: SignedOpBlob) => named("json", b.to_json()?);
     "op member-sign" "Op::member_sign" {prepared: H<Arc<Prepared>>} @sign => {
         cx.confirm(json!({"review": review(&prepared.0.review()), "op": prepared.0.id(), "sign": "as an msig member"}))?;
-        named("signature", sdk(cx).op().member_sign(prepared.0).await?)
+        named("signature", sdk(cx)?.op().member_sign(prepared.0).await?)
     };
     "op bls-multi-part" "Op::bls_multi_part" {prepared: H<Arc<Prepared>>, member: KeyRef} @sign => {
         cx.confirm(json!({"review": review(&prepared.0.review()), "op": prepared.0.id(), "sign": "a BLS multi part"}))?;
-        let p = sdk(cx).op().bls_multi_part(prepared.0, member).await?; let v = serde_json::to_value(&p).unwrap_or(Value::Null); handle(p, v)
+        let p = sdk(cx)?.op().bls_multi_part(prepared.0, member).await?; let v = serde_json::to_value(&p).unwrap_or(Value::Null); handle(p, v)
     };
-    "op bls-multi-part-ok" "Op::bls_multi_part_ok" {prepared: H<Arc<Prepared>>, part: BlsMultiPart} => named("ok", sdk(cx).op().bls_multi_part_ok(&prepared.0, &part));
+    "op bls-multi-part-ok" "Op::bls_multi_part_ok" {prepared: H<Arc<Prepared>>, part: BlsMultiPart} => named("ok", sdk(cx)?.op().bls_multi_part_ok(&prepared.0, &part));
     "op submit-bls-multi" "Op::submit_bls_multi" {prepared: H<Arc<Prepared>>, quote: H<SubmitQuote>, parts: Vec<BlsMultiPart>, surplus: bool} @sign => {
         cx.confirm_op(&prepared.0, &quote.0)?;
-        { let op = sdk(cx).op().submit_bls_multi(prepared.0, quote.0, parts, surplus).await?; cx.sent(op).await }
+        { let op = sdk(cx)?.op().submit_bls_multi(prepared.0, quote.0, parts, surplus).await?; cx.sent(op).await }
     };
     "op bls-multi-pop-part" "Op::bls_multi_pop_part" {member: KeyRef} @sign => {
         cx.confirm(json!({"sign": "a BLS proof-of-possession part", "member": member}))?;
-        js(sdk(cx).op().bls_multi_pop_part(member)?)
+        js(sdk(cx)?.op().bls_multi_pop_part(member)?)
     };
-    "op bls-multi-pop-part-ok" "Op::bls_multi_pop_part_ok" {key_data: String, part: BlsMultiPart} => named("ok", sdk(cx).op().bls_multi_pop_part_ok(&key_data, &part));
-    "op quote-register-bls-multi" "Op::quote_register_bls_multi" {chain: String, key_data: String, payer: KeyRef} => { let q = sdk(cx).op().quote_register_bls_multi(chain, key_data, payer).await?; let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) };
+    "op bls-multi-pop-part-ok" "Op::bls_multi_pop_part_ok" {key_data: String, part: BlsMultiPart} => named("ok", sdk(cx)?.op().bls_multi_pop_part_ok(&key_data, &part));
+    "op quote-register-bls-multi" "Op::quote_register_bls_multi" {chain: String, key_data: String, payer: KeyRef} => { let q = sdk(cx)?.op().quote_register_bls_multi(chain, key_data, payer).await?; let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) };
     "op register-bls-multi" "Op::register_bls_multi" {chain: String, key_data: String, parts: Vec<BlsMultiPart>, quote: H<SubmitQuote>} @sign => {
         cx.confirm(json!({"register": "a BLS multi key", "chain": chain, "key_data": key_data, "quote": quote.0}))?;
-        { let op = sdk(cx).op().register_bls_multi(chain, key_data, parts, quote.0).await?; cx.sent(op).await }
+        { let op = sdk(cx)?.op().register_bls_multi(chain, key_data, parts, quote.0).await?; cx.sent(op).await }
     };
     "prepared id" "Prepared::id" {prepared: H<Arc<Prepared>>} => named("id", prepared.0.id());
     "prepared chain" "Prepared::chain" {prepared: H<Arc<Prepared>>} => named("chain", prepared.0.chain());
@@ -599,167 +713,167 @@ calls! { cx;
     "prepared expires-at" "Prepared::expires_at" {prepared: H<Arc<Prepared>>} => named("expires_at", prepared.0.expires_at());
 
     // ---- wallet
-    "wallet tokens" "Wallet::tokens" {chain: String, with_index: bool} => js(sdk(cx).wallet().tokens(chain, with_index).await?);
-    "wallet balances" "Wallet::balances" {id: String, chain: String} => js(sdk(cx).wallet().balances(id, chain).await?);
-    "wallet history" "Wallet::history" {account: String, chain: String, before: Option<Cursor>, limit: u32} => js(sdk(cx).wallet().history(account, chain, before, limit).await?);
-    "wallet native-address" "Wallet::native_address" {key: NativeKeyRef, ss58_prefix: Option<u16>} => js(sdk(cx).wallet().native_address(key, ss58_prefix).await?);
-    "wallet prepare-native-send" "Wallet::prepare_native_send" (r: NativeSend) @op => sdk(cx).wallet().prepare_native_send(r).await?;
-    "wallet submit-native-send" "Wallet::submit_native_send" (q: NativeQuote) @sign => { cx.confirm(json!({"quote": q}))?; named("tx", sdk(cx).wallet().submit_native_send(q).await?) };
+    "wallet tokens" "Wallet::tokens" {chain: String, with_index: bool} => js(sdk(cx)?.wallet().tokens(chain, with_index).await?);
+    "wallet balances" "Wallet::balances" {id: String, chain: String} => js(sdk(cx)?.wallet().balances(id, chain).await?);
+    "wallet history" "Wallet::history" {account: String, chain: String, before: Option<Cursor>, limit: u32} => js(sdk(cx)?.wallet().history(account, chain, before, limit).await?);
+    "wallet native-address" "Wallet::native_address" {key: NativeKeyRef, ss58_prefix: Option<u16>} => js(sdk(cx)?.wallet().native_address(key, ss58_prefix).await?);
+    "wallet prepare-native-send" "Wallet::prepare_native_send" (r: NativeSend) @op => sdk(cx)?.wallet().prepare_native_send(r).await?;
+    "wallet submit-native-send" "Wallet::submit_native_send" (q: NativeQuote) @sign => { cx.confirm(json!({"quote": q}))?; named("tx", sdk(cx)?.wallet().submit_native_send(q).await?) };
     // SDK plan T41.soroban: a G… subject's ops through `/v1/ops` or by self-relay, the hand-off, the native XLM send
-    "wallet soroban-prepare" "Wallet::soroban_prepare" (r: SorobanOpRequest) => js(sdk(cx).wallet().soroban_prepare(r).await?);
-    "wallet soroban-quote" "Wallet::soroban_quote" {prepared: SorobanPrepared, path: SorobanPath} => js(sdk(cx).wallet().soroban_quote(prepared, path).await?);
-    "wallet soroban-submit" "Wallet::soroban_submit" {prepared: SorobanPrepared, quote: SorobanQuote} @sign => { cx.confirm(json!({"prepared": prepared, "quote": quote}))?; named("op", sdk(cx).wallet().soroban_submit(prepared, quote).await?) };
-    "wallet soroban-hand-off" "Wallet::soroban_hand_off" (p: SorobanPrepared) @sign => { cx.confirm(json!({"hand_off": p}))?; js(sdk(cx).wallet().soroban_hand_off(p).await?) };
-    "wallet soroban-import" "Wallet::soroban_import" {blob: SignedOpBlob, expect: SorobanImportExpect} => js(sdk(cx).wallet().soroban_import(blob, expect).await?);
-    "wallet soroban-resend" "Wallet::soroban_resend" {op: String} => js(sdk(cx).wallet().soroban_resend(op).await?);
-    "wallet soroban-follow" "Wallet::soroban_follow" {op: String} => named("state", sdk(cx).wallet().soroban_follow(op).await?);
-    "wallet soroban-prepare-native-send" "Wallet::soroban_prepare_native_send" (r: SorobanNativeSend) => js(sdk(cx).wallet().soroban_prepare_native_send(r).await?);
-    "wallet soroban-submit-native-send" "Wallet::soroban_submit_native_send" (q: SorobanNativeQuote) @sign => { cx.confirm(json!({"quote": q}))?; named("op", sdk(cx).wallet().soroban_submit_native_send(q).await?) };
-    "wallet prepare-transfer" "Wallet::prepare_transfer" (r: Transfer) @op => sdk(cx).wallet().prepare_transfer(r).await?;
-    "wallet prepare-pay" "Wallet::prepare_pay" (r: Pay) @op => sdk(cx).wallet().prepare_pay(r).await?;
-    "wallet prepare-pay-with-tax" "Wallet::prepare_pay_with_tax" (r: PayWithTax) @op => sdk(cx).wallet().prepare_pay_with_tax(r).await?;
-    "wallet prepare-payee-fee" "Wallet::prepare_payee_fee" (r: PayeeFee) @op => sdk(cx).wallet().prepare_payee_fee(r).await?;
-    "wallet prepare-pay-under-mandate" "Wallet::prepare_pay_under_mandate" (r: PayUnderMandate) @op => sdk(cx).wallet().prepare_pay_under_mandate(r).await?;
-    "wallet prepare-relay-fee" "Wallet::prepare_relay_fee" (r: RelayFee) @op => sdk(cx).wallet().prepare_relay_fee(r).await?;
-    "wallet prepare-execute" "Wallet::prepare_execute" (r: Execute) @op => sdk(cx).wallet().prepare_execute(r).await?;
-    "wallet prepare-cancel-nonce" "Wallet::prepare_cancel_nonce" (r: CancelNonce) @op => sdk(cx).wallet().prepare_cancel_nonce(r).await?;
-    "wallet prepare-burn" "Wallet::prepare_burn" (r: Burn) @op => sdk(cx).wallet().prepare_burn(r).await?;
-    "wallet prepare-wrap" "Wallet::prepare_wrap" (r: Wrap) @op => sdk(cx).wallet().prepare_wrap(r).await?;
-    "wallet prepare-wrap-leg" "Wallet::prepare_wrap_leg" (r: WrapLeg) @op => sdk(cx).wallet().prepare_wrap_leg(r).await?;
-    "wallet prepare-unwrap" "Wallet::prepare_unwrap" (r: Unwrap) @op => sdk(cx).wallet().prepare_unwrap(r).await?;
-    "wallet prepare-unwrap-leg" "Wallet::prepare_unwrap_leg" (r: UnwrapLeg) @op => sdk(cx).wallet().prepare_unwrap_leg(r).await?;
-    "wallet prepare-add-reserve" "Wallet::prepare_add_reserve" (r: AddReserve) @op => sdk(cx).wallet().prepare_add_reserve(r).await?;
-    "wallet prepare-wrap-to-ua" "Wallet::prepare_wrap_to_ua" (r: WrapToUa) @op => sdk(cx).wallet().prepare_wrap_to_ua(r).await?;
-    "wallet prepare-unwrap-to-ua" "Wallet::prepare_unwrap_to_ua" (r: UnwrapToUa) @op => sdk(cx).wallet().prepare_unwrap_to_ua(r).await?;
-    "wallet prepare-set-mandate" "Wallet::prepare_set_mandate" (r: SetMandate) @op => sdk(cx).wallet().prepare_set_mandate(r).await?;
-    "wallet prepare-set-payee" "Wallet::prepare_set_payee" (r: SetPayee) @op => sdk(cx).wallet().prepare_set_payee(r).await?;
-    "wallet prepare-revoke-mandate" "Wallet::prepare_revoke_mandate" (r: RevokeMandate) @op => sdk(cx).wallet().prepare_revoke_mandate(r).await?;
-    "wallet prepare-delegate-revoke" "Wallet::prepare_delegate_revoke" (r: DelegateRevoke) @op => sdk(cx).wallet().prepare_delegate_revoke(r).await?;
+    "wallet soroban-prepare" "Wallet::soroban_prepare" (r: SorobanOpRequest) => js(sdk(cx)?.wallet().soroban_prepare(r).await?);
+    "wallet soroban-quote" "Wallet::soroban_quote" {prepared: SorobanPrepared, path: SorobanPath} => js(sdk(cx)?.wallet().soroban_quote(prepared, path).await?);
+    "wallet soroban-submit" "Wallet::soroban_submit" {prepared: SorobanPrepared, quote: SorobanQuote} @sign => { cx.confirm(json!({"prepared": prepared, "quote": quote}))?; named("op", sdk(cx)?.wallet().soroban_submit(prepared, quote).await?) };
+    "wallet soroban-hand-off" "Wallet::soroban_hand_off" (p: SorobanPrepared) @sign => { cx.confirm(json!({"hand_off": p}))?; js(sdk(cx)?.wallet().soroban_hand_off(p).await?) };
+    "wallet soroban-import" "Wallet::soroban_import" {blob: SignedOpBlob, expect: SorobanImportExpect} => js(sdk(cx)?.wallet().soroban_import(blob, expect).await?);
+    "wallet soroban-resend" "Wallet::soroban_resend" {op: String} => js(sdk(cx)?.wallet().soroban_resend(op).await?);
+    "wallet soroban-follow" "Wallet::soroban_follow" {op: String} => named("state", sdk(cx)?.wallet().soroban_follow(op).await?);
+    "wallet soroban-prepare-native-send" "Wallet::soroban_prepare_native_send" (r: SorobanNativeSend) => js(sdk(cx)?.wallet().soroban_prepare_native_send(r).await?);
+    "wallet soroban-submit-native-send" "Wallet::soroban_submit_native_send" (q: SorobanNativeQuote) @sign => { cx.confirm(json!({"quote": q}))?; named("op", sdk(cx)?.wallet().soroban_submit_native_send(q).await?) };
+    "wallet prepare-transfer" "Wallet::prepare_transfer" (r: Transfer) @op => sdk(cx)?.wallet().prepare_transfer(r).await?;
+    "wallet prepare-pay" "Wallet::prepare_pay" (r: Pay) @op => sdk(cx)?.wallet().prepare_pay(r).await?;
+    "wallet prepare-pay-with-tax" "Wallet::prepare_pay_with_tax" (r: PayWithTax) @op => sdk(cx)?.wallet().prepare_pay_with_tax(r).await?;
+    "wallet prepare-payee-fee" "Wallet::prepare_payee_fee" (r: PayeeFee) @op => sdk(cx)?.wallet().prepare_payee_fee(r).await?;
+    "wallet prepare-pay-under-mandate" "Wallet::prepare_pay_under_mandate" (r: PayUnderMandate) @op => sdk(cx)?.wallet().prepare_pay_under_mandate(r).await?;
+    "wallet prepare-relay-fee" "Wallet::prepare_relay_fee" (r: RelayFee) @op => sdk(cx)?.wallet().prepare_relay_fee(r).await?;
+    "wallet prepare-execute" "Wallet::prepare_execute" (r: Execute) @op => sdk(cx)?.wallet().prepare_execute(r).await?;
+    "wallet prepare-cancel-nonce" "Wallet::prepare_cancel_nonce" (r: CancelNonce) @op => sdk(cx)?.wallet().prepare_cancel_nonce(r).await?;
+    "wallet prepare-burn" "Wallet::prepare_burn" (r: Burn) @op => sdk(cx)?.wallet().prepare_burn(r).await?;
+    "wallet prepare-wrap" "Wallet::prepare_wrap" (r: Wrap) @op => sdk(cx)?.wallet().prepare_wrap(r).await?;
+    "wallet prepare-wrap-leg" "Wallet::prepare_wrap_leg" (r: WrapLeg) @op => sdk(cx)?.wallet().prepare_wrap_leg(r).await?;
+    "wallet prepare-unwrap" "Wallet::prepare_unwrap" (r: Unwrap) @op => sdk(cx)?.wallet().prepare_unwrap(r).await?;
+    "wallet prepare-unwrap-leg" "Wallet::prepare_unwrap_leg" (r: UnwrapLeg) @op => sdk(cx)?.wallet().prepare_unwrap_leg(r).await?;
+    "wallet prepare-add-reserve" "Wallet::prepare_add_reserve" (r: AddReserve) @op => sdk(cx)?.wallet().prepare_add_reserve(r).await?;
+    "wallet prepare-wrap-to-ua" "Wallet::prepare_wrap_to_ua" (r: WrapToUa) @op => sdk(cx)?.wallet().prepare_wrap_to_ua(r).await?;
+    "wallet prepare-unwrap-to-ua" "Wallet::prepare_unwrap_to_ua" (r: UnwrapToUa) @op => sdk(cx)?.wallet().prepare_unwrap_to_ua(r).await?;
+    "wallet prepare-set-mandate" "Wallet::prepare_set_mandate" (r: SetMandate) @op => sdk(cx)?.wallet().prepare_set_mandate(r).await?;
+    "wallet prepare-set-payee" "Wallet::prepare_set_payee" (r: SetPayee) @op => sdk(cx)?.wallet().prepare_set_payee(r).await?;
+    "wallet prepare-revoke-mandate" "Wallet::prepare_revoke_mandate" (r: RevokeMandate) @op => sdk(cx)?.wallet().prepare_revoke_mandate(r).await?;
+    "wallet prepare-delegate-revoke" "Wallet::prepare_delegate_revoke" (r: DelegateRevoke) @op => sdk(cx)?.wallet().prepare_delegate_revoke(r).await?;
 
     // ---- confidential
-    "confidential zether-key" "Confidential::zether_key" {seed: String, account: u32} => js(sdk(cx).confidential().zether_key(seed, account).await?);
-    "confidential zether-balance" "Confidential::zether_balance" (r: ZetherBalanceRequest) => js(sdk(cx).confidential().zether_balance(r).await?);
-    "confidential pqz-balance" "Confidential::pqz_balance" (r: PqzBalanceRequest) => js(sdk(cx).confidential().pqz_balance(r).await?);
-    "confidential pqz-balance-all" "Confidential::pqz_balance_all" (r: PqzBalanceRequest) => js(sdk(cx).confidential().pqz_balance_all(r).await?);
-    "confidential request-verdict" "Confidential::request_verdict" (r: PqzVerdictRequest) => js(sdk(cx).confidential().request_verdict(r).await?);
-    "confidential prepare-pqz-shield" "Confidential::prepare_pqz_shield" (r: PqzShield) @op => sdk(cx).confidential().prepare_pqz_shield(r).await?;
-    "confidential prepare-pqz-wrap-shield" "Confidential::prepare_pqz_wrap_shield" (r: PqzWrapShield) @op => sdk(cx).confidential().prepare_pqz_wrap_shield(r).await?;
-    "confidential prepare-pqz-prepare-acc" "Confidential::prepare_pqz_prepare_acc" (r: PqzAccountOp) @op => sdk(cx).confidential().prepare_pqz_prepare_acc(r).await?;
-    "confidential prepare-pqz-roll-over" "Confidential::prepare_pqz_roll_over" (r: PqzAccountOp) @op => sdk(cx).confidential().prepare_pqz_roll_over(r).await?;
-    "confidential prepare-pqz-transfer" "Confidential::prepare_pqz_transfer" (r: PqzTransfer) @op => sdk(cx).confidential().prepare_pqz_transfer(r).await?;
-    "confidential prepare-pqz-transfer-compact" "Confidential::prepare_pqz_transfer_compact" (r: PqzTransfer) @op => sdk(cx).confidential().prepare_pqz_transfer_compact(r).await?;
-    "confidential prepare-pqz-transfer-multi" "Confidential::prepare_pqz_transfer_multi" (r: PqzTransferMulti) @op => sdk(cx).confidential().prepare_pqz_transfer_multi(r).await?;
-    "confidential prepare-pqz-transfer-multi-compact" "Confidential::prepare_pqz_transfer_multi_compact" (r: PqzTransferMulti) @op => sdk(cx).confidential().prepare_pqz_transfer_multi_compact(r).await?;
-    "confidential prepare-pqz-unshield" "Confidential::prepare_pqz_unshield" (r: PqzUnshield) @op => sdk(cx).confidential().prepare_pqz_unshield(r).await?;
-    "confidential prepare-pqz-unshield-unwrap" "Confidential::prepare_pqz_unshield_unwrap" (r: PqzUnshieldUnwrap) @op => sdk(cx).confidential().prepare_pqz_unshield_unwrap(r).await?;
-    "confidential prepare-zether-shield" "Confidential::prepare_zether_shield" (r: ZetherShield) @op => sdk(cx).confidential().prepare_zether_shield(r).await?;
-    "confidential prepare-zether-wrap-shield" "Confidential::prepare_zether_wrap_shield" (r: ZetherWrapShield) @op => sdk(cx).confidential().prepare_zether_wrap_shield(r).await?;
-    "confidential prepare-zether-roll-over" "Confidential::prepare_zether_roll_over" (r: ZetherRollOver) @op => sdk(cx).confidential().prepare_zether_roll_over(r).await?;
-    "confidential prepare-zether-roll-over-batch" "Confidential::prepare_zether_roll_over_batch" (r: ZetherRollOverBatch) @op => sdk(cx).confidential().prepare_zether_roll_over_batch(r).await?;
-    "confidential prepare-zether-transfer" "Confidential::prepare_zether_transfer" (r: ZetherTransfer) @op => sdk(cx).confidential().prepare_zether_transfer(r).await?;
-    "confidential prepare-zether-unshield" "Confidential::prepare_zether_unshield" (r: ZetherUnshield) @op => sdk(cx).confidential().prepare_zether_unshield(r).await?;
-    "confidential prepare-zether-unshield-unwrap" "Confidential::prepare_zether_unshield_unwrap" (r: ZetherUnshieldUnwrap) @op => sdk(cx).confidential().prepare_zether_unshield_unwrap(r).await?;
-    "confidential prepare-zether-transfer-multi" "Confidential::prepare_zether_transfer_multi" (r: ZetherTransferMulti) @op => sdk(cx).confidential().prepare_zether_transfer_multi(r).await?;
-    "confidential prepare-zether-transfer-compact" "Confidential::prepare_zether_transfer_compact" (r: ZetherTransferMulti) @op => sdk(cx).confidential().prepare_zether_transfer_compact(r).await?;
-    "confidential prepare-zether-owner-roll-over" "Confidential::prepare_zether_owner_roll_over" (r: ZetherOwnerRollOver) @op => sdk(cx).confidential().prepare_zether_owner_roll_over(r).await?;
-    "confidential prepare-zether-roll-over-signed" "Confidential::prepare_zether_roll_over_signed" {r: ZetherOwnerRollOver, relay: OwnerRelay} @op => sdk(cx).confidential().prepare_zether_roll_over_signed(r, relay).await?;
-    "confidential prepare-zether-owner-set-mode" "Confidential::prepare_zether_owner_set_mode" (r: ZetherOwnerSetMode) @op => sdk(cx).confidential().prepare_zether_owner_set_mode(r).await?;
-    "confidential prepare-zether-set-roll-over-mode" "Confidential::prepare_zether_set_roll_over_mode" {r: ZetherOwnerSetMode, relay: OwnerRelay} @op => sdk(cx).confidential().prepare_zether_set_roll_over_mode(r, relay).await?;
+    "confidential zether-key" "Confidential::zether_key" {seed: String, account: u32} => js(sdk(cx)?.confidential().zether_key(seed, account).await?);
+    "confidential zether-balance" "Confidential::zether_balance" (r: ZetherBalanceRequest) => js(sdk(cx)?.confidential().zether_balance(r).await?);
+    "confidential pqz-balance" "Confidential::pqz_balance" (r: PqzBalanceRequest) => js(sdk(cx)?.confidential().pqz_balance(r).await?);
+    "confidential pqz-balance-all" "Confidential::pqz_balance_all" (r: PqzBalanceRequest) => js(sdk(cx)?.confidential().pqz_balance_all(r).await?);
+    "confidential request-verdict" "Confidential::request_verdict" (r: PqzVerdictRequest) => js(sdk(cx)?.confidential().request_verdict(r).await?);
+    "confidential prepare-pqz-shield" "Confidential::prepare_pqz_shield" (r: PqzShield) @op => sdk(cx)?.confidential().prepare_pqz_shield(r).await?;
+    "confidential prepare-pqz-wrap-shield" "Confidential::prepare_pqz_wrap_shield" (r: PqzWrapShield) @op => sdk(cx)?.confidential().prepare_pqz_wrap_shield(r).await?;
+    "confidential prepare-pqz-prepare-acc" "Confidential::prepare_pqz_prepare_acc" (r: PqzAccountOp) @op => sdk(cx)?.confidential().prepare_pqz_prepare_acc(r).await?;
+    "confidential prepare-pqz-roll-over" "Confidential::prepare_pqz_roll_over" (r: PqzAccountOp) @op => sdk(cx)?.confidential().prepare_pqz_roll_over(r).await?;
+    "confidential prepare-pqz-transfer" "Confidential::prepare_pqz_transfer" (r: PqzTransfer) @op => sdk(cx)?.confidential().prepare_pqz_transfer(r).await?;
+    "confidential prepare-pqz-transfer-compact" "Confidential::prepare_pqz_transfer_compact" (r: PqzTransfer) @op => sdk(cx)?.confidential().prepare_pqz_transfer_compact(r).await?;
+    "confidential prepare-pqz-transfer-multi" "Confidential::prepare_pqz_transfer_multi" (r: PqzTransferMulti) @op => sdk(cx)?.confidential().prepare_pqz_transfer_multi(r).await?;
+    "confidential prepare-pqz-transfer-multi-compact" "Confidential::prepare_pqz_transfer_multi_compact" (r: PqzTransferMulti) @op => sdk(cx)?.confidential().prepare_pqz_transfer_multi_compact(r).await?;
+    "confidential prepare-pqz-unshield" "Confidential::prepare_pqz_unshield" (r: PqzUnshield) @op => sdk(cx)?.confidential().prepare_pqz_unshield(r).await?;
+    "confidential prepare-pqz-unshield-unwrap" "Confidential::prepare_pqz_unshield_unwrap" (r: PqzUnshieldUnwrap) @op => sdk(cx)?.confidential().prepare_pqz_unshield_unwrap(r).await?;
+    "confidential prepare-zether-shield" "Confidential::prepare_zether_shield" (r: ZetherShield) @op => sdk(cx)?.confidential().prepare_zether_shield(r).await?;
+    "confidential prepare-zether-wrap-shield" "Confidential::prepare_zether_wrap_shield" (r: ZetherWrapShield) @op => sdk(cx)?.confidential().prepare_zether_wrap_shield(r).await?;
+    "confidential prepare-zether-roll-over" "Confidential::prepare_zether_roll_over" (r: ZetherRollOver) @op => sdk(cx)?.confidential().prepare_zether_roll_over(r).await?;
+    "confidential prepare-zether-roll-over-batch" "Confidential::prepare_zether_roll_over_batch" (r: ZetherRollOverBatch) @op => sdk(cx)?.confidential().prepare_zether_roll_over_batch(r).await?;
+    "confidential prepare-zether-transfer" "Confidential::prepare_zether_transfer" (r: ZetherTransfer) @op => sdk(cx)?.confidential().prepare_zether_transfer(r).await?;
+    "confidential prepare-zether-unshield" "Confidential::prepare_zether_unshield" (r: ZetherUnshield) @op => sdk(cx)?.confidential().prepare_zether_unshield(r).await?;
+    "confidential prepare-zether-unshield-unwrap" "Confidential::prepare_zether_unshield_unwrap" (r: ZetherUnshieldUnwrap) @op => sdk(cx)?.confidential().prepare_zether_unshield_unwrap(r).await?;
+    "confidential prepare-zether-transfer-multi" "Confidential::prepare_zether_transfer_multi" (r: ZetherTransferMulti) @op => sdk(cx)?.confidential().prepare_zether_transfer_multi(r).await?;
+    "confidential prepare-zether-transfer-compact" "Confidential::prepare_zether_transfer_compact" (r: ZetherTransferMulti) @op => sdk(cx)?.confidential().prepare_zether_transfer_compact(r).await?;
+    "confidential prepare-zether-owner-roll-over" "Confidential::prepare_zether_owner_roll_over" (r: ZetherOwnerRollOver) @op => sdk(cx)?.confidential().prepare_zether_owner_roll_over(r).await?;
+    "confidential prepare-zether-roll-over-signed" "Confidential::prepare_zether_roll_over_signed" {r: ZetherOwnerRollOver, relay: OwnerRelay} @op => sdk(cx)?.confidential().prepare_zether_roll_over_signed(r, relay).await?;
+    "confidential prepare-zether-owner-set-mode" "Confidential::prepare_zether_owner_set_mode" (r: ZetherOwnerSetMode) @op => sdk(cx)?.confidential().prepare_zether_owner_set_mode(r).await?;
+    "confidential prepare-zether-set-roll-over-mode" "Confidential::prepare_zether_set_roll_over_mode" {r: ZetherOwnerSetMode, relay: OwnerRelay} @op => sdk(cx)?.confidential().prepare_zether_set_roll_over_mode(r, relay).await?;
 
     // ---- dex
-    "dex markets" "Dex::markets" {chain: String} => named("markets", raw_json(sdk(cx).dex().markets(chain).await?));
-    "dex depth" "Dex::depth" {chain: String, market: i64, levels: Option<u32>} => named("depth", raw_json(sdk(cx).dex().depth(chain, market, levels).await?));
-    "dex trades" "Dex::trades" {chain: String, market: i64} => named("trades", raw_json(sdk(cx).dex().trades(chain, market).await?));
-    "dex ticker" "Dex::ticker" {chain: String, market: i64} => named("ticker", raw_json(sdk(cx).dex().ticker(chain, market).await?));
-    "dex orders" "Dex::orders" {chain: String, maker: String} => named("orders", raw_json(sdk(cx).dex().orders(chain, maker).await?));
-    "dex prepare-trade-order" "Dex::prepare_trade_order" (r: TradeOrder) @op => sdk(cx).dex().prepare_trade_order(r).await?;
-    "dex prepare-liquidity-order" "Dex::prepare_liquidity_order" (r: LiquidityOrder) @op => sdk(cx).dex().prepare_liquidity_order(r).await?;
+    "dex markets" "Dex::markets" {chain: String} => named("markets", raw_json(sdk(cx)?.dex().markets(chain).await?));
+    "dex depth" "Dex::depth" {chain: String, market: i64, levels: Option<u32>} => named("depth", raw_json(sdk(cx)?.dex().depth(chain, market, levels).await?));
+    "dex trades" "Dex::trades" {chain: String, market: i64} => named("trades", raw_json(sdk(cx)?.dex().trades(chain, market).await?));
+    "dex ticker" "Dex::ticker" {chain: String, market: i64} => named("ticker", raw_json(sdk(cx)?.dex().ticker(chain, market).await?));
+    "dex orders" "Dex::orders" {chain: String, maker: String} => named("orders", raw_json(sdk(cx)?.dex().orders(chain, maker).await?));
+    "dex prepare-trade-order" "Dex::prepare_trade_order" (r: TradeOrder) @op => sdk(cx)?.dex().prepare_trade_order(r).await?;
+    "dex prepare-liquidity-order" "Dex::prepare_liquidity_order" (r: LiquidityOrder) @op => sdk(cx)?.dex().prepare_liquidity_order(r).await?;
     "dex sign-order" "Dex::sign_order" {order: H<Arc<PreparedOrder>>} @sign => {
         cx.confirm(json!({"review": review(&order.0.review()), "order": order.0.id(), "chain": order.0.chain()}))?;
-        js(sdk(cx).dex().sign_order(order.0).await?)
+        js(sdk(cx)?.dex().sign_order(order.0).await?)
     };
     "dex place" "Dex::place" {order: H<Arc<PreparedOrder>>} @sign => {
         cx.confirm(json!({"review": review(&order.0.review()), "order": order.0.id(), "chain": order.0.chain()}))?;
-        named("placed", raw_json(sdk(cx).dex().place(order.0).await?))
+        named("placed", raw_json(sdk(cx)?.dex().place(order.0).await?))
     };
-    "dex cancel-all" "Dex::cancel_all" (r: CancelAll) @sign => { cx.confirm(json!({"cancel_all": r}))?; named("cancelled", raw_json(sdk(cx).dex().cancel_all(r).await?)) };
-    "dex prepare-cancel-order" "Dex::prepare_cancel_order" (r: CancelOrder) @op => sdk(cx).dex().prepare_cancel_order(r).await?;
-    "dex prepare-cancel-wrap-order" "Dex::prepare_cancel_wrap_order" (r: CancelWrapOrder) @op => sdk(cx).dex().prepare_cancel_wrap_order(r).await?;
-    "dex prepare-wrap-order" "Dex::prepare_wrap_order" (r: WrapOrder) @op => sdk(cx).dex().prepare_wrap_order(r).await?;
+    "dex cancel-all" "Dex::cancel_all" (r: CancelAll) @sign => { cx.confirm(json!({"cancel_all": r}))?; named("cancelled", raw_json(sdk(cx)?.dex().cancel_all(r).await?)) };
+    "dex prepare-cancel-order" "Dex::prepare_cancel_order" (r: CancelOrder) @op => sdk(cx)?.dex().prepare_cancel_order(r).await?;
+    "dex prepare-cancel-wrap-order" "Dex::prepare_cancel_wrap_order" (r: CancelWrapOrder) @op => sdk(cx)?.dex().prepare_cancel_wrap_order(r).await?;
+    "dex prepare-wrap-order" "Dex::prepare_wrap_order" (r: WrapOrder) @op => sdk(cx)?.dex().prepare_wrap_order(r).await?;
     "prepared-order id" "PreparedOrder::id" {order: H<Arc<PreparedOrder>>} => named("id", order.0.id());
     "prepared-order chain" "PreparedOrder::chain" {order: H<Arc<PreparedOrder>>} => named("chain", order.0.chain());
     "prepared-order review" "PreparedOrder::review" {order: H<Arc<PreparedOrder>>} => named("review", review(&order.0.review()));
     "prepared-order signer" "PreparedOrder::signer" {order: H<Arc<PreparedOrder>>} => named("signer", order.0.signer());
 
     // ---- admin
-    "admin create3-address" "Admin::create3_address" {factory: String, creator_id: String, contract_class: u16, kind: u16, salt: String} => js(sdk(cx).admin().create3_address(factory, creator_id, contract_class, kind, salt)?);
-    "admin sign-rescue-vault" "Admin::sign_rescue_vault" (r: RescueVault) @sign => { cx.confirm(json!({"sign": r}))?; js(sdk(cx).admin().sign_rescue_vault(r).await?) };
-    "admin sign-pqz-auditor-consent" "Admin::sign_pqz_auditor_consent" (r: AuditorConsent) @sign => { cx.confirm(json!({"sign": r}))?; named("signature", sdk(cx).admin().sign_pqz_auditor_consent(r).await?) };
-    "admin sign-zether-auditor-consent" "Admin::sign_zether_auditor_consent" (r: AuditorConsent) @sign => { cx.confirm(json!({"sign": r}))?; named("signature", sdk(cx).admin().sign_zether_auditor_consent(r).await?) };
-    "admin governance-delay" "Admin::governance_delay" {chain: String, token: String, bit: u16, holder: Option<HolderKind>} => js(sdk(cx).admin().governance_delay(chain, token, bit, holder).await?);
-    "admin ua-grant-role" "Admin::admin_ua_grant_role" (r: UaGrantRole) @op => sdk(cx).admin().admin_ua_grant_role(r).await?;
-    "admin ua-revoke-role" "Admin::admin_ua_revoke_role" (r: UaRevokeRole) @op => sdk(cx).admin().admin_ua_revoke_role(r).await?;
-    "admin ua-set-grant" "Admin::admin_ua_set_grant" (r: UaSetGrant) @op => sdk(cx).admin().admin_ua_set_grant(r).await?;
-    "admin ua-cancel-grant" "Admin::admin_ua_cancel_grant" (r: UaCancelGrant) @op => sdk(cx).admin().admin_ua_cancel_grant(r).await?;
-    "admin ua-disable-feature" "Admin::admin_ua_disable_feature" (r: UaDisableFeature) @op => sdk(cx).admin().admin_ua_disable_feature(r).await?;
-    "admin ua-transfer-admin" "Admin::admin_ua_transfer_admin" (r: UaTransferAdmin) @op => sdk(cx).admin().admin_ua_transfer_admin(r).await?;
-    "admin ua-accept-admin" "Admin::admin_ua_accept_admin" (r: UaAcceptAdmin) @op => sdk(cx).admin().admin_ua_accept_admin(r).await?;
-    "admin ua-renounce-admin" "Admin::admin_ua_renounce_admin" (r: UaRenounceAdmin) @op => sdk(cx).admin().admin_ua_renounce_admin(r).await?;
-    "admin ua-renounce-role" "Admin::admin_ua_renounce_role" (r: UaRenounceRole) @op => sdk(cx).admin().admin_ua_renounce_role(r).await?;
-    "admin ua-mint" "Admin::admin_ua_mint" (r: UaMint) @op => sdk(cx).admin().admin_ua_mint(r).await?;
-    "admin ua-mint-to-ua" "Admin::admin_ua_mint_to_ua" (r: UaMintToUA) @op => sdk(cx).admin().admin_ua_mint_to_ua(r).await?;
-    "admin ua-disable-wrap" "Admin::admin_ua_disable_wrap" (r: UaDisableWrap) @op => sdk(cx).admin().admin_ua_disable_wrap(r).await?;
-    "admin ua-propose-rate" "Admin::admin_ua_propose_rate" (r: UaProposeRate) @op => sdk(cx).admin().admin_ua_propose_rate(r).await?;
-    "admin ua-cancel-rate" "Admin::admin_ua_cancel_rate" (r: UaCancelRate) @op => sdk(cx).admin().admin_ua_cancel_rate(r).await?;
-    "admin ua-execute-rate" "Admin::admin_ua_execute_rate" (r: UaExecuteRate) @op => sdk(cx).admin().admin_ua_execute_rate(r).await?;
-    "admin ua-set-market" "Admin::admin_ua_set_market" (r: UaSetMarket) @op => sdk(cx).admin().admin_ua_set_market(r).await?;
-    "admin ua-set-exchange-target" "Admin::admin_ua_set_exchange_target" (r: UaSetExchangeTarget) @op => sdk(cx).admin().admin_ua_set_exchange_target(r).await?;
-    "admin ua-set-listed-only" "Admin::admin_ua_set_listed_only" (r: UaSetListedOnly) @op => sdk(cx).admin().admin_ua_set_listed_only(r).await?;
-    "admin ua-set-fee-split" "Admin::admin_ua_set_fee_split" (r: UaSetFeeSplit) @op => sdk(cx).admin().admin_ua_set_fee_split(r).await?;
-    "admin ua-freeze" "Admin::admin_ua_freeze" (r: UaFreeze) @op => sdk(cx).admin().admin_ua_freeze(r).await?;
-    "admin ua-unfreeze" "Admin::admin_ua_unfreeze" (r: UaUnfreeze) @op => sdk(cx).admin().admin_ua_unfreeze(r).await?;
-    "admin ua-force-transfer" "Admin::admin_ua_force_transfer" (r: UaForceTransfer) @op => sdk(cx).admin().admin_ua_force_transfer(r).await?;
-    "admin ua-pause" "Admin::admin_ua_pause" (r: UaPause) @op => sdk(cx).admin().admin_ua_pause(r).await?;
-    "admin ua-unpause" "Admin::admin_ua_unpause" (r: UaUnpause) @op => sdk(cx).admin().admin_ua_unpause(r).await?;
-    "admin ua-record-order" "Admin::admin_ua_record_order" (r: UaRecordOrder) @op => sdk(cx).admin().admin_ua_record_order(r).await?;
-    "admin ua-revoke-order" "Admin::admin_ua_revoke_order" (r: UaRevokeOrder) @op => sdk(cx).admin().admin_ua_revoke_order(r).await?;
-    "admin ua-operator-transfer" "Admin::admin_ua_operator_transfer" (r: UaOperatorTransfer) @op => sdk(cx).admin().admin_ua_operator_transfer(r).await?;
-    "admin ua-set-tax-rate" "Admin::admin_ua_set_tax_rate" (r: UaSetTaxRate) @op => sdk(cx).admin().admin_ua_set_tax_rate(r).await?;
-    "admin ua-set-tax-recipient" "Admin::admin_ua_set_tax_recipient" (r: UaSetTaxRecipient) @op => sdk(cx).admin().admin_ua_set_tax_recipient(r).await?;
-    "admin ua-pqz-set-verifier" "Admin::admin_ua_pqz_set_verifier" (r: UaPqzSetVerifier) @op => sdk(cx).admin().admin_ua_pqz_set_verifier(r).await?;
-    "admin ua-pqz-cancel-verifier" "Admin::admin_ua_pqz_cancel_verifier" (r: UaPqzCancelVerifier) @op => sdk(cx).admin().admin_ua_pqz_cancel_verifier(r).await?;
-    "admin ua-pqz-revoke-verifier" "Admin::admin_ua_pqz_revoke_verifier" (r: UaPqzRevokeVerifier) @op => sdk(cx).admin().admin_ua_pqz_revoke_verifier(r).await?;
-    "admin ua-set-proof-store" "Admin::admin_ua_set_proof_store" (r: UaSetProofStore) @op => sdk(cx).admin().admin_ua_set_proof_store(r).await?;
-    "admin ua-set-auditor-key" "Admin::admin_ua_set_auditor_key" (r: UaSetAuditorKey) @op => sdk(cx).admin().admin_ua_set_auditor_key(r).await?;
-    "admin ua-set-auditor-ua" "Admin::admin_ua_set_auditor_ua" (r: UaSetAuditorUA) @op => sdk(cx).admin().admin_ua_set_auditor_ua(r).await?;
-    "admin ua-set-verifier-fee" "Admin::admin_ua_set_verifier_fee" (r: UaSetVerifierFee) @op => sdk(cx).admin().admin_ua_set_verifier_fee(r).await?;
-    "admin ua-set-wrap-limits" "Admin::admin_ua_set_wrap_limits" (r: UaSetWrapLimits) @op => sdk(cx).admin().admin_ua_set_wrap_limits(r).await?;
-    "admin ua-set-wrap-member" "Admin::admin_ua_set_wrap_member" (r: UaSetWrapMember) @op => sdk(cx).admin().admin_ua_set_wrap_member(r).await?;
-    "admin ua-set-max-supply" "Admin::admin_ua_set_max_supply" (r: UaSetMaxSupply) @op => sdk(cx).admin().admin_ua_set_max_supply(r).await?;
-    "admin ua-set-max-wrap-supply" "Admin::admin_ua_set_max_wrap_supply" (r: UaSetMaxWrapSupply) @op => sdk(cx).admin().admin_ua_set_max_wrap_supply(r).await?;
-    "admin ua-set-allowed" "Admin::admin_ua_set_allowed" (r: UaSetAllowed) @op => sdk(cx).admin().admin_ua_set_allowed(r).await?;
-    "admin ua-set-denied" "Admin::admin_ua_set_denied" (r: UaSetDenied) @op => sdk(cx).admin().admin_ua_set_denied(r).await?;
-    "admin ua-enable-feature" "Admin::admin_ua_enable_feature" (r: UaEnableFeature) @op => sdk(cx).admin().admin_ua_enable_feature(r).await?;
-    "admin ua-publish-token-env" "Admin::admin_ua_publish_token_env" (r: UaPublishTokenEnv) @op => sdk(cx).admin().admin_ua_publish_token_env(r).await?;
-    "admin ua-publish-dex-env" "Admin::admin_ua_publish_dex_env" (r: UaPublishDexEnv) @op => sdk(cx).admin().admin_ua_publish_dex_env(r).await?;
-    "admin ua-publish-class-env" "Admin::admin_ua_publish_class_env" (r: UaPublishClassEnv) @op => sdk(cx).admin().admin_ua_publish_class_env(r).await?;
-    "admin ua-deprecate-token" "Admin::admin_ua_deprecate_token" (r: UaDeprecateToken) @op => sdk(cx).admin().admin_ua_deprecate_token(r).await?;
-    "admin ua-deprecate-dex" "Admin::admin_ua_deprecate_dex" (r: UaDeprecateDex) @op => sdk(cx).admin().admin_ua_deprecate_dex(r).await?;
-    "admin ua-deprecate-release" "Admin::admin_ua_deprecate_release" (r: UaDeprecateRelease) @op => sdk(cx).admin().admin_ua_deprecate_release(r).await?;
-    "admin ua-set-token-kind-enabled" "Admin::admin_ua_set_token_kind_enabled" (r: UaSetTokenKindEnabled) @op => sdk(cx).admin().admin_ua_set_token_kind_enabled(r).await?;
-    "admin ua-set-class-kind-enabled" "Admin::admin_ua_set_class_kind_enabled" (r: UaSetClassKindEnabled) @op => sdk(cx).admin().admin_ua_set_class_kind_enabled(r).await?;
-    "admin ua-set-kyc-provider" "Admin::admin_ua_set_kyc_provider" (r: UaSetKycProvider) @op => sdk(cx).admin().admin_ua_set_kyc_provider(r).await?;
-    "admin ua-set-compliance" "Admin::admin_ua_set_compliance" (r: UaSetCompliance) @op => sdk(cx).admin().admin_ua_set_compliance(r).await?;
-    "admin ua-create-token" "Admin::admin_ua_create_token" (r: UaCreateToken) @op => sdk(cx).admin().admin_ua_create_token(r).await?;
-    "admin ua-create-dex" "Admin::admin_ua_create_dex" (r: UaCreateDex) @op => sdk(cx).admin().admin_ua_create_dex(r).await?;
-    "admin ua-create-instance" "Admin::admin_ua_create_instance" (r: UaCreateInstance) @op => sdk(cx).admin().admin_ua_create_instance(r).await?;
-    "admin ua-set-chain-entries" "Admin::admin_ua_set_chain_entries" (r: UaSetChainEntries) @op => sdk(cx).admin().admin_ua_set_chain_entries(r).await?;
-    "admin ua-approve-token-release" "Admin::admin_ua_approve_token_release" (r: UaApproveTokenRelease) @op => sdk(cx).admin().admin_ua_approve_token_release(r).await?;
-    "admin ua-approve-dex-release" "Admin::admin_ua_approve_dex_release" (r: UaApproveDexRelease) @op => sdk(cx).admin().admin_ua_approve_dex_release(r).await?;
-    "admin ua-approve-release" "Admin::admin_ua_approve_release" (r: UaApproveRelease) @op => sdk(cx).admin().admin_ua_approve_release(r).await?;
-    "admin ua-revoke-approval" "Admin::admin_ua_revoke_approval" (r: UaRevokeApproval) @op => sdk(cx).admin().admin_ua_revoke_approval(r).await?;
-    "admin ua-cancel-nonce" "Admin::admin_ua_cancel_nonce" (r: UaCancelNonce) @op => sdk(cx).admin().admin_ua_cancel_nonce(r).await?;
-    "admin ua-cancel-nonce-for" "Admin::admin_ua_cancel_nonce_for" (r: UaCancelNonceFor) @op => sdk(cx).admin().admin_ua_cancel_nonce_for(r).await?;
+    "admin create3-address" "Admin::create3_address" {factory: String, creator_id: String, contract_class: u16, kind: u16, salt: String} => js(sdk(cx)?.admin().create3_address(factory, creator_id, contract_class, kind, salt)?);
+    "admin sign-rescue-vault" "Admin::sign_rescue_vault" (r: RescueVault) @sign => { cx.confirm(json!({"sign": r}))?; js(sdk(cx)?.admin().sign_rescue_vault(r).await?) };
+    "admin sign-pqz-auditor-consent" "Admin::sign_pqz_auditor_consent" (r: AuditorConsent) @sign => { cx.confirm(json!({"sign": r}))?; named("signature", sdk(cx)?.admin().sign_pqz_auditor_consent(r).await?) };
+    "admin sign-zether-auditor-consent" "Admin::sign_zether_auditor_consent" (r: AuditorConsent) @sign => { cx.confirm(json!({"sign": r}))?; named("signature", sdk(cx)?.admin().sign_zether_auditor_consent(r).await?) };
+    "admin governance-delay" "Admin::governance_delay" {chain: String, token: String, bit: u16, holder: Option<HolderKind>} => js(sdk(cx)?.admin().governance_delay(chain, token, bit, holder).await?);
+    "admin ua-grant-role" "Admin::admin_ua_grant_role" (r: UaGrantRole) @op => sdk(cx)?.admin().admin_ua_grant_role(r).await?;
+    "admin ua-revoke-role" "Admin::admin_ua_revoke_role" (r: UaRevokeRole) @op => sdk(cx)?.admin().admin_ua_revoke_role(r).await?;
+    "admin ua-set-grant" "Admin::admin_ua_set_grant" (r: UaSetGrant) @op => sdk(cx)?.admin().admin_ua_set_grant(r).await?;
+    "admin ua-cancel-grant" "Admin::admin_ua_cancel_grant" (r: UaCancelGrant) @op => sdk(cx)?.admin().admin_ua_cancel_grant(r).await?;
+    "admin ua-disable-feature" "Admin::admin_ua_disable_feature" (r: UaDisableFeature) @op => sdk(cx)?.admin().admin_ua_disable_feature(r).await?;
+    "admin ua-transfer-admin" "Admin::admin_ua_transfer_admin" (r: UaTransferAdmin) @op => sdk(cx)?.admin().admin_ua_transfer_admin(r).await?;
+    "admin ua-accept-admin" "Admin::admin_ua_accept_admin" (r: UaAcceptAdmin) @op => sdk(cx)?.admin().admin_ua_accept_admin(r).await?;
+    "admin ua-renounce-admin" "Admin::admin_ua_renounce_admin" (r: UaRenounceAdmin) @op => sdk(cx)?.admin().admin_ua_renounce_admin(r).await?;
+    "admin ua-renounce-role" "Admin::admin_ua_renounce_role" (r: UaRenounceRole) @op => sdk(cx)?.admin().admin_ua_renounce_role(r).await?;
+    "admin ua-mint" "Admin::admin_ua_mint" (r: UaMint) @op => sdk(cx)?.admin().admin_ua_mint(r).await?;
+    "admin ua-mint-to-ua" "Admin::admin_ua_mint_to_ua" (r: UaMintToUA) @op => sdk(cx)?.admin().admin_ua_mint_to_ua(r).await?;
+    "admin ua-disable-wrap" "Admin::admin_ua_disable_wrap" (r: UaDisableWrap) @op => sdk(cx)?.admin().admin_ua_disable_wrap(r).await?;
+    "admin ua-propose-rate" "Admin::admin_ua_propose_rate" (r: UaProposeRate) @op => sdk(cx)?.admin().admin_ua_propose_rate(r).await?;
+    "admin ua-cancel-rate" "Admin::admin_ua_cancel_rate" (r: UaCancelRate) @op => sdk(cx)?.admin().admin_ua_cancel_rate(r).await?;
+    "admin ua-execute-rate" "Admin::admin_ua_execute_rate" (r: UaExecuteRate) @op => sdk(cx)?.admin().admin_ua_execute_rate(r).await?;
+    "admin ua-set-market" "Admin::admin_ua_set_market" (r: UaSetMarket) @op => sdk(cx)?.admin().admin_ua_set_market(r).await?;
+    "admin ua-set-exchange-target" "Admin::admin_ua_set_exchange_target" (r: UaSetExchangeTarget) @op => sdk(cx)?.admin().admin_ua_set_exchange_target(r).await?;
+    "admin ua-set-listed-only" "Admin::admin_ua_set_listed_only" (r: UaSetListedOnly) @op => sdk(cx)?.admin().admin_ua_set_listed_only(r).await?;
+    "admin ua-set-fee-split" "Admin::admin_ua_set_fee_split" (r: UaSetFeeSplit) @op => sdk(cx)?.admin().admin_ua_set_fee_split(r).await?;
+    "admin ua-freeze" "Admin::admin_ua_freeze" (r: UaFreeze) @op => sdk(cx)?.admin().admin_ua_freeze(r).await?;
+    "admin ua-unfreeze" "Admin::admin_ua_unfreeze" (r: UaUnfreeze) @op => sdk(cx)?.admin().admin_ua_unfreeze(r).await?;
+    "admin ua-force-transfer" "Admin::admin_ua_force_transfer" (r: UaForceTransfer) @op => sdk(cx)?.admin().admin_ua_force_transfer(r).await?;
+    "admin ua-pause" "Admin::admin_ua_pause" (r: UaPause) @op => sdk(cx)?.admin().admin_ua_pause(r).await?;
+    "admin ua-unpause" "Admin::admin_ua_unpause" (r: UaUnpause) @op => sdk(cx)?.admin().admin_ua_unpause(r).await?;
+    "admin ua-record-order" "Admin::admin_ua_record_order" (r: UaRecordOrder) @op => sdk(cx)?.admin().admin_ua_record_order(r).await?;
+    "admin ua-revoke-order" "Admin::admin_ua_revoke_order" (r: UaRevokeOrder) @op => sdk(cx)?.admin().admin_ua_revoke_order(r).await?;
+    "admin ua-operator-transfer" "Admin::admin_ua_operator_transfer" (r: UaOperatorTransfer) @op => sdk(cx)?.admin().admin_ua_operator_transfer(r).await?;
+    "admin ua-set-tax-rate" "Admin::admin_ua_set_tax_rate" (r: UaSetTaxRate) @op => sdk(cx)?.admin().admin_ua_set_tax_rate(r).await?;
+    "admin ua-set-tax-recipient" "Admin::admin_ua_set_tax_recipient" (r: UaSetTaxRecipient) @op => sdk(cx)?.admin().admin_ua_set_tax_recipient(r).await?;
+    "admin ua-pqz-set-verifier" "Admin::admin_ua_pqz_set_verifier" (r: UaPqzSetVerifier) @op => sdk(cx)?.admin().admin_ua_pqz_set_verifier(r).await?;
+    "admin ua-pqz-cancel-verifier" "Admin::admin_ua_pqz_cancel_verifier" (r: UaPqzCancelVerifier) @op => sdk(cx)?.admin().admin_ua_pqz_cancel_verifier(r).await?;
+    "admin ua-pqz-revoke-verifier" "Admin::admin_ua_pqz_revoke_verifier" (r: UaPqzRevokeVerifier) @op => sdk(cx)?.admin().admin_ua_pqz_revoke_verifier(r).await?;
+    "admin ua-set-proof-store" "Admin::admin_ua_set_proof_store" (r: UaSetProofStore) @op => sdk(cx)?.admin().admin_ua_set_proof_store(r).await?;
+    "admin ua-set-auditor-key" "Admin::admin_ua_set_auditor_key" (r: UaSetAuditorKey) @op => sdk(cx)?.admin().admin_ua_set_auditor_key(r).await?;
+    "admin ua-set-auditor-ua" "Admin::admin_ua_set_auditor_ua" (r: UaSetAuditorUA) @op => sdk(cx)?.admin().admin_ua_set_auditor_ua(r).await?;
+    "admin ua-set-verifier-fee" "Admin::admin_ua_set_verifier_fee" (r: UaSetVerifierFee) @op => sdk(cx)?.admin().admin_ua_set_verifier_fee(r).await?;
+    "admin ua-set-wrap-limits" "Admin::admin_ua_set_wrap_limits" (r: UaSetWrapLimits) @op => sdk(cx)?.admin().admin_ua_set_wrap_limits(r).await?;
+    "admin ua-set-wrap-member" "Admin::admin_ua_set_wrap_member" (r: UaSetWrapMember) @op => sdk(cx)?.admin().admin_ua_set_wrap_member(r).await?;
+    "admin ua-set-max-supply" "Admin::admin_ua_set_max_supply" (r: UaSetMaxSupply) @op => sdk(cx)?.admin().admin_ua_set_max_supply(r).await?;
+    "admin ua-set-max-wrap-supply" "Admin::admin_ua_set_max_wrap_supply" (r: UaSetMaxWrapSupply) @op => sdk(cx)?.admin().admin_ua_set_max_wrap_supply(r).await?;
+    "admin ua-set-allowed" "Admin::admin_ua_set_allowed" (r: UaSetAllowed) @op => sdk(cx)?.admin().admin_ua_set_allowed(r).await?;
+    "admin ua-set-denied" "Admin::admin_ua_set_denied" (r: UaSetDenied) @op => sdk(cx)?.admin().admin_ua_set_denied(r).await?;
+    "admin ua-enable-feature" "Admin::admin_ua_enable_feature" (r: UaEnableFeature) @op => sdk(cx)?.admin().admin_ua_enable_feature(r).await?;
+    "admin ua-publish-token-env" "Admin::admin_ua_publish_token_env" (r: UaPublishTokenEnv) @op => sdk(cx)?.admin().admin_ua_publish_token_env(r).await?;
+    "admin ua-publish-dex-env" "Admin::admin_ua_publish_dex_env" (r: UaPublishDexEnv) @op => sdk(cx)?.admin().admin_ua_publish_dex_env(r).await?;
+    "admin ua-publish-class-env" "Admin::admin_ua_publish_class_env" (r: UaPublishClassEnv) @op => sdk(cx)?.admin().admin_ua_publish_class_env(r).await?;
+    "admin ua-deprecate-token" "Admin::admin_ua_deprecate_token" (r: UaDeprecateToken) @op => sdk(cx)?.admin().admin_ua_deprecate_token(r).await?;
+    "admin ua-deprecate-dex" "Admin::admin_ua_deprecate_dex" (r: UaDeprecateDex) @op => sdk(cx)?.admin().admin_ua_deprecate_dex(r).await?;
+    "admin ua-deprecate-release" "Admin::admin_ua_deprecate_release" (r: UaDeprecateRelease) @op => sdk(cx)?.admin().admin_ua_deprecate_release(r).await?;
+    "admin ua-set-token-kind-enabled" "Admin::admin_ua_set_token_kind_enabled" (r: UaSetTokenKindEnabled) @op => sdk(cx)?.admin().admin_ua_set_token_kind_enabled(r).await?;
+    "admin ua-set-class-kind-enabled" "Admin::admin_ua_set_class_kind_enabled" (r: UaSetClassKindEnabled) @op => sdk(cx)?.admin().admin_ua_set_class_kind_enabled(r).await?;
+    "admin ua-set-kyc-provider" "Admin::admin_ua_set_kyc_provider" (r: UaSetKycProvider) @op => sdk(cx)?.admin().admin_ua_set_kyc_provider(r).await?;
+    "admin ua-set-compliance" "Admin::admin_ua_set_compliance" (r: UaSetCompliance) @op => sdk(cx)?.admin().admin_ua_set_compliance(r).await?;
+    "admin ua-create-token" "Admin::admin_ua_create_token" (r: UaCreateToken) @op => sdk(cx)?.admin().admin_ua_create_token(r).await?;
+    "admin ua-create-dex" "Admin::admin_ua_create_dex" (r: UaCreateDex) @op => sdk(cx)?.admin().admin_ua_create_dex(r).await?;
+    "admin ua-create-instance" "Admin::admin_ua_create_instance" (r: UaCreateInstance) @op => sdk(cx)?.admin().admin_ua_create_instance(r).await?;
+    "admin ua-set-chain-entries" "Admin::admin_ua_set_chain_entries" (r: UaSetChainEntries) @op => sdk(cx)?.admin().admin_ua_set_chain_entries(r).await?;
+    "admin ua-approve-token-release" "Admin::admin_ua_approve_token_release" (r: UaApproveTokenRelease) @op => sdk(cx)?.admin().admin_ua_approve_token_release(r).await?;
+    "admin ua-approve-dex-release" "Admin::admin_ua_approve_dex_release" (r: UaApproveDexRelease) @op => sdk(cx)?.admin().admin_ua_approve_dex_release(r).await?;
+    "admin ua-approve-release" "Admin::admin_ua_approve_release" (r: UaApproveRelease) @op => sdk(cx)?.admin().admin_ua_approve_release(r).await?;
+    "admin ua-revoke-approval" "Admin::admin_ua_revoke_approval" (r: UaRevokeApproval) @op => sdk(cx)?.admin().admin_ua_revoke_approval(r).await?;
+    "admin ua-cancel-nonce" "Admin::admin_ua_cancel_nonce" (r: UaCancelNonce) @op => sdk(cx)?.admin().admin_ua_cancel_nonce(r).await?;
+    "admin ua-cancel-nonce-for" "Admin::admin_ua_cancel_nonce_for" (r: UaCancelNonceFor) @op => sdk(cx)?.admin().admin_ua_cancel_nonce_for(r).await?;
 
     // ---- app-core (spec §12): key handles live in this process, named by `--as` in a session
     "app-core random-bytes" "AppCore::random_bytes" {seed: String, n: u32} => hexed("bytes", &cx.app()?.random_bytes(&seed, n)?);
@@ -826,7 +940,7 @@ calls! { cx;
     "app-core prepare-app-call" "AppCore::prepare_app_call" {chain: String, contract: String, entry: String, args: String, payer: KeyRef} @sign => {
         let call = cx.app()?.prepare_app_call(chain, contract, entry, args, payer).await?;
         cx.confirm(json!({"review": review(&call.review), "quote": call.quote}))?;
-        named("tx", sdk(cx).wallet().submit_native_send(call.quote).await?)
+        named("tx", sdk(cx)?.wallet().submit_native_send(call.quote).await?)
     };
     "app-core quote-app-call" "AppCore::quote_app_call" {chain: String, contract: String, entry: String, args: String, payer: KeyRef, signer: KeyRef} => js(cx.app()?.quote_app_call(chain, contract, entry, args, payer, signer).await?);
     "app-core relay-app-call" "AppCore::relay_app_call" {chain: String, kind: String, contract: String, entry: String, args: String} => js(cx.app()?.relay_app_call(chain, kind, contract, entry, args).await?);
@@ -966,7 +1080,156 @@ calls! { cx;
         cx.confirm(json!({"sign": p.record, "account": account, "review": review(&p.review), "typed": p.typed}))?;
         js(p.sign().await?)
     };
+
+    // ---- profile (CLI-UPR-16; plan W6; spec §13): one command per `UserProfiles` / `UserProfile` call. The commands of
+    // [`NO_PROFILE`] open none; every other command runs inside the profile the options open (`--profile`, `--profile-name-fd`,
+    // `--profile-hidden`, else "default"), whose passphrase (`--profile-passphrase-fd`) is read once and serves each call here
+    // that takes it
+    "profile list" "UserProfiles::list" {} => {
+        let l: Vec<Value> = cx.profiles.list().await?.iter().map(|i| json!({"name": i.name, "protected": i.protected})).collect();
+        named("profiles", l)
+    };
+    "profile create" "UserProfiles::create" {name: String} => info(&cx.profiles.create(name).await?);
+    "profile create-hidden" "UserProfiles::create_hidden" {kdf: Option<Kdf>} ["profile-name", "new-profile-passphrase"] => {
+        let (n, p) = (cx.secret("profile-name")?, cx.secret("new-profile-passphrase")?);
+        cx.profiles.create_hidden(n, p, kdf_of(kdf)).await?.lock().await;
+        named("created", "hidden")
+    };
+    "profile hidden-matches" "UserProfiles::hidden_matches" {} ["profile-name", "profile-passphrase"] => {
+        // the passphrase given for this search, never the open profile's (review E-6)
+        let (n, p) = (cx.read_secret("profile-name")?, cx.read_secret("profile-passphrase")?);
+        let m: Vec<Value> = cx.profiles.hidden_matches(n, p).await?.iter().map(|m| json!({"index": m.index, "created_ms": m.created_ms})).collect();
+        named("matches", m)
+    };
+    "profile delete-locked" "UserProfiles::delete_locked" {unreadable: bool} ["confirm-name"] => {
+        // the user's word that the profile's data cannot be opened and is lost
+        if !unreadable {
+            return Err(SdkError::ConfirmationMissing.into());
+        }
+        let id = crate::visible(cx).await?.id;
+        let name = cx.secret("confirm-name")?;
+        cx.profiles.delete_locked(id, ConfirmDeleteProfile { name }, ConfirmDeleteUnreadable {}).await?;
+        ok()
+    };
+    // review E-9: the user's word before either (`--yes` in a script)
+    "profile rebuild-index" "UserProfiles::rebuild_index" {} @sign => {
+        cx.confirm(json!({"rebuild_index": "the profile index written again from the profile directories"}))?;
+        cx.profiles.rebuild_index(ConfirmRebuildIndex {}).await?; ok()
+    };
+    "profile purge-tombstones" "UserProfiles::purge_tombstones" {} @sign => {
+        cx.confirm(json!({"purge_tombstones": "every deleted user profile's marker removed: a kept copy of its directory opens again"}))?;
+        cx.profiles.purge_tombstones(ConfirmPurgeTombstones {}).await?; ok()
+    };
+    "profile import-preview" "UserProfiles::import_preview" {path: String} ["export-passphrase"] => {
+        let x = cx.secret("export-passphrase")?;
+        let r = cx.profiles.import_preview(ImportSource::Path(path), x).await?;
+        let shown = json!({"name": (!r.hidden()).then(|| r.name().to_string()), "hidden": r.hidden(), "seeds": r.seeds,
+            "accounts": r.accounts, "settings": r.settings().iter().map(item).collect::<Vec<_>>()});
+        handle(r, shown)
+    };
+    "profile import" "UserProfiles::import" {review: H<Arc<ImportReview>>, confirm: Option<Vec<u32>>, kdf: Option<Kdf>, name: Option<String>} ["new-profile-passphrase", "new-name"] => {
+        // review E-5: a hidden profile's name is a secret: by `--new-name-fd`, never `--name`
+        let name = match (review.0.hidden(), name) {
+            (true, Some(_)) => return Err(Fail::cli("Argument", "a hidden profile's name: --new-name-fd, not --name")),
+            (_, None) if cx.has_fd("new-name") => Some(cx.secret("new-name")?.with(|b| std::str::from_utf8(b).map(str::to_string))
+                .map_err(|_| Fail::cli("Argument", "--new-name-fd: not UTF-8"))?),
+            (_, n) => n,
+        };
+        let p = cx.secret("new-profile-passphrase")?;
+        let choices = ImportChoices { confirm: confirm.unwrap_or_default(), kdf: kdf_of(kdf) };
+        info(&cx.profiles.import(review.0, choices, p, name).await?)
+    };
+    "import-review name" "ImportReview::name" {review: H<Arc<ImportReview>>} => named("name", (!review.0.hidden()).then(|| review.0.name().to_string()));
+    "import-review hidden" "ImportReview::hidden" {review: H<Arc<ImportReview>>} => named("hidden", review.0.hidden());
+    "import-review settings" "ImportReview::settings" {review: H<Arc<ImportReview>>} => named("settings", review.0.settings().iter().map(item).collect::<Vec<_>>());
+    "profile migrated-seeds" "UserProfile::migrated_seeds" {} => {
+        named("migrated", prof(cx)?.migrated_seeds().await?.map(|m| json!({"seeds": m.seeds, "labels": m.labels})))
+    };
+    "profile set-passphrase" "UserProfile::set_passphrase" {kdf: Option<Kdf>, keep_settings: Option<bool>, migrated: Option<u32>} ["new-profile-passphrase"] => {
+        let p = cx.secret("new-profile-passphrase")?;
+        let up = prof(cx)?;
+        // the settings shown by `profile settings` sealed with it, or dropped (spec §7.1); a migrated "default" keeps its
+        // migrated overlay unless told (review E-3), and a drop of stored settings is said on stderr
+        let stored = up.settings().await;
+        let (keep, dropped) = match keep_settings.unwrap_or(migrated.is_some()) {
+            true => (Some(stored?.json().map_err(SdkError::from)?.to_vec()), false),
+            false => (None, stored.map_or(true, |s| s.rev > 0)),
+        };
+        up.set_passphrase(p.clone(), kdf_of(kdf), keep, migrated.map(|seeds| ConfirmMigratedSeeds { seeds })).await?;
+        if dropped {
+            eprintln!("profile: its stored settings were dropped (`--keep-settings true` keeps them)");
+        }
+        // the session's remembered passphrase is the new one (review E-6)
+        cx.profile_pass = Some(p);
+        ok()
+    };
+    "profile change-passphrase" "UserProfile::change_passphrase" {kdf: Option<Kdf>} ["profile-passphrase", "new-profile-passphrase"] => {
+        let (old, new) = (cx.secret("profile-passphrase")?, cx.secret("new-profile-passphrase")?);
+        prof(cx)?.change_passphrase(old, new.clone(), kdf_of(kdf)).await?;
+        cx.profile_pass = Some(new);
+        ok()
+    };
+    "profile hide" "UserProfile::hide" {} ["profile-passphrase"] => {
+        let p = cx.secret("profile-passphrase")?; prof(cx)?.hide(p).await?; cx.g.profile_hidden = true; ok()
+    };
+    "profile show" "UserProfile::show" {} => { prof(cx)?.show().await?; cx.g.profile_hidden = false; ok() };
+    "profile rename" "UserProfile::rename" {} ["new-name", "profile-passphrase"] => {
+        let n = cx.secret("new-name")?;
+        // a hidden profile's duplicate search needs its passphrase; a visible one's rename none
+        let p = match cx.g.profile_hidden { true => Some(cx.secret("profile-passphrase")?), false => None };
+        prof(cx)?.rename(n, p).await?;
+        ok()
+    };
+    "profile enable-platform-unlock" "UserProfile::enable_platform_unlock" {policy: scaas_sdk::platform::KeyPolicy} ["profile-passphrase"] => {
+        let p = cx.secret("profile-passphrase")?; prof(cx)?.enable_platform_unlock(p, policy).await?; ok()
+    };
+    "profile disable-platform-unlock" "UserProfile::disable_platform_unlock" {} => { prof(cx)?.disable_platform_unlock().await?; ok() };
+    "profile delete-preview" "UserProfile::delete_preview" {} => { let d = prof(cx)?.delete_preview().await?; js(json!({"seeds": d.seeds, "unbacked": d.unbacked})) };
+    "profile delete" "UserProfile::delete" {unbacked: bool} ["confirm-name"] => {
+        let name = cx.secret("confirm-name")?;
+        // given up only once deleted (review E-7): a refused delete leaves it open, locked at the command's end
+        prof(cx)?.delete(ConfirmDeleteProfile { name }, unbacked.then_some(ConfirmDeleteUnbacked {})).await?;
+        cx.profile = None;
+        ok()
+    };
+    "profile settings" "UserProfile::settings" {} => js(prof(cx)?.settings().await?);
+    "profile set-settings" "UserProfile::set_settings" {file: String} ["profile-passphrase"] => {
+        // the file replaces the withdrawn `--overlay` (spec §13); a change that could weaken the profile takes the passphrase
+        // its open read (spec §7.7)
+        let text = crate::config::read_bounded(&file)?;
+        // review E-12: the file's own mistake named (serde's message), before the SDK's checks
+        serde_json::from_str::<ProfileSettings>(&text).map_err(|e| Fail::cli("Argument", format!("settings: {e}")))?;
+        let s = ProfileSettings::parse(text.as_bytes()).map_err(SdkError::from)?;
+        let p = cx.profile_pass.clone();
+        prof(cx)?.set_settings(s, p).await?;
+        ok()
+    };
+    "profile export" "UserProfile::export" {path: String, kdf: Option<Kdf>} ["confirm-name", "profile-passphrase", "export-passphrase"] => {
+        let name = cx.secret("confirm-name")?;
+        let (p, x) = (cx.secret("profile-passphrase")?, cx.secret("export-passphrase")?);
+        prof(cx)?.export(ConfirmExportProfile { name }, p, x, kdf_of(kdf), ExportTarget::Path(path)).await?;
+        ok()
+    };
+    "profile accept-rollback" "UserProfile::accept_rollback" {part: String, name: String} => {
+        prof(cx)?.accept_rollback(part_by(&part)?, name).await?; ok()
+    };
 }
+
+/// The commands that open no profile (spec §13: so they never meet `ProfileInUse` for the profile another instance holds).
+pub const NO_PROFILE: &[&str] = &[
+    "profile list",
+    "profile create",
+    "profile create-hidden",
+    "profile hidden-matches",
+    "profile delete-locked",
+    "profile rebuild-index",
+    "profile purge-tombstones",
+    "profile import-preview",
+    "profile import",
+    "import-review name",
+    "import-review hidden",
+    "import-review settings",
+];
 
 /// A JSON text the SDK returned (a node's or a contract's answer), as JSON; text that is not JSON stays a string.
 fn raw_json(s: String) -> Value {

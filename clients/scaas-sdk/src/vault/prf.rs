@@ -32,7 +32,7 @@ pub(crate) fn unhex(s: &str) -> Option<Vec<u8>> {
 /// lends a fresh secret of 32 zero bytes; a PRF or platform secret of all zeros is one no write reached (a forgotten write, a
 /// copy call's refused write whose status was dropped, in any language), and sealing or opening under it would be a key of
 /// zeros. Read without an early exit.
-fn written(out: &SecretBytes) -> Result<(), SdkError> {
+pub(crate) fn written(out: &SecretBytes) -> Result<(), SdkError> {
     if out.with(|b| b.len() == 32 && b.iter().fold(0u8, |a, x| a | x) != 0) {
         Ok(())
     } else {

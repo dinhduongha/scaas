@@ -530,14 +530,14 @@ mod app {
         )
     }
 
-    /// An SDK with one seed (tests/app_core.rs's local profile: no chain is read) and an app core with an `app_id`.
+    /// An SDK with one seed (tests/app_core.rs's local chain profile: no chain is read) and an app core with an `app_id`.
     async fn core() -> (Arc<AppCore>, KeyRef) {
         core_labelled("scaas/arweave-test/v1/").await
     }
 
     /// An app core under its own label: two cores of one process never share one (`AppLabelRefused`).
     async fn core_labelled(label: &str) -> (Arc<AppCore>, KeyRef) {
-        let profile = ChainProfile {
+        let chain_profile = ChainProfile {
             key: "local".into(),
             family: Family::Evm,
             chain_id: Some(31337),
@@ -569,7 +569,7 @@ mod app {
             family_params: None,
         };
         let sdk = Sdk::open(SdkConfig {
-            profiles: vec![profile],
+            chain_profiles: vec![chain_profile],
             store: MemoryStore::new(),
             authenticator: None,
             rp_id: None,

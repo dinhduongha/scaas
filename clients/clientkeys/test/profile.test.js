@@ -134,15 +134,44 @@ test("envelope: the platform wrap, its AD and another profile's wrap refused", (
     const k = p.kPlat(b(r.secret));
     assert.equal(hex(k), r.k_plat);
     assert.equal(b(r.salt).length, 32);
+    // review A-3, as ua-rs `k_platform`: `K_plat` has no KDF behind it, so a secret that is not 32 bytes (or is all zero)
+    // is `Argument`
+    const s = b(r.secret);
+    assert.equal(s.length, 32, "the vector's secret");
+    for (const bad of [
+      new Uint8Array(32),
+      new Uint8Array(0),
+      Uint8Array.of(1),
+      s.subarray(0, 31),
+      concatBytes(s, Uint8Array.of(1)),
+    ])
+      assert.equal(
+        code(() => p.kPlat(bad)),
+        "Argument",
+        `${bad.length} bytes`,
+      );
     assert.equal(p.publicJson({ id: r.id, state: "protected", gen: r.gen, kdf: r.kdf }), r.public_json);
-    assert.equal(hex(p.wrapAd(p.WRAP_PLATFORM, r.public_json)), r.ad);
-    const wrap = p.sealWrap(k, b(r.nonce), b(r.dek), p.WRAP_PLATFORM, r.public_json);
+    // controller 2026-11-28 (review H-8): the wrap's 16-byte id after the domain
+    const wid = b(r.wrap_id);
+    assert.equal(wid.length, 16);
+    assert.equal(hex(p.wrapAd(p.WRAP_PLATFORM, r.public_json, wid)), r.ad);
+    assert.ok(r.ad.endsWith(r.wrap_id.slice(2) + utf8Hex(r.public_json).slice(2)));
+    const wrap = p.sealWrap(k, b(r.nonce), b(r.dek), p.WRAP_PLATFORM, r.public_json, wid);
     assert.equal(hex(wrap), r.wrap);
-    assert.equal(hex(p.openWrap(k, wrap, p.WRAP_PLATFORM, r.public_json)), r.dek);
-    // the platform wrap is not the pass wrap: the domain is in the AD
+    assert.equal(hex(p.openWrap(k, wrap, p.WRAP_PLATFORM, r.public_json, wid)), r.dek);
+    // the platform wrap is not the pass wrap: the domain is in the AD; the wrap id is the platform wrap's only
     assert.equal(
       code(() => p.openWrap(k, wrap, p.WRAP_PASS, r.public_json)),
       "Aead",
+    );
+    for (const w of [undefined, wid.subarray(0, 15), concatBytes(wid, Uint8Array.of(0))])
+      assert.equal(
+        code(() => p.wrapAd(p.WRAP_PLATFORM, r.public_json, w)),
+        "Argument",
+      );
+    assert.equal(
+      code(() => p.wrapAd(p.WRAP_PASS, r.public_json, wid)),
+      "Argument",
     );
   }
 });
@@ -153,14 +182,19 @@ test("envelope: sub-keys, labels (visible, hidden) and their refusals", () => {
     assert.deepEqual([hex(k.label), hex(k.item), hex(k.name)], [r.k_label, r.k_item, r.k_name]);
   }
   for (const r of ENV.labels) {
-    assert.equal(p.labelJson(r.label_name, r.hidden), r.plaintext, r.case);
+    assert.equal(p.labelJson(r.label_name, r.hidden, r.platform), r.plaintext, r.case);
     // owner 2026-11-28 (review F-2): the envelope's rev in the AD, last
     assert.equal(hex(p.labelAd(r.id, r.rev)), r.ad, r.case);
     assert.ok(r.ad.endsWith(r.rev.toString(16).padStart(16, "0")), r.case);
-    const sealed = p.sealLabel(b(r.k_label), b(r.nonce), r.id, r.rev, r.label_name, r.hidden);
+    const sealed = p.sealLabel(b(r.k_label), b(r.nonce), r.id, r.rev, r.label_name, r.hidden, r.platform);
     assert.equal(hex(sealed), r.sealed, r.case);
     assert.equal(p.b64(sealed), r.sealed_b64, r.case);
-    assert.deepEqual(p.openLabel(b(r.k_label), sealed, r.id, r.rev), { name: r.label_name, hidden: r.hidden });
+    const want = {
+      name: r.label_name,
+      hidden: r.hidden,
+      ...(r.platform === undefined ? {} : { platform: r.platform }),
+    };
+    assert.deepEqual(p.openLabel(b(r.k_label), sealed, r.id, r.rev), want);
     assert.equal(
       code(() => p.openLabel(b(r.k_label), sealed, r.other_id, r.rev)),
       "Aead",
@@ -187,10 +221,15 @@ test("envelope: whole files (protected visible, protected hidden, unprotected) r
     assert.equal(pub, r.public_json, r.case);
     const dek = p.openWrap(b(r.kek_pass), p.unb64(env.pass), p.WRAP_PASS, pub);
     assert.equal(hex(dek), r.dek, r.case);
-    if (env.platform)
-      assert.equal(hex(p.openWrap(b(r.k_plat), p.unb64(env.platform.wrap), p.WRAP_PLATFORM, pub)), r.dek);
+    if (env.platform) {
+      const wid = p.unb64(env.platform.id);
+      assert.equal(hex(p.openWrap(b(r.k_plat), p.unb64(env.platform.wrap), p.WRAP_PLATFORM, pub, wid)), r.dek);
+    }
+    p.checkPlatform(env);
     const label = p.openLabel(p.subKeys(dek).label, p.unb64(env.label), env.id, env.rev);
     assert.equal(label.hidden, env.name === undefined, r.case);
+    // review H-8: the label names the envelope's platform wrap, and only it
+    assert.equal(label.platform, env.platform?.id, r.case);
     if (!label.hidden) assert.equal(label.name, env.name);
   }
   assert.deepEqual(ENV.files.map((r) => JSON.parse(r.file).state).sort(), [
@@ -207,16 +246,32 @@ test("envelope: whole files (protected visible, protected hidden, unprotected) r
 
 test("envelope: wrap refusals (state, gen, salt, another id) are Aead; a changed name hint still opens", () => {
   for (const r of ENV.wrap_refusals) {
-    assert.equal(hex(p.wrapAd(r.domain, r.public_json)), r.ad, r.case);
+    const [wid, cwid] = r.wrap_id === undefined ? [] : [b(r.wrap_id), b(r.control_wrap_id)];
+    assert.equal(hex(p.wrapAd(r.domain, r.public_json, wid)), r.ad, r.case);
     assert.equal(
-      code(() => p.openWrap(b(r.kek), b(r.wrap), r.domain, r.public_json)),
+      code(() => p.openWrap(b(r.kek), b(r.wrap), r.domain, r.public_json, wid)),
       r.error,
       r.case,
     );
-    // positive control: the same wrap under its own public JSON
-    assert.equal(hex(p.openWrap(b(r.kek), b(r.wrap), r.domain, r.control_public_json)), r.dek, r.case);
+    // positive control: the same wrap under its own public JSON and wrap id
+    assert.equal(hex(p.openWrap(b(r.kek), b(r.wrap), r.domain, r.control_public_json, cwid)), r.dek, r.case);
   }
-  assert.ok(ENV.wrap_refusals.length >= 5);
+  assert.ok(ENV.wrap_refusals.length >= 7);
+  assert.ok(ENV.wrap_refusals.some((r) => r.wrap_id !== undefined && r.wrap_id !== r.control_wrap_id));
+  // review A-4: `platform` checked at parse, each refusal beside its control
+  for (const r of ENV.platform_refusals) {
+    assert.equal(
+      code(() => p.checkPlatform(JSON.parse(r.file))),
+      r.error,
+      r.case,
+    );
+    assert.equal(
+      code(() => p.checkPlatform(JSON.parse(r.control_file))),
+      null,
+      r.case,
+    );
+  }
+  assert.ok(ENV.platform_refusals.length >= 7);
   for (const r of ENV.name_hint) {
     const env = JSON.parse(r.file);
     assert.notEqual(env.name, JSON.parse(r.control_file).name);
@@ -271,10 +326,11 @@ test("items: another name, part or rev fails the tag; two seals differ", () => {
 });
 
 test("items: manifests (tombstones, a re-created item above its tombstone) and their refusals", () => {
-  for (const r of ITEMS.manifests) assert.equal(p.manifestJson(r.part, r.rev, r.items, r.tombstones), r.json, r.case);
+  for (const r of ITEMS.manifests)
+    assert.equal(p.manifestJson(r.part, r.rev, r.items, r.tombstones, r.pruned), r.json, r.case);
   for (const r of ITEMS.manifest_refusals)
     assert.equal(
-      code(() => p.manifestJson(r.part, r.rev, r.items, r.tombstones)),
+      code(() => p.manifestJson(r.part, r.rev, r.items, r.tombstones, r.pruned)),
       r.error,
       r.case,
     );

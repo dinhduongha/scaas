@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T24.sui (spec §8.7; decisions CLI-SDK-15's Change of 2026-11-21, T24.sui): `wallet().balances` on a Sui profile,
+//! Plan T24.sui (spec §8.7; decisions CLI-SDK-15's Change of 2026-11-21, T24.sui): `wallet().balances` on a Sui chain profile,
 //! against a fake Sui GraphQL service (`tests/common/fake_http.rs`, local only) answering in the shapes recorded from the public
 //! testnet service on 2026-11-21: `chainIdentifier`, the latest checkpoint, and one query holding the set at one checkpoint
 //! (`address(atCheckpoint) { balance(SUI) { totalBalance } }`, `object(atCheckpoint) { asMoveObject { contents { json } } }`
@@ -182,7 +182,7 @@ fn token(address: &str, symbol: &str, decimals: u8) -> ListedToken {
     }
 }
 
-fn profile(graphql: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
+fn chain_profile(graphql: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
     ChainProfile {
         key: "sui-testnet".into(),
         family: Family::Sui,
@@ -217,7 +217,7 @@ fn profile(graphql: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
 
 async fn open(p: ChainProfile) -> Result<Arc<Sdk>, SdkError> {
     Sdk::open(SdkConfig {
-        profiles: vec![p],
+        chain_profiles: vec![p],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -238,7 +238,7 @@ async fn read(p: ChainProfile, id: &str) -> Result<Balances, SdkError> {
 }
 
 async fn balances(urls: &[&str], id: &str) -> Result<Balances, SdkError> {
-    read(profile(urls, scaas_rpc::Policy::Failover), id).await
+    read(chain_profile(urls, scaas_rpc::Policy::Failover), id).await
 }
 
 fn code<T>(r: Result<T, SdkError>) -> &'static str {
@@ -250,7 +250,7 @@ fn amounts(b: &Balances) -> Vec<&str> {
 }
 
 /// The positive control: the holder's SUI and each token's `Account<T>` balance (the rows' derived ids), one query at the
-/// latest checkpoint, every read in it pinned there, which is `block`; the tokens as the profile lists them. Bob has no
+/// latest checkpoint, every read in it pinned there, which is `block`; the tokens as the chain profile lists them. Bob has no
 /// Account of the second token (its object absent): 0.
 #[tokio::test(flavor = "multi_thread")]
 async fn sui_balances_at_one_checkpoint() {
@@ -282,7 +282,7 @@ async fn sui_balances_at_one_checkpoint() {
 
 /// The holder and the tokens in Sui's long form (`0x` + 64 lowercase hex; Sui has no UA ledger, so such a value is an
 /// address): uppercase, short, no `0x`: `Argument`, nothing read; a token out of form likewise; params of another family and a
-/// Sui profile without params: `Argument`. Control: the right forms read.
+/// Sui chain profile without params: `Argument`. Control: the right forms read.
 #[tokio::test(flavor = "multi_thread")]
 async fn sui_holder_and_token_forms() {
     let f = node();
@@ -296,17 +296,17 @@ async fn sui_holder_and_token_forms() {
         assert_eq!(code(balances(&[&u], &id).await), "Argument", "{id}");
     }
     assert!(f.lock().unwrap().sets.is_empty(), "nothing read");
-    let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+    let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
     p.tokens.push(token("0x2::sui::SUI", "X", 0));
     assert_eq!(
         code(read(p, &a).await),
         "Argument",
         "a token not of the form"
     );
-    let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+    let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
     p.family = Family::Aptos;
     assert_eq!(code(open(p).await), "Argument", "params of another family");
-    let mut p = profile(&[&u], scaas_rpc::Policy::Failover);
+    let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
     p.family_params = None;
     assert_eq!(code(read(p, &a).await), "Argument", "no params");
     assert_eq!(code(balances(&[&u], &a).await), "Ok", "control");
@@ -482,7 +482,11 @@ async fn sui_endpoint_of_another_network_is_dropped() {
 }
 
 async fn majority(urls: &[&str]) -> Result<Balances, SdkError> {
-    read(profile(urls, scaas_rpc::Policy::StrictMajority), &alice()).await
+    read(
+        chain_profile(urls, scaas_rpc::Policy::StrictMajority),
+        &alice(),
+    )
+    .await
 }
 
 /// `strict_majority`: the other services read the set at endpoint 0's checkpoint (their own head further, Alice's SUI moved

@@ -166,7 +166,7 @@ fn ua_sig(v: &Value) -> AppUaSig {
 /// One live scope declares PqVault's prefix at a time (spec §12.3): each test holds this lock.
 static ONE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
-fn profile(url: String, genesis: String) -> ChainProfile {
+fn chain_profile(url: String, genesis: String) -> ChainProfile {
     ChainProfile {
         key: "local".into(),
         family: Family::Evm,
@@ -221,7 +221,7 @@ async fn open_fake(d: &Value) -> (Arc<Sdk>, String, Fake) {
     let url = serve(chain.clone()).await;
     let genesis = chain.lock().unwrap().genesis.clone();
     let sdk = Sdk::open(SdkConfig {
-        profiles: vec![profile(url, genesis)],
+        chain_profiles: vec![chain_profile(url, genesis)],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Following (spec §13.5, CLI-SDK-18): terminal only on a chain fact from a decisive read at the profile's final block `f` (an
+//! Following (spec §13.5, CLI-SDK-18): terminal only on a chain fact from a decisive read at the chain profile's final block `f` (an
 //! agreed read, or under failover the first endpoint when it is not `discovered`): the executed event of the operation's digest
 //! (`Landed`), its lane nonce spent without that event (`Consumed`), `validUntil` below `f`'s timestamp with the nonce unspent
 //! (`Expired`). Everything else is `InFlight` with what is known: a gateway's refusal, every node giving up, a failed or
@@ -45,6 +45,9 @@ fn stored(row: &Row) -> OpState {
         ("expired", _) => OpState::Expired {
             basis: crate::events::Basis::parse(row.basis.as_deref()),
         },
+        ("imported", _) => OpState::InFlight {
+            detail: InFlight::Imported,
+        },
         _ => OpState::InFlight {
             detail: detail_of(&row.detail),
         },
@@ -66,19 +69,40 @@ fn executed_topic(kind: &str) -> B256 {
 type Facts = (Option<(u64, String)>, bool, u64);
 
 impl Op {
+    /// The user's word to follow an operation imported with a profile (user-profiles spec §10.1, §14; CLI-UPR-18; owner
+    /// 2026-11-28): its row, marked `imported` at the import, becomes `sent`, so [`Op::state`] reads its chain facts and
+    /// [`Op::resend`] may send it again at the user's request (a self-relay of it only by [`Op::resend_imported`]: the row
+    /// keeps `imported`, review B-2); this call reads and sends nothing. `Argument`: no such
+    /// operation, or one not `imported`.
+    pub async fn follow_imported(&self, op: String) -> Result<(), SdkError> {
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move {
+                let mut row = state::row(&sdk, &op).await?;
+                if row.state != "imported" {
+                    return Err(SdkError::Argument);
+                }
+                row.state = "sent".into();
+                row.imported = true;
+                state::put(&sdk, &row).await
+            })
+            .await
+    }
+
     /// The operation's state now (spec §13.5), its row updated and `Event::OpState` emitted when it changed. A terminal state
-    /// is final: it is not read again. `Argument`: no such operation.
+    /// is final: it is not read again. An `imported` one is not read before [`Op::follow_imported`] (user-profiles spec §10.1):
+    /// `InFlight { Imported }`. `Argument`: no such operation.
     pub async fn state(&self, op: String) -> Result<OpState, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
                 let mut row = state::row(&sdk, &op).await?;
                 let was = stored(&row);
-                if was.is_terminal() {
+                if was.is_terminal() || row.state == "imported" {
                     return Ok(was);
                 }
-                let (profile, _, pool) = evm(&sdk, &row.chain)?;
-                let choice = final_block(&profile);
+                let (chain_profile, _, pool) = evm(&sdk, &row.chain)?;
+                let choice = final_block(&chain_profile);
                 let now = if row.kind == "native" {
                     native_state(&pool, &row, choice).await
                 } else if row.kind == "registry" {

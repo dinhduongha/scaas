@@ -63,7 +63,7 @@ abstract class Account implements RustOpaqueInterface {
   /// wallet, for every attribute it registers (CLI-SDK-07).
   Future<int> nextAccount({required String seed});
 
-  /// The PQZ decoy candidates of chain `chain`'s token registry (the profile's; owner P19): the `0x0142` lists of every
+  /// The PQZ decoy candidates of chain `chain`'s token registry (the chain profile's; owner P19): the `0x0142` lists of every
   /// enabling generation on its walk, concatenated, distinct by key hash ([`crate::line`]). The draw itself is `scaas-ua`'s
   /// `pickDecoys` over these.
   Future<List<String>> pqzDecoyCandidates({required String chain});
@@ -113,7 +113,7 @@ abstract class Account implements RustOpaqueInterface {
   /// Prepares the registration of `req.key` (spec §7): the arguments and the PoP by `scaas-ua`, then the writes (the
   /// registration, `storePqzPop` when split, `setKemKey` for a hash-committed KEM key), in the order they must land; an
   /// already registered UA gives only what it misses. `WalletLocked`; `Argument` (a key other than a seed's UA key, a KEM
-  /// key on a kind that holds none, a profile without a registry); `FeatureMissing` (`attrs.pqz_key` without feature
+  /// key on a kind that holds none, a chain profile without a registry); `FeatureMissing` (`attrs.pqz_key` without feature
   /// `pqz`; a PQZ key on a kind that holds none is `Argument`); `GasAboveTxCap`.
   Future<List<ArcRegistryWrite>> prepareRegister({required Register req});
 
@@ -128,7 +128,7 @@ abstract class Account implements RustOpaqueInterface {
     required KeyRef payer,
   });
 
-  /// `AddKey` (CTR-ACC-10): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  /// `AddKey` (CTR-ACC-10): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> prepareSmartAddKey({
     required SmartOp op,
     required SubjectKeyArgs key,
@@ -208,7 +208,7 @@ abstract class Account implements RustOpaqueInterface {
   /// `FeeAboveCap`.
   Future<SubmitQuote> quoteRegistryWrite({required ArcRegistryWrite write});
 
-  /// The registry a registration of `kind` on chain `chain` goes to (§12): `kindHome(kind)` of the profile's registry,
+  /// The registry a registration of `kind` on chain `chain` goes to (§12): `kindHome(kind)` of the chain profile's registry,
   /// which must be that registry; `RegistrationVerifyOnly` where it carries the kind verify-only (the home is another
   /// generation), `RegistrationKindDisabled` where no generation registers it.
   Future<String> registerTarget({required String chain, required int kind});
@@ -227,7 +227,7 @@ abstract class Account implements RustOpaqueInterface {
   });
 
   /// The gap scan (spec §7): returns the rows added (a registered UA already in the list is not added twice).
-  /// `ChainUnknown`: no such profile; `Argument`: a profile with no registry or chain id, `gap` 0 or above 1024.
+  /// `ChainUnknown`: no such chain profile; `Argument`: a chain profile with no registry or chain id, `gap` 0 or above 1024.
   Future<List<AccountInfo>> restore({required Restore req});
 
   /// Whether row `id` of seed `seed` holds a key the SDK signs with (a UA, native or key row); a watch row signs nothing.
@@ -243,7 +243,7 @@ abstract class Account implements RustOpaqueInterface {
     required SubmitQuote quote,
   });
 
-  /// Where UA `ua` (`0x` + 64 hex) lives on chain `chain`'s line: one `holderOf(ua)` on the profile's registry (§11.1); the
+  /// Where UA `ua` (`0x` + 64 hex) lives on chain `chain`'s line: one `holderOf(ua)` on the chain profile's registry (§11.1); the
   /// record is read at [`UaLine::holder`], a key write goes there ([`UaLine::key_target`]), the PQZ attachment is read and
   /// written at its home ([`UaLine::pqz_target`]). `UaUnregistered` where no generation holds it; `Argument` without a
   /// registry or for a malformed id.
@@ -745,7 +745,7 @@ class RegistrationState {
           pqzProven == other.pqzProven;
 }
 
-/// `restore`: seed `seed` on chain `chain` (a profile key): the UA keys `kinds` of wallet `account`, `gap` (at most 1024, the
+/// `restore`: seed `seed` on chain `chain` (a chain profile key): the UA keys `kinds` of wallet `account`, `gap` (at most 1024, the
 /// usual 20) past the last registered index.
 class Restore {
   final String seed;

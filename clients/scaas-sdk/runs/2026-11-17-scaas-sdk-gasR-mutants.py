@@ -50,11 +50,11 @@ MUTANTS = [
      [(S, '(&row.entry, &row.kind, signer, row.nonce == "0")', '(&row.entry, &row.kind, signer, row.nonce != "0")')], F2),
     # 3
     ("F3: the block limit not checked after signing",
-     [(Q, "    above_caps(&c.profile, regular, gas, block.limit)?;\n",
-       "    above_caps(&c.profile, regular, gas, u64::MAX)?;\n")], F3),
+     [(Q, "    above_caps(&c.chain_profile, regular, gas, block.limit)?;\n",
+       "    above_caps(&c.chain_profile, regular, gas, u64::MAX)?;\n")], F3),
     ("F3: the block limit off by one",
-     [(Q, "    if profile.tx_gas_cap.is_some_and(|c| regular > c) || gas > block {\n",
-       "    if profile.tx_gas_cap.is_some_and(|c| regular > c) || gas >= block {\n")], F3),
+     [(Q, "    if chain_profile.tx_gas_cap.is_some_and(|c| regular > c) || gas > block {\n",
+       "    if chain_profile.tx_gas_cap.is_some_and(|c| regular > c) || gas >= block {\n")], F3),
     # 4
     ("F4: a derived holder adds nothing",
      [(G, " || op.attached.is_some_and(|k| k != Some(NATIVE_EVM)) || op.holder {",

@@ -127,7 +127,7 @@ contract UARegistry is IUARegistry, SaltedEIP712 {
 
     /// @notice A constructor argument is refused (kind outside this code's table, duplicate, verifier without code, cap
     ///         0 or above the budget, a keyHash group a predecessor enables, the verify-only rules of spec
-    ///         2026-11-19-registry-verify-only-kinds §2, a predecessor line of another chain/profile, out of order, deeper
+    ///         2026-11-19-registry-verify-only-kinds §2, a predecessor line of another chain or chain profile, out of order, deeper
     ///         than `MAX_GENERATION` or without the views a successor reads), or one of its three libraries is not deployed.
     error UAConfig(uint16 kind);
 
@@ -1164,7 +1164,7 @@ contract UARegistry is IUARegistry, SaltedEIP712 {
     }
 
     /// §11.1 (owner R10, R11): the generation this registry is over the line ending in `p`, the walk of `p`'s predecessors down to
-    /// generation 1, at most `MAX_GENERATION` steps: each a contract of this chain and profile, its generation one below the
+    /// generation 1, at most `MAX_GENERATION` steps: each a contract of this chain and chain profile, its generation one below the
     /// previous one, the last a generation 1 without predecessor; each probed for the views a successor reads (a predecessor's
     /// read then fails only by gas, F11). Anything else: `UAConfig(0)`. `p.generation()` at least `MAX_GENERATION`: no generation
     /// 17 (R11).

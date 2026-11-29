@@ -15,8 +15,8 @@ name = "scaas"
 path = "src/main.rs"
 
 [features]
-# a profile file from the command line (`--profiles`), only in a development build, which says so on every run (CLI-SDK-17, R17)
-dev-profiles = ["scaas-sdk/dev-profiles"]
+# a chain profile file from the command line (`--chain-profiles`), only in a development build, which says so on every run (CLI-SDK-17, R17)
+dev-chain-profiles = ["scaas-sdk/dev-chain-profiles"]
 
 [dependencies]
 # the SDK's shipped surface; never its test feature `vectors` (scripts/check_test_features.py), never `raw-native` or
@@ -45,6 +45,8 @@ scaas-sdk = { path = "../scaas-sdk", default-features = false, features = [
   "soroban",
   "sui",
   "ton",
+  # the user profiles (CLI-UPR-16; plan W6): every command runs inside one profile of the root
+  "user-profile",
 ] }
 # plan T42: every family, as the SDK features above
 scaas-ua = { path = "../ua-rs", default-features = false, features = [
@@ -70,7 +72,7 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 zeroize = "=1.9.1"
 # a passphrase from the terminal without echo
 rpassword = "=7.5.0"
-# the development banner's profile digest
+# the development banner's chain profile digest
 sha2 = "0.11"
 
 [dev-dependencies]

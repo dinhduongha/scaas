@@ -28,7 +28,7 @@ impl AppCore {
         .await
     }
 
-    /// [`AppCore::read_app`] at the latest block instead of the profile's final one (a sender's view of what it already
+    /// [`AppCore::read_app`] at the latest block instead of the chain profile's final one (a sender's view of what it already
     /// sent, the TreeKEM spec's C37: a piece landed and not final is waited for, never sent twice); a read that feeds a
     /// decryption, as `read_app`.
     pub async fn read_app_latest(
@@ -69,7 +69,7 @@ impl AppCore {
         .await
     }
 
-    /// The keccak-256 of `contract`'s runtime code on `chain` at the profile's final block (`eth_getCode`), `0x` + 64 hex: an app
+    /// The keccak-256 of `contract`'s runtime code on `chain` at the chain profile's final block (`eth_getCode`), `0x` + 64 hex: an app
     /// core's check of a contract it trusts by the code hash its release data pins (pqchat-core's `PqChatStore`, spec
     /// 2026-11-21-avax-polkadot-arweave §5.5 C4); an address without code answers the empty code's hash. Always a read that feeds
     /// a decryption, as [`AppCore::read_app`] (ARCH-POS-15); `agreed`: the same answer from a strict majority, as
@@ -82,7 +82,7 @@ impl AppCore {
     ) -> Result<String, SdkError> {
         let to =
             alloy::primitives::Address::from(crate::op::addr20(&contract.to_ascii_lowercase())?);
-        let (profile, _, pool) = crate::op::evm(&self.sdk, &chain)?;
+        let (chain_profile, _, pool) = crate::op::evm(&self.sdk, &chain)?;
         let pool = &pool;
         // code above an app read's bound (1 MiB, as `read_app`'s answer) is no contract's: refused, never hashed
         let call = |at| async move {
@@ -90,7 +90,7 @@ impl AppCore {
                 .await
                 .map(|code| (code.len() <= super::READ_MAX).then(|| scaas_ua::keccak256(&code)))
         };
-        let choice = crate::op::final_block(&profile);
+        let choice = crate::op::final_block(&chain_profile);
         let purpose = Purpose::FeedsDecryption;
         let hash = if agreed {
             pool.read_at_block_agreed(choice, purpose, call).await?
@@ -102,13 +102,13 @@ impl AppCore {
         Ok(format!("0x{}", alloy::hex::encode(hash)))
     }
 
-    /// The pair `(chain id, chain_uid)` of `chain`'s profile, the one its node list checks every endpoint against (CLI-RPC-03:
-    /// `eth_chainId` and block 0), read from the profile alone (no node list needed), so an app core names a chain by it
-    /// without keeping a copy (pqchat-core's `chainstore` and `chain` entries). `ChainUnknown` for no such profile;
-    /// `Argument` for a profile without an EVM chain id.
+    /// The pair `(chain id, chain_uid)` of `chain`'s chain profile, the one its node list checks every endpoint against
+    /// (CLI-RPC-03: `eth_chainId` and block 0), read from the chain profile alone (no node list needed), so an app core names a
+    /// chain by it without keeping a copy (pqchat-core's `chainstore` and `chain` entries). `ChainUnknown` for no such chain
+    /// profile; `Argument` for a chain profile without an EVM chain id.
     pub fn chain_pair(&self, chain: &str) -> Result<(u64, String), SdkError> {
         let c = self.sdk.chain(chain)?;
-        let id = c.profile.chain_id.ok_or(SdkError::Argument)?;
-        Ok((id, c.profile.chain_uid.to_ascii_lowercase()))
+        let id = c.chain_profile.chain_id.ok_or(SdkError::Argument)?;
+        Ok((id, c.chain_profile.chain_uid.to_ascii_lowercase()))
     }
 }

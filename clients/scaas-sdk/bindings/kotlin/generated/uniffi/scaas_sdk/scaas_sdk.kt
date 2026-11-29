@@ -10294,7 +10294,7 @@ public object FfiConverterTypePreparedOrder: FfiConverter<PreparedOrder, Long> {
 
 /**
  * A registry write as the user reviews it (spec §7, §13.1): opaque, kept in the SDK's table; it holds public data only
- * (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the profile's registry.
+ * (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the chain profile's registry.
  */
 public interface RegistryWriteInterface {
     
@@ -10322,7 +10322,7 @@ public interface RegistryWriteInterface {
 
 /**
  * A registry write as the user reviews it (spec §7, §13.1): opaque, kept in the SDK's table; it holds public data only
- * (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the profile's registry.
+ * (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the chain profile's registry.
  */
 open class RegistryWrite: Disposable, AutoCloseable, RegistryWriteInterface
 {
@@ -14167,7 +14167,7 @@ public object FfiConverterTypeBalances: FfiConverterRustBuffer<Balances> {
 
 
 /**
- * A binding's configuration (spec §4): the profiles, the passkey RP ID, the limits, the module gas tables; the runtime is the
+ * A binding's configuration (spec §4): the chain profiles, the passkey RP ID, the limits, the module gas tables; the runtime is the
  * SDK's own (`RuntimeChoice::Own`) and the clock the device's. `expect_api` and `need_features` are the binding's load check
  * (spec §16.3): the `api_version` it was generated against and the feature bits it needs; the opening refuses another
  * library with `AbiMismatch`.
@@ -14177,7 +14177,7 @@ data class BindingConfig (
     , 
     var `needFeatures`: kotlin.ULong
     , 
-    var `profiles`: List<ChainProfile>
+    var `chainProfiles`: List<ChainProfile>
     , 
     var `rpId`: kotlin.String?
     , 
@@ -14212,7 +14212,7 @@ public object FfiConverterTypeBindingConfig: FfiConverterRustBuffer<BindingConfi
     override fun allocationSize(value: BindingConfig) = (
             FfiConverterUInt.allocationSize(value.`expectApi`) +
             FfiConverterULong.allocationSize(value.`needFeatures`) +
-            FfiConverterSequenceTypeChainProfile.allocationSize(value.`profiles`) +
+            FfiConverterSequenceTypeChainProfile.allocationSize(value.`chainProfiles`) +
             FfiConverterOptionalString.allocationSize(value.`rpId`) +
             FfiConverterTypeLimits.allocationSize(value.`limits`) +
             FfiConverterSequenceTypeGasTable.allocationSize(value.`gasTables`)
@@ -14221,7 +14221,7 @@ public object FfiConverterTypeBindingConfig: FfiConverterRustBuffer<BindingConfi
     override fun write(value: BindingConfig, buf: ByteBuffer) {
             FfiConverterUInt.write(value.`expectApi`, buf)
             FfiConverterULong.write(value.`needFeatures`, buf)
-            FfiConverterSequenceTypeChainProfile.write(value.`profiles`, buf)
+            FfiConverterSequenceTypeChainProfile.write(value.`chainProfiles`, buf)
             FfiConverterOptionalString.write(value.`rpId`, buf)
             FfiConverterTypeLimits.write(value.`limits`, buf)
             FfiConverterSequenceTypeGasTable.write(value.`gasTables`, buf)
@@ -14347,7 +14347,7 @@ data class CancelAll (
     var `sellToken`: kotlin.String
     , 
     /**
-     * the DEX whose factory names the sell token's form; on the profile's list
+     * the DEX whose factory names the sell token's form; on the chain profile's list
      */
     var `dex`: kotlin.String
     , 
@@ -14671,7 +14671,7 @@ data class ChainProfile (
     /**
      * the chain's L1 data fee model of a self-relay quote (plan T38, spec §27.3; T26 B2-1): `OpStack` on Base, Celo and OP
      * (the node's `params.l1_fee = "op-stack"`), added to `max_cost`; `InEstimate` on Arbitrum, in the gas limit; `Linea` on
-     * Linea, in the fees; `None`: no L1 fee and no L1 read. EVM profiles only (`Argument` at
+     * Linea, in the fees; `None`: no L1 fee and no L1 read. EVM chain profiles only (`Argument` at
      * `Sdk::open` on another family)
      */
     var `l1Fee`: L1Fee?
@@ -14686,9 +14686,9 @@ data class ChainProfile (
     , 
     /**
      * Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-20 (2); the
-     * profile's `pinnedReads`, default true): false on Moonbeam and Moonbase, whose RPC answers a read pinned by a made-up
+     * chain profile's `pinnedReads`, default true): false on Moonbeam and Moonbase, whose RPC answers a read pinned by a made-up
      * hash. With false, every pinned read (CLI-RPC-05: a decisive read, a read feeding a decryption) is refused by name,
-     * `PinnedReadsUntrusted`; plain reads work. EVM profiles only (`Argument` at `Sdk::open` on another family)
+     * `PinnedReadsUntrusted`; plain reads work. EVM chain profiles only (`Argument` at `Sdk::open` on another family)
      */
     var `pinnedReads`: kotlin.Boolean = true 
     
@@ -15314,7 +15314,7 @@ public object FfiConverterTypeDeriveFromSignature: FfiConverterRustBuffer<Derive
 
 
 /**
- * One endpoint of a profile's RPC or gateway list (CLI-RPC-02): `{url, class, label, auth}`; `auth` belongs to this endpoint
+ * One endpoint of a chain profile's RPC or gateway list (CLI-RPC-02): `{url, class, label, auth}`; `auth` belongs to this endpoint
  * only and is built by the app from its own secret source.
  */
 data class EndpointConfig (
@@ -16532,7 +16532,7 @@ data class Limits (
     , 
     /**
      * the longest an operation's `validUntil` may lie ahead of the SDK's clock, in seconds (the signing check's window), where
-     * a profile names none
+     * a chain profile names none
      */
     var `maxValidSecs`: kotlin.ULong
     , 
@@ -16617,7 +16617,7 @@ data class LiquidityOrder (
     var `chain`: kotlin.String
     , 
     /**
-     * a DEX of the profile's list with its liquidity mark
+     * a DEX of the chain profile's list with its liquidity mark
      */
     var `dex`: kotlin.String
     , 
@@ -16854,7 +16854,7 @@ public object FfiConverterTypeListedDex: FfiConverterRustBuffer<ListedDex> {
 
 
 /**
- * A token of a profile's reviewed list (spec §8.2).
+ * A token of a chain profile's reviewed list (spec §8.2).
  */
 data class ListedToken (
     /**
@@ -17164,7 +17164,7 @@ public object FfiConverterTypeMsigSlotState: FfiConverterRustBuffer<MsigSlotStat
 
 
 /**
- * An `msig` on the profile's registry (`msig_state`).
+ * An `msig` on the chain profile's registry (`msig_state`).
  */
 data class MsigState (
     var `ua`: kotlin.String
@@ -17416,7 +17416,7 @@ public object FfiConverterTypeNativeAddress: FfiConverterRustBuffer<NativeAddres
  */
 data class NativeCap (
     /**
-     * the profile's key
+     * the chain profile's key
      */
     var `chain`: kotlin.String
     , 
@@ -19775,7 +19775,7 @@ public object FfiConverterTypeRescueVault: FfiConverterRustBuffer<RescueVault> {
 
 
 /**
- * `restore`: seed `seed` on chain `chain` (a profile key): the UA keys `kinds` of wallet `account`, `gap` (at most 1024, the
+ * `restore`: seed `seed` on chain `chain` (a chain profile key): the UA keys `kinds` of wallet `account`, `gap` (at most 1024, the
  * usual 20) past the last registered index.
  */
 data class Restore (
@@ -20276,7 +20276,7 @@ data class SignedOpBlob (
     var `v`: kotlin.UInt
     , 
     /**
-     * the profile's `chain_uid` (`0x` + 64 hex)
+     * the chain profile's `chain_uid` (`0x` + 64 hex)
      */
     var `chainUid`: kotlin.String
     , 
@@ -20773,7 +20773,7 @@ data class SubmitQuote (
     , 
     /**
      * the bound of `gas_limit`'s regular part, with the margin (EIP-8037; controller call, owner auto-run 2026-11-19): the part
-     * held to the profile's `tx_gas_cap` (EIP-7825 caps the regular gas only), the whole `gas_limit` where the split is not
+     * held to the chain profile's `tx_gas_cap` (EIP-7825 caps the regular gas only), the whole `gas_limit` where the split is not
      * known (a native send's estimate, an app's figure); 0 on the gateway path
      */
     var `regularGas`: kotlin.ULong
@@ -20802,7 +20802,7 @@ data class SubmitQuote (
     var `feeToRelayer`: kotlin.String
     , 
     /**
-     * the gateways the body goes to, by index in the profile's list
+     * the gateways the body goes to, by index in the chain profile's list
      */
     var `gateways`: List<kotlin.UInt>
     , 
@@ -20961,7 +20961,7 @@ data class TokenInfo (
     var `decimals`: kotlin.UByte
     , 
     /**
-     * on the profile's reviewed list
+     * on the chain profile's reviewed list
      */
     var `listed`: kotlin.Boolean
     , 
@@ -21027,7 +21027,7 @@ data class TradeOrder (
     var `sellToken`: kotlin.String
     , 
     /**
-     * a DEX of the profile's list (CLI-SGN-35)
+     * a DEX of the chain profile's list (CLI-SGN-35)
      */
     var `dex`: kotlin.String
     , 
@@ -21218,7 +21218,7 @@ public object FfiConverterTypeTransfer: FfiConverterRustBuffer<Transfer> {
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAAcceptAdmin
  */
 data class UaAcceptAdmin (
@@ -21234,7 +21234,7 @@ data class UaAcceptAdmin (
     var `target`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -21286,7 +21286,7 @@ public object FfiConverterTypeUaAcceptAdmin: FfiConverterRustBuffer<UaAcceptAdmi
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAApproveDexRelease
  */
 data class UaApproveDexRelease (
@@ -21316,7 +21316,7 @@ data class UaApproveDexRelease (
     var `until`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -21389,7 +21389,7 @@ public object FfiConverterTypeUaApproveDexRelease: FfiConverterRustBuffer<UaAppr
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAApproveRelease
  */
 data class UaApproveRelease (
@@ -21427,7 +21427,7 @@ data class UaApproveRelease (
     var `until`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -21512,7 +21512,7 @@ public object FfiConverterTypeUaApproveRelease: FfiConverterRustBuffer<UaApprove
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAApproveTokenRelease
  */
 data class UaApproveTokenRelease (
@@ -21544,7 +21544,7 @@ data class UaApproveTokenRelease (
     var `until`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -21620,7 +21620,7 @@ public object FfiConverterTypeUaApproveTokenRelease: FfiConverterRustBuffer<UaAp
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UACancelGrant
  */
 data class UaCancelGrant (
@@ -21640,7 +21640,7 @@ data class UaCancelGrant (
     var `account`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -21698,7 +21698,7 @@ public object FfiConverterTypeUaCancelGrant: FfiConverterRustBuffer<UaCancelGran
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UACancelNonce
  */
 data class UaCancelNonce (
@@ -21714,7 +21714,7 @@ data class UaCancelNonce (
     var `lane`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -21766,7 +21766,7 @@ public object FfiConverterTypeUaCancelNonce: FfiConverterRustBuffer<UaCancelNonc
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UACancelNonceFor
  */
 data class UaCancelNonceFor (
@@ -21784,7 +21784,7 @@ data class UaCancelNonceFor (
     var `lane`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -21839,7 +21839,7 @@ public object FfiConverterTypeUaCancelNonceFor: FfiConverterRustBuffer<UaCancelN
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UACancelRate
  */
 data class UaCancelRate (
@@ -21855,7 +21855,7 @@ data class UaCancelRate (
     var `target`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -21907,7 +21907,7 @@ public object FfiConverterTypeUaCancelRate: FfiConverterRustBuffer<UaCancelRate>
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UACreateDex
  */
 data class UaCreateDex (
@@ -21929,7 +21929,7 @@ data class UaCreateDex (
     var `config`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -21990,7 +21990,7 @@ public object FfiConverterTypeUaCreateDex: FfiConverterRustBuffer<UaCreateDex> {
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UACreateInstance
  */
 data class UaCreateInstance (
@@ -22016,7 +22016,7 @@ data class UaCreateInstance (
     var `initCall`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -22083,7 +22083,7 @@ public object FfiConverterTypeUaCreateInstance: FfiConverterRustBuffer<UaCreateI
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UACreateToken
  */
 data class UaCreateToken (
@@ -22107,7 +22107,7 @@ data class UaCreateToken (
     var `config`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -22171,7 +22171,7 @@ public object FfiConverterTypeUaCreateToken: FfiConverterRustBuffer<UaCreateToke
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UADeprecateDex
  */
 data class UaDeprecateDex (
@@ -22191,7 +22191,7 @@ data class UaDeprecateDex (
     var `reason`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -22249,7 +22249,7 @@ public object FfiConverterTypeUaDeprecateDex: FfiConverterRustBuffer<UaDeprecate
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UADeprecateRelease
  */
 data class UaDeprecateRelease (
@@ -22273,7 +22273,7 @@ data class UaDeprecateRelease (
     var `reason`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -22337,7 +22337,7 @@ public object FfiConverterTypeUaDeprecateRelease: FfiConverterRustBuffer<UaDepre
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UADeprecateToken
  */
 data class UaDeprecateToken (
@@ -22359,7 +22359,7 @@ data class UaDeprecateToken (
     var `reason`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -22420,7 +22420,7 @@ public object FfiConverterTypeUaDeprecateToken: FfiConverterRustBuffer<UaDepreca
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UADisableFeature
  */
 data class UaDisableFeature (
@@ -22438,7 +22438,7 @@ data class UaDisableFeature (
     var `bit`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -22493,7 +22493,7 @@ public object FfiConverterTypeUaDisableFeature: FfiConverterRustBuffer<UaDisable
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UADisableWrap
  */
 data class UaDisableWrap (
@@ -22513,7 +22513,7 @@ data class UaDisableWrap (
     var `reason`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -22571,7 +22571,7 @@ public object FfiConverterTypeUaDisableWrap: FfiConverterRustBuffer<UaDisableWra
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAEnableFeature
  */
 data class UaEnableFeature (
@@ -22589,7 +22589,7 @@ data class UaEnableFeature (
     var `bit`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -22644,7 +22644,7 @@ public object FfiConverterTypeUaEnableFeature: FfiConverterRustBuffer<UaEnableFe
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAExecuteRate
  */
 data class UaExecuteRate (
@@ -22660,7 +22660,7 @@ data class UaExecuteRate (
     var `target`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -22712,7 +22712,7 @@ public object FfiConverterTypeUaExecuteRate: FfiConverterRustBuffer<UaExecuteRat
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAForceTransfer
  */
 data class UaForceTransfer (
@@ -22732,7 +22732,7 @@ data class UaForceTransfer (
     var `amount`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -22790,7 +22790,7 @@ public object FfiConverterTypeUaForceTransfer: FfiConverterRustBuffer<UaForceTra
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAFreeze
  */
 data class UaFreeze (
@@ -22812,7 +22812,7 @@ data class UaFreeze (
     var `recordId`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -22873,7 +22873,7 @@ public object FfiConverterTypeUaFreeze: FfiConverterRustBuffer<UaFreeze> {
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAGrantRole
  */
 data class UaGrantRole (
@@ -22893,7 +22893,7 @@ data class UaGrantRole (
     var `account`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -23003,7 +23003,7 @@ public object FfiConverterTypeUaLine: FfiConverterRustBuffer<UaLine> {
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAMint
  */
 data class UaMint (
@@ -23023,7 +23023,7 @@ data class UaMint (
     var `amount`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -23081,7 +23081,7 @@ public object FfiConverterTypeUaMint: FfiConverterRustBuffer<UaMint> {
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAMintToUA
  */
 data class UaMintToUa (
@@ -23101,7 +23101,7 @@ data class UaMintToUa (
     var `amount`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -23159,7 +23159,7 @@ public object FfiConverterTypeUaMintToUA: FfiConverterRustBuffer<UaMintToUa> {
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAOperatorTransfer
  */
 data class UaOperatorTransfer (
@@ -23183,7 +23183,7 @@ data class UaOperatorTransfer (
     var `refId`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -23247,7 +23247,7 @@ public object FfiConverterTypeUaOperatorTransfer: FfiConverterRustBuffer<UaOpera
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAPause
  */
 data class UaPause (
@@ -23267,7 +23267,7 @@ data class UaPause (
     var `until`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -23325,7 +23325,7 @@ public object FfiConverterTypeUaPause: FfiConverterRustBuffer<UaPause> {
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAPqzCancelVerifier
  */
 data class UaPqzCancelVerifier (
@@ -23341,7 +23341,7 @@ data class UaPqzCancelVerifier (
     var `target`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -23393,7 +23393,7 @@ public object FfiConverterTypeUaPqzCancelVerifier: FfiConverterRustBuffer<UaPqzC
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAPqzRevokeVerifier
  */
 data class UaPqzRevokeVerifier (
@@ -23409,7 +23409,7 @@ data class UaPqzRevokeVerifier (
     var `target`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -23461,7 +23461,7 @@ public object FfiConverterTypeUaPqzRevokeVerifier: FfiConverterRustBuffer<UaPqzR
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAPqzSetVerifier
  */
 data class UaPqzSetVerifier (
@@ -23479,7 +23479,7 @@ data class UaPqzSetVerifier (
     var `next`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -23534,7 +23534,7 @@ public object FfiConverterTypeUaPqzSetVerifier: FfiConverterRustBuffer<UaPqzSetV
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAProposeRate
  */
 data class UaProposeRate (
@@ -23556,7 +23556,7 @@ data class UaProposeRate (
     var `den`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -23617,7 +23617,7 @@ public object FfiConverterTypeUaProposeRate: FfiConverterRustBuffer<UaProposeRat
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAPublishClassEnv
  */
 data class UaPublishClassEnv (
@@ -23641,7 +23641,7 @@ data class UaPublishClassEnv (
     var `env`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -23705,7 +23705,7 @@ public object FfiConverterTypeUaPublishClassEnv: FfiConverterRustBuffer<UaPublis
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAPublishDexEnv
  */
 data class UaPublishDexEnv (
@@ -23725,7 +23725,7 @@ data class UaPublishDexEnv (
     var `env`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -23783,7 +23783,7 @@ public object FfiConverterTypeUaPublishDexEnv: FfiConverterRustBuffer<UaPublishD
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAPublishTokenEnv
  */
 data class UaPublishTokenEnv (
@@ -23805,7 +23805,7 @@ data class UaPublishTokenEnv (
     var `env`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -23866,7 +23866,7 @@ public object FfiConverterTypeUaPublishTokenEnv: FfiConverterRustBuffer<UaPublis
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UARecordOrder
  */
 data class UaRecordOrder (
@@ -23894,7 +23894,7 @@ data class UaRecordOrder (
     var `freezeUntil`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -23964,7 +23964,7 @@ public object FfiConverterTypeUaRecordOrder: FfiConverterRustBuffer<UaRecordOrde
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UARenounceAdmin
  */
 data class UaRenounceAdmin (
@@ -23980,7 +23980,7 @@ data class UaRenounceAdmin (
     var `target`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -24032,7 +24032,7 @@ public object FfiConverterTypeUaRenounceAdmin: FfiConverterRustBuffer<UaRenounce
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UARenounceRole
  */
 data class UaRenounceRole (
@@ -24050,7 +24050,7 @@ data class UaRenounceRole (
     var `bit`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -24105,7 +24105,7 @@ public object FfiConverterTypeUaRenounceRole: FfiConverterRustBuffer<UaRenounceR
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UARevokeApproval
  */
 data class UaRevokeApproval (
@@ -24123,7 +24123,7 @@ data class UaRevokeApproval (
     var `key`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -24178,7 +24178,7 @@ public object FfiConverterTypeUaRevokeApproval: FfiConverterRustBuffer<UaRevokeA
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UARevokeOrder
  */
 data class UaRevokeOrder (
@@ -24198,7 +24198,7 @@ data class UaRevokeOrder (
     var `reasonRef`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -24256,7 +24256,7 @@ public object FfiConverterTypeUaRevokeOrder: FfiConverterRustBuffer<UaRevokeOrde
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UARevokeRole
  */
 data class UaRevokeRole (
@@ -24276,7 +24276,7 @@ data class UaRevokeRole (
     var `account`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -24334,7 +24334,7 @@ public object FfiConverterTypeUaRevokeRole: FfiConverterRustBuffer<UaRevokeRole>
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetAllowed
  */
 data class UaSetAllowed (
@@ -24354,7 +24354,7 @@ data class UaSetAllowed (
     var `on`: kotlin.Boolean
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -24412,7 +24412,7 @@ public object FfiConverterTypeUaSetAllowed: FfiConverterRustBuffer<UaSetAllowed>
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetAuditorKey
  */
 data class UaSetAuditorKey (
@@ -24434,7 +24434,7 @@ data class UaSetAuditorKey (
     var `pop`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -24495,7 +24495,7 @@ public object FfiConverterTypeUaSetAuditorKey: FfiConverterRustBuffer<UaSetAudit
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetAuditorUA
  */
 data class UaSetAuditorUa (
@@ -24517,7 +24517,7 @@ data class UaSetAuditorUa (
     var `consent`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -24578,7 +24578,7 @@ public object FfiConverterTypeUaSetAuditorUA: FfiConverterRustBuffer<UaSetAudito
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetChainEntries
  */
 data class UaSetChainEntries (
@@ -24596,7 +24596,7 @@ data class UaSetChainEntries (
     var `entries`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -24651,7 +24651,7 @@ public object FfiConverterTypeUaSetChainEntries: FfiConverterRustBuffer<UaSetCha
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetClassKindEnabled
  */
 data class UaSetClassKindEnabled (
@@ -24673,7 +24673,7 @@ data class UaSetClassKindEnabled (
     var `on`: kotlin.Boolean
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -24734,7 +24734,7 @@ public object FfiConverterTypeUaSetClassKindEnabled: FfiConverterRustBuffer<UaSe
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetCompliance
  */
 data class UaSetCompliance (
@@ -24756,7 +24756,7 @@ data class UaSetCompliance (
     var `until`: List<kotlin.String>
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -24817,7 +24817,7 @@ public object FfiConverterTypeUaSetCompliance: FfiConverterRustBuffer<UaSetCompl
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetDenied
  */
 data class UaSetDenied (
@@ -24837,7 +24837,7 @@ data class UaSetDenied (
     var `on`: kotlin.Boolean
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -24895,7 +24895,7 @@ public object FfiConverterTypeUaSetDenied: FfiConverterRustBuffer<UaSetDenied> {
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetExchangeTarget
  */
 data class UaSetExchangeTarget (
@@ -24915,7 +24915,7 @@ data class UaSetExchangeTarget (
     var `listed`: kotlin.Boolean
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -24973,7 +24973,7 @@ public object FfiConverterTypeUaSetExchangeTarget: FfiConverterRustBuffer<UaSetE
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetFeeSplit
  */
 data class UaSetFeeSplit (
@@ -24993,7 +24993,7 @@ data class UaSetFeeSplit (
     var `treasury`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -25051,7 +25051,7 @@ public object FfiConverterTypeUaSetFeeSplit: FfiConverterRustBuffer<UaSetFeeSpli
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetGrant
  */
 data class UaSetGrant (
@@ -25073,7 +25073,7 @@ data class UaSetGrant (
     var `terms`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -25134,7 +25134,7 @@ public object FfiConverterTypeUaSetGrant: FfiConverterRustBuffer<UaSetGrant> {
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetKycProvider
  */
 data class UaSetKycProvider (
@@ -25154,7 +25154,7 @@ data class UaSetKycProvider (
     var `enabled`: kotlin.Boolean
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -25212,7 +25212,7 @@ public object FfiConverterTypeUaSetKycProvider: FfiConverterRustBuffer<UaSetKycP
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetListedOnly
  */
 data class UaSetListedOnly (
@@ -25230,7 +25230,7 @@ data class UaSetListedOnly (
     var `on`: kotlin.Boolean
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -25285,7 +25285,7 @@ public object FfiConverterTypeUaSetListedOnly: FfiConverterRustBuffer<UaSetListe
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetMarket
  */
 data class UaSetMarket (
@@ -25307,7 +25307,7 @@ data class UaSetMarket (
     var `listed`: kotlin.Boolean
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -25368,7 +25368,7 @@ public object FfiConverterTypeUaSetMarket: FfiConverterRustBuffer<UaSetMarket> {
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetMaxSupply
  */
 data class UaSetMaxSupply (
@@ -25386,7 +25386,7 @@ data class UaSetMaxSupply (
     var `maxSupply`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -25441,7 +25441,7 @@ public object FfiConverterTypeUaSetMaxSupply: FfiConverterRustBuffer<UaSetMaxSup
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetMaxWrapSupply
  */
 data class UaSetMaxWrapSupply (
@@ -25459,7 +25459,7 @@ data class UaSetMaxWrapSupply (
     var `maxWrapSupply`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -25514,7 +25514,7 @@ public object FfiConverterTypeUaSetMaxWrapSupply: FfiConverterRustBuffer<UaSetMa
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetProofStore
  */
 data class UaSetProofStore (
@@ -25532,7 +25532,7 @@ data class UaSetProofStore (
     var `next`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -25587,7 +25587,7 @@ public object FfiConverterTypeUaSetProofStore: FfiConverterRustBuffer<UaSetProof
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetTaxRate
  */
 data class UaSetTaxRate (
@@ -25605,7 +25605,7 @@ data class UaSetTaxRate (
     var `ratePpm`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -25660,7 +25660,7 @@ public object FfiConverterTypeUaSetTaxRate: FfiConverterRustBuffer<UaSetTaxRate>
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetTaxRecipient
  */
 data class UaSetTaxRecipient (
@@ -25678,7 +25678,7 @@ data class UaSetTaxRecipient (
     var `taxRecipient`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -25733,7 +25733,7 @@ public object FfiConverterTypeUaSetTaxRecipient: FfiConverterRustBuffer<UaSetTax
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetTokenKindEnabled
  */
 data class UaSetTokenKindEnabled (
@@ -25753,7 +25753,7 @@ data class UaSetTokenKindEnabled (
     var `on`: kotlin.Boolean
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -25811,7 +25811,7 @@ public object FfiConverterTypeUaSetTokenKindEnabled: FfiConverterRustBuffer<UaSe
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetVerifierFee
  */
 data class UaSetVerifierFee (
@@ -25829,7 +25829,7 @@ data class UaSetVerifierFee (
     var `next`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -25884,7 +25884,7 @@ public object FfiConverterTypeUaSetVerifierFee: FfiConverterRustBuffer<UaSetVeri
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetWrapLimits
  */
 data class UaSetWrapLimits (
@@ -25908,7 +25908,7 @@ data class UaSetWrapLimits (
     var `unwrapList`: kotlin.Boolean
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -25972,7 +25972,7 @@ public object FfiConverterTypeUaSetWrapLimits: FfiConverterRustBuffer<UaSetWrapL
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UASetWrapMember
  */
 data class UaSetWrapMember (
@@ -25994,7 +25994,7 @@ data class UaSetWrapMember (
     var `canUnwrap`: kotlin.Boolean
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -26055,7 +26055,7 @@ public object FfiConverterTypeUaSetWrapMember: FfiConverterRustBuffer<UaSetWrapM
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UATransferAdmin
  */
 data class UaTransferAdmin (
@@ -26073,7 +26073,7 @@ data class UaTransferAdmin (
     var `newAdmin`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -26128,7 +26128,7 @@ public object FfiConverterTypeUaTransferAdmin: FfiConverterRustBuffer<UaTransfer
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAUnfreeze
  */
 data class UaUnfreeze (
@@ -26148,7 +26148,7 @@ data class UaUnfreeze (
     var `refId`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -26206,7 +26206,7 @@ public object FfiConverterTypeUaUnfreeze: FfiConverterRustBuffer<UaUnfreeze> {
 
 
 /**
- * A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAUnpause
  */
 data class UaUnpause (
@@ -26224,7 +26224,7 @@ data class UaUnpause (
     var `refId`: kotlin.String
     , 
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the profile's `chain_uid`
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     var `chainUid`: kotlin.String?
     , 
@@ -26786,7 +26786,7 @@ data class WrapOrder (
     var `token`: kotlin.String
     , 
     /**
-     * a wrapper of the profile's list
+     * a wrapper of the chain profile's list
      */
     var `wrappedToken`: kotlin.String
     , 
@@ -28758,7 +28758,7 @@ sealed class Event {
     }
     
     /**
-     * A watched token's balance moved at the profile's final block (spec §14).
+     * A watched token's balance moved at the chain profile's final block (spec §14).
      */
     data class BalanceChanged(
         val `account`: kotlin.String, 
@@ -29210,13 +29210,13 @@ public object FfiConverterTypeFamily: FfiConverterRustBuffer<Family> {
 
 
 /**
- * A family's own profile data (spec §8.7 rule 2; decisions CLI-SDK-15's Changes of 2026-11-21).
+ * A family's own chain profile data (spec §8.7 rule 2; decisions CLI-SDK-15's Changes of 2026-11-21).
  */
 sealed class FamilyParams {
     
     /**
      * Cosmos: the chain id the gateways' `node_info` must name (the identity a Cosmos node answers; `chain_uid` stays the
-     * profile's 32-byte network id), the REST gateways with their policy (the profile's `rpc` are the CometBFT endpoints),
+     * chain profile's 32-byte network id), the REST gateways with their policy (the chain profile's `rpc` are the CometBFT endpoints),
      * the native denom and the bech32 prefix of the chain's addresses
      */
     data class Cosmos(
@@ -29276,7 +29276,7 @@ sealed class FamilyParams {
     
     /**
      * Sui: the GraphQL endpoints the reads go to, with their policy (public fullnodes refuse JSON-RPC, docs/networks/sui.md
-     * §14; the profile's `rpc` are the JSON-RPC endpoints), each named by `chain_uid`, the genesis checkpoint's digest, whose
+     * §14; the chain profile's `rpc` are the JSON-RPC endpoints), each named by `chain_uid`, the genesis checkpoint's digest, whose
      * 32 bytes in base58 `chainIdentifier` must answer
      */
     data class Sui(
@@ -29290,7 +29290,7 @@ sealed class FamilyParams {
     }
     
     /**
-     * Polkadot Hub's Substrate side on its EVM profile (decisions CLI-SDK-32's Change of 2026-11-22, plan T32's read part): the
+     * Polkadot Hub's Substrate side on its EVM chain profile (decisions CLI-SDK-32's Change of 2026-11-22, plan T32's read part): the
      * Substrate JSON-RPC endpoints with their policy, each named by `genesis` (`0x` + 64 hex, `chain_getBlockHash(0)`), and the
      * SS58 prefix of the chain's addresses (0 to 16,383, not 46 or 47); `balances` of an SS58 id reads its `System.Account`
      * there. The same params serve the relay chain's Substrate side
@@ -29549,7 +29549,7 @@ sealed class GasFrom {
     
     
     /**
-     * a row of the named module table, the profile having opted in
+     * a row of the named module table, the chain profile having opted in
      */
     data class Module(
         val v1: kotlin.String) : GasFrom()
@@ -29561,7 +29561,7 @@ sealed class GasFrom {
     }
     
     /**
-     * a row of the SCaaS reference table, the profile having opted in; not measured on this chain
+     * a row of the SCaaS reference table, the chain profile having opted in; not measured on this chain
      */
     object Reference : GasFrom()
     
@@ -29760,7 +29760,12 @@ enum class InFlight {
      * by this SDK (owner 2026-11-19, ruling A). It is signed and may still land by another relayer until its nonce is spent or
      * `validUntil` passes; `resend` tries again, a cancel of the lane's nonce ends it.
      */
-    SIM_REFUSED;
+    SIM_REFUSED,
+    /**
+     * imported with a profile (user-profiles spec §10.1, CLI-UPR-18): its stored state only, never read on the chain or sent
+     * until the user's word, `Op::follow_imported`
+     */
+    IMPORTED;
 
     
 
@@ -29851,7 +29856,7 @@ sealed class KeyRef {
     }
     
     /**
-     * the `msig` UA `ua` (`0x` + 64 hex) of the profile's registry, signing by the member slots named (CTR-UA-09, CTR-UA-38),
+     * the `msig` UA `ua` (`0x` + 64 hex) of the chain profile's registry, signing by the member slots named (CTR-UA-09, CTR-UA-38),
      * each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-07,
      * CTR-UA-37, CTR-UA-44). A slot's key is never an `Msig` itself (`Argument`).
      */
@@ -30080,12 +30085,12 @@ enum class L1Fee {
      */
     OP_STACK,
     /**
-     * the L1 cost charged as gas (Arbitrum, the profile's `in-estimate`): a table-quoted transaction's gas limit adds
+     * the L1 cost charged as gas (Arbitrum, the chain profile's `in-estimate`): a table-quoted transaction's gas limit adds
      * `NodeInterface.gasEstimateL1Component` (`0x…C8`) over its calldata, with the margin; an estimate holds it already
      */
     IN_ESTIMATE,
     /**
-     * the L1 cost carried by the priority fee (Linea, the profile's `linea`): the fees are `linea_estimateGas`'s over the
+     * the L1 cost carried by the priority fee (Linea, the chain profile's `linea`): the fees are `linea_estimateGas`'s over the
      * transaction, never below the chain's own
      */
     LINEA;
@@ -30250,7 +30255,7 @@ public object FfiConverterTypeMsigSlotValue : FfiConverterRustBuffer<MsigSlotVal
 
 
 /**
- * An operation's state (spec §13.5, CLI-SDK-18): terminal only on a chain fact from a decisive read at the profile's final
+ * An operation's state (spec §13.5, CLI-SDK-18): terminal only on a chain fact from a decisive read at the chain profile's final
  * block.
  */
 sealed class OpState {
@@ -30811,7 +30816,7 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
         
         class ChainUnknown(message: String) : SdkException(message)
         
-        class ProfileMismatch(message: String) : SdkException(message)
+        class ChainProfileMismatch(message: String) : SdkException(message)
         
         class FeatureMissing(message: String) : SdkException(message)
         
@@ -30888,7 +30893,7 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
         class ValidUntilRefused(message: String) : SdkException(message)
         
     /**
-     * A confidential token the profile's factory does not catalogue as a token of the family, or whose code is not the
+     * A confidential token the chain profile's factory does not catalogue as a token of the family, or whose code is not the
      * factory's clone (spec §9.4 R5; owner 2026-11-19, C4).
      */
         class TokenUncatalogued(message: String) : SdkException(message)
@@ -31169,7 +31174,7 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
             16 -> SdkException.OriginSignature(FfiConverterString.read(buf))
             17 -> SdkException.AuthenticatorRefused(FfiConverterString.read(buf))
             18 -> SdkException.ChainUnknown(FfiConverterString.read(buf))
-            19 -> SdkException.ProfileMismatch(FfiConverterString.read(buf))
+            19 -> SdkException.ChainProfileMismatch(FfiConverterString.read(buf))
             20 -> SdkException.FeatureMissing(FfiConverterString.read(buf))
             21 -> SdkException.PreparedStale(FfiConverterString.read(buf))
             22 -> SdkException.PreparedUnknown(FfiConverterString.read(buf))
@@ -31342,7 +31347,7 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
                 buf.putInt(18)
                 Unit
             }
-            is SdkException.ProfileMismatch -> {
+            is SdkException.ChainProfileMismatch -> {
                 buf.putInt(19)
                 Unit
             }
@@ -32383,7 +32388,7 @@ public object FfiConverterTypeStoreError : FfiConverterRustBuffer<StoreException
 sealed class SubmitPath {
     
     /**
-     * a gateway when the profile has one and the entry is one a gateway takes (door A), else a self-relay by `payer` when
+     * a gateway when the chain profile has one and the entry is one a gateway takes (door A), else a self-relay by `payer` when
      * given, else `SubmitPathNone`
      */
     data class Auto(
@@ -32396,7 +32401,7 @@ sealed class SubmitPath {
     }
     
     /**
-     * the profile's gateways, the same body to each
+     * the chain profile's gateways, the same body to each
      */
     object Gateway : SubmitPath()
     

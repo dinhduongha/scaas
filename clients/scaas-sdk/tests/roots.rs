@@ -33,7 +33,7 @@ fn rows() -> Value {
 
 async fn sdk() -> Arc<Sdk> {
     Sdk::open(SdkConfig {
-        profiles: vec![],
+        chain_profiles: vec![],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
@@ -223,7 +223,7 @@ async fn root_d_rows_and_refusals() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn one_secret_for_two_parameters_does_not_hang() {
     let s = Sdk::open(SdkConfig {
-        profiles: vec![],
+        chain_profiles: vec![],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,

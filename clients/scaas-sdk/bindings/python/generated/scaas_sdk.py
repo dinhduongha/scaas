@@ -4963,7 +4963,7 @@ class KeyRef:
     @dataclass
     class MSIG:
         """
-        the `msig` UA `ua` (`0x` + 64 hex) of the profile's registry, signing by the member slots named (CTR-UA-09, CTR-UA-38),
+        the `msig` UA `ua` (`0x` + 64 hex) of the chain profile's registry, signing by the member slots named (CTR-UA-09, CTR-UA-38),
         each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-07,
         CTR-UA-37, CTR-UA-44). A slot's key is never an `Msig` itself (`Argument`).
 """
@@ -6616,7 +6616,7 @@ class _UniffiFfiConverterOptionalTypeEndpointAuth(_UniffiConverterRustBuffer):
 @dataclass
 class EndpointConfig:
     """
-    One endpoint of a profile's RPC or gateway list (CLI-RPC-02): `{url, class, label, auth}`; `auth` belongs to this endpoint
+    One endpoint of a chain profile's RPC or gateway list (CLI-RPC-02): `{url, class, label, auth}`; `auth` belongs to this endpoint
     only and is built by the app from its own secret source.
 """
     def __init__(self, *, url:str, _class:Class, label:typing.Optional[str], auth:typing.Optional[EndpointAuth]):
@@ -6843,7 +6843,7 @@ class _UniffiFfiConverterTypeFinality(_UniffiConverterRustBuffer):
 @dataclass
 class ListedToken:
     """
-    A token of a profile's reviewed list (spec §8.2).
+    A token of a chain profile's reviewed list (spec §8.2).
 """
     def __init__(self, *, address:str, symbol:str, decimals:int):
         self.address = address
@@ -7505,7 +7505,7 @@ class _UniffiFfiConverterSequenceTypeListedDex(_UniffiConverterRustBuffer):
 
 class FamilyParams:
     """
-    A family's own profile data (spec §8.7 rule 2; decisions CLI-SDK-15's Changes of 2026-11-21).
+    A family's own chain profile data (spec §8.7 rule 2; decisions CLI-SDK-15's Changes of 2026-11-21).
 """
     def __init__(self):
         raise RuntimeError("FamilyParams cannot be instantiated directly")
@@ -7515,7 +7515,7 @@ class FamilyParams:
     class COSMOS:
         """
         Cosmos: the chain id the gateways' `node_info` must name (the identity a Cosmos node answers; `chain_uid` stays the
-        profile's 32-byte network id), the REST gateways with their policy (the profile's `rpc` are the CometBFT endpoints),
+        chain profile's 32-byte network id), the REST gateways with their policy (the chain profile's `rpc` are the CometBFT endpoints),
         the native denom and the bech32 prefix of the chain's addresses
 """
         
@@ -7659,7 +7659,7 @@ class FamilyParams:
     class SUI:
         """
         Sui: the GraphQL endpoints the reads go to, with their policy (public fullnodes refuse JSON-RPC, docs/networks/sui.md
-        §14; the profile's `rpc` are the JSON-RPC endpoints), each named by `chain_uid`, the genesis checkpoint's digest, whose
+        §14; the chain profile's `rpc` are the JSON-RPC endpoints), each named by `chain_uid`, the genesis checkpoint's digest, whose
         32 bytes in base58 `chainIdentifier` must answer
 """
         
@@ -7692,7 +7692,7 @@ class FamilyParams:
     @dataclass
     class SUBSTRATE:
         """
-        Polkadot Hub's Substrate side on its EVM profile (decisions CLI-SDK-32's Change of 2026-11-22, plan T32's read part): the
+        Polkadot Hub's Substrate side on its EVM chain profile (decisions CLI-SDK-32's Change of 2026-11-22, plan T32's read part): the
         Substrate JSON-RPC endpoints with their policy, each named by `genesis` (`0x` + 64 hex, `chain_getBlockHash(0)`), and the
         SS58 prefix of the chain's addresses (0 to 16,383, not 46 or 47); `balances` of an SS58 id reads its `System.Account`
         there. The same params serve the relay chain's Substrate side
@@ -7924,13 +7924,13 @@ class L1Fee(enum.Enum):
     
     IN_ESTIMATE = 1
     """
-    the L1 cost charged as gas (Arbitrum, the profile's `in-estimate`): a table-quoted transaction's gas limit adds
+    the L1 cost charged as gas (Arbitrum, the chain profile's `in-estimate`): a table-quoted transaction's gas limit adds
     `NodeInterface.gasEstimateL1Component` (`0x…C8`) over its calldata, with the margin; an estimate holds it already
 """
     
     LINEA = 2
     """
-    the L1 cost carried by the priority fee (Linea, the profile's `linea`): the fees are `linea_estimateGas`'s over the
+    the L1 cost carried by the priority fee (Linea, the chain profile's `linea`): the fees are `linea_estimateGas`'s over the
     transaction, never below the chain's own
 """
     
@@ -8415,15 +8415,15 @@ class _UniffiFfiConverterSequenceTypeGasTable(_UniffiConverterRustBuffer):
 @dataclass
 class BindingConfig:
     """
-    A binding's configuration (spec §4): the profiles, the passkey RP ID, the limits, the module gas tables; the runtime is the
+    A binding's configuration (spec §4): the chain profiles, the passkey RP ID, the limits, the module gas tables; the runtime is the
     SDK's own (`RuntimeChoice::Own`) and the clock the device's. `expect_api` and `need_features` are the binding's load check
     (spec §16.3): the `api_version` it was generated against and the feature bits it needs; the opening refuses another
     library with `AbiMismatch`.
 """
-    def __init__(self, *, expect_api:int, need_features:int, profiles:typing.List[ChainProfile], rp_id:typing.Optional[str], limits:Limits, gas_tables:typing.List[GasTable]):
+    def __init__(self, *, expect_api:int, need_features:int, chain_profiles:typing.List[ChainProfile], rp_id:typing.Optional[str], limits:Limits, gas_tables:typing.List[GasTable]):
         self.expect_api = expect_api
         self.need_features = need_features
-        self.profiles = profiles
+        self.chain_profiles = chain_profiles
         self.rp_id = rp_id
         self.limits = limits
         self.gas_tables = gas_tables
@@ -8432,13 +8432,13 @@ class BindingConfig:
 
     
     def __str__(self):
-        return "BindingConfig(expect_api={}, need_features={}, profiles={}, rp_id={}, limits={}, gas_tables={})".format(self.expect_api, self.need_features, self.profiles, self.rp_id, self.limits, self.gas_tables)
+        return "BindingConfig(expect_api={}, need_features={}, chain_profiles={}, rp_id={}, limits={}, gas_tables={})".format(self.expect_api, self.need_features, self.chain_profiles, self.rp_id, self.limits, self.gas_tables)
     def __eq__(self, other):
         if self.expect_api != other.expect_api:
             return False
         if self.need_features != other.need_features:
             return False
-        if self.profiles != other.profiles:
+        if self.chain_profiles != other.chain_profiles:
             return False
         if self.rp_id != other.rp_id:
             return False
@@ -8454,7 +8454,7 @@ class _UniffiFfiConverterTypeBindingConfig(_UniffiConverterRustBuffer):
         return BindingConfig(
             expect_api=_UniffiFfiConverterUInt32.read(buf),
             need_features=_UniffiFfiConverterUInt64.read(buf),
-            profiles=_UniffiFfiConverterSequenceTypeChainProfile.read(buf),
+            chain_profiles=_UniffiFfiConverterSequenceTypeChainProfile.read(buf),
             rp_id=_UniffiFfiConverterOptionalString.read(buf),
             limits=_UniffiFfiConverterTypeLimits.read(buf),
             gas_tables=_UniffiFfiConverterSequenceTypeGasTable.read(buf),
@@ -8464,7 +8464,7 @@ class _UniffiFfiConverterTypeBindingConfig(_UniffiConverterRustBuffer):
     def check_lower(value):
         _UniffiFfiConverterUInt32.check_lower(value.expect_api)
         _UniffiFfiConverterUInt64.check_lower(value.need_features)
-        _UniffiFfiConverterSequenceTypeChainProfile.check_lower(value.profiles)
+        _UniffiFfiConverterSequenceTypeChainProfile.check_lower(value.chain_profiles)
         _UniffiFfiConverterOptionalString.check_lower(value.rp_id)
         _UniffiFfiConverterTypeLimits.check_lower(value.limits)
         _UniffiFfiConverterSequenceTypeGasTable.check_lower(value.gas_tables)
@@ -8473,7 +8473,7 @@ class _UniffiFfiConverterTypeBindingConfig(_UniffiConverterRustBuffer):
     def write(value, buf):
         _UniffiFfiConverterUInt32.write(value.expect_api, buf)
         _UniffiFfiConverterUInt64.write(value.need_features, buf)
-        _UniffiFfiConverterSequenceTypeChainProfile.write(value.profiles, buf)
+        _UniffiFfiConverterSequenceTypeChainProfile.write(value.chain_profiles, buf)
         _UniffiFfiConverterOptionalString.write(value.rp_id, buf)
         _UniffiFfiConverterTypeLimits.write(value.limits, buf)
         _UniffiFfiConverterSequenceTypeGasTable.write(value.gas_tables, buf)
@@ -9899,7 +9899,7 @@ class GasFrom:
     @dataclass
     class MODULE:
         """
-        a row of the named module table, the profile having opted in
+        a row of the named module table, the chain profile having opted in
 """
         
         def __init__(self, *values):
@@ -9927,7 +9927,7 @@ class GasFrom:
     @dataclass
     class REFERENCE:
         """
-        a row of the SCaaS reference table, the profile having opted in; not measured on this chain
+        a row of the SCaaS reference table, the chain profile having opted in; not measured on this chain
 """
         
         def __init__(self, ):
@@ -11138,7 +11138,7 @@ class _UniffiFfiConverterSequenceTypeMsigSlotState(_UniffiConverterRustBuffer):
 @dataclass
 class MsigState:
     """
-    An `msig` on the profile's registry (`msig_state`).
+    An `msig` on the chain profile's registry (`msig_state`).
 """
     def __init__(self, *, ua:str, first:MsigStructureArgs, threshold:int, slots:typing.List[MsigSlotState], version:int, active_weight:int, active:bool):
         self.ua = ua
@@ -11482,7 +11482,7 @@ class _UniffiFfiConverterSequenceTypeReviewField(_UniffiConverterRustBuffer):
 class RegistryWriteProtocol(typing.Protocol):
     """
     A registry write as the user reviews it (spec §7, §13.1): opaque, kept in the SDK's table; it holds public data only
-    (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the profile's registry.
+    (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the chain profile's registry.
 """
     
     def calldata(self, ) -> str:
@@ -11508,7 +11508,7 @@ class RegistryWriteProtocol(typing.Protocol):
 class RegistryWrite(RegistryWriteProtocol):
     """
     A registry write as the user reviews it (spec §7, §13.1): opaque, kept in the SDK's table; it holds public data only
-    (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the profile's registry.
+    (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the chain profile's registry.
 """
     
     _handle: ctypes.c_uint64
@@ -11899,7 +11899,7 @@ class SubmitPath:
     @dataclass
     class AUTO:
         """
-        a gateway when the profile has one and the entry is one a gateway takes (door A), else a self-relay by `payer` when
+        a gateway when the chain profile has one and the entry is one a gateway takes (door A), else a self-relay by `payer` when
         given, else `SubmitPathNone`
 """
         
@@ -11927,7 +11927,7 @@ class SubmitPath:
     @dataclass
     class GATEWAY:
         """
-        the profile's gateways, the same body to each
+        the chain profile's gateways, the same body to each
 """
         
         def __init__(self, ):
@@ -12514,10 +12514,10 @@ class SdkError:  # type: ignore
         def __repr__(self):
             return "SdkError.ChainUnknown({})".format(repr(str(self)))
     _UniffiTempSdkError.ChainUnknown = ChainUnknown # type: ignore
-    class ProfileMismatch(_UniffiTempSdkError):
+    class ChainProfileMismatch(_UniffiTempSdkError):
         def __repr__(self):
-            return "SdkError.ProfileMismatch({})".format(repr(str(self)))
-    _UniffiTempSdkError.ProfileMismatch = ProfileMismatch # type: ignore
+            return "SdkError.ChainProfileMismatch({})".format(repr(str(self)))
+    _UniffiTempSdkError.ChainProfileMismatch = ChainProfileMismatch # type: ignore
     class FeatureMissing(_UniffiTempSdkError):
         def __repr__(self):
             return "SdkError.FeatureMissing({})".format(repr(str(self)))
@@ -12654,7 +12654,7 @@ class SdkError:  # type: ignore
     _UniffiTempSdkError.ValidUntilRefused = ValidUntilRefused # type: ignore
     class TokenUncatalogued(_UniffiTempSdkError):
         """
-        A confidential token the profile's factory does not catalogue as a token of the family, or whose code is not the
+        A confidential token the chain profile's factory does not catalogue as a token of the family, or whose code is not the
         factory's clone (spec §9.4 R5; owner 2026-11-19, C4).
 """
         def __repr__(self):
@@ -13103,7 +13103,7 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 19:
-            return SdkError.ProfileMismatch(
+            return SdkError.ChainProfileMismatch(
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 20:
@@ -13502,7 +13502,7 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
             return
         if isinstance(value, SdkError.ChainUnknown):
             return
-        if isinstance(value, SdkError.ProfileMismatch):
+        if isinstance(value, SdkError.ChainProfileMismatch):
             return
         if isinstance(value, SdkError.FeatureMissing):
             return
@@ -13721,7 +13721,7 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
             buf.write_i32(17)
         if isinstance(value, SdkError.ChainUnknown):
             buf.write_i32(18)
-        if isinstance(value, SdkError.ProfileMismatch):
+        if isinstance(value, SdkError.ChainProfileMismatch):
             buf.write_i32(19)
         if isinstance(value, SdkError.FeatureMissing):
             buf.write_i32(20)
@@ -16477,7 +16477,7 @@ class _UniffiFfiConverterSequenceUInt16(_UniffiConverterRustBuffer):
 @dataclass
 class Restore:
     """
-    `restore`: seed `seed` on chain `chain` (a profile key): the UA keys `kinds` of wallet `account`, `gap` (at most 1024, the
+    `restore`: seed `seed` on chain `chain` (a chain profile key): the UA keys `kinds` of wallet `account`, `gap` (at most 1024, the
     usual 20) past the last registered index.
 """
     def __init__(self, *, seed:str, chain:str, kinds:typing.List[int], account:int, gap:int):
@@ -17521,7 +17521,7 @@ class _UniffiFfiConverterTypeTransfer(_UniffiConverterRustBuffer):
 @dataclass
 class UaAcceptAdmin:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UAAcceptAdmin
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -17585,7 +17585,7 @@ class _UniffiFfiConverterTypeUaAcceptAdmin(_UniffiConverterRustBuffer):
 @dataclass
 class UaApproveDexRelease:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UAApproveDexRelease
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, version:str, env_version:str, initcode_hash:str, impl_args_hash:str, factory:str, admin_generation:str, until:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -17691,7 +17691,7 @@ class _UniffiFfiConverterTypeUaApproveDexRelease(_UniffiConverterRustBuffer):
 @dataclass
 class UaApproveRelease:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UAApproveRelease
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, contract_class:str, kind:str, version:str, env_version:str, init_selector:str, interface_id:str, initcode_hash:str, impl_args_hash:str, factory:str, admin_generation:str, until:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -17821,7 +17821,7 @@ class _UniffiFfiConverterTypeUaApproveRelease(_UniffiConverterRustBuffer):
 @dataclass
 class UaApproveTokenRelease:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UAApproveTokenRelease
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, kind:str, version:str, env_version:str, initcode_hash:str, impl_args_hash:str, factory:str, admin_generation:str, until:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -17933,7 +17933,7 @@ class _UniffiFfiConverterTypeUaApproveTokenRelease(_UniffiConverterRustBuffer):
 @dataclass
 class UaCancelGrant:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UACancelGrant
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, bit:str, account:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -18009,7 +18009,7 @@ class _UniffiFfiConverterTypeUaCancelGrant(_UniffiConverterRustBuffer):
 @dataclass
 class UaCancelNonce:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UACancelNonce
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, lane:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -18073,7 +18073,7 @@ class _UniffiFfiConverterTypeUaCancelNonce(_UniffiConverterRustBuffer):
 @dataclass
 class UaCancelNonceFor:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UACancelNonceFor
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, lane:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -18143,7 +18143,7 @@ class _UniffiFfiConverterTypeUaCancelNonceFor(_UniffiConverterRustBuffer):
 @dataclass
 class UaCancelRate:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UACancelRate
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -18207,7 +18207,7 @@ class _UniffiFfiConverterTypeUaCancelRate(_UniffiConverterRustBuffer):
 @dataclass
 class UaCreateDex:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UACreateDex
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, version:str, salt:str, config:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -18289,7 +18289,7 @@ class _UniffiFfiConverterTypeUaCreateDex(_UniffiConverterRustBuffer):
 @dataclass
 class UaCreateInstance:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UACreateInstance
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, contract_class:str, kind:str, version:str, salt:str, init_call:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -18383,7 +18383,7 @@ class _UniffiFfiConverterTypeUaCreateInstance(_UniffiConverterRustBuffer):
 @dataclass
 class UaCreateToken:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UACreateToken
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, kind:str, version:str, salt:str, config:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -18471,7 +18471,7 @@ class _UniffiFfiConverterTypeUaCreateToken(_UniffiConverterRustBuffer):
 @dataclass
 class UaDeprecateDex:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UADeprecateDex
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, version:str, reason:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -18547,7 +18547,7 @@ class _UniffiFfiConverterTypeUaDeprecateDex(_UniffiConverterRustBuffer):
 @dataclass
 class UaDeprecateRelease:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UADeprecateRelease
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, contract_class:str, kind:str, version:str, reason:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -18635,7 +18635,7 @@ class _UniffiFfiConverterTypeUaDeprecateRelease(_UniffiConverterRustBuffer):
 @dataclass
 class UaDeprecateToken:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UADeprecateToken
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, kind:str, version:str, reason:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -18717,7 +18717,7 @@ class _UniffiFfiConverterTypeUaDeprecateToken(_UniffiConverterRustBuffer):
 @dataclass
 class UaDisableFeature:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UADisableFeature
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, bit:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -18787,7 +18787,7 @@ class _UniffiFfiConverterTypeUaDisableFeature(_UniffiConverterRustBuffer):
 @dataclass
 class UaDisableWrap:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UADisableWrap
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, leg:str, reason:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -18863,7 +18863,7 @@ class _UniffiFfiConverterTypeUaDisableWrap(_UniffiConverterRustBuffer):
 @dataclass
 class UaEnableFeature:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UAEnableFeature
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, bit:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -18933,7 +18933,7 @@ class _UniffiFfiConverterTypeUaEnableFeature(_UniffiConverterRustBuffer):
 @dataclass
 class UaExecuteRate:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UAExecuteRate
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -18997,7 +18997,7 @@ class _UniffiFfiConverterTypeUaExecuteRate(_UniffiConverterRustBuffer):
 @dataclass
 class UaForceTransfer:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UAForceTransfer
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, record_id:str, amount:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -19073,7 +19073,7 @@ class _UniffiFfiConverterTypeUaForceTransfer(_UniffiConverterRustBuffer):
 @dataclass
 class UaFreeze:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UAFreeze
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, account:str, ref_id:str, record_id:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -19155,7 +19155,7 @@ class _UniffiFfiConverterTypeUaFreeze(_UniffiConverterRustBuffer):
 @dataclass
 class UaGrantRole:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UAGrantRole
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, bit:str, account:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -19276,7 +19276,7 @@ class _UniffiFfiConverterTypeUaLine(_UniffiConverterRustBuffer):
 @dataclass
 class UaMint:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UAMint
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, to:str, amount:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -19352,7 +19352,7 @@ class _UniffiFfiConverterTypeUaMint(_UniffiConverterRustBuffer):
 @dataclass
 class UaMintToUa:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UAMintToUA
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, to:str, amount:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -19428,7 +19428,7 @@ class _UniffiFfiConverterTypeUaMintToUA(_UniffiConverterRustBuffer):
 @dataclass
 class UaOperatorTransfer:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UAOperatorTransfer
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, account:str, to:str, amount:str, ref_id:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -19516,7 +19516,7 @@ class _UniffiFfiConverterTypeUaOperatorTransfer(_UniffiConverterRustBuffer):
 @dataclass
 class UaPause:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UAPause
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, ref_id:str, until:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -19592,7 +19592,7 @@ class _UniffiFfiConverterTypeUaPause(_UniffiConverterRustBuffer):
 @dataclass
 class UaPqzCancelVerifier:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UAPqzCancelVerifier
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -19656,7 +19656,7 @@ class _UniffiFfiConverterTypeUaPqzCancelVerifier(_UniffiConverterRustBuffer):
 @dataclass
 class UaPqzRevokeVerifier:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UAPqzRevokeVerifier
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -19720,7 +19720,7 @@ class _UniffiFfiConverterTypeUaPqzRevokeVerifier(_UniffiConverterRustBuffer):
 @dataclass
 class UaPqzSetVerifier:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UAPqzSetVerifier
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, next:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -19790,7 +19790,7 @@ class _UniffiFfiConverterTypeUaPqzSetVerifier(_UniffiConverterRustBuffer):
 @dataclass
 class UaProposeRate:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UAProposeRate
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, leg:str, num:str, den:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -19872,7 +19872,7 @@ class _UniffiFfiConverterTypeUaProposeRate(_UniffiConverterRustBuffer):
 @dataclass
 class UaPublishClassEnv:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UAPublishClassEnv
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, contract_class:str, kind:str, env_version:str, env:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -19960,7 +19960,7 @@ class _UniffiFfiConverterTypeUaPublishClassEnv(_UniffiConverterRustBuffer):
 @dataclass
 class UaPublishDexEnv:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UAPublishDexEnv
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, env_version:str, env:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -20036,7 +20036,7 @@ class _UniffiFfiConverterTypeUaPublishDexEnv(_UniffiConverterRustBuffer):
 @dataclass
 class UaPublishTokenEnv:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UAPublishTokenEnv
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, kind:str, env_version:str, env:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -20118,7 +20118,7 @@ class _UniffiFfiConverterTypeUaPublishTokenEnv(_UniffiConverterRustBuffer):
 @dataclass
 class UaRecordOrder:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UARecordOrder
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, order_id:str, document_hash:str, subject:str, beneficiary:str, max_amount:str, freeze_until:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -20218,7 +20218,7 @@ class _UniffiFfiConverterTypeUaRecordOrder(_UniffiConverterRustBuffer):
 @dataclass
 class UaRenounceAdmin:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UARenounceAdmin
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -20282,7 +20282,7 @@ class _UniffiFfiConverterTypeUaRenounceAdmin(_UniffiConverterRustBuffer):
 @dataclass
 class UaRenounceRole:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UARenounceRole
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, bit:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -20352,7 +20352,7 @@ class _UniffiFfiConverterTypeUaRenounceRole(_UniffiConverterRustBuffer):
 @dataclass
 class UaRevokeApproval:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UARevokeApproval
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, key:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -20422,7 +20422,7 @@ class _UniffiFfiConverterTypeUaRevokeApproval(_UniffiConverterRustBuffer):
 @dataclass
 class UaRevokeOrder:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UARevokeOrder
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, record_id:str, reason_ref:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -20498,7 +20498,7 @@ class _UniffiFfiConverterTypeUaRevokeOrder(_UniffiConverterRustBuffer):
 @dataclass
 class UaRevokeRole:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UARevokeRole
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, bit:str, account:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -20574,7 +20574,7 @@ class _UniffiFfiConverterTypeUaRevokeRole(_UniffiConverterRustBuffer):
 @dataclass
 class UaSetAllowed:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UASetAllowed
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, accounts:typing.List[str], on:bool, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -20650,7 +20650,7 @@ class _UniffiFfiConverterTypeUaSetAllowed(_UniffiConverterRustBuffer):
 @dataclass
 class UaSetAuditorKey:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UASetAuditorKey
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, new_key:str, epoch:str, pop:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -20732,7 +20732,7 @@ class _UniffiFfiConverterTypeUaSetAuditorKey(_UniffiConverterRustBuffer):
 @dataclass
 class UaSetAuditorUa:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UASetAuditorUA
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, new_auditor:str, epoch:str, consent:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -20814,7 +20814,7 @@ class _UniffiFfiConverterTypeUaSetAuditorUA(_UniffiConverterRustBuffer):
 @dataclass
 class UaSetChainEntries:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UASetChainEntries
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, entries:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -20884,7 +20884,7 @@ class _UniffiFfiConverterTypeUaSetChainEntries(_UniffiConverterRustBuffer):
 @dataclass
 class UaSetClassKindEnabled:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UASetClassKindEnabled
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, contract_class:str, kind:str, on:bool, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -20966,7 +20966,7 @@ class _UniffiFfiConverterTypeUaSetClassKindEnabled(_UniffiConverterRustBuffer):
 @dataclass
 class UaSetCompliance:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UASetCompliance
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, accounts:typing.List[str], flags:typing.List[str], until:typing.List[str], chain_uid:typing.Optional[str], envelope:Envelope):
@@ -21048,7 +21048,7 @@ class _UniffiFfiConverterTypeUaSetCompliance(_UniffiConverterRustBuffer):
 @dataclass
 class UaSetDenied:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UASetDenied
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, accounts:typing.List[str], on:bool, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -21124,7 +21124,7 @@ class _UniffiFfiConverterTypeUaSetDenied(_UniffiConverterRustBuffer):
 @dataclass
 class UaSetExchangeTarget:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UASetExchangeTarget
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, exchange_target:str, listed:bool, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -21200,7 +21200,7 @@ class _UniffiFfiConverterTypeUaSetExchangeTarget(_UniffiConverterRustBuffer):
 @dataclass
 class UaSetFeeSplit:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UASetFeeSplit
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, relayer_share_ppm:str, treasury:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -21276,7 +21276,7 @@ class _UniffiFfiConverterTypeUaSetFeeSplit(_UniffiConverterRustBuffer):
 @dataclass
 class UaSetGrant:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UASetGrant
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, bit:str, holder:str, terms:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -21358,7 +21358,7 @@ class _UniffiFfiConverterTypeUaSetGrant(_UniffiConverterRustBuffer):
 @dataclass
 class UaSetKycProvider:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UASetKycProvider
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, provider:str, enabled:bool, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -21434,7 +21434,7 @@ class _UniffiFfiConverterTypeUaSetKycProvider(_UniffiConverterRustBuffer):
 @dataclass
 class UaSetListedOnly:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UASetListedOnly
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, on:bool, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -21504,7 +21504,7 @@ class _UniffiFfiConverterTypeUaSetListedOnly(_UniffiConverterRustBuffer):
 @dataclass
 class UaSetMarket:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UASetMarket
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, base:str, quote:str, listed:bool, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -21586,7 +21586,7 @@ class _UniffiFfiConverterTypeUaSetMarket(_UniffiConverterRustBuffer):
 @dataclass
 class UaSetMaxSupply:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UASetMaxSupply
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, max_supply:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -21656,7 +21656,7 @@ class _UniffiFfiConverterTypeUaSetMaxSupply(_UniffiConverterRustBuffer):
 @dataclass
 class UaSetMaxWrapSupply:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UASetMaxWrapSupply
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, max_wrap_supply:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -21726,7 +21726,7 @@ class _UniffiFfiConverterTypeUaSetMaxWrapSupply(_UniffiConverterRustBuffer):
 @dataclass
 class UaSetProofStore:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UASetProofStore
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, next:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -21796,7 +21796,7 @@ class _UniffiFfiConverterTypeUaSetProofStore(_UniffiConverterRustBuffer):
 @dataclass
 class UaSetTaxRate:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UASetTaxRate
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, rate_ppm:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -21866,7 +21866,7 @@ class _UniffiFfiConverterTypeUaSetTaxRate(_UniffiConverterRustBuffer):
 @dataclass
 class UaSetTaxRecipient:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UASetTaxRecipient
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, tax_recipient:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -21936,7 +21936,7 @@ class _UniffiFfiConverterTypeUaSetTaxRecipient(_UniffiConverterRustBuffer):
 @dataclass
 class UaSetTokenKindEnabled:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UASetTokenKindEnabled
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, kind:str, on:bool, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -22012,7 +22012,7 @@ class _UniffiFfiConverterTypeUaSetTokenKindEnabled(_UniffiConverterRustBuffer):
 @dataclass
 class UaSetVerifierFee:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UASetVerifierFee
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, next:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -22082,7 +22082,7 @@ class _UniffiFfiConverterTypeUaSetVerifierFee(_UniffiConverterRustBuffer):
 @dataclass
 class UaSetWrapLimits:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UASetWrapLimits
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, legs:str, net_unwrap:bool, wrap_list:bool, unwrap_list:bool, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -22170,7 +22170,7 @@ class _UniffiFfiConverterTypeUaSetWrapLimits(_UniffiConverterRustBuffer):
 @dataclass
 class UaSetWrapMember:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UASetWrapMember
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, account:str, can_wrap:bool, can_unwrap:bool, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -22252,7 +22252,7 @@ class _UniffiFfiConverterTypeUaSetWrapMember(_UniffiConverterRustBuffer):
 @dataclass
 class UaTransferAdmin:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UATransferAdmin
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, new_admin:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -22322,7 +22322,7 @@ class _UniffiFfiConverterTypeUaTransferAdmin(_UniffiConverterRustBuffer):
 @dataclass
 class UaUnfreeze:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UAUnfreeze
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, account:str, ref_id:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -22398,7 +22398,7 @@ class _UniffiFfiConverterTypeUaUnfreeze(_UniffiConverterRustBuffer):
 @dataclass
 class UaUnpause:
     """
-    A request on the profile's `GovernanceRouter` (spec §11) for the row named below.
+    A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
     UAUnpause
 """
     def __init__(self, *, signer:KeyRef, chain:str, batch:str, target:str, ref_id:str, chain_uid:typing.Optional[str], envelope:Envelope):
@@ -24920,6 +24920,12 @@ class InFlight(enum.Enum):
     `validUntil` passes; `resend` tries again, a cancel of the lane's nonce ends it.
 """
     
+    IMPORTED = 9
+    """
+    imported with a profile (user-profiles spec §10.1, CLI-UPR-18): its stored state only, never read on the chain or sent
+    until the user's word, `Op::follow_imported`
+"""
+    
 
 
 class _UniffiFfiConverterTypeInFlight(_UniffiConverterRustBuffer):
@@ -24944,6 +24950,8 @@ class _UniffiFfiConverterTypeInFlight(_UniffiConverterRustBuffer):
             return InFlight.TX_REPLACED
         if variant == 9:
             return InFlight.SIM_REFUSED
+        if variant == 10:
+            return InFlight.IMPORTED
         raise InternalError("Raw enum value doesn't match any cases")
 
     @staticmethod
@@ -24965,6 +24973,8 @@ class _UniffiFfiConverterTypeInFlight(_UniffiConverterRustBuffer):
         if value == InFlight.TX_REPLACED:
             return
         if value == InFlight.SIM_REFUSED:
+            return
+        if value == InFlight.IMPORTED:
             return
         raise ValueError(value)
 
@@ -24988,6 +24998,8 @@ class _UniffiFfiConverterTypeInFlight(_UniffiConverterRustBuffer):
             buf.write_i32(8)
         if value == InFlight.SIM_REFUSED:
             buf.write_i32(9)
+        if value == InFlight.IMPORTED:
+            buf.write_i32(10)
 
 
 
@@ -24998,7 +25010,7 @@ class _UniffiFfiConverterTypeInFlight(_UniffiConverterRustBuffer):
 
 class OpState:
     """
-    An operation's state (spec §13.5, CLI-SDK-18): terminal only on a chain fact from a decisive read at the profile's final
+    An operation's state (spec §13.5, CLI-SDK-18): terminal only on a chain fact from a decisive read at the chain profile's final
     block.
 """
     def __init__(self):
@@ -25473,7 +25485,7 @@ class Event:
     @dataclass
     class BALANCE_CHANGED:
         """
-        A watched token's balance moved at the profile's final block (spec §14).
+        A watched token's balance moved at the chain profile's final block (spec §14).
 """
         
         def __init__(self, account:str, chain:str, token:str):

@@ -686,7 +686,7 @@ impl AppCore {
     }
 
     /// Whether `card` counts for `ua` (CLI-PQC-05): its `ua` is `ua`, its Matrix id well formed, and `sig` is `ua`'s portable
-    /// signature of it as V1 judges a record, on the registry's records read at the profile's final block as a read that
+    /// signature of it as V1 judges a record, on the registry's records read at the chain profile's final block as a read that
     /// feeds a decryption. A card whose `ua` is not 32 bytes: `Argument`; any other refusal: `false`, no detail.
     pub async fn verify_pqchat_card(
         self: &Arc<Self>,

@@ -112,7 +112,7 @@ first refuses what is cheap (not a member of the newest epoch, the item's bounds
 back, 16 MiB: `FileTooLarge`), seals the returned `File` key handle under the item's `kFile` into `keyWrap` (the handle wiped
 after), builds the item (`title`, `mediaType`, `name`, `size`, `sha256`, `ctSha256`, `url = ar://<id>`, `keyWrap`; every
 field plain, `keyWrap` a wrap and never a key) and prepares its record: nothing signed, nothing posted. The app posts
-`PreparedFile::upload().item` with `ArweaveFiles::upload_file` (a profile whose `max_object` is the one given in
+`PreparedFile::upload().item` with `ArweaveFiles::upload_file` (a chain profile whose `max_object` is the one given in
 `FileToSave`) and keeps it with `keep_up` until settled (CLI-SDK-21); `check_uploaded(&mut p, &files)` reads the object back
 once (`fetch_file`: the exact length, its SHA-256 the item's `ctSha256`); `confirm_file(&p)` signs only after that read
 passed, else `FileNotRead` and no signature; `p` stays the caller's, so a failed signing call is retried on the same upload.

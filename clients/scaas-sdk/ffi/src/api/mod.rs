@@ -10,7 +10,7 @@
 //! - the read accessors of the objects the SDK hands out as `Arc` (`Prepared`, `PreparedOrder`, `RegistryWrite`, `SeedBackup`,
 //!   `Subscription`, `SecretBytes`);
 //! - the error's code (`SdkError::code` returns a `&'static str`), the two `scaas-rpc` enums and the one `scaas-ua` record a
-//!   profile and a seed's info hold (mirrors), and the endpoint credential's constructors.
+//!   chain profile and a seed's info hold (mirrors), and the endpoint credential's constructors.
 //!
 //! Secrets: key material and passphrases are `Arc<SecretBytes>`, an opaque handle on every path; its bytes move only through
 //! the two C copy calls of `lib.rs` (spec §5), never FRB's codec. The one exception: an endpoint's credential (a bearer
@@ -216,7 +216,7 @@ pub struct SdkHandle(Arc<Sdk>);
 pub async fn sdk_open(
     expect_api: u32,
     need_features: u64,
-    profiles: Vec<ChainProfile>,
+    chain_profiles: Vec<ChainProfile>,
     rp_id: Option<String>,
     limits: Limits,
     gas_tables: Vec<GasTable>,
@@ -311,7 +311,7 @@ pub async fn sdk_open(
         }),
     };
     let config = SdkConfig {
-        profiles,
+        chain_profiles,
         store: Arc::new(store),
         authenticator: Some(Arc::new(auth)),
         rp_id,

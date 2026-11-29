@@ -73,9 +73,9 @@ path of a `chain` store at the store's own address: `storeMessage(1, hint, env)`
 offset, 16)` paged from the kept position (trusted reads, [ARCH-POS-15](../decisions.md#ARCH-POS-15)), each payload checked
 as any message (CLI-PQC-07). No factory lists it, so before each use the crate checks the contract itself:
 the entry resolves only to a chain the app serves whose `chain_uid` **and** chain id it names (C-Chain and Fuji share
-`chain_uid`), the pair being the SDK profile's (`AppCore::chain_pair`, read from the profile: the pair the profile's node list
+`chain_uid`), the pair being the SDK chain profile's (`AppCore::chain_pair`, read from the chain profile: the pair the chain profile's node list
 checks every endpoint against, CLI-RPC-03; the crate keeps no copy of the id, and a `ChainConf` whose `chain_uid` is not its
-profile's serves nothing: review chainstore R-8), the same pair a `chain` entry and the test-store warning resolve by
+chain profile's serves nothing: review chainstore R-8), the same pair a `chain` entry and the test-store warning resolve by
 (UA-7 §4.2 O3 (a)); the address is the one the chain's release data pins (`ChainConf.chainstore_address`, compared before any
 read: CREATE2 from the deterministic deployer with salt 0 binds the init code, so the store's state started empty, and is
 one address on every chain of the build; this holds only where the release data's address is the deployer's CREATE2 of its
@@ -84,7 +84,7 @@ release data's word, bounded by the count checks and the page cap below: review 
 read through the SDK's `code_hash_app`, agreed under `agreed_reads`) equals the one the release data pins
 (`ChainConf.chainstore_code_hash`, `release-data/PqChatStore.json` `runtimeCodeHash`: spec 2026-11-21-avax-polkadot-arweave
 §5.5, C4); and the address answers `supportsInterface(type(IPqChatStore).interfaceId = 0xf33ad180)` true by a trusted read
-(agreed under `agreed_reads` too). A chain without the profile's id, the address pin or the code pin serves no `chainstore`
+(agreed under `agreed_reads` too). A chain without the chain profile's id, the address pin or the code pin serves no `chainstore`
 entry; any check failing is `InstanceUnlisted`, nothing written or read there. **Where the pins come from:** an embedder sets
 `chainstore_code_hash` and `chainstore_address` per chain from that chain's `release-data/PqChatStore.json`
 (`runtimeCodeHash`, `address`; one value of each for every chain of one build, the node's `CHATSTORE_CODE_HASH` and
@@ -226,9 +226,14 @@ as amended on 2026-11-13; BUILT).
   failed one: a chain-store read stops at that payload, keeps its position there and fails as a read, nothing counted, the next
   read checks it again (review chainstore E-4; an envelope the app hands to `receive` still counts it as `signature`); the third
   read failing at the same payload drops it (`signature`) and reads on, so no payload holds a store for ever (`CHECK_TRIES`); an
-  envelope kept for an epoch not yet in use whose check could not run is kept again. A revert of the registry read is the
+  envelope kept for an epoch not yet in use whose check could not run is kept again. A store fault while a record is checked
+  (review C-3: a profile locked part-way, `ProfileBusy`, `ProfilePartFull`) is no drop either: `receive` and `posted` fail
+  with `Unread::Store` and `incoming` with the store's code, nothing counted (a drop is `Unread::Dropped`); a chain-store read stops at that payload with its position kept and no
+  try spent; `use_epoch` fails by the code and keeps every kept envelope not yet read (they leave the store only once read). A revert of the registry read is the
   registry's answer, a failed check (`signature`); the sender's membership is checked before the registry read, so only a
-  member's record is ever read there (review chainstore R-2, R-7).
+  member's record is ever read there (review chainstore R-2, R-7). Two bounds of the store (review C-1, CLI-PQC-09): a record
+  from a device past the 16 distinct ones of its (epoch, sender) is dropped (`devices`) before any store write, and a record of
+  a pruned epoch is dropped (`pruned`).
 - **A posted message read from state** (`messageAt`) counts only from a listed instance, read under CLI-PQC-13's trust, with the
   sender's membership checked again at the home; on an `sstore2` instance its kept signature must verify first
   ([CLI-PQC-15](#CLI-PQC-15)); on a `none` one it counts on the contract's check.
@@ -279,7 +284,50 @@ for the store in the platform's non-backed-up secret storage; at start a missing
 directory, a cloned phone) makes a new device id, and so does a lost store
 ([CTR-CHAT-12](../contracts/pqchat.md#CTR-CHAT-12)); a counter is never used twice. **No plaintext** is stored until the
 sealed local history lands (spec §13 O7 (b), owner 2026-11-23: under an app-scoped storage key the SDK derives, a handle never
-exported; built with scaas-app after the pre-freeze tag; PLANNED).
+exported; built with scaas-app after the pre-freeze tag; PLANNED); a topic draft (CLI-PQC-18 F5) is the one plaintext kept, and
+only in a user profile's sealed store. A draft is the one item that is **not rebuildable**: no chain or Matrix copy exists, and
+the PqChat store is left out of a profile export (user-profiles spec, export and import; Q-UP11), so a draft is lost with the store, at a
+restore, an import or a new device (review C-9). **With user profiles** (feature `user-profile`; user-profiles spec §7.2, plan W1) the store
+is `ProfileStore` over the profile's part `pqchat` (`UserProfile::pqchat_part()`, the store's raw face: its stored revision is the
+crate's), its calls run on Tokio's blocking threads, and a fault carries the store's code (`ProfileLocked`, `VaultFormat`,
+`ProfileRollback`, `ProfileDamaged`, `ProfilePartFull`, `ProfileBusy`, `ProfilePassphraseRequired`, `Argument`, by the SDK's
+names; else `StoreIo`); BUILT on branch `user-profiles`, UNAUDITED. **Change (controller 2026-11-28 call 3, review C-1 = F-1, C-5 (b); BUILT on branch `user-profiles`, UNAUDITED:
+`a_device_and_epoch_flood_stays_bounded`, `a_full_part_is_profile_part_full`, `a_cleared_draft_leaves_the_manifest`):** the
+store stays bounded. The per-epoch items (`seen/`, `own/`, `devices/`, `read/`, `tries/`) are epoch items
+`e/<session>/<epoch number>/…`; when epoch `n` is put in use (`use_epoch`) the session's epochs at or below
+`n − EPOCHS_KEPT` (4) are pruned (`PqChatStore::prune`: in a profile, the part's pruned-epoch watermark, user-profiles spec
+§7.2) and a record of a pruned epoch is dropped (`pruned`); at most 16 distinct devices are read per (epoch, sender), a record
+from one more dropped (`devices`) before any store write; a full part reaches the caller as `ProfilePartFull`, never as a
+drop; a cleared draft is removed (`PqChatStore::delete`), not kept as `null`. **Cost per message (review C-4; stated, not
+measured):** a received message makes four store reads (the watermark, the devices, the seen counters, and the read of the
+seen update) and one write (two for a new device); in a user profile each read opens part `pqchat`'s whole manifest and each write
+reads it twice more, writes three files with `fsync` and the keychain anchor (CLI-UPR-25); a send's counter is one read and one
+write. The cost grows linearly with the part (about 1 MiB of manifest at 5,000 entries); the pruning is its bound.
+**Change (controller 2026-11-28, review C-2 = F-2, C-3, C-5, C-7, F-3, H-2; BUILT on branch `user-profiles`, UNAUDITED:
+`store_codes_pass_by_name`, `store_damage_codes_pass_by_name`, `a_rolled_back_counter_is_never_taken_again`,
+`a_store_fault_keeps_the_kept_envelopes`, `a_store_fault_keeps_the_chain_store_position`, `draft_ids_and_body_bounded`):**
+`ProfileBusy` (a writer held past the store's wait: nothing written, retry), `ProfilePassphraseRequired` (an unprotected
+user profile) and `Argument` (a value above 16 MiB) reach the caller by name, not as `StoreIo` (O21). A rolled-back item read through
+the raw face is `ProfileRollback` on read as on write, so a put-back `sessions` or `prefs/…` never revives a declined consent;
+`accept_rollback` of part `pqchat` is refused (`Argument`), so a counter is never re-anchored below one used; a rolled-back own
+chain's counter is left by `start_device` with a new anchor (a new device id, new own chains; the old item is pruned with its
+epoch). A store fault while a received record is checked is a read that could not run, never a drop (CLI-PQC-07). A draft's
+topic id and parent are `0x` and 64 hex digits and its body at most `BODY_MAX` (16,000) bytes, else `Argument`, nothing
+written; the draft's plaintext is copied out of the store's wiped buffer into a plain `Item.value` and `String` (recorded
+against user-profiles spec §7.2's zeroisation). The store's calls leave the async thread only inside a Tokio runtime: polled
+outside one (a binding's own executor) a call runs in place and can block the caller up to the 120 s write-lock wait
+(`PqChatStore::blocking`; taking the SDK's runtime handle is W7's). **Change (controller 2026-11-29 call 5, review C2: a
+rolled-back item that is not an epoch item; BUILT on branch `user-profiles`, UNAUDITED: `unread_delete_takes_only_rebuilt_items`,
+`a_rolled_back_rebuilt_item_is_reset_and_its_old_bytes_refused`, `a_rolled_back_session_list_is_rebuilt_from_the_chain`):** an item
+the crate rebuilds from other data is deleted unread when the store reports it rolled back (`ProfileRollback`), and only such an
+item: a closed list in the crate (`store::rebuilt`), `sessions` (rebuilt from the chain by recovery, `sessionsOf` /
+`latestEpoch`: every session pending again, as on a fresh device) and `prefs/<session>` (the defaults: stores confirmed again,
+the chain spend and receipts asked again). `Items::delete_unread` refuses any other name (`Argument`, nothing removed): `device`,
+a counter and every epoch item stay fail closed (a new anchor at `start_device`, or a fresh user profile). The crate does it by
+itself on a read or a write of such an item, then goes on from its absence, and tells the app every time by `Event::ItemReset`
+(`session: None` the session list, `Some` that session's choices), never silently. In a user profile the delete is the raw face's
+unread delete ([CLI-UPR-19](scaas-sdk.md#CLI-UPR-19)), whose tombstone refuses the rolled-back bytes put back, before and after
+the rebuild; `accept_rollback(PqChat)` stays refused.
 
 <a id="CLI-PQC-10"></a>**CLI-PQC-10** — **An envelope that arrives while the seed is locked is kept and processed at unlock: never
 dropped, never answered** (the SDK review's finding F27, moved with the chat module to `pqchat-core`, 2026-11-17; BUILT). The
@@ -497,7 +545,8 @@ warning, an admin's new info after a gap, the order of a commit's pieces, the cl
 **Public topics on the client** (owner 2026-11-27, [CLI-PQC-18](../decisions.md#CLI-PQC-18)): topic writes go relayed by default
 (fee 0 allowed, the payer's own transaction an option), the sorts work over a 256-id window with a visible down-vote fold at the
 user's threshold, and a pinned `contentHash` is checked; BUILT, UNAUDITED ([CLI-PQC-21](#CLI-PQC-21)). Drafts stay local in the
-profile's sealed store: the app's, with user profiles. The contract's entry times, batched rows and version nonce are BUILT
+profile's sealed store: `PqChat::{draft, set_draft}` per (topic, parent), `Argument` on a store that is not sealed (BUILT on branch
+`user-profiles`, plan W1, UNAUDITED). The contract's entry times, batched rows and version nonce are BUILT
 ([CTR-CHAT-29](../contracts/pqchat.md#CTR-CHAT-29) to [CTR-CHAT-31](../contracts/pqchat.md#CTR-CHAT-31)).
 
 <a id="CLI-PQC-21"></a>**CLI-PQC-21** — **Every write is a `Prepared` until the user's confirm; a topic write is relayed by default;
@@ -527,7 +576,7 @@ under CLI-SDK-36 and CLI-PQC-18; the owner may override; BUILT on branch `pqchat
   `a_fresh_quote_within_the_review_needs_no_second_confirm`, `tests/tree_scenarios.rs` (the exits),
   `tests/chain_tree.rs` (a creation and a commit on a local chain).
 - **Relayed** (`Path::Relayed`, the default a front-end passes; `Path::Payer(key)` the option). Only the six topic records
-  (`net::RELAYED`); `SdkNet` relays through the SDK's `AppCore::relay_app_call` to the profile's gateways (door A,
+  (`net::RELAYED`); `SdkNet` relays through the SDK's `AppCore::relay_app_call` to the chain profile's gateways (door A,
   [NODE-GW-09](../node/gateway.md#NODE-GW-09), which an operator may switch off and which holds an hourly bucket per signing
   key); a port or a chain without gateways answers `RelayUnavailable`. A relayed record that was not queued stays valid until
   its nonce or `seq` is used: a front-end keeps it and reads whether it landed before it builds another. The `seq` or `version`

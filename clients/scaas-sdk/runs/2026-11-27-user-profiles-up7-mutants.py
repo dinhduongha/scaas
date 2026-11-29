@@ -49,8 +49,8 @@ MUTANTS = [
        "            k.lock();\n        }\n")],
      T + "g5_old_envelope_opens_nothing_after_change"),
     ("tombstones carried into the new generation",
-     [(S, "                        rev: at.checked_add(1).ok_or(Error::Argument)?,\n                        ..Manifest::default()\n",
-       "                        rev: at.checked_add(1).ok_or(Error::Argument)?,\n"
+     [(S, "                        pruned: m.pruned.clone(),\n                        ..Manifest::default()\n",
+       "                        pruned: m.pruned.clone(),\n"
        "                        tombstones: m.tombstones.clone(),\n                        ..Manifest::default()\n")],
      T + "tombstones_dropped_at_reseal"),
     ("the store write lock not held during the re-seal",

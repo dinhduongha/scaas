@@ -8,7 +8,13 @@
 //!   `<64 hex>.lock` and `<64 hex>.tmp.<pid>.<n>` (removed at open); any other file is `VaultFormat`.
 //! - Each part's manifest is the item `manifest:<part>` of the reserved part `profile`: every `(name, rev)` and a tombstone
 //!   per deleted name. The stored rev is the tombstone's plus the caller's revision (the plaintext's JSON `rev`, which the
-//!   face shows), so a re-created item is never a false rollback.
+//!   face shows), so a re-created item is never a false rollback. The raw face ([`Core::put_raw`], [`RawPart`]; review E-1)
+//!   takes the revision as a parameter and stores it as is: part `pqchat`'s only face (review A-6: the other faces refuse
+//!   that part, the raw face every other part). Its delete keeps no tombstone; instead (controller 2026-11-28 call 3) the
+//!   part's manifest keeps one pruned-epoch watermark per session: [`Core::prune_raw`] removes every epoch item
+//!   (`e/<session>/<epoch>/<rest>`) at or below it, and those names are refused from then on. The one raw delete that keeps a
+//!   tombstone is [`Core::delete_raw_unread`] (controller 2026-11-29 call 5): it opens nothing, so it removes a rolled-back
+//!   item the caller rebuilds from other data, and its tombstone refuses the old bytes put back; never an epoch item.
 //! - A write takes the store write lock (at most 120 s, then `ProfileBusy`, nothing written), writes the item (`put_if`), the
 //!   manifest (`put_if` at its read rev, three tries, then `StoreConflict`), then the anchor; a delete writes the tombstone
 //!   first, then removes the file.
@@ -45,7 +51,7 @@ pub type Item = (Plain, u64);
 
 /// The reserved part of the manifests; no store may use it.
 const PROFILE: &str = "profile";
-/// Entries of one part's manifest, tombstones included (`ProfilePartFull` above).
+/// Entries of one part's manifest, tombstones and pruned-epoch watermarks included (`ProfilePartFull` above).
 pub const PART_MAX: usize = 65_536;
 const TRIES: usize = 3;
 /// A writer's wait for the store write lock (spec §7.3 step 1).
@@ -76,13 +82,15 @@ impl ProfilePart {
     }
 }
 
-/// A part's manifest (pinned format 7): every item's stored rev and every deleted name's last rev; a name in one list at most.
-/// No `Debug`: the names are private.
+/// A part's manifest (pinned format 7): every item's stored rev and every deleted name's last rev; a name in one list at most;
+/// part `pqchat`'s per-session pruned-epoch watermarks (controller 2026-11-28 call 3). No `Debug`: the names are private.
 #[derive(Default, Clone, PartialEq, Eq)]
 pub struct Manifest {
     pub rev: u64,
     pub items: BTreeMap<String, u64>,
     pub tombstones: BTreeMap<String, u64>,
+    /// session → the epoch at or below which its epoch items are pruned (only rises)
+    pub pruned: BTreeMap<String, u64>,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -94,6 +102,32 @@ struct ManifestJson {
     rev: u64,
     items: Vec<(String, u64)>,
     tombstones: Vec<(String, u64)>,
+    /// absent when empty (the manifests written before it are byte-identical)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pruned: Vec<(String, u64)>,
+}
+
+/// An epoch item's session and epoch number (pinned name form, controller 2026-11-28 call 3): `e/<session>/<epoch>/<rest>`,
+/// `<session>` 1 to 128 bytes without `/`, `<epoch>` decimal without a leading zero and below 2^53, `<rest>` not empty;
+/// `None` for a name not starting `e/`; one starting so in no such form `Argument`.
+fn epoch_scope(name: &str) -> Result<Option<(&str, u64)>, Error> {
+    let Some(rest) = name.strip_prefix("e/") else {
+        return Ok(None);
+    };
+    let mut it = rest.splitn(3, '/');
+    let (Some(session), Some(n), Some(r)) = (it.next(), it.next(), it.next()) else {
+        return Err(Error::Argument);
+    };
+    match n.parse::<u64>() {
+        Ok(e) if e.to_string() == n && e < REV_MAX && session_ok(session) && !r.is_empty() => {
+            Ok(Some((session, e)))
+        }
+        _ => Err(Error::Argument),
+    }
+}
+
+fn session_ok(s: &str) -> bool {
+    (1..=128).contains(&s.len()) && !s.contains('/')
 }
 
 impl Manifest {
@@ -123,8 +157,26 @@ impl Manifest {
         Ok(m)
     }
 
+    /// With part `pqchat`'s watermarks (each session once, else `ProfileFormat`; the bound counts them, `ProfilePartFull`).
+    pub fn with_pruned(mut self, pruned: Vec<(String, u64)>) -> Result<Manifest, Error> {
+        for (s, w) in pruned {
+            if self.pruned.insert(s, w).is_some() {
+                return Err(Error::ProfileFormat);
+            }
+        }
+        match self.len() > PART_MAX {
+            true => Err(Error::ProfilePartFull),
+            false => Ok(self),
+        }
+    }
+
     fn len(&self) -> usize {
-        self.items.len() + self.tombstones.len()
+        self.items.len() + self.tombstones.len() + self.pruned.len()
+    }
+
+    /// Whether `name` is an epoch item at or below its session's watermark.
+    fn pruned_name(&self, name: &str) -> bool {
+        matches!(epoch_scope(name), Ok(Some((s, e))) if self.pruned.get(s).is_some_and(|w| e <= *w))
     }
 
     /// The canonical plaintext of part `part`'s manifest; each list sorted by the name's UTF-8 bytes. In a wiped buffer
@@ -135,7 +187,7 @@ impl Manifest {
             return Err(Error::ProfilePartFull);
         }
         let list = |m: &BTreeMap<String, u64>| m.iter().map(|(n, r)| (n.clone(), *r)).collect();
-        let names: usize = [&self.items, &self.tombstones]
+        let names: usize = [&self.items, &self.tombstones, &self.pruned]
             .iter()
             .flat_map(|m| m.keys())
             .map(|n| 6 * n.len() + 32)
@@ -150,6 +202,7 @@ impl Manifest {
                 rev: self.rev,
                 items: list(&self.items),
                 tombstones: list(&self.tombstones),
+                pruned: list(&self.pruned),
             },
         )
         .map_err(|_| Error::Argument)?;
@@ -170,7 +223,12 @@ impl Manifest {
         {
             return Err(Error::VaultFormat);
         }
-        Manifest::from_lists(rev, j.items, j.tombstones).map_err(|_| Error::VaultFormat)
+        if !j.pruned.is_empty() && part != ProfilePart::PqChat.name() {
+            return Err(Error::VaultFormat);
+        }
+        Manifest::from_lists(rev, j.items, j.tombstones)
+            .and_then(|m| m.with_pruned(j.pruned))
+            .map_err(|_| Error::VaultFormat)
     }
 }
 
@@ -413,6 +471,12 @@ impl Core {
     /// The store write lock, which every writer of every part takes: waits at most 120 s, then `ProfileBusy`.
     pub fn write_lock(&self) -> Result<WriteGuard, Error> {
         self.live()?;
+        self.wait_lock()
+    }
+
+    /// The store write lock whether the store is closed or not (the lock's wait for a write in flight, review H-5): at most
+    /// 120 s, then `ProfileBusy`.
+    pub(crate) fn wait_lock(&self) -> Result<WriteGuard, Error> {
         let l = &self.lock;
         let wait = Duration::from_millis(l.wait_ms.load(SeqCst));
         let held = l.held.lock().unwrap_or_else(PoisonError::into_inner);
@@ -432,16 +496,44 @@ impl Core {
         self.live()?;
         {
             let g = self.cur();
-            let Some(keys) = &g.keys else {
+            if g.keys.is_none() {
                 return self.plain_get(&g, part, name);
-            };
+            }
+        }
+        Ok(self.sealed_get(part, name)?.map(|(pt, _, _)| {
+            let caller = rev_of(&pt);
+            (pt, caller)
+        }))
+    }
+
+    /// The raw face (review E-1, plan W1): the item `name` of part `pqchat` (another part `Argument`: review A-6) and its
+    /// stored rev, which is the caller's revision ([`Core::put_raw`]), `None` when absent. A rolled-back item is
+    /// `ProfileRollback` (reported as well; review F-3: its reader holds no other source of truth, so it fails closed on read
+    /// as on write). An unprotected profile holds no raw item: `ProfilePassphraseRequired`.
+    pub fn get_raw(&self, part: ProfilePart, name: &str) -> Result<Option<Item>, Error> {
+        raw_part(part)?;
+        self.live()?;
+        match self.sealed_get(part, name)? {
+            Some((_, _, true)) => Err(Error::ProfileRollback),
+            x => Ok(x.map(|(pt, rev, _)| (pt, rev))),
+        }
+    }
+
+    /// A sealed item, its stored rev and whether it is rolled back, after the read rules.
+    fn sealed_get(
+        &self,
+        part: ProfilePart,
+        name: &str,
+    ) -> Result<Option<(Plain, u64, bool)>, Error> {
+        {
+            let g = self.cur();
+            let keys = g.keys.as_ref().ok_or(Error::ProfilePassphraseRequired)?;
             let m = self.read_manifest(&g, keys, part)?.0;
             match self.item(&g, keys, part, name, &m)? {
                 None => return Ok(None),
                 // a rolled-back item reads (spec §7.2: shown, not fatal; the event is reported)
                 Some((rev, pt, rolled)) if rolled || m.items.get(name) == Some(&rev) => {
-                    let caller = rev_of(&pt);
-                    return Ok(Some((pt, caller)));
+                    return Ok(Some((pt, rev, rolled)));
                 }
                 Some(_) => {}
             }
@@ -463,12 +555,12 @@ impl Core {
             })?;
             self.write_anchor(&g)?;
         }
-        let caller = rev_of(&pt);
-        Ok(Some((pt, caller)))
+        Ok(Some((pt, rev, rolled)))
     }
 
     /// Replaces (or creates) the item only when the caller's revision of it is `prev` (`None`: absent), else
-    /// `StoreConflict`. `bytes` carry their own JSON `rev` (else, or above 16 MiB, `Argument`).
+    /// `StoreConflict`. `bytes` carry their own JSON `rev` (else, or above 16 MiB, `Argument`). Part `pqchat` is the raw
+    /// face's alone (review A-6): `Argument`.
     pub fn put_if(
         &self,
         part: ProfilePart,
@@ -477,7 +569,7 @@ impl Core {
         bytes: &[u8],
     ) -> Result<(), Error> {
         let caller = rev_of(bytes);
-        if bytes.len() > MAX_BYTES || caller == u64::MAX {
+        if part == ProfilePart::PqChat || bytes.len() > MAX_BYTES || caller == u64::MAX {
             return Err(Error::Argument);
         }
         let _w = self.write_lock()?;
@@ -485,20 +577,175 @@ impl Core {
         let Some(keys) = &g.keys else {
             return self.plain_put(&g, part, name, prev, bytes);
         };
+        self.put_sealed(&g, keys, part, name, bytes, |m, cur| {
+            if cur.map(|(_, pt)| rev_of(pt)) != prev {
+                return Err(Error::StoreConflict);
+            }
+            let base = match cur {
+                Some((rev, pt)) => rev.checked_sub(rev_of(pt)).ok_or(Error::VaultFormat)?,
+                None => m.tombstones.get(name).copied().unwrap_or(0),
+            };
+            base.checked_add(caller).ok_or(Error::Argument)
+        })
+    }
+
+    /// The raw face (review E-1, plan W1): replaces (or creates) the item only when its stored rev is `expected` (0: absent),
+    /// then its stored rev is `expected + 1`, the revision a parameter and never read from `bytes` (pqchat-core's values
+    /// carry none). Else `StoreConflict`, nothing written. Above 16 MiB, or a revision above 2^53, `Argument`; an unprotected
+    /// profile `ProfilePassphraseRequired`. The raw face is part `pqchat`'s only writer and the part's only face (review A-6:
+    /// another part `Argument`; `put_if`, `delete` and `accept_rollback` refuse part `pqchat`); its delete
+    /// ([`Core::delete_raw`]) keeps no tombstone, so the stored rev stays the caller's across a re-seal, which keeps stored
+    /// revs. A name with a tombstone (left by [`Core::delete_raw_unread`]) is absent: its first write (`expected` 0) is
+    /// stored at the tombstone's rev + 1, which replaces the tombstone. An epoch item's name out of its form, or at or below
+    /// its session's watermark ([`Core::prune_raw`]), is `Argument`.
+    pub fn put_raw(
+        &self,
+        part: ProfilePart,
+        name: &str,
+        expected: u64,
+        bytes: &[u8],
+    ) -> Result<(), Error> {
+        raw_part(part)?;
+        epoch_scope(name)?;
+        if bytes.len() > MAX_BYTES || expected >= REV_MAX {
+            return Err(Error::Argument);
+        }
+        let _w = self.write_lock()?;
+        let g = self.cur();
+        let keys = g.keys.as_ref().ok_or(Error::ProfilePassphraseRequired)?;
+        self.put_sealed(&g, keys, part, name, bytes, |m, cur| {
+            if cur.map_or(0, |(rev, _)| rev) != expected {
+                return Err(Error::StoreConflict);
+            }
+            // the first write after an unread delete: above its tombstone (controller 2026-11-29 call 5)
+            match (cur, m.tombstones.get(name)) {
+                (None, Some(t)) => t
+                    .checked_add(1)
+                    .filter(|r| *r <= REV_MAX)
+                    .ok_or(Error::Argument),
+                _ => Ok(expected + 1),
+            }
+        })
+    }
+
+    /// The raw face's delete (controller 2026-11-28 call 3): removes the item only when its stored rev is `expected` (0: absent,
+    /// nothing to remove), else `StoreConflict`, nothing removed; the manifest first (no tombstone: the name leaves it), the
+    /// anchor, then the file. A name written again starts at 1. No tombstone means an old copy of a deleted item put back
+    /// reads as present again: pqchat-core deletes only what has no meaning to an attacker (a cleared draft) and prunes the
+    /// rest by epoch. A rolled-back item `ProfileRollback`; a pruned name `Argument`; another part `Argument`.
+    pub fn delete_raw(&self, part: ProfilePart, name: &str, expected: u64) -> Result<(), Error> {
+        raw_part(part)?;
+        let _w = self.write_lock()?;
+        let g = self.cur();
+        let keys = g.keys.as_ref().ok_or(Error::ProfilePassphraseRequired)?;
         let (m, _) = self.read_manifest(&g, keys, part)?;
-        let cur = self.item(&g, keys, part, name, &m)?;
+        match self.item(&g, keys, part, name, &m)? {
+            Some((.., true)) => Err(Error::ProfileRollback),
+            cur if cur.as_ref().map_or(0, |(rev, _, _)| *rev) != expected => {
+                Err(Error::StoreConflict)
+            }
+            None => Ok(()),
+            Some(_) => {
+                self.update_manifest(&g, keys, part, |m| {
+                    m.items.remove(name);
+                })?;
+                self.write_anchor(&g)?;
+                remove(&g.file(keys, part.name(), name)?)
+            }
+        }
+    }
+
+    /// The raw face's unread delete (controller 2026-11-29 call 5, spec §7.2): removes the item `name` of part `pqchat`
+    /// without opening it, so a rolled-back or damaged item goes too, and moves the store forward: a tombstone at the name's
+    /// last rev (its manifest entry's, an earlier tombstone's, or its file's when higher: the file's rev read, the file not
+    /// opened) in the manifest first, the anchor, then the file. Its old bytes put back then read as rolled back
+    /// (`ProfileRollback`), and its next raw write (`expected` 0) is stored above the tombstone. The tombstone takes the name's
+    /// place in the manifest (an entry only for a name that had only a file), so the part holds one at most per name the caller
+    /// deletes so: pqchat-core's closed list (`sessions`, `prefs/…`) bounds them, and the store learns no more of its names. An
+    /// epoch item's name (`e/…`) `Argument` (an epoch's items are pruned, never deleted unread); another part `Argument`; an
+    /// unprotected profile `ProfilePassphraseRequired`. A name neither listed nor on disk: nothing.
+    pub fn delete_raw_unread(&self, part: ProfilePart, name: &str) -> Result<(), Error> {
+        raw_part(part)?;
+        if name.starts_with("e/") {
+            return Err(Error::Argument);
+        }
+        let _w = self.write_lock()?;
+        let g = self.cur();
+        let keys = g.keys.as_ref().ok_or(Error::ProfilePassphraseRequired)?;
+        self.tombstone(&g, keys, part, name, REV_MAX)
+    }
+
+    /// Part `pqchat`'s pruned-epoch watermark of `session` raised to `epoch` (controller 2026-11-28 call 3; a lower one changes
+    /// nothing): every item `e/<session>/<n>/<rest>` with `n` at or below it leaves the manifest in the same write that raises
+    /// the watermark (one entry per session in the sealed manifest, under its rev and the anchor), then its file is removed;
+    /// from then on those names are `Argument` on read, write and delete, so a pruned item put back is never read. A file a
+    /// stop left behind is never read and goes at the next re-seal. `session` empty, above 128 bytes or holding `/`, or
+    /// `epoch` from 2^53: `Argument`; another part `Argument`.
+    pub fn prune_raw(&self, part: ProfilePart, session: &str, epoch: u64) -> Result<(), Error> {
+        raw_part(part)?;
+        if !session_ok(session) || epoch >= REV_MAX {
+            return Err(Error::Argument);
+        }
+        let _w = self.write_lock()?;
+        let g = self.cur();
+        let keys = g.keys.as_ref().ok_or(Error::ProfilePassphraseRequired)?;
+        let (m, _) = self.read_manifest(&g, keys, part)?;
+        if m.pruned.get(session).is_some_and(|w| *w >= epoch) {
+            return Ok(());
+        }
+        let mut gone = vec![];
+        self.update_manifest(&g, keys, part, |m| {
+            m.pruned.insert(session.to_string(), epoch);
+            gone = m
+                .items
+                .keys()
+                .filter(|n| m.pruned_name(n))
+                .cloned()
+                .collect();
+            for n in &gone {
+                m.items.remove(n);
+            }
+        })?;
+        self.write_anchor(&g)?;
+        for n in gone {
+            remove(&g.file(keys, part.name(), &n)?)?;
+        }
+        Ok(())
+    }
+
+    /// Part `pqchat`'s pruned-epoch watermark of `session`, `None` before its first prune.
+    pub fn pruned_raw(&self, part: ProfilePart, session: &str) -> Result<Option<u64>, Error> {
+        raw_part(part)?;
+        self.live()?;
+        let g = self.cur();
+        let keys = g.keys.as_ref().ok_or(Error::ProfilePassphraseRequired)?;
+        Ok(self
+            .read_manifest(&g, keys, part)?
+            .0
+            .pruned
+            .get(session)
+            .copied())
+    }
+
+    /// A sealed write under the store write lock the caller holds: `rev_for` gives the stored rev from the manifest and the
+    /// item as stored (its rev and plaintext; a rolled-back item is `ProfileRollback` first), then the item, the manifest and
+    /// the anchor are written.
+    fn put_sealed(
+        &self,
+        g: &Gen,
+        keys: &ProfileKeys,
+        part: ProfilePart,
+        name: &str,
+        bytes: &[u8],
+        rev_for: impl FnOnce(&Manifest, Option<(u64, &Plain)>) -> Result<u64, Error>,
+    ) -> Result<(), Error> {
+        let (m, _) = self.read_manifest(g, keys, part)?;
+        let cur = self.item(g, keys, part, name, &m)?;
         // spec §7.2: writes to a rolled-back item are refused until it is accepted
         if cur.as_ref().is_some_and(|(_, _, rolled)| *rolled) {
             return Err(Error::ProfileRollback);
         }
-        if cur.as_ref().map(|(_, pt, _)| rev_of(pt)) != prev {
-            return Err(Error::StoreConflict);
-        }
-        let base = match &cur {
-            Some((rev, pt, _)) => rev.checked_sub(rev_of(pt)).ok_or(Error::VaultFormat)?,
-            None => m.tombstones.get(name).copied().unwrap_or(0),
-        };
-        let rev = base.checked_add(caller).ok_or(Error::Argument)?;
+        let rev = rev_for(&m, cur.as_ref().map(|(r, pt, _)| (*r, pt)))?;
         if !m.items.contains_key(name) && !m.tombstones.contains_key(name) && m.len() >= PART_MAX {
             return Err(Error::ProfilePartFull);
         }
@@ -510,28 +757,43 @@ impl Core {
             cur.map(|(r, _, _)| r),
             &item_json(rev, &sealed)?,
         )?;
-        self.update_manifest(&g, keys, part, |m| {
+        self.update_manifest(g, keys, part, |m| {
             m.tombstones.remove(name);
             m.items.insert(name.to_string(), rev);
         })?;
-        self.write_anchor(&g)
+        self.write_anchor(g)
     }
 
-    /// Deletes the item: its tombstone in the manifest first, then the file.
+    /// Deletes the item: its tombstone in the manifest first, then the file. Part `pqchat` (the raw face's alone, review
+    /// A-6): `Argument`.
     pub fn delete(&self, part: ProfilePart, name: &str) -> Result<(), Error> {
+        if part == ProfilePart::PqChat {
+            return Err(Error::Argument);
+        }
         let _w = self.write_lock()?;
         let g = self.cur();
         let Some(keys) = &g.keys else {
             let p = self.plain_writable(&g, part, name)?;
             return remove(&p);
         };
+        self.tombstone(&g, keys, part, name, u64::MAX - 1)
+    }
+
+    /// A delete under the store write lock the caller holds: the tombstone at the name's last rev (its manifest entry, its
+    /// tombstone, its file's rev up to `cap`; the file not opened) in the manifest first, the anchor, then the file.
+    fn tombstone(
+        &self,
+        g: &Gen,
+        keys: &ProfileKeys,
+        part: ProfilePart,
+        name: &str,
+        cap: u64,
+    ) -> Result<(), Error> {
         let p = g.file(keys, part.name(), name)?;
-        let on_disk = file::read(&p)?
-            .map(|(rev, _)| rev)
-            .filter(|r| *r != u64::MAX);
-        let (m, _) = self.read_manifest(&g, keys, part)?;
+        let on_disk = file::read(&p)?.map(|(rev, _)| rev).filter(|r| *r <= cap);
+        let (m, _) = self.read_manifest(g, keys, part)?;
         if on_disk.is_some() || m.items.contains_key(name) {
-            self.update_manifest(&g, keys, part, |m| {
+            self.update_manifest(g, keys, part, |m| {
                 let last = [
                     m.items.remove(name),
                     m.tombstones.get(name).copied(),
@@ -544,15 +806,20 @@ impl Core {
                     m.tombstones.insert(name.to_string(), last);
                 }
             })?;
-            self.write_anchor(&g)?;
+            self.write_anchor(g)?;
         }
         remove(&p)
     }
 
     /// Accepts the item `name` of `part` as it is stored after a rollback (spec §7.2: writes to it are refused until the user
     /// accepts, as the keystore's `accept_rollback`): its manifest entry re-anchored at its current rev, its tombstone
-    /// dropped, the anchor written. An item not rolled back (or an unprotected profile): nothing.
+    /// dropped, the anchor written. An item not rolled back (or an unprotected profile): nothing. Part `pqchat`: `Argument`
+    /// (review H-2: a counter re-anchored below what was used would be used twice, CTR-CHAT-12; the remedy is pqchat-core's,
+    /// a new device id).
     pub fn accept_rollback(&self, part: ProfilePart, name: &str) -> Result<(), Error> {
+        if part == ProfilePart::PqChat {
+            return Err(Error::Argument);
+        }
         let _w = self.write_lock()?;
         let g = self.cur();
         let Some(keys) = &g.keys else {
@@ -665,8 +932,10 @@ impl Core {
                 for part in ProfilePart::ALL {
                     let (m, at) = self.read_manifest(&g, old, part)?;
                     let Some(at) = at else { continue };
+                    // the pruned-epoch watermarks only rise: carried (controller 2026-11-28 call 3)
                     let mut n = Manifest {
                         rev: at.checked_add(1).ok_or(Error::Argument)?,
+                        pruned: m.pruned.clone(),
                         ..Manifest::default()
                     };
                     for name in m.items.keys() {
@@ -726,6 +995,10 @@ impl Core {
         name: &str,
         m: &Manifest,
     ) -> Result<Option<(u64, Plain, bool)>, Error> {
+        // a pruned epoch's item is no item: its file (a stop's leftover, or one put back) is never read
+        if m.pruned_name(name) {
+            return Err(Error::Argument);
+        }
         let Some((rev, sealed)) = read_sealed(&g.file(keys, part.name(), name)?)? else {
             return match m.items.contains_key(name) {
                 true => {
@@ -929,11 +1202,69 @@ impl Core {
     }
 }
 
+/// The raw face's part (review A-6): `pqchat` only, else `Argument`.
+fn raw_part(part: ProfilePart) -> Result<(), Error> {
+    match part {
+        ProfilePart::PqChat => Ok(()),
+        _ => Err(Error::Argument),
+    }
+}
+
 fn remove(p: &Path) -> Result<(), Error> {
     match std::fs::remove_file(p) {
         Ok(()) => Ok(()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(_) => Err(Error::VaultIo),
+    }
+}
+
+/// One part of the store through the raw face ([`Core::get_raw`], [`Core::put_raw`], [`Core::delete_raw`],
+/// [`Core::delete_raw_unread`], [`Core::prune_raw`], [`Core::pruned_raw`]): what pqchat-core's adapter holds
+/// (plan W1). Only part `pqchat` answers (another part's calls are `Argument`, review A-6). Its calls are blocking work. No
+/// `Debug`.
+#[derive(Clone)]
+pub struct RawPart {
+    core: Arc<Core>,
+    part: ProfilePart,
+}
+
+impl RawPart {
+    pub fn new(core: Arc<Core>, part: ProfilePart) -> RawPart {
+        RawPart { core, part }
+    }
+
+    pub fn part(&self) -> ProfilePart {
+        self.part
+    }
+
+    /// [`Core::get_raw`] in this part.
+    pub fn get(&self, name: &str) -> Result<Option<Item>, Error> {
+        self.core.get_raw(self.part, name)
+    }
+
+    /// [`Core::put_raw`] in this part.
+    pub fn put(&self, name: &str, expected: u64, bytes: &[u8]) -> Result<(), Error> {
+        self.core.put_raw(self.part, name, expected, bytes)
+    }
+
+    /// [`Core::delete_raw`] in this part.
+    pub fn delete(&self, name: &str, expected: u64) -> Result<(), Error> {
+        self.core.delete_raw(self.part, name, expected)
+    }
+
+    /// [`Core::delete_raw_unread`] in this part.
+    pub fn delete_unread(&self, name: &str) -> Result<(), Error> {
+        self.core.delete_raw_unread(self.part, name)
+    }
+
+    /// [`Core::prune_raw`] in this part.
+    pub fn prune(&self, session: &str, epoch: u64) -> Result<(), Error> {
+        self.core.prune_raw(self.part, session, epoch)
+    }
+
+    /// [`Core::pruned_raw`] in this part.
+    pub fn pruned(&self, session: &str) -> Result<Option<u64>, Error> {
+        self.core.pruned_raw(self.part, session)
     }
 }
 

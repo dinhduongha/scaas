@@ -142,7 +142,7 @@ case "$FAMILY" in
         # NET-EVM-13: the book by the chain's key (DEPLOY_NAME for a chain not in chain-uids.json), a named fail first
         G0="$(cast block 0 --field hash --rpc-url "$NET")"
         K="$(python3 -I script/deploybook.py key "$C" "$G0")"
-        # NET-EVM-06 / NET-EVM-18: a profile whose fork is not amsterdam (src/chains/<key>/profile.json evmFork) takes no
+        # NET-EVM-06 / NET-EVM-18: a chain profile whose fork is not amsterdam (src/chains/<key>/chain-profile.json evmFork) takes no
         # whole SCaaS set, refused by name before anything is sent; a single contract deploys there through
         # script/forkcheck.py deploy (the five checks); a key without the file is refused (FORKCHECK_PROFILE) but the reset
         # chain and a local anvil (local-…-testnet)

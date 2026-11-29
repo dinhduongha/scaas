@@ -162,6 +162,8 @@ pub struct Profiles {
 /// tightened only when it holds `profiles.json` or `p/`, else `ProfileRootUnsafe`; on Unix a root another user owns
 /// `ProfileRootUnsafe` (its owner against the process's uid: `/proc/self`'s owner on Linux, else a probe file's).
 fn prepare_root(root: &Path) -> Result<(), Error> {
+    // trailing separators dropped: `lstat("link/")` follows the link (review H-10)
+    let root = &root.components().collect::<PathBuf>();
     let m = match std::fs::symlink_metadata(root) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             if let Some(parent) = root.parent() {
@@ -728,6 +730,18 @@ impl Profiles {
     /// unprotected one. A profile with no public name (hidden) is not opened by id: `ProfileOpen`, its row dropped, and a
     /// planted hint on it removed.
     pub fn open(&self, id: &str, passphrase: Option<&[u8]>) -> Result<OpenProfile, Error> {
+        self.open_by(id, Wrap::Pass(passphrase))
+    }
+
+    /// [`Profiles::open`] by the profile's `platform` wrap (spec §7.1 `K_plat`, §7.6; plan W3b): `secret` the platform secret of
+    /// handle `scaas.profile.<id>.unlock` and the envelope's `platform.salt` ([`Profiles::platform_salt`]). `ProfileOpen` for a
+    /// profile with no platform wrap (an unprotected one, a hidden one), a wrong or all-zero secret or an altered wrap; no KDF
+    /// runs.
+    pub fn open_platform(&self, id: &str, secret: &[u8]) -> Result<OpenProfile, Error> {
+        self.open_by(id, Wrap::Platform(secret))
+    }
+
+    fn open_by(&self, id: &str, how: Wrap<'_>) -> Result<OpenProfile, Error> {
         let dir = self.p.join(id);
         let is_dir = std::fs::symlink_metadata(&dir).is_ok_and(|m| m.is_dir());
         if !is_id(id) || !is_dir {
@@ -746,9 +760,13 @@ impl Profiles {
             self.drop_row(id)?;
             return Err(Error::ProfileOpen);
         };
-        let keys = match env.state {
-            State::Protected => Some(self.unwrap(&env, passphrase.ok_or(Error::Argument)?)?),
-            State::Unprotected => None,
+        let keys = match (env.state, how) {
+            (State::Protected, Wrap::Pass(p)) => {
+                Some(self.unwrap(&env, p.ok_or(Error::Argument)?)?)
+            }
+            (State::Protected, Wrap::Platform(s)) => Some(crate::platform::unwrap(&env, s)?),
+            (State::Unprotected, Wrap::Pass(_)) => None,
+            (State::Unprotected, Wrap::Platform(_)) => return Err(Error::ProfileOpen),
         };
         let mut name = hint.clone();
         if let Some(keys) = &keys {
@@ -764,7 +782,7 @@ impl Profiles {
                 let mut e = env.clone();
                 e.name = None;
                 e.rev = e.rev.checked_add(1).ok_or(Error::ProfileFormat)?;
-                let sealed = crate::hidden::seal_label(keys, id, e.rev, &label.name, true);
+                let sealed = crate::hidden::seal_label(keys, id, e.rev, &label.name, true, None);
                 keys.lock();
                 e.label = Some(sealed?);
                 file::write(&dir, &dir.join(envelope::FILE), &e.json()?)?;
@@ -795,8 +813,9 @@ impl Profiles {
         env.name = Some(name.into());
         env.rev = env.rev.checked_add(1).ok_or(Error::ProfileFormat)?;
         if let Some(keys) = opened.core.keys() {
+            let platform = env.platform.as_ref().map(|p| p.id.as_str());
             env.label = Some(crate::hidden::seal_label(
-                &keys, &env.id, env.rev, name, false,
+                &keys, &env.id, env.rev, name, false, platform,
             )?);
         }
         let b = env.json()?;
@@ -806,7 +825,7 @@ impl Profiles {
 
     /// An open's end, under the instance lock `instance` of `p/<env.id>/`, after the envelope's checks and its wrap and label opened: the store
     /// core opened against the anchor, a lower generation removed (spec §7.3), the keychain's `protected` marker written when
-    /// missing. `name` and `hidden` are the sealed label's (an unprotected profile: its hint, visible). `keys` are locked on a
+    /// missing and, without a `platform` wrap, its `unlock` item removed (best-effort). `name` and `hidden` are the sealed label's (an unprotected profile: its hint, visible). `keys` are locked on a
     /// failure.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn finish(
@@ -860,6 +879,10 @@ impl Profiles {
             let marker = keychain_name(&env.id, "protected");
             if kc.get(&marker)?.is_none() {
                 kc.put(&marker, b"1")?;
+            }
+            // a platform key no wrap names (a re-seal's or `hide()`'s delete that failed, review A-7): removed best-effort
+            if env.platform.is_none() {
+                let _ = kc.delete(&keychain_name(&env.id, "unlock"));
             }
         }
         Ok(opened)
@@ -982,10 +1005,19 @@ impl Profiles {
     }
 }
 
+/// How [`Profiles::open`] opens a protected envelope: its `pass` wrap by a typed passphrase, or its `platform` wrap by a
+/// platform secret.
+#[derive(Clone, Copy)]
+enum Wrap<'a> {
+    Pass(Option<&'a [u8]>),
+    Platform(&'a [u8]),
+}
+
 /// The sealed label of a protected envelope at its `rev`: `{name, hidden}`, the name as stored. A label whose tag fails at the
 /// envelope's id and rev (the wrap opened, so `DEK_p` is right) is `ProfileRollback` (owner 2026-11-28, review F-2: an older
 /// envelope written back with its rev raised; a label damaged in place reads the same); anything else (not base64, a
-/// plaintext of no label form, a hidden label beside a platform wrap) `ProfileFormat`.
+/// plaintext of no label form, a hidden label beside a platform wrap, a `platform` that is not the envelope's `platform.id`:
+/// a wrap put back after a disable, or one the label does not name, controller 2026-11-28, review H-8) `ProfileFormat`.
 pub(crate) fn open_label(keys: &ProfileKeys, env: &Envelope) -> Result<OpenLabel, Error> {
     let sealed = B64
         .decode(env.label.as_deref().unwrap_or_default())
@@ -1000,6 +1032,7 @@ pub(crate) fn open_label(keys: &ProfileKeys, env: &Envelope) -> Result<OpenLabel
     let name = Zeroizing::new(l.name);
     if check_name(&name).ok().as_deref() != Some(name.as_str())
         || (l.hidden && env.platform.is_some())
+        || l.platform.as_deref() != env.platform.as_ref().map(|p| p.id.as_str())
     {
         return Err(Error::ProfileFormat);
     }
@@ -1063,10 +1096,12 @@ pub(crate) struct OpenLabel {
 }
 
 /// The profile's Matrix store (spec §5, §7.2; CLI-UPR-29): its directory `p/<id>/matrix/` and its store key, the one key that
-/// leaves the arena (matrix-rust-sdk needs its bytes). No `Debug`.
+/// leaves the arena (matrix-rust-sdk needs its bytes): `scaas_matrix::StoreKey::from_bytes(&mut store.key)` takes it and wipes
+/// this copy. The key sits in one heap buffer from the item's read to that call (review A-8: a `[u8; 32]` moved by value
+/// may leave stack copies no wipe sees). No `Debug`.
 pub struct MatrixStore {
     pub dir: PathBuf,
-    pub key: Zeroizing<Vec<u8>>,
+    pub key: Box<Zeroizing<[u8; 32]>>,
 }
 
 /// An open profile: its store core, its arena and its instance lock, until [`OpenProfile::lock`] or drop. No `Debug`.
@@ -1132,13 +1167,14 @@ impl OpenProfile {
                     .strip_prefix(HEAD)
                     .and_then(|r| r.strip_suffix(TAIL))
                     .ok_or(Error::VaultFormat)?;
-                let mut key = Zeroizing::new(vec![0u8; 32]);
+                let mut key = Box::new(Zeroizing::new([0u8; 32]));
                 match B64.decode_slice(b64, &mut key[..]) {
                     Ok(32) => return self.matrix_dir(key),
                     _ => return Err(Error::VaultFormat),
                 }
             }
-            let key = random_vec(32)?;
+            let mut key = Box::new(Zeroizing::new([0u8; 32]));
+            key.copy_from_slice(&random_vec(32)?);
             let b64 = Zeroizing::new(B64.encode(&key[..]));
             let pt = Zeroizing::new([HEAD, b64.as_bytes(), TAIL].concat());
             match self.core.put_if(ProfilePart::Sdk, MATRIX_KEY, None, &pt) {
@@ -1150,10 +1186,15 @@ impl OpenProfile {
         Err(Error::StoreConflict)
     }
 
-    fn matrix_dir(&self, key: Zeroizing<Vec<u8>>) -> Result<MatrixStore, Error> {
+    /// `p/<id>/matrix/` made when missing; anything there but a real directory (a planted symlink, a file) is `ProfileFormat`
+    /// (review H-11: a link would put the store and its lock elsewhere, outside the profile's delete).
+    fn matrix_dir(&self, key: Box<Zeroizing<[u8; 32]>>) -> Result<MatrixStore, Error> {
         let dir = self.core.dir().join("matrix");
         mkdir(&dir)?;
-        Ok(MatrixStore { dir, key })
+        match std::fs::symlink_metadata(&dir) {
+            Ok(m) if m.is_dir() => Ok(MatrixStore { dir, key }),
+            _ => Err(Error::ProfileFormat),
+        }
     }
 
     /// Locks the profile (spec §10 "lock"): the stores refuse every later call (`ProfileLocked`), the arena is destroyed, the
@@ -1163,9 +1204,11 @@ impl OpenProfile {
     }
 
     /// The lock's steps but the instance lock, which is returned (`None` when already locked): a delete keeps it across the
-    /// tombstone's rename.
+    /// tombstone's rename. A write in flight (a re-seal's commit, a detached raw write) is waited for, its store write lock
+    /// at most 120 s, before the current generation's keys are locked and the instance lock goes (review H-5).
     pub(crate) fn release(&self) -> Option<File> {
         self.core.close();
+        let _w = self.core.wait_lock();
         if let Some(k) = self.core.keys() {
             k.lock();
         }
@@ -1195,8 +1238,15 @@ impl Profiles {
     /// Whether the test hook stops a delete or a migration after `step` (as if the process died there: `VaultIo`).
     #[cfg(feature = "test-hooks")]
     pub(crate) fn died(&self, step: crate::Step) -> Result<(), Error> {
-        let mut h = self.hook.lock().unwrap_or_else(PoisonError::into_inner);
-        match h.as_mut().is_some_and(|f| f(step)) {
+        // out of its lock while it runs: a hook may call into these profiles again (its nested steps see no hook)
+        let mut h = self
+            .hook
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        let stop = h.as_mut().is_some_and(|f| f(step));
+        *self.hook.lock().unwrap_or_else(PoisonError::into_inner) = h;
+        match stop {
             true => Err(Error::VaultIo),
             false => Ok(()),
         }

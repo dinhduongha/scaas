@@ -63,8 +63,8 @@ async fn ev_of(w: &World, from: &Acc, s: &Signed, counter: u64, mxid: &str) -> R
 /// `s` in use on alice's crate with its stores confirmed and their spend consented.
 async fn in_use(w: &World, s: &Signed) -> Arc<OpenEpoch> {
     let ep = w.pq.use_epoch(&sref(&s.e), s.open()).await.unwrap();
-    w.pq.confirm_stores(&ep).unwrap();
-    w.pq.accept(&sref(&s.e), true).unwrap();
+    w.pq.confirm_stores(&ep).await.unwrap();
+    w.pq.accept(&sref(&s.e), true).await.unwrap();
     ep
 }
 
@@ -152,7 +152,7 @@ async fn created_room_unencrypted_and_bound_by_create() {
         .await
         .unwrap();
     assert_eq!(
-        w.pq.room_session(&room).unwrap(),
+        w.pq.room_session(&room).await.unwrap(),
         Some(b.session_id.clone())
     );
     // the room serves that session only
@@ -168,15 +168,15 @@ async fn created_room_unencrypted_and_bound_by_create() {
         .accept
         .store(false, std::sync::atomic::Ordering::SeqCst);
     assert!(w.pq.confirm(p).await.is_err());
-    assert_eq!(w.pq.room_session(&free).unwrap(), None, "released");
-    assert_eq!(w.pq.consent(&sid).unwrap(), None, "not accepted");
+    assert_eq!(w.pq.room_session(&free).await.unwrap(), None, "released");
+    assert_eq!(w.pq.consent(&sid).await.unwrap(), None, "not accepted");
     w.net
         .accept
         .store(true, std::sync::atomic::Ordering::SeqCst);
     let b = confirmed(&w.pq, w.pq.create(req(&free, 5)).await)
         .await
         .unwrap();
-    assert_eq!(w.pq.room_session(&free).unwrap(), Some(b.session_id));
+    assert_eq!(w.pq.room_session(&free).await.unwrap(), Some(b.session_id));
 }
 
 /// Every `Bound` answer is told to the transport (`bound`), the first bind and each later use alike: a fresh device or a new
@@ -345,7 +345,7 @@ async fn room_named_by_two_sessions() {
     let e = ev_of(&w, &w.carol, &s2, 0, CAROL).await;
     w.pq.matrix_event(&room, e).await.unwrap();
     assert!(w.pq.timeline(&s2.e.session_id).is_empty());
-    assert_eq!(w.pq.pending(&s1.e.session_id).unwrap(), 1);
+    assert_eq!(w.pq.pending(&s1.e.session_id).await.unwrap(), 1);
 }
 
 /// alice's session over a room her client created, `members` and the `sealedInfo` map `matrix`, created by her crate, the
@@ -433,7 +433,7 @@ async fn invites_only_bound_ids_once_complete() {
         w.pq.matrix_event(&r0, e).await.unwrap(),
         MatrixIn::Read(Incoming::Shown(_))
     ));
-    assert_eq!(w.pq.matrix_ids_of(&w.carol.ua).unwrap(), [CAROL]);
+    assert_eq!(w.pq.matrix_ids_of(&w.carol.ua).await.unwrap(), [CAROL]);
     let r = w.pq.sync_room(&s, &ep, None, &me(&w.alice)).await.unwrap();
     assert_eq!(
         (r.invited, r.unbound, r.failed),
@@ -536,8 +536,8 @@ async fn room_id_in_no_chain_write() {
         )
         .await
         .unwrap();
-    w.pq.confirm_stores(&ep).unwrap();
-    w.pq.consent_chain_spend(&s.session_id, true).unwrap();
+    w.pq.confirm_stores(&ep).await.unwrap();
+    w.pq.consent_chain_spend(&s.session_id, true).await.unwrap();
     child(&w.net, HOME, &b.epoch_id, pqchat_core::model::ZERO32);
     let mut o = opts(&w);
     o.post = true;
@@ -635,7 +635,7 @@ async fn new_room_of_a_rekey_joined_once_confirmed() {
     let ep1 = w.pq.use_epoch(&sref(&s0.e), s1.open()).await.unwrap();
     assert_eq!(w.pq.join_room(&ep1).await.unwrap(), RoomUse::Unconfirmed);
     assert_eq!(c.acting(), 0);
-    w.pq.confirm_stores(&ep1).unwrap();
+    w.pq.confirm_stores(&ep1).await.unwrap();
     assert_eq!(w.pq.join_room(&ep1).await.unwrap(), RoomUse::Bound);
     assert_eq!(c.calls_of("join"), [room]);
 }
@@ -732,7 +732,7 @@ async fn card_binds_its_matrix_id() {
     };
     let b = card(&w.bob, BOB).await.unwrap();
     assert!(w.pq.add_card(CHAIN, &b.card, &b.sig).await.unwrap());
-    assert_eq!(w.pq.matrix_ids_of(&w.bob.ua).unwrap(), [BOB]);
+    assert_eq!(w.pq.matrix_ids_of(&w.bob.ua).await.unwrap(), [BOB]);
     let none = card(&w.alice, "").await.unwrap();
     assert!(!w.pq.add_card(CHAIN, &none.card, &none.sig).await.unwrap());
     // carol's card, signed by bob's key
@@ -745,7 +745,7 @@ async fn card_binds_its_matrix_id() {
         code(w.pq.add_card(CHAIN, &forged, &by_bob.sig).await),
         "CardRefused"
     );
-    assert!(w.pq.matrix_ids_of(&w.carol.ua).unwrap().is_empty());
+    assert!(w.pq.matrix_ids_of(&w.carol.ua).await.unwrap().is_empty());
     let (room, ep) = alice_creates(
         &w,
         &[&w.bob, &w.carol],
@@ -858,7 +858,7 @@ async fn room_joined_before_used_when_its_members_check() {
             RoomUse::Refused(RoomRefusal::JoinedBefore),
             "nonce {nonce}"
         );
-        assert_eq!(w.pq.room_session(&room).unwrap(), None);
+        assert_eq!(w.pq.room_session(&room).await.unwrap(), None);
     }
     assert!(c.calls_of("join").is_empty());
 }

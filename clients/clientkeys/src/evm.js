@@ -1713,7 +1713,7 @@ function feePolicy(m, { maxFee = 0, feeRecipient, relayer }, basis) {
 /** The server's typed data must be the payment the user was shown: a `UAMetaTransfer` (ua-mtx-merge R20, R46: the token's one
  *  payment struct, `mtxPay`) from `account` to `payee`, both 32-byte ids (`padId` of a native address), of `amount` (in the
  *  token's `decimals`) with the request's `entryRef`, on the request's lane `payLane(entryRef)` with nonce 0, in the domain of
- *  `expectedToken` (the signer's own profile, CLI-SGN-08) salted with its own `chainUid` (CLI-SGN-33), the fee within
+ *  `expectedToken` (the signer's own chain profile, CLI-SGN-08) salted with its own `chainUid` (CLI-SGN-33), the fee within
  *  `maxFee` (default 0), a near deadline (CLI-SGN-05). `payee`, `entryRef`, `expectedToken` and `amount` are required; the
  *  server supplies only `validUntil` and the fee fields. Returns {digest, payee, token, entryRef, feeMode, fee, feeRecipient,
  *  relayer}. */
@@ -3118,9 +3118,9 @@ export function buildLiquidityOrder({
 }
 
 /** A liquidity order that is exactly the one the client built (spec 2026-11-10-dex-liquidity.md §12; CLI-SGN-49 proposed):
- *  the DEX on the profile's DEX list and liquidity-capable (`liquidityDexes`), the reader on the profile's list for its manager
+ *  the DEX on the chain profile's DEX list and liquidity-capable (`liquidityDexes`), the reader on the chain profile's list for its manager
  *  (`readers`: `{manager: [reader, ...]}`), nonce < 2^128, at most eight inputs, outputs and extra tokens, no repeated or
- *  shared token, no outside input or position under a derived `from` (`scaasTokens`: the profile's SCaaS tokens with the ledger
+ *  shared token, no outside input or position under a derived `from` (`scaasTokens`: the chain profile's SCaaS tokens with the ledger
  *  on), no outside output or position for a derived recipient, a recipient that is no plan token and not the manager, fee at
  *  most 1 %, `tickLower < tickUpper`, the position fields consistent, no partial withdraw or fee collect without the received
  *  position (`partial`), no `RelayFeeRouter` wrap (C10). Returns {digest, warnings, display}; `display.givesWholePosition`

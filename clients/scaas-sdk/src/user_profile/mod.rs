@@ -2,14 +2,16 @@
 //! `user_profile` (feature `user-profile`; spec docs/superpowers/specs/2026-11-27-user-profiles.md, rules CLI-UPR-* of
 //! docs/clients/scaas-sdk.md §12): many protected local profiles. The store is the crate `scaas-profile` (owner
 //! 2026-11-27, CLI-UPR-02's Change: an app's build without the SDK holds a profile with it); this module adds what needs the
-//! SDK. Built so far: the store's `SecureStore` face ([`PartStore`]) and the mapping of its codes (plan UP5); the profiles
-//! over the crate ([`UserProfiles`]), an open profile's `Sdk`, stores and lock ([`UserProfile`]), `Sdk::close` at lock, the
-//! events (plan UP6); the re-seal's calls and the refusal of every secret-creating call on an unprotected profile's `Sdk`
-//! (plan UP7); hidden profiles: `create_hidden`, `open_hidden`, `hide`, `show`, `rename` (plan UP8); delete with the seeds'
-//! backups checked, `delete_locked`, `rebuild_index`, the migration of the CLI's store into "default" and the refusal of
-//! every vault call on it until it is sealed (plan UP9); the settings with the rule of spec §7.7, export, and import in two
-//! calls with the keystore checked by the SDK's parser and `sdk.state`'s operations marked `imported` (plan UP10). Outside the
-//! binding surface in wave 1. UNAUDITED.
+//! SDK. Built: the store's `SecureStore` face ([`PartStore`]) and the mapping of its codes (plan UP5); the profiles over the
+//! crate ([`UserProfiles`]), an open profile's `Sdk`, stores and lock ([`UserProfile`]), `Sdk::close` at lock, the events
+//! (plan UP6); the re-seal's calls and the refusal of every secret-creating call on an unprotected profile's `Sdk` (plan
+//! UP7); hidden profiles: `create_hidden`, `open_hidden`, `hide`, `show`, `rename` (plan UP8); delete with the seeds' backups
+//! checked, `delete_locked`, `rebuild_index`, the migration of the CLI's store into "default" and the refusal of every vault
+//! call on it until it is sealed (plan UP9); the settings with the rule of spec §7.7, export, and import in two calls with
+//! the keystore checked by the SDK's parser and `sdk.state`'s operations marked `imported` (plan UP10); wave 2: part
+//! `pqchat`'s raw face [`UserProfile::pqchat_part`] (W1), the closers of [`UserProfile::on_lock`] and
+//! [`UserProfile::matrix_store`] (W2), platform unlock (W3b), the settings applied to the chain profiles at
+//! [`UserProfile::sdk`] (`apply`, W6). The calls added in wave 2 are Rust-only until plan W7's bindings. UNAUDITED.
 pub use scaas_profile::settings::{
     Caps, ChainSettings, CredentialKind, CredentialRef, Endpoint, EndpointList, ReviewItem, Setting,
 };
@@ -17,7 +19,7 @@ pub use scaas_profile::{
     check_name, keychain_name, name_key, same_name, Anchor, ConfirmDeleteUnreadable,
     ConfirmPurgeTombstones, ConfirmRebuildIndex, Core, CoreOpen, Error, Head, HiddenMatch, Item,
     KdfParams, Manifest, MatrixStore, Plain, ProfileEvent, ProfileInfo as UserProfileInfo,
-    ProfileKeychain, ProfilePart, ProfileSettings, Verdict, WriteGuard, PART_MAX,
+    ProfileKeychain, ProfilePart, ProfileSettings, RawPart, Step, Verdict, WriteGuard, PART_MAX,
 };
 
 use crate::error::SdkError;
@@ -33,6 +35,8 @@ use scaas_profile::{OpenProfile, Profiles};
 use scaas_ua::wallet::SecretBytes;
 use std::sync::Arc;
 use zeroize::Zeroizing;
+
+mod apply;
 
 /// What [`UserProfiles::new`] takes (spec §11).
 pub struct ProfilesConfig {
@@ -151,9 +155,38 @@ impl ImportReview {
 
 const STATE: &str = "sdk.state";
 
-/// How a protected profile opens (spec §11; the platform unlock is wave 2).
+/// How a protected profile opens (spec §11): its passphrase, typed, or its platform wrap through the configured
+/// authenticator's platform secret (plan W3b, spec §7.6).
 pub enum ProfileUnlock {
     Passphrase(Arc<SecretBytes>),
+    Platform,
+}
+
+/// The platform secret of profile `id`'s key `scaas.profile.<id>.unlock` with `salt`, written by `auth` into a fresh 32-byte
+/// secret: `AuthenticatorRefused` for no authenticator, a refusal or a secret the app never wrote (all zero, `prf.rs`).
+async fn platform_secret(
+    auth: &Option<Arc<dyn Authenticator>>,
+    id: &str,
+    salt: Vec<u8>,
+    policy: Option<crate::platform::KeyPolicy>,
+) -> Result<Arc<SecretBytes>, SdkError> {
+    let auth = auth.clone().ok_or(SdkError::AuthenticatorRefused)?;
+    let out = Arc::new(SecretBytes::new(32)?);
+    let reason = match policy {
+        Some(_) => "enable profile unlock",
+        None => "unlock profile",
+    };
+    auth.platform_secret(
+        keychain_name(id, "unlock"),
+        salt,
+        reason.into(),
+        policy,
+        out.clone(),
+    )
+    .await
+    .map_err(|_| SdkError::AuthenticatorRefused)?;
+    crate::vault::prf::written(&out)?;
+    Ok(out)
 }
 
 /// What [`UserProfile::sdk`] takes: the store, the authenticator and the limits are the profile's.
@@ -228,9 +261,19 @@ impl UserProfiles {
         unlock: Option<ProfileUnlock>,
     ) -> Result<Arc<UserProfile>, SdkError> {
         let p = self.profiles.clone();
-        let open = run(move || match unlock {
-            Some(ProfileUnlock::Passphrase(pass)) => pass.with(|b| p.open(&id, Some(b))),
-            None => p.open(&id, None),
+        let secret = match unlock {
+            Some(ProfileUnlock::Platform) => {
+                let (q, i) = (p.clone(), id.clone());
+                let salt = run(move || q.platform_salt(&i)).await?;
+                let salt = salt.ok_or(SdkError::ProfileOpen)?;
+                Some(platform_secret(&self.authenticator, &id, salt, None).await?)
+            }
+            _ => None,
+        };
+        let open = run(move || match (unlock, secret) {
+            (_, Some(s)) => s.with(|b| p.open_platform(&id, b)),
+            (Some(ProfileUnlock::Passphrase(pass)), _) => pass.with(|b| p.open(&id, Some(b))),
+            _ => p.open(&id, None),
         })
         .await?;
         Ok(self.profile(open))
@@ -378,6 +421,7 @@ impl UserProfiles {
             sdk: tokio::sync::Mutex::new(None),
             authenticator: self.authenticator.clone(),
             limits: self.limits.clone(),
+            closers: std::sync::Mutex::new(Some(vec![])),
         })
     }
 
@@ -398,6 +442,35 @@ pub struct UserProfile {
     sdk: tokio::sync::Mutex<Option<Arc<Sdk>>>,
     authenticator: Option<Arc<dyn Authenticator>>,
     limits: Limits,
+    /// the closers of [`UserProfile::on_lock`]; `None` once `lock` or `delete` began (review D-4: one taking, so a closer
+    /// registered later is refused, never kept unrun)
+    closers: std::sync::Mutex<Option<Vec<Closer>>>,
+}
+
+/// What [`UserProfile::on_lock`] keeps: a future run once at lock.
+type Closer = std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>>;
+
+/// The bound of one closer at `lock` and `delete` (review D-5): the Matrix client's `close` waits at most 5 s for its setup
+/// task and 5 s for its store files.
+const CLOSER_BOUND: std::time::Duration = std::time::Duration::from_secs(15);
+
+type Closers = std::sync::Mutex<Option<Vec<Closer>>>;
+
+fn closers(m: &Closers) -> std::sync::MutexGuard<'_, Option<Vec<Closer>>> {
+    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+impl Drop for UserProfile {
+    /// Dropped without `lock` (review C-4: its `Sdk` may keep the store open): the closers left spawned on the caller's
+    /// runtime.
+    fn drop(&mut self) {
+        let all = closers(&self.closers).take().unwrap_or_default();
+        if let Ok(h) = tokio::runtime::Handle::try_current() {
+            for c in all {
+                h.spawn(c);
+            }
+        }
+    }
 }
 
 impl UserProfile {
@@ -408,13 +481,29 @@ impl UserProfile {
         if let Some(s) = held.as_ref() {
             return Ok(s.clone());
         }
+        // review E-7: the profile's settings applied to the chain profiles and the limits; review H-1: an unprotected
+        // profile's only where they strengthen; review B-8: a credential file's read on a blocking thread
+        let open = self.open.clone();
+        let (mut chain_profiles, mut limits) = (config.chain_profiles, self.limits.clone());
+        let (chain_profiles, limits) = tokio::task::spawn_blocking(move || {
+            let s = open.settings()?;
+            apply::apply(
+                &s,
+                &mut chain_profiles,
+                &mut limits,
+                open.core().protected(),
+            )?;
+            Ok::<_, SdkError>((chain_profiles, limits))
+        })
+        .await
+        .map_err(|_| SdkError::Internal)??;
         let s = Sdk::open(SdkConfig {
-            profiles: config.chain_profiles,
+            chain_profiles,
             store: PartStore::new(self.open.core().clone(), ProfilePart::Sdk)?,
             authenticator: self.authenticator.clone(),
             rp_id: config.rp_id,
             runtime: config.runtime,
-            limits: self.limits.clone(),
+            limits,
             clock: config.clock,
             gas_tables: config.gas_tables,
         })
@@ -493,6 +582,46 @@ impl UserProfile {
         run(move || passphrase.with(|s| p.hide(&open, s))).await
     }
 
+    /// Turns on platform unlock of this open, protected, visible profile on this device (spec §7.6, O4, O11): `policy` must have
+    /// `biometry_current_set` and `invalidated_by_enrollment` both (`Argument`, nothing asked); a hidden profile `Argument`;
+    /// `passphrase` typed, checked against the wrap (`ProfileOpen`, nothing asked); then the authenticator's platform secret of the key
+    /// `scaas.profile.<id>.unlock` under `policy` with a fresh 32-byte salt (`AuthenticatorRefused`: none, a refusal, a secret
+    /// the app never wrote), then the `platform` wrap written. The client says first: "every fingerprint or face enrolled in
+    /// this OS account opens this profile on this device". Rust-only until plan W7's bindings.
+    pub async fn enable_platform_unlock(
+        &self,
+        passphrase: Arc<SecretBytes>,
+        policy: crate::platform::KeyPolicy,
+    ) -> Result<(), SdkError> {
+        if !(policy.biometry_current_set && policy.invalidated_by_enrollment) {
+            return Err(SdkError::Argument);
+        }
+        let info = self.open.info();
+        self.open.core().live()?;
+        if !info.protected {
+            return Err(SdkError::ProfilePassphraseRequired);
+        }
+        if info.hidden {
+            return Err(SdkError::Argument);
+        }
+        // review B-5: the passphrase checked before the authenticator is asked (no platform key made, no prompt, on a wrong
+        // one); `enable_platform` checks it again under its lock
+        let (open, pass) = (self.open.clone(), passphrase.clone());
+        run(move || pass.with(|p| open.verify_passphrase(p))).await?;
+        let salt = scaas_ua::wallet::ProfileKeys::random_bytes(32)?;
+        let secret =
+            platform_secret(&self.authenticator, &info.id, salt.to_vec(), Some(policy)).await?;
+        let open = self.open.clone();
+        run(move || passphrase.with(|p| secret.with(|s| open.enable_platform(p, &salt, s)))).await
+    }
+
+    /// Turns platform unlock off (spec §7.6): the `platform` wrap and the keychain item `scaas.profile.<id>.unlock` dropped.
+    /// No passphrase. Rust-only until plan W7's bindings.
+    pub async fn disable_platform_unlock(&self) -> Result<(), SdkError> {
+        let open = self.open.clone();
+        run(move || open.disable_platform()).await
+    }
+
     /// Shows this hidden profile (spec §8): its public name and row written (`ProfileNameTaken` when a visible profile has
     /// the name). No passphrase.
     pub async fn show(&self) -> Result<(), SdkError> {
@@ -532,14 +661,14 @@ impl UserProfile {
     }
 
     /// Deletes this profile (spec §10): with a seed whose backup is `pending` `unbacked` is required, and the name typed again
-    /// (`ConfirmationMissing` for either, nothing changed); then the profile is locked as by [`UserProfile::lock`] (its `Sdk`
-    /// closed) and removed by tombstone. The keychain items go with it.
+    /// (`ConfirmationMissing` for either, nothing changed); then the profile is locked as by [`UserProfile::lock`] (its closers,
+    /// then its `Sdk` closed, in that order: review D-4) and removed by tombstone. The keychain items go with it. A store
+    /// failure after that returns its code with the profile locked (the store's delete locks it first; review B-9).
     pub async fn delete(
         self: Arc<Self>,
         confirm: ConfirmDeleteProfile,
         unbacked: Option<ConfirmDeleteUnbacked>,
     ) -> Result<(), SdkError> {
-        let held = self.sdk.lock().await;
         if self.delete_preview().await?.unbacked > 0 && unbacked.is_none() {
             return Err(SdkError::ConfirmationMissing);
         }
@@ -550,7 +679,8 @@ impl UserProfile {
         if !typed {
             return Err(SdkError::ConfirmationMissing);
         }
-        if let Some(s) = held.as_ref() {
+        self.run_closers().await;
+        if let Some(s) = self.sdk.lock().await.as_ref() {
             s.close().await;
         }
         let (p, open) = (self.profiles.clone(), self.open.clone());
@@ -570,8 +700,8 @@ impl UserProfile {
     }
 
     /// Replaces the settings (spec §7.7): on a protected profile a change that could weaken it needs `passphrase`, typed
-    /// (`Argument` without it, `ProfileOpen` when wrong); a change that only strengthens needs none. Applying them to the
-    /// chain profiles is the CLI's and the TUI's (wave 2).
+    /// (`Argument` without it, `ProfileOpen` when wrong); a change that only strengthens needs none. [`UserProfile::sdk`]
+    /// applies them to the chain profiles and limits its `Sdk` opens with (review E-7); an open `Sdk` keeps those it opened with.
     pub async fn set_settings(
         &self,
         s: ProfileSettings,
@@ -609,38 +739,101 @@ impl UserProfile {
     }
 
     /// The `SecureStore` face of part `part` for an app core (the part `profile` is the manifests' and no `ProfilePart`). The part
-    /// `sdk` is the profile's own `Sdk`'s, reached only through [`UserProfile::sdk`]: `Argument` (review C-6).
+    /// `sdk` is the profile's own `Sdk`'s, reached only through [`UserProfile::sdk`]: `Argument` (review C-6); the part `pqchat`
+    /// is the raw face's alone, [`UserProfile::pqchat_part`]: `Argument` (plan W1).
     pub fn part_store(&self, part: ProfilePart) -> Result<Arc<dyn SecureStore>, SdkError> {
-        if part == ProfilePart::Sdk {
+        if matches!(part, ProfilePart::Sdk | ProfilePart::PqChat) {
             return Err(SdkError::Argument);
         }
         self.open.core().live()?;
         Ok(PartStore::new(self.open.core().clone(), part)?)
     }
 
+    /// Part `pqchat` through the store's raw face (plan W1, review E-1): pqchat-core's `ProfileStore` is built over it (spec
+    /// §11's `pqchat_store`, which would make the SDK depend on pqchat-core). The part's only writer: its stored rev is
+    /// pqchat-core's revision. Rust-only; its calls are blocking work. `ProfileLocked` after lock (and every call of a handle
+    /// taken before); `ProfilePassphraseRequired` on an unprotected profile (the part is sealed only; review C-2).
+    pub fn pqchat_part(&self) -> Result<RawPart, SdkError> {
+        let core = self.open.core();
+        core.live()?;
+        if !core.protected() {
+            return Err(SdkError::ProfilePassphraseRequired);
+        }
+        Ok(RawPart::new(core.clone(), ProfilePart::PqChat))
+    }
+
     /// Accepts the item `name` of `part` as it is stored after `Event::ProfileRollback` (spec §7.2: it reads, and writes to
     /// it are refused until the user accepts, as the keystore's `accept_rollback`): its manifest entry re-anchored at its
-    /// current rev. An item not rolled back: nothing.
+    /// current rev. An item not rolled back: nothing. Part `pqchat`: `Argument` (review H-2: a counter re-anchored below one
+    /// used would be used twice, CTR-CHAT-12; pqchat-core's remedy is `start_device` with a new device id), as the store's.
     pub async fn accept_rollback(&self, part: ProfilePart, name: String) -> Result<(), SdkError> {
+        if part == ProfilePart::PqChat {
+            return Err(SdkError::Argument);
+        }
         let core = self.open.core().clone();
         run(move || core.accept_rollback(part, &name)).await
     }
 
-    /// The Matrix store's directory and key (CLI-UPR-29).
+    /// The Matrix store's directory `p/<id>/matrix/` and its 32-byte key, a sealed item of part `sdk` made once (CLI-UPR-29,
+    /// spec §5, §7.2): every call gives the same key until the profile is deleted, across lock, reopen and re-seal. The one key
+    /// that leaves the arena: hand it to `scaas_matrix::StoreKey::from_bytes(&mut store.key)`, which wipes this copy; one
+    /// Matrix client per open profile, its `close` registered by [`UserProfile::on_lock`]. `ProfileLocked` after lock,
+    /// `ProfilePassphraseRequired` on an unprotected profile. Blocking work (review D-8): the first call writes the item under
+    /// the store write lock (up to 120 s while a re-seal runs), every call reads and unseals it; call it off the async threads.
     pub fn matrix_store(&self) -> Result<MatrixStore, SdkError> {
         Ok(self.open.matrix_store()?)
     }
 
-    /// Locks the profile (spec §10 "lock"): `Sdk::close` (its closed flag first, then every seed and hidden set locked: review
-    /// C-1), then the stores closed, the arena destroyed and the instance lock released. Returns the abandoned hidden
-    /// operations. Again: nothing more.
+    /// Registers `closer`, run once when this profile locks (plan W2; spec §10 "lock" and "switch", CLI-UPR-29, CLI-PQC-20):
+    /// at [`UserProfile::lock`] and [`UserProfile::delete`] the closers run in order, before the `sdk` mutex is taken,
+    /// `Sdk::close` and the stores close (so the profile's Matrix client, registered here with its `close`, is closed first,
+    /// while `matrix_store()` and `sdk()` still answer); each as its own task awaited at most 15 s (review D-5: one that
+    /// panics or overruns is dropped there, and the lock goes on); at a drop without `lock` (review C-4) they are spawned on the
+    /// caller's Tokio runtime (none without one). A closer must not wait on this profile's `lock()`. Rust-only.
+    /// `ProfileLocked` after lock, and once `lock` or `delete` began (review D-4).
+    pub fn on_lock(
+        &self,
+        closer: impl std::future::Future<Output = ()> + Send + 'static,
+    ) -> Result<(), SdkError> {
+        self.open.core().live()?;
+        closers(&self.closers)
+            .as_mut()
+            .ok_or(SdkError::ProfileLocked)?
+            .push(Box::pin(closer));
+        Ok(())
+    }
+
+    /// Every registered closer, run once in order (taken out first, so none runs twice and none registers after), each a
+    /// task awaited at most [`CLOSER_BOUND`] (aborted past it; a panic ends at its join).
+    async fn run_closers(&self) {
+        let all = closers(&self.closers).take().unwrap_or_default();
+        for c in all {
+            let task = tokio::spawn(c);
+            let abort = task.abort_handle();
+            if tokio::time::timeout(CLOSER_BOUND, task).await.is_err() {
+                abort.abort();
+            }
+        }
+    }
+
+    /// Locks the profile (spec §10 "lock"): the closers of [`UserProfile::on_lock`] first (the Matrix client), then
+    /// `Sdk::close` (its closed flag first, then every seed and hidden set locked: review C-1), then the stores closed (a write
+    /// in flight waited for, on a blocking thread), the arena destroyed and the instance lock released. Returns the abandoned
+    /// hidden operations. Again: nothing more.
     pub async fn lock(self: Arc<Self>) -> Vec<String> {
+        self.run_closers().await;
         let held = self.sdk.lock().await;
         let mut out = vec![];
         if let Some(s) = held.as_ref() {
             out = s.close().await;
         }
-        self.open.lock();
+        let open = self.open.clone();
+        // a failed join still leaves the profile locked: the drop of the last `OpenProfile` locks it
+        let _ = run(move || {
+            open.lock();
+            Ok(())
+        })
+        .await;
         out
     }
 }
@@ -651,6 +844,13 @@ impl UserProfile {
     /// The profile's store core (its call counter, its hooks).
     pub fn core(&self) -> Arc<Core> {
         self.open.core().clone()
+    }
+
+    /// The store's re-seal hook (`OpenProfile::reseal_hook`): `f` runs after each step of the next re-seals, may block there
+    /// (a re-seal holding the store write lock), and `true` stops it as if the process died (plan W1: pqchat-core's writer
+    /// through `change_passphrase`).
+    pub fn reseal_hook(&self, f: Box<dyn FnMut(scaas_profile::Step) -> bool + Send>) {
+        self.open.reseal_hook(f)
     }
 }
 

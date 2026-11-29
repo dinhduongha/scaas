@@ -5,9 +5,9 @@
 //! Every pin envelope runs scrypt (N = 2^15 … 2^17, 128 MiB at 2^17). UNAUDITED.
 use scaas_ua::keccak256;
 use scaas_ua::wallet::{
-    check_passphrase, AllowRollback, ContainerExpect, Error, ExpectedSender, ImportEntry,
-    KemKeyPair, Manifest, Network, PrfEnvelope, Recipient, RecipientId, SealedContainer, Unlock,
-    Vault, Wallet, PURPOSE_BACKUP,
+    check_passphrase, AllowRawDigest, AllowRollback, ContainerExpect, Error, ExpectedSender,
+    ImportEntry, KemKeyPair, Manifest, Network, PrfEnvelope, Recipient, RecipientId,
+    SealedContainer, Unlock, Vault, Wallet, PURPOSE_BACKUP,
 };
 use serde_json::Value;
 
@@ -1457,6 +1457,102 @@ fn key_lock_mark_kept_against_an_older_manifest() {
     n.open_label_vault(&before, Unlock::VaultPassphrase(PASS_SEED))
         .unwrap();
     assert!(n.manifest().key_locked.is_empty(), "the positive twin");
+}
+
+/// Plan W3 (`Vault::lock_key`): `forget_import` drops one held import from the arena (its key and its vault's DEK), listed
+/// as before; the other import stays held; the key-locked vault opens it again by its passphrase. An unlisted import is
+/// `Argument`, a locked wallet `WalletLocked`.
+#[test]
+fn forget_import_drops_one_held_import() {
+    let (w, v) = key_locked();
+    let m = w.manifest();
+    w.forget_import(Network::Evm, 1).unwrap();
+    assert_eq!(code(w.imported_key(Network::Evm, 1)), "Argument");
+    assert!(!w.label_open(LOCKED), "its DEK dropped");
+    assert_eq!(w.manifest(), m, "still listed and marked");
+    assert_eq!(
+        code(w.imported_key(Network::Evm, 0)),
+        "ok",
+        "the positive twin: the other import held"
+    );
+    assert_eq!(code(w.forget_import(Network::Evm, 5)), "Argument");
+    w.open_label_vault(&v, Unlock::VaultPassphrase(KEY_PASS))
+        .unwrap();
+    assert_eq!(code(w.imported_key(Network::Evm, 1)), "ok");
+    w.lock();
+    assert_eq!(code(w.forget_import(Network::Evm, 1)), "WalletLocked");
+}
+
+/// Review A-1 = G-1 (CLI-UPR-24, spec §7.4): a handle taken before `forget_import` is refused `KeyRevoked`, never signs under
+/// the wiped (all-zero) secret: an ed25519 import (whose zero seed is a valid key), its imported UA, and the EVM twin. The
+/// positive twins: each handle signs before the drop, and a later import of the same bytes gives a handle that signs.
+#[test]
+fn forget_import_revokes_a_handle_taken_before() {
+    let digest = [7u8; 32];
+    for (net, kind) in [(Network::Solana, 0x0102), (Network::Evm, 0x0108)] {
+        let w = wallet("twelve_words");
+        let k = w.import_native_key(net, &[5; 32]).unwrap();
+        let ua = w.imported_ua_key(net, 0, kind).unwrap();
+        assert_eq!(
+            code(k.sign_digest(&digest, AllowRawDigest)),
+            "ok",
+            "{net:?}: control"
+        );
+        assert_eq!(
+            code(ua.sign_ua(&scaas_ua::purpose_tag("metatx").unwrap(), &digest)),
+            "ok",
+            "{net:?}: control"
+        );
+        w.forget_import(net, 0).unwrap();
+        assert_eq!(
+            code(k.sign_digest(&digest, AllowRawDigest)),
+            "KeyRevoked",
+            "{net:?}"
+        );
+        assert_eq!(
+            code(ua.sign_ua(&scaas_ua::purpose_tag("metatx").unwrap(), &digest)),
+            "KeyRevoked",
+            "{net:?}: UA"
+        );
+        let again = w.import_native_key(net, &[5; 32]).unwrap();
+        assert_eq!(
+            code(again.sign_digest(&digest, AllowRawDigest)),
+            "ok",
+            "{net:?}: again"
+        );
+        assert_eq!(
+            code(k.sign_digest(&digest, AllowRawDigest)),
+            "KeyRevoked",
+            "{net:?}: old"
+        );
+    }
+}
+
+/// Review B-1's reverse order (plan W3, CLI-UPR-24): a plain vault opened before any manifest holds the key; a later manifest
+/// that marks the import key-locked is taken and drops the held key (so no session keeps a key-locked key opened by the
+/// seed's passphrase). The positive twin: a manifest that does not mark it leaves the key held.
+#[test]
+fn key_lock_reverse_order_drops_the_held_key() {
+    let w = wallet("twelve_words");
+    w.ua_key(0x0102, 0, 0).unwrap();
+    w.import_native_key(Network::Evm, &[3; 32]).unwrap();
+    w.import_native_key(Network::Evm, &[4; 32]).unwrap();
+    let plain = w
+        .seal_label_vault("native-import:evm:1", PASS_SEED, None)
+        .unwrap();
+    let before = w.seal_label_vault("manifest", PASS_SEED, None).unwrap();
+    w.seal_label_vault(LOCKED, KEY_PASS, None).unwrap();
+    let after = w.seal_label_vault("manifest", PASS_SEED, None).unwrap();
+    for (m, held) in [(&after, false), (&before, true)] {
+        let o = wallet("twelve_words");
+        o.open_label_vault(&plain, Unlock::VaultPassphrase(PASS_SEED))
+            .unwrap();
+        assert_eq!(code(o.imported_key(Network::Evm, 1)), "ok", "control");
+        o.open_label_vault(m, Unlock::VaultPassphrase(PASS_SEED))
+            .unwrap();
+        assert_eq!(o.imported_key(Network::Evm, 1).is_ok(), held, "{held}");
+        assert_eq!(o.label_open("native-import:evm:1"), held, "{held}: DEK");
+    }
 }
 
 /// The backup and the device link leave a key-locked key out (held or not, its imported UA too) and `backup_left_out` says

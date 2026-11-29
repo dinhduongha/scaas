@@ -1,20 +1,21 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Profiles, the overlay and the data directory (CLI-SDK-17, R17). A release build takes the profiles compiled into it and no
-//! other; a `dev-profiles` build may take `--profiles <file>` and says so on every run. The overlay (JSON, unknown fields
-//! refused) may only add a credential by file or by an environment variable's name and lower the caps: it has no field for a
-//! `chain_uid`, a contract or an endpoint list.
+//! Chain profiles and the profile root (CLI-SDK-17, R17; CLI-UPR-16). A release build takes the chain profiles compiled into it
+//! and no other; a `dev-chain-profiles` build may take `--chain-profiles <file>` and says so on every run. The overlay is
+//! withdrawn: its credentials and lowered caps are the profile's settings (`profile set-settings`), which the SDK applies
+//! (review E-7). The root is `--data-dir`, else the platform's (spec §5); today's data directory is migrated into "default"
+//! once (spec §12).
 use crate::{Fail, Globals};
-use scaas_rpc::{Class, EndpointAuth, Policy, Secret};
+use scaas_rpc::{Class, Policy};
+use scaas_sdk::user_profile::{ProfilesConfig, UserProfiles};
 use scaas_sdk::{
-    ChainProfile, EndpointConfig, Family, FamilyParams, Finality, Limits, ListedDex, ListedToken,
-    Sdk, SdkConfig,
+    ChainProfile, EndpointConfig, Family, FamilyParams, Finality, ListedDex, ListedToken,
 };
 use serde::Deserialize;
 use std::sync::Arc;
 
-/// The release's chain profiles, compiled in (CLI-TUI-11's first form): `profiles/release.json`.
-pub const RELEASE_PROFILES: &str = include_str!("../profiles/release.json");
-/// The largest profile or overlay file (64 KiB).
+/// The release's chain profiles, compiled in (CLI-TUI-11's first form): `chain-profiles/release.json`.
+pub const RELEASE_CHAIN_PROFILES: &str = include_str!("../chain-profiles/release.json");
+/// The largest chain profile or settings file (64 KiB).
 const FILE_MAX: u64 = 64 * 1024;
 
 /// A file of at most [`FILE_MAX`] bytes, as text.
@@ -33,8 +34,8 @@ pub fn read_bounded(path: &str) -> Result<String, Fail> {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Profiles {
-    profiles: Vec<Profile>,
+struct ChainProfilesFile {
+    chain_profiles: Vec<ChainProfileRow>,
 }
 
 #[derive(Deserialize, Default, Clone, Copy)]
@@ -64,7 +65,7 @@ struct Ep {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Profile {
+struct ChainProfileRow {
     key: String,
     family: Family,
     chain_id: Option<u64>,
@@ -113,7 +114,7 @@ fn yes() -> bool {
     true
 }
 
-/// [`scaas_sdk::FamilyParams`] by name, one family per profile.
+/// [`scaas_sdk::FamilyParams`] by name, one family per chain profile.
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 enum Fam {
@@ -209,11 +210,11 @@ fn eps(v: Vec<Ep>) -> Vec<EndpointConfig> {
         .collect()
 }
 
-/// The profiles of a profile file's text.
-pub fn parse_profiles(text: &str) -> Result<Vec<ChainProfile>, Fail> {
-    let p: Profiles =
-        serde_json::from_str(text).map_err(|e| Fail::cli("ProfilesRefused", e.to_string()))?;
-    Ok(p.profiles
+/// The chain profiles of a chain profile file's text.
+pub fn parse_chain_profiles(text: &str) -> Result<Vec<ChainProfile>, Fail> {
+    let p: ChainProfilesFile =
+        serde_json::from_str(text).map_err(|e| Fail::cli("ChainProfilesRefused", e.to_string()))?;
+    Ok(p.chain_profiles
         .into_iter()
         .map(|p| ChainProfile {
             key: p.key,
@@ -244,144 +245,6 @@ pub fn parse_profiles(text: &str) -> Result<Vec<ChainProfile>, Fail> {
         .collect())
 }
 
-#[derive(Deserialize, Default)]
-#[serde(deny_unknown_fields)]
-struct Overlay {
-    #[serde(default)]
-    limits: Caps,
-    #[serde(default)]
-    credentials: Vec<Cred>,
-}
-
-/// Lower caps only (CLI-TUI-12).
-#[derive(Deserialize, Default)]
-#[serde(deny_unknown_fields)]
-struct Caps {
-    max_fee_per_gas: Option<String>,
-    max_gas: Option<u64>,
-    max_cost: Option<String>,
-}
-
-#[derive(Deserialize, Clone, Copy, PartialEq)]
-#[serde(rename_all = "snake_case")]
-enum List {
-    Rpc,
-    Gateways,
-    Verifiers,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "snake_case")]
-enum Kind {
-    Bearer,
-    Hmac,
-    Header(String),
-}
-
-/// A credential for one endpoint of a profile, by its label: from a file (refused when group- or world-readable) or an
-/// environment variable named here; never its value.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Cred {
-    profile: String,
-    list: List,
-    label: String,
-    kind: Kind,
-    file: Option<String>,
-    env: Option<String>,
-}
-
-fn lower(build: &str, asked: &Option<String>, what: &str) -> Result<Option<String>, Fail> {
-    let Some(a) = asked else { return Ok(None) };
-    let (b, x) = (build.parse::<u128>(), a.parse::<u128>());
-    match (b, x) {
-        (Ok(b), Ok(x)) if x <= b => Ok(Some(a.clone())),
-        (Ok(_), Ok(_)) => Err(Fail::cli("CapRaised", what)),
-        _ => Err(Fail::cli("OverlayRefused", what)),
-    }
-}
-
-fn secret_of(c: &Cred) -> Result<Secret, Fail> {
-    match (&c.file, &c.env) {
-        (Some(f), None) => {
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::PermissionsExt;
-                let m =
-                    std::fs::metadata(f).map_err(|_| Fail::cli("FileUnreadable", f.as_str()))?;
-                if m.permissions().mode() & 0o077 != 0 {
-                    return Err(Fail::cli("CredentialFileReadable", f.as_str()));
-                }
-            }
-            Ok(Secret::new(read_bounded(f)?.trim_end_matches(['\n', '\r'])))
-        }
-        (None, Some(name)) => std::env::var(name)
-            .map(Secret::new)
-            .map_err(|_| Fail::cli("CredentialMissing", name.as_str())),
-        _ => Err(Fail::cli(
-            "OverlayRefused",
-            "a credential names one file or one environment variable",
-        )),
-    }
-}
-
-/// Applies an overlay's text to the profiles and the limits.
-pub fn apply_overlay(
-    text: &str,
-    profiles: &mut [ChainProfile],
-    limits: &mut Limits,
-) -> Result<(), Fail> {
-    let o: Overlay =
-        serde_json::from_str(text).map_err(|e| Fail::cli("OverlayRefused", e.to_string()))?;
-    let build = Limits::default();
-    if let Some(v) = lower(
-        &build.max_fee_per_gas,
-        &o.limits.max_fee_per_gas,
-        "max_fee_per_gas",
-    )? {
-        limits.max_fee_per_gas = v;
-    }
-    if let Some(v) = lower(&build.max_cost, &o.limits.max_cost, "max_cost")? {
-        limits.max_cost = v;
-    }
-    if let Some(g) = o.limits.max_gas {
-        if g > build.max_gas {
-            return Err(Fail::cli("CapRaised", "max_gas"));
-        }
-        limits.max_gas = g;
-    }
-    for c in &o.credentials {
-        let p = profiles
-            .iter_mut()
-            .find(|p| p.key == c.profile)
-            .ok_or_else(|| Fail::cli("OverlayRefused", format!("no profile {}", c.profile)))?;
-        let list = match c.list {
-            List::Rpc => &mut p.rpc,
-            List::Gateways => &mut p.gateways,
-            List::Verifiers => &mut p.verifiers,
-        };
-        let e = list
-            .iter_mut()
-            .find(|e| e.label.as_deref() == Some(c.label.as_str()))
-            .ok_or_else(|| {
-                Fail::cli(
-                    "OverlayRefused",
-                    format!("no endpoint labelled {}", c.label),
-                )
-            })?;
-        let s = secret_of(c)?;
-        e.auth = Some(match &c.kind {
-            Kind::Bearer => EndpointAuth::Bearer(s),
-            Kind::Hmac => EndpointAuth::Hmac(s),
-            Kind::Header(name) => EndpointAuth::Header {
-                name: name.clone(),
-                value: s,
-            },
-        });
-    }
-    Ok(())
-}
-
 fn home_dir(var: &str, fallback: &str) -> Option<String> {
     std::env::var(var)
         .ok()
@@ -394,11 +257,11 @@ fn home_dir(var: &str, fallback: &str) -> Option<String> {
         .map(|d| format!("{d}/scaas"))
 }
 
-/// The development banner, on every run of a `dev-profiles` build.
+/// The development banner, on every run of a `dev-chain-profiles` build.
 pub fn banner(g: &Globals) {
-    if cfg!(feature = "dev-profiles") {
+    if cfg!(feature = "dev-chain-profiles") {
         let digest = g
-            .profiles
+            .chain_profiles
             .as_deref()
             .and_then(|p| read_bounded(p).ok())
             .map(|t| {
@@ -410,61 +273,71 @@ pub fn banner(g: &Globals) {
             });
         match digest {
             Some(d) => {
-                eprintln!("DEVELOPMENT BUILD (dev-profiles): profiles from a file, sha256 {d}")
+                eprintln!("DEVELOPMENT BUILD (dev-chain-profiles): chain profiles from a file, sha256 {d}")
             }
-            None => eprintln!("DEVELOPMENT BUILD (dev-profiles): the release profiles"),
+            None => eprintln!("DEVELOPMENT BUILD (dev-chain-profiles): the release chain profiles"),
         }
     }
 }
 
-/// The SDK over the data directory, the profiles and the overlay.
-pub async fn open(g: &Globals) -> Result<Arc<Sdk>, Fail> {
-    let text = match &g.profiles {
-        Some(f) if cfg!(feature = "dev-profiles") => read_bounded(f)?,
+/// The chain profiles: the release's, or a `dev-chain-profiles` build's `--chain-profiles <file>`.
+pub fn chain_profiles(g: &Globals) -> Result<Vec<ChainProfile>, Fail> {
+    let text = match &g.chain_profiles {
+        Some(f) if cfg!(feature = "dev-chain-profiles") => read_bounded(f)?,
         Some(_) => {
             return Err(Fail::cli(
-                "ProfilesPinned",
-                "--profiles exists only in a dev-profiles build",
+                "ChainProfilesPinned",
+                "--chain-profiles exists only in a dev-chain-profiles build",
             ))
         }
-        None => RELEASE_PROFILES.to_string(),
+        None => RELEASE_CHAIN_PROFILES.to_string(),
     };
-    let mut profiles = parse_profiles(&text)?;
-    let mut limits = Limits::default();
-    let overlay = g.overlay.clone().or_else(|| {
-        home_dir("XDG_CONFIG_HOME", ".config")
-            .map(|d| format!("{d}/overlay.json"))
-            .filter(|f| std::path::Path::new(f).exists())
-    });
-    if let Some(f) = overlay {
-        apply_overlay(&read_bounded(&f)?, &mut profiles, &mut limits)?;
-    }
-    let dir = g
-        .data_dir
+    parse_chain_profiles(&text)
+}
+
+/// Today's data directory (spec §12, the migration's source): `--data-dir`, else `$XDG_DATA_HOME/scaas`, else
+/// `$HOME/.local/share/scaas`, on every OS.
+fn legacy_dir(g: &Globals) -> Option<String> {
+    g.data_dir
         .clone()
         .or_else(|| home_dir("XDG_DATA_HOME", ".local/share"))
-        .ok_or_else(|| Fail::cli("DataDirMissing", "--data-dir"))?;
-    let store = scaas_sdk::vault::FileStore::new(dir)
-        .map_err(|_| Fail::cli("DataDirUnusable", "the data directory"))?;
-    Ok(Sdk::open(SdkConfig {
-        profiles,
-        store,
-        authenticator: None,
-        rp_id: None,
-        runtime: scaas_sdk::RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
-        limits,
-        clock: None,
-        gas_tables: vec![],
-    })
-    .await?)
+}
+
+/// The profile root (spec §5): `--data-dir`, else the platform's; on Linux and BSD today's data directory.
+fn root(g: &Globals) -> Option<String> {
+    let home = |rest: &str| std::env::var("HOME").ok().map(|h| format!("{h}/{rest}"));
+    match () {
+        _ if g.data_dir.is_some() => g.data_dir.clone(),
+        _ if cfg!(target_os = "macos") => home("Library/Application Support/scaas"),
+        _ if cfg!(windows) => std::env::var("APPDATA").ok().map(|a| format!("{a}\\scaas")),
+        _ => legacy_dir(g),
+    }
+}
+
+/// The profiles of the root (spec §10 "start"): the root checked, the legacy store and its overlay migrated into "default"
+/// once; an open never writes `last` (the CLI never follows it, CLI-UPR-16).
+pub async fn profiles(g: &Globals) -> Result<Arc<UserProfiles>, Fail> {
+    let root = root(g).ok_or_else(|| Fail::cli("DataDirMissing", "--data-dir"))?;
+    let mut c = ProfilesConfig::new(root);
+    c.legacy = legacy_dir(g);
+    // the overlay belongs to today's default data directory (review E-10, H-9): a `--data-dir` store migrates without it
+    c.legacy_overlay = g
+        .data_dir
+        .is_none()
+        .then(|| home_dir("XDG_CONFIG_HOME", ".config"))
+        .flatten()
+        .map(|d| format!("{d}/overlay.json"));
+    c.write_last = false;
+    Ok(UserProfiles::new(c).await?)
 }
 
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
     use super::*;
+    use scaas_sdk::{Limits, Sdk, SdkConfig};
 
-    const P: &str = r#"{"profiles":[{"key":"local","family":"Evm","chain_id":31337,"chain_uid":"0x0000000000000000000000000000000000000000000000000000000000000001","rpc":[{"url":"http://127.0.0.1:1","label":"a"}],"finality":"Finalized","tx_gas_cap":null,"registry":null,"factory":null,"router":null,"max_valid_secs":null}]}"#;
+    const P: &str = r#"{"chain_profiles":[{"key":"local","family":"Evm","chain_id":31337,"chain_uid":"0x0000000000000000000000000000000000000000000000000000000000000001","rpc":[{"url":"http://127.0.0.1:1","label":"a"}],"finality":"Finalized","tx_gas_cap":null,"registry":null,"factory":null,"router":null,"max_valid_secs":null}]}"#;
 
     fn code<T>(r: Result<T, Fail>) -> &'static str {
         match r {
@@ -474,73 +347,10 @@ mod tests {
         }
     }
 
-    #[test]
-    fn overlay_lowers_caps_and_adds_credentials_only() {
-        let mut p = parse_profiles(P).unwrap();
-        let mut l = Limits::default();
-        assert_eq!(
-            code(apply_overlay(
-                r#"{"limits":{"max_gas":1000,"max_cost":"5"}}"#,
-                &mut p,
-                &mut l
-            )),
-            "Ok"
-        );
-        assert_eq!((l.max_gas, l.max_cost.as_str()), (1000, "5"));
-        // raising a cap, one change at a time
-        assert_eq!(
-            code(apply_overlay(
-                r#"{"limits":{"max_gas":99999999999}}"#,
-                &mut p,
-                &mut l
-            )),
-            "CapRaised"
-        );
-        assert_eq!(
-            code(apply_overlay(
-                r#"{"limits":{"max_cost":"99999999999999999999"}}"#,
-                &mut p,
-                &mut l
-            )),
-            "CapRaised"
-        );
-        assert_eq!(
-            code(apply_overlay(
-                r#"{"limits":{"max_fee_per_gas":"99999999999999"}}"#,
-                &mut p,
-                &mut l
-            )),
-            "CapRaised"
-        );
-        // what the overlay cannot hold: a chain_uid, a contract, an endpoint list
-        for bad in [
-            r#"{"chain_uid":"0x00"}"#,
-            r#"{"registry":"0x00"}"#,
-            r#"{"rpc":[]}"#,
-            r#"{"profiles":[]}"#,
-        ] {
-            assert_eq!(
-                code(apply_overlay(bad, &mut p, &mut l)),
-                "OverlayRefused",
-                "{bad}"
-            );
-        }
-        // a credential by an environment variable's name, never a value
-        std::env::set_var("SCAAS_CLI_TEST_TOKEN", "t");
-        let ok = r#"{"credentials":[{"profile":"local","list":"rpc","label":"a","kind":"bearer","env":"SCAAS_CLI_TEST_TOKEN"}]}"#;
-        assert_eq!(code(apply_overlay(ok, &mut p, &mut l)), "Ok");
-        assert!(p[0].rpc[0].auth.is_some());
-        let value = r#"{"credentials":[{"profile":"local","list":"rpc","label":"a","kind":"bearer","value":"t"}]}"#;
-        assert_eq!(code(apply_overlay(value, &mut p, &mut l)), "OverlayRefused");
-        let both =
-            r#"{"credentials":[{"profile":"local","list":"rpc","label":"a","kind":"bearer"}]}"#;
-        assert_eq!(code(apply_overlay(both, &mut p, &mut l)), "OverlayRefused");
-    }
-
-    /// A Cosmos and an Aptos profile with their family params (the family data a non-EVM read needs, spec §8.7 rule 2).
+    /// A Cosmos and an Aptos chain profile with their family params (the family data a non-EVM read needs, spec §8.7 rule 2).
     fn fam(params: &str, family: &str) -> String {
         format!(
-            r#"{{"profiles":[{{"key":"f","family":"{family}","chain_uid":"0x0000000000000000000000000000000000000000000000000000000000000002","rpc":[{{"url":"http://127.0.0.1:1","label":"a"}}],"finality":"Finalized","family_params":{params}}}]}}"#
+            r#"{{"chain_profiles":[{{"key":"f","family":"{family}","chain_uid":"0x0000000000000000000000000000000000000000000000000000000000000002","rpc":[{{"url":"http://127.0.0.1:1","label":"a"}}],"finality":"Finalized","family_params":{params}}}]}}"#
         )
     }
     const COSMOS: &str = r#"{"cosmos":{"chain_id":"scaas-local-1","rest":[{"url":"http://127.0.0.1:1","label":"r"},{"url":"http://127.0.0.1:2","label":"s"}],"rest_policy":"strict_majority","denom":"uscaas","prefix":"wasm"}}"#;
@@ -548,25 +358,29 @@ mod tests {
     const SOLANA: &str = r#"{"solana":{"program":"7DYCAhqwQSKqqL1h8V1XmY1BTcMWxrASQYKNMy87jeg3"}}"#;
     const SUI: &str = r#"{"sui":{"graphql":[{"url":"http://127.0.0.1:1","label":"g"},{"url":"http://127.0.0.1:2","label":"h"}],"graphql_policy":"strict_majority"}}"#;
 
-    /// A profile states its finality, the tag or a depth (owner 2026-11-22, ETC dropped, decisions CLI-SDK-32: no chain without
-    /// one): none, or a depth without its number, is `ProfilesRefused` (fail closed). Control: the tag and a depth load.
+    /// A chain profile states its finality, the tag or a depth (owner 2026-11-22, ETC dropped, decisions CLI-SDK-32: no chain without
+    /// one): none, or a depth without its number, is `ChainProfilesRefused` (fail closed). Control: the tag and a depth load.
     #[test]
     fn a_profile_without_a_finality_depth_is_refused() {
-        assert_eq!(code(parse_profiles(P)), "Ok");
+        assert_eq!(code(parse_chain_profiles(P)), "Ok");
         let depth = P.replace(r#""finality":"Finalized""#, r#""finality":{"Depth":12}"#);
-        assert_eq!(code(parse_profiles(&depth)), "Ok");
+        assert_eq!(code(parse_chain_profiles(&depth)), "Ok");
         for bad in [
             P.replace(r#""finality":"Finalized","#, ""),
             P.replace(r#""finality":"Finalized""#, r#""finality":{"Depth":null}"#),
             P.replace(r#""finality":"Finalized""#, r#""finality":{"depth":null}"#),
         ] {
-            assert_eq!(code(parse_profiles(&bad)), "ProfilesRefused", "{bad}");
+            assert_eq!(
+                code(parse_chain_profiles(&bad)),
+                "ChainProfilesRefused",
+                "{bad}"
+            );
         }
     }
 
     #[test]
     fn family_params_are_read_by_name() {
-        let p = parse_profiles(&fam(COSMOS, "Cosmos")).unwrap();
+        let p = parse_chain_profiles(&fam(COSMOS, "Cosmos")).unwrap();
         match &p[0].family_params {
             Some(scaas_sdk::FamilyParams::Cosmos {
                 chain_id,
@@ -584,19 +398,19 @@ mod tests {
             }
             _ => panic!("no Cosmos params"),
         }
-        let p = parse_profiles(&fam(APTOS, "Aptos")).unwrap();
+        let p = parse_chain_profiles(&fam(APTOS, "Aptos")).unwrap();
         assert!(matches!(
             &p[0].family_params,
             Some(scaas_sdk::FamilyParams::Aptos { chain_id: 4, package }) if package.ends_with("aa")
         ));
-        let p = parse_profiles(&fam(SUI, "Sui")).unwrap();
+        let p = parse_chain_profiles(&fam(SUI, "Sui")).unwrap();
         assert!(matches!(
             &p[0].family_params,
             Some(scaas_sdk::FamilyParams::Sui { graphql, graphql_policy: Policy::StrictMajority })
                 if graphql.len() == 2 && graphql[1].label.as_deref() == Some("h")
         ));
-        // without the field: none (an EVM profile)
-        assert!(parse_profiles(P).unwrap()[0].family_params.is_none());
+        // without the field: none (an EVM chain profile)
+        assert!(parse_chain_profiles(P).unwrap()[0].family_params.is_none());
         // an unknown field, an unknown family, two families at once: refused by name, each beside the controls above
         for bad in [
             COSMOS.replace("\"prefix\"", "\"prefix\":\"wasm\",\"extra\""),
@@ -608,14 +422,14 @@ mod tests {
             ),
         ] {
             assert_eq!(
-                code(parse_profiles(&fam(&bad, "Cosmos"))),
-                "ProfilesRefused",
+                code(parse_chain_profiles(&fam(&bad, "Cosmos"))),
+                "ChainProfilesRefused",
                 "{bad}"
             );
         }
     }
 
-    /// The CLI's SDK reads the families (their features are on): a Cosmos and an Aptos profile reach their endpoints (none
+    /// The CLI's SDK reads the families (their features are on): a Cosmos and an Aptos chain profile reach their endpoints (none
     /// answers here) instead of `FeatureMissing`; params out of their form are `Argument` at `Sdk::open`.
     #[tokio::test(flavor = "multi_thread")]
     async fn family_profiles_open_and_read() {
@@ -634,7 +448,7 @@ mod tests {
             let r = sdk.wallet().balances(id, "f".into()).await;
             assert_ne!(code(r.map_err(Fail::Sdk)), "FeatureMissing", "{family}");
         }
-        // Soroban: the passphrase's SHA-256 is the profile's chain_uid
+        // Soroban: the passphrase's SHA-256 is the chain profile's chain_uid
         use sha2::Digest;
         let pass = "Standalone Network ; February 2017";
         let uid: String = sha2::Sha256::digest(pass)
@@ -656,7 +470,7 @@ mod tests {
             )
             .await;
         assert_ne!(code(r.map_err(Fail::Sdk)), "FeatureMissing", "Soroban");
-        // TON: no family params (the profile's rpc are its TON Center endpoints)
+        // TON: no family params (the chain profile's rpc are its TON Center endpoints)
         let sdk = open_with(&fam("null", "Ton")).await.unwrap();
         let r = sdk
             .wallet()
@@ -665,7 +479,7 @@ mod tests {
         assert_ne!(code(r.map_err(Fail::Sdk)), "FeatureMissing", "Ton");
         let zero = APTOS.replace("\"chain_id\":4", "\"chain_id\":0");
         assert_eq!(code(open_with(&fam(&zero, "Aptos")).await), "Argument");
-        // the family named by the params is the profile's
+        // the family named by the params is the chain profile's
         assert_eq!(code(open_with(&fam(APTOS, "Cosmos")).await), "Argument");
     }
 
@@ -677,7 +491,7 @@ mod tests {
         ));
         let store = scaas_sdk::vault::FileStore::new(d.to_string_lossy().into_owned()).unwrap();
         Ok(Sdk::open(SdkConfig {
-            profiles: parse_profiles(text)?,
+            chain_profiles: parse_chain_profiles(text)?,
             store,
             authenticator: None,
             rp_id: None,
@@ -687,29 +501,5 @@ mod tests {
             gas_tables: vec![],
         })
         .await?)
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn credential_file_readable_by_others_refused() {
-        use std::os::unix::fs::PermissionsExt;
-        let d = std::env::temp_dir().join(format!("scaas-cli-cred-{}", std::process::id()));
-        std::fs::create_dir_all(&d).unwrap();
-        let f = d.join("token");
-        std::fs::write(&f, "t\n").unwrap();
-        let ov = format!(
-            r#"{{"credentials":[{{"profile":"local","list":"rpc","label":"a","kind":"bearer","file":"{}"}}]}}"#,
-            f.display()
-        );
-        let mut p = parse_profiles(P).unwrap();
-        let mut l = Limits::default();
-        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o600)).unwrap();
-        assert_eq!(code(apply_overlay(&ov, &mut p, &mut l)), "Ok");
-        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o640)).unwrap();
-        assert_eq!(
-            code(apply_overlay(&ov, &mut p, &mut l)),
-            "CredentialFileReadable"
-        );
-        std::fs::remove_dir_all(&d).unwrap();
     }
 }

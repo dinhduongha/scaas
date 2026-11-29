@@ -84,13 +84,13 @@ abstract class SignedOpBlob implements RustOpaqueInterface {
 abstract class Wallet implements RustOpaqueInterface {
   /// The balances of `id` on `chain` at one block. EVM: `id` a `0x` 20-byte address or a `0x` 32-byte UA; another family
   /// (spec §8.7): the family's printed form, or a `0x` 32-byte UA id where the family keeps a UA ledger, read at one final
-  /// height. `ChainUnknown`, `ProfileMismatch` (a listed token's `chainUid()`), `Argument` (an id of another form),
+  /// height. `ChainUnknown`, `ChainProfileMismatch` (a listed token's `chainUid()`), `Argument` (an id of another form),
   /// `FeatureMissing` (a family this build does not read).
   Future<Balances> balances({required String id, required String chain});
 
   /// The history of `account` (a `0x` 20-byte address or a `0x` 32-byte UA) on `chain`: one span window per call, at or
-  /// below the profile's final block, strictly older than `before`, at most `limit` items, newest first. Writes nothing (no
-  /// cursor: a hidden set's account may be read). `ChainUnknown`, `ProfileMismatch`, `Argument` (`limit` 0, a bad id).
+  /// below the chain profile's final block, strictly older than `before`, at most `limit` items, newest first. Writes nothing (no
+  /// cursor: a hidden set's account may be read). `ChainUnknown`, `ChainProfileMismatch`, `Argument` (`limit` 0, a bad id).
   Future<HistoryPage> history({
     required String account,
     required String chain,
@@ -105,16 +105,16 @@ abstract class Wallet implements RustOpaqueInterface {
     int? ss58Prefix,
   });
 
-  ///Prepares `AddReserve` (spec §21): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `AddReserve` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> prepareAddReserve({required AddReserve req});
 
-  ///Prepares `UABurn` (spec §21): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UABurn` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> prepareBurn({required Burn req});
 
-  ///Prepares `UACancelNonce` (spec §21): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UACancelNonce` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> prepareCancelNonce({required CancelNonce req});
 
-  ///Prepares `UADelegateRevoke` (spec §21): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UADelegateRevoke` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> prepareDelegateRevoke({required DelegateRevoke req});
 
   /// `UAExecute` on a mandate wallet: a decoded call (spec §13.2), or an opaque one only under [`AllowOpaqueCall`]
@@ -140,47 +140,48 @@ abstract class Wallet implements RustOpaqueInterface {
   /// check); the payer's signature and the `PayMeta` ride unsigned.
   Future<ArcPrepared> preparePayeeFee({required PayeeFee req});
 
-  /// `UARelayFee`: a fee bound to the relayed call by its hash; the review lists the call's target and length.
+  /// `UARelayFee`: a fee bound to the relayed call by its hash; the review lists the call's target and length. A call that
+  /// is an `imported` operation not yet followed ([`crate::op::Op::follow_imported`]) is `Argument` (review B-1).
   Future<ArcPrepared> prepareRelayFee({required RelayFee req});
 
-  ///Prepares `UARevokeMandate` (spec §21): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UARevokeMandate` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> prepareRevokeMandate({required RevokeMandate req});
 
-  ///Prepares `UASetMandate` (spec §21): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetMandate` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> prepareSetMandate({required SetMandate req});
 
-  ///Prepares `UASetPayee` (spec §21): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UASetPayee` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> prepareSetPayee({required SetPayee req});
 
   /// The transfer on ids (owner 2026-11-18, ruling 6): `UAMetaTransfer` sent as `mtxExecuteTransfer`, a gateway's
   /// `POST /v1/ua-metatx`.
   Future<ArcPrepared> prepareTransfer({required Transfer req});
 
-  ///Prepares `UAUnwrap` (spec §21): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAUnwrap` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> prepareUnwrap({required Unwrap req});
 
-  ///Prepares `UAUnwrapLeg` (spec §21): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAUnwrapLeg` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> prepareUnwrapLeg({required UnwrapLeg req});
 
-  ///Prepares `UAUnwrapToUA` (spec §21): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `UAUnwrapToUA` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> prepareUnwrapToUa({required UnwrapToUa req});
 
-  ///Prepares `Wrap` (spec §21): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `Wrap` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> prepareWrap({required Wrap req});
 
-  ///Prepares `WrapLeg` (spec §21): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `WrapLeg` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> prepareWrapLeg({required WrapLeg req});
 
-  ///Prepares `WrapToUA` (spec §21): `ProfileMismatch`, `Argument`, `WalletLocked`.
+  ///Prepares `WrapToUA` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.
   Future<ArcPrepared> prepareWrapToUa({required WrapToUa req});
 
   /// Signs exactly `q`, writes the operation's row, returns its id; the send runs on and reports as `Event::OpState`, the
   /// state follows `tx_state` (`Op::state`).
   Future<String> submitNativeSend({required NativeQuote q});
 
-  /// The profile's tokens and, with `with_index`, every token of the factory's index (unlisted unless on the list), each read
-  /// once per session. `ChainUnknown`; `ProfileMismatch`: a token's `chainUid()` is not the profile's; `Argument`: the
-  /// index asked of a profile without a factory.
+  /// The chain profile's tokens and, with `with_index`, every token of the factory's index (unlisted unless on the list), each read
+  /// once per session. `ChainUnknown`; `ChainProfileMismatch`: a token's `chainUid()` is not the chain profile's; `Argument`: the
+  /// index asked of a chain profile without a factory.
   Future<List<TokenInfo>> tokens({
     required String chain,
     required bool withIndex,
@@ -1387,7 +1388,7 @@ class TokenInfo {
   final String symbol;
   final int decimals;
 
-  /// on the profile's reviewed list
+  /// on the chain profile's reviewed list
   final bool listed;
 
   /// what a screen shows: the symbol, with `[unlisted]` before an unlisted one's

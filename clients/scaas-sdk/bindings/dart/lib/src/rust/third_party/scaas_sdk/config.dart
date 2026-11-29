@@ -76,7 +76,7 @@ class ChainProfile {
 
   /// the chain's L1 data fee model of a self-relay quote (plan T38, spec §27.3; T26 B2-1): `OpStack` on Base, Celo and OP
   /// (the node's `params.l1_fee = "op-stack"`), added to `max_cost`; `InEstimate` on Arbitrum, in the gas limit; `Linea` on
-  /// Linea, in the fees; `None`: no L1 fee and no L1 read. EVM profiles only (`Argument` at
+  /// Linea, in the fees; `None`: no L1 fee and no L1 read. EVM chain profiles only (`Argument` at
   /// `Sdk::open` on another family)
   final L1Fee? l1Fee;
 
@@ -87,9 +87,9 @@ class ChainProfile {
   final List<String> disabledKinds;
 
   /// Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-20 (2); the
-  /// profile's `pinnedReads`, default true): false on Moonbeam and Moonbase, whose RPC answers a read pinned by a made-up
+  /// chain profile's `pinnedReads`, default true): false on Moonbeam and Moonbase, whose RPC answers a read pinned by a made-up
   /// hash. With false, every pinned read (CLI-RPC-05: a decisive read, a read feeding a decryption) is refused by name,
-  /// `PinnedReadsUntrusted`; plain reads work. EVM profiles only (`Argument` at `Sdk::open` on another family)
+  /// `PinnedReadsUntrusted`; plain reads work. EVM chain profiles only (`Argument` at `Sdk::open` on another family)
   final bool pinnedReads;
 
   const ChainProfile({
@@ -177,7 +177,7 @@ class ChainProfile {
           pinnedReads == other.pinnedReads;
 }
 
-/// One endpoint of a profile's RPC or gateway list (CLI-RPC-02): `{url, class, label, auth}`; `auth` belongs to this endpoint
+/// One endpoint of a chain profile's RPC or gateway list (CLI-RPC-02): `{url, class, label, auth}`; `auth` belongs to this endpoint
 /// only and is built by the app from its own secret source.
 class EndpointConfig {
   final String url;
@@ -215,7 +215,7 @@ sealed class FamilyParams with _$FamilyParams {
   const FamilyParams._();
 
   /// Cosmos: the chain id the gateways' `node_info` must name (the identity a Cosmos node answers; `chain_uid` stays the
-  /// profile's 32-byte network id), the REST gateways with their policy (the profile's `rpc` are the CometBFT endpoints),
+  /// chain profile's 32-byte network id), the REST gateways with their policy (the chain profile's `rpc` are the CometBFT endpoints),
   /// the native denom and the bech32 prefix of the chain's addresses
   const factory FamilyParams.cosmos({
     required String chainId,
@@ -246,14 +246,14 @@ sealed class FamilyParams with _$FamilyParams {
   }) = FamilyParams_Soroban;
 
   /// Sui: the GraphQL endpoints the reads go to, with their policy (public fullnodes refuse JSON-RPC, docs/networks/sui.md
-  /// §14; the profile's `rpc` are the JSON-RPC endpoints), each named by `chain_uid`, the genesis checkpoint's digest, whose
+  /// §14; the chain profile's `rpc` are the JSON-RPC endpoints), each named by `chain_uid`, the genesis checkpoint's digest, whose
   /// 32 bytes in base58 `chainIdentifier` must answer
   const factory FamilyParams.sui({
     required List<EndpointConfig> graphql,
     required Policy graphqlPolicy,
   }) = FamilyParams_Sui;
 
-  /// Polkadot Hub's Substrate side on its EVM profile (decisions CLI-SDK-32's Change of 2026-11-22, plan T32's read part): the
+  /// Polkadot Hub's Substrate side on its EVM chain profile (decisions CLI-SDK-32's Change of 2026-11-22, plan T32's read part): the
   /// Substrate JSON-RPC endpoints with their policy, each named by `genesis` (`0x` + 64 hex, `chain_getBlockHash(0)`), and the
   /// SS58 prefix of the chain's addresses (0 to 16,383, not 46 or 47); `balances` of an SS58 id reads its `System.Account`
   /// there. The same params serve the relay chain's Substrate side
@@ -580,11 +580,11 @@ enum L1Fee {
   /// OP Stack: `GasPriceOracle.getL1Fee(bytes)` (`0x4200…000F`) over the unsigned transaction, read at the quote's block
   opStack,
 
-  /// the L1 cost charged as gas (Arbitrum, the profile's `in-estimate`): a table-quoted transaction's gas limit adds
+  /// the L1 cost charged as gas (Arbitrum, the chain profile's `in-estimate`): a table-quoted transaction's gas limit adds
   /// `NodeInterface.gasEstimateL1Component` (`0x…C8`) over its calldata, with the margin; an estimate holds it already
   inEstimate,
 
-  /// the L1 cost carried by the priority fee (Linea, the profile's `linea`): the fees are `linea_estimateGas`'s over the
+  /// the L1 cost carried by the priority fee (Linea, the chain profile's `linea`): the fees are `linea_estimateGas`'s over the
   /// transaction, never below the chain's own
   linea,
 }
@@ -607,7 +607,7 @@ class Limits {
   final int maxConcurrentHeavy;
 
   /// the longest an operation's `validUntil` may lie ahead of the SDK's clock, in seconds (the signing check's window), where
-  /// a profile names none
+  /// a chain profile names none
   final BigInt maxValidSecs;
   final int eventQueue;
 
@@ -694,7 +694,7 @@ class ListedDex {
           positionReaders == other.positionReaders;
 }
 
-/// A token of a profile's reviewed list (spec §8.2).
+/// A token of a chain profile's reviewed list (spec §8.2).
 class ListedToken {
   /// EVM: `0x` + 40 hex; another family: its token id as text, checked by the family's form (spec §8.7; a NEAR account)
   final String address;
@@ -722,7 +722,7 @@ class ListedToken {
 
 /// One chain's native cost cap (`Limits::max_native_cost`).
 class NativeCap {
-  /// the profile's key
+  /// the chain profile's key
   final String chain;
 
   /// decimal, the chain's smallest unit (stroops on Soroban)
