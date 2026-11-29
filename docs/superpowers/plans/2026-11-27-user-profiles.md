@@ -859,13 +859,21 @@ boundary: matrix-sdk runs in Rust), `on_lock`, `Sdk::close`, the test hooks. No 
 
 **Closes:** the plan's wave-2 item "the bindings of the `user_profile` surface"; review E-8 (the binding's decision recorded).
 
-- [ ] Tests first: `binding` (every call bound with its twin; the Rust-only list exact); each smoke test: a temporary root, `new`,
+- [x] Tests first: `binding` (every call bound with its twin; the Rust-only list exact); each smoke test: a temporary root, `new`,
       `list` shows "default", `create`, `open`, `sdk`, `lock`, `open` again, `ProfileUnknown`/`ProfileInUse` by code; Python also one
       `set_passphrase` at the default KDF (no `test-hooks` in a binding).
-- [ ] Mutants (`w7`, Python smoke command): `ProfileUnlock::Platform` mapped to `Passphrase` in the adapter; the bound `lock` not
+- [x] Mutants (`w7`, Python smoke command): `ProfileUnlock::Platform` mapped to `Passphrase` in the adapter; the bound `lock` not
       closing the `Sdk`.
-- [ ] Gates: `binding`, `bind-gen`, every `bind-<lang>`, `features`, `sdk-clippy`, `fmt`, `docs`. Depends on: W2, W3, W4, W6 (the
+- [x] Gates: `binding`, `bind-gen`, every `bind-<lang>`, `features`, `sdk-clippy`, `fmt`, `docs`. Depends on: W2, W3, W4, W6 (the
       surface final). Two capped jobs here only on the controller's word (two languages side by side).
+
+**Built (W7):** `ca79b533a` (review rows in W7: `SdkError::{CredentialMissing, CredentialFileReadable}`, `ProfileKeychainStale`,
+the KDF-count race), `59df3cc12` (`src/profile_binding.rs`, `tests/binding.rs`, the key-lock and imported-op calls bound,
+`ImportKey.key_passphrase`), `ed3f58a7c` (the FRB surface, every smoke test), `0de00ee62` (deps-bump merged: the bumped binding
+tools, Rust 1.100.1), `df551cd88` (the one regeneration; fallout: Java's shadowed `t`, freezed 4's one-variant union, the C#
+length); mutants w7 2/2 (summary rows `W7`). Controller calls accepted (2026-11-29, owner: no): no detail on the credential
+codes (CLI-SDK-13); the w7 mutants at the calls bound (no adapter of `ProfileUnlock` exists); the Dart settings as JSON text;
+C-7 needs no change (`pqchat_part` stays Rust-only).
 
 ### W8 — The two-instance PqChat e2e and the per-profile Matrix e2e
 

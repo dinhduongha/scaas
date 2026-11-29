@@ -126,6 +126,12 @@ EXEMPT = [
     ("clients/scaas-sdk/tests/user_profile.rs", ""),
     ("clients/scaas-sdk/runs/2026-11-2[78]-user-profiles-*", ""),
     ("clients/pqchat-core/src/profile_store.rs", ""),
+    # user-profiles plan W7: the FRB surface of the user profiles; the generated bindings, whose doc text is the SDK's own
+    # source (scanned above) and whose old names stay checked
+    ("clients/scaas-sdk/ffi/src/api/user_profile.rs", ""),
+    ("clients/scaas-sdk/src/profile_binding.rs", ""),
+    ("clients/scaas-sdk/bindings/*/generated/*", r"(?i)\bprofiles?\b"),
+    ("clients/scaas-sdk/bindings/dart/lib/src/rust/*", r"(?i)\bprofiles?\b"),
     ("clients/pqchat-core/tests/profile_store.rs", ""),
     # the node's own `profile` (public or private, MESH R76) and the `pqz` job profile: not a chain profile (§15)
     ("scaas-node/node.example.toml", r"^# profile = "),

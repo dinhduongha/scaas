@@ -11,8 +11,8 @@ import 'support.dart';
 void main() {
   setUpAll(() async => loadScaasSdk(lib));
 
-  test('profiles: first run default, create, open, the Sdk, lock, open again, by code', () async {
-    final root = Directory.systemTemp.createTempSync('scaas-sdk-dart-profiles-');
+  test('user profiles: first run default, create, open, the Sdk, lock, open again, by code', () async {
+    final root = Directory.systemTemp.createTempSync('scaas-sdk-dart-user-profiles-');
     addTearDown(() => root.deleteSync(recursive: true));
     await Process.run('chmod', ['700', root.path]);
     expect(await failure(() => openProfiles(root.path, expectApi: generatedApiVersion + 1)), 'AbiMismatch');

@@ -1,0 +1,4 @@
+# w7 mutants (name | outcome | commit | test | first failure line)
+ProfileUnlock::Platform opened as no unlock (the bound open) | killed | df551cd88 dirty | python3 -I test_smoke.py Smoke.test_user_profiles | AssertionError: 'Ok' != 'ProfileOpen'
+the bound lock not closing the Sdk | killed | df551cd88 dirty | python3 -I test_smoke.py Smoke.test_user_profiles | AssertionError: 'Ok' != 'ProfileLocked'
+2 mutants, 2 killed, 0 survived, 0 not loaded, 0 other failure

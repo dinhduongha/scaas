@@ -761,7 +761,7 @@ passphrase; every state refuses what does not belong to it** (controller call; B
 biometric wrap's use, `UserProfile::{enable_platform_unlock, disable_platform_unlock}`, `ProfileUnlock::Platform`, `scaas-profile`
 `Profiles::{open_platform, platform_salt}`, `OpenProfile::{enable_platform, disable_platform}`, the SDK's `g6_*`,
 `name_hint_platform_open_after_rename`, `settings_platform_unlock_cannot_weaken`, `scaas-profile`
-`platform_vector_file_opens_by_its_secret` (the wrap's associated-data row); Rust-only until the bindings (plan W7); SPECIFIED:
+`platform_vector_file_opens_by_its_secret` (the wrap's associated-data row); bound in every binding (plan W7); SPECIFIED:
 the clients' announcement, wave 2). An envelope with per-profile parameters
 (default 64 MiB / 3 / 4); the wraps' associated data the canonical object of exactly its public fields format, version, id, state,
 generation and parameters with their salt, after `ua-rs`'s `seal_key` prefix; the visible name a clear hint outside it, checked
@@ -848,8 +848,8 @@ file never overwrites an existing profile. Vectors in clientkeys and `ua-rs` bef
 <a id="CLI-UPR-18"></a>**CLI-UPR-18** — **The export file holds no id, so an import is always a new profile; it is sealed in pinned
 chunks, bounded, verified before it is parsed, and brings no setting that could weaken the profile** (controller call; BUILT: `scaas-profile` `tests/export.rs`, `tests/settings.rs` `import_filter`, the
 SDK's `g9_every_refusal_row_is_import_open`; the imported operations in flight marked `imported`; BUILT (plan W4): the call that
-follows one on the user's word, `Op::follow_imported`, before which no call reads or sends it, `w4_*` tests; Rust-only until the
-bindings, W7).
+follows one on the user's word, `Op::follow_imported`, before which no call reads or sends it, `w4_*` tests; bound in every
+binding, W7).
 The file holds the label (name, hidden flag), the keystore and the operation state (operations in flight followed only on the user's
 word), and the settings without credential references; never `keystore.prev`, the PqChat store, caches, locks, the envelope or
 keychain items (owner 2026-11-27 for `keystore.prev`, the PqChat store and credential references). Export needs the name typed and
@@ -864,7 +864,7 @@ mark, idle-lock and clipboard choice only on the user's confirm of each, and alw
 `b2_followed_import_not_resigned_without_its_confirm`):** a relay fee whose paid call is an `imported` operation not yet followed
 is `Argument`; a followed imported operation keeps `imported` in its row, and its self-relay re-sign (the payer's key over the
 import's `contract` and calldata) is `ConfirmationMissing` unless `Op::resend_imported` names that contract
-(`ConfirmImportedResign`, Rust-only until W7); the same-bytes arms of `resend` are unchanged.
+(`ConfirmImportedResign`; bound, W7); the same-bytes arms of `resend` are unchanged.
 
 <a id="CLI-UPR-19"></a>**CLI-UPR-19** — **The sealed store: AES-256-GCM-SIV with a random nonce per seal, pinned length-framed
 associated data, HMAC file names, one manifest per part with tombstones, and an anchor over generation, manifests and envelope**
@@ -936,8 +936,9 @@ synchronous face never waits on a future; the one helper is pqchat-core's `Items
 carrying the code; the browser needs an async core of its own (PLANNED); no new crate. **Change (owner 2026-11-28; BUILT, the SDK's
 `store_codes_map_by_name`, `store_codes_by_name`, `secure_store_face`):** `ProfileBusy` and `ProfilePartFull` are `StoreError`
 codes: the store face passes them through by name (they were `Unavailable`), `vault::io` maps each to the `SdkError` of the same
-name, and the wasm store's JS names and the bindings carry them. **Change (plan W7, review E-8; SPECIFIED: built and tested on
-branch `user-profiles-w7`, the bindings regenerated once on the bumped binding tools; UNAUDITED):** the profile API in every
+name, and the wasm store's JS names and the bindings carry them. **Change (plan W7, review E-8; BUILT on branch `user-profiles-w7`, the
+bindings regenerated once on the bumped binding tools: `tests/binding.rs`, the user-profile smoke rows of every binding (C++,
+C#, Python, Kotlin, Swift, Java, Go, Dart), runner `2026-11-29-user-profiles-w7-mutants.py` 2/2; UNAUDITED):** the profile API in every
 binding. UniFFI (`src/profile_binding.rs`): the objects `UserProfiles` and `UserProfile`, every call with its `*_blocking` twin
 (`tests/binding.rs` holds both lists equal), opened by `user_profiles_new` (`_blocking` under `sync-api`) over a binding
 `ProfilesConfig` (the load check, the root, the limits, the device's KDF maximum), the app's `ProfileKeychain` (a synchronous
@@ -945,14 +946,15 @@ foreign interface in both surfaces; `remove` is its delete) and the authenticato
 `UserProfile::sdk` takes a binding `ProfileSdkConfig` and gives `binding::Sdk`, every call of which is `ProfileLocked` after
 `lock`; `UserProfiles::events()` is a list call (E-8); the store crate's records as remote records, its confirm markers as a `bool`
 that lifts only as `true`, the settings' chain map as a map. FRB (`ffi/src/api/user_profile.rs`): the same calls on handles,
-`profiles_new` over closures, the settings as their JSON text. Rust-only: `part_store`, `pqchat_part` (the app cores are Rust),
+`profiles_new` over closures, the settings as their JSON text, an export to a path (freezed 4 cannot build the
+one-variant `ExportTarget`). Rust-only: `part_store`, `pqchat_part` (the app cores are Rust),
 `matrix_store` (the store key never crosses a language boundary), `on_lock`, `Sdk::close`, the test hooks. No JS binding: the
 browser's store is PLANNED. The calls bound with it: `Vault::{unlock_key, lock_key, lock_key_separately}`,
 `Op::{follow_imported, resend_imported}`, and `ImportKey.key_passphrase` (`import_key` with it is `import_key_locked`).
 
 <a id="CLI-UPR-23"></a>**CLI-UPR-23** — **Platform unlock on a shared OS account is an accepted risk; each seed and each imported
 secret key may carry its own passphrase, never opened by platform unlock** (owner 2026-11-27; BUILT in the SDK (plan W3): platform unlock of a profile ([CLI-UPR-12](#CLI-UPR-12)) and the key-lock calls
-([CLI-UPR-24](#CLI-UPR-24)), Rust-only until the bindings (plan W7); the key-lock vault label BUILT in `ua-rs` and clientkeys). Everyone enrolled on the
+([CLI-UPR-24](#CLI-UPR-24)), bound in every binding (plan W7); the key-lock vault label BUILT in `ua-rs` and clientkeys). Everyone enrolled on the
 OS account opens a profile whose platform unlock is on. The user may lock each secret item with its own passphrase, optional per
 item: every seed (its own vault passphrase) and every imported native secret key; that passphrase is only typed, never opened by
 platform or biometric unlock. **Change (controller 2026-11-28, review B-6, G-2, H-8; BUILT):** the platform key's removal is
@@ -972,8 +974,8 @@ refusal, the loops' skips, the backup and link left out, `ua-rs` `tests/wallet_v
 disable) skip it, `key_locked_vault_skipped_by_seed_wide_loops`; BUILT in the SDK (plan W3a): `Vault::{import_key_locked,
 unlock_key, lock_key, lock_key_separately}` and `KeyLocked`, `vault::tests::kl_*`, `ua-rs` `Wallet::forget_import`
 (`forget_import_drops_one_held_import`) and review B-1's reverse order (a manifest that newly marks a held import drops it,
-`key_lock_reverse_order_drops_the_held_key`); the key passphrase is `Vault::import_key_locked`'s argument, Rust-only until
-the bindings' regeneration (plan W7) makes it `ImportKey.key_passphrase` (controller call W3); the SDK has no backup or link
+`key_lock_reverse_order_drops_the_held_key`); the key passphrase is `ImportKey.key_passphrase` in every binding (plan W7;
+`Vault::import_key_locked` its Rust form, controller call W3; `w7_import_key_with_key_passphrase_is_locked`); the SDK has no backup or link
 call, so `Wallet::backup_left_out` is the count an app shows). `import_key` takes an
 optional key passphrase; such a key is the vault `native-import-locked:<network>:<n>` with a pin envelope only, opened by
 `unlock_key` alone, never by the seed's unlock of any kind, a passkey, a platform secret or the profile's unlock; every seed-wide loop
