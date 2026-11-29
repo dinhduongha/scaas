@@ -10,6 +10,10 @@
 # the Ubuntu snapshot archive (APT_SNAPSHOT), node by version + sha256, LaZer (for --upstream) by commit, rustup-init
 # by version + sha256 and the Rust toolchain by version (rustup checks each component against the channel manifest's
 # sha256), the crates by Cargo.lock (fetched here with --locked; the runs are offline and need no network).
+# Base ubuntu:24.04 and node 26.8.1 held (deps round 2026-11-29, LTS lines: Ubuntu 26.04, Node 26.13.1): the apt pins
+# below (clang-18 / lld-18 1:18.1.3-1ubuntu1, gcc-13 13.3.0, cmake 3.28.3 from the 24.04 snapshot) and node v26.8.1
+# (expected-results.json) are the measured toolchain of the results this image reproduces; a move re-measures them and
+# rewrites expected-results.json (owner). Review by 2027-01-31.
 FROM ubuntu:24.04@sha256:534baea6a22c03a63003dbc8dbe78fe34bc0d7e595d9a9dc9834884ff530eb55
 
 ARG APT_SNAPSHOT=20261013T000000Z

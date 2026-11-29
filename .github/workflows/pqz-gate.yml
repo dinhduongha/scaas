@@ -101,7 +101,7 @@ jobs:
       # the wallet module's test (ffi/run.sh part ffi/wallet) runs clients/clientkeys' node --test
       - uses: actions/setup-node@v7
         with:
-          node-version: 26.8.1
+          node-version: 26.13.1
           cache: npm
           cache-dependency-path: clients/clientkeys/package-lock.json
       - name: clientkeys dependencies

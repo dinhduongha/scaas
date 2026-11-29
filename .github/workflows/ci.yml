@@ -16,7 +16,7 @@
 #   contract-aptos:    test.sh aptos (aptos move test --dev; check_entry_visibility.sh; aptos CLI 9.6.0)
 #   contract-sui:      test.sh sui (sui move test; sui CLI 1.81.0, testnet-v1.81.0)
 #   contract-cosmos:   test.sh cosmos (cargo test)
-#   contract-ton:      test.sh ton (npm ci; npm test = tact build + jest; Node 26.8.1)
+#   contract-ton:      test.sh ton (npm ci; npm test = tact build + jest; Node 26.13.1)
 #   Every cargo deny / cargo audit below: cargo-deny 0.20.2, cargo-audit 0.22.2 (taiki-e/install-action at the pinned SHA), after
 #                  scripts/vendor.sh install (cargo metadata needs vendor/falcon-rs-0.3.1; without it cargo deny fails with no advisory output);
 #                  cargo deny --locked ... check -D index-failure (without the crates.io index the yanked check is otherwise skipped with a
@@ -69,7 +69,7 @@
 #                          for the default, --no-default-features, signers, json, pq, wallet, zether, pqz at n2048-kmax1024; then cargo build --locked --lib --target <t> in ua-c
 #   ua-rs-fndsa-wasm:      CLI-UAL-66 (Fable audit FR-4, FR-5): in clients/ua-rs: cargo test --release --locked --no-default-features --features vectors
 #                          --test fndsa_vrfy -- --include-ignored (the key pairs of 1,000 seeds per degree, falcon-rs = PQClean natively);
-#                          wasm-bindgen-cli 0.2.130, Node 26.8.1; in clients/ua-rs/tests/fndsa/wasm: cargo clippy --locked
+#                          wasm-bindgen-cli 0.2.130, Node 26.13.1; in clients/ua-rs/tests/fndsa/wasm: cargo clippy --locked
 #                          --target wasm32-unknown-unknown -- -D warnings; ./run.sh (ua-rs for wasm32, falcon-rs: every FN-DSA row, the wallet's Falcon
 #                          keys and signatures, the key pairs of 1,000 seeds per degree, against PQClean's digests)
 #   ua-deps:               cargo tree --locked -e normal for ua-rs, ua-c, ua-cxx, ua-qt, ua-dart-frb/rust, ua-rs/fuzz, zether-prover, scaas-node (no lockfile moves);
@@ -543,7 +543,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 26.8.1 # the local node; package-lock.json pins no engine above >= 20
+          node-version: 26.13.1 # Node 26 (LTS), newest patch (owner 2026-11-29)
           cache: npm
           cache-dependency-path: smartcontracts/ton/package-lock.json
       # npm ci (lockfile) + npm test (tact build, jest on @ton/sandbox)
@@ -690,7 +690,7 @@ jobs:
       # the e2e signs through clients/clientkeys (zetherPop and others): its node_modules
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26.13.1
       - name: clientkeys dependencies for the e2e
         working-directory: clients/clientkeys
         run: npm ci --ignore-scripts
@@ -747,7 +747,7 @@ jobs:
           version: v1.8.5
       - uses: actions/setup-node@v7
         with:
-          node-version: 26.8.1
+          node-version: 26.13.1
           cache: npm
           cache-dependency-path: |
             clients/clientkeys/package-lock.json
@@ -833,7 +833,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26.13.1
       - name: install (no lifecycle scripts)
         run: npm ci --ignore-scripts
       # The vendored-bundle tests skip here: the bundle lives in the client repo that embeds scaas.
@@ -959,7 +959,7 @@ jobs:
           tool: wasm-bindgen@0.2.129
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26.13.1
       - name: clippy (default, hazmat)
         run: |
           cargo clippy --locked --all-targets -- -D warnings
@@ -1223,7 +1223,7 @@ jobs:
         run: cargo install wasm-bindgen-cli --version =0.2.130 --locked
       - uses: actions/setup-node@v7
         with:
-          node-version: 26.8.1
+          node-version: 26.13.1
       - name: clippy (wasm32)
         run: cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings
       - name: run.sh (wasm32 under Node)
@@ -1920,7 +1920,7 @@ jobs:
       - uses: actions/setup-node@v7
         if: matrix.lang == 'js'
         with:
-          node-version: 26.8.1
+          node-version: 26.13.1
       # the drift check of this language's part (JS: no generated part)
       - name: the generated ${{ matrix.lang }} has no drift
         if: matrix.lang != 'js'
