@@ -162,7 +162,7 @@ is always the hard value. Gas is never assumed: Zether-sized transactions do not
 <a id="private-chain"></a><a id="private-7622"></a>
 
 <a id="NET-EVM-02"></a>**NET-EVM-02** — **The private reference chain is chain id 22779 (`0x58fb`); its identity is the pair
-(chain id 22779, genesis hash `0x9693692c4ffc3bdca7d4181dbaab179ade3fe010975f8dd0b51ff7c3dff5be86`, the genesis of
+(chain id 22779, genesis hash `0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2`, the genesis of
 `pqz-core/nethermind/chain/scaas-testnet/genesis.json` as `pqz-core/nethermind/chain/genesis-hash.py` computes it; the
 client test vectors keep the earlier `0x24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464` as a fixed
 constant), profile `scaas-testnet`.** Owner ruling 2026-10-07 (a private chain id of our own); the ids are owner ruling

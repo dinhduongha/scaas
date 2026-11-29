@@ -865,10 +865,14 @@ changed, 2026-11-26) with exactly three edits — `params.chainId` and `params.n
 `0xfc94b8b8…e447db`, the unique nonce of [NET-ALL-25](../../../docs/networks/README.md#NET-ALL-25) (a private chain
 re-created from the same genesis file would repeat its hash). The alloc (test keys, the CREATE2 deployer, the RescueVault
 of `smartcontracts/vectors/governance/rescue_vault_testnet_alloc.json`, now `chainId` 22779) and every other header field
-are reset 4's. Genesis hash: **`0x9ae9048b…5b13` → `0x9693692c4ffc3bdca7d4181dbaab179ade3fe010975f8dd0b51ff7c3dff5be86`**,
-computed by `python3 -I genesis-hash.py scaas-testnet/genesis.json`; `genesis-hash.py --check` reproduces reset 4's
-`0x9ae9048b…5b13` (the hash the RPC reported) from the same file with the nonce zeroed. The chain id is no header field, so
-the nonce alone moves the hash. `smartcontracts/evm/chain-uids.json` and `scaas-node/node.example.toml` carry the new
+are reset 4's, but for one account: on 2026-11-29 (owner) the RescueVault of reset 4 (`0xd33d1799…B465`) was replaced by
+the vault rebuilt with OpenZeppelin 5.7.0 (`0xf687dc5A…0e73`, the alloc vector's account), the only vault in the alloc.
+Genesis hash: **`0x9ae9048b…5b13` → `0x9693692c…5be86` (2026-11-26) →
+`0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2`** (2026-11-29), computed by `python3 -I
+genesis-hash.py scaas-testnet/genesis.json`; `genesis-hash.py --check` reproduces reset 4's `0x9ae9048b…5b13` (the hash
+the RPC reported) from the same file with the nonce zeroed and reset 4's vault account
+(`scaas-testnet/reset4-rescue-vault.json`) put back. The chain id is no header field, so
+the nonce alone moved the hash on 2026-11-26. `smartcontracts/evm/chain-uids.json` and `scaas-node/node.example.toml` carry the new
 hash.
 
 **At the reset** (the reset-5 procedure, with these differences):
@@ -876,12 +880,12 @@ hash.
 ```sh
 cp scaas-testnet/genesis.json <stack>/genesis.json                      # the new chainspec (chain id 22779, new nonce)
 python3 -I patch-chainspec.py <stack>/genesis.json <engine-pqz.json> 0 <out> --testnet-reset   # TESTNET = 22779
-python3 -I genesis-hash.py <out>                                         # must print 0x9693692c…5be86 (header unchanged)
+python3 -I genesis-hash.py <out>                                         # must print 0x4fae5254…1ab2 (header unchanged)
 # compose: CHAIN_ID / NEXT_PUBLIC_NETWORK_ID "22779" (scaas-testnet/docker-compose.yml); Blockscout DB reset (new chain)
 # scripts: RPC_SCAAS_TESTNET=<rpc> (replaces RPC_7622); forge broadcasts land under broadcast/*/22779/
 ```
 
-After it: `eth_chainId` = `0x58fb`, block 0's hash = `0x9693692c…5be86` on every configured RPC (stop if not), then the
+After it: `eth_chainId` = `0x58fb`, block 0's hash = `0x4fae5254…1ab2` on every configured RPC (stop if not), then the
 deploy sets, `chain-uids.json`'s `sources` from the RPC and the node's `chain_uid`. A genesis whose hash differs (the
 RescueVault code or an alloc changed before the reset) is recomputed with `genesis-hash.py` and the pins move with it.
 
