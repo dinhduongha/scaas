@@ -760,7 +760,7 @@ jobs:
         run: npm ci --ignore-scripts
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.15"
       - name: ruff 0.17.6 and clang-format 19.1.7 (pinned wheels, hashes checked)
         run: |
           printf '%s\n' \
@@ -1403,7 +1403,7 @@ jobs:
         run: cargo build --release --locked
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.15"
       - name: install
         run: pip install -r requirements.txt
       - name: vectors and the wallet
