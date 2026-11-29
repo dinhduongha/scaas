@@ -36,7 +36,6 @@ ignore = [
   { id = "RUSTSEC-2026-0459", reason = "SQLite WAL page-size bug: a crafted pair in the node's data volume or a restored backup leaks process heap into rows; fix needs sqlx 0.9.1, under 14 days old; remove from 2026-12-02" },
   # unmaintained, no vulnerability
   { id = "RUSTSEC-2024-0436", reason = "paste: proc macro of alloy-primitives and ark-ff 0.5 (scaas-ua), build-time only, not in the runtime" },
-  { id = "RUSTSEC-2026-0441", reason = "pin-utils: wasm32 only (wasmtimer 0.4.3 of alloy 2.6), never built for the node; unmaintained, no vulnerability" },
   { id = "RUSTSEC-2026-0165", reason = "pqcrypto-falcon: dev-dependency only (a fresh fndsa512 signer in the soroban adapter tests)" },
   { id = "RUSTSEC-2026-0163", reason = "pqcrypto-internals: through the dev-dependency pqcrypto-falcon only" },
   { id = "RUSTSEC-2026-0162", reason = "pqcrypto-traits: dev-dependency only, with pqcrypto-falcon" },

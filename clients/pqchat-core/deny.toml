@@ -24,9 +24,6 @@ ignore = [
   # user's device, so an attacker needs precise per-signature timing of it; no crate outside ua-rs calls FROST yet. Dated
   # accept: remove when ZF publishes a frost-secp256k1 release on k256 >= 0.14 and ua-rs moves to it (deps-weekly.yml
   # reports a new release); review by 2027-02-28.
-  # scaas-sdk T1: `pin-utils` 0.1.1 (unmaintained, archived 2026-10-01; no advisory against its code) reaches the graph only on
-  # wasm32, through `wasmtimer` 0.4.3 of alloy 2.6 (scaas-rpc's `evm`). Remove when alloy's timer drops it.
-  { id = "RUSTSEC-2026-0441", reason = "wasm32 only, via wasmtimer 0.4.3 of alloy 2.6 (scaas-rpc evm); unmaintained, no vulnerability" },
   # node-deps review 2026-11-28: crypto-bigint 0.5.5 also reaches the graph through alloy 2.6 (scaas-rpc's `evm`:
   # alloy-signer / alloy-primitives -> k256 0.13.4); every alloy release still requires k256 ^0.13
   # (checked on crates.io 2026-11-29: alloy 2.6.1 of 2026-11-16, the newest, and alloy-primitives 1.7.3).
