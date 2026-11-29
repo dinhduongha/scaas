@@ -24,5 +24,5 @@ Rerun (from the repository root; heavy steps through `scripts/capped`, one at a 
 python3 -I pqz-core/research/pool-spike/gen_params.py --check
 CARGO_INCREMENTAL=0 scripts/capped cargo test --manifest-path pqz-core/research/pool-spike/Cargo.toml --release --offline -j2
 CARGO_INCREMENTAL=0 scripts/capped cargo run --manifest-path pqz-core/research/pool-spike/Cargo.toml --release --offline -j2 --bin pool_kat -- check
-(cd smartcontracts/evm && ../../scripts/capped forge test --match-path test/research/pool/PoolHashGas.t.sol -vv)
+(cd smartcontracts/evm && PATH=<the pinned Foundry 1.9.0>/bin:$PATH ../../scripts/capped forge test --match-path test/research/pool/PoolHashGas.t.sol -vv)
 ```
