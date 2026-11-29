@@ -5,7 +5,8 @@
 // smartcontracts/vectors/keystore/keystore.json, each container the Go store's `keystore`: valid rows list their seeds and
 // every seed opens with the rows' passphrase (its accounts listed); refused rows fail with their named error. Then: a Go
 // authenticator's PRF through the copy call (passkey unlock), `Next` on the subscription, a panic as Internal, a Go error in
-// the store and in the authenticator (the SDK's error, no panic), the load check. Run by ../run.sh (gate `bind-go`).
+// the store and in the authenticator (the SDK's error, no panic), the load check; the user profiles (plan W7). Run by
+// ../run.sh (gate `bind-go`).
 package smoke
 
 import (
@@ -369,5 +370,58 @@ func TestStoreAuthenticatorPanicAndErrors(t *testing.T) {
 	}
 	if got, err := s.Vault().Seeds(); err != nil || len(got) != 1 {
 		t.Errorf("control: after the panic: %v", err)
+	}
+}
+
+// TestUserProfiles: user-profiles plan W7: a temporary root (0700); new, list shows "default", create, open, sdk, lock, open
+// again; the refusals by code.
+func TestUserProfiles(t *testing.T) {
+	root, err := os.MkdirTemp("", "scaas-sdk-go-user-profiles-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(root)
+	conf := sdk.ProfilesConfig{ExpectApi: 1, NeedFeatures: sdk.Features(), Root: root, Limits: sdk.LimitsDefault(), KdfMaxKib: 1 << 20}
+	ps, err := sdk.UserProfilesNew(conf, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed, err := ps.List()
+	if err != nil || len(listed) != 1 || listed[0].Name != "default" {
+		t.Fatalf("user profiles: first run default: %v %v", listed, err)
+	}
+	work, err := ps.Create("Work")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := ps.Open(work.Id, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ps.Open(work.Id, nil); code(err) != "ProfileInUse" {
+		t.Errorf("user user profiles: a second open: %s", code(err))
+	}
+	if _, err := ps.Open("01890000-0000-7000-8000-000000000000", nil); code(err) != "ProfileUnknown" {
+		t.Errorf("user profiles: no such profile: %s", code(err))
+	}
+	s, err := p.Sdk(sdk.ProfileSdkConfig{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Vault().Seeds(); err != nil || len(got) != 0 {
+		t.Errorf("user profiles: the user profile's Sdk answers: %v", err)
+	}
+	if _, err := p.Lock(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Vault().Seeds(); code(err) != "ProfileLocked" {
+		t.Errorf("user profiles: the lock closed the Sdk: %s", code(err))
+	}
+	again, err := ps.Open(work.Id, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := again.Lock(); err != nil {
+		t.Fatal(err)
 	}
 }

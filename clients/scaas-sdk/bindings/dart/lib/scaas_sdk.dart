@@ -10,6 +10,7 @@ import 'package:ffi/ffi.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'src/rust/api.dart';
+import 'src/rust/api/user_profile.dart';
 import 'src/rust/frb_generated.dart';
 import 'src/rust/third_party/scaas_sdk/config.dart';
 import 'src/rust/third_party/scaas_sdk/error.dart';
@@ -18,6 +19,7 @@ import 'src/rust/third_party/scaas_sdk/vault/prf.dart';
 import 'src/rust/third_party/scaas_sdk/vault/store.dart';
 
 export 'src/rust/api.dart';
+export 'src/rust/api/user_profile.dart';
 export 'src/rust/frb_generated.dart' show ScaasSdk;
 export 'src/rust/lib.dart';
 export 'src/rust/third_party/scaas_sdk/account.dart';
@@ -33,6 +35,7 @@ export 'src/rust/third_party/scaas_sdk/events.dart';
 export 'src/rust/third_party/scaas_sdk/line.dart';
 export 'src/rust/third_party/scaas_sdk/op.dart';
 export 'src/rust/third_party/scaas_sdk/platform.dart';
+export 'src/rust/third_party/scaas_sdk/user_profile.dart';
 export 'src/rust/third_party/scaas_sdk/vault.dart';
 export 'src/rust/third_party/scaas_sdk/vault/keystore.dart';
 export 'src/rust/third_party/scaas_sdk/vault/prf.dart';
@@ -42,9 +45,10 @@ export 'src/rust/third_party/scaas_sdk/wallet.dart';
 
 /// The binding surface's version and the feature bits this binding was generated against (spec §16.3): `vault` (0),
 /// `account` (1), `wallet` (2), `native-networks` (3), `zether` (4), `pqz` (5), `dex` (10), `admin` (11),
-/// `classical-roots` (24): the modules the generated surface calls.
+/// `classical-roots` (24), `user-profile` (33, plan W7): the modules the generated surface calls.
 const int generatedApiVersion = 1;
-const int requiredFeatures = 1 << 0 | 1 << 1 | 1 << 2 | 1 << 3 | 1 << 4 | 1 << 5 | 1 << 10 | 1 << 11 | 1 << 24;
+const int requiredFeatures =
+    1 << 0 | 1 << 1 | 1 << 2 | 1 << 3 | 1 << 4 | 1 << 5 | 1 << 10 | 1 << 11 | 1 << 24 | 1 << 33;
 
 /// A library this binding cannot speak to (another `api_version`, a needed feature missing).
 class AbiMismatch implements Exception {
@@ -213,40 +217,112 @@ Future<SdkHandle> openSdk(SecureStore store, Authenticator auth,
           await store.unlock(token.toInt());
         } catch (_) {}
       },
-      authCreatePasskey: (rp, user, exclude) async {
-        try {
-          return PasskeyAnswer(created: await auth.createPasskey(rp, user, exclude));
-        } catch (e) {
-          return PasskeyAnswer(error: _authError(e));
-        }
-      },
-      authGetAssertion: (req, prfOut) async {
-        try {
-          return AssertionAnswer(assertion: await auth.getAssertion(req, prfOut));
-        } catch (e) {
-          return AssertionAnswer(error: _authError(e));
-        }
-      },
-      authPlatformSecret: (handle, salt, reason, policy, out) async {
-        try {
-          await auth.platformSecret(handle, salt, reason, policy, out);
-          return null;
-        } catch (e) {
-          return _authError(e);
-        }
-      },
-      authP256Generate: (policy) async {
-        try {
-          return SeKeyAnswer(public: await auth.p256Generate(policy));
-        } catch (e) {
-          return SeKeyAnswer(error: _authError(e));
-        }
-      },
-      authP256Sign: (handle, msg, reason) async {
-        try {
-          return SignAnswer(signature: await auth.p256Sign(handle, msg, reason));
-        } catch (e) {
-          return SignAnswer(signature: _none, error: _authError(e));
-        }
-      },
+      authCreatePasskey: _createPasskey(auth),
+      authGetAssertion: _getAssertion(auth),
+      authPlatformSecret: _platformSecret(auth),
+      authP256Generate: _p256Generate(auth),
+      authP256Sign: _p256Sign(auth),
     );
+
+// the authenticator's five closures (each failure answered as a value), shared by [openSdk] and [openProfiles]
+Future<PasskeyAnswer> Function(String, String, List<Uint8List>) _createPasskey(Authenticator auth) =>
+    (rp, user, exclude) async {
+      try {
+        return PasskeyAnswer(created: await auth.createPasskey(rp, user, exclude));
+      } catch (e) {
+        return PasskeyAnswer(error: _authError(e));
+      }
+    };
+
+Future<AssertionAnswer> Function(AssertionRequest, BigInt) _getAssertion(Authenticator auth) => (req, prfOut) async {
+      try {
+        return AssertionAnswer(assertion: await auth.getAssertion(req, prfOut));
+      } catch (e) {
+        return AssertionAnswer(error: _authError(e));
+      }
+    };
+
+Future<AuthError?> Function(String, Uint8List, String, KeyPolicy?, BigInt) _platformSecret(Authenticator auth) =>
+    (handle, salt, reason, policy, out) async {
+      try {
+        await auth.platformSecret(handle, salt, reason, policy, out);
+        return null;
+      } catch (e) {
+        return _authError(e);
+      }
+    };
+
+Future<SeKeyAnswer> Function(KeyPolicy) _p256Generate(Authenticator auth) => (policy) async {
+      try {
+        return SeKeyAnswer(public: await auth.p256Generate(policy));
+      } catch (e) {
+        return SeKeyAnswer(error: _authError(e));
+      }
+    };
+
+Future<SignAnswer> Function(String, Uint8List, String) _p256Sign(Authenticator auth) => (handle, msg, reason) async {
+      try {
+        return SignAnswer(signature: await auth.p256Sign(handle, msg, reason));
+      } catch (e) {
+        return SignAnswer(signature: _none, error: _authError(e));
+      }
+    };
+
+/// The app's keychain for the user profiles (spec §11; plan W7): small items by name (anchors, the `protected` marker, the
+/// platform key's item). Throwing is a failure (the store's `VaultIo`).
+abstract class ProfileKeychain {
+  Future<Uint8List?> get(String name);
+  Future<void> put(String name, Uint8List bytes);
+  Future<void> remove(String name);
+}
+
+class _NoAuth extends Authenticator {}
+
+/// Starts the user profiles of [root] (spec §10, plan W7) over [keychain] (none: files beside each profile) and [auth] (none:
+/// every authenticator call `unavailable`). The Rust side runs the load check first (`AbiMismatch`, as [openSdk]).
+Future<ProfilesHandle> openProfiles(String root,
+    {ProfileKeychain? keychain,
+    Authenticator? auth,
+    Limits? limits,
+    int kdfMaxKib = 1 << 20,
+    int expectApi = generatedApiVersion,
+    int needFeatures = requiredFeatures}) {
+  final a = auth ?? _NoAuth();
+  return profilesNew(
+    expectApi: expectApi,
+    needFeatures: BigInt.from(needFeatures),
+    root: root,
+    limits: limits ?? limitsDefault(),
+    kdfMaxKib: kdfMaxKib,
+    keychain: keychain != null,
+    keychainGet: (name) async {
+      try {
+        final b = await keychain!.get(name);
+        return KeychainAnswer(ok: true, found: b != null, bytes: b ?? _none);
+      } catch (_) {
+        return KeychainAnswer(ok: false, found: false, bytes: _none);
+      }
+    },
+    keychainPut: (name, bytes) async {
+      try {
+        await keychain!.put(name, bytes);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    },
+    keychainRemove: (name) async {
+      try {
+        await keychain!.remove(name);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    },
+    authCreatePasskey: _createPasskey(a),
+    authGetAssertion: _getAssertion(a),
+    authPlatformSecret: _platformSecret(a),
+    authP256Generate: _p256Generate(a),
+    authP256Sign: _p256Sign(a),
+  );
+}

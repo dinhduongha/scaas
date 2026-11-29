@@ -7,7 +7,8 @@ smartcontracts/vectors/keystore/keystore.json, each container the Python store's
 every seed opens with the rows' passphrase (its accounts listed); refused rows fail with their named error. Then: a Python
 async authenticator's PRF through the copy call (passkey unlock), `next` on the subscription, a panic as Internal, a Python
 exception in the store and in the authenticator (Unexpected on the Rust side: the SDK's error, no panic), the load check,
-an EVM chain profile with the chain profile fields of sdk-complete (the bindings build `evm`).
+an EVM chain profile with the chain profile fields of sdk-complete (the bindings build `evm`); the user profiles (plan W7:
+a temporary root, the two objects, the refusals by code, a `set_passphrase` at the default KDF, the lock closing the `Sdk`).
 Secrets go in only by the copy call. Run: python3 -I test_smoke.py (gate `bind-python`).
 """
 
@@ -285,6 +286,50 @@ class Smoke(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await failure(open_with(chain_profile(disabled_kinds=["no-such-kind"]))), "Argument")
         # Moonbeam's pinnedReads false (owner 2026-11-22, ARCH-POS-20 (2)): the chain profile opens, its pinned reads refused by name
         self.assertEqual(await failure(open_with(chain_profile(pinned_reads=False))), "Ok")
+
+    async def test_user_profiles(self):
+        # user-profiles plan W7: a temporary root; `new`, `list` shows "default", `create`, `open`, `sdk`, `lock`, `open` again;
+        # the refusals by code; one `set_passphrase` at the default KDF (a binding has no `test-hooks`)
+        root = tempfile.mkdtemp(prefix="scaas-sdk-py-user-profiles-")
+        self.addCleanup(shutil.rmtree, root, True)
+        conf = s.ProfilesConfig(
+            expect_api=1, need_features=s.features(), root=root, limits=s.limits_default(), kdf_max_kib=1 << 20
+        )
+        bad = s.ProfilesConfig(
+            expect_api=2, need_features=s.features(), root=root, limits=s.limits_default(), kdf_max_kib=1 << 20
+        )
+        self.assertEqual(await failure(s.user_profiles_new(bad, None, None)), "AbiMismatch")
+        ps = await s.user_profiles_new(conf, None, None)
+        listed = await ps.list()
+        self.assertEqual([(p.name, p.protected) for p in listed], [("default", False)])
+        work = await ps.create("Work")
+        self.assertEqual(sorted(p.name for p in await ps.list()), ["Work", "default"])
+        # a platform open of a user profile with no platform wrap: refused (`ProfileOpen`), never an open without unlock
+        self.assertEqual(await failure(ps.open(listed[0].id, s.ProfileUnlock.PLATFORM())), "ProfileOpen")
+        p = await ps.open(work.id, None)
+        self.assertEqual(await failure(ps.open(work.id, None)), "ProfileInUse")
+        self.assertEqual(await failure(ps.open("01890000-0000-7000-8000-000000000000", None)), "ProfileUnknown")
+        sdk = await p.sdk(s.ProfileSdkConfig(chain_profiles=[], rp_id=None, gas_tables=[]))
+        self.assertEqual(await sdk.vault().seeds(), [])
+        # an unprotected profile's Sdk creates no secret (spec §7.6)
+        gen = s.Generate(label="Main", vault_passphrase=secret(PASS))
+        self.assertEqual(await failure(sdk.vault().generate(gen)), "ProfilePassphraseRequired")
+        pp = "a profile passphrase 7"
+        await p.set_passphrase(secret(pp), None, None, None)
+        self.assertTrue(next(x for x in await ps.list() if x.id == work.id).protected)
+        await sdk.vault().generate(s.Generate(label="Main", vault_passphrase=secret(PASS)))
+        self.assertEqual(len(await sdk.vault().seeds()), 1, "control: the Sdk answers before the lock")
+        self.assertEqual(await sdk.vault().lock_all(), [], "control: a call of the Sdk alone, before the lock")
+        await p.lock()
+        # the Sdk itself closed (a call that reads no store), not only the user profile's store
+        self.assertEqual(await failure(sdk.vault().lock_all()), "ProfileLocked", "the lock closed the profile's Sdk")
+        self.assertEqual(await failure(sdk.vault().seeds()), "ProfileLocked")
+        self.assertEqual(await failure(ps.open(work.id, None)), "Argument", "a protected profile needs its passphrase")
+        q = await ps.open(work.id, s.ProfileUnlock.PASSPHRASE(secret(pp)))
+        sdk = await q.sdk(s.ProfileSdkConfig(chain_profiles=[], rp_id=None, gas_tables=[]))
+        self.assertEqual([x.label for x in await sdk.vault().seeds()], ["Main"])
+        await q.lock()
+        self.assertEqual(ps.events(), [])
 
 
 if __name__ == "__main__":

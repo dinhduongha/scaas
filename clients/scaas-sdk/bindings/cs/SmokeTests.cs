@@ -4,7 +4,7 @@
 // seed opens with the rows' passphrase (its accounts listed); refused rows fail with their named error. Then: a C# async
 // authenticator's PRF through the copy call (passkey unlock), `Next` on the subscription, a panic as Internal, a C# exception in
 // the store and in the authenticator (Unexpected on the Rust side: the SDK's error, no panic), the load check. Secrets go in
-// only by the copy call.
+// only by the copy call. The user profiles (plan W7): a temporary root, the two objects, the refusals by code.
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -256,5 +256,33 @@ public class SmokeTests
         // a panic inside a call (the reference library's hook): Internal, the SDK goes on
         Assert.Equal("Internal", await Failure(() => ScaasSdkFfiMethods.PanicInCall(sdk)));
         Assert.Single(await sdk.Vault().Seeds());
+    }
+
+    // user-profiles plan W7: a temporary root; new, list shows "default", create, open, sdk, lock, open again; by code
+    [Fact]
+    public async Task UserProfiles()
+    {
+        var root = Directory.CreateTempSubdirectory("scaas-sdk-cs-user-profiles-");
+        try
+        {
+            var config = new ProfilesConfig(1, ScaasSdkMethods.Features(), root.FullName, ScaasSdkMethods.LimitsDefault(), 1u << 20);
+            var ps = await ScaasSdkMethods.UserProfilesNew(config, null, null);
+            Assert.Equal(new[] { "default" }, (await ps.List()).Select(x => x.Name));
+            var work = await ps.Create("Work");
+            Assert.Equal(2, (await ps.List()).Count);
+            var p = await ps.Open(work.Id, null);
+            Assert.Equal("ProfileInUse", await Failure(() => ps.Open(work.Id, null)));
+            Assert.Equal("ProfileUnknown", await Failure(() => ps.Open("01890000-0000-7000-8000-000000000000", null)));
+            var sdk = await p.Sdk(new ProfileSdkConfig([], null, []));
+            Assert.Empty(await sdk.Vault().Seeds());
+            await p.Lock();
+            Assert.Equal("ProfileLocked", await Failure(() => sdk.Vault().Seeds()));
+            var again = await ps.Open(work.Id, null);
+            await again.Lock();
+        }
+        finally
+        {
+            root.Delete(true);
+        }
     }
 }

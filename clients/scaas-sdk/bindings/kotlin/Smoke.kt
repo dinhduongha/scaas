@@ -4,7 +4,8 @@
 // Kotlin store's `keystore`. Valid rows list their seeds and every seed opens with the rows' passphrase (its accounts listed);
 // refused rows fail with their named error. Then: a Kotlin async authenticator's PRF through the copy call (passkey unlock),
 // `next` on the subscription, a panic as Internal, a Kotlin exception in the store and in the authenticator (Unexpected on the
-// Rust side: the SDK's error, no panic), the load check. Secrets go in only by the copy call. Run by ./run.sh (gate
+// Rust side: the SDK's error, no panic), the load check; the user profiles (plan W7). Secrets go in only by the copy call. Run
+// by ./run.sh (gate
 // `bind-kotlin`).
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -217,4 +218,27 @@ suspend fun smoke(args: Array<String>) {
     check(ep == "Internal") { "panic: $ep" }
     check(sdk.vault().seeds().size == 1) { "control: after the panic" }
     println("ok panic $ep")
+
+    // user-profiles plan W7: a temporary root (0700); new, list shows "default", create, open, sdk, lock, open again; by code
+    val root = java.nio.file.Files.createTempDirectory("scaas-sdk-kt-user-profiles-")
+    try {
+        val ps = userProfilesNew(ProfilesConfig(1u, features(), root.toString(), limitsDefault(), 1u shl 20), null, null)
+        check(ps.list().map { it.name } == listOf("default")) { "user profiles: first run default" }
+        val work = ps.create("Work")
+        check(ps.list().size == 2) { "user profiles: created" }
+        val p = ps.open(work.id, null)
+        val inUse = failure { ps.open(work.id, null) }
+        check(inUse == "ProfileInUse") { "user user profiles: a second open $inUse" }
+        val unknown = failure { ps.open("01890000-0000-7000-8000-000000000000", null) }
+        check(unknown == "ProfileUnknown") { "user profiles: no such profile $unknown" }
+        val psdk = p.sdk(ProfileSdkConfig(listOf(), null, listOf()))
+        check(psdk.vault().seeds().isEmpty()) { "user profiles: the user profile's Sdk answers" }
+        p.lock()
+        val locked = failure { psdk.vault().seeds() }
+        check(locked == "ProfileLocked") { "user profiles: the lock closed the Sdk $locked" }
+        ps.open(work.id, null).lock()
+        println("ok user profiles: $inUse, $unknown, $locked")
+    } finally {
+        root.toFile().deleteRecursively()
+    }
 }
