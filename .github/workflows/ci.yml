@@ -45,7 +45,7 @@
 #                  provisional precompile rows and each set's proofs; T21 L67)
 #   format:        scripts/format.sh --check (check only, at the pinned versions: rustfmt of rust-toolchain.toml, forge 1.8.5, clientkeys'
 #                  Prettier 3.3.3, ruff 0.16.4, gofmt, dotnet format whitespace, dart format, clang-format 19.1.7, movefmt 1.5.3 (Aptos Move),
-#                  tact-fmt (Tact 1.6.13), shfmt 3.10.0, taplo 0.9.3,
+#                  tact-fmt (Tact 1.6.13), shfmt 3.14.1, taplo 0.9.3,
 #                  actionlint 1.7.12 with shellcheck 0.11.0 (missing: the part fails; python3 scripts/test_format_lint.py is its
 #                  control), hadolint 2.15.1 on errors; .rustfmt-ignore, .clang-format-ignore and foundry.toml [fmt] keep
 #                  generated and harness-read files out)
@@ -779,12 +779,12 @@ jobs:
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: 3.12.2
-      - name: shfmt 3.10.0, actionlint 1.7.12, shellcheck 0.11.0, hadolint 2.15.1, movefmt 1.5.3 (release binaries, each checked against the release's sha256)
+      - name: shfmt 3.14.1, actionlint 1.7.12, shellcheck 0.11.0, hadolint 2.15.1, movefmt 1.5.3 (release binaries, each checked against the release's sha256)
         run: |
           set -eu
           b=$RUNNER_TEMP/format-bin
           mkdir -p "$b"
-          curl -fsSL -o "$b/shfmt" https://github.com/mvdan/sh/releases/download/v3.10.0/shfmt_v3.10.0_linux_amd64
+          curl -fsSL -o "$b/shfmt" https://github.com/mvdan/sh/releases/download/v3.14.1/shfmt_v3.14.1_linux_amd64
           curl -fsSL -o "$b/movefmt" \
             https://github.com/aptos-labs/movefmt/releases/download/v1.5.3/movefmt-v1.5.3-x86_64-unknown-linux-gnu
           curl -fsSL -o "$b/hadolint" https://github.com/hadolint/hadolint/releases/download/v2.15.1/hadolint-linux-x86_64
@@ -794,7 +794,7 @@ jobs:
           curl -fsSL -o "$b/shellcheck.tgz" \
             https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.gz
           printf '%s  %s\n' \
-            1f57a384d59542f8fac5f503da1f3ea44242f46dff969569e80b524d64b71dbc "$b/shfmt" \
+            76e77641faa025814b77f153b29796b8e6fa2fca03e0c76a691608b86c7ea7bf "$b/shfmt" \
             c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507 "$b/hadolint" \
             8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8 "$b/actionlint.tgz" \
             b7af85e41cc99489dcc21d66c6d5f3685138f06d34651e6d34b42ec6d54fe6f6 "$b/shellcheck.tgz" \
