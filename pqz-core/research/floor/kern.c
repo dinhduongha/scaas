@@ -663,14 +663,14 @@ int main(void) {
         int64_t *a1 = malloc(sizeof(int64_t) * nc * 4), *a2 = malloc(sizeof(int64_t) * nc * 4);
         char nm[160];
         snprintf(nm, sizeof nm, "%s JL fold vR = V^T R, 4 x 256 x %u ternary, scalar branchless", jlname[s], nc);
-        BENCH(nm, "per fold", 5, jl_scalar(a1, R, (const int64_t(*)[JLR])V, nc));
+        BENCH(nm, "per fold", 5, jl_scalar(a1, R, (const int64_t (*)[JLR])V, nc));
 #ifdef __AVX2__
-        jl_avx2(a2, R, (const int64_t(*)[JLR])V, nc);
+        jl_avx2(a2, R, (const int64_t (*)[JLR])V, nc);
         for (unsigned j = 0; j < nc; j++)
             for (int k = 0; k < 4; k++)
                 assert(a1[4 * j + k] == a2[(size_t)k * nc + j]);
         snprintf(nm, sizeof nm, "%s JL fold, AVX2 (4 columns per vector, nibble LUT, 256-column tiles)", jlname[s]);
-        BENCH(nm, "per fold", 20, jl_avx2(a2, R, (const int64_t(*)[JLR])V, nc));
+        BENCH(nm, "per fold", 20, jl_avx2(a2, R, (const int64_t (*)[JLR])V, nc));
 #endif
         /* spot check against the plain definition */
         for (unsigned j = 0; j < nc; j += 997) {

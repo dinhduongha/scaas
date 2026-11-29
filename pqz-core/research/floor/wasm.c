@@ -52,7 +52,7 @@ int check(void) {
         for (int i = 0; i < JLR; i++)
             V[k][i] = (int64_t)(rnd() % PQZ_Q);
     const unsigned nc = 153 * 64;
-    jl_scalar(acc, R, (const int64_t(*)[JLR])V, nc);
+    jl_scalar(acc, R, (const int64_t (*)[JLR])V, nc);
     for (unsigned j = 0; j < nc; j += 997) {
         int64_t e = 0;
         for (int i = 0; i < JLR; i++) {
@@ -98,7 +98,7 @@ double bench(int which, int iters) {
             pw_acc(cacc, ca, cb, &PR[0]), ca[it & 63] ^= 1;
             break;
         case 6:
-            jl_scalar(acc, R, (const int64_t(*)[JLR])V, 153 * 64);
+            jl_scalar(acc, R, (const int64_t (*)[JLR])V, 153 * 64);
             break;
         case 7:
             rng_urandom(st, buf, sizeof buf);

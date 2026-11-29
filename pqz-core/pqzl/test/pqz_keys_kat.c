@@ -85,10 +85,10 @@ int main(int argc, char **argv) {
         const uint8_t *z[1] = {u};
         memset(u, 0, sizeof u), memset(ct, 0, sizeof ct), memset(m, 0, sizeof m), memset(se, 0, sizeof se);
         pre += pqz_keygen(se, pk[0], s[0], e[0], &ctr) == 1;
-        pre += pqz_enc_seed(z, 1, (const uint8_t(*)[16])m, se, u, vs, r, e1, e2, &ctr) == 1;
+        pre += pqz_enc_seed(z, 1, (const uint8_t (*)[16])m, se, u, vs, r, e1, e2, &ctr) == 1;
         pre += pqz_dec(s[0], ct, M, noise) == 1;
         pre += pqz_keypair_from_secret(s[0], e[0], pk[0]) == 1;
-        pre += pqz_encrypt(z, 1, (const uint8_t(*)[16])m, r, e1, (const int16_t(*)[16])e2, u, vs) == 1;
+        pre += pqz_encrypt(z, 1, (const uint8_t (*)[16])m, r, e1, (const int16_t (*)[16])e2, u, vs) == 1;
         pre += pqz_decrypt_raw(s[0], u, vs[0], M) == 1;
         fails += pre != 6;
         printf("{\"before_init_rejected\": %d, \"of\": 6}\n", pre);
@@ -138,7 +138,7 @@ int main(int argc, char **argv) {
         for (int j = 0; j < 32; j++)
             se[j] = (uint8_t)(17 * i + j + 1);
         digits(m[0], v[0]), digits(m[1], v[1]);
-        int rc = pqz_enc_seed(pks, 2, (const uint8_t(*)[16])m, se, u, vs, r, e1, e2, &ctr);
+        int rc = pqz_enc_seed(pks, 2, (const uint8_t (*)[16])m, se, u, vs, r, e1, e2, &ctr);
         int64_t MM[2][16], NN[2][16];
         for (int j = 0; j < 2; j++) {
             memcpy(ct, u, PQZ_POLYVEC_BYTES), memcpy(ct + PQZ_POLYVEC_BYTES, vs[j], PQZ_V_BYTES);
@@ -203,7 +203,7 @@ int main(int argc, char **argv) {
             for (int j = 0; j < 32; j++)
                 se[j] = (uint8_t)(101 * c + j);
             digits(m[0], mix(c)), digits(m[1], mix(c + 50));
-            int re = pqz_enc_seed(pks, 2, (const uint8_t(*)[16])m, se, u, vs, r, e1, e2, &ce);
+            int re = pqz_enc_seed(pks, 2, (const uint8_t (*)[16])m, se, u, vs, r, e1, e2, &ce);
             resampled_k += rk == 0 && ck >= 1, resampled_e += re == 0 && ce >= 1;
             err64 += (c == 4 && rk == 4) + (c == 5 && re == 4);
             printf("{\"keygen_lowered\": {\"seed\": \"");
@@ -249,7 +249,7 @@ int main(int argc, char **argv) {
         const uint8_t *pks[1] = {kp};
         const uint64_t v = mix((uint64_t)i);
         digits(m[0], v);
-        rc |= pqz_enc_seed(pks, 1, (const uint8_t(*)[16])m, se, u, vs, r, e1, e2, &c2);
+        rc |= pqz_enc_seed(pks, 1, (const uint8_t (*)[16])m, se, u, vs, r, e1, e2, &c2);
         memcpy(ct, u, PQZ_POLYVEC_BYTES), memcpy(ct + PQZ_POLYVEC_BYTES, vs[0], PQZ_V_BYTES);
         rc |= pqz_dec(s[0], ct, M, noise);
         int bad = rc != 0;
@@ -264,9 +264,9 @@ int main(int argc, char **argv) {
     int nc = pqz_dec(s[0], ct, M, noise) != 0;
     memset(pk[0], 0xff, 8); /* a pk coefficient >= q */
     const uint8_t *pkx[1] = {pk[0]}, *pky[1] = {pk[1]};
-    nc += pqz_enc_seed(pkx, 1, (const uint8_t(*)[16])m, se, u, vs, r, e1, e2, &ctr) != 0;
+    nc += pqz_enc_seed(pkx, 1, (const uint8_t (*)[16])m, se, u, vs, r, e1, e2, &ctr) != 0;
     m[0][3] = 16; /* a digit >= 16 */
-    nc += pqz_enc_seed(pky, 1, (const uint8_t(*)[16])m, se, u, vs, r, e1, e2, &ctr) != 0;
+    nc += pqz_enc_seed(pky, 1, (const uint8_t (*)[16])m, se, u, vs, r, e1, e2, &ctr) != 0;
     fails += nc != 3;
     printf(
         "{\"roundtrip\": %d, \"max_abs_noise\": %lld, \"bound\": %d, \"max_ctr\": %u, \"noncanonical_rejected\": %d, "

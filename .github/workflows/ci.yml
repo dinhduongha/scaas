@@ -17,7 +17,10 @@
 #   contract-sui:      test.sh sui (sui move test; sui CLI 1.81.0, testnet-v1.81.0)
 #   contract-cosmos:   test.sh cosmos (cargo test)
 #   contract-ton:      test.sh ton (npm ci; npm test = tact build + jest; Node 26.8.1)
-#   Every cargo deny / cargo audit below: cargo-deny 0.20.2, cargo-audit 0.22.2 (taiki-e/install-action at the pinned SHA), after
+#   Every cargo deny / cargo audit below: cargo-deny 0.22.1, cargo-audit 0.23.0 (taiki-e/install-action at the pinned SHA; ARCH-POS-30
+#                  exception: cargo-deny 0.22.2 (2026-11-27) is held by install-action v2.90.11, whose manifests end at 0.22.1, and a
+#                  version outside them falls back to cargo-binstall without the sha256 pin; ends with the next install-action
+#                  release; review by 2026-12-13), after
 #                  scripts/vendor.sh install (cargo metadata needs vendor/falcon-rs-0.3.1; without it cargo deny fails with no advisory output);
 #                  cargo deny --locked ... check -D index-failure (without the crates.io index the yanked check is otherwise skipped with a
 #                  warning). Weekly and on demand, whatever the paths: deps-weekly.yml (every lock with a policy, the dated exits).
@@ -40,13 +43,15 @@
 #                  on demand only (a push to pqz-gate/<name> or a manual run), a post-check no job needs and no merge waits for
 #   docs:          python3 scripts/test_docs_check.py; python3 scripts/docs_check.py check; ... facts check; ... paths; ... consumer;
 #                  python3 scripts/test_chain_profile_rename_check.py; python3 scripts/chain_profile_rename_check.py (spec 2026-11-27-user-profiles §15);
+#                  python3 scripts/test_deps_current.py (ARCH-POS-30's check, offline; the check itself runs in deps-weekly.yml);
 #                  ! git grep -nE '(^|[^[:alnum:]_.-])/[t]mp/' -- . ':!*/legacy/*' ':!docs/history/*' (no temp path, AGENTS.md Security; a URL segment such as npm's package `tmp` is not a path)
 #                  python3 -I smartcontracts/evm/script/pqz/gas-inputs.py --check (the PQZ gas table's inputs = the calibrated or
 #                  provisional precompile rows and each set's proofs; T21 L67)
 #   format:        scripts/format.sh --check (check only, at the pinned versions: rustfmt of rust-toolchain.toml, forge 1.8.5, clientkeys'
-#                  Prettier 3.3.3, ruff 0.16.4, gofmt, dotnet format whitespace, dart format, clang-format 19.1.7, movefmt 1.5.3 (Aptos Move),
-#                  tact-fmt (Tact 1.6.13), shfmt 3.10.0, taplo 0.9.3,
-#                  actionlint 1.7.12, hadolint 2.15.1 on errors; .rustfmt-ignore, .clang-format-ignore and foundry.toml [fmt] keep
+#                  Prettier 3.3.3, ruff 0.16.4, gofmt, dotnet format whitespace, dart format, clang-format 23.1.5, movefmt 1.5.3 (Aptos Move),
+#                  tact-fmt (Tact 1.6.13), shfmt 3.14.1, taplo 0.10.0,
+#                  actionlint 1.7.12 with shellcheck 0.11.0 (missing: the part fails; python3 scripts/test_format_lint.py is its
+#                  control), hadolint 2.15.1 on errors; .rustfmt-ignore, .clang-format-ignore and foundry.toml [fmt] keep
 #                  generated and harness-read files out)
 #   clients/clientkeys:    npm ci --ignore-scripts; npm test; its ML-DSA-65 signer (script/pqz/mldsa.mjs) against the DEX:
 #                          MLDSA_CLIENTKEYS=../../clients/clientkeys forge test --ffi --match-path test/liquidity/DexLiquidityMldsa.t.sol
@@ -74,8 +79,8 @@
 #                          keys and signatures, the key pairs of 1,000 seeds per degree, against PQClean's digests)
 #   ua-deps:               cargo tree --locked -e normal for ua-rs, ua-c, ua-cxx, ua-qt, ua-dart-frb/rust, ua-rs/fuzz, zether-prover, scaas-node (no lockfile moves);
 #                          cargo deny --locked --all-features check in ua-rs; cargo deny --locked --all-features --config <ua-rs>/deny.toml check in ua-c, ua-cxx, ua-qt,
-#                          ua-dart-frb/rust and zether-prover (cargo-deny 0.20.2; T21 L68: the three binding locks too);
-#                          cargo audit --ignore <each ignore of ua-rs/deny.toml> in the same six (cargo-audit 0.22.2)
+#                          ua-dart-frb/rust and zether-prover (cargo-deny 0.22.1; T21 L68: the three binding locks too);
+#                          cargo audit --ignore <each ignore of ua-rs/deny.toml> in the same six (cargo-audit 0.23.0)
 #   clients/ua-py:         (cd clients/ua-c && cargo build --release --locked); python3 -m unittest tests.test_vectors tests.test_wallet (the wallet over libscaas_ua_c, no_oracle included)
 #   clients/ua-go:         (cd clients/ua-c && cargo build --release --locked); go vet ./...; LD_LIBRARY_PATH=../ua-c/target/release go test -count=1 ./... (wallet/ links clients/ua-c/target/release, no rpath)
 #   clients/ua-cs:         (cd clients/ua-c && cargo build --release --locked); dotnet test Scaas.Ua.Tests
@@ -192,6 +197,9 @@ on:
         "scripts/test_docs_check.py",
         "scripts/chain_profile_rename_check.py",
         "scripts/test_chain_profile_rename_check.py",
+        "scripts/deps_current.py",
+        "scripts/test_deps_current.py",
+        "scripts/deps_exceptions.toml",
         "scripts/size_gate.py",
         "scripts/check_test_features.py",
         "pqz-core/**",
@@ -199,6 +207,7 @@ on:
         ".github/workflows/ci.yml",
         ".github/ci_changes.py",
         "scripts/format.sh",
+        "scripts/test_format_lint.py",
         "rustfmt.toml",
         ".rustfmt-ignore",
         ".prettierrc",
@@ -221,6 +230,9 @@ on:
         "scripts/test_docs_check.py",
         "scripts/chain_profile_rename_check.py",
         "scripts/test_chain_profile_rename_check.py",
+        "scripts/deps_current.py",
+        "scripts/test_deps_current.py",
+        "scripts/deps_exceptions.toml",
         "scripts/size_gate.py",
         "scripts/check_test_features.py",
         "pqz-core/**",
@@ -228,6 +240,7 @@ on:
         ".github/workflows/ci.yml",
         ".github/ci_changes.py",
         "scripts/format.sh",
+        "scripts/test_format_lint.py",
         "rustfmt.toml",
         ".rustfmt-ignore",
         ".prettierrc",
@@ -575,9 +588,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: clients/scaas-rpc
-      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3 (2026-11-08, >= 14 days); its manifests pin each tool's sha256
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11 (2026-11-26); its manifests pin each tool's sha256
         with:
-          tool: cargo-deny@0.20.2,cargo-audit@0.22.2
+          tool: cargo-deny@0.22.1,cargo-audit@0.23.0
       - name: cargo deny and cargo audit
         run: |
           cargo deny --locked check -D index-failure
@@ -621,9 +634,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: scaas-pqz-verifier
-      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3 (2026-11-08, >= 14 days); its manifests pin each tool's sha256
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11 (2026-11-26); its manifests pin each tool's sha256
         with:
-          tool: cargo-deny@0.20.2,cargo-audit@0.22.2
+          tool: cargo-deny@0.22.1,cargo-audit@0.23.0
       - name: cargo deny and cargo audit
         run: |
           cargo deny --locked check -D index-failure
@@ -661,9 +674,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: scaas-node
-      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3 (2026-11-08, >= 14 days); its manifests pin each tool's sha256
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11 (2026-11-26); its manifests pin each tool's sha256
         with:
-          tool: cargo-deny@0.20.2,cargo-audit@0.22.2
+          tool: cargo-deny@0.22.1,cargo-audit@0.23.0
       - name: cargo deny and cargo audit
         run: |
           cargo deny --locked check -D index-failure
@@ -723,6 +736,9 @@ jobs:
         run: |
           python3 scripts/test_chain_profile_rename_check.py
           python3 scripts/chain_profile_rename_check.py
+      # ARCH-POS-30's check runs weekly against the registries (deps-weekly.yml); here only its offline tests
+      - name: the dependency check's self-test (scripts/deps_current.py, offline)
+        run: python3 scripts/test_deps_current.py
       # AGENTS.md Security: no temp path in a committed file ([t]: the step does not match itself)
       - name: no temp paths in tracked files
         run: |
@@ -761,14 +777,14 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: ruff 0.16.4 and clang-format 19.1.7 (pinned wheels, hashes checked)
+      - name: ruff 0.16.4 and clang-format 23.1.5 (pinned wheels, hashes checked)
         run: |
           printf '%s\n' \
             'ruff==0.16.4 --hash=sha256:f2d812e482f5a7e02eee26cd73d2a37ebbdf47d795ea63ba1b89110ae93e9fb3' \
-            'clang-format==19.1.7 --hash=sha256:f4906fb463dd2033032978f56962caab268c9428a384126b9400543eb667f11c' \
+            'clang-format==23.1.5 --hash=sha256:d97ce49911ba8c89ef3f3c0735a9c7818e4780ab4812c67d1c5fcd829d16ae52' \
             > "$RUNNER_TEMP/format-req.txt"
           pip install --require-hashes --only-binary :all: -r "$RUNNER_TEMP/format-req.txt"
-      - uses: actions/setup-go@v7.0.0 # v7.1.0 (2026-11-17) is under 14 days old: @v7 from 2026-12-01
+      - uses: actions/setup-go@v7
         with:
           go-version: "1.25"
           cache: false
@@ -778,30 +794,38 @@ jobs:
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: 3.12.2
-      - name: shfmt 3.10.0, actionlint 1.7.12, hadolint 2.15.1, movefmt 1.5.3 (release binaries, each checked against the release's sha256)
+      - name: shfmt 3.14.1, actionlint 1.7.12, shellcheck 0.11.0, hadolint 2.15.1, movefmt 1.5.3 (release binaries, each checked against the release's sha256)
         run: |
           set -eu
           b=$RUNNER_TEMP/format-bin
           mkdir -p "$b"
-          curl -fsSL -o "$b/shfmt" https://github.com/mvdan/sh/releases/download/v3.10.0/shfmt_v3.10.0_linux_amd64
+          curl -fsSL -o "$b/shfmt" https://github.com/mvdan/sh/releases/download/v3.14.1/shfmt_v3.14.1_linux_amd64
           curl -fsSL -o "$b/movefmt" \
             https://github.com/aptos-labs/movefmt/releases/download/v1.5.3/movefmt-v1.5.3-x86_64-unknown-linux-gnu
           curl -fsSL -o "$b/hadolint" https://github.com/hadolint/hadolint/releases/download/v2.15.1/hadolint-linux-x86_64
           curl -fsSL -o "$b/actionlint.tgz" \
             https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          # actionlint runs this shellcheck over every `run:` script (ubuntu-latest's preinstalled one moves)
+          curl -fsSL -o "$b/shellcheck.tgz" \
+            https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.gz
           printf '%s  %s\n' \
-            1f57a384d59542f8fac5f503da1f3ea44242f46dff969569e80b524d64b71dbc "$b/shfmt" \
+            76e77641faa025814b77f153b29796b8e6fa2fca03e0c76a691608b86c7ea7bf "$b/shfmt" \
             c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507 "$b/hadolint" \
             8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8 "$b/actionlint.tgz" \
+            b7af85e41cc99489dcc21d66c6d5f3685138f06d34651e6d34b42ec6d54fe6f6 "$b/shellcheck.tgz" \
             6a14ffbd9881be309609b37216d8eec2ed69dda17da6affd4423f826d6cd8d72 "$b/movefmt" | sha256sum -c -
           tar -xzf "$b/actionlint.tgz" -C "$b" actionlint
-          chmod +x "$b/shfmt" "$b/hadolint" "$b/actionlint" "$b/movefmt"
+          tar -xzf "$b/shellcheck.tgz" -C "$b" --strip-components=1 shellcheck-v0.11.0/shellcheck
+          chmod +x "$b/shfmt" "$b/hadolint" "$b/actionlint" "$b/shellcheck" "$b/movefmt"
+          "$b/shellcheck" --version | grep -qx 'version: 0.11.0'
           echo "$b" >> "$GITHUB_PATH"
-      # the taplo 0.9.3 release publishes no checksums: built from crates.io with its lockfile
-      - name: taplo 0.9.3
-        run: cargo install taplo-cli --version 0.9.3 --locked
-      - name: format check (scripts/format.sh --check)
-        run: scripts/format.sh --check
+      # the taplo 0.10.0 release publishes no checksums: built from crates.io with its lockfile
+      - name: taplo 0.10.0
+        run: cargo install taplo-cli --version 0.10.0 --locked
+      - name: format check (scripts/format.sh --check), after the control of its lint part
+        run: |
+          python3 scripts/test_format_lint.py
+          scripts/format.sh --check
 
   test-features:
     needs: changes
@@ -954,7 +978,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: clients/zether-prover
-      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3 (2026-11-08, >= 14 days); its manifests pin each tool's sha256
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11 (2026-11-26); its manifests pin each tool's sha256
         with:
           tool: wasm-bindgen@0.2.129
       - uses: actions/setup-node@v7
@@ -1247,9 +1271,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
-      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3 (2026-11-08, >= 14 days); its manifests pin each tool's sha256
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11 (2026-11-26); its manifests pin each tool's sha256
         with:
-          tool: cargo-deny@0.20.2,cargo-audit@0.22.2
+          tool: cargo-deny@0.22.1,cargo-audit@0.23.0
       - name: cargo tree --locked
         run: |
           for m in clients/ua-rs clients/ua-c clients/ua-cxx clients/ua-qt clients/ua-dart-frb/rust clients/ua-rs/fuzz clients/zether-prover scaas-node; do
@@ -1435,7 +1459,7 @@ jobs:
       - name: libscaas_ua_c
         working-directory: clients/ua-c
         run: cargo build --release --locked
-      - uses: actions/setup-go@v7.0.0 # v7.1.0 (2026-11-17) is under 14 days old: @v7 from 2026-12-01
+      - uses: actions/setup-go@v7
         with:
           go-version: "1.25"
           cache-dependency-path: clients/ua-go/go.sum
@@ -1539,9 +1563,9 @@ jobs:
           workspaces: |
             clients/scaas-sdk
             clients/scaas-sdk/ffi
-      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3 (2026-11-08, >= 14 days); its manifests pin each tool's sha256
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11 (2026-11-26); its manifests pin each tool's sha256
         with:
-          tool: cargo-deny@0.20.2,cargo-audit@0.22.2
+          tool: cargo-deny@0.22.1,cargo-audit@0.23.0
       - name: cargo deny and cargo audit
         run: |
           cargo deny --locked check -D index-failure
@@ -1714,9 +1738,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: clients/pqchat-core
-      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3 (2026-11-08, >= 14 days); its manifests pin each tool's sha256
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11 (2026-11-26); its manifests pin each tool's sha256
         with:
-          tool: cargo-deny@0.20.2,cargo-audit@0.22.2
+          tool: cargo-deny@0.22.1,cargo-audit@0.23.0
       - name: cargo test
         run: cargo test --locked
       - name: the vectors through pqchat-core
@@ -1761,9 +1785,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: clients/scaas-matrix
-      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3 (2026-11-08, >= 14 days); its manifests pin each tool's sha256
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11 (2026-11-26); its manifests pin each tool's sha256
         with:
-          tool: cargo-deny@0.20.2,cargo-audit@0.22.2
+          tool: cargo-deny@0.22.1,cargo-audit@0.23.0
       # tests/deps.rs runs `cargo tree --offline --target all`: fetch every target's crates first
       - name: cargo fetch
         run: cargo fetch --locked
@@ -1788,7 +1812,7 @@ jobs:
       run:
         working-directory: clients/scaas-profile
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); cargo needs
       # vendor/falcon-rs-0.3.1 for every crate over ua-rs, vendor/pqclean-falcon-seeded for ua-rs's native pq build
       - name: vendor/ at its pins
@@ -1803,9 +1827,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: clients/scaas-profile
-      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3 (2026-11-08, >= 14 days); its manifests pin each tool's sha256
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11 (2026-11-26); its manifests pin each tool's sha256
         with:
-          tool: cargo-deny@0.20.2,cargo-audit@0.22.2
+          tool: cargo-deny@0.22.1,cargo-audit@0.23.0
       - name: cargo test
         run: |
           cargo test --locked
@@ -1891,12 +1915,12 @@ jobs:
         if: matrix.lang == 'cs'
         with:
           dotnet-version: "10.0.x"
-      - uses: actions/setup-java@v6.2.0 # v6.3.0 (2026-11-14) is under 14 days old: @v6 from 2026-11-29; v6.3.0 makes the problem matcher opt-in
+      - uses: actions/setup-java@v6 # v6.3.0 makes the problem matcher opt-in
         if: matrix.lang == 'kotlin'
         with:
           distribution: temurin
           java-version: "17"
-      - uses: actions/setup-java@v6.2.0 # v6.3.0 (2026-11-14) is under 14 days old: @v6 from 2026-11-29; v6.3.0 makes the problem matcher opt-in
+      - uses: actions/setup-java@v6 # v6.3.0 makes the problem matcher opt-in
         if: matrix.lang == 'java'
         with:
           distribution: temurin
@@ -1916,7 +1940,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/swift"
           tar -xzf "$RUNNER_TEMP/swift.tar.gz" -C "$RUNNER_TEMP/swift" --strip-components=1
           echo "SWIFTC=$RUNNER_TEMP/swift/usr/bin/swiftc" >> "$GITHUB_ENV"
-      - uses: actions/setup-go@v7.0.0 # v7.1.0 (2026-11-17) is under 14 days old: @v7 from 2026-12-01
+      - uses: actions/setup-go@v7
         if: matrix.lang == 'go'
         with:
           go-version: "1.22"

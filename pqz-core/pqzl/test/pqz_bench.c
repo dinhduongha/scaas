@@ -185,13 +185,13 @@ static void setup(void) {
     short8(r0, PQZ_N, 1, PQZ_BETA_S), short16(e10, PQZ_N, 20, PQZ_BETA_E), short16(e20[0], 16, 20, 64);
     digits(mT[0], B);
     const uint8_t *pkf[1] = {KF.pk};
-    pqz_encrypt(pkf, 1, (const uint8_t(*)[16])mT, r0, e10, (const int16_t(*)[16])e20, uT, vT);
+    pqz_encrypt(pkf, 1, (const uint8_t (*)[16])mT, r0, e10, (const int16_t (*)[16])e20, uT, vT);
     short8(r, PQZ_N, 1, PQZ_BETA_S), short16(e1, PQZ_N, 20, PQZ_BETA_E);
     for (int k = 0; k < 3; k++)
         short16(e2[k], 16, 20, 64);
     digits(m[0], v), digits(m[1], bp), digits(m[2], v);
     const uint8_t *pks[3] = {KT.pk, KF.pk, KA.pk};
-    pqz_encrypt(pks, 3, (const uint8_t(*)[16])m, r, e1, (const int16_t(*)[16])e2, u, vs);
+    pqz_encrypt(pks, 3, (const uint8_t (*)[16])m, r, e1, (const int16_t (*)[16])e2, u, vs);
 
     /* header (pq-zero-knowledge.md §7.7): opTag, proofSystemId, then words hashed only, fee at 256, amount 0, auditorOn 1
      (P6e R6: the 83,072-byte form requires it; was hashed only before P6e Task 2) */
@@ -273,7 +273,7 @@ static void setup(void) {
         uint8_t mb[1][16];
         short8(rb, PQZ_N, 1, PQZ_BETA_S), short16(e1b, PQZ_N, 20, PQZ_BETA_E), short16(e2b[0], 16, 20, 64);
         digits(mb[0], bp);
-        pqz_encrypt(pkf, 1, (const uint8_t(*)[16])mb, rb, e1b, (const int16_t(*)[16])e2b, ub, vb);
+        pqz_encrypt(pkf, 1, (const uint8_t (*)[16])mb, rb, e1b, (const int16_t (*)[16])e2b, ub, vb);
         p = burn_stmt;
         memset(p, 0xB2, PQZ_PREFIX_BYTES);
         memcpy(p + 32, PSID, 32);
@@ -384,10 +384,10 @@ static int txm_build(const txspec_t *X, uint8_t *st, size_t *stlen, uint8_t *wt,
     short8(rT, PQZ_N, 1, PQZ_BETA_S), short16(e1T, PQZ_N, 20, PQZ_BETA_E), short16(e2T[0], 16, 20, 64);
     {
         const uint8_t *p1[1] = {KTS.pk};
-        rc |= pqz_encrypt(p1, 1, (const uint8_t(*)[16])mT, rT, e1T, (const int16_t(*)[16])e2T, uT, vT);
+        rc |= pqz_encrypt(p1, 1, (const uint8_t (*)[16])mT, rT, e1T, (const int16_t (*)[16])e2T, uT, vT);
         for (g = 0; g < G; g++) {
             short8(r[g], PQZ_N, 1, PQZ_BETA_S), short16(e1[g], PQZ_N, 20, PQZ_BETA_E);
-            rc |= pqz_encrypt(p1, 1, (const uint8_t(*)[16])zero, r[g], e1[g], (const int16_t(*)[16])zero16, u[g], vs);
+            rc |= pqz_encrypt(p1, 1, (const uint8_t (*)[16])zero, r[g], e1[g], (const int16_t (*)[16])zero16, u[g], vs);
         }
     }
     for (j = 0; j < m; j++)
@@ -409,19 +409,19 @@ static int txm_build(const txspec_t *X, uint8_t *st, size_t *stlen, uint8_t *wt,
     for (j = 0; j < m; j++) {
         const uint8_t *pk1[1] = {KTR[X->key[j]].pk}, *pa1[1] = {KTA.pk};
         uint8_t ma[1][16];
-        rc |= pqz_encrypt(pk1, 1, (const uint8_t(*)[16])dg[j], r[X->grp[j]], e1[X->grp[j]],
-                          (const int16_t(*)[16])e2l[j], utmp, &v[j]);
+        rc |= pqz_encrypt(pk1, 1, (const uint8_t (*)[16])dg[j], r[X->grp[j]], e1[X->grp[j]],
+                          (const int16_t (*)[16])e2l[j], utmp, &v[j]);
         memcpy(ma[0], dg[j], 16);
         if (j == 0)
             ma[0][0] += (uint8_t)X->aud0;
         const uint8_t win[1] = {(uint8_t)(X->awin == j + 1 ? X->aww : j % PQZ_TXM_LPG(a))}; /* copy's window (R0-1) */
         if (a)
-            rc |= pqz_encrypt_win(pa1, 1, win, (const uint8_t(*)[16])ma, r[X->grp[j]], e1[X->grp[j]],
-                                  (const int16_t(*)[16])e2a[j], utmp, &va[j]);
+            rc |= pqz_encrypt_win(pa1, 1, win, (const uint8_t (*)[16])ma, r[X->grp[j]], e1[X->grp[j]],
+                                  (const int16_t (*)[16])e2a[j], utmp, &va[j]);
     }
     {
         const uint8_t *p1[1] = {KTS.pk};
-        rc |= pqz_encrypt(p1, 1, (const uint8_t(*)[16])dpg, r[0], e1[0], (const int16_t(*)[16])e2f, utmp, vf);
+        rc |= pqz_encrypt(p1, 1, (const uint8_t (*)[16])dpg, r[0], e1[0], (const int16_t (*)[16])e2f, utmp, vf);
     }
 
     /* header: filler words hashed only; fee, amount 0, M, auditorOn, canonical salt; recipientsHash (192) filler */
@@ -511,7 +511,7 @@ static int setup_txs(void) {
     short8(rf, PQZ_N, 1, PQZ_BETA_S), short16(e1f, PQZ_N, 20, PQZ_BETA_E), short16(e2f[0], 16, 20, 64);
     xs = xs0;
     memcpy(md[0], tx_wit + W6 + 96 + 16, 16); /* d' */
-    int rc = pqz_encrypt(pkf, 1, (const uint8_t(*)[16])md, rf, e1f, (const int16_t(*)[16])e2f, uf, vf);
+    int rc = pqz_encrypt(pkf, 1, (const uint8_t (*)[16])md, rf, e1f, (const int16_t (*)[16])e2f, uf, vf);
     for (int a = 1; a >= 0; a--) {
         uint8_t *st = a ? txs_stmt : txs0_stmt, *wt = a ? txs_wit : txs0_wit, *p;
         const uint8_t *base = a ? tx_stmt : tx0_stmt;

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-# cargo-deny policy of scaas-node: scaas-rpc's (clients/scaas-rpc/deny.toml; cargo-deny 0.20.2) with the node's own
+# cargo-deny policy of scaas-node: scaas-rpc's (clients/scaas-rpc/deny.toml; cargo-deny 0.22.1) with the node's own
 # exceptions below, each naming its crate, path and reason. Gate: `cargo deny check` (CI job `node`). Changes move only with
 # old -> new in the commit; .cargo/audit.toml carries the same vulnerability exceptions for cargo audit.
 
@@ -9,10 +9,12 @@ all-features = true
 [advisories]
 # Every advisory in the RustSec database fails the check, unmaintained and unsound included; an exception needs an
 # `ignore` entry with its reason. `unsound = "all"`: cargo-deny's default checks unsound advisories of direct dependencies
-# only (node-deps review A-1, 2026-11-28).
+# only (node-deps review A-1, 2026-11-28). `unmaintained = "all"`: from cargo-deny 0.22.0 the default checks unmaintained
+# advisories of workspace crates only.
 version = 2
 yanked = "deny"
 unsound = "all"
+unmaintained = "all"
 ignore = [
   # crypto-bigint 0.5.5 (timing variability in constant-time operations; fix only in 0.7.6+) reaches the graph through
   # k256 0.13.4 -> elliptic-curve 0.13.8 (the last 0.13), held by alloy 1.6 (alloy-signer / alloy-primitives, and
