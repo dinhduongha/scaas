@@ -44,14 +44,18 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 # the alloy signer as the reference the verdict key is checked against (tests/verdict_key.rs) and the anvil tests' wallets;
 # the binary signs with VerdictKey only
 alloy = { version = "~1.6", default-features = false, features = ["signer-local"] }
-# tests/keystore.rs: a deterministic rng for eth-keystore's writer (its rand_core generation)
+# tests/keystore.rs: a deterministic rng for eth-keystore's writer (its rand_core generation). Held at 0.6 (0.10.1 out):
+# eth-keystore 0.5.0, its newest, takes rand ^0.8 / rand_core 0.6; ends with an eth-keystore release on rand_core >= 0.9;
+# review by 2027-02-28
 rand_core = { version = "0.6", default-features = false }
 # tests/anvil.rs: anvil_dumpState is gzipped, --load-state reads its JSON (the strict-majority case, plan T9)
 flate2 = "1"
 tower = { version = "0.5", features = ["util"] }
 # the paused clock of the slow-body test (Fable C-4)
 tokio = { version = "1", features = ["full", "test-util"] }
-# tests/anvil.rs (opt-in): the PQ signer of the holders, Falcon-512 verified in Solidity on anvil (the node e2e's pins)
+# tests/anvil.rs (opt-in): the PQ signer of the holders, Falcon-512 verified in Solidity on anvil (the node e2e's pins).
+# Kept on PQClean (not falcon-rs) as an independent cross-check of the Solidity verifier, beside the clients' falcon-rs;
+# review by 2027-02-28
 pqcrypto-falcon = { version = "=0.4.1", default-features = false }
 pqcrypto-traits = { version = "=0.3.5", default-features = false }
 
