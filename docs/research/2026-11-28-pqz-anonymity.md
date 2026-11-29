@@ -17,8 +17,9 @@ named), **[estimate]** a figure computed in this note from stated assumptions. R
 
 **Measured 2026-11-30 (research spike, branch `pqz-anonymity`):** the hash is proposed and costed in
 [2026-11-30-pqz-pool-hash.md](2026-11-30-pqz-pool-hash.md); the relations of §6 and §9 were proved and verified in a
-generic copy of `pqzh`'s Ligero over `F_q` at `n2048-kmax1024` (`pqz-core/research/pool-spike/`,
-`runs/2026-11-30-r1-measure.txt`). Where a figure below says [measured] or [computed] with that source, it replaces the
+generic copy of `pqzh`'s Ligero over `F_q` at every set with PQZH, each at its own preset (`pqz-core/research/pool-spike/`,
+`runs/2026-11-30-r1-measure.txt` for `n2048-kmax1024`, `runs/2026-11-30-r3-measure.txt` for `n2304-kmax4096`, the default,
+and `n2560-kmax16384`; `n2816-kmax65536` has no PQZH). Where a figure below says [measured] or [computed] with that source, it replaces the
 estimate it had; gas is computed by §6's formula from measured proof bytes and the measured insert. Prove and verify
 times were not measured (owner: no timing).
 
@@ -38,9 +39,11 @@ the pool, and the question where the amount comes from.
    M per depth-32 insert** in Solidity [measured, 2026-11-30; the estimate was 35–60 k], with parameters proposed in
    2026-11-30-pqz-pool-hash.md (`R_F = 10`, `R_P = 32`, an MDS external layer), its review still pending.
 2. **The withdraw proof is `pqzh` (Ligero over `F_q`); `pqzl` does not fit.** A public-amount withdraw with a depth-32
-   tree is **170,998 B (41 rows) of proven-regime Ligero, 11.53 M regular gas**, bound by the change-leaf insert's
-   execution rather than the calldata floor; with an association-set proof 190,728 B (68 rows), 12.26 M [measured bytes,
-   computed gas, 2026-11-30; the estimates were ≈ 190 KB / 12.2 M and ≈ 228 KB / 14.7 M]. Both fit the 2^24 cap. The same
+   tree is, at the default set `n2304-kmax4096`, **186,968 B (38 rows) of proven-regime Ligero, 12.02 M regular gas**,
+   bound by the change-leaf insert's execution rather than the calldata floor; with an association-set proof 201,800 B
+   (59 rows), 12.97 M [measured bytes, computed gas, 2026-11-30; `n2048-kmax1024`: 170,998 B / 11.53 M and 190,728 B /
+   12.26 M; `n2560-kmax16384`: 197,732 B / 12.70 M and 220,310 B / 14.15 M (§6); the estimates were ≈ 190 KB / 12.2 M
+   and ≈ 228 KB / 14.7 M]. Both fit the 2^24 cap at every PQZH set. The same
    membership in LNP22 (`pqzl`) needs ≈ 0.7 MB or more of proof [estimate, §6], over `MAX_PROOF` 98,304 B.
 3. **Direction 1 and direction 3 are one note format.** A stealth payment is a note owned by the recipient's hash
    address `a_R = H(nk_R)`, delivered by the hybrid KEM (ML-KEM-1024 + X25519, CTR-UA-32 scheme 1) and inserted in the
@@ -54,10 +57,11 @@ the pool, and the question where the amount comes from.
    - (a) **Hidden amount, two steps, one proof system per step**: an ordinary PQZL op 1 transfer to the token's
      **pool sink** (a public MLWE key with no known secret), then a new `pqzh` relation proving that the sink credit's
      opening equals the value inside the new leaf. No cross-scheme gadget is needed: Ligero works modulo the same `q`,
-     so the PQZ ciphertext itself is the bridge object. At `n2048-kmax1024` step 2 (`R_NOTE_IN`) is 189,714 B (67 rows),
-     12.39 M regular gas [measured bytes, computed gas, 2026-11-30], so each step fits 2^24; the two steps in one
-     transaction are 20.86 M [computed], over 2^24; one combined proof does not fit either (every PQZH debit form is over
-     2^24 at `n2304-kmax4096` [measured]).
+     so the PQZ ciphertext itself is the bridge object. Step 2 (`R_NOTE_IN`) is 202,920 B (61 rows), 13.23 M regular gas
+     at the default set `n2304-kmax4096` (`n2048-kmax1024` 189,714 B / 12.39 M, `n2560-kmax16384` 231,646 B / 15.07 M)
+     [measured bytes, computed gas, 2026-11-30], so each step fits 2^24; the two steps in one transaction are 21.43 M
+     (20.86 / 22.17 M) [computed], over 2^24; one combined proof does not fit either (every PQZH debit form is over 2^24
+     at `n2304-kmax4096` [measured]).
    - (b) **Notes that carry a PQZ ciphertext, proved by `pqzl` alone**, work only without membership (that is mode 2B);
      a pool over ciphertext notes in `pqzl` is infeasible (point 2).
 5. **Hidden variable amounts keep the whole anonymity set**; public variable amounts partition it, fixed denominations
@@ -192,23 +196,60 @@ cryptanalysis, which a research round must close before any spec.
 
 ## 6. Proof systems for the withdraw
 
-Ligero proofs were measured on 2026-11-30 (`pqz-core/research/pool-spike/runs/2026-11-30-r1-measure.txt`): the crate's
-preset (n 32,756, k 817, t 121, 127.23 bits proven) at `n2048-kmax1024`, the hash of §5 at 576 slots per permutation.
-Gas = max(15,000 + 16·calldata + precompile + execution, 15,000 + 64·calldata), precompile 3,322,000 (the `R_REG`
-PQZH row, assumed for the new op), execution = the measured worst depth-32 insert 5,350,617 + 0.1 M where a leaf is
-inserted [measured + estimate]; calldata = proof + the typed fields (15 words on a withdraw) [estimate]. The insert,
-not the floor, binds the public withdraw; the floor binds the others.
+Ligero proofs were measured on 2026-11-30 at every set with PQZH, each at its own `pqzh` preset
+(`pqz-core/research/pool-spike/runs/2026-11-30-r3-measure.txt`; `n2048-kmax1024`, measured first, in
+`runs/2026-11-30-r1-measure.txt`), the hash of §5 at that set's field (rounds (10, 35) / (10, 38) / (10, 32): 585 / 594
+/ 576 slots per permutation). Gas = max(15,000 + 16·calldata + precompile + execution, 15,000 + 64·calldata), precompile
+3,322,000 (the `R_REG` PQZH calibrated row, assumed for the new op at every set), execution = the set's measured worst
+depth-32 insert + 0.1 M where a leaf is inserted (0.2 M for step B, ≈ 0.23 M for a proven insert) [measured +
+estimate]; calldata = proof + the typed fields (15 words on a withdraw; an ML-DSA-65 `authSig` on `R_NOTE_IN`; the
+output ciphertext on step B and the merged withdraw) [estimate]. Rows and proof bytes [measured, proved and verified];
+gas [computed]; "fits" = within 2^24 with ≈ 1 M headroom (ARCH-POS-31). Prove and verify times not measured.
+`n2816-kmax65536` has no PQZH, so no pool proof runs there.
 
-| Relation (public amount) | Permutations | Rows | Proof | Regular gas | Fits 2^24 (≈ 1 M headroom) |
+**`n2304-kmax4096`, the default set** (preset B: n 45,752, k 952, t 120, 127.40 bits; insert 5,529,300):
+
+| Relation | Permutations | Rows | Proof | Regular gas | Fits |
 |---|---|---|---|---|---|
-| Spend naming the leaf (no membership; §7) | ≈ 5 | ≈ 9 | ≈ 151 KB [estimate] | ≈ 9.7 M [estimate] | yes |
-| **Withdraw, depth 32, `ALL`** | 43 | 41 | **170,998 B** | **11.53 M** | yes |
-| Withdraw, depth 32, change leaf's insert proven in the circuit | 75 | 68 | 190,280 B | 12.23 M (execution ≈ 0.23 M) | yes |
-| Withdraw, depth 32, + association tree | 75 | 68 | 190,728 B | 12.26 M | yes, ≈ 4.5 M headroom |
+| (a) **Withdraw, depth 32, `ALL`, public amount** | 43 | 38 | **186,968 B** | **12.02 M** | yes |
+| (a) with the change leaf's insert proven in the circuit | 75 | 59 | 201,054 B | 12.92 M | yes |
+| (b) Withdraw + association tree | 75 | 59 | 201,800 B | 12.97 M | yes |
+| (a′) Hidden withdraw step A (`c_w`) | 45 | 38 | 186,456 B | 11.98 M | yes |
+| (c) `R_NOTE_IN` (hidden deposit step 2) | 4 | 61 | 202,920 B | 13.23 M | yes |
+| (d) `R_NOTE_OUT` (hidden withdraw step B) | 2 | 61 | 203,368 B | 14.24 M | yes |
+| (e) Merged hidden withdraw (A + B, one circuit) | 43 | 95 | 227,176 B | 15.79 M | **edge**: 0.99 M under 2^24 |
+| (e) Merged deposit (op 1 + `R_NOTE_IN`, one transaction) | — | — | 70,020 B + 202,920 B | 21.43 M [computed] | no |
 
-Rows, proof bytes [measured, proved and verified]; gas [computed]. Proving the insert in the circuit saves ≈ 5.1 M of
-execution but its 27 more rows cost more calldata floor than that: the plain insert stays cheaper (0.7 M). Add per
-withdraw: the nullifier slot (97,920 state gas) and the change leaf's slots (195,840 state gas).
+**`n2560-kmax16384`** (n 32,756, k 817, t 122, 127.55 bits; insert 5,637,276):
+
+| Relation | Permutations | Rows | Proof | Regular gas | Fits |
+|---|---|---|---|---|---|
+| (a) Withdraw, depth 32, `ALL`, public amount | 43 | 44 | 197,732 B | 12.70 M | yes |
+| (a) with the insert proven | 75 | 71 | 220,113 B | 14.14 M | yes |
+| (b) Withdraw + association tree | 75 | 71 | 220,310 B | 14.15 M | yes |
+| (a′) Hidden withdraw step A | 45 | 44 | 197,508 B | 12.69 M | yes |
+| (c) `R_NOTE_IN` | 4 | 83 | 231,646 B | 15.07 M | yes |
+| (d) `R_NOTE_OUT` | 2 | 80 | 227,160 B | 15.89 M | **edge**: 0.88 M under 2^24 |
+| (e) Merged hidden withdraw | 43 | 119 | 260,257 B | 18.03 M | **no** |
+| (e) Merged deposit | — | — | 75,780 B + 231,646 B | 22.17 M [computed] | no |
+
+**`n2048-kmax1024`** (n 32,756, k 817, t 121, 127.23 bits; insert 5,350,617; R1, kept as measured):
+
+| Relation | Permutations | Rows | Proof | Regular gas | Fits |
+|---|---|---|---|---|---|
+| (a) Withdraw, depth 32, `ALL`, public amount | 43 | 41 | 170,998 B | 11.53 M | yes |
+| (a) with the insert proven | 75 | 68 | 190,280 B | 12.23 M | yes |
+| (b) Withdraw + association tree | 75 | 68 | 190,728 B | 12.26 M | yes |
+| (a′) Hidden withdraw step A | 45 | 44 | 173,352 B | 11.57 M | yes |
+| (c) `R_NOTE_IN` | 4 | 67 | 189,714 B | 12.39 M | yes |
+| (d) `R_NOTE_OUT` | 2 | 64 | 187,984 B | 13.12 M | yes |
+| (e) Merged hidden withdraw | 43 | 100 | 213,864 B | 14.80 M | yes |
+| (e) Merged deposit | — | — | 64,036 B + 189,714 B | 20.86 M [computed] | no |
+
+At every set the insert, not the calldata floor, binds the public withdraw (a); the floor binds the larger proofs.
+Proving the insert in the circuit saves ≈ 5.2 M of execution but its 21–27 more rows cost more floor than that, so the
+plain insert stays cheaper (0.7–1.4 M). A spend naming the leaf (no membership, §7) stays ≈ 151 KB / ≈ 9.7 M
+[estimate]. Add per withdraw: the nullifier slot (97,920 state gas) and the change leaf's slots (195,840 state gas).
 
 **`pqzl` does not fit.** LNP22 commits the witness in the Ajtai part and sends its masked opening: ≈ 13 bits per witness
 coefficient. A depth-20 path in an SIS hash is ≈ 430 k binary coefficients [estimate: node of 4 ring elements of
@@ -296,7 +337,7 @@ The mechanics are §4. PQZ-specific choices:
 |---|---|---|---|
 | (c) baseline | public units (ERC-20 or `mtxShield`-like), **fixed denominations** | none | public amount (the denomination) |
 | (c′) PQZ balance, public denomination | the existing burn (`R_BURN`, public amount) into the pool sink instead of an address | PQZL burn: 6.85 M regular / 20.89 M state at `n2304-kmax4096` [measured] + insert ≈ 1.1–1.9 M [estimate] | as (c) |
-| **(a) PQZ balance, hidden amount** | step 1: ordinary PQZL op 1 to `pk_pool` (9.17 M / 21.44 M with the auditor at `n2304-kmax4096`, 8.99 M / 17.58 M at `n2048-kmax1024` [measured]); step 2: `pqzh` `R_NOTE_IN` | step 2 proves: `u = Aᵀr + e1`, `v_t = pk_poolᵀ r + e2 + Δ·d` for the step-1 credit, digits `d < 16`, leaf `cm` commits to `x = Σ d_i 16^i` (in two 32-bit limbs, since `x < 2^64` is wider than `q`); **67 rows, 189,714 B, 12.39 M regular** with an ML-DSA-65 `authSig` in the calldata [measured bytes, computed gas, `n2048-kmax1024`; the estimate was ≈ 85–90 rows, 210–230 KB, 13.5–14.8 M] | public, or hidden: step A withdraw with a hash commitment `c_w` to `w` (44 rows, 173,352 B, 11.57 M), step B `R_NOTE_OUT` encrypting `w` to the recipient with its auditor copy (64 rows, 187,984 B + 16,640 B of output ciphertext, **13.12 M: fits 2^24 with ≈ 3.7 M headroom**), or both in one merged circuit (100 rows, 213,864 B, **14.80 M, one transaction**) [measured bytes, computed gas, `n2048-kmax1024`; the estimates were ≈ 12.2 M and ≈ 15–16 M "at the edge"] |
+| **(a) PQZ balance, hidden amount** | step 1: ordinary PQZL op 1 to `pk_pool` (9.17 M / 21.44 M with the auditor at `n2304-kmax4096`, 8.99 M / 17.58 M at `n2048-kmax1024` [measured]); step 2: `pqzh` `R_NOTE_IN` | step 2 proves: `u = Aᵀr + e1`, `v_t = pk_poolᵀ r + e2 + Δ·d` for the step-1 credit, digits `d < 16`, leaf `cm` commits to `x = Σ d_i 16^i` (in two 32-bit limbs, since `x < 2^64` is wider than `q`); **61 rows, 202,920 B, 13.23 M regular at the default set `n2304-kmax4096`** with an ML-DSA-65 `authSig` in the calldata (`n2048-kmax1024`: 67 rows, 189,714 B, 12.39 M) [measured bytes, computed gas; the estimate was ≈ 85–90 rows, 210–230 KB, 13.5–14.8 M] | public, or hidden: at the default set `n2304-kmax4096` step A withdraw with a hash commitment `c_w` to `w` (38 rows, 186,456 B, 11.98 M), step B `R_NOTE_OUT` encrypting `w` to the recipient with its auditor copy (61 rows, 203,368 B + 18,688 B of output ciphertext, **14.24 M: fits 2^24 with ≈ 2.5 M headroom**), or both in one merged circuit (95 rows, 227,176 B, **15.79 M: 0.99 M under 2^24, the edge**) [measured bytes, computed gas; `n2048-kmax1024` 11.57 / 13.12 / 14.80 M, `n2560-kmax16384` 12.69 / 15.89 / 18.03 M (§6); the estimates were ≈ 12.2 M and ≈ 15–16 M "at the edge"] |
 | (b) note carries a PQZ ciphertext, `pqzl` only | op 1 to a one-time key | ordinary `R_TX` | spend names the account (mode 2B); a pool needs membership ⇒ §6, infeasible |
 
 **Why (a) needs no cross-scheme equality proof.** The question "the hidden debit equals the hidden note value" is hard
@@ -343,10 +384,10 @@ each operation run in one transaction? The precompile is unchanged; only the cap
 
 | Operation | Under 2^24 | Under 2^25, one transaction |
 |---|---|---|
-| Hidden deposit, (a): op 1 (PQZL) + `R_NOTE_IN` (PQZH) | two transactions (8.99 M [measured] + 12.39 M [computed, measured proof] at `n2048-kmax1024`) | two proofs in one transaction 20.86 M [computed]: fits 2^25, over 2^24 |
-| Public withdraw, depth 32, `ALL` | 11.53 M, one transaction [computed, measured proof] | unchanged |
-| Public withdraw with the association tree | 12.26 M, one transaction [computed, measured proof] | unchanged |
-| Hidden withdraw, steps A + B | two transactions (11.57 M + 13.12 M [computed, measured proofs]) | **one merged Ligero circuit, 100 rows, 213,864 B + 16,640 B of output ciphertext: 14.80 M [computed, measured proof]: fits 2^24 itself, with ≈ 2 M headroom** |
+| Hidden deposit, (a): op 1 (PQZL) + `R_NOTE_IN` (PQZH) | two transactions: 9.17 M [measured] + 13.23 M [computed, measured proof] at the default set `n2304-kmax4096` (`n2048-kmax1024`: 8.99 + 12.39 M) | two proofs in one transaction 21.43 M (20.86 M) [computed]: fits 2^25, over 2^24 |
+| Public withdraw, depth 32, `ALL` | 12.02 M (11.53 M), one transaction [computed, measured proof] | unchanged |
+| Public withdraw with the association tree | 12.97 M (12.26 M), one transaction [computed, measured proof] | unchanged |
+| Hidden withdraw, steps A + B | two transactions: 11.98 M + 14.24 M (11.57 + 13.12 M) [computed, measured proofs] | **one merged Ligero circuit: 15.79 M at `n2304-kmax4096` (95 rows, 227,176 B + 18,688 B of output ciphertext), 0.99 M under 2^24; 14.80 M at `n2048-kmax1024`, ≈ 2 M under; 18.03 M at `n2560-kmax16384`, over 2^24** [computed, measured proofs] |
 
 State gas is a separate dimension (EIP-8037); the testnet's block limit is 200 M gas, so inclusion is not the limit.
 
@@ -369,12 +410,14 @@ What it would cost and buy:
 Owner ruling 2026-11-29: the SCaaS testnet keeps 2^24. The research spike measures both merged forms (one-transaction
 deposit, one-circuit hidden withdraw); a switchable 32 M cap on the testnet is reconsidered on those measurements.
 
-Measured 2026-11-30 (`n2048-kmax1024`): the merged hidden withdraw fits 2^24 as one transaction (14.80 M), so it needs no
-larger cap; the one-transaction hidden deposit is 20.86 M, under 2^25 only. Smaller Ligero presets for `R_NOTE_IN` and
+Measured 2026-11-30, per set (§6): the merged hidden withdraw is 15.79 M at the default set `n2304-kmax4096`, under 2^24
+by 0.99 M, right at the ≈ 1 M headroom ARCH-POS-31 asks for; 14.80 M at `n2048-kmax1024` (fits); 18.03 M at
+`n2560-kmax16384` (over 2^24, under 2^25: two transactions there, step B itself at the edge, 15.89 M). The
+one-transaction hidden deposit is 21.43 / 20.86 / 22.17 M: under 2^25 only, at every set. Smaller Ligero presets for `R_NOTE_IN` and
 `R_NOTE_OUT` (other smooth `n`, `k`, the same 127.23 bits) give no gain: the best bound is 193,344 B against the preset's
 193,362 B for `R_NOTE_IN`, and the preset itself for `R_NOTE_OUT` (the polynomials' ≈ 100 KB at `k = 817` and the
-columns trade against each other) [computed bounds, the best proved: runs/2026-11-30-r1-measure.txt]. These figures
-are at `n2048-kmax1024`; the default set `n2304-kmax4096` has a larger `q` and preset B, so they must be remeasured there.
+columns trade against each other) [computed bounds, the best proved: runs/2026-11-30-r1-measure.txt; the search was run
+at `n2048-kmax1024` only].
 
 ## 10. Fit with the repository's rules
 
@@ -430,9 +473,9 @@ Rules differ by jurisdiction and change; an operator or issuer needs its own cou
 | 1, mode 2B | PQZ balance, hidden | sender, time / the stealth account spends publicly | PQZL `R_TX` | 46,670 B [measured, `n2304-kmax4096`] | op 1 + ≈ 0.55 M [cited estimate] | spend by proof alone; no new relation |
 | 1, stealth note naming the leaf | any (as the deposit) | payer / the spent leaf | `pqzh` new relation | ≈ 151 KB [estimate] | ≈ 9.7 M [estimate] | delivery record in state; weak privacy (§7.4) |
 | 1 inside 3 | as the deposit grade | payer / recipient of the withdraw | `pqzh` | as the withdraw | as the withdraw + ≈ 2.66 M state gas per delivery | as 3 |
-| 3 (c) | public, fixed denominations | depositor, amount / recipient, amount, fee | `pqzh` withdraw | 170,998 B (`ALL`), 190,728 B (+ASP) [measured] | deposit ≈ 5.4 M (the insert [measured]); withdraw 11.53 / 12.26 M [computed] | needs the hash study (§5, proposed 2026-11-30, review pending), the precompile op |
+| 3 (c) | public, fixed denominations | depositor, amount / recipient, amount, fee | `pqzh` withdraw | 186,968 B (`ALL`), 201,800 B (+ASP) at `n2304-kmax4096` [measured] (§6 per set) | deposit ≈ 5.5 M (the insert [measured]); withdraw 12.02 / 12.97 M [computed] | needs the hash study (§5, proposed 2026-11-30, review pending), the precompile op |
 | 3 (c′) | PQZ balance via burn, public denomination | depositor UA, amount / as (c) | PQZL burn + `pqzh` withdraw | 45,857 B burn [measured] + ≈ 190 KB | deposit ≈ 6.85 M + insert [measured + estimate]; withdraw as (c) | burn into the sink is a new entry, no new crypto |
-| 3 (a) | PQZ balance, hidden | depositor UA / recipient (UA), `w` public or hidden | PQZL op 1 + `pqzh` `R_NOTE_IN`; withdraw `pqzh` (+ `R_NOTE_OUT`, or merged) | 46,670 B + 189,714 B; hidden withdraw merged 213,864 B [measured; `n2048-kmax1024` for the `pqzh` proofs] | deposit 8.99 M + 12.39 M; hidden withdraw 14.80 M merged, or 11.57 M + 13.12 M [measured + computed] | full set; every step fits 2^24 at `n2048-kmax1024` |
+| 3 (a) | PQZ balance, hidden | depositor UA / recipient (UA), `w` public or hidden | PQZL op 1 + `pqzh` `R_NOTE_IN`; withdraw `pqzh` (+ `R_NOTE_OUT`, or merged) | PQZL op 1 + 202,920 B; hidden withdraw merged 227,176 B, at `n2304-kmax4096` [measured] (§6 per set) | deposit 9.17 M + 13.23 M; hidden withdraw 15.79 M merged (edge), or 11.98 M + 14.24 M [measured + computed] | full set; every step fits 2^24 at the three PQZH sets as two transactions; the merged withdraw fits at `n2048`, is at the edge at `n2304`, does not fit at `n2560` |
 | 3 (b) | PQZ ciphertext notes | — | `pqzl` membership | ≈ 0.7 MB+ [estimate] | over 2^24 | does not fit |
 
 ## 14. Recommended minimal first step
@@ -444,7 +487,7 @@ A research spike, no product code:
 2. **One measured relation**: the public-amount withdraw of §6 (depth 32, `ALL`, change note, context word) in the
    `pqzh` crate under `scripts/capped`: proof bytes, prove native and wasm32, verify p99 including adversarial inputs.
    That replaces every Ligero estimate of this note with a measured anchor. **Done for bytes and gas on 2026-11-30**
-   (all the relations of §6 and §9, at `n2048-kmax1024`, in the spike crate); times not measured (owner: no timing).
+   (all the relations of §6 and §9, at the three PQZH sets, in the spike crate); times not measured (owner: no timing).
 3. Then, if the owner wants to continue: a spec for the token property with grade (c) and (c′) first (fixed
    denominations, `ALL` by default, ragequit, stealth delivery into the pool, no hidden amounts), and grade (a) as a
    second phase once `R_NOTE_IN` is measured.

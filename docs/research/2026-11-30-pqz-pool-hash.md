@@ -28,26 +28,29 @@ Solidity `smartcontracts/evm/test/research/pool/` (`Poseidon2Q.sol` generated, `
    `t = 16` (Merz, Rodríguez García, ePrint 2026/306), the reason the Ethereum Foundation's Poseidon Initiative moved
    its 2026 programme to Poseidon1 with an MDS matrix [cited, §4.3]. In the circuit a linear layer costs nothing, so the
    deviation costs only Solidity gas. **Controller call**, for the owner and the review.
-3. **Measured**: the Rust reference, one vector generator (`pool_kat`) and the Solidity agree on every row (12
+3. **Measured** (`n2048-kmax1024`; every PQZH set in §4.4 and §6): the Rust reference, one vector generator (`pool_kat`) and the Solidity agree on every row (12
    permutations including all-zero, all `q − 1` and unit vectors, 4 compressions, a sponge per tag, the depth-32 tree
    roots after 0–5 inserts); a mutated round constant in the Solidity turns both vector tests red. Forge (Amsterdam,
    `isolate = true`): **134,240 gas per permutation**, 138,362 per compression, **5.29–5.35 M gas per depth-32 insert**
-   into a storage tree (frontier + 30 roots) [measured, `runs/2026-11-30-h1-forge.txt`]. That is 2–4× the note's
+   into a storage tree (frontier + 30 roots) [measured, `runs/2026-11-30-h1-forge.txt`]; at the default set
+   `n2304-kmax4096` (rounds (10, 35)) 137,641 per permutation and 5.47–5.53 M per insert [measured, R3]. That is 2–4× the note's
    estimate of 35–60 k: the 11 dense 16 × 16 products of the MDS layer are about half of it (§6).
 4. **Circuit**: 576 committed slots per permutation in Ligero (input, square and cube of each of the 192 S-boxes; the
-   other state words stay linear forms) [computed]; the measured relations (R1) are in the anonymity note §6 and §9:
-   a public depth-32 withdraw is 41 rows, 170,998 B, 11.53 M regular gas, the insert's 5.35 M of execution binding.
+   other state words stay linear forms) at `n2048-kmax1024`, 585 at `n2304-kmax4096`, 594 at `n2560-kmax16384`
+   [computed]; the measured relations (R1, R3) are in the anonymity note §6 and §9, one table per set: a public depth-32
+   withdraw is 38 rows, 186,968 B, 12.02 M regular gas at the default set `n2304-kmax4096` (170,998 B / 11.53 M at
+   `n2048-kmax1024`), the insert's execution binding.
 5. **SIS hash (H2)**, sized in §7 [estimate]: ring rank 1 already gives BKZ block size 774, but a tree level costs
    ≈ 13,440 Ligero slots, ≈ 22× the algebraic hash, so a depth-32 withdraw path alone is ≈ 594 KB of proof, over the
    2^24 calldata ceiling (only ≈ 8 levels fit). It helps only the contract side, as a precompile.
-6. **Open**: an external review (requested, §8), quantum algebraic attacks (unstudied in the literature), the field per
-   parameter set (the hash is per `q`; §4.4 gives the other sets' rounds).
+6. **Open**: an external review (requested, §8), quantum algebraic attacks (unstudied in the literature). The hash is per
+   set (§4.4): generated and measured at the three PQZH sets; `n2816-kmax65536` has no PQZH and no permutation `x^3`.
 
 ## 2. What is fixed and what this study chooses
 
 | Item | Value | From |
 |---|---|---|
-| Field | `F_q`, `q = 2^42 − 215` (`n2048-kmax1024`, the `pqzh-ligero` default build), prime; `q − 1 = 2^3 · 19 · 43 · 431 · 1,561,243` | the Ligero field, so the hash is native to the proof (note §5) |
+| Field | the set's `F_q` (§4.4; one hash per PQZH set); the analysis of §4.1 is written at `q = 2^42 − 215` (`n2048-kmax1024`), prime, `q − 1 = 2^3 · 19 · 43 · 431 · 1,561,243` | the Ligero field, so the hash is native to the proof (note §5) |
 | S-box | `x ↦ x^3`, a permutation since `gcd(3, q − 1) = 1` (checked by the generator and `tests/hash.rs`) | ARCH-POS-31 |
 | Width, rate, capacity | `t = 16`; sponge rate 8, capacity 8; digests of 8 elements (336 bits) | note §5; kept (§3.3) |
 | Rounds | `R_F = 10`, `R_P = 32` | this study, §4 |
@@ -149,38 +152,66 @@ BLS12-381 by interpolation; the 2026 programme targets Poseidon1 over KoalaBear 
 - **Cost of the margin**: 192 S-boxes instead of 155 (+24 %): 576 instead of 465 circuit slots per permutation
   [computed], and ≈ +22 % Solidity gas [estimate from the per-round counts of §6].
 
-### 4.4 Other parameter sets
+### 4.4 Per parameter set
 
-The hash is per field: the pool at another set must hash over that set's `q`, with its own constants and vectors. The
-same function gives [computed, `gen_params.py --rounds`]: `n2304-kmax4096` (`q = 61,275,424,977,257`, `3 ∤ q − 1`) base
-`(6, 28)`, with this margin `(10, 35)`; `n2560-kmax16384` (`q = 2^50 − 42,310,535`, `3 ∤ q − 1`) base `(6, 30)`, margin
-`(10, 38)`. Only `n2048-kmax1024` is generated and measured here.
+The hash is per field: a pool token at a set hashes over that set's `q` (the field of its Ligero proofs), with its own
+constants and vectors. `gen_params.py` reads `q` from `pqz-core/params/sets/<set>/set.toml` and applies the same rule and
+margin to every set (R3, 2026-11-30) [computed]:
+
+| Set | `q` | `x^3` a permutation | Base `(R_F, R_P)` | Reference margin | This study | S-boxes |
+|---|---|---|---|---|---|---|
+| **`n2304-kmax4096`** (default) | 61,275,424,977,257 (46 bits) | yes | (6, 28) | (8, 31) | **(10, 35)** | 195 |
+| `n2560-kmax16384` | 2^50 − 42,310,535 (50 bits) | yes | (6, 30) | (8, 33) | **(10, 38)** | 198 |
+| `n2048-kmax1024` | 2^42 − 215 (42 bits) | yes | (6, 25) | (8, 27) | **(10, 32)** | 192 |
+| `n2816-kmax65536` | 2^54 − 327 (54 bits) | **no**: `gcd(3, q − 1) = 3` | — | — | not generated | — |
+
+The binding bound is interpolation at every generated set (`min(M, log2 p)` grows with the field, so `R_P` grows by one
+round per ≈ 1.6 bits). `n2816-kmax65536` is reported, not forced: it has no PQZH (`set.toml`: `pqzh = false`), so no pool
+withdraw proof exists there, and `x^3` is not a permutation of its field (a pool there would need `α = 5` or `7` and a
+study of its own).
 
 ## 5. Constants and matrices (deterministic)
 
-`gen_params.py` (stdlib only) derives everything from the label `L = SCAAS-POOL-HASH-Q42-T16-X3-V0`:
+`gen_params.py` (stdlib only) derives everything from the set's label `L = SCAAS-POOL-HASH-Q<bits>-T16-X3-V0` (`bits` =
+the bit length of `q − 1`, `pqz-stmt`'s `LOG2Q`: `Q42`, `Q46`, `Q50`):
 
-- **Round constants**: `SHAKE256(L ‖ "/rc")` read as 8-byte big-endian words, the low 42 bits taken, accepted below `q`
+- **Round constants**: `SHAKE256(L ‖ "/rc")` read as 8-byte big-endian words, the low `bits` bits taken, accepted below `q`
   (rejection sampling, as `pqzh`'s transcript reads field elements); 160 full-round constants (rounds 0–4 before the
   partial rounds, 5–9 after), then 32 partial-round constants.
 - **`M_E`**: try `k = 0, 1, …`: `x, y` = the first 32 elements of `SHAKE256(L ‖ "/me" ‖ be32(k))`; accept if all 32 are
-  distinct, every `x_i + y_j ≠ 0`, and the matrix condition below holds. Accepted at `k = 15`.
+  distinct, every `x_i + y_j ≠ 0`, and the matrix condition below holds. Accepted at `k = 15` (`n2048`), 8 (`n2304`),
+  12 (`n2560`).
 - **`μ`**: try `k = 0, 1, …`: 16 elements of `SHAKE256(L ‖ "/mu" ‖ be32(k))`; accept if the condition holds. Accepted at
-  `k = 20`.
+  `k = 20` (`n2048`), 27 (`n2304`), 6 (`n2560`).
 - **Condition** (Poseidon2's `check_minpoly_condition`, applied to both matrices): for every `i = 1 … 2t`, the
   characteristic polynomial of `M^i` (Faddeev–LeVerrier) is irreducible of degree 16 over `F_q` (Rabin's test:
   `x^(q^16) ≡ x mod f` and `gcd(x^(q^8) − x, f) = 1`). Then the minimal polynomial is that polynomial, and no `M^i` has
   a nontrivial invariant subspace, which rules out the infinitely long subspace trails of Grassi, Rechberger,
   Schofnegger (*Proving resistance against infinitely long subspace trails*, ePrint 2020/500) for the linear layers.
-  Rejection rates (15 and 20 tries) agree with the ≈ 1/16 chance that a random degree-16 polynomial is irreducible.
+  Rejection rates (6 to 27 tries) agree with the ≈ 1/16 chance that a random degree-16 polynomial is irreducible.
 - **Controls** run on every generation: Rabin's test rejects products of factors of degrees 8 + 8 and 3 + 13; the
-  characteristic polynomial annihilates its matrix (Cayley–Hamilton). `gen_params.py --check` regenerates both outputs
-  and requires them byte-identical.
+  characteristic polynomial annihilates its matrix (Cayley–Hamilton). `gen_params.py --check` regenerates every set's
+  outputs (Rust constants, Solidity library, forge test) and requires them byte-identical.
 - **Cross-checks**: the generator's own Python permutation (used only for the empty-subtree roots it embeds in the
   Solidity) equals the Rust reference on all 12 vector rows, and the Solidity's empty root and five tree roots equal the
   Rust tree's.
 
 ## 6. Measured costs
+
+**Per set** (R3; Foundry 1.9.0; the shared harness `PoolHashBase.sol` bound per set by the generated `PoolHash<TAG>.t.sol`)
+[measured, `runs/2026-11-30-r3-forge.txt`]:
+
+| Set | Rounds | Permutation | Compression | Depth-32 insert (1st; 2nd–8th) | Circuit slots per permutation |
+|---|---|---|---|---|---|
+| **`n2304-kmax4096`** (default) | (10, 35) | **137,641** | 141,917 | 5,529,300; 5,467,379–5,508,834 | 585 [computed] |
+| `n2560-kmax16384` | (10, 38) | 141,013 | 145,289 | 5,637,276; 5,575,367–5,616,822 | 594 [computed] |
+| `n2048-kmax1024` | (10, 32) | 134,269 | 138,545 | 5,421,348; 5,359,451–5,400,906 | 576 [computed] |
+
+The shared harness adds a virtual call per hash and generic digest packing: at `n2048` it measures 29 gas more per
+permutation and ≈ 70 k more per insert than H1's direct harness, whose figures below stay the H1 measurement. The cost
+grows with the partial rounds only (the dense external layer is the same 11 products at every set).
+
+**`n2048-kmax1024`, H1** (the first measurement, direct harness):
 
 | Item | Figure | Tag |
 |---|---|---|
@@ -252,7 +283,8 @@ position, `42 N` positions; proof = 144.7 KB fixed + 726 B per row of 695 slots 
    algebraic margin against a quantum adversary is not argued here.
 3. **Gröbner models at this `q`**: 2025/954 reports instance-dependent errors of the original model; their tooling (TU
    Graz, Poseidon Initiative grant list) should be run at `(q, t, α) = (2^42 − 215, 16, 3)`.
-4. **The field per set** (§4.4): one hash per `q`; a pool token at `n2304-kmax4096` needs that set's generation.
+4. **The field per set** (§4.4): one hash per `q`, generated for the three PQZH sets; `n2816-kmax65536` would need another
+   S-box and its own study, and has no PQZH anyway.
 5. **Gas**: 134 k per permutation is above the note's estimate; the levers of §6 are open, (c) changes the relation.
 
 ## 9. Sources
