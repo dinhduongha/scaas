@@ -20,7 +20,7 @@ when mainnet 22777 launches, which only the owner may touch.
 | `clients/` | `clientkeys` (JS reference), `ua-{rs,c,cxx,qt,cs,py,go,dart,dart-frb}`, `zether-prover` | one per language |
 | `docs/` | Rules by component, `decisions.md`, `research/`, `history/` | `scripts/docs_check.py` |
 | `*/legacy/` | Superseded code, not built | do not edit |
-| `vendor/` | Third-party sources, unedited and git-ignored: core `pqclean-falcon-seeded`, `falcon-rs-0.3.1` (`ua-rs`), `openzeppelin-contracts-5.7.0`, `forge-std-1.17.0` (`smartcontracts/evm/lib/<name>` link to them); kat `lazer-3330e48`; research `leaky-LWE-Estimator-0a9caf8`, `lattice-estimator-53da598`; ours beside them tracked (`README.md`, `*.VENDORED.md`, `*.local/`) | `scripts/vendor.sh install [group...]`, then `check`; in a worktree `link <main checkout>`; do not edit; not formatted |
+| `vendor/` | Third-party sources, unedited and git-ignored: core `falcon-rs-0.4.0` + `falcon-rs-0.3.1` (`ua-rs`; the PQClean C left for `clients/ua-rs/legacy/`), `openzeppelin-contracts-5.7.0`, `forge-std-1.17.0` (`smartcontracts/evm/lib/<name>` link to them); kat `lazer-3330e48`; research `leaky-LWE-Estimator-0a9caf8`, `lattice-estimator-53da598`; ours beside them tracked (`README.md`, `*.VENDORED.md`, `*.local/`) | `scripts/vendor.sh install [group...]`, then `check`; in a worktree `link <main checkout>`; do not edit; not formatted |
 | `TODO.md`, `COMPLETED.md` | Work order, done work | |
 | `.agents/skills/` | Agent skills: `scaas-review` (any spec or code review), `scaas-audit` (an AI audit round). Codex, Gemini and Copilot read this path; Claude Code reads it through the committed link `.claude/skills` | |
 
