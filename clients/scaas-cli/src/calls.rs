@@ -295,10 +295,6 @@ pub const EXCLUDED: &[(&str, &str)] = &[
         "UserProfile::on_lock",
         "Rust-only: an app's Matrix client closed at lock (plan W2), no CLI client",
     ),
-    (
-        "Op::resend_imported",
-        "review B-2's confirm of a followed import's self-relay; its command with the contract shown is the CLI's part of the row (review group 5)",
-    ),
     ("UserProfile::core", "feature test-hooks: debug-build tests only, never a command"),
     (
         "UserProfile::reseal_hook",
@@ -439,11 +435,13 @@ fn item(r: &ReviewItem) -> Value {
     json!({"id": r.id, "kept": r.kept, "setting": s})
 }
 
+/// A part by name; never `pqchat` (review H-2: its counters never re-anchor lower; pqchat-core's remedy is a new device).
 fn part_by(p: &str) -> Result<ProfilePart, Fail> {
     ProfilePart::ALL
         .into_iter()
+        .filter(|x| *x != ProfilePart::PqChat)
         .find(|x| x.name() == p)
-        .ok_or_else(|| Fail::cli("Argument", "--part sdk | pqchat | pqvault"))
+        .ok_or_else(|| Fail::cli("Argument", "--part sdk | pqvault"))
 }
 
 /// `Unlock` by its name (`passphrase` reads the secret `passphrase`).
@@ -667,6 +665,13 @@ calls! { cx;
     // plan W4: an imported operation followed on the user's word (CLI-UPR-18)
     "op follow-imported" "Op::follow_imported" {op: String} => { sdk(cx)?.op().follow_imported(op).await?; ok() };
     "op resend" "Op::resend" {op: String, quote: H<SubmitQuote>} @sign => { cx.confirm(json!({"resend": op, "quote": quote.0}))?; sdk(cx)?.op().resend(op.clone(), quote.0).await?; cx.sent(op).await };
+    // review B-2: a followed imported operation self-relayed by a payer signs the export author's call: the confirm names the
+    // contract and that the calldata is the import's
+    "op resend-imported" "Op::resend_imported" {op: String, quote: H<SubmitQuote>, contract: String} @sign => {
+        cx.confirm(json!({"resend": op, "quote": quote.0, "contract": contract, "calldata": "imported"}))?;
+        sdk(cx)?.op().resend_imported(op.clone(), quote.0, scaas_sdk::op::ConfirmImportedResign { contract }).await?;
+        cx.sent(op).await
+    };
     // T41.evm (spec §27.5 (c)): the signer's hand-off signs once and sends nothing; the payee's import is an operation object,
     // quoted and submitted as any (`op quote`, `op submit`)
     "op hand-off" "Op::hand_off" {prepared: H<Arc<Prepared>>} @sign => {
@@ -1091,7 +1096,8 @@ calls! { cx;
         named("created", "hidden")
     };
     "profile hidden-matches" "UserProfiles::hidden_matches" {} ["profile-name", "profile-passphrase"] => {
-        let (n, p) = (cx.secret("profile-name")?, cx.secret("profile-passphrase")?);
+        // the passphrase given for this search, never the open profile's (review E-6)
+        let (n, p) = (cx.read_secret("profile-name")?, cx.read_secret("profile-passphrase")?);
         let m: Vec<Value> = cx.profiles.hidden_matches(n, p).await?.iter().map(|m| json!({"index": m.index, "created_ms": m.created_ms})).collect();
         named("matches", m)
     };
@@ -1105,8 +1111,15 @@ calls! { cx;
         cx.profiles.delete_locked(id, ConfirmDeleteProfile { name }, ConfirmDeleteUnreadable {}).await?;
         ok()
     };
-    "profile rebuild-index" "UserProfiles::rebuild_index" {} => { cx.profiles.rebuild_index(ConfirmRebuildIndex {}).await?; ok() };
-    "profile purge-tombstones" "UserProfiles::purge_tombstones" {} => { cx.profiles.purge_tombstones(ConfirmPurgeTombstones {}).await?; ok() };
+    // review E-9: the user's word before either (`--yes` in a script)
+    "profile rebuild-index" "UserProfiles::rebuild_index" {} @sign => {
+        cx.confirm(json!({"rebuild_index": "the profile index written again from the profile directories"}))?;
+        cx.profiles.rebuild_index(ConfirmRebuildIndex {}).await?; ok()
+    };
+    "profile purge-tombstones" "UserProfiles::purge_tombstones" {} @sign => {
+        cx.confirm(json!({"purge_tombstones": "every deleted user profile's marker removed: a kept copy of its directory opens again"}))?;
+        cx.profiles.purge_tombstones(ConfirmPurgeTombstones {}).await?; ok()
+    };
     "profile import-preview" "UserProfiles::import_preview" {path: String} ["export-passphrase"] => {
         let x = cx.secret("export-passphrase")?;
         let r = cx.profiles.import_preview(ImportSource::Path(path), x).await?;
@@ -1114,7 +1127,14 @@ calls! { cx;
             "accounts": r.accounts, "settings": r.settings().iter().map(item).collect::<Vec<_>>()});
         handle(r, shown)
     };
-    "profile import" "UserProfiles::import" {review: H<Arc<ImportReview>>, confirm: Option<Vec<u32>>, kdf: Option<Kdf>, name: Option<String>} ["new-profile-passphrase"] => {
+    "profile import" "UserProfiles::import" {review: H<Arc<ImportReview>>, confirm: Option<Vec<u32>>, kdf: Option<Kdf>, name: Option<String>} ["new-profile-passphrase", "new-name"] => {
+        // review E-5: a hidden profile's name is a secret: by `--new-name-fd`, never `--name`
+        let name = match (review.0.hidden(), name) {
+            (true, Some(_)) => return Err(Fail::cli("Argument", "a hidden profile's name: --new-name-fd, not --name")),
+            (_, None) if cx.has_fd("new-name") => Some(cx.secret("new-name")?.with(|b| std::str::from_utf8(b).map(str::to_string))
+                .map_err(|_| Fail::cli("Argument", "--new-name-fd: not UTF-8"))?),
+            (_, n) => n,
+        };
         let p = cx.secret("new-profile-passphrase")?;
         let choices = ImportChoices { confirm: confirm.unwrap_or_default(), kdf: kdf_of(kdf) };
         info(&cx.profiles.import(review.0, choices, p, name).await?)
@@ -1128,21 +1148,31 @@ calls! { cx;
     "profile set-passphrase" "UserProfile::set_passphrase" {kdf: Option<Kdf>, keep_settings: Option<bool>, migrated: Option<u32>} ["new-profile-passphrase"] => {
         let p = cx.secret("new-profile-passphrase")?;
         let up = prof(cx)?;
-        // the settings shown by `profile settings` sealed with it, or dropped (spec §7.1)
-        let keep = match keep_settings.unwrap_or(false) {
-            true => Some(up.settings().await?.json().map_err(SdkError::from)?.to_vec()),
-            false => None,
+        // the settings shown by `profile settings` sealed with it, or dropped (spec §7.1); a migrated "default" keeps its
+        // migrated overlay unless told (review E-3), and a drop of stored settings is said on stderr
+        let stored = up.settings().await;
+        let (keep, dropped) = match keep_settings.unwrap_or(migrated.is_some()) {
+            true => (Some(stored?.json().map_err(SdkError::from)?.to_vec()), false),
+            false => (None, stored.map_or(true, |s| s.rev > 0)),
         };
-        up.set_passphrase(p, kdf_of(kdf), keep, migrated.map(|seeds| ConfirmMigratedSeeds { seeds })).await?;
+        up.set_passphrase(p.clone(), kdf_of(kdf), keep, migrated.map(|seeds| ConfirmMigratedSeeds { seeds })).await?;
+        if dropped {
+            eprintln!("profile: its stored settings were dropped (`--keep-settings true` keeps them)");
+        }
+        // the session's remembered passphrase is the new one (review E-6)
+        cx.profile_pass = Some(p);
         ok()
     };
     "profile change-passphrase" "UserProfile::change_passphrase" {kdf: Option<Kdf>} ["profile-passphrase", "new-profile-passphrase"] => {
         let (old, new) = (cx.secret("profile-passphrase")?, cx.secret("new-profile-passphrase")?);
-        prof(cx)?.change_passphrase(old, new, kdf_of(kdf)).await?;
+        prof(cx)?.change_passphrase(old, new.clone(), kdf_of(kdf)).await?;
+        cx.profile_pass = Some(new);
         ok()
     };
-    "profile hide" "UserProfile::hide" {} ["profile-passphrase"] => { let p = cx.secret("profile-passphrase")?; prof(cx)?.hide(p).await?; ok() };
-    "profile show" "UserProfile::show" {} => { prof(cx)?.show().await?; ok() };
+    "profile hide" "UserProfile::hide" {} ["profile-passphrase"] => {
+        let p = cx.secret("profile-passphrase")?; prof(cx)?.hide(p).await?; cx.g.profile_hidden = true; ok()
+    };
+    "profile show" "UserProfile::show" {} => { prof(cx)?.show().await?; cx.g.profile_hidden = false; ok() };
     "profile rename" "UserProfile::rename" {} ["new-name", "profile-passphrase"] => {
         let n = cx.secret("new-name")?;
         // a hidden profile's duplicate search needs its passphrase; a visible one's rename none
@@ -1157,16 +1187,19 @@ calls! { cx;
     "profile delete-preview" "UserProfile::delete_preview" {} => { let d = prof(cx)?.delete_preview().await?; js(json!({"seeds": d.seeds, "unbacked": d.unbacked})) };
     "profile delete" "UserProfile::delete" {unbacked: bool} ["confirm-name"] => {
         let name = cx.secret("confirm-name")?;
-        let up = prof(cx)?;
+        // given up only once deleted (review E-7): a refused delete leaves it open, locked at the command's end
+        prof(cx)?.delete(ConfirmDeleteProfile { name }, unbacked.then_some(ConfirmDeleteUnbacked {})).await?;
         cx.profile = None;
-        up.delete(ConfirmDeleteProfile { name }, unbacked.then_some(ConfirmDeleteUnbacked {})).await?;
         ok()
     };
     "profile settings" "UserProfile::settings" {} => js(prof(cx)?.settings().await?);
     "profile set-settings" "UserProfile::set_settings" {file: String} ["profile-passphrase"] => {
         // the file replaces the withdrawn `--overlay` (spec §13); a change that could weaken the profile takes the passphrase
         // its open read (spec §7.7)
-        let s = ProfileSettings::parse(crate::config::read_bounded(&file)?.as_bytes()).map_err(SdkError::from)?;
+        let text = crate::config::read_bounded(&file)?;
+        // review E-12: the file's own mistake named (serde's message), before the SDK's checks
+        serde_json::from_str::<ProfileSettings>(&text).map_err(|e| Fail::cli("Argument", format!("settings: {e}")))?;
+        let s = ProfileSettings::parse(text.as_bytes()).map_err(SdkError::from)?;
         let p = cx.profile_pass.clone();
         prof(cx)?.set_settings(s, p).await?;
         ok()

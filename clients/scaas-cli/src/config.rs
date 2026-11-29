@@ -320,7 +320,13 @@ pub async fn profiles(g: &Globals) -> Result<Arc<UserProfiles>, Fail> {
     let root = root(g).ok_or_else(|| Fail::cli("DataDirMissing", "--data-dir"))?;
     let mut c = ProfilesConfig::new(root);
     c.legacy = legacy_dir(g);
-    c.legacy_overlay = home_dir("XDG_CONFIG_HOME", ".config").map(|d| format!("{d}/overlay.json"));
+    // the overlay belongs to today's default data directory (review E-10, H-9): a `--data-dir` store migrates without it
+    c.legacy_overlay = g
+        .data_dir
+        .is_none()
+        .then(|| home_dir("XDG_CONFIG_HOME", ".config"))
+        .flatten()
+        .map(|d| format!("{d}/overlay.json"));
     c.write_last = false;
     Ok(UserProfiles::new(c).await?)
 }

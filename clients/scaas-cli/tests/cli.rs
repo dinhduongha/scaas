@@ -827,18 +827,43 @@ fn one_descriptor_per_secret() {
         &[],
     );
     assert!(err(&o).contains("SecretFdReused"), "{}", err(&o));
+    // review E-16 / H-13: one descriptor by its number, however written
+    let o = change("03");
+    assert!(err(&o).contains("SecretFdReused"), "{}", err(&o));
+    // review H-7: in a session stdin carries the commands: descriptor 0 is `Argument`, nothing read (the next line is not
+    // taken as the passphrase); one command reads it (the `import-words` above)
+    let o = session(
+        &["--data-dir", dd, "--profile-passphrase-fd", "3"],
+        &[
+            serde_json::json!([
+                "profile",
+                "change-passphrase",
+                "--new-profile-passphrase-fd",
+                "0"
+            ]),
+            serde_json::json!(["sdk", "api-version"]),
+        ],
+        &[PPASS],
+    );
+    assert!(
+        err(&o).contains("Argument") && err(&o).contains("stdin"),
+        "{}",
+        err(&o)
+    );
+    assert!(opens(PPASS));
     let o = change("4");
     assert!(o.status.success(), "{}", err(&o));
     assert!(!opens(PPASS) && opens(NEW));
     std::fs::remove_dir_all(&d).unwrap();
 }
 
-/// `list`, `create`, `import-preview`, `import`, `rebuild-index` open no profile (spec §13): each runs while an app holds
-/// "default" open, never `ProfileInUse`. Control: a command that opens "default" meets `ProfileInUse`.
+/// Every command of `calls::NO_PROFILE` opens no user profile (spec §13; review E-17: one row each): each runs while an app holds
+/// "default" open, never `ProfileInUse` and no profile line. Control: a command that opens "default" meets `ProfileInUse`.
 #[test]
-fn list_create_import_rebuild_open_no_profile() {
+fn no_profile_commands_open_none() {
     let d = data_dir("noprof");
     let dd = d.to_str().unwrap().to_string();
+    const HNAME: &str = "a hidden one";
     let rt = tokio::runtime::Runtime::new().unwrap();
     rt.block_on(async {
         let ups = app_profiles(&dd).await;
@@ -849,50 +874,97 @@ fn list_create_import_rebuild_open_no_profile() {
         std::fs::write(&junk, b"not an export").unwrap();
         let jp = junk.to_str().unwrap().to_string();
         let outs = tokio::task::spawn_blocking(move || {
-            let r = |a: &[&str]| {
-                let mut v = vec!["--json", "--data-dir", &dd2];
+            let r = |a: &[&str], fds: &[&str]| {
+                let mut v = vec!["--json", "--yes", "--data-dir", &dd2];
                 v.extend(a);
-                run(&v, "", &[])
+                run_fds(&v, "", &[], fds)
             };
             vec![
-                r(&["sdk", "api-version"]),
-                r(&["profile", "list"]),
-                r(&["profile", "create", "--name", "second"]),
-                r(&["profile", "rebuild-index"]),
-                r(&[
-                    "profile",
-                    "import-preview",
-                    "--path",
-                    &jp,
-                    "--export-passphrase-fd",
-                    "3",
-                ]),
-                r(&[
-                    "profile",
-                    "import",
-                    "--review",
-                    "r",
-                    "--new-profile-passphrase-fd",
-                    "3",
-                ]),
+                r(&["sdk", "api-version"], &[]),
+                r(&["profile", "list"], &[]),
+                r(&["profile", "create", "--name", "second"], &[]),
+                r(
+                    &[
+                        "profile",
+                        "create-hidden",
+                        "--profile-name-fd",
+                        "3",
+                        "--new-profile-passphrase-fd",
+                        "4",
+                    ],
+                    &[HNAME, PPASS],
+                ),
+                r(
+                    &[
+                        "profile",
+                        "hidden-matches",
+                        "--profile-name-fd",
+                        "3",
+                        "--profile-passphrase-fd",
+                        "4",
+                    ],
+                    &[HNAME, PPASS],
+                ),
+                r(
+                    &[
+                        "--profile",
+                        "second",
+                        "profile",
+                        "delete-locked",
+                        "--unreadable",
+                        "true",
+                        "--confirm-name-fd",
+                        "3",
+                    ],
+                    &["second"],
+                ),
+                r(&["profile", "rebuild-index"], &[]),
+                r(&["profile", "purge-tombstones"], &[]),
+                r(
+                    &[
+                        "profile",
+                        "import-preview",
+                        "--path",
+                        &jp,
+                        "--export-passphrase-fd",
+                        "3",
+                    ],
+                    &[PPASS],
+                ),
+                r(
+                    &[
+                        "profile",
+                        "import",
+                        "--review",
+                        "r",
+                        "--new-profile-passphrase-fd",
+                        "3",
+                    ],
+                    &[PPASS],
+                ),
+                r(&["import-review", "name", "--review", "r"], &[]),
+                r(&["import-review", "hidden", "--review", "r"], &[]),
+                r(&["import-review", "settings", "--review", "r"], &[]),
             ]
         })
         .await
         .unwrap();
         assert!(err(&outs[0]).contains("ProfileInUse"), "{}", err(&outs[0]));
-        for o in &outs[1..4] {
+        for o in &outs[1..8] {
             assert!(o.status.success(), "{}", err(o));
         }
-        assert!(
-            err(&outs[4]).contains("ProfileImportOpen"),
-            "{}",
-            err(&outs[4])
+        assert_eq!(
+            lines(&outs[4])[0]["matches"].as_array().map(Vec::len),
+            Some(1)
         );
         assert!(
-            err(&outs[5]).contains("no object named"),
+            err(&outs[8]).contains("ProfileImportOpen"),
             "{}",
-            err(&outs[5])
+            err(&outs[8])
         );
+        for o in &outs[9..] {
+            assert!(err(o).contains("no object named"), "{}", err(o));
+        }
         for o in &outs[1..] {
             assert!(
                 !err(o).contains("ProfileInUse") && profile_line(o).is_empty(),
@@ -1037,7 +1109,7 @@ fn hidden_by_descriptors() {
 /// lowered cap land with the passphrase the open read (spec §7.7), and the profile's `Sdk` opens with them applied (review
 /// E-7: `sdk limits`). A field the settings do not hold (a `chain_uid`) is refused; a cap above the build's changes nothing.
 #[test]
-fn set_settings_weakening_asks_the_passphrase() {
+fn set_settings_weakening_takes_the_open_passphrase() {
     let d = data_dir("settings");
     let dd = d.join("root");
     let dd = dd.to_str().unwrap();
@@ -1101,8 +1173,15 @@ fn set_settings_weakening_asks_the_passphrase() {
         shown["chains"]["local"]["endpoints"][0]["label"], "mine",
         "{shown}"
     );
+    // review E-12: the file's mistake named (serde's message), an unknown field or a misspelt one
     let o = set(r#"{"chain_uid":"0x00"}"#);
-    assert!(err(&o).contains("VaultFormat"), "{}", err(&o));
+    assert!(
+        err(&o).contains("Argument") && err(&o).contains("settings: unknown field `chain_uid`"),
+        "{}",
+        err(&o)
+    );
+    let o = set(r#"{"caps":{"max_gs":1}}"#);
+    assert!(err(&o).contains("unknown field `max_gs`"), "{}", err(&o));
     let o = set(&format!(r#"{{"caps":{{"max_gas":{}}}}}"#, build + 1));
     assert!(o.status.success(), "{}", err(&o));
     assert_eq!(limits()["max_gas"], build);
@@ -1156,6 +1235,11 @@ fn migration_from_the_data_dir() {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
+        // review E-11 / H-15: a legacy data directory wider than 0700 is refused, untouched (scaas-cli.md §5: `chmod 700`)
+        std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let o = run(&["--data-dir", &dd, "profile", "migrated-seeds"], "", &[]);
+        assert!(err(&o).contains("ProfileRootUnsafe"), "{}", err(&o));
+        assert!(d.join("keystore").exists());
         std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o700)).unwrap();
     }
     let o = run(
@@ -1248,6 +1332,9 @@ fn root_modes_and_symlink() {
     let link = d.join("link");
     std::os::unix::fs::symlink(&held, &link).unwrap();
     let o = api(&link);
+    assert!(err(&o).contains("ProfileRootUnsafe"), "{}", err(&o));
+    // review H-10: the same symlink with a trailing slash
+    let o = api(&d.join("link/"));
     assert!(err(&o).contains("ProfileRootUnsafe"), "{}", err(&o));
     assert!(api(&held).status.success());
     std::fs::remove_dir_all(&d).unwrap();
@@ -1438,6 +1525,1084 @@ fn delete_locked_needs_the_word() {
     std::fs::remove_dir_all(&d).unwrap();
 }
 
+// ---- the W1–W6 review round, the CLI's rows (review E-1 to E-17, H-2, H-6, H-7, H-9, H-13, H-16, B-2, B-3, G-6) ----
+
+/// An export passphrase and a second profile passphrase of these tests.
+const XPASS: &str = "an export passphrase, typed 9";
+const NPASS: &str = "another profile passphrase 11";
+
+/// `scaas <args> session` with `lines` on stdin (one JSON array each) and `fds` on descriptors 3, 4, … ([`run_fds`]).
+fn session(args: &[&str], lines: &[Value], fds: &[&str]) -> Output {
+    let mut a = args.to_vec();
+    a.push("session");
+    let text: String = lines.iter().map(|l| format!("{l}\n")).collect();
+    run_fds(&a, &text, &[], fds)
+}
+
+/// The visible names of root `dd`.
+fn names(dd: &str) -> BTreeSet<String> {
+    lines(&run(
+        &["--json", "--data-dir", dd, "profile", "list"],
+        "",
+        &[],
+    ))[0]["profiles"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["name"].as_str().unwrap().into())
+        .collect()
+}
+
+/// Review E-1 / H-6: a descriptor after the command names one of its own secrets; the user profile's after a command that opens
+/// one is `Argument` ("before the command"), nothing renamed, and a misspelt descriptor is refused before or after the
+/// command. Control: `--profile-name-fd` before the command opens the visible profile it names (`visible`'s second arm).
+#[test]
+fn descriptor_after_the_command_checked() {
+    let d = data_dir("fdafter");
+    let dd = d.to_str().unwrap();
+    assert!(run(
+        &["--data-dir", dd, "profile", "create", "--name", "work"],
+        "",
+        &[]
+    )
+    .status
+    .success());
+    let fds = [PPASS, "work", "renamed"];
+    let o = run_fds(
+        &[
+            "--data-dir",
+            dd,
+            "profile",
+            "rename",
+            "--new-name-fd",
+            "5",
+            "--profile-name-fd",
+            "4",
+        ],
+        "",
+        &[],
+        &fds,
+    );
+    assert!(
+        err(&o).contains("Argument") && err(&o).contains("before the command"),
+        "{}",
+        err(&o)
+    );
+    assert_eq!(names(dd), BTreeSet::from(["default".into(), "work".into()]));
+    let o = run_fds(
+        &[
+            "--data-dir",
+            dd,
+            "--profile-nmae-fd",
+            "4",
+            "sdk",
+            "api-version",
+        ],
+        "",
+        &[],
+        &fds,
+    );
+    assert!(err(&o).contains("UnknownFlag"), "{}", err(&o));
+    let o = run_fds(
+        &[
+            "--data-dir",
+            dd,
+            "profile",
+            "settings",
+            "--key-pasphrase-fd",
+            "4",
+        ],
+        "",
+        &[],
+        &fds,
+    );
+    assert!(
+        err(&o).contains("Argument") && err(&o).contains("no secret"),
+        "{}",
+        err(&o)
+    );
+    let o = run_fds(
+        &[
+            "--data-dir",
+            dd,
+            "--profile-name-fd",
+            "4",
+            "profile",
+            "rename",
+            "--new-name-fd",
+            "5",
+        ],
+        "",
+        &[],
+        &fds,
+    );
+    assert!(o.status.success(), "{}", err(&o));
+    assert_eq!(
+        profile_line(&o),
+        "profile: work (unprotected: no passphrase protects it)"
+    );
+    assert_eq!(
+        names(dd),
+        BTreeSet::from(["default".into(), "renamed".into()])
+    );
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// Review E-8: an unknown command, or a group alone, is `UnknownCommand` before the user profile is opened (a protected one would
+/// ask its passphrase: `NoTerminal` here).
+#[test]
+fn unknown_command_before_the_open() {
+    let d = data_dir("unknowncmd");
+    let dd = d.to_str().unwrap();
+    protect(dd);
+    for a in [&["vault", "sedes"][..], &["profile"][..]] {
+        let mut v = vec!["--data-dir", dd];
+        v.extend(a);
+        let o = run(&v, "", &[]);
+        assert_eq!(o.status.code(), Some(2), "{}", err(&o));
+        assert!(
+            err(&o).contains("UnknownCommand") && !err(&o).contains("NoTerminal"),
+            "{}",
+            err(&o)
+        );
+        assert!(profile_line(&o).is_empty(), "{}", err(&o));
+    }
+    // `--unlock` beside a command that opens no profile is refused, not dropped
+    let o = run(
+        &["--data-dir", dd, "--unlock", "s", "profile", "list"],
+        "",
+        &[],
+    );
+    assert!(
+        err(&o).contains("Argument") && err(&o).contains("--unlock"),
+        "{}",
+        err(&o)
+    );
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// Review E-2 (and E-17): a session of `export` → `import-preview` → `import-review name` → `import` while an app holds
+/// "default": the session opens no user profile, so the import is not `ProfileInUse`; the copy opens with its new passphrase.
+#[test]
+fn session_imports_beside_an_open_default() {
+    let d = data_dir("simport");
+    let dd = d.join("root").to_str().unwrap().to_string();
+    protect(&dd);
+    let x = d.join("default.scaasx");
+    let xs = x.to_str().unwrap().to_string();
+    let o = run_fds(
+        &[
+            "--data-dir",
+            &dd,
+            "--profile-passphrase-fd",
+            "3",
+            "profile",
+            "export",
+            "--path",
+            &xs,
+            "--confirm-name-fd",
+            "4",
+            "--export-passphrase-fd",
+            "5",
+        ],
+        "",
+        &[],
+        &[PPASS, "default", XPASS],
+    );
+    assert!(o.status.success(), "{}", err(&o));
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    rt.block_on(async {
+        use scaas_sdk::user_profile::ProfileUnlock;
+        let ups = app_profiles(&dd).await;
+        let held = ups
+            .open(
+                id_of(&ups, "default").await,
+                Some(ProfileUnlock::Passphrase(sec(PPASS))),
+            )
+            .await
+            .unwrap();
+        let dd2 = dd.clone();
+        let o = tokio::task::spawn_blocking(move || {
+            session(
+                &["--json", "--data-dir", &dd2],
+                &[
+                    serde_json::json!([
+                        "--as",
+                        "r",
+                        "profile",
+                        "import-preview",
+                        "--path",
+                        xs,
+                        "--export-passphrase-fd",
+                        "3"
+                    ]),
+                    serde_json::json!(["import-review", "name", "--review", "r"]),
+                    serde_json::json!([
+                        "profile",
+                        "import",
+                        "--review",
+                        "r",
+                        "--name",
+                        "copy",
+                        "--new-profile-passphrase-fd",
+                        "4"
+                    ]),
+                ],
+                &[XPASS, NPASS],
+            )
+        })
+        .await
+        .unwrap();
+        assert!(o.status.success(), "{}", err(&o));
+        assert!(profile_line(&o).is_empty(), "{}", err(&o));
+        assert_eq!(lines(&o)[1]["name"], "default");
+        held.lock().await;
+    });
+    let o = run_fds(
+        &[
+            "--data-dir",
+            &dd,
+            "--profile",
+            "copy",
+            "--profile-passphrase-fd",
+            "3",
+            "profile",
+            "settings",
+        ],
+        "",
+        &[],
+        &[NPASS],
+    );
+    assert!(o.status.success(), "{}", err(&o));
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// Review E-5: a hidden export's new name at import is a secret: `--name` is `Argument`, nothing imported; `--new-name-fd`
+/// imports it hidden under that name (opened by it, never listed).
+#[test]
+fn hidden_import_named_by_descriptor() {
+    let d = data_dir("himport");
+    let dd = d.join("root").to_str().unwrap().to_string();
+    const NAME: &str = "a hidden one";
+    const OTHER: &str = "the hidden copy";
+    std::fs::create_dir_all(&d).unwrap();
+    let o = run_fds(
+        &[
+            "--data-dir",
+            &dd,
+            "profile",
+            "create-hidden",
+            "--profile-name-fd",
+            "4",
+            "--new-profile-passphrase-fd",
+            "3",
+        ],
+        "",
+        &[],
+        &[PPASS, NAME],
+    );
+    assert!(o.status.success(), "{}", err(&o));
+    let x = d.join("hidden.scaasx");
+    let xs = x.to_str().unwrap().to_string();
+    let o = run_fds(
+        &[
+            "--data-dir",
+            &dd,
+            "--profile-hidden",
+            "--profile-name-fd",
+            "4",
+            "--profile-passphrase-fd",
+            "3",
+            "profile",
+            "export",
+            "--path",
+            &xs,
+            "--confirm-name-fd",
+            "5",
+            "--export-passphrase-fd",
+            "6",
+        ],
+        "",
+        &[],
+        &[PPASS, NAME, NAME, XPASS],
+    );
+    assert!(o.status.success(), "{}", err(&o));
+    let preview = serde_json::json!([
+        "--as",
+        "r",
+        "profile",
+        "import-preview",
+        "--path",
+        xs,
+        "--export-passphrase-fd",
+        "3"
+    ]);
+    let o = session(
+        &["--json", "--data-dir", &dd],
+        &[
+            preview.clone(),
+            serde_json::json!([
+                "profile",
+                "import",
+                "--review",
+                "r",
+                "--name",
+                OTHER,
+                "--new-profile-passphrase-fd",
+                "4"
+            ]),
+        ],
+        &[XPASS, NPASS],
+    );
+    assert!(
+        err(&o).contains("Argument") && err(&o).contains("--new-name-fd"),
+        "{}",
+        err(&o)
+    );
+    let opens = |name: &str| {
+        run_fds(
+            &[
+                "--data-dir",
+                &dd,
+                "--profile-hidden",
+                "--profile-name-fd",
+                "4",
+                "--profile-passphrase-fd",
+                "3",
+                "profile",
+                "settings",
+            ],
+            "",
+            &[],
+            &[NPASS, name],
+        )
+        .status
+        .success()
+    };
+    assert!(!opens(OTHER), "nothing imported");
+    let o = session(
+        &["--json", "--data-dir", &dd],
+        &[
+            preview,
+            serde_json::json!([
+                "profile",
+                "import",
+                "--review",
+                "r",
+                "--new-name-fd",
+                "4",
+                "--new-profile-passphrase-fd",
+                "5"
+            ]),
+        ],
+        &[XPASS, OTHER, NPASS],
+    );
+    assert!(o.status.success(), "{}", err(&o));
+    assert!(opens(OTHER));
+    assert!(!names(&dd).iter().any(|n| n == OTHER || n == NAME));
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// Review E-6 (and E-17: hide, show, rename by descriptors): inside a session the remembered passphrase and hidden flag
+/// follow the session's own changes. `hide` → `rename` takes the hidden arm (its duplicate search); `show` → the visible
+/// arm; `change-passphrase` → `export` takes the new passphrase; `hidden-matches` searches with its own passphrase, never the
+/// open profile's.
+#[test]
+fn session_follows_its_own_changes() {
+    let d = data_dir("sfollow");
+    let dd = d.join("root").to_str().unwrap().to_string();
+    std::fs::create_dir_all(&d).unwrap();
+    assert!(run(
+        &["--data-dir", &dd, "profile", "create", "--name", "work"],
+        "",
+        &[]
+    )
+    .status
+    .success());
+    let o = run(
+        &[
+            "--data-dir",
+            &dd,
+            "--profile",
+            "work",
+            "profile",
+            "set-passphrase",
+            "--new-profile-passphrase-fd",
+            "3",
+        ],
+        "",
+        &[],
+    );
+    assert!(o.status.success(), "{}", err(&o));
+    let j = |v: &[&str]| serde_json::json!(v);
+    let o = session(
+        &[
+            "--json",
+            "--data-dir",
+            &dd,
+            "--profile",
+            "work",
+            "--profile-passphrase-fd",
+            "3",
+        ],
+        &[
+            j(&["profile", "hide"]),
+            j(&["profile", "rename", "--new-name-fd", "4"]),
+            j(&["profile", "show"]),
+            j(&["profile", "rename", "--new-name-fd", "5"]),
+        ],
+        &[PPASS, "secret work", "work 2"],
+    );
+    assert!(o.status.success(), "{}", err(&o));
+    assert_eq!(
+        names(&dd),
+        BTreeSet::from(["default".into(), "work 2".into()])
+    );
+    let x = d.join("work.scaasx");
+    let o = session(
+        &[
+            "--json",
+            "--data-dir",
+            &dd,
+            "--profile",
+            "work 2",
+            "--profile-passphrase-fd",
+            "3",
+        ],
+        &[
+            j(&[
+                "profile",
+                "change-passphrase",
+                "--new-profile-passphrase-fd",
+                "4",
+            ]),
+            j(&[
+                "profile",
+                "export",
+                "--path",
+                x.to_str().unwrap(),
+                "--confirm-name-fd",
+                "5",
+                "--export-passphrase-fd",
+                "6",
+            ]),
+        ],
+        &[PPASS, NPASS, "work 2", XPASS],
+    );
+    assert!(o.status.success(), "{}", err(&o));
+    assert!(x.exists());
+    // a hidden profile under NPASS, searched from a session opened on "work 2" (now under NPASS too) with its own passphrase
+    const HNAME: &str = "a hidden one";
+    const HPASS: &str = "the hidden profile's passphrase 5";
+    let o = run_fds(
+        &[
+            "--data-dir",
+            &dd,
+            "profile",
+            "create-hidden",
+            "--profile-name-fd",
+            "4",
+            "--new-profile-passphrase-fd",
+            "3",
+        ],
+        "",
+        &[],
+        &[HPASS, HNAME],
+    );
+    assert!(o.status.success(), "{}", err(&o));
+    let o = session(
+        &[
+            "--json",
+            "--data-dir",
+            &dd,
+            "--profile",
+            "work 2",
+            "--profile-passphrase-fd",
+            "3",
+        ],
+        &[
+            j(&["sdk", "api-version"]),
+            j(&[
+                "profile",
+                "hidden-matches",
+                "--profile-name-fd",
+                "4",
+                "--profile-passphrase-fd",
+                "5",
+            ]),
+        ],
+        &[NPASS, HNAME, HPASS],
+    );
+    assert!(o.status.success(), "{}", err(&o));
+    assert_eq!(
+        lines(&o)[1]["matches"].as_array().map(Vec::len),
+        Some(1),
+        "{}",
+        out(&o)
+    );
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// Review E-6: in a session, `set-passphrase` is remembered: a weakening `set-settings` after it (an endpoint added) takes
+/// the new passphrase.
+#[test]
+fn session_remembers_a_new_passphrase() {
+    let d = data_dir("snewpass");
+    let dd = d.join("root").to_str().unwrap().to_string();
+    std::fs::create_dir_all(&d).unwrap();
+    let f = d.join("settings.json");
+    std::fs::write(&f, r#"{"chains":{"local":{"endpoints":[{"list":"rpc","label":"mine","url":"https://rpc.example"}]}}}"#).unwrap();
+    let o = session(
+        &["--json", "--data-dir", &dd],
+        &[
+            serde_json::json!([
+                "profile",
+                "set-passphrase",
+                "--new-profile-passphrase-fd",
+                "3"
+            ]),
+            serde_json::json!(["profile", "set-settings", "--file", f.to_str().unwrap()]),
+        ],
+        &[PPASS],
+    );
+    assert!(o.status.success(), "{}", err(&o));
+    let o = run(
+        &[
+            "--json",
+            "--data-dir",
+            &dd,
+            "--profile-passphrase-fd",
+            "3",
+            "profile",
+            "settings",
+        ],
+        "",
+        &[],
+    );
+    assert_eq!(
+        lines(&o)[0]["chains"]["local"]["endpoints"][0]["label"],
+        "mine",
+        "{}",
+        out(&o)
+    );
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// Review E-3 (and E-17: `--keep-settings` both ways): `set-passphrase` drops stored settings unless `--keep-settings true`,
+/// and says so on stderr; with it the lowered cap stays.
+#[test]
+fn set_passphrase_keeps_settings_by_word() {
+    let d = data_dir("keepset");
+    std::fs::create_dir_all(&d).unwrap();
+    let f = d.join("caps.json");
+    std::fs::write(&f, r#"{"caps":{"max_gas":1000}}"#).unwrap();
+    let max_gas = |dd: &str| {
+        lines(&run(
+            &[
+                "--json",
+                "--data-dir",
+                dd,
+                "--profile-passphrase-fd",
+                "3",
+                "sdk",
+                "limits",
+            ],
+            "",
+            &[],
+        ))[0]["max_gas"]
+            .as_u64()
+    };
+    for keep in [None, Some("true"), Some("false")] {
+        let dd = d.join(format!("root-{keep:?}"));
+        let dd = dd.to_str().unwrap();
+        let o = run(
+            &[
+                "--data-dir",
+                dd,
+                "profile",
+                "set-settings",
+                "--file",
+                f.to_str().unwrap(),
+            ],
+            "",
+            &[],
+        );
+        assert!(o.status.success(), "{}", err(&o));
+        let mut a = vec![
+            "--data-dir",
+            dd,
+            "profile",
+            "set-passphrase",
+            "--new-profile-passphrase-fd",
+            "3",
+        ];
+        if let Some(k) = keep {
+            a.extend(["--keep-settings", k]);
+        }
+        let o = run(&a, "", &[]);
+        assert!(o.status.success(), "{}", err(&o));
+        let kept = keep == Some("true");
+        assert_eq!(
+            err(&o).contains("settings were dropped"),
+            !kept,
+            "{keep:?}: {}",
+            err(&o)
+        );
+        assert_eq!(max_gas(dd) == Some(1000), kept, "{keep:?}");
+    }
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// Today's store at `dir` (an SDK over a `FileStore` there) holding one generated seed "old", at mode 0700.
+fn legacy_store(dir: &std::path::Path) {
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    rt.block_on(async {
+        let store = scaas_sdk::vault::FileStore::new(dir.to_str().unwrap()).unwrap();
+        let sdk = scaas_sdk::Sdk::open(scaas_sdk::SdkConfig {
+            chain_profiles: vec![],
+            store,
+            authenticator: None,
+            rp_id: None,
+            runtime: scaas_sdk::RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
+            limits: Default::default(),
+            clock: None,
+            gas_tables: vec![],
+        })
+        .await
+        .unwrap();
+        sdk.vault()
+            .generate(scaas_sdk::vault::Generate {
+                label: "old".into(),
+                vault_passphrase: sec(PASS),
+            })
+            .await
+            .unwrap();
+    });
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)).unwrap();
+    }
+}
+
+/// The old CLI's overlay: a lowered cap and a bearer credential by an environment variable's name.
+const OVERLAY: &str = r#"{"limits":{"max_gas":1000},"credentials":[{"profile":"local","list":"rpc","label":"a","kind":"bearer","env":"SCAAS_TEST_TOKEN"}]}"#;
+
+/// Review E-3, B-3 and controller call 7: a migrated "default" holding the old overlay (unprotected, a credential in its
+/// settings) refuses its `Sdk` with `ProfilePassphraseRequired`, the setting and the exact protecting command named on
+/// stderr; the `profile` commands run without the `Sdk`; `set-passphrase --migrated 1` keeps the migrated settings (the cap
+/// stays lowered).
+#[test]
+fn migrated_overlay_kept_and_named() {
+    let d = data_dir("movl");
+    let (data, config) = (d.join("data"), d.join("config"));
+    std::fs::create_dir_all(config.join("scaas")).unwrap();
+    std::fs::create_dir_all(&data).unwrap();
+    legacy_store(&data.join("scaas"));
+    let ov = config.join("scaas/overlay.json");
+    std::fs::write(&ov, OVERLAY).unwrap();
+    let env = [
+        ("XDG_DATA_HOME", data.to_str().unwrap()),
+        ("XDG_CONFIG_HOME", config.to_str().unwrap()),
+    ];
+    let o = run(&["--json", "sdk", "limits"], "", &env);
+    assert!(err(&o).contains("ProfilePassphraseRequired"), "{}", err(&o));
+    assert!(
+        err(&o).contains("credential local/a")
+            && err(&o).contains("scaas profile set-passphrase --keep-settings true --migrated 1 --new-profile-passphrase-fd"),
+        "{}",
+        err(&o)
+    );
+    assert!(!ov.exists(), "the overlay moved into the user profile");
+    let o = run(&["--json", "profile", "migrated-seeds"], "", &env);
+    assert!(o.status.success(), "{}", err(&o));
+    let o = run(
+        &[
+            "profile",
+            "set-passphrase",
+            "--migrated",
+            "1",
+            "--new-profile-passphrase-fd",
+            "3",
+        ],
+        "",
+        &env,
+    );
+    assert!(
+        o.status.success() && !err(&o).contains("dropped"),
+        "{}",
+        err(&o)
+    );
+    let o = run(
+        &["--json", "--profile-passphrase-fd", "3", "sdk", "limits"],
+        "",
+        &env,
+    );
+    assert_eq!(lines(&o)[0]["max_gas"], 1000, "{}", err(&o));
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// Review E-10 / H-9: the overlay belongs to the default data directory: a `--data-dir` store migrates without it, and the
+/// overlay file stays where it is.
+#[test]
+fn overlay_bound_to_its_data_dir() {
+    let d = data_dir("ovldir");
+    let config = d.join("config");
+    std::fs::create_dir_all(config.join("scaas")).unwrap();
+    let other = d.join("other");
+    legacy_store(&other);
+    let ov = config.join("scaas/overlay.json");
+    std::fs::write(&ov, OVERLAY).unwrap();
+    let env = [("XDG_CONFIG_HOME", config.to_str().unwrap())];
+    let o = run(
+        &[
+            "--json",
+            "--data-dir",
+            other.to_str().unwrap(),
+            "profile",
+            "settings",
+        ],
+        "",
+        &env,
+    );
+    assert!(o.status.success(), "{}", err(&o));
+    assert_eq!(
+        lines(&o)[0]["credentials"].as_array().map(Vec::len),
+        Some(0),
+        "{}",
+        out(&o)
+    );
+    assert!(ov.exists(), "the overlay left in place");
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// Review E-9: `rebuild-index` and `purge-tombstones` take the user's word: no `--yes` and no `y` is `NotConfirmed`, the
+/// confirm printed first; `--yes` runs them.
+#[test]
+fn rebuild_and_purge_ask_first() {
+    let d = data_dir("rbask");
+    let dd = d.to_str().unwrap();
+    for c in ["rebuild-index", "purge-tombstones"] {
+        let o = run(&["--json", "--data-dir", dd, "profile", c], "n\n", &[]);
+        assert!(err(&o).contains("NotConfirmed"), "{c}: {}", err(&o));
+        assert!(out(&o).starts_with('{'), "{c}: {}", out(&o));
+        let o = run(
+            &["--json", "--yes", "--data-dir", dd, "profile", c],
+            "",
+            &[],
+        );
+        assert!(o.status.success(), "{c}: {}", err(&o));
+    }
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// Review E-15: the start's events are printed when the open fails too: legacy items beside profiles (`ProfileDamaged`) and
+/// `--profile` naming none (`ProfileUnknown`).
+#[test]
+fn events_shown_when_the_open_fails() {
+    let d = data_dir("events");
+    let dd = d.to_str().unwrap();
+    assert!(run(&["--data-dir", dd, "profile", "list"], "", &[])
+        .status
+        .success());
+    std::fs::write(d.join("keystore"), br#"{"rev":1,"seeds":[]}"#).unwrap();
+    let o = run(
+        &["--data-dir", dd, "--profile", "nope", "sdk", "api-version"],
+        "",
+        &[],
+    );
+    assert!(err(&o).contains("ProfileUnknown"), "{}", err(&o));
+    assert!(
+        err(&o).contains("profile event: ProfileDamaged"),
+        "{}",
+        err(&o)
+    );
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// Review H-2 (and E-17: the profile rows not run elsewhere): `accept-rollback --part pqchat` is the CLI's `Argument`
+/// (pqchat-core's remedy is a new device), `--part sdk` reaches the SDK; `delete-preview`; the platform unlock without an
+/// authenticator is `AuthenticatorRefused`, its disable runs; a `delete` with the wrong name is `ConfirmationMissing` and
+/// keeps the user profile (review E-7), the right one deletes it.
+#[test]
+fn profile_rows_through_the_binary() {
+    let d = data_dir("prows");
+    let dd = d.to_str().unwrap();
+    assert!(run(
+        &["--data-dir", dd, "profile", "create", "--name", "work"],
+        "",
+        &[]
+    )
+    .status
+    .success());
+    let o = run(
+        &[
+            "--data-dir",
+            dd,
+            "--profile",
+            "work",
+            "profile",
+            "set-passphrase",
+            "--new-profile-passphrase-fd",
+            "3",
+        ],
+        "",
+        &[],
+    );
+    assert!(o.status.success(), "{}", err(&o));
+    let w = |a: &[&str], fds: &[&str]| {
+        let mut v = vec![
+            "--json",
+            "--data-dir",
+            dd,
+            "--profile",
+            "work",
+            "--profile-passphrase-fd",
+            "3",
+        ];
+        v.extend(a);
+        run_fds(&v, "", &[], fds)
+    };
+    let o = w(
+        &[
+            "profile",
+            "accept-rollback",
+            "--part",
+            "pqchat",
+            "--name",
+            "own/1/2",
+        ],
+        &[PPASS],
+    );
+    assert!(
+        err(&o).contains("Argument") && err(&o).contains("--part sdk | pqvault"),
+        "{}",
+        err(&o)
+    );
+    let o = w(
+        &[
+            "profile",
+            "accept-rollback",
+            "--part",
+            "sdk",
+            "--name",
+            "keystore",
+        ],
+        &[PPASS],
+    );
+    assert!(!err(&o).contains("--part"), "{}", err(&o));
+    let o = w(&["profile", "delete-preview"], &[PPASS]);
+    assert_eq!(
+        lines(&o)[0],
+        serde_json::json!({"seeds": 0, "unbacked": 0}),
+        "{}",
+        err(&o)
+    );
+    let o = w(
+        &[
+            "profile",
+            "enable-platform-unlock",
+            "--policy.biometry-current-set",
+            "true",
+            "--policy.invalidated-by-enrollment",
+            "true",
+        ],
+        &[PPASS],
+    );
+    assert!(err(&o).contains("AuthenticatorRefused"), "{}", err(&o));
+    let o = w(&["profile", "disable-platform-unlock"], &[PPASS]);
+    assert!(o.status.success(), "{}", err(&o));
+    let o = w(
+        &[
+            "profile",
+            "delete",
+            "--unbacked",
+            "false",
+            "--confirm-name-fd",
+            "4",
+        ],
+        &[PPASS, "not work"],
+    );
+    assert!(err(&o).contains("ConfirmationMissing"), "{}", err(&o));
+    assert!(names(dd).contains("work"));
+    let o = w(
+        &[
+            "profile",
+            "delete",
+            "--unbacked",
+            "false",
+            "--confirm-name-fd",
+            "4",
+        ],
+        &[PPASS, "work"],
+    );
+    assert!(o.status.success(), "{}", err(&o));
+    assert!(!names(dd).contains("work"));
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// E-17: the key lock's commands through the binary, in one session (a key-locked import, locked, unlocked by its own
+/// passphrase; a plain import moved under its own passphrase).
+#[test]
+fn key_lock_commands() {
+    let d = data_dir("keylock");
+    let dd = d.to_str().unwrap();
+    protect(dd);
+    const KPASS: &str = "a key's own passphrase 13";
+    let root = format!(
+        "{}/../../smartcontracts/vectors/typed/typed_ops.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(root).unwrap()).unwrap();
+    let k1 = v["key"]["private"].as_str().unwrap().to_string();
+    let k2 = format!("0x{}", "11".repeat(32));
+    let o = run_fds(
+        &[
+            "--json",
+            "--data-dir",
+            dd,
+            "--profile-passphrase-fd",
+            "3",
+            "vault",
+            "import-words",
+            "--label",
+            "m",
+            "--words-fd",
+            "0",
+            "--vault-passphrase-fd",
+            "4",
+        ],
+        &format!("{WORDS}\n"),
+        &[],
+        &[PPASS, PASS],
+    );
+    assert!(o.status.success(), "{}", err(&o));
+    let seed = lines(&o)[0]["id"].as_str().unwrap().to_string();
+    let key = |i: u32| serde_json::json!({"network": "evm", "index": i}).to_string();
+    let j = |v: &[&str]| serde_json::json!(v);
+    // descriptors 3 to 9 only (`sh` reads `10<` as an argument): two sessions
+    let args = [
+        "--json",
+        "--data-dir",
+        dd,
+        "--profile-passphrase-fd",
+        "3",
+        "--unlock",
+        &seed,
+        "--passphrase-fd",
+        "4",
+    ];
+    let o = session(
+        &args,
+        &[
+            j(&[
+                "vault",
+                "import-key-locked",
+                "--seed",
+                &seed,
+                "--network",
+                "evm",
+                "--secret-fd",
+                "5",
+                "--vault-passphrase-fd",
+                "6",
+                "--key-passphrase-fd",
+                "7",
+            ]),
+            j(&["vault", "lock-key", "--seed", &seed, "--key", &key(0)]),
+            j(&[
+                "vault",
+                "unlock-key",
+                "--seed",
+                &seed,
+                "--key",
+                &key(0),
+                "--key-passphrase-fd",
+                "8",
+            ]),
+        ],
+        &[PPASS, PASS, &k1, PASS, KPASS, KPASS],
+    );
+    assert!(o.status.success(), "{}", err(&o));
+    assert_eq!(lines(&o)[0]["index"].as_u64(), Some(0), "{}", out(&o));
+    let o = session(
+        &args,
+        &[
+            j(&[
+                "vault",
+                "import-key",
+                "--seed",
+                &seed,
+                "--network",
+                "evm",
+                "--secret-fd",
+                "5",
+                "--vault-passphrase-fd",
+                "6",
+            ]),
+            j(&[
+                "vault",
+                "lock-key-separately",
+                "--seed",
+                &seed,
+                "--key",
+                &key(1),
+                "--key-passphrase-fd",
+                "7",
+            ]),
+        ],
+        &[PPASS, PASS, &k2, PASS, KPASS],
+    );
+    assert!(o.status.success(), "{}", err(&o));
+    assert_eq!(lines(&o)[0]["index"].as_u64(), Some(1), "{}", out(&o));
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// Review B-3 (a build that holds the chain profile): a credential reference that cannot be read keeps the `Sdk` from
+/// opening (`Argument` until W7's named codes, controller call 6), and the `profile` commands still run: `settings` shows it,
+/// `set-settings` removes it, and the `Sdk` opens again.
+#[cfg(feature = "dev-chain-profiles")]
+#[test]
+fn profile_commands_without_the_sdk() {
+    let d = data_dir("nosdk");
+    let dd = d.join("root");
+    let dd = dd.to_str().unwrap();
+    std::fs::create_dir_all(&d).unwrap();
+    protect(dd);
+    let pf = d.join("chain_profiles.json");
+    std::fs::write(&pf, CHAIN_PROFILE).unwrap();
+    let f = d.join("settings.json");
+    let w = |a: &[&str]| {
+        let mut v = vec![
+            "--json",
+            "--data-dir",
+            dd,
+            "--chain-profiles",
+            pf.to_str().unwrap(),
+            "--profile-passphrase-fd",
+            "3",
+        ];
+        v.extend(a);
+        run(&v, "", &[])
+    };
+    std::fs::write(&f, r#"{"credentials":[{"chain_profile":"local","list":"rpc","label":"a","kind":"bearer","env":"SCAAS_TEST_NO_SUCH_VAR"}]}"#).unwrap();
+    let o = w(&["profile", "set-settings", "--file", f.to_str().unwrap()]);
+    assert!(o.status.success(), "{}", err(&o));
+    let o = w(&["sdk", "limits"]);
+    assert!(err(&o).contains("Argument"), "{}", err(&o));
+    let o = w(&["profile", "settings"]);
+    assert!(o.status.success(), "{}", err(&o));
+    assert_eq!(
+        lines(&o)[0]["credentials"][0]["env"],
+        "SCAAS_TEST_NO_SUCH_VAR"
+    );
+    std::fs::write(&f, "{}").unwrap();
+    let o = w(&["profile", "set-settings", "--file", f.to_str().unwrap()]);
+    assert!(o.status.success(), "{}", err(&o));
+    assert!(w(&["sdk", "limits"]).status.success());
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
 const CHAIN_PROFILE: &str = r#"{"chain_profiles":[{"key":"local","family":"Evm","chain_id":31337,"chain_uid":"0x0000000000000000000000000000000000000000000000000000000000000001","rpc":[{"url":"http://127.0.0.1:9","label":"a"}],"finality":"Finalized","tx_gas_cap":null,"registry":null,"factory":null,"router":null,"max_valid_secs":null}]}"#;
 
 #[test]
@@ -1549,19 +2714,20 @@ fn review_and_quote_before_submit() {
         assert!(o.status.success(), "{}", err(&o));
         let index = lines(&o)[0]["index"].as_u64().unwrap();
         let signer = json!({"Imported": {"seed": seed, "network": "evm", "index": index}}).to_string();
-        let op = |answer: &str| {
-            let mut a = s(&["--unlock", &seed, "--passphrase-fd", "0", "--path", "Gateway", "wallet", "prepare-cancel-nonce", "--chain", "local", "--contract", &token, "--batch", "0", "--lane", "7"]);
+        let op = |pre: &[&str], answer: &str| {
+            let mut a = s(pre);
+            a.extend(s(&["--unlock", &seed, "--passphrase-fd", "0", "--path", "Gateway", "wallet", "prepare-cancel-nonce", "--chain", "local", "--contract", &token, "--batch", "0", "--lane", "7"]));
             a.extend(s(&["--signer", &signer, "--envelope.valid-until", &(now + 3600).to_string(), "--envelope.mode", "0", "--envelope.fee", "0"]));
             cli(a, format!("{PASS}\n{answer}\n"))
         };
-        let o = op("n").await.unwrap();
+        let o = op(&[], "n").await.unwrap();
         assert!(!o.status.success());
         assert!(err(&o).contains("NotConfirmed"), "{}", err(&o));
         let shown = &lines(&o)[0];
         assert!(shown["review"].as_array().unwrap().iter().any(|f| f["name"] == "lane"), "{shown}");
         assert!(shown["quote"]["max_cost"].is_string() && shown["quote"]["path"] == "Gateway", "{shown}");
         assert!(chain.lock().unwrap().bodies.is_empty(), "nothing sent on n");
-        let o = op("y").await.unwrap();
+        let o = op(&[], "y").await.unwrap();
         assert!(o.status.success(), "{}", err(&o));
         let l = lines(&o);
         assert!(l[0]["prepared"].as_str().unwrap().starts_with("0x"), "{}", l[0]);
@@ -1569,6 +2735,33 @@ fn review_and_quote_before_submit() {
         // the send was reported before the process ended
         assert!(l[1]["state"]["InFlight"].is_object(), "{}", l[1]);
         assert_eq!(chain.lock().unwrap().bodies.len(), 1);
+        // review H-16 (2) and E-17 (`op follow-imported`): the user profile exported and imported as "copy", where the operation is
+        // `imported`; the same operation again on its lane answers with it, sends nothing and names the word that follows it;
+        // `op follow-imported` is that word
+        let op_id = l[1]["op"].as_str().unwrap().to_string();
+        let x = dir.join("default.scaasx").to_str().unwrap().to_string();
+        let ddc = dd.clone();
+        let o = tokio::task::spawn_blocking(move || {
+            run_fds(&["--data-dir", &ddc, "--profile-passphrase-fd", "3", "profile", "export", "--path", &x, "--confirm-name-fd", "4",
+                "--export-passphrase-fd", "5"], "", &[], &[PPASS, "default", XPASS]);
+            session(&["--json", "--data-dir", &ddc], &[
+                json!(["--as", "r", "profile", "import-preview", "--path", x, "--export-passphrase-fd", "3"]),
+                json!(["profile", "import", "--review", "r", "--name", "copy", "--new-profile-passphrase-fd", "4"]),
+            ], &[XPASS, PPASS])
+        }).await.unwrap();
+        assert!(o.status.success(), "{}", err(&o));
+        let o = cli(s(&["--profile", "copy", "op", "state", "--op", &op_id]), String::new()).await.unwrap();
+        assert_eq!(lines(&o)[0], json!({"InFlight": {"detail": "Imported"}}), "{}", err(&o));
+        let o = op(&["--profile", "copy"], "y").await.unwrap();
+        assert!(o.status.success(), "{}", err(&o));
+        let l = lines(&o);
+        assert_eq!(l[1]["op"], op_id.as_str(), "{}", l[1]);
+        assert!(l[1]["note"].as_str().is_some_and(|n| n.contains("op follow-imported")), "{}", l[1]);
+        assert_eq!(chain.lock().unwrap().bodies.len(), 1, "nothing sent for the imported one");
+        let o = cli(s(&["--profile", "copy", "op", "follow-imported", "--op", &op_id]), String::new()).await.unwrap();
+        assert!(o.status.success(), "{}", err(&o));
+        let o = cli(s(&["--profile", "copy", "op", "state", "--op", &op_id]), String::new()).await.unwrap();
+        assert!(o.status.success() && lines(&o)[0] != json!({"InFlight": {"detail": "Imported"}}), "{}", out(&o));
     });
     std::fs::remove_dir_all(&dir).unwrap();
 }
@@ -1591,6 +2784,8 @@ fn confirm_class(sdk: &str) -> Option<&'static str> {
             "place",
             "cancel_all",
             "resend",
+            // review B-2: a followed imported operation's self-relay signed by the payer
+            "resend_imported",
             "register_bls_multi",
             "bls_multi_part",
             "bls_multi_pop_part",
@@ -1606,7 +2801,10 @@ fn confirm_class(sdk: &str) -> Option<&'static str> {
             "soroban_submit_native_send",
         ]
         .contains(&f)
-        || sdk == "Vault::remove";
+        || sdk == "Vault::remove"
+        // review E-9: the index rebuilt, every tombstone purged (a deleted user profile's kept copy opens again)
+        || sdk == "UserProfiles::rebuild_index"
+        || sdk == "UserProfiles::purge_tombstones";
     if signs {
         Some("sign")
     } else if f.starts_with("prepare_") || f.starts_with("admin_ua_") || f == "import_signed" {
@@ -2085,6 +3283,9 @@ fn every_signing_command_asks_first() {
                 "vault remove" => Run::One(s(&["vault", "remove", "--seed", &seed, "--unbacked", "true"])),
                 "op submit" => Run::Session(prepared(), json!(["op", "submit", "--prepared", "p", "--quote", "q"])),
                 "op resend" => Run::Session(prepared(), json!(["op", "resend", "--op", "x", "--quote", "q"])),
+                "op resend-imported" => Run::Session(prepared(), json!(["op", "resend-imported", "--op", "x", "--quote", "q", "--contract", token])),
+                "profile rebuild-index" => Run::One(s(&["profile", "rebuild-index"])),
+                "profile purge-tombstones" => Run::One(s(&["profile", "purge-tombstones"])),
                 "op member-sign" => Run::Session(prepared(), json!(["op", "member-sign", "--prepared", "p"])),
                 "op hand-off" => Run::Session(prepared(), json!(["op", "hand-off", "--prepared", "p"])),
                 "op bls-multi-part" => Run::Session(prepared(), json!(["op", "bls-multi-part", "--prepared", "p", "--member", sg])),
