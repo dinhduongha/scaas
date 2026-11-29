@@ -1667,7 +1667,7 @@ fn unknown_command_before_the_open() {
         );
         assert!(profile_line(&o).is_empty(), "{}", err(&o));
     }
-    // `--unlock` beside a command that opens no profile is refused, not dropped
+    // `--unlock` beside a command that opens no user profile is refused, not dropped
     let o = run(
         &["--data-dir", dd, "--unlock", "s", "profile", "list"],
         "",

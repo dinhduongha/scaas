@@ -152,6 +152,8 @@ EXEMPT = [
         r"|naming the profile|a profile as listed|\bprofile another instance",
     ),
     ("docs/clients/scaas-cli.md", r"(?i)a profile's settings|^\s*profile; every other|the profile's( refusals|:)"),
+    # the CLI's command line `scaas [options] profile <call>` (a hint it prints, its docs and tests; review call 7)
+    ("*", r"\bscaas(\{opts\})? profile [a-z]|\" --profile \{"),
     ("*", r"bundler profile|OpaqueString|passphrase the profile refuses|dev profile\b"),
     ("*", r"that profile and reports|another profile\b|profile's chat|sync loop per profile"),
     # the node's `profile` in the integration guide's tables

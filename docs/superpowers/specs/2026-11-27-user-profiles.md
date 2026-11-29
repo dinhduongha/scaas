@@ -788,8 +788,10 @@ Every chain is test-only, so **a one-time move into "default" is enough**; no ol
 
 - **Source:** the CLI's data directory as today on every OS: `--data-dir <dir>` when the command gives one (every test and CI run),
   else `$XDG_DATA_HOME/scaas`, else `$HOME/.local/share/scaas` (`clients/scaas-cli/src/config.rs`; on Windows `HOME` is normally unset
-  and there was no store), and its overlay at `$XDG_CONFIG_HOME/scaas/overlay.json`, else `~/.config/scaas/overlay.json`. On macOS and
-  Windows the new root (§5) differs from that path; on Linux it is the same directory.
+  and there was no store), and its overlay at `$XDG_CONFIG_HOME/scaas/overlay.json`, else `~/.config/scaas/overlay.json`, which
+  belongs to the default data directory only: a `--data-dir` store migrates without it (review E-10, H-9). An overlay given by
+  the old `--overlay <file>` is not migrated (the CLI page states the hand conversion). On macOS and Windows the new root (§5)
+  differs from that path; on Linux it is the same directory.
 - **When:** at `UserProfiles::new`, under the root lock **and** the legacy `keystore.lock`, only when the legacy items (`keystore`,
   `keystore.prev`, `sdk.state`) exist at the source **and** `p/` holds no profile directory; once started, it resumes only into the
   profile whose envelope says `migration: pending`. Legacy items at a source whose root already has profiles are ignored **and
@@ -807,6 +809,13 @@ Every chain is test-only, so **a one-time move into "default" is enough**; no ol
   client shows `migrated_seeds()` (the count and labels of the keystore's seeds, its public fields, no unlock) and
   `set_passphrase` takes `ConfirmMigratedSeeds { seeds }` with that count; without it, or with another count,
   `ConfirmationMissing`, nothing written.
+- **The migrated overlay is kept at the seal** (review E-3): the CLI's `profile set-passphrase --migrated <n>` keeps the
+  settings (`--keep-settings false` drops them); elsewhere it drops them unless `--keep-settings true`, and says so on stderr.
+- **The migration's cost** (controller call 7, 2026-11-29; review H-1 as a named refusal): the migrated "default" is
+  unprotected, so an endpoint or a credential of the overlay in its settings is `ProfilePassphraseRequired` at its `Sdk` until
+  the seal: every command that needs the `Sdk` fails until then. The CLI names the setting (`credential` or `endpoint`, its chain
+  profile and label) and the exact command that protects the profile with its settings kept; its `profile` commands do not open
+  the `Sdk` (review B-3), so the seal itself is never locked out.
 
 ## 13. Per-client notes (CLI-UPR-16; SPECIFIED; the CLI BUILT in wave 2, W6)
 
@@ -824,7 +833,7 @@ Every chain is test-only, so **a one-time move into "default" is enough**; no ol
 - **CLI `scaas`** (BUILT in wave 2, plan W6; `clients/scaas-cli`, tests `tests/cli.rs`; UNAUDITED).
   - **The root:** `--data-dir <dir>`, else the platform's root of §5 (on Linux and BSD `$XDG_DATA_HOME/scaas`, else
     `~/.local/share/scaas`); today's data directory (§12's source, `--data-dir` included) and its `overlay.json` are migrated into
-    "default" once. The CLI opens with `write_last` false.
+    "default" once, the overlay only without `--data-dir` (§12). The CLI opens with `write_last` false.
   - **Which profile:** `--profile <name>`, else `--profile-name-fd <fd>` (a visible profile chosen without argv), else the profile
     named "default"; a name with no visible profile is **`ProfileUnknown`**, never a passphrase prompt; two visible profiles with
     the name are `ProfileNameTaken`, none picked. **The CLI never follows `last`** (the apps' choice), and it prints the profile it
@@ -837,8 +846,10 @@ Every chain is test-only, so **a one-time move into "default" is enough**; no ol
     hidden profile and of an import), `--passphrase-fd` (a seed's vault passphrase, as today, with the seed's own descriptor names
     such as `--vault-passphrase-fd`), `--key-passphrase-fd` (a key lock), `--export-passphrase-fd` (an export file), and for the
     names a hidden profile makes secret `--profile-name-fd`, `--new-name-fd`, `--confirm-name-fd`; never the command line or the
-    environment. **One descriptor is never read for two secrets:** a descriptor this process read once is refused for any further
-    secret (`SecretFdReused`, nothing read), in one command and in a session. The profile passphrase is read once, at the open, and
+    environment. The profile's descriptors go before a command that opens a profile, a descriptor after a command names one of
+    its own secrets, and descriptor 0 is refused in a session (review E-1, H-7). **One descriptor is never read for two
+    secrets:** a descriptor this process read once is refused for any further secret (`SecretFdReused`, nothing read), in one
+    command and in a session. The profile passphrase is read once, at the open, and
     serves every call of that command that takes it.
   - **Commands** (owner 2026-11-28, decisions CLI-UPR-16's Change of that date: the CLI's built rule, one command per SDK call
     named after it): `scaas profile list | create | create-hidden | hidden-matches | delete-locked | rebuild-index |
@@ -846,7 +857,11 @@ Every chain is test-only, so **a one-time move into "default" is enough**; no ol
     enable-platform-unlock | disable-platform-unlock | delete-preview | delete | settings | set-settings | export |
     accept-rollback`, and `import-review name | hidden | settings` over a review a session holds. `list`, `create`, `create-hidden`,
     `hidden-matches`, `delete-locked`, `rebuild-index`, `purge-tombstones`, `import-preview`, `import` and the `import-review`
-    commands **open no profile** (and so never meet `ProfileInUse` for "default"). `set-settings --file <file>` replaces the
+    commands **open no profile** (and so never meet `ProfileInUse` for "default"); a session opens its profile at its first
+    other line (review E-2). `rebuild-index` and `purge-tombstones` take the user's confirm (`--yes`; review E-9).
+    `set-passphrase --keep-settings true | false` keeps or drops the stored settings (default: dropped, said on stderr; kept
+    with `--migrated <n>`; review E-3). A hidden export's new name at `import` comes by `--new-name-fd`, never `--name`
+    (review E-5). `set-settings --file <file>` replaces the
     withdrawn `--overlay <file>`: the file is the profile's settings JSON, and §7.7 applies (a weakening change takes the profile
     passphrase the open read); the profile's `Sdk` opens with them applied (endpoints, `first` marks, a strengthened policy,
     lowered caps, credential references under CLI-TUI-06; review E-7). `import-preview` keeps its review as an object

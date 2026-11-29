@@ -457,3 +457,12 @@ RV C2 (call 5) | SDK --features user-profile,test-hooks --test user_profile | 59
 RV C2 (call 5) | format.sh --check rust py; docs_check check; paths; test_docs_check | 59e00a8bc | 0 | clean; 0 errors, 8 warnings (old budgets); 0; ok
 RV C2 (call 5) | mutants rv (19 new rows, A-6 "a raw write over a tombstone" moved), one at a time | 59e00a8bc | 0 | 101 mutants, 101 killed
 RV C2 (call 5) | moved anchors re-run alone: w1 "put_raw does not compare expected", "put_raw reads the rev from the bytes" | 59e00a8bc | 0 | killed (w1 6/6)
+RV group 5 (scaas-cli) | red: the new and changed CLI tests on the old src (default cell, then the dev cell) | 3d229f9c9 | 101 | 16 of 19 failed at their rows' assertions (default); 2 of 2 (dev); E-7, E-16 terminal arm, G-6 no red (unobservable / no pty)
+RV group 5 (scaas-cli) | scaas-cli cargo test --locked (default) | 336b942c2 | 0 | 9 + 37 passed
+RV group 5 (scaas-cli) | scaas-cli cargo test --locked --features dev-chain-profiles | 336b942c2 | 0 | 9 + 40 passed, 1 ignored (e2e)
+RV group 5 (scaas-cli) | scaas-cli cargo clippy --locked --all-targets --features dev-chain-profiles -- -D warnings | 336b942c2 | 0 | clean
+RV group 5 (scaas-cli) | scaas-cli e2e on anvil (--features dev-chain-profiles --test e2e -- --ignored; run before the controller's skip order) | 336b942c2 src | 0 | 1 passed, no anvil left
+RV group 5 (scaas-cli) | format.sh --check rust py; docs_check check; paths; test_docs_check | 336b942c2 | 0 | clean; 0 errors, 8 warnings (old budgets); 0; ok
+RV group 5 (scaas-cli) | chain_profile_rename_check.py (one narrow exemption: the CLI's command line `scaas profile <call>`) | 336b942c2 | 1 | 9 hits, none in scaas-cli files (pqchat-core, scaas-sdk op/state.rs, tests/wallet_ops.rs, pqchat-core.md: F-10, group 6)
+RV group 5 (scaas-cli) | mutants rv (29 new rows, group 5), one at a time | 336b942c2 | 0 | 130 mutants, 130 killed
+RV group 5 (scaas-cli) | moved anchors re-run alone: w6 "one descriptor read for two secrets" (u32 set); w6 rows on the renamed test set_settings_weakening_takes_the_open_passphrase (3) | 336b942c2 | 0 | killed (w6 16/16)

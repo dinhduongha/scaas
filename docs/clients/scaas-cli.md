@@ -43,7 +43,7 @@ command, or one per line in a session. Where the CLI sits among the client crate
 `prepared-order`, `seed-backup`, `keystore`, `ua-line`, `signed-op-blob`, `registration-blob`, `subscription`, `subject-key`,
 `msig-structure`, `op-state`, `gas-table`, `import-review`), and `profile` for the calls of `UserProfiles` and `UserProfile`; the
 call is the SDK call's name with `-` for `_` (`Wallet::prepare_pay` is `wallet prepare-pay`, `UserProfile::set_passphrase` is
-`profile set-passphrase`, owner 2026-11-28). As at plan W6 with dev `c301e18fb` merged (`app-core chain-pair`) there are 379
+`profile set-passphrase`, owner 2026-11-28). As at the W1–W6 review round's CLI fixes (`op resend-imported` added) there are 380
 commands; `scaas commands` (no data directory needed) lists
 each one with its SDK call, its flags, its secret descriptors and its confirm class, and the SDK calls without a command with
 their reason. One table in `src/calls.rs` produces the dispatch, that list and the flags.
@@ -63,13 +63,19 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   `rename`, `enable-platform-unlock`, `disable-platform-unlock`, `delete-preview`, `delete`, `settings`, `set-settings`, `export`,
   `accept-rollback`; `import-review name | hidden | settings` over a session's review. `list`, `create`, `create-hidden`,
   `hidden-matches`, `delete-locked`, `rebuild-index`, `purge-tombstones`, `import-preview`, `import` and `import-review` open no
-  profile; every other command (of every group) opens one. The key lock: `vault import-key-locked`, `unlock-key`, `lock-key`,
-  `lock-key-separately`; `op follow-imported` follows an imported operation.
+  profile; every other command (of every group) opens one, and a session opens it at its first line that is not one of
+  those (review E-2: a session of `import-preview` and `import` opens none). The commands of the `profile` group use the
+  profile alone; the profile's `Sdk` is opened at the first command of another group (review B-3), so `profile settings`
+  and `set-settings` still repair settings the `Sdk` cannot apply. The key lock: `vault import-key-locked`, `unlock-key`,
+  `lock-key`, `lock-key-separately`; `op follow-imported` follows an imported operation, and `op resend-imported --contract
+  <address>` resends a followed one by a payer's self-relay, its confirm naming the contract and the calldata's origin
+  (`imported`; review B-2).
 - **Confirm classes.** `op` (130 commands): the call returns an operation object (a prepared operation, registry writes, a
   DEX order, a native send quote); the command quotes it, prints the review and the quote, asks, submits and waits up to 30 s
-  for the send's state. `sign` (42 commands): the command signs with a held key or submits (submits and resends, hand-offs,
+  for the send's state. `sign` (45 commands): the command signs with a held key or submits (submits and resends, hand-offs,
   `msig` member signatures, BLS parts, consents, the rescue vault, app and PqChat records, DEX place and cancel-all, seed
-  removal) and asks before the SDK call. None (206 commands): no signature, no submit. The answer is `y` or `yes`; anything
+  removal, and the root's `profile rebuild-index` and `purge-tombstones`, review E-9) and asks before the SDK call. None
+  (205 commands): no signature, no submit. The answer is `y` or `yes`; anything
   else is `NotConfirmed`, nothing signed or sent. `--yes` answers for a script, never for a seed's reveal (§4).
 - **Sessions.** `scaas [options] session` reads one command per line from stdin, each a JSON array of words; `["--as", "p",
   …]` names what the line returns (a prepared operation, registry writes, an order, a quote, an app key, a subscription, a seed
@@ -80,6 +86,8 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   of [CLI-QR-06](../decisions.md#CLI-QR-06) (`qr export`, `qr show`, `qr import`; owner 2026-11-28, SPECIFIED).
 - **The send.** A submitted operation is followed to its state by the SDK's event, at most 30 s; an operation ends only on a
   chain fact ([CLI-SDK-18](scaas-sdk.md#CLI-SDK-18)); `op state` follows it later and `op resume` sends a row not yet sent.
+  A submit that retries an operation imported with the user profile answers with that operation, sends nothing, and its output
+  names `op follow-imported` (review H-16).
 - **Shell completion** (PLANNED; owner 2026-11-27). `scaas completions <shell>` for bash, zsh and fish, generated from the same
   `calls!` table, with a test that every command appears in each; it carries no logic and no secret.
 - **`pqvault`, `pqchat`, `pqchat topic`** (PLANNED; owner 2026-11-27; §8). One command per call of `pqvault-core` and
@@ -118,11 +126,19 @@ terminal. Exit codes: 0 success; 1 a refusal; 2 an unknown command or flag; 70 t
 ## 4. Secrets
 
 **BUILT.** A secret (a passphrase, a seed's words, a key, a signature, a backup's answers, a hidden profile's name) comes only
-from `--<name>-fd <n>`, before or after the command, read from `/dev/fd/<n>` (`0` is stdin in one command), or from the terminal
-without echo. **One descriptor per secret** (owner 2026-11-28, [CLI-UPR-16](scaas-sdk.md#CLI-UPR-16)): a descriptor this process
-read once is never read for another secret, in one command or a session (`SecretFdReused`, nothing read). The profile's:
+from `--<name>-fd <n>`, read from `/dev/fd/<n>` (`0` is stdin in one command), or from the terminal without echo. Before the
+command it names a secret some command reads (else `UnknownFlag`); after the command it names one of that command's own
+secrets (else `Argument`); the profile's `--profile-name-fd` and `--profile-passphrase-fd` go before a command that opens a
+profile (after it, `Argument`: the open has already read them, so no command runs on another profile than the one named;
+review E-1). In a session descriptor 0 is `Argument`, nothing read (stdin carries the commands; review H-7). A descriptor
+that is a terminal is read without echo, and a descriptor's line is read unbuffered into a wiped buffer (review E-16).
+**One descriptor per secret** (owner 2026-11-28, [CLI-UPR-16](scaas-sdk.md#CLI-UPR-16)): a descriptor this process
+read once is never read for another secret, in one command or a session (`SecretFdReused`, nothing read), by its number
+(`3` and `03` are one). The profile's:
 `--profile-passphrase-fd` (read once at the open, also the old passphrase of `change-passphrase`), `--new-profile-passphrase-fd`,
-`--profile-name-fd`; a seed's: `--passphrase-fd` (`--unlock`), `--vault-passphrase-fd` and its call's own names; a key lock's
+`--profile-name-fd`, `--new-name-fd` (a rename's, and a hidden profile's new name at `profile import`: `--name` is
+`Argument` for a hidden export, review E-5); a seed's: `--passphrase-fd` (`--unlock`), `--vault-passphrase-fd` and its
+call's own names; a key lock's
 `--key-passphrase-fd`; an export's `--export-passphrase-fd`. No flag takes a secret's value and no secret is read from the
 environment. One line, at most 4,096 bytes; a key or a signature is `0x` + hex. `--unlock <seed>` unlocks with
 `--passphrase-fd` (or the terminal) before the command. A new
@@ -152,8 +168,19 @@ printed otherwise: an app key is a handle that is never readable, and `vault sig
   `~/.local/share/scaas`; macOS `~/Library/Application Support/scaas`; Windows `%APPDATA%\scaas`), shared with `scaas-tui` and
   the app; none found is `DataDirMissing`. A symlink, another user's directory, or a wider directory holding neither
   `profiles.json` nor `p/` is `ProfileRootUnsafe`; a root holding them is tightened to `0700`. Today's data directory
-  (`--data-dir`, else `$XDG_DATA_HOME/scaas`) and its `overlay.json` are migrated into "default" once; its vault is refused
-  until `profile set-passphrase --migrated <n>` seals it (`profile migrated-seeds` shows the seeds).
+  (`--data-dir`, else `$XDG_DATA_HOME/scaas`) is migrated into "default" once, with the overlay `overlay.json` (under
+  `$XDG_CONFIG_HOME/scaas`, else `~/.config/scaas`) only when no `--data-dir` is given: the overlay belongs to the default data
+  directory, so a `--data-dir` store migrates without it and the file stays (review E-10, H-9). An overlay given by the old
+  `--overlay <file>` is not migrated: convert it by hand into a settings file (`limits` becomes `caps`, each credential's
+  `profile` becomes `chain_profile`) and run `profile set-settings --file`. The migrated vault is refused until `profile
+  set-passphrase --migrated <n>` seals it (`profile migrated-seeds` shows the seeds); that seal keeps the migrated settings
+  (`--keep-settings false` drops them). Elsewhere `set-passphrase` drops the stored settings unless `--keep-settings true`, and
+  says so on stderr (review E-3).
+- **The migration's cost** (controller call 7, 2026-11-29). A migrated "default" is unprotected, so the overlay's credentials
+  and endpoints in its settings are refused at its `Sdk` (`ProfilePassphraseRequired`, review H-1) until it is protected: every
+  command outside the `profile` group fails until then, and stderr names the setting (`credential <chain profile>/<label>` or
+  `endpoint <chain profile>/<label>`) and the command that protects the user profile with its settings kept (`scaas profile
+  set-passphrase --keep-settings true --migrated <n> --new-profile-passphrase-fd <n>`). The `profile` commands run meanwhile.
 - **Which profile** (CLI-UPR-16). `--profile <name>`, else `--profile-name-fd`, else "default"; never `last`, which the CLI never
   writes either; a name no visible profile has is `ProfileUnknown` before any prompt; `--profile-hidden` by name and passphrase.
   The profile is named on stderr (`profile: <name>`, `profile: hidden`, and when it is unprotected); one instance per profile
