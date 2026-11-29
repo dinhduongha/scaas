@@ -6,9 +6,10 @@
 //! supply for the repository seed's EVM key 0, no scaas-node: the pay is self-relayed by that key). The repository seed is
 //! imported into the run's data directory through the SDK before the binary starts; then the real binary on a pseudo-terminal:
 //! the seed unlocked by its passphrase (a random canary) in the secret field, the token balance on the balances screen, a
-//! `mtxPay` typed into the pay form, its review checked against every `ReviewField` the SDK gives for the same request, the
-//! confirm refused before the end, the review scrolled, the self-relay quote with its payer row, the confirm, the activity row
-//! in flight then `landed`, the balance moved by the amount, lock all, quit. Then the byte stream: no canary byte, nothing
+//! `mtxPay` typed into the pay form (its payer the picker's default: the funded native account), its review checked against
+//! every `ReviewField` the SDK gives for the same request, the confirm refused before the end, the review scrolled, the
+//! self-relay quote with its payer row, the confirm, the activity row in flight then `landed`, the balance moved by the
+//! amount, lock all, quit. Then the byte stream: no canary byte, nothing
 //! outside the allow-list (no OSC, DCS, APC, PM), and no replayed screen shows the canary. Local only.
 #![cfg(all(feature = "dev-chain-profiles", feature = "test-hooks"))]
 #![allow(
@@ -303,14 +304,20 @@ async fn tui_pay_on_anvil() {
         "",
         "",
         "self-relay",
-        &holder,
+        // the payer: the picker's default (CLI-TUI-13), the seed's native account whose balance on anvil is above 0
+        "",
     ]
     .map(String::from);
     for (i, v) in typed.iter().enumerate() {
         if !v.is_empty() {
             p.write(v.as_bytes());
         }
-        p.write(if i + 1 == typed.len() { b"\r" } else { b"\t" });
+        if i + 1 == typed.len() {
+            wait(&p, pty::DEADLINE, &format!("* {holder}"));
+            p.write(b"\r");
+        } else {
+            p.write(b"\t");
+        }
     }
     wait(&p, pty::DEADLINE, "Every line below is what you sign");
     // the confirm before the end: refused, nothing sent (one prepare ran)
