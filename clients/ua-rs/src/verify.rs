@@ -267,7 +267,8 @@ where
         return None;
     }
     let p = Affine::<P>::new_unchecked(coord(&b[..w], w)?, coord(&b[w..], w)?);
-    (p.is_on_curve() && p.is_in_correct_subgroup_assuming_on_curve()).then_some(p)
+    // arkworks 0.6: (0, 0) is these curves' identity (`ZeroFlag = ()`) and passes `is_on_curve`; 0.5 refused it as off the curve
+    (!p.is_zero() && p.is_on_curve() && p.is_in_correct_subgroup_assuming_on_curve()).then_some(p)
 }
 
 /// The scaas 512-bit map `hashToScalar(s) = (keccak(s ‖ 0x02) · 2^256 + keccak(s ‖ 0x03)) mod r` (accounts.md §1.9): the one
@@ -360,7 +361,7 @@ fn bls_bn254_minsig(key_data: &[u8], message: &[u8; 32], sig: &[u8], pop: bool) 
         return false;
     };
     let pk = G2Affine::new_unchecked(Fq2::new(xr, xi), Fq2::new(yr, yi)); // EIP-197: imaginary part first
-    if !pk.is_on_curve() || !pk.is_in_correct_subgroup_assuming_on_curve() {
+    if pk.is_zero() || !pk.is_on_curve() || !pk.is_in_correct_subgroup_assuming_on_curve() {
         return false;
     }
     let h = map_to_g1_bn254(
@@ -403,7 +404,7 @@ fn bls12381_minsig(key_data: &[u8], message: &[u8; 32], sig: &[u8], pop: bool) -
         return false;
     };
     let pk = G2Affine::new_unchecked(Fq2::new(x0, x1), Fq2::new(y0, y1)); // EIP-2537: c0 first
-    if !pk.is_on_curve() || !pk.is_in_correct_subgroup_assuming_on_curve() {
+    if pk.is_zero() || !pk.is_on_curve() || !pk.is_in_correct_subgroup_assuming_on_curve() {
         return false;
     }
     let h = hash_to_g1_bls12381(
