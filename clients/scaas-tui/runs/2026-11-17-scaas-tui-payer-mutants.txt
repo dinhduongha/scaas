@@ -1,0 +1,5 @@
+# payer mutants (name | outcome | commit | test | first failure line)
+the default ignores the balance | killed | e66d88412 | ../../scripts/capped cargo test --locked --offline -j2 --test review payer_picker_default | panicked at tests/review.rs:1659:5:
+the below-max-cost mark missing | killed | e66d88412 | ../../scripts/capped cargo test --locked --offline -j2 --test review payer_below_max_cost | panicked at tests/review.rs:1724:5:
+the re-review skipped (Review::void does nothing) | killed | e66d88412 | ../../scripts/capped cargo test --locked --offline -j2 --test review payer_change_rereview | panicked at tests/review.rs:1771:5:
+3 mutants, 3 killed, 0 survived, 0 not loaded, 0 other failure
