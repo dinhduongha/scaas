@@ -1087,7 +1087,7 @@ jobs:
       # enables no signing feature
       - name: no signing code in the user-profile build
         if: matrix.cell == 'user-profile'
-        run: CAP= python3 runs/2026-11-27-key-handles-nm.py
+        run: CAP='' python3 runs/2026-11-27-key-handles-nm.py
       - uses: foundry-rs/foundry-toolchain@v1
         if: matrix.cell == 'default'
         with:
@@ -1764,6 +1764,9 @@ jobs:
       - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3 (2026-11-08, >= 14 days); its manifests pin each tool's sha256
         with:
           tool: cargo-deny@0.20.2,cargo-audit@0.22.2
+      # tests/deps.rs runs `cargo tree --offline --target all`: fetch every target's crates first
+      - name: cargo fetch
+        run: cargo fetch --locked
       - name: cargo test
         run: cargo test --locked --features testing
       - name: cargo clippy
