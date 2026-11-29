@@ -117,15 +117,17 @@ fn lk<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 /// The profile's Matrix store key (CLI-MTX-03, CLI-UPR-29): 32 bytes from the profile's sealed item, wiped on drop, never
-/// printed. The crate hands it to matrix-sdk's stores and to its record cipher at open and keeps no copy of its own.
-pub struct StoreKey(Zeroizing<[u8; 32]>);
+/// printed. The crate hands it to matrix-sdk's stores and to its record cipher at open and keeps no copy of its own. One heap
+/// buffer, filled in place, so a move of the key moves a pointer and leaves no stack copy (review A-8 = G-6 (e)).
+pub struct StoreKey(Box<Zeroizing<[u8; 32]>>);
 
 impl StoreKey {
     /// The key copied out of `bytes`, which is wiped.
     pub fn from_bytes(bytes: &mut [u8; 32]) -> Self {
-        let k = StoreKey(Zeroizing::new(*bytes));
+        let mut k = Box::new(Zeroizing::new([0u8; 32]));
+        k.copy_from_slice(&bytes[..]);
         bytes.zeroize();
-        k
+        StoreKey(k)
     }
 }
 
@@ -717,6 +719,8 @@ async fn shut(client: Client, store: &Path) -> bool {
     .await;
     let _ = client.pause().await;
     drop(client);
+    #[cfg(feature = "testing")]
+    testing::held_past_pause(store);
     settle(store).await
 }
 
@@ -1913,6 +1917,32 @@ pub mod testing {
         lk(&REFUSE_WIPE).as_deref() == Some(dir)
     }
 
+    static HOLD: Mutex<Option<(PathBuf, Duration)>> = Mutex::new(None);
+
+    /// At the next close of the client of `dir`, one file of its store kept open past `pause` for `hold`, then let go on
+    /// a thread of its own: a store whose last file closes late, as matrix-sdk-sqlite's blocking close may (review D-1,
+    /// A-8: the test of `close`'s wait for the store's files then does not hang on that timing).
+    pub fn hold_store_file(dir: &Path, hold: Duration) {
+        *lk(&HOLD) = Some((store_dir(dir), hold));
+    }
+
+    pub(crate) fn held_past_pause(store: &Path) {
+        let Some((_, hold)) = lk(&HOLD).take_if(|(s, _)| s == store) else {
+            return;
+        };
+        let f = std::fs::read_dir(store)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .find(|p| p.is_file())
+            .and_then(|p| std::fs::File::open(p).ok());
+        std::thread::spawn(move || {
+            std::thread::sleep(hold);
+            drop(f);
+        });
+    }
+
     pub async fn seed_session(
         dir: &Path,
         key: &mut [u8; 32],
@@ -2107,7 +2137,7 @@ mod tests {
         let mut b = [7u8; 32];
         let k = StoreKey::from_bytes(&mut b);
         assert_eq!(b, [0u8; 32]);
-        assert_eq!(*k.0, [7u8; 32]);
+        assert_eq!(**k.0, [7u8; 32]);
         assert_eq!(format!("{k:?}"), "StoreKey(..)");
     }
 }

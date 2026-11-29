@@ -433,6 +433,26 @@ async fn close_leaves_no_store_file_in_use() {
     std::fs::remove_dir_all(&d).unwrap();
 }
 
+/// D-1, A-8 (CLI-MTX-02): `close` waits for the store's files, not only for `pause`: a file of the store held open past
+/// `pause` (`testing::hold_store_file`, let go after 300 ms) is let go before `close` returns, whatever the close timing of
+/// matrix-sdk-sqlite.
+#[cfg(target_os = "linux")]
+#[tokio::test(flavor = "multi_thread")]
+async fn close_waits_for_a_store_file_held_past_pause() {
+    let (hs, _held) = fake_server(Duration::ZERO, "/joined_rooms");
+    let d = seeded_at("held-file", &hs).await;
+    let store = d.join("store");
+    let c = MatrixClient::restore(&d, key(), SHOWN).await.unwrap();
+    testing::hold_store_file(&d, Duration::from_millis(300));
+    let t = std::time::Instant::now();
+    c.close().await;
+    assert_eq!(in_use(&store), Vec::<PathBuf>::new());
+    // positive control: the held file was there to wait for
+    assert!(t.elapsed() >= Duration::from_millis(300));
+    MatrixClient::wipe(&d).unwrap();
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
 /// D-1 (CLI-MTX-02): `close` waits for a call in flight (a transport request the homeserver holds unanswered) before it
 /// closes the stores and frees the lock: the directory stays busy until the call ends, then `close` returns.
 #[tokio::test(flavor = "multi_thread")]
