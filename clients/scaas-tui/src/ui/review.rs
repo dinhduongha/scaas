@@ -31,6 +31,8 @@ pub const BUSY: &str = "signing and sending: waiting for the SDK";
 pub const LINKED: &str =
     "on chain: the payer's own transaction carries this operation, so it is linked to the signer";
 pub const READING: &str = "reading";
+/// A self-relay payer whose balance is below the quote's `max_cost` (CLI-TUI-13).
+pub const BELOW: &str = "below the max cost";
 /// A router creation's preview (plan T10).
 pub const CREATE3: &str = "The creation's addresses (CREATE3 preview)";
 /// A trade order's review (plan T9): no quote, the venue places it.
@@ -292,6 +294,9 @@ fn quote_rows(
             if q.payer.is_some() {
                 let bal = match &r.payer_balance {
                     None => READING.to_string(),
+                    Some(Ok(b)) if crate::vm::send::below(b, &q.max_cost) => {
+                        format!("{b} wei, {BELOW}")
+                    }
                     Some(Ok(b)) => format!("{b} wei"),
                     Some(Err(c)) => format!("not read: {}", said(c)),
                 };

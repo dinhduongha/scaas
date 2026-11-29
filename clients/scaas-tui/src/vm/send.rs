@@ -9,6 +9,7 @@ use crate::input::secret::Field;
 use scaas_sdk::account::{AccountInfo, Register, SmartCall, SmartOp, SubjectKeyArgs};
 use scaas_sdk::op::{KeyRef, SubmitPath};
 use scaas_sdk::wallet::{self as w, CancelNonce, Envelope, Pay, PayBody, PayMeta, Transfer};
+use std::collections::BTreeMap;
 
 /// The operations the TUI offers, by entry (review_complete_both_ways holds them to the SDK's entry list): this module's
 /// (plan T5), then `super::ops`'s (plan T7; each its `Op::row`).
@@ -52,6 +53,15 @@ pub struct Ctx {
     /// the seed's native EVM accounts that may pay a self-relay: (address, key)
     pub payers: Vec<(String, KeyRef)>,
     pub path: SubmitPath,
+    /// the payer picker (CLI-TUI-13): each payer's native balance on `chain` as read (wei, or the code of a failed read;
+    /// absent while it is read)
+    pub balances: BTreeMap<String, Result<String, &'static str>>,
+    /// the balances were asked (once per form)
+    pub asked: bool,
+    /// the user chose the payer (an arrow or a key on its field): the default no longer moves it
+    pub picked: bool,
+    /// the `max_cost` of the last quote this form was reviewed with (a form its review returned to)
+    pub max_cost: Option<String>,
 }
 
 /// The request read from a form.
@@ -320,8 +330,94 @@ pub fn form(kind: Kind, row: &AccountInfo, chain: &str, rows: &[AccountInfo]) ->
         chain: chain.into(),
         payers,
         path: SubmitPath::Auto { payer: None },
+        balances: BTreeMap::new(),
+        asked: false,
+        picked: false,
+        max_cost: None,
     };
     Some(Form::with_op(kind, &row.seed, fields, ctx))
+}
+
+/// Whether the form offers the payer picker: a payer field and payers of its seed.
+pub fn picks(f: &Form) -> bool {
+    f.op.as_ref().is_some_and(|c| !c.payers.is_empty()) && f.fields.iter().any(|x| x.name == PAYER)
+}
+
+/// Whether the focused field is the picker's payer field (`←` / `→` pick there).
+pub fn on_payer(f: &Form) -> bool {
+    picks(f) && f.fields.get(f.focus).is_some_and(|x| x.name == PAYER)
+}
+
+/// Whether the decimal `a` is below the decimal `b` (wei, any length); `false` when either is not a number.
+pub fn below(a: &str, b: &str) -> bool {
+    fn n(s: &str) -> Option<&str> {
+        (!s.is_empty() && s.bytes().all(|c| c.is_ascii_digit())).then(|| s.trim_start_matches('0'))
+    }
+    match (n(a), n(b)) {
+        (Some(a), Some(b)) => (a.len(), a) < (b.len(), b),
+        _ => false,
+    }
+}
+
+/// A payer's native balance on `chain` read for the open form: kept; unless the user picked, the payer field set to the
+/// first payer (in the list's order) whose balance is above 0.
+pub fn payer_balance(f: &mut Form, id: &str, chain: &str, r: Result<String, &'static str>) {
+    if !picks(f) {
+        return;
+    }
+    let Some(c) = f.op.as_deref_mut() else {
+        return;
+    };
+    if c.chain != chain || !c.payers.iter().any(|(a, _)| a == id) {
+        return;
+    }
+    c.balances.insert(id.into(), r);
+    if c.picked {
+        return;
+    }
+    let first = c
+        .payers
+        .iter()
+        .map(|(a, _)| a)
+        .find(|a| matches!(c.balances.get(a.as_str()), Some(Ok(b)) if below("0", b)));
+    if let Some(a) = first.cloned() {
+        set(f, PAYER, &a);
+    }
+}
+
+/// `←` (`by` -1) or `→` (+1) on the payer field: the previous or next payer, the user's choice from then on.
+pub fn pick(f: &mut Form, by: isize) {
+    let Some(c) = f.op.as_deref() else {
+        return;
+    };
+    let n = c.payers.len();
+    if n == 0 {
+        return;
+    }
+    let now = text(f, PAYER);
+    let i = match c
+        .payers
+        .iter()
+        .position(|(a, _)| a.eq_ignore_ascii_case(now))
+    {
+        Some(i) => (i + n).saturating_add_signed(by) % n,
+        None if by < 0 => n - 1,
+        None => 0,
+    };
+    let Some(a) = c.payers.get(i).map(|(a, _)| a.clone()) else {
+        return;
+    };
+    set(f, PAYER, &a);
+    touched(f);
+}
+
+/// A key on the focused field: on the payer field, the payer is the user's choice from then on.
+pub fn touched(f: &mut Form) {
+    if f.fields.get(f.focus).is_some_and(|x| x.name == PAYER) {
+        if let Some(c) = f.op.as_deref_mut() {
+            c.picked = true;
+        }
+    }
 }
 
 /// A form's field `name` set to `value` (a cancel's contract and lane, from the operation's row).

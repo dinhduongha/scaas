@@ -212,6 +212,16 @@ BUILT, UNAUDITED: `payer_row`, `native_send_ends`, the payer row of `tests/e2e.r
 self-relay needs (its address, balance, the "linked on chain to the subject" line) and offers the SDK's EVM native send; no other
 native network. The native send stays out of the build until the SDK reports its ends in `OpState` as CLI-TUI-03's second class.
 
+**The payer picker** (owner 2026-11-28, [decisions.md](../decisions.md) §42 under CLI-TUI-13; BUILT, UNAUDITED:
+`payer_picker_default`, `payer_below_max_cost`, `payer_change_rereview`; PqChat's paid writes with plan T14 part B2): wherever a
+write may be self-relayed (the send and pay forms, the account operations with a payer field, vault writes, topic writes by `p`),
+the `payer` field is a list of the open seed's native EVM account rows (the SDK's `native` rows of that seed; a key imported by `import_key` joins when the SDK lists it as a row), each with its native balance on the
+write's chain read through the SDK under [ARCH-POS-15](../decisions.md#ARCH-POS-15)'s node-list rules; a balance not read is shown
+as not read, never as 0. The default is the first account whose balance is above 0; one whose balance is below the last quote's
+`max_cost` is marked; the user may pick another (`←` / `→` on the payer field). The choice goes through review and confirm, and a
+payer changed after the review is a new review (CLI-PQV-18 / `within_review` for the app writes). No external address without a
+key in the vault.
+
 <a id="CLI-TUI-14"></a>**CLI-TUI-14** — **The clipboard holds public values only, and only when the user turns it on** (owner
 2026-11-24, spec Q-T6; BUILT, UNAUDITED: `secret_never_copied` and the compile-fail test of `vm::Public`; the operation id is copied,
 not the digest, [decisions.md](../decisions.md) §42 under CLI-TUI-14). Off by default. When turned on in the config, a key copies one

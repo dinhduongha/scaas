@@ -71,6 +71,9 @@ pub enum Action {
     VoteUp,
     VoteDown,
     VoteWithdraw,
+    /// the payer picker (CLI-TUI-13): on a form's payer field, the previous or next native EVM account of the seed
+    PrevPayer,
+    NextPayer,
 }
 
 impl Action {
@@ -119,6 +122,8 @@ impl Action {
             Action::VoteUp => "vote up",
             Action::VoteDown => "vote down",
             Action::VoteWithdraw => "withdraw vote",
+            Action::PrevPayer => "previous payer",
+            Action::NextPayer => "next payer",
         }
     }
 
@@ -167,6 +172,8 @@ impl Action {
             Action::VoteUp => "pqchat prepare-vote up",
             Action::VoteDown => "pqchat prepare-vote down",
             Action::VoteWithdraw => "pqchat prepare-vote withdraw",
+            Action::PrevPayer => "previous-payer",
+            Action::NextPayer => "next-payer",
         }
     }
 }
@@ -280,6 +287,8 @@ pub const FIELD: &[Binding] = &[
     b(&[Chord(K::BackTab, NONE)], "S-Tab", Action::PrevField),
     b(&[Chord(K::Enter, NONE)], "Enter", Action::Open),
     b(&[Chord(K::Backspace, NONE)], "Bksp", Action::Delete),
+    b(&[Chord(K::Left, NONE)], "←", Action::PrevPayer),
+    b(&[Chord(K::Right, NONE)], "→", Action::NextPayer),
 ];
 
 /// The confirm screen under either map (CLI-TUI-08): by line or page, no jump to the end; `Ctrl-Y` confirms.

@@ -18,17 +18,19 @@ scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
 │  fee recipient                                                               │
 │  path                                                                        │
 │> payer                                                                       │
-│                                                                              │
-│                                                                              │
+│      0x00112233445566778899aabbccddeeff00112233  reading                     │
 └──────────────────────────────────────────────────────────────────────────────┘
 [field]  Esc back  Tab next field  S-Tab previous field  Enter open  Bksp delete
+← previous payer  → next payer
 -- styles
  0   0..10  Reset Reset BOLD
  0  17..27  Cyan Reset BOLD
  2   1..23  Reset Reset BOLD
 19   3..18  Cyan Reset BOLD
-23   9..12  Cyan Reset NONE
-23  19..22  Cyan Reset NONE
-23  35..40  Cyan Reset NONE
-23  57..62  Cyan Reset NONE
-23  69..73  Cyan Reset NONE
+22   9..12  Cyan Reset NONE
+22  19..22  Cyan Reset NONE
+22  35..40  Cyan Reset NONE
+22  57..62  Cyan Reset NONE
+22  69..73  Cyan Reset NONE
+23   0..1   Cyan Reset NONE
+23  18..19  Cyan Reset NONE

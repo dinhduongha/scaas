@@ -1583,6 +1583,196 @@ fn payer_row() {
         "{flat}"
     );
 }
+const PAYER2: &str = "0x00000000000000000000000000000000000000b2";
+
+/// The accounts screen of `accounts()` with two native EVM rows of the seed (the payers, in this order), 40 rows tall.
+fn payers() -> T {
+    let mut t = accounts();
+    t.h = 40;
+    let second = AccountInfo {
+        index: Some(1),
+        ..row("a3", "native", PAYER2)
+    };
+    t.app.msg(Msg::Accounts {
+        seed: "s1".into(),
+        chain: None,
+        r: Ok(vec![
+            row("a1", "ua", UA),
+            row("a2", "native", PAYER),
+            second,
+        ]),
+    });
+    t.draw();
+    t
+}
+
+fn balance(t: &mut T, id: &str, r: Result<&str, &'static str>) {
+    use scaas_sdk::wallet::Balances;
+    t.app.msg(Msg::Balances {
+        id: id.into(),
+        chain: CHAIN.into(),
+        r: r.map(|n| Balances {
+            block: 7,
+            native: Some(n.into()),
+            tokens: vec![],
+        }),
+    });
+}
+
+/// The frame's text without whitespace or the box's side borders (a long payer line wraps inside the box).
+fn form_text(t: &mut T) -> String {
+    squash(&t.text()).replace('│', "")
+}
+
+fn payer_field(t: &T) -> String {
+    let Some(Dialog::Form(f)) = &t.app.dialog else {
+        panic!("no form: {:?}", t.app.dialog)
+    };
+    f.fields
+        .iter()
+        .find(|x| x.name == "payer")
+        .map(|x| x.text_value().to_string())
+        .unwrap()
+}
+
+/// The payer picker (owner 2026-11-28, CLI-TUI-13): a form with a payer field lists the seed's native EVM accounts, each
+/// balance read once through the SDK; the default is the first whose balance is above 0; a balance not read is drawn as
+/// such, never as 0; `←` / `→` on the payer field pick another, and a later balance no longer moves the choice.
+#[test]
+fn payer_picker_default() {
+    let mut t = payers();
+    let c = t.press(KeyCode::Char('p'));
+    let asked: Vec<&str> = c
+        .iter()
+        .filter_map(|c| match c {
+            Cmd::WalletBalances { id, chain } if chain == CHAIN => Some(id.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(asked, vec![PAYER, PAYER2], "{c:?}");
+    assert!(form_text(&mut t).contains(&format!("{PAYER}reading")));
+    // read once per form
+    let c = t.press(KeyCode::Tab);
+    assert!(!c.iter().any(|c| matches!(c, Cmd::WalletBalances { .. })));
+    // the first payer holds 0: the second, above 0, is the default
+    balance(&mut t, PAYER, Ok("0"));
+    assert_eq!(payer_field(&t), "", "no payer above 0 yet");
+    balance(&mut t, PAYER2, Ok("5000"));
+    assert_eq!(payer_field(&t), PAYER2);
+    let text = form_text(&mut t);
+    assert!(text.contains(&format!("{PAYER}0wei")), "{text}");
+    assert!(text.contains(&format!("*{PAYER2}5000wei")), "{text}");
+
+    // a read that failed: drawn as not read, never 0; the default skips it
+    let mut t = payers();
+    t.press(KeyCode::Char('p'));
+    balance(&mut t, PAYER, Err("NodeRefused"));
+    balance(&mut t, PAYER2, Ok("1"));
+    assert_eq!(payer_field(&t), PAYER2);
+    let text = form_text(&mut t);
+    assert!(text.contains(&format!("{PAYER}notread:")), "{text}");
+    assert!(!text.contains(&format!("{PAYER}0wei")), "{text}");
+
+    // the user's pick on the payer field (its last field): the arrows are offered there only, and the choice holds
+    let mut t = payers();
+    t.press(KeyCode::Char('p'));
+    assert!(!t.app.actions(false).contains(&Action::NextPayer));
+    for _ in 0..12 {
+        t.press(KeyCode::Tab);
+    }
+    assert!(t.app.actions(false).contains(&Action::NextPayer));
+    t.press(KeyCode::Right);
+    assert_eq!(payer_field(&t), PAYER);
+    t.press(KeyCode::Right);
+    assert_eq!(payer_field(&t), PAYER2);
+    t.press(KeyCode::Left);
+    assert_eq!(payer_field(&t), PAYER);
+    balance(&mut t, PAYER2, Ok("5000"));
+    assert_eq!(payer_field(&t), PAYER, "picked: kept");
+}
+
+/// A payer whose balance is below the last quote's `max_cost` is marked, on the review's payer row and on the form the review
+/// returns to; one above it is not.
+#[test]
+fn payer_below_max_cost() {
+    let mut t = payers();
+    t.press(KeyCode::Char('p'));
+    fill(&mut t, &PAY);
+    balance(&mut t, PAYER, Ok("0"));
+    balance(&mut t, PAYER2, Ok("5000"));
+    assert!(matches!(
+        t.press(KeyCode::Enter).first(),
+        Some(Cmd::WalletPreparePay { .. })
+    ));
+    let c = t.app.msg(Msg::Prepared {
+        seed: "s1".into(),
+        r: Ok(shown("mtxPay", pay_fields(), false)),
+    });
+    t.answer("0xprep-mtxPay", quoted(&c));
+    // the quote's payer (PAYER) holds less than its max cost (3703713098725769)
+    balance(&mut t, PAYER, Ok("1000"));
+    t.read_to_end();
+    let flat = t.flat();
+    assert!(
+        flat.contains(&squash(&format!("1000 wei, {}", ui_review::BELOW))),
+        "{flat}"
+    );
+    // back to the form: both payers below the quote's max cost
+    t.press(KeyCode::Esc);
+    let below = squash(scaas_tui::ui::backup::BELOW);
+    let text = form_text(&mut t);
+    assert!(text.contains(&format!("{PAYER2}5000wei,{below}")), "{text}");
+    // the control: one above it is not marked
+    balance(&mut t, PAYER2, Ok("999999999999999999999"));
+    let text = form_text(&mut t);
+    assert!(
+        text.contains(&format!("{PAYER2}999999999999999999999wei"))
+            && !text.contains(&format!("{PAYER2}999999999999999999999wei,{below}")),
+        "{text}"
+    );
+}
+
+/// A payer changed after the review (`p` from the gateway to the form's payer) is a new review: the confirm counts only
+/// once the new quote's lines are read again.
+#[test]
+fn payer_change_rereview() {
+    let mut t = payers();
+    t.press(KeyCode::Char('p'));
+    let mut v = PAY;
+    v[12] = PAYER2;
+    fill(&mut t, &v);
+    t.press(KeyCode::Enter);
+    let c = t.app.msg(Msg::Prepared {
+        seed: "s1".into(),
+        r: Ok(shown("mtxPay", pay_fields(), false)),
+    });
+    t.answer("0xprep-mtxPay", quoted(&c));
+    t.draw();
+    // `p`: the gateway (no payer), read to its end
+    let c = t.press(KeyCode::Char('p'));
+    let Some(Cmd::OpQuote { path, serial, .. }) = c.first() else {
+        panic!("{c:?}")
+    };
+    assert_eq!(path, &SubmitPath::Gateway);
+    let serial = *serial;
+    t.answer("0xprep-mtxPay", serial);
+    t.read_to_end();
+    t.wait(600);
+    // `p` again: the form's payer, a new quote
+    let c = t.press(KeyCode::Char('p'));
+    let Some(Cmd::OpQuote { path, serial, .. }) = c.first() else {
+        panic!("{c:?}")
+    };
+    assert!(matches!(path, SubmitPath::SelfRelay { .. }), "{path:?}");
+    let serial = *serial;
+    t.answer("0xprep-mtxPay", serial);
+    t.draw();
+    t.wait(600);
+    assert_eq!(submits(&t.confirm()), 0, "the new review not read yet");
+    reread(&mut t);
+    t.wait(600);
+    assert_eq!(submits(&t.confirm()), 1, "the control: read again");
+}
 
 /// The SDK reports a native send's ends in `OpState` (`native_state`: final and successful `Landed`, final and failed
 /// `Reverted`, replaced `Consumed`), so the send is in the build (spec §15 D8): its form takes an address and a value (no

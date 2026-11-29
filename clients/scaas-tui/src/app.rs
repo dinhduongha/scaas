@@ -1040,6 +1040,10 @@ impl App {
                     v.extend([Action::NextField, Action::PrevField]);
                 }
                 v.extend([Action::Open, Action::Delete]);
+                // the payer picker's arrows, on its field only
+                if send::on_payer(f) {
+                    v.extend([Action::PrevPayer, Action::NextPayer]);
+                }
                 v
             }
             Some(Dialog::Reveal { .. }) => vec![Action::Open, Action::LockAll, Action::Quit],
@@ -1113,7 +1117,29 @@ impl App {
                 _ => {}
             }
         }
+        out.extend(self.payer_reads());
         out
+    }
+
+    /// The payer picker's reads (CLI-TUI-13): an open form with payers asks each one's native balance on its chain, once.
+    fn payer_reads(&mut self) -> Vec<Cmd> {
+        let Some(Dialog::Form(f)) = &mut self.dialog else {
+            return vec![];
+        };
+        if !send::picks(f) {
+            return vec![];
+        }
+        let Some(c) = f.op.as_deref_mut().filter(|c| !c.asked) else {
+            return vec![];
+        };
+        c.asked = true;
+        c.payers
+            .iter()
+            .map(|(a, _)| Cmd::WalletBalances {
+                id: a.clone(),
+                chain: c.chain.clone(),
+            })
+            .collect()
     }
 
     fn form(&mut self) -> Option<&mut Form> {
@@ -1138,6 +1164,7 @@ impl App {
             };
         }
         if let Some(f) = self.form() {
+            send::touched(f);
             let full = f.field().is_some_and(|x| !x.push(c));
             f.note = full.then_some(FULL);
         }
@@ -1167,6 +1194,7 @@ impl App {
             f.focus = (first + n).min(*IMPORT_WORDS.end());
             return out;
         }
+        send::touched(f);
         let full = f.field().is_some_and(|x| !x.paste(s));
         f.note = full.then_some(FULL);
         vec![]
@@ -1267,6 +1295,8 @@ impl App {
             | Action::NextField
             | Action::PrevField
             | Action::Delete
+            | Action::PrevPayer
+            | Action::NextPayer
             | Action::Receive
             | Action::Chain
             | Action::Search
@@ -2024,12 +2054,15 @@ impl App {
         let Some(Dialog::Review { seed }) = self.dialog.take() else {
             return vec![];
         };
-        let form = self
-            .held
-            .get_mut(&seed)
-            .and_then(|h| h.review.take())
-            .and_then(|r| r.form);
-        if let Some(mut f) = form {
+        let Some(r) = self.held.get_mut(&seed).and_then(|h| h.review.take()) else {
+            return vec![];
+        };
+        // the payer picker marks a balance below the quote the user saw (CLI-TUI-13)
+        let max_cost = r.quote.as_ref().map(|q| q.max_cost.clone());
+        if let Some(mut f) = r.form {
+            if let Some(c) = f.op.as_deref_mut() {
+                c.max_cost = max_cost.or(c.max_cost.take());
+            }
             f.busy = false;
             f.note = note;
             self.dialog = Some(Dialog::Form(f));
@@ -2050,9 +2083,18 @@ impl App {
         let n = f.fields.len().max(1);
         match a {
             Action::Delete => {
+                send::touched(f);
                 if let Some(x) = f.field() {
                     x.pop();
                 }
+                vec![]
+            }
+            Action::PrevPayer => {
+                send::pick(f, -1);
+                vec![]
+            }
+            Action::NextPayer => {
+                send::pick(f, 1);
                 vec![]
             }
             Action::NextField => {
@@ -2235,6 +2277,7 @@ impl App {
     /// A result of a command; a quit waiting for the signed rows ends when none waits.
     pub fn msg(&mut self, m: Msg) -> Vec<Cmd> {
         let mut out = self.msg_of(m);
+        out.extend(self.payer_reads());
         out.extend(self.quit_check(None));
         out
     }
@@ -2345,6 +2388,11 @@ impl App {
                     if b.id_text == id && b.chain == chain {
                         b.set_balances(r.clone());
                     }
+                }
+                // the payer picker's list (CLI-TUI-13): a balance not read stays so, never 0
+                if let Some(Dialog::Form(f)) = &mut self.dialog {
+                    let native = r.clone().map(|b| b.native.unwrap_or_else(|| "none".into()));
+                    send::payer_balance(f, &id, &chain, native);
                 }
                 if let Some(rv) = self.review_mut() {
                     let payer = rv.quote.as_ref().and_then(|q| q.payer.as_deref());

@@ -8,6 +8,7 @@ use crate::input::secret::{Check, Field, PLACEHOLDER};
 use crate::vm::backup::WARNING;
 use crate::vm::ops::Op;
 use crate::vm::seeds::{Dialog, Form, Kind, Seeds, IMPORT_WORDS};
+use crate::vm::send;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -51,7 +52,10 @@ pub fn dialog(
     // a form taller than the view (plan T7's longest) scrolls to keep its focused field on screen; its fields are its last
     // lines
     if let Dialog::Form(x) = d {
-        let at = lines.len().saturating_sub(x.fields.len()) + x.focus;
+        let at = lines
+            .len()
+            .saturating_sub(x.fields.len() + payer_lines(x, look).len())
+            + x.focus;
         let shown = super::layout::scroll(lines.len(), usize::from(area.height), 0, at..at + 1);
         if x.op.is_some() && shown.start > 0 {
             lines.drain(..shown.start);
@@ -70,6 +74,43 @@ pub fn dialog(
         area,
     );
     0..n
+}
+
+/// The payer picker's mark of a balance below the last quote's `max_cost` (CLI-TUI-13).
+pub const BELOW: &str = "below the last quote's max cost";
+
+/// The payer picker under a form's fields (CLI-TUI-13): each native EVM account of the seed, the chosen one marked `*`, with
+/// its native balance as read (`reading` until then, `not read` with the code of a failed read: never 0 for it) and the mark
+/// of a balance below the last quote's `max_cost`.
+fn payer_lines(form: &Form, look: Look) -> Vec<Line<'static>> {
+    let Some(c) = form.op.as_deref().filter(|_| send::picks(form)) else {
+        return vec![];
+    };
+    let chosen = send::text(form, send::PAYER);
+    c.payers
+        .iter()
+        .map(|(a, _)| {
+            let mark = if a.eq_ignore_ascii_case(chosen) {
+                "*"
+            } else {
+                " "
+            };
+            let b = c.balances.get(a);
+            let mut s = match b {
+                None => super::review::READING.to_string(),
+                Some(Ok(n)) => format!("{n} wei"),
+                Some(Err(code)) => format!("not read: {}", said(code)),
+            };
+            if let (Some(Ok(n)), Some(m)) = (b, &c.max_cost) {
+                if send::below(n, m) {
+                    s.push_str(", ");
+                    s.push_str(BELOW);
+                }
+            }
+            let a = crate::ui::text::inert_value(a);
+            Line::from(format!("    {mark} {}  {s}", a.text(look.ascii)))
+        })
+        .collect()
 }
 
 /// The operations an account row offers (plan T7), the chosen one marked; the list scrolls to keep it on screen.
@@ -312,6 +353,7 @@ fn form_lines(
         lines.extend((0..form.fields.len()).filter_map(at));
     }
     if form.op.is_some() {
+        lines.extend(payer_lines(form, look));
         return lines;
     }
     lines.push(Line::from(""));

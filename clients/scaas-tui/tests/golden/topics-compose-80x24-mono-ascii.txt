@@ -10,8 +10,8 @@ scaas-tui  Seeds [Accounts] Activity  Endpoints  Settings
 |  ref entry                                                                   |
 |  ref content hash                                                            |
 |  payer          0x00000000000000000000000000000000000000a1                   |
-|                                                                              |
-|                                                                              |
+|    * 0x00000000000000000000000000000000000000a1  not read: ChainUnknown: no  |
+|chain profile of that key in this build                                       |
 |                                                                              |
 |                                                                              |
 |                                                                              |
