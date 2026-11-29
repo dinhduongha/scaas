@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'keystore.dart';
@@ -9,6 +9,7 @@ part of 'keystore.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
@@ -25,16 +26,21 @@ $AccountRowCopyWith<AccountRow> get copyWith => _$AccountRowCopyWithImpl<Account
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AccountRow&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name));
+  final _this = this as AccountRow;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AccountRow&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,name);
+int get hashCode {
+  final _this = this as AccountRow;
+  return Object.hash(runtimeType,_this.id,_this.name);
+}
 
 @override
 String toString() {
-  return 'AccountRow(id: $id, name: $name)';
+  final _this = this as AccountRow;
+  return 'AccountRow(id: ${_this.id}, name: ${_this.name})';
 }
 
 
@@ -239,16 +245,18 @@ $AccountRow_UaCopyWith<AccountRow_Ua> get copyWith => _$AccountRow_UaCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AccountRow_Ua&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.account, account) || other.account == account)&&(identical(other.index, index) || other.index == index)&&(identical(other.ua, ua) || other.ua == ua));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is AccountRow_Ua&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.account, account) || other.account == account)&&(identical(other.index, index) || other.index == index)&&(identical(other.ua, ua) || other.ua == ua));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,name,kind,account,index,ua);
+int get hashCode {
+    return Object.hash(runtimeType,id,name,kind,account,index,ua);
+}
 
 @override
 String toString() {
-  return 'AccountRow.ua(id: $id, name: $name, kind: $kind, account: $account, index: $index, ua: $ua)';
+    return 'AccountRow.ua(id: $id, name: $name, kind: $kind, account: $account, index: $index, ua: $ua)';
 }
 
 
@@ -318,16 +326,18 @@ $AccountRow_NativeCopyWith<AccountRow_Native> get copyWith => _$AccountRow_Nativ
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AccountRow_Native&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.network, network) || other.network == network)&&(identical(other.index, index) || other.index == index)&&(identical(other.coinType, coinType) || other.coinType == coinType)&&(identical(other.change, change) || other.change == change)&&(identical(other.path, path) || other.path == path)&&(identical(other.ss58Prefix, ss58Prefix) || other.ss58Prefix == ss58Prefix)&&(identical(other.address, address) || other.address == address));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is AccountRow_Native&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.network, network) || other.network == network)&&(identical(other.index, index) || other.index == index)&&(identical(other.coinType, coinType) || other.coinType == coinType)&&(identical(other.change, change) || other.change == change)&&(identical(other.path, path) || other.path == path)&&(identical(other.ss58Prefix, ss58Prefix) || other.ss58Prefix == ss58Prefix)&&(identical(other.address, address) || other.address == address));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,name,network,index,coinType,change,path,ss58Prefix,address);
+int get hashCode {
+    return Object.hash(runtimeType,id,name,network,index,coinType,change,path,ss58Prefix,address);
+}
 
 @override
 String toString() {
-  return 'AccountRow.native(id: $id, name: $name, network: $network, index: $index, coinType: $coinType, change: $change, path: $path, ss58Prefix: $ss58Prefix, address: $address)';
+    return 'AccountRow.native(id: $id, name: $name, network: $network, index: $index, coinType: $coinType, change: $change, path: $path, ss58Prefix: $ss58Prefix, address: $address)';
 }
 
 
@@ -398,16 +408,18 @@ $AccountRow_KeyCopyWith<AccountRow_Key> get copyWith => _$AccountRow_KeyCopyWith
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AccountRow_Key&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.keyData, keyData) || other.keyData == keyData)&&(identical(other.credentialId, credentialId) || other.credentialId == credentialId)&&(identical(other.handle, handle) || other.handle == handle)&&(identical(other.ua, ua) || other.ua == ua));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is AccountRow_Key&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.keyData, keyData) || other.keyData == keyData)&&(identical(other.credentialId, credentialId) || other.credentialId == credentialId)&&(identical(other.handle, handle) || other.handle == handle)&&(identical(other.ua, ua) || other.ua == ua));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,name,kind,keyData,credentialId,handle,ua);
+int get hashCode {
+    return Object.hash(runtimeType,id,name,kind,keyData,credentialId,handle,ua);
+}
 
 @override
 String toString() {
-  return 'AccountRow.key(id: $id, name: $name, kind: $kind, keyData: $keyData, credentialId: $credentialId, handle: $handle, ua: $ua)';
+    return 'AccountRow.key(id: $id, name: $name, kind: $kind, keyData: $keyData, credentialId: $credentialId, handle: $handle, ua: $ua)';
 }
 
 
@@ -472,16 +484,18 @@ $AccountRow_WatchCopyWith<AccountRow_Watch> get copyWith => _$AccountRow_WatchCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AccountRow_Watch&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.watch, watch) || other.watch == watch));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is AccountRow_Watch&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.watch, watch) || other.watch == watch));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,name,watch);
+int get hashCode {
+    return Object.hash(runtimeType,id,name,watch);
+}
 
 @override
 String toString() {
-  return 'AccountRow.watch(id: $id, name: $name, watch: $watch)';
+    return 'AccountRow.watch(id: $id, name: $name, watch: $watch)';
 }
 
 

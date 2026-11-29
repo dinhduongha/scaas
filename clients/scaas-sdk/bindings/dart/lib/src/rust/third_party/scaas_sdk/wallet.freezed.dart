@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'wallet.dart';
@@ -9,6 +9,7 @@ part of 'wallet.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
@@ -20,7 +21,7 @@ mixin _$ExecuteCall {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ExecuteCall);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ExecuteCall);
 }
 
 
@@ -29,7 +30,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'ExecuteCall()';
+    return 'ExecuteCall()';
 }
 
 
@@ -192,16 +193,18 @@ $ExecuteCall_TransferCopyWith<ExecuteCall_Transfer> get copyWith => _$ExecuteCal
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ExecuteCall_Transfer&&(identical(other.token, token) || other.token == token)&&(identical(other.to, to) || other.to == to)&&(identical(other.amount, amount) || other.amount == amount));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ExecuteCall_Transfer&&(identical(other.token, token) || other.token == token)&&(identical(other.to, to) || other.to == to)&&(identical(other.amount, amount) || other.amount == amount));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,token,to,amount);
+int get hashCode {
+    return Object.hash(runtimeType,token,to,amount);
+}
 
 @override
 String toString() {
-  return 'ExecuteCall.transfer(token: $token, to: $to, amount: $amount)';
+    return 'ExecuteCall.transfer(token: $token, to: $to, amount: $amount)';
 }
 
 
@@ -263,16 +266,18 @@ $ExecuteCall_OpaqueCopyWith<ExecuteCall_Opaque> get copyWith => _$ExecuteCall_Op
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ExecuteCall_Opaque&&(identical(other.target, target) || other.target == target)&&(identical(other.value, value) || other.value == value)&&(identical(other.data, data) || other.data == data)&&(identical(other.allow, allow) || other.allow == allow));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is ExecuteCall_Opaque&&(identical(other.target, target) || other.target == target)&&(identical(other.value, value) || other.value == value)&&(identical(other.data, data) || other.data == data)&&(identical(other.allow, allow) || other.allow == allow));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,target,value,data,allow);
+int get hashCode {
+    return Object.hash(runtimeType,target,value,data,allow);
+}
 
 @override
 String toString() {
-  return 'ExecuteCall.opaque(target: $target, value: $value, data: $data, allow: $allow)';
+    return 'ExecuteCall.opaque(target: $target, value: $value, data: $data, allow: $allow)';
 }
 
 
@@ -322,7 +327,7 @@ mixin _$PayBody {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PayBody);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PayBody);
 }
 
 
@@ -331,7 +336,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'PayBody()';
+    return 'PayBody()';
 }
 
 
@@ -505,7 +510,7 @@ class PayBody_None extends PayBody {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PayBody_None);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PayBody_None);
 }
 
 
@@ -514,7 +519,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-  return 'PayBody.none()';
+    return 'PayBody.none()';
 }
 
 
@@ -542,16 +547,18 @@ $PayBody_NoteCopyWith<PayBody_Note> get copyWith => _$PayBody_NoteCopyWithImpl<P
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PayBody_Note&&(identical(other.note, note) || other.note == note));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PayBody_Note&&(identical(other.note, note) || other.note == note));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,note);
+int get hashCode {
+    return Object.hash(runtimeType,note);
+}
 
 @override
 String toString() {
-  return 'PayBody.note(note: $note)';
+    return 'PayBody.note(note: $note)';
 }
 
 
@@ -609,16 +616,18 @@ $PayBody_CreditorRefCopyWith<PayBody_CreditorRef> get copyWith => _$PayBody_Cred
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PayBody_CreditorRef&&(identical(other.creditorRef, creditorRef) || other.creditorRef == creditorRef)&&(identical(other.dueDate, dueDate) || other.dueDate == dueDate));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PayBody_CreditorRef&&(identical(other.creditorRef, creditorRef) || other.creditorRef == creditorRef)&&(identical(other.dueDate, dueDate) || other.dueDate == dueDate));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,creditorRef,dueDate);
+int get hashCode {
+    return Object.hash(runtimeType,creditorRef,dueDate);
+}
 
 @override
 String toString() {
-  return 'PayBody.creditorRef(creditorRef: $creditorRef, dueDate: $dueDate)';
+    return 'PayBody.creditorRef(creditorRef: $creditorRef, dueDate: $dueDate)';
 }
 
 
@@ -678,16 +687,18 @@ $PayBody_BoundCallCopyWith<PayBody_BoundCall> get copyWith => _$PayBody_BoundCal
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PayBody_BoundCall&&(identical(other.chainId, chainId) || other.chainId == chainId)&&(identical(other.target, target) || other.target == target)&&(identical(other.callHash, callHash) || other.callHash == callHash));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PayBody_BoundCall&&(identical(other.chainId, chainId) || other.chainId == chainId)&&(identical(other.target, target) || other.target == target)&&(identical(other.callHash, callHash) || other.callHash == callHash));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,chainId,target,callHash);
+int get hashCode {
+    return Object.hash(runtimeType,chainId,target,callHash);
+}
 
 @override
 String toString() {
-  return 'PayBody.boundCall(chainId: $chainId, target: $target, callHash: $callHash)';
+    return 'PayBody.boundCall(chainId: $chainId, target: $target, callHash: $callHash)';
 }
 
 
@@ -746,16 +757,18 @@ $PayBody_CiphertextCopyWith<PayBody_Ciphertext> get copyWith => _$PayBody_Cipher
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PayBody_Ciphertext&&(identical(other.ciphertext, ciphertext) || other.ciphertext == ciphertext));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PayBody_Ciphertext&&(identical(other.ciphertext, ciphertext) || other.ciphertext == ciphertext));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,ciphertext);
+int get hashCode {
+    return Object.hash(runtimeType,ciphertext);
+}
 
 @override
 String toString() {
-  return 'PayBody.ciphertext(ciphertext: $ciphertext)';
+    return 'PayBody.ciphertext(ciphertext: $ciphertext)';
 }
 
 

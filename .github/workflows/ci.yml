@@ -1881,7 +1881,7 @@ jobs:
       - uses: dart-lang/setup-dart@v1
         if: matrix.lang == 'dart'
         with:
-          sdk: 3.12.2
+          sdk: 3.14.1
       # the Dart test's e2e smoke runs a local anvil
       - uses: foundry-rs/foundry-toolchain@v1
         if: matrix.lang == 'dart'
