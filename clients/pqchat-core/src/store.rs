@@ -56,7 +56,7 @@ fn epoch_of(key: &str) -> Option<(&str, u64)> {
 /// Whether `key` is an item the crate rebuilds from other data, the only items [`Items::delete_unread`] takes (controller
 /// 2026-11-29 call 5, CLI-PQC-09), a closed list: `sessions` (rebuilt from the chain by recovery, `sessionsOf` /
 /// `latestEpoch`) and `prefs/<session>` (the defaults). Never `device`, a counter or an [`epoch_item`]: a rolled-back one of
-/// those stays fail closed (a new anchor at [`crate::PqChat::start_device`], or a fresh profile).
+/// those stays fail closed (a new anchor at [`crate::PqChat::start_device`], or a fresh user profile).
 pub fn rebuilt(key: &str) -> bool {
     key == "sessions"
         || key

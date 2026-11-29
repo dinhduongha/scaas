@@ -72,6 +72,20 @@ WORD = re.compile(r"(?<![A-Za-z0-9_])(?<!chain )(?<!chain-)profiles?(?![A-Za-z0-
 # a file of an old name
 FILE = re.compile(r"(^|/)(profile\.json|evm_profiles\.rs)$|^clients/scaas-cli/profiles/")
 
+# the paths whose word "profile" can only mean a chain profile: the user profiles' exemptions (glob `USER`) never apply
+# there (review F-10)
+CHAIN_ONLY = [
+    "clients/scaas-rpc/*",
+    "docs/clients/scaas-rpc.md",
+    "clients/clientkeys/*",
+    "clients/ua-rs/*",
+    "smartcontracts/*",
+    "scaas-node/*",
+    "docs/networks/*",
+    "runs/*",
+]
+USER = "every path outside CHAIN_ONLY"
+
 # (path glob, line pattern): the exemption list of §15 ("Not renamed") and the user profiles beside it; '' = the whole file
 EXEMPT = [
     # records and history are never edited (AGENTS.md); runs' records and logs keep the commands they ran
@@ -90,20 +104,20 @@ EXEMPT = [
     ("*", r"(?i)\bfoundry profiles?\b|profiling|browser profile|~/\.profile|\bcli-profile\b"),
     # the user profiles (spec 2026-11-27-user-profiles): "UserProfile", "user_profile", "user profile", their store and codes
     (
-        "*",
+        USER,
         r"(?i)user[ _-]?profiles?|scaas[_-]profile|OpenProfile|ProfileKeys|ProfileUnlock|ProfileSdkConfig|ProfilesConfig",
     ),
     (
-        "*",
+        USER,
         r"Profile(Locked|Busy|PartFull|Rollback|Damaged|Format|PassphraseRequired|PassphraseWeak|KdfOutOfMemory|Hidden\w*)",
     ),
-    ("*", r"(?i)\bprofile (commands?|group|layer|root|store|directory|directories|switch|lock|passphrase|settings)\b"),
+    (USER, r"(?i)\bprofile (commands?|group|layer|root|store|directory|directories|switch|lock|passphrase|settings)\b"),
     (
-        "*",
+        USER,
         r"(?i)\b(hidden|protected|unprotected|open|opened|migrated|locked|default|current|imported|exported) profiles?\b",
     ),
-    ("*", r"(?i)\bsealed\b|store key|\bMatrix\b|CLI-UPR-\d|profile open\b|profile id\b|profile envelope"),
-    ("*", r"tests/profile\.rs|--test profile\b|\bprofile\.(rs|js)\b|profile-vectors|vectors/profile\b|profile rows"),
+    (USER, r"(?i)\bsealed\b|store key|\bMatrix\b|CLI-UPR-\d|profile open\b|profile id\b|profile envelope"),
+    (USER, r"tests/profile\.rs|--test profile\b|\bprofile\.(rs|js)\b|profile-vectors|vectors/profile\b|profile rows"),
     # a mutant runner's names and docstrings are its record's keys and history (the old texts follow the code: `check`)
     ("*/runs/*-mutants.py", r"(?i)\bprofiles?\b(?![.(,)\]])"),
     ("runs/*-mutants.py", r"(?i)\bprofiles?\b(?![.(,)\]])"),
@@ -132,15 +146,16 @@ EXEMPT = [
     ("*", r"scaas-testnet profile"),
     # the user profiles' own words beside the patterns above
     (
-        "*",
+        USER,
         r"profiles' root|record, profile and store-key|three profile events|`--profile`|visible profile|OnceLock::new\(\)",
     ),
-    ("*", r"self\.profile\.get\(\)|is not a profile's|lock or the profile's|platform unlock|its profile and name"),
+    (USER, r"self\.profile\.get\(\)|is not a profile's|lock or the profile's|platform unlock|its profile and name"),
     ("docs/clients/pqvault-core.md", r"offline reads from the profile's"),
     # the CLI's profile commands (plan W6, spec §13): the group `profile`, its flags and descriptors, its stderr lines, the
     # root's files, and the CLI's handle of the open profile
-    ("*", r"[\"`](--)?(new-)?profile(-[a-z]+)*[\"` ]|`(--)?(new-)?profile(-[a-z]+)*`|profile (event|line)|profile: "),
-    ("*", r"profiles\.json|profile\.envelope|\"profiles\"|\.profile\b"),
+    (USER, r"[\"`](--)?(new-)?profile(-[a-z]+)*[\"` ]|`(--)?(new-)?profile(-[a-z]+)*`|profile (event|line)|profile: "),
+    (USER, r"profiles\.json|profile\.envelope"),
+    ("clients/scaas-cli/*", r"\"profiles\"|\.profile\b"),
     (
         "clients/scaas-cli/*",
         r"\b(cx|g)\.(g\.)?profiles?\b|config::profiles|\bprofiles(,|:)|profile: None|let profiles =|^\s*\.profiles$",
@@ -153,9 +168,9 @@ EXEMPT = [
     ),
     ("docs/clients/scaas-cli.md", r"(?i)a profile's settings|^\s*profile; every other|the profile's( refusals|:)"),
     # the CLI's command line `scaas [options] profile <call>` (a hint it prints, its docs and tests; review call 7)
-    ("*", r"\bscaas(\{opts\})? profile [a-z]|\" --profile \{"),
+    (USER, r"\bscaas(\{opts\})? profile [a-z]|\" --profile \{"),
     ("*", r"bundler profile|OpaqueString|passphrase the profile refuses|dev profile\b"),
-    ("*", r"that profile and reports|another profile\b|profile's chat|sync loop per profile"),
+    (USER, r"that profile and reports|another profile\b|profile's chat|sync loop per profile"),
     # the node's `profile` in the integration guide's tables
     ("docs/integration.md", r"`profile = |`fee_recipient`, profile"),
     ("docs/architecture.md", r"`profile = |`profile` field"),
@@ -188,12 +203,18 @@ def scanned(path):
     return any(path.startswith(s) if s.endswith("/") else fnmatch.fnmatch(path, s) for s in SCAN)
 
 
+def applies(path, glob):
+    if glob == USER:
+        return not any(fnmatch.fnmatch(path, c) for c in CHAIN_ONLY)
+    return fnmatch.fnmatch(path, glob)
+
+
 def whole(path):
-    return any(not p and fnmatch.fnmatch(path, g) for g, p in EXEMPT)
+    return any(not p and applies(path, g) for g, p in EXEMPT)
 
 
 def exempt(path, line):
-    return any(p and fnmatch.fnmatch(path, g) and re.search(p, line) for g, p in EXEMPT)
+    return any(p and applies(path, g) and re.search(p, line) for g, p in EXEMPT)
 
 
 def exempt_lines(path, lines):

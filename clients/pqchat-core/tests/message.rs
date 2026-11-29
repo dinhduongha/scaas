@@ -1033,7 +1033,7 @@ async fn a_device_and_epoch_flood_stays_bounded() {
 }
 
 /// Review C-3 = F-2 (d) (CLI-PQC-07: drop what fails, not what could not be checked; CLI-PQC-10): a store fault while the
-/// envelopes kept for an epoch are read (the profile locked part-way: its `seen/` items refused) is the read's failure by
+/// envelopes kept for an epoch are read (the user profile locked part-way: its `seen/` items refused) is the read's failure by
 /// name: `receive` and `use_epoch` fail `ProfileLocked`, every kept envelope stays kept, nothing is counted as a drop.
 /// Control: the same `use_epoch` once the store answers shows both.
 #[tokio::test(flavor = "multi_thread")]

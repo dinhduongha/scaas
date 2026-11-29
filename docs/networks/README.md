@@ -386,7 +386,7 @@ and PqVault's records name their home by `homeChain` (a `chain_uid`) and a contr
 deterministic factory both hold on both chains; the UA registry's `UAMsigUpdate` and scoped PQZ keys (`UAPqzScopedKey`,
 `UAPqzScopedKeyRecord`) bind `chain_uid` under the portable domain, with no chain id, and replay to the registry of the
 other chain. So the deploy gate refuses a kind that keeps or checks such records (`PqChat`, `OpenFactory`, `PqVault`,
-`UARegistry`, and any later kind with such a record) on a profile whose `chain_uid` another profile shares, until those
+`UARegistry`, and any later kind with such a record) on a chain profile whose `chain_uid` another chain profile shares, until those
 records carry the chain id; clients refuse such a home as well. A portable record binds no chain by
 design. Which digests bind the chain id is listed, per digest, by [the audit of the spec's plan T1](../superpowers/specs/2026-11-21-avax-polkadot-arweave.md#t1-digest-audit). A chain is private
 (ours) when its `chain-uids.json` row says `"private": true`; every row carries the field, and the table's `homeChainKinds` is the deploy gate's list of kinds refused on a shared genesis (`HOME_CHAIN_SHARED_GENESIS`). (This paragraph's wording after the pair is a

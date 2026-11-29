@@ -298,14 +298,14 @@ store stays bounded. The per-epoch items (`seen/`, `own/`, `devices/`, `read/`, 
 from one more dropped (`devices`) before any store write; a full part reaches the caller as `ProfilePartFull`, never as a
 drop; a cleared draft is removed (`PqChatStore::delete`), not kept as `null`. **Cost per message (review C-4; stated, not
 measured):** a received message makes four store reads (the watermark, the devices, the seen counters, and the read of the
-seen update) and one write (two for a new device); in a profile each read opens part `pqchat`'s whole manifest and each write
+seen update) and one write (two for a new device); in a user profile each read opens part `pqchat`'s whole manifest and each write
 reads it twice more, writes three files with `fsync` and the keychain anchor (CLI-UPR-25); a send's counter is one read and one
 write. The cost grows linearly with the part (about 1 MiB of manifest at 5,000 entries); the pruning is its bound.
 **Change (controller 2026-11-28, review C-2 = F-2, C-3, C-5, C-7, F-3, H-2; BUILT on branch `user-profiles`, UNAUDITED:
 `store_codes_pass_by_name`, `store_damage_codes_pass_by_name`, `a_rolled_back_counter_is_never_taken_again`,
 `a_store_fault_keeps_the_kept_envelopes`, `a_store_fault_keeps_the_chain_store_position`, `draft_ids_and_body_bounded`):**
 `ProfileBusy` (a writer held past the store's wait: nothing written, retry), `ProfilePassphraseRequired` (an unprotected
-profile) and `Argument` (a value above 16 MiB) reach the caller by name, not as `StoreIo` (O21). A rolled-back item read through
+user profile) and `Argument` (a value above 16 MiB) reach the caller by name, not as `StoreIo` (O21). A rolled-back item read through
 the raw face is `ProfileRollback` on read as on write, so a put-back `sessions` or `prefs/…` never revives a declined consent;
 `accept_rollback` of part `pqchat` is refused (`Argument`), so a counter is never re-anchored below one used; a rolled-back own
 chain's counter is left by `start_device` with a new anchor (a new device id, new own chains; the old item is pruned with its
@@ -321,9 +321,9 @@ the crate rebuilds from other data is deleted unread when the store reports it r
 item: a closed list in the crate (`store::rebuilt`), `sessions` (rebuilt from the chain by recovery, `sessionsOf` /
 `latestEpoch`: every session pending again, as on a fresh device) and `prefs/<session>` (the defaults: stores confirmed again,
 the chain spend and receipts asked again). `Items::delete_unread` refuses any other name (`Argument`, nothing removed): `device`,
-a counter and every epoch item stay fail closed (a new anchor at `start_device`, or a fresh profile). The crate does it by
+a counter and every epoch item stay fail closed (a new anchor at `start_device`, or a fresh user profile). The crate does it by
 itself on a read or a write of such an item, then goes on from its absence, and tells the app every time by `Event::ItemReset`
-(`session: None` the session list, `Some` that session's choices), never silently. In a profile the delete is the raw face's
+(`session: None` the session list, `Some` that session's choices), never silently. In a user profile the delete is the raw face's
 unread delete ([CLI-UPR-19](scaas-sdk.md#CLI-UPR-19)), whose tombstone refuses the rolled-back bytes put back, before and after
 the rebuild; `accept_rollback(PqChat)` stays refused.
 

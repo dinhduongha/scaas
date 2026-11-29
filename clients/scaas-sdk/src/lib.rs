@@ -958,7 +958,7 @@ impl Sdk {
         c.verifiers.clone().ok_or(SdkError::VerdictRefused)
     }
 
-    /// The chain of profile `chain` (`ChainUnknown`; `ProfileLocked` after [`Sdk::close`]).
+    /// The chain of chain profile `chain` (`ChainUnknown`; `ProfileLocked` after [`Sdk::close`]).
     #[cfg(feature = "wallet")]
     pub(crate) fn chain(&self, chain: &str) -> Result<Arc<Chain>, SdkError> {
         self.chain_where(|c| c.chain_profile.key == chain)

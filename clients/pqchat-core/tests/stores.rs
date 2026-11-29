@@ -1947,7 +1947,7 @@ async fn chain_entries_by_identity() {
     }
 }
 
-/// Review C-3 = F-2 (d) (CLI-PQC-07, CLI-PQC-09): a store fault while a chain store's payload is checked (the profile locked
+/// Review C-3 = F-2 (d) (CLI-PQC-07, CLI-PQC-09): a store fault while a chain store's payload is checked (the user profile locked
 /// part-way: its `seen/` items refused) stops the read there by name (`ProfileLocked`): the kept position stays at that
 /// payload, nothing is counted as a drop (no `counter`) and no try is spent (past `CHECK_TRIES` reads it is still not dropped
 /// as `signature`). Control: the next read, the store answering, shows both from offset 0.

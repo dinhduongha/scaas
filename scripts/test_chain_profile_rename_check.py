@@ -101,6 +101,15 @@ class Gate(unittest.TestCase):
         self.assertEqual(len(G.hits({cli: "/// the profile's registry\n"})), 1)
         self.assertEqual(len(G.hits({"clients/scaas-sdk/src/x.rs": "/// open no profile\n"})), 1)
 
+    def test_the_cli_and_user_profile_exemptions_stay_in_their_paths(self):
+        # review F-10: the CLI's `cx.profile` / `"profiles"` and the user profiles' words exempt nothing in a chain-only path
+        self.assertEqual(G.hits({"clients/scaas-cli/src/main.rs": 'let p = cx.profile; named("profiles", x)\n'}), [])
+        self.assertEqual(len(G.hits({"clients/scaas-sdk/src/lib.rs": "let p = chain.profile;\n"})), 1)
+        self.assertEqual(len(G.hits({"clients/clientkeys/src/evm.js": '{"profiles": []}\n'})), 1)
+        rpc = "A profile lists endpoints. the default profile is used. `--profile` picks the profile: x\n"
+        self.assertEqual(len(G.hits({"docs/clients/scaas-rpc.md": rpc})), 1)
+        self.assertEqual(G.hits({"docs/clients/scaas-cli.md": rpc}), [])
+
     def test_a_user_profile_section_is_exempt_up_to_the_next_heading(self):
         text = "### CLI-UPR-01 — x\nthe profile\n#### a\nthe profile\n### CLI-SDK-01 — y\nthe profile\n"
         self.assertEqual(G.hits({"docs/decisions.md": text}), ["docs/decisions.md:6: the profile"])

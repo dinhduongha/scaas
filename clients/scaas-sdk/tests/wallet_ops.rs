@@ -183,7 +183,7 @@ async fn plant_row(t: &T, contract: &str, calldata: &str) -> String {
     plant_row_in(t, contract, calldata, "sent").await
 }
 
-/// [`plant_row`] with the row's state `state` (`imported`: as a profile import marks it).
+/// [`plant_row`] with the row's state `state` (`imported`: as a user profile import marks it).
 async fn plant_row_in(t: &T, contract: &str, calldata: &str, state: &str) -> String {
     use scaas_sdk::vault::{SecureStore, StorePolicy};
     let op = "0f0f0f0f-0f0f-4f0f-8f0f-0f0f0f0f0f0f";
