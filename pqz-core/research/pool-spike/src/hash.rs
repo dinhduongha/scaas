@@ -152,7 +152,7 @@ pub fn root_of(leaf: &D8, idx: usize, path: &[D8]) -> D8 {
     })
 }
 
-/// field elements from keccak256(tag || be64(counter)), 8-byte words masked to 42 bits, accepted below q (vectors, tests)
+/// field elements from keccak256(tag || be64(counter)), 8-byte words masked to LOG2Q bits, accepted below q (vectors, tests)
 pub fn expand(tag: &[u8], n: usize) -> Vec<Fq> {
     let mut out = vec![];
     let mut ctr = 0u64;
@@ -160,7 +160,7 @@ pub fn expand(tag: &[u8], n: usize) -> Vec<Fq> {
         let h = pqzh_ligero::merkle::keccak(&[tag, &ctr.to_be_bytes()]);
         ctr += 1;
         for c in h.chunks(8) {
-            let v = u64::from_be_bytes(c.try_into().unwrap()) & ((1 << 42) - 1);
+            let v = u64::from_be_bytes(c.try_into().unwrap()) & crate::MASK;
             if v < pqzh_ligero::fq::Q && out.len() < n {
                 out.push(Fq(v));
             }

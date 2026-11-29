@@ -6,8 +6,13 @@ use crate::hash::{
 };
 use pqzh_ligero::fq::{Fq, Q};
 
-/// the file, relative to this crate
-pub const PATH: &str = "../../../smartcontracts/evm/test/research/pool/poseidon2q-kat.json";
+/// the build's set's file, relative to this crate
+pub fn path() -> String {
+    format!(
+        "../../../smartcontracts/evm/test/research/pool/poseidon2q-kat-{}.json",
+        crate::params::SET
+    )
+}
 
 fn arr(v: &[Fq]) -> String {
     let s: Vec<String> = v.iter().map(|x| x.0.to_string()).collect();

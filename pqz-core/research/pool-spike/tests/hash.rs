@@ -5,7 +5,7 @@ use pqzh_ligero::fq::{Fq, Q};
 /// the vector file is the one this build generates (the forge test reads the same rows)
 #[test]
 fn kat_file_matches() {
-    let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(pool_spike::kat::PATH);
+    let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(pool_spike::kat::path());
     let have = std::fs::read_to_string(p).expect("vector file");
     assert_eq!(have, pool_spike::kat::json());
 }

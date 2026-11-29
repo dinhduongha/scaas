@@ -2,12 +2,12 @@
 pragma solidity ^0.8.24;
 
 import {Test, console2} from "forge-std/Test.sol";
-import {Poseidon2Q} from "./Poseidon2Q.sol";
 
 /// Research spike (PQZ anonymity, measurement only, not a pin, no product code): a depth-32 append-only tree of
 /// 8-word digests in storage (frontier + the last 30 roots, as the Privacy Pools tree of the note §4.2), each digest in
-/// two slots (6 + 2 words of 42 bits).
-contract PoolTreeHarness {
+/// two slots (256 / bits words in the first, the rest in the second). One hash per PQZ parameter set: each set's
+/// generated `PoolHash<TAG>.t.sol` (pool-spike `gen_params.py`) binds these bases to its library and vectors.
+abstract contract PoolTreeBase {
     uint256 internal constant DEPTH = 32;
     uint256 internal constant ROOTS = 30;
     uint256 public nextIndex;
@@ -15,20 +15,26 @@ contract PoolTreeHarness {
     uint256[2][DEPTH] internal filled;
     uint256[2][ROOTS] internal roots;
 
+    function _bits() internal pure virtual returns (uint256);
+    function _compress(uint256[8] memory l, uint256[8] memory r) internal pure virtual returns (uint256[8] memory);
+    function _zero(uint256 height) internal pure virtual returns (uint256[8] memory);
+    function _permute(uint256[16] memory s) internal pure virtual;
+
     function _pack(uint256[8] memory d) internal pure returns (uint256[2] memory p) {
-        for (uint256 i; i < 6; ++i) {
-            p[0] |= d[i] << (42 * i);
+        uint256 b = _bits();
+        uint256 w = 256 / b;
+        for (uint256 i; i < 8; ++i) {
+            p[i / w] |= d[i] << (b * (i % w));
         }
-        p[1] = d[6] | (d[7] << 42);
     }
 
     function _unpack(uint256[2] memory p) internal pure returns (uint256[8] memory d) {
-        uint256 m = (1 << 42) - 1;
-        for (uint256 i; i < 6; ++i) {
-            d[i] = (p[0] >> (42 * i)) & m;
+        uint256 b = _bits();
+        uint256 w = 256 / b;
+        uint256 m = (1 << b) - 1;
+        for (uint256 i; i < 8; ++i) {
+            d[i] = (p[i / w] >> (b * (i % w))) & m;
         }
-        d[6] = p[1] & m;
-        d[7] = p[1] >> 42;
     }
 
     function insert(uint256[8] calldata leaf) external returns (uint256 idx) {
@@ -37,9 +43,9 @@ contract PoolTreeHarness {
         for (uint256 i; i < DEPTH; ++i) {
             if ((idx >> i) & 1 == 0) {
                 filled[i] = _pack(cur);
-                cur = Poseidon2Q.compress(cur, Poseidon2Q.zero(i));
+                cur = _compress(cur, _zero(i));
             } else {
-                cur = Poseidon2Q.compress(_unpack(filled[i]), cur);
+                cur = _compress(_unpack(filled[i]), cur);
             }
         }
         nextIndex = idx + 1;
@@ -56,7 +62,7 @@ contract PoolTreeHarness {
     function gasPermute(uint256[16] memory s, uint256 n) external view returns (uint256 g, uint256[16] memory out) {
         g = gasleft();
         for (uint256 i; i < n; ++i) {
-            Poseidon2Q.permute(s);
+            _permute(s);
         }
         g -= gasleft();
         out = s;
@@ -64,19 +70,25 @@ contract PoolTreeHarness {
 
     function gasCompress(uint256[8] memory l, uint256[8] memory r) external view returns (uint256 g) {
         g = gasleft();
-        Poseidon2Q.compress(l, r);
+        _compress(l, r);
         g -= gasleft();
     }
 }
 
-contract PoolHashGasTest is Test {
-    string internal constant KAT = "test/research/pool/poseidon2q-kat.json";
-    PoolTreeHarness internal h;
+abstract contract PoolHashGasBase is Test {
+    PoolTreeBase internal h;
     string internal j;
 
+    function _kat() internal pure virtual returns (string memory);
+    function _q() internal pure virtual returns (uint256);
+    function _newTree() internal virtual returns (PoolTreeBase);
+    function _compress(uint256[8] memory l, uint256[8] memory r) internal pure virtual returns (uint256[8] memory);
+    function _zero(uint256 height) internal pure virtual returns (uint256[8] memory);
+    function _permute(uint256[16] memory s) internal pure virtual;
+
     function setUp() public {
-        h = new PoolTreeHarness();
-        j = vm.readFile(KAT);
+        h = _newTree();
+        j = vm.readFile(_kat());
     }
 
     function _arr16(string memory key) internal view returns (uint256[16] memory a) {
@@ -98,20 +110,19 @@ contract PoolHashGasTest is Test {
     /// every permutation, compression and tree row of the Rust vectors (pool-spike `pool_kat`), the sponge through
     /// the permutation (rate 8, word 8 = tag, word 9 = length)
     function test_kat() public view {
-        assertEq(vm.parseJsonUint(j, ".q"), Poseidon2Q.Q);
+        assertEq(vm.parseJsonUint(j, ".q"), _q());
         for (uint256 k; k < 12; ++k) {
             string memory p = string.concat(".permute[", vm.toString(k), "]");
             uint256[16] memory s = _arr16(string.concat(p, ".input"));
             uint256[16] memory want = _arr16(string.concat(p, ".output"));
-            Poseidon2Q.permute(s);
+            _permute(s);
             for (uint256 i; i < 16; ++i) {
                 assertEq(s[i], want[i], string.concat("permute ", vm.toString(k)));
             }
         }
         for (uint256 k; k < 4; ++k) {
             string memory p = string.concat(".compress[", vm.toString(k), "]");
-            uint256[8] memory o =
-                Poseidon2Q.compress(_arr8(string.concat(p, ".left")), _arr8(string.concat(p, ".right")));
+            uint256[8] memory o = _compress(_arr8(string.concat(p, ".left")), _arr8(string.concat(p, ".right")));
             uint256[8] memory want = _arr8(string.concat(p, ".output"));
             for (uint256 i; i < 8; ++i) {
                 assertEq(o[i], want[i], string.concat("compress ", vm.toString(k)));
@@ -125,9 +136,9 @@ contract PoolHashGasTest is Test {
             s[9] = m.length;
             for (uint256 c; c < m.length; c += 8) {
                 for (uint256 i; i < 8 && c + i < m.length; ++i) {
-                    s[i] = addmod(s[i], m[c + i], Poseidon2Q.Q);
+                    s[i] = addmod(s[i], m[c + i], _q());
                 }
-                Poseidon2Q.permute(s);
+                _permute(s);
             }
             uint256[8] memory want = _arr8(string.concat(p, ".output"));
             for (uint256 i; i < 8; ++i) {
@@ -139,7 +150,7 @@ contract PoolHashGasTest is Test {
     /// the storage tree's roots after each insert equal the Rust tree's (the empty root first)
     function test_treeRoots() public {
         uint256[8] memory z = _arr8(".tree.roots[0]");
-        uint256[8] memory e = Poseidon2Q.zero(32);
+        uint256[8] memory e = _zero(32);
         for (uint256 i; i < 8; ++i) {
             assertEq(e[i], z[i], "empty root");
         }

@@ -63,7 +63,7 @@ fs_permissions = [
 # generated PqzSet.sol (pqz-core/params/sets/gen_set.py) is never hand-edited, so never formatted.
 [fmt]
 line_length = 120
-ignore = ["src/pqz/PqzSet.sol", "test/research/pool/Poseidon2Q.sol"]
+ignore = ["src/pqz/PqzSet.sol", "test/research/pool/Poseidon2QN*.sol", "test/research/pool/PoolHashN*.t.sol"]
 
 [invariant]
 runs = 64

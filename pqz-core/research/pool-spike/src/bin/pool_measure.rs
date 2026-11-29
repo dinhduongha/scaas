@@ -12,8 +12,16 @@ use pqzh_ligero::Params;
 
 /// [cited] the R_REG PQZH precompile row (docs/contracts/pq-zero-knowledge.md section 9.3)
 const PRECOMPILE: u64 = 3_322_000;
-/// [measured] the worst depth-32 insert of runs/2026-11-30-h1-forge.txt, plus 100,000 for the nullifier and the rest [estimate]
-const INSERT: u64 = 5_350_617 + 100_000;
+/// [measured] the worst depth-32 insert of the set's forge run (argument `--insert <gas>`; default n2048-kmax1024's
+/// 5,350,617 of runs/2026-11-30-h1-forge.txt), plus 100,000 for the nullifier and the rest [estimate]
+fn insert_gas() -> u64 {
+    let a: Vec<String> = std::env::args().collect();
+    let g = a
+        .iter()
+        .position(|x| x == "--insert")
+        .map_or(5_350_617, |i| a[i + 1].parse().expect("--insert <gas>"));
+    g + 100_000
+}
 /// [estimate] a proven insert: the frontier read (64 cold slots) and the root write instead of hashing
 const PROVEN_INSERT: u64 = 64 * 2_100 + 100_000;
 /// [estimate] step B / R_NOTE_OUT without an insert: c_w consumed, the credit written (its state gas apart)
@@ -23,8 +31,18 @@ const NO_INSERT: u64 = 200_000;
 const W_FIELDS: usize = 4 + 15 * 32 + 64;
 /// [cited] ML-DSA-65 signature (FIPS 204): the depositor UA's signature on step 2, + entryRef, leaf, offsets
 const NOTE_IN_FIELDS: usize = 3_309 + 4 + 6 * 32 + 64;
-/// u (2048 coefficients) and two v (16 each), 8 bytes each: the output ciphertext of step B
-const CT_OUT: usize = 2048 * 8 + 2 * 16 * 8;
+/// u (N coefficients of the set) and two v (16 each), 8 bytes each: the output ciphertext of step B
+const CT_OUT: usize = pqzh_ligero::ring::N * 8 + 2 * 16 * 8;
+/// [measured] the set's relayed PQZL op 1 R_TX: calldata bytes, regular gas (pqz-core/params/sets/README.md, "One
+/// transaction's gas per relation")
+fn op1() -> (u64, u64) {
+    match pool_spike::params::SET {
+        "n2048-kmax1024" => (64_036, 8_990_000),
+        "n2304-kmax4096" => (70_020, 9_170_000),
+        "n2560-kmax16384" => (75_780, 9_350_000),
+        s => panic!("no op 1 row for {s}"),
+    }
+}
 const CAP: u64 = 1 << 24;
 const HEADROOM: u64 = 1_000_000;
 
@@ -113,7 +131,12 @@ fn search(name: &str, build: &dyn Fn(usize) -> B, op: u8, stmt: &[u8], extra: us
 }
 
 fn main() {
+    let insert = insert_gas();
     let p = Params::proven();
+    println!(
+        "set {}; execution of an insert {insert}",
+        pool_spike::params::SET
+    );
     println!(
         "preset n {} k {} t {} l {}; precompile {PRECOMPILE}; cap 2^24 with {HEADROOM} headroom",
         p.n, p.k, p.t, p.ell
@@ -126,7 +149,7 @@ fn main() {
         s.op(),
         &s.bytes(None),
         W_FIELDS,
-        INSERT,
+        insert,
         &p,
     );
     let (s, w) = fixture::withdraw_insert();
@@ -146,7 +169,7 @@ fn main() {
         s.op(),
         &s.bytes(None),
         W_FIELDS,
-        INSERT,
+        insert,
         &p,
     );
     let (s, w) = fixture::withdraw(false, 1);
@@ -156,7 +179,7 @@ fn main() {
         s.op(),
         &s.bytes(None),
         W_FIELDS,
-        INSERT,
+        insert,
         &p,
     );
     let (si, wi) = fixture::note_in();
@@ -166,7 +189,7 @@ fn main() {
         rel::NoteIn::OP,
         &si.bytes(None),
         NOTE_IN_FIELDS,
-        INSERT,
+        insert,
         &p,
     );
     let (so, wo) = fixture::note_out();
@@ -186,23 +209,27 @@ fn main() {
         s.op(),
         &s.bytes(None),
         W_FIELDS + CT_OUT,
-        INSERT,
+        insert,
         &p,
     );
-    // (e) the merged deposit: op 1 (PQZL, measured 64,036 B calldata, 8.99 M regular at n2048-kmax1024,
-    // pqz-core/params/sets/README.md: not floor-bound, so its execution beyond the standard calldata is
-    // 8.99 M - 15,000 - 16 x 64,036, its PQZL precompile included) and step 2 in one transaction, one intrinsic
-    let cd = (64_036 + li + NOTE_IN_FIELDS) as u64;
-    let op1_exec = 8_990_000 - 15_000 - 16 * 64_036;
-    let std = 15_000 + 16 * cd + op1_exec + PRECOMPILE + INSERT;
+    // (e) the merged deposit: the set's op 1 (PQZL, measured, `op1()`: not floor-bound, so its execution beyond the
+    // standard calldata is its regular gas - 15,000 - 16 x its calldata, its PQZL precompile included) and step 2 in one
+    // transaction, one intrinsic
+    let (op1_cd, op1_gas) = op1();
+    let cd = op1_cd + (li + NOTE_IN_FIELDS) as u64;
+    let op1_exec = op1_gas - 15_000 - 16 * op1_cd;
+    let std = 15_000 + 16 * cd + op1_exec + PRECOMPILE + insert;
     let g = std.max(15_000 + 64 * cd);
     println!(
         "(e) merged deposit (op 1 + R_NOTE_IN, one transaction) [computed] | calldata {cd} | standard {std}, floor {} | regular gas {g} | fits {}",
         15_000 + 64 * cd,
         g + HEADROOM <= CAP
     );
-    let two = gas(la + W_FIELDS, INSERT) + gas(lo + CT_OUT + 196, NO_INSERT);
+    let two = gas(la + W_FIELDS, insert) + gas(lo + CT_OUT + 196, NO_INSERT);
     println!("hidden withdraw as two transactions (a') + (d) [computed]: regular gas {two}");
+    if !std::env::args().any(|a| a == "--search") {
+        return;
+    }
     let ell_in = |e: usize| rel::note_in(&si, &wi, e, None);
     search(
         "R_NOTE_IN",
@@ -210,7 +237,7 @@ fn main() {
         rel::NoteIn::OP,
         &si.bytes(None),
         NOTE_IN_FIELDS,
-        INSERT,
+        insert,
     );
     let ell_out = |e: usize| rel::note_out(&so, &wo, e, None);
     search(

@@ -7,10 +7,15 @@ publish = false
 
 # PQZ anonymity research spike (docs/superpowers/plans/2026-11-30-pqz-anonymity-spike.md): the pool hash and the pool
 # relations in pqzh's Ligero. Research code, UNAUDITED, never linked by a product crate. pqzh-ligero with its default
-# features (bench: the test client, soundness accounting): the n2048-kmax1024 build, q = 2^42 - 215.
+# features (bench: the test client, soundness accounting); its set by the features below.
 [dependencies]
 pqzh-ligero = { path = "../../pqzh/ligero" }
 pqz-stmt = { path = "../../stmt" }
+
+# the parameter set (as pqzh-ligero: at most one; none = n2048-kmax1024): the field of the hash and of the relations
+[features]
+set-n2304-kmax4096 = ["pqzh-ligero/set-n2304-kmax4096", "pqz-stmt/set-n2304-kmax4096"]
+set-n2560-kmax16384 = ["pqzh-ligero/set-n2560-kmax16384", "pqz-stmt/set-n2560-kmax16384"]
 
 [profile.release]
 debug = 1

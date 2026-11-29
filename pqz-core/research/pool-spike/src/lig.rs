@@ -39,7 +39,7 @@ pub enum Why {
     Quadratic,
 }
 
-/// prover randomness: keccak256("POOL-SPIKE-RNG" || seed || be64(counter)), 8-byte words masked to 42 bits, < q
+/// prover randomness: keccak256("POOL-SPIKE-RNG" || seed || be64(counter)), 8-byte words masked to LOG2Q bits, < q
 struct Rng {
     seed: [u8; 32],
     ctr: u64,
@@ -59,7 +59,7 @@ impl Rng {
     }
     fn fq(&mut self) -> Fq {
         loop {
-            let v = self.word() & ((1 << 42) - 1);
+            let v = self.word() & crate::MASK;
             if v < Q {
                 return Fq(v);
             }
