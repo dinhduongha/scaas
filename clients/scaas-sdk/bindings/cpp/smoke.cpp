@@ -302,7 +302,8 @@ int main(int argc, char **argv) {
     // the refusals by code
     {
         namespace fs = std::filesystem;
-        auto root = fs::temp_directory_path() / ("scaas-sdk-cpp-user-profiles-" + std::to_string(std::random_device{}()));
+        auto root =
+            fs::temp_directory_path() / ("scaas-sdk-cpp-user-profiles-" + std::to_string(std::random_device{}()));
         fs::create_directory(root);
         fs::permissions(root, fs::perms::owner_all, fs::perm_options::replace);
         auto ps = s::user_profiles_new_blocking(

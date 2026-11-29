@@ -504,3 +504,12 @@ W7 | features (check_test_features; feature_tree) | ca79b533a + W7 SDK files | 0
 W7 | sdk-wasm (check wasm32 vault,account,wallet,evm; clippy wasm32 + all-targets with wasm) | ca79b533a + W7 SDK files | 0 | clean
 W7 | docs (check; test_docs_check; paths), rename gate, rustfmt of the touched files | ca79b533a + W7 SDK files | 0 | 0 errors (8 old budgets); ok; 0; 0 hits; clean
 W7 | open: the one regeneration (controller: after the binding-tools lane), then ffi + FRB + every bind-<lang> smoke, bind-gen --check, the w7 mutants (Python smoke) | - | - | ffi/, bindings/ written, not committed; fmt py / c / dart parts need the bumped tool pins (ruff 0.17.6, clang-format 23) locally
+W7F | sdk-uniffi (binding tests uniffi+user-profile and sync-api+user-profile; lib binding::tests; sync_cpp::tests; clippy both) | 86aa4802a | 0 | 21 passed, 0 failed; clippy clean
+W7F | sdk-up (--test user_profile, --lib user_profile with user-profile,test-hooks; --test config; --lib vault) | 86aa4802a | 0 | 97 passed, 0 failed
+W7F | sdk-clippy (user-profile,test-hooks; default) | 86aa4802a | 0 | clean
+W7F | ffi (clippy default and uniffi; cargo test) | 86aa4802a | 0 | 1 passed; clean
+W7F | prof (scaas-profile test default and test-hooks; clippy both) | 86aa4802a | 0 | 186 passed, 0 failed; clean
+W7F | cli (default; dev-chain-profiles; clippy dev-chain-profiles) | 86aa4802a | 0 | 95 passed, 0 failed; clean (default build's unused-helper warnings in tests/cli.rs: TODO 2e0b0, pre-existing)
+W7F | fmt (format.sh --check, every part, pinned ruff 0.17.6 / clang-format 23.1.5 / Prettier 3.10.1) | 86aa4802a | 0 | smoke.cpp reflowed (one line over 120); dart part not checked locally (local Dart 3.12.2 under the pin; files W7 does not touch), CI checks it
+W7F | docs (check; test_docs_check; paths), rename gate | 86aa4802a | 0 | 0 errors (8 old budgets); ok; 0; 0 hits
+W7F | not re-run on the merged tree: bind-<lang>, bind-gen --check (the merge moved no SDK source or binding input: only gas/reference.json, deny/audit files) | - | - | ran green at df551cd88
