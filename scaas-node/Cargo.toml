@@ -36,7 +36,8 @@ eth-keystore = "0.5"
 hmac = "0.13"
 rand = "0.8"
 ripemd = "0.2"
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+# TLS through scaas-rpc (src/tls.rs: rustls, ring, webpki-roots); every client is built by scaas_rpc::tls
+reqwest = { version = "0.13", default-features = false, features = ["json"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"

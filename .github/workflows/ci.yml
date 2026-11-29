@@ -17,6 +17,8 @@
 #   contract-sui:      test.sh sui (sui move test; sui CLI 1.81.0, testnet-v1.81.0)
 #   contract-cosmos:   test.sh cosmos (cargo test)
 #   contract-ton:      test.sh ton (npm ci; npm test = tact build + jest; Node 26.8.1)
+#   After the cargo deny / cargo audit of scaas-rpc, scaas-pqz-verifier, scaas-node, scaas-sdk and pqchat-core: cargo tree --locked
+#                  --target all -e all -i aws-lc-rs prints nothing (TLS is scaas-rpc's src/tls.rs: rustls, ring, webpki-roots).
 #   Every cargo deny / cargo audit below: cargo-deny 0.20.2, cargo-audit 0.22.2 (taiki-e/install-action at the pinned SHA), after
 #                  scripts/vendor.sh install (cargo metadata needs vendor/falcon-rs-0.3.1; without it cargo deny fails with no advisory output);
 #                  cargo deny --locked ... check -D index-failure (without the crates.io index the yanked check is otherwise skipped with a
@@ -582,6 +584,11 @@ jobs:
         run: |
           cargo deny --locked check -D index-failure
           cargo audit
+      # reqwest 0.13 is built `rustls-no-provider`; TLS is scaas-rpc's src/tls.rs (ring, webpki-roots): no aws-lc-rs in the graph
+      - name: aws-lc-rs stays out of the graph
+        run: |
+          out=$(cargo tree --locked --target all -e all -i aws-lc-rs 2>/dev/null)
+          if [ -n "$out" ]; then echo "$out"; echo "::error::aws-lc-rs is in the graph"; exit 1; fi
       - uses: foundry-rs/foundry-toolchain@v1
         with:
           version: v1.8.5
@@ -628,6 +635,11 @@ jobs:
         run: |
           cargo deny --locked check -D index-failure
           cargo audit
+      # reqwest 0.13 is built `rustls-no-provider`; TLS is scaas-rpc's src/tls.rs (ring, webpki-roots): no aws-lc-rs in the graph
+      - name: aws-lc-rs stays out of the graph
+        run: |
+          out=$(cargo tree --locked --target all -e all -i aws-lc-rs 2>/dev/null)
+          if [ -n "$out" ]; then echo "$out"; echo "::error::aws-lc-rs is in the graph"; exit 1; fi
       # the RUSTSEC-2026-0387 accept rests on it (CTR-PQZ-28 Change, review VK-11): alloy's PrivateKeySigner is a dev-dependency
       - name: alloy-signer-local stays out of the normal graph
         run: |
@@ -668,6 +680,11 @@ jobs:
         run: |
           cargo deny --locked check -D index-failure
           cargo audit
+      # reqwest 0.13 is built `rustls-no-provider`; TLS is scaas-rpc's src/tls.rs (ring, webpki-roots): no aws-lc-rs in the graph
+      - name: aws-lc-rs stays out of the graph
+        run: |
+          out=$(cargo tree --locked --target all -e all -i aws-lc-rs 2>/dev/null)
+          if [ -n "$out" ]; then echo "$out"; echo "::error::aws-lc-rs is in the graph"; exit 1; fi
       - uses: foundry-rs/foundry-toolchain@v1
         with:
           version: v1.8.5 # the forge every local build, gas figure and KAT was made with (stable drifts; Amsterdam since F185)
@@ -1546,6 +1563,11 @@ jobs:
         run: |
           cargo deny --locked check -D index-failure
           cargo audit
+      # reqwest 0.13 is built `rustls-no-provider`; TLS is scaas-rpc's src/tls.rs (ring, webpki-roots): no aws-lc-rs in the graph
+      - name: aws-lc-rs stays out of the graph
+        run: |
+          out=$(cargo tree --locked --target all -e all -i aws-lc-rs 2>/dev/null)
+          if [ -n "$out" ]; then echo "$out"; echo "::error::aws-lc-rs is in the graph"; exit 1; fi
       - name: cargo test (full feature set)
         run: cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton
       - name: the test feature vectors (pqchat-core T1 rows, PqVault V9 rows)
@@ -1742,6 +1764,11 @@ jobs:
         run: |
           cargo deny --locked check -D index-failure
           cargo audit
+      # reqwest 0.13 is built `rustls-no-provider`; TLS is scaas-rpc's src/tls.rs (ring, webpki-roots): no aws-lc-rs in the graph
+      - name: aws-lc-rs stays out of the graph
+        run: |
+          out=$(cargo tree --locked --target all -e all -i aws-lc-rs 2>/dev/null)
+          if [ -n "$out" ]; then echo "$out"; echo "::error::aws-lc-rs is in the graph"; exit 1; fi
 
   # the Matrix client crate (CLI-MTX-01, CLI-PQC-20): its tests, its dependency rule, deny and audit; only when it, the trait
   # crate or pqchat-core changes. No vendor/: nothing over ua-rs. The Synapse e2e stays local.

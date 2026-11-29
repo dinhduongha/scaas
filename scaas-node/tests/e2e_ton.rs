@@ -61,7 +61,7 @@ async fn start_shim(port: u16) -> (Option<Shim>, String) {
         .spawn()
         .expect("node in PATH");
     let url = format!("http://127.0.0.1:{port}");
-    let http = reqwest::Client::new();
+    let http = scaas_rpc::tls::client();
     for _ in 0..100 {
         tokio::time::sleep(Duration::from_millis(200)).await;
         if http.get(format!("{url}/shim/state")).send().await.is_ok() {
@@ -72,7 +72,7 @@ async fn start_shim(port: u16) -> (Option<Shim>, String) {
 }
 
 async fn shim(url: &str, path: &str, body: Value) -> Value {
-    let http = reqwest::Client::new();
+    let http = scaas_rpc::tls::client();
     let r = if body.is_null() {
         http.get(format!("{url}{path}")).send().await
     } else {

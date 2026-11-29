@@ -57,7 +57,7 @@ scaas-rpc = { path = "../scaas-rpc", default-features = false }
 alloy = { version = "~2.6", default-features = false, features = ["std"] }
 # the e2e's test-only Matrix client over Synapse's client-server API (plan T11; matrix-rust-sdk is not in the offline
 # cargo cache); the SDK's graph has it already
-reqwest = { version = "0.12", default-features = false, features = ["json"] }
+reqwest = { version = "0.13", default-features = false, features = ["json"] }
 
 # `frb_expand`: set only by the bindings generator's expansion (plan T12, src/lib.rs `frb_hint!`)
 [lints.rust]

@@ -97,7 +97,7 @@ async fn serve(
     };
     rewrite(&mut v, &swap.lock().unwrap().clone(), &n);
     let url = target.lock().unwrap().clone();
-    let Ok(r) = reqwest::Client::new().post(url).json(&v).send().await else {
+    let Ok(r) = scaas_rpc::tls::client().post(url).json(&v).send().await else {
         return;
     };
     let body = r.bytes().await.unwrap_or_default();

@@ -98,7 +98,8 @@ async fn start_anvil(chain_id: u64, port: u16) -> (Anvil, String) {
     let rpc = format!("http://127.0.0.1:{port}");
     for _ in 0..50 {
         tokio::time::sleep(Duration::from_millis(100)).await;
-        let p = ProviderBuilder::new().connect_http(rpc.parse().unwrap());
+        let p =
+            ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
         if p.get_chain_id().await.is_ok() {
             break;
         }
@@ -399,7 +400,7 @@ fn external_pull_at(addr: SocketAddr) -> ExternalPull {
 }
 
 async fn balance(rpc: &str, token: Address, who: Address) -> U256 {
-    let p = ProviderBuilder::new().connect_http(rpc.parse().unwrap());
+    let p = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let data = IToken::balanceOfCall { who }.abi_encode();
     let out = p
         .call(TransactionRequest::default().to(token).input(data.into()))
@@ -491,7 +492,7 @@ fn job(id: i64, token: Address, m: &UaMtx, digest: &str, auth: Value) -> Value {
 
 /// R18 on the chain: a merged entry's receipt carries the UA events and neither address event.
 async fn merged_events_only(rpc: &str, tx: &str) {
-    let p = ProviderBuilder::new().connect_http(rpc.parse().unwrap());
+    let p = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let rc = p
         .get_transaction_receipt(tx.parse().unwrap())
         .await
@@ -721,7 +722,7 @@ async fn outbox_payment_reaches_chain_and_comes_back_final() {
         "signature": format!("0x{}", "11".repeat(65))}));
     state.lock().unwrap().jobs.extend(jobs);
     let nonce = ProviderBuilder::new()
-        .connect_http(rpc.parse().unwrap())
+        .connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap())
         .get_transaction_count(relayer.address())
         .await
         .unwrap();
@@ -767,7 +768,7 @@ async fn outbox_payment_reaches_chain_and_comes_back_final() {
         "{}",
         of(44)
     );
-    let p = ProviderBuilder::new().connect_http(rpc.parse().unwrap());
+    let p = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     assert_eq!(
         p.get_transaction_count(relayer.address()).await.unwrap(),
         nonce,
@@ -1122,7 +1123,7 @@ async fn outbox_payment_reaches_chain_and_comes_back_final() {
     let floor = scaas_node::guard::erc1271_floor(data.len());
     let w = ProviderBuilder::new()
         .wallet(EthereumWallet::from(relayer.clone()))
-        .connect_http(rpc.parse().unwrap());
+        .connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let rc = w
         .send_transaction(
             TransactionRequest::default()
@@ -1300,7 +1301,7 @@ fn order(
 async fn send(rpc: &str, from: &PrivateKeySigner, to: Address, data: Vec<u8>) {
     let p = ProviderBuilder::new()
         .wallet(EthereumWallet::from(from.clone()))
-        .connect_http(rpc.parse().unwrap());
+        .connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let r = p
         .send_transaction(TransactionRequest::default().to(to).input(data.into()))
         .await
@@ -1339,7 +1340,7 @@ alloy::sol! {
 
 /// `eth_call` then send: the return value of a state-changing call (the DEX address from `createDex`).
 async fn create(rpc: &str, from: &PrivateKeySigner, to: Address, data: Vec<u8>) -> Address {
-    let p = ProviderBuilder::new().connect_http(rpc.parse().unwrap());
+    let p = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let out = p
         .call(
             TransactionRequest::default()
@@ -1373,7 +1374,7 @@ async fn deploy_outside_token(rpc: &str, from: &PrivateKeySigner) -> Address {
     code.extend(("USD Coin".to_string(), "USDC".to_string(), U256::from(6u8)).abi_encode_params());
     let p = ProviderBuilder::new()
         .wallet(EthereumWallet::from(from.clone()))
-        .connect_http(rpc.parse().unwrap());
+        .connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let tx =
         alloy::network::TransactionBuilder::with_deploy_code(TransactionRequest::default(), code);
     p.send_transaction(tx)
@@ -1543,7 +1544,7 @@ async fn dex_order_with_a_ua_trade_order_leg() {
         .await
         .unwrap();
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-    let http = reqwest::Client::new();
+    let http = scaas_rpc::tls::client();
     let gw = "http://127.0.0.1:18651";
     let post = |path: &'static str, body: Value| {
         let http = http.clone();
@@ -1774,7 +1775,8 @@ async fn dex_order_with_a_ua_trade_order_leg() {
     let pulled = |token: Address, h: B256| {
         let rpc = rpc.clone();
         async move {
-            let p = ProviderBuilder::new().connect_http(rpc.parse().unwrap());
+            let p = ProviderBuilder::new()
+                .connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
             let out = p
                 .call(
                     TransactionRequest::default()
@@ -1909,7 +1911,7 @@ async fn dex_order_with_a_ua_trade_order_leg() {
     assert!(venue.rows().await.is_empty());
     venue.sync_once().await.unwrap();
     drain(&mut s, &mut rx).await;
-    let p = ProviderBuilder::new().connect_http(rpc.parse().unwrap());
+    let p = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let min = IToken::minNonceCall {
         from: alice.address().into_word(),
         batch: U256::from(1),
@@ -2099,7 +2101,7 @@ async fn dex_fill_below_half_settles_on_anvil() {
         .await
         .unwrap();
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-    let http = reqwest::Client::new();
+    let http = scaas_rpc::tls::client();
     let post = |body: Value| {
         let http = http.clone();
         async move {
@@ -2228,10 +2230,10 @@ async fn a_peer_landing_our_intent_makes_the_job_consumed_never_dead() {
     let dep = deploy(&rpc, chain_id, payer.address());
     let token: Address = dep["demo_token"].as_str().unwrap().parse().unwrap();
     let relayer = key(RELAYER);
-    let p = ProviderBuilder::new().connect_http(rpc.parse().unwrap());
+    let p = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let peer = ProviderBuilder::new()
         .wallet(EthereumWallet::from(key(DEPLOYER)))
-        .connect_http(rpc.parse().unwrap());
+        .connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let state = Arc::new(Mutex::new(FakeExternalPull {
         tokens: vec![format!("{token:#x}")],
         ..Default::default()
@@ -2421,7 +2423,7 @@ async fn evm_adapter_runs_the_generic_lane_runner_on_two_mnemonic_lanes() {
             LocalSigner::new(c, &k).unwrap()
         })
         .collect();
-    let p = ProviderBuilder::new().connect_http(rpc.parse().unwrap());
+    let p = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     for s in &signers {
         let _: Value = p
             .raw_request(
@@ -2520,7 +2522,7 @@ alloy::sol! {
 /// `(gas limit, max fee per gas)` of transaction `hash` (a replaced one is gone once its replacement lands).
 async fn tx_fees(rpc: &str, hash: &str) -> (u64, u128) {
     use alloy::consensus::Transaction as _;
-    let p = ProviderBuilder::new().connect_http(rpc.parse().unwrap());
+    let p = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let tx = p
         .get_transaction_by_hash(hash.parse().unwrap())
         .await
@@ -2546,7 +2548,7 @@ async fn run_outbox(s: &mut Submitter) {
 const UA_SECP256K1: u16 = 0x0108;
 
 async fn view<C: SolCall>(rpc: &str, to: Address, c: C) -> C::Return {
-    let p = ProviderBuilder::new().connect_http(rpc.parse().unwrap());
+    let p = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     C::abi_decode_returns(
         &p.call(
             TransactionRequest::default()
@@ -2702,7 +2704,7 @@ async fn ua_pay_meta_and_relay_fee_jobs_on_anvil() {
     let registry: Address = dep["ua_registry"].as_str().unwrap().parse().unwrap();
     let router: Address = dep["relay_fee_router"].as_str().unwrap().parse().unwrap();
     let (relayer, deployer) = (key(RELAYER), key(DEPLOYER));
-    let p = ProviderBuilder::new().connect_http(rpc.parse().unwrap());
+    let p = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
 
     // a derived secp256k1 UA: registered (its PoP), then funded on the token's UA ledger
     let owner = small_key(0x05ec);
@@ -3775,7 +3777,7 @@ async fn eoa_mtx_transfer_relayed_at_fee_zero_registry_zero() {
         .jobs
         .push(job(2, token, &derived, "0x", sign(&payer, &d, &derived)));
     let n0 = ProviderBuilder::new()
-        .connect_http(rpc.parse().unwrap())
+        .connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap())
         .get_transaction_count(key(RELAYER).address())
         .await
         .unwrap();
@@ -3794,7 +3796,7 @@ async fn eoa_mtx_transfer_relayed_at_fee_zero_registry_zero() {
         "{r2}"
     );
     let n1 = ProviderBuilder::new()
-        .connect_http(rpc.parse().unwrap())
+        .connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap())
         .get_transaction_count(key(RELAYER).address())
         .await
         .unwrap();
@@ -4115,7 +4117,7 @@ async fn gateway_doors_end_to_end() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let gw_url = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-    let http = reqwest::Client::new();
+    let http = scaas_rpc::tls::client();
     let post = |path: &str, body: Value| {
         let (http, url) = (http.clone(), format!("{gw_url}{path}"));
         async move {
@@ -4179,7 +4181,7 @@ async fn gateway_doors_end_to_end() {
         U256::from(1u64)
     );
     // R18: the token emitted the UA events of both, never an address one
-    let p = ProviderBuilder::new().connect_http(rpc.parse().unwrap());
+    let p = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let logs = p
         .get_logs(
             &alloy::rpc::types::Filter::new()
@@ -4227,7 +4229,7 @@ async fn mandate_payment_relayed_by_an_eoa_delegate() {
     code.extend((owner.address().into_word(), uid, Address::ZERO, false).abi_encode_params());
     let p = ProviderBuilder::new()
         .wallet(EthereumWallet::from(key(DEPLOYER)))
-        .connect_http(rpc.parse().unwrap());
+        .connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let tx =
         alloy::network::TransactionBuilder::with_deploy_code(TransactionRequest::default(), code);
     let wallet = p
@@ -4570,7 +4572,7 @@ async fn relayed_zether_proof_under_the_ua_tag() {
     );
     // the prover binds the unshield of 20 to it; `namedCall` gives the typed message and the digest the payer signs
     let block = ProviderBuilder::new()
-        .connect_http(rpc.parse().unwrap())
+        .connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap())
         .get_block_number()
         .await
         .unwrap();
@@ -4646,7 +4648,7 @@ async fn relayed_zether_proof_under_the_ua_tag() {
         "the payer's lane moved"
     );
     let rc = ProviderBuilder::new()
-        .connect_http(rpc.parse().unwrap())
+        .connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap())
         .get_transaction_receipt(tx_of(&state, 1).parse().unwrap())
         .await
         .unwrap()
@@ -4690,7 +4692,7 @@ async fn regulated_token(
     holder: Address,
 ) -> (Value, Address, Address) {
     let admin = Address::repeat_byte(0xad);
-    let p = ProviderBuilder::new().connect_http(rpc.parse().unwrap());
+    let p = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let _: Value = p
         .raw_request("anvil_setCode".into(), (admin, "0x00"))
         .await
@@ -5036,7 +5038,7 @@ async fn regulated_transfer_refused_frozen() {
     );
     let d = token_domain(&dep, chain_id, token);
     let sent_before = ProviderBuilder::new()
-        .connect_http(rpc.parse().unwrap())
+        .connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap())
         .get_transaction_count(key(RELAYER).address())
         .await
         .unwrap();
@@ -5059,7 +5061,7 @@ async fn regulated_transfer_refused_frozen() {
         "{r}"
     );
     let sent_after = ProviderBuilder::new()
-        .connect_http(rpc.parse().unwrap())
+        .connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap())
         .get_transaction_count(key(RELAYER).address())
         .await
         .unwrap();
@@ -5230,7 +5232,7 @@ async fn pqz_rotation_on_anvil() {
         "another UA has none"
     );
     // the indexer's rows of the registry's events
-    let pr = ProviderBuilder::new().connect_http(rpc.parse().unwrap());
+    let pr = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let head = pr.get_block_number().await.unwrap();
     let logs = pr
         .get_logs(&scaas_node::indexer::pay_filter_with(
@@ -5297,7 +5299,7 @@ async fn deploy_code(rpc: &str, from: &PrivateKeySigner, code: Vec<u8>) -> Addre
     use alloy::network::TransactionBuilder;
     let p = ProviderBuilder::new()
         .wallet(EthereumWallet::from(from.clone()))
-        .connect_http(rpc.parse().unwrap());
+        .connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let r = p
         .send_transaction(TransactionRequest::default().with_deploy_code(code))
         .await
@@ -5720,7 +5722,7 @@ async fn offchain_stack_vf(chain_id: u64, vf: u64) -> OffchainStack {
             .collect::<Vec<_>>(),
     );
     libs.extend(ms.iter().copied());
-    let pr = ProviderBuilder::new().connect_http(rpc.parse().unwrap());
+    let pr = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let mut hashes = Vec::new();
     for l in &libs {
         hashes.push(keccak256(pr.get_code_at(*l).await.unwrap()));
@@ -5919,7 +5921,8 @@ impl OffchainStack {
         own_tag: B256,
     ) -> (Value, Vec<u8>, Vec<u8>) {
         use scaas_node::abi::{IPqzToken, UAMetaTransaction};
-        let pr = ProviderBuilder::new().connect_http(self.rpc.parse().unwrap());
+        let pr = ProviderBuilder::new()
+            .connect_reqwest(scaas_rpc::tls::client(), self.rpc.parse().unwrap());
         let block = pr.get_block_number().await.unwrap();
         let lanes = |n: usize, b: u8| -> Vec<u8> {
             (0..n / 8)
@@ -6081,7 +6084,8 @@ impl OffchainStack {
 
     /// The token's rows of the whole chain through the indexer's decoder and joins, with the health state stamped.
     async fn rows(&self) -> Vec<Value> {
-        let pr = ProviderBuilder::new().connect_http(self.rpc.parse().unwrap());
+        let pr = ProviderBuilder::new()
+            .connect_reqwest(scaas_rpc::tls::client(), self.rpc.parse().unwrap());
         let head = pr.get_block_number().await.unwrap();
         let logs = pr
             .get_logs(&scaas_node::indexer::pay_filter(
@@ -6231,7 +6235,8 @@ async fn pqz_offchain_transfer_on_anvil() {
         "the statement the node rebuilt"
     );
     let rows = st.rows().await;
-    let pr = ProviderBuilder::new().connect_http(st.rpc.parse().unwrap());
+    let pr =
+        ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), st.rpc.parse().unwrap());
     for (id, stmt, proof) in [(1, &stmt1, &proof1), (2, &stmt2, &proof2)] {
         let hash: B256 = last(id)["tx_hash"]
             .as_str()
@@ -6337,7 +6342,8 @@ async fn pqz_debit_with_own_tag_on_anvil() {
         .find(|r| r["event"] == "ConfidentialTransfer")
         .unwrap_or_else(|| panic!("no ConfidentialTransfer: {rows:?}"));
     let blob: Address = row["blob"].as_str().unwrap().parse().unwrap();
-    let pr = ProviderBuilder::new().connect_http(st.rpc.parse().unwrap());
+    let pr =
+        ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), st.rpc.parse().unwrap());
     let code = pr.get_code_at(blob).await.unwrap();
     let d = &code[1..]; // SSTORE2: a STOP byte, then the data
     let n = usize::from(d[d.len() - 1]);
@@ -6476,7 +6482,8 @@ async fn pqz_revoked_verifier_on_anvil() {
         seen.lock().unwrap().is_empty(),
         "nothing fetched for a revoked verifier"
     );
-    let pr = ProviderBuilder::new().connect_http(st.rpc.parse().unwrap());
+    let pr =
+        ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), st.rpc.parse().unwrap());
     assert_eq!(
         pr.get_transaction_count(key(RELAYER).address())
             .await
@@ -6705,7 +6712,7 @@ async fn liquidity_pre_checks_on_a_chain() {
         ..Default::default()
     }));
     let external_pull = external_pull_at(start_fake(state.clone()).await);
-    let pr = ProviderBuilder::new().connect_http(rpc.parse().unwrap());
+    let pr = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let sends = || async {
         pr.get_transaction_count(key(RELAYER).address())
             .await
@@ -7593,7 +7600,7 @@ async fn ua_line_two_generations_on_anvil() {
         "setKemKey on generation 2: {l}"
     );
     // the indexer reads both generations and keeps generation 1's `UARegistered`
-    let pr = ProviderBuilder::new().connect_http(rpc.parse().unwrap());
+    let pr = ProviderBuilder::new().connect_reqwest(scaas_rpc::tls::client(), rpc.parse().unwrap());
     let head = pr.get_block_number().await.unwrap();
     let logs = pr
         .get_logs(&scaas_node::indexer::pay_filter_with(

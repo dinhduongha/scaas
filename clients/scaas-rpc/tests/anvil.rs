@@ -62,7 +62,7 @@ fn anvil() -> Anvil {
 }
 
 async fn rpc(url: &str, method: &str, params: Value) -> Value {
-    let r: Value = reqwest::Client::new()
+    let r: Value = scaas_rpc::tls::client()
         .post(url)
         .json(&json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}))
         .send()
