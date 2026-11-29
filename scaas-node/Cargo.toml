@@ -58,7 +58,7 @@ scaas-rpc = { path = "../clients/scaas-rpc", features = [
 ] }
 # Node store (R88/R111): SQLite now, PostgreSQL/MySQL in P1b. No default features: no `any`, no `json`.
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "migrate", "macros"] }
-stellar-xdr = { version = "28", features = ["base64"] }
+stellar-xdr = { version = "30", features = ["base64"] }
 tokio = { version = "1", features = ["full"] }
 toml = "0.8"
 tower = { version = "0.5", features = ["limit", "util"] }
