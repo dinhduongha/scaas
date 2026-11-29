@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+# Zether anonymity research spike (docs/superpowers/plans/2026-11-30-zether-anonymity-spike.md): the pool withdraw
+# circuit (grade Z-c) in PLONK / KZG over BLS12-381 (ARCH-POS-31), proved and verified natively, and the generator of
+# the forge harness's inputs (smartcontracts/evm/test/research/zether-anonymity/). Research only, not built by CI.
+# UNAUDITED.
+[package]
+name = "zether-anonymity-spike"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "LicenseRef-Vegan-Community-1.0"
+
+[dependencies]
+# Jellyfish (Espresso Systems, MIT) is published from git only, on arkworks 0.5. ARCH-POS-30 exception for this research
+# crate: arkworks 0.5, not 0.6, held by jf-plonk 0.8.0 (its newest tag); ends with a Jellyfish release on 0.6.
+jf-plonk = { git = "https://github.com/EspressoSystems/jellyfish", tag = "jf-plonk-v0.8.0", version = "0.8.0", features = ["test-srs"] }
+jf-relation = { git = "https://github.com/EspressoSystems/jellyfish", tag = "jf-relation-v0.5.0", version = "0.5.0" }
+ark-bls12-381 = "0.5"
+ark-ec = "0.5"
+ark-ff = "0.5"
+ark-poly = "0.5"
+ark-serialize = "0.5"
+ark-std = "0.5"
+hex = "0.4"
+# ARCH-POS-30 exception: rand_core 0.6 generation, held by ark-std 0.5 (rand 0.8), as zether-prover
+rand_chacha = "0.3"
+serde_json = "1"
+sha3 = "0.12"
+
+[profile.dev]
+opt-level = 3

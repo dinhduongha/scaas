@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+# cargo-deny policy of the Zether anonymity research spike (not built by CI): `cargo deny --locked check`.
+# The licence list is clients/ua-rs/deny.toml's (permissive only).
+
+[advisories]
+version = 2
+yanked = "deny"
+unsound = "all"
+unmaintained = "all"
+# All three reach the graph through arkworks 0.5, held by Jellyfish (research note §11.1); research code, never shipped.
+ignore = [
+  { id = "RUSTSEC-2024-0436", reason = "paste: proc macro of ark-ff 0.5, build-time only, not in the runtime" },
+  { id = "RUSTSEC-2024-0388", reason = "derivative: proc macro of ark-crypto-primitives 0.5 and jf-pcs, build-time only" },
+  { id = "RUSTSEC-2025-0055", reason = "tracing-subscriber 0.2.25 via ark-relations 0.5: nothing here installs a subscriber or logs input" },
+]
+
+[licenses]
+version = 2
+allow = [
+  "MIT",
+  "MIT-0",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "BSL-1.0",
+  "CC0-1.0",
+  "Unicode-3.0",
+  "Unlicense",
+  "Zlib",
+]
+confidence-threshold = 0.9
+
+# espresso-systems-common 0.4.0 (git, under jf-plonk) names no licence in its manifest: cargo-deny reads its LICENSE (MIT).
+[licenses.private]
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+# Jellyfish is published from git only (Z1, research note §11.1); its crates pull two git crates of the same owner.
+allow-git = [
+  "https://github.com/EspressoSystems/jellyfish",
+  "https://github.com/espressosystems/espresso-systems-common",
+  "https://github.com/arkworks-rs/spongefish.git",
+]

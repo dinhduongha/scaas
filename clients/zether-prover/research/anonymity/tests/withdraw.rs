@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The withdraw circuit (grade Z-c): the positive control first, then one change per negative.
+
+use ark_bls12_381::{Bls12_381, Fr};
+use ark_ff::One;
+use jf_plonk::proof_system::{PlonkKzgSnark, UniversalSNARK};
+use jf_plonk::transcript::SolidityTranscript;
+use jf_relation::Circuit;
+use rand_chacha::rand_core::SeedableRng;
+use rand_chacha::ChaCha20Rng;
+use zether_anonymity_spike::circuit::{build, constrain, Poseidon, WithdrawWitness};
+use zether_anonymity_spike::poseidon::hash2;
+use zether_anonymity_spike::spike::{example_witness, setup};
+
+type Snark = PlonkKzgSnark<Bls12_381>;
+
+fn prove_verify(wit: &WithdrawWitness, verify_pi: &[Fr]) -> Result<(), jf_plonk::PlonkError> {
+    let c = build(wit).expect("satisfiable circuit");
+    let (pk, vk) = setup(&c);
+    let mut rng = ChaCha20Rng::seed_from_u64(7);
+    let proof = Snark::prove::<_, _, SolidityTranscript>(&mut rng, &c, &pk, None)?;
+    Snark::verify::<SolidityTranscript>(&vk, verify_pi, &proof, None)
+}
+
+#[test]
+fn hash2_gadget_equals_native() {
+    let mut c = jf_relation::PlonkCircuit::<Fr>::new_turbo_plonk();
+    let (x, y) = (Fr::from(11u64), Fr::from(12u64));
+    let (xv, yv) = (c.create_variable(x).unwrap(), c.create_variable(y).unwrap());
+    let out = Poseidon::new(&mut c)
+        .unwrap()
+        .hash2(&mut c, 5, xv, yv)
+        .unwrap();
+    assert_eq!(c.witness(out).unwrap(), hash2(5, x, y));
+    c.check_circuit_satisfiability(&[]).unwrap();
+}
+
+#[test]
+fn positive_proves_and_verifies() {
+    let wit = example_witness();
+    let c = build(&wit).unwrap();
+    c.check_circuit_satisfiability(&wit.public_inputs())
+        .unwrap();
+    prove_verify(&wit, &wit.public_inputs()).unwrap();
+}
+
+#[test]
+fn wrong_path_unsatisfiable() {
+    let mut wit = example_witness();
+    wit.path[7] += Fr::one();
+    let c = build(&wit).unwrap();
+    assert!(c
+        .check_circuit_satisfiability(&wit.public_inputs())
+        .is_err());
+}
+
+/// The witness unchanged, one public input changed: the circuit must refuse it (each constraint on its own).
+fn public_input_changed_unsatisfiable(slot: usize) -> bool {
+    let wit = example_witness();
+    let mut pi = wit.public_inputs();
+    pi[slot] += Fr::one();
+    let c = constrain(&wit, pi).unwrap();
+    c.check_circuit_satisfiability(&pi).is_err()
+}
+
+#[test]
+fn nullifier_changed_unsatisfiable() {
+    assert!(public_input_changed_unsatisfiable(1));
+}
+
+#[test]
+fn change_leaf_changed_unsatisfiable() {
+    assert!(public_input_changed_unsatisfiable(2));
+}
+
+#[test]
+fn amount_changed_unsatisfiable() {
+    assert!(public_input_changed_unsatisfiable(3));
+}
+
+#[test]
+fn overspend_unsatisfiable() {
+    let mut wit = example_witness();
+    wit.w = wit.v - wit.fee + 1;
+    let c = build(&wit).unwrap();
+    assert!(c
+        .check_circuit_satisfiability(&wit.public_inputs())
+        .is_err());
+}
+
+#[test]
+fn amount_changed_fails() {
+    let wit = example_witness();
+    let mut pi = wit.public_inputs();
+    pi[3] += Fr::one();
+    assert!(prove_verify(&wit, &pi).is_err());
+}
+
+#[test]
+fn fee_changed_fails() {
+    let wit = example_witness();
+    let mut pi = wit.public_inputs();
+    pi[4] += Fr::one();
+    assert!(prove_verify(&wit, &pi).is_err());
+}
+
+#[test]
+fn context_changed_fails() {
+    let wit = example_witness();
+    let mut pi = wit.public_inputs();
+    pi[5] += Fr::one();
+    assert!(prove_verify(&wit, &pi).is_err());
+}
