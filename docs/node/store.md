@@ -425,7 +425,8 @@ CREATE TABLE pool_job_dep (chain_key TEXT NOT NULL, child_uid BIGINT NOT NULL, p
   parent_journaled INTEGER NOT NULL DEFAULT 0,  -- 1 from the parent's leased -> signed: a fee-deferred parent's link
                                                 -- is then not cancellable and not ended by its valid_until
   PRIMARY KEY (chain_key, child_uid));
--- attached request authorizations of a step 2 (NODE-JOB-35, NODE-JOB-36): seq 0 the first, + 1 per replacement
+-- request authorizations of a pool job's verdict requests: a step 2's attached ones (NODE-JOB-35, NODE-JOB-36) and the
+-- node's own, signed by the lane key for every other class (NODE-JOB-34): seq 0 the first, + 1 per replacement or renewal
 CREATE TABLE pool_request_auth (job_uid BIGINT NOT NULL, seq INTEGER NOT NULL,
   payload_hash BLOB NOT NULL,            -- NODE-JOB-04's hash of the attached fields; kept for the job's retention
   verifier BLOB NOT NULL, pqz_verifier_epoch BIGINT NOT NULL, verdict_valid_until BIGINT NOT NULL, expires_at BIGINT NOT NULL,
@@ -446,7 +447,9 @@ CREATE TABLE pool_verdict_part (job_uid BIGINT NOT NULL, seq INTEGER NOT NULL, w
   PRIMARY KEY (job_uid, seq, writer));
 ```
 
-A `pool_request_auth` row is written before its request's first dispatch, under the job row's lock. Its retrieval
+A `pool_request_auth` row is written before its request's first dispatch, under the job row's lock, for every pool
+verdict request: a step 2's attachment and the node's own request of every other class (a renewal of a journaled job
+included; `payload_hash` over its fields, `request_sig` its lane-key authorization). Its retrieval
 material (`request_sig`, `reply_master`, `signers`) and its `pool_verdict_part` rows are kept while a verdict over it can
 still be used (its digest's `validUntil` and epoch current), not only until `expiresAt`, across a restart and across a
 replacement attachment, and cleared when that stops; the row itself, with `payload_hash`, stays until the job row is
@@ -456,7 +459,9 @@ dispatch of a usable row before its `expiresAt`, fetches each kept request's res
 and uses the first usable verdict. `reply_master` opens only that request's results, which are self-authenticating; it is
 no key of anyone ([NODE-GEN-01](README.md#NODE-GEN-01)). Pin: a mailbox-only path, a node restart between the request's
 expiry at 12:02 and the second part's arrival at 12:03, the depositor offline: the verdict assembled and the job
-completed.
+completed; a journaled step B's sealed renewal answered `202`, the node restarted, the verifier offline with the
+result in its mailbox: the result fetched by `resultId(w)` from the kept `reply_master`, then a fresh round's reads and
+one operation bump.
 
 ### <a id="mesh-tables"></a>4.1 Mesh tables
 

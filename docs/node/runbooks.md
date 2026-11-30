@@ -219,8 +219,9 @@ refuses to lease (correct).
    `scaas-node addresses --config $CFG` on every host holding the mnemonic; explorer txs after `journal_max`.
 2. Second user or unknown sender ⇒ the mnemonic is **exposed**: security incident. In this order: the exposed lanes
    stay quarantined (they lease nothing); KC creates a new mnemonic; each unexplained pool winner (NODE-RUN-03) is
-   adopted with `lane accept-nonce --confirm-winner <nonce>:<hash>` (node stopped), so its job settles by the chain's
-   state and its rows clear; only then NO moves every lane (RB-03 step 6, `409 LANE_BUSY` until those rows are
+   adopted (node stopped): `scaas-node lane accept-nonce --chain $C --lane $L --config $CFG` previews it, then the same
+   with `--confirm <pending−1> --confirm-winner <nonce>:<hash>` (also when `pending − 1 = journal_max`, NODE-RUN-03), so
+   its job settles by the chain's state (the chain paused, tracking) and its rows clear; only then NO moves every lane (RB-03 step 6, `409 LANE_BUSY` until those rows are
    terminal) and drains old lanes.
 3. Only after a restore of this store (RB-08), with node stopped: `scaas-node lane accept-nonce --chain $C --lane $L
    --config $CFG` without `--confirm` prints the adopted nonces and the unexplained pool winners; **any nonce whose
@@ -531,8 +532,10 @@ cadence ⇒ P3. An untested restore is not a restore.
 
 Optional when the risk applies: indexer kill (stall alert), lying RPC (divergence, no range written), guardian
 `disableWrap` on a testnet multi-underlying token, cutover rehearsal (per production cutover). A failed drill is a P3
-with an owner and a date. Tests: `accept-nonce` refuses when `pending − 1 ≤ journal_max`, when an endpoint is missing,
-or with a wrong `--confirm`, and lists an unmatched digest; an adopted head is replaced by a gap-filler; restore drill:
+with an owner and a date. Tests: `accept-nonce` refuses when `pending − 1 ≤ journal_max` and no unexplained pool winner is
+listed, when an endpoint is missing, or with a wrong `--confirm` or `--confirm-winner`, and lists an unmatched digest;
+with `pending − 1 = journal_max` and an unexplained pool winner it adopts that winner by `--confirm-winner`, then the
+paused lane tracks it, the job settles, its claim is released and the lane is removed; an adopted head is replaced by a gap-filler; restore drill:
 a job cancelled after the backup point is never leased; start-time final-hash recheck on a forked devnet; audit
 verification detects one edited row.
 

@@ -562,8 +562,10 @@ simulation.** Status: **SPECIFIED**.
   journaled, [NODE-JOB-32](#NODE-JOB-32)), the block bound as `POOL_REPROVE`; a journaled job's only at its settlement
   ([below](#pool-settlement)), read there on final blocks only, never the clock: the block bound passed when the newest
   final block's number is above `valid_until_block`, the time bound when its timestamp is above `valid_until`; while
-  the clock is past `valid_until` and the newest final block passes neither, a settlement that reaches the bounds (no
-  consumption) waits, nothing settled, so a node settling at once and one recovering later give the same answer. Pin:
+  the clock is past `valid_until` and the newest final block passes neither, a settlement whose outcome that order
+  decides waits, nothing settled (not one that the consumption read or other final evidence decides, nor a link whose
+  dependency row marks its parent journaled, whose time bound does not apply), so a node settling at once and one
+  recovering later give the same answer. Pin:
   a job whose block bound passes
   first and one whose time bound passes first, each ended by its own bound only, also when both have passed when read;
   a journaled job whose first block above its block bound is canonical but not final (timestamp below `valid_until`)
@@ -616,8 +618,8 @@ simulation.** Status: **SPECIFIED**.
   existing gap-filler's bump included). An operation replacement is tried only when that count equals the nonce (every
   earlier nonce of the lane used there); below it the round defers the replacement, every hash still tracked (a
   replacement simulated without the lane's earlier pending transactions could be refused for their absence, e.g. a
-  later deposit's subject nonce). A renewal not answered within the round (`202`) defers it too: the next round, the
-  verdict kept, makes its reads afresh. The operation cannot serve when it is gone from the mempool at cold start
+  later deposit's subject nonce). A renewal ends the round whichever way it is answered (`200`, or `202` and a later
+  fetch): the next round, the verdict kept, makes its reads afresh before any simulation or signing. The operation cannot serve when it is gone from the mempool at cold start
   ([NODE-LANE-04](submit-lanes.md#NODE-LANE-04)), when that read finds its record written, when one of its bounds has
   passed, when its nonce's `pool_nonce_tx` rows carry an earlier `restore_epoch` than the store's (journaled before a
   restore, whose backup may predate a decision made here, [RB-08](runbooks.md#rb-08-restore)), when its verdict
@@ -728,7 +730,11 @@ simulation.** Status: **SPECIFIED**.
   whose renewal answers `202` and arrives after a final block past its block bound: zero operation bumps, the gap-filler;
   the same renewal arriving with the bounds live: the next round's reads, then one bump; the newest final block with a
   fitting verifier and the head with a rotation to an unfit quorum, a step 2 with no usable attachment: `queued` under
-  `POOL_QUORUM_UNFIT`, zero `POOL_REQUEST_AUTH` events.
+  `POOL_QUORUM_UNFIT`, zero `POOL_REQUEST_AUTH` events; required build tests: one usable verdict
+  delivered once by a delayed `200` and once by `202` and a fetch, a final block past the block bound observed before
+  either is used: zero operation bumps in both; at one final block lagging the clock past `valid_until`: a protected
+  link's gap-filler settled back to `queued`, a job whose proof-bound key is superseded there `dead` with
+  `POOL_REPROVE`, an ordinary job whose bounds' order is still open kept journaled.
 - **Admission after acceptance.** At lease and at release (reads at the pinned block, never an HTTP answer): a first
   spend needs its nullifier unspent, a link its link record present and not landed, a step B its step-A record
   unconsumed and, with the link, the link landed, a step 2 its credit unconsumed. A record already written is the job's
@@ -961,7 +967,9 @@ proof-system id, renewed by request class, held back while over the gas fit, fit
   single verifier's verdict or a member's part, `202` pending (fetched by `GET /v1/pqz-verify/{requestId}` or, sealed, by
   `resultId`), or a refusal by name; a request is sent direct or sealed (VS-20, VS-30). [NODE-JOB-22](#NODE-JOB-22)'s
   `POST /v1/pqz-verdict` ([ops.md](ops.md#pqz-verifier)) serves only its twelve debits, until VS-71 (a) moves them
-  (C6); no pool entry, step 1 included, is fetched there. The node dials the operator's `[pqz_verifier] endpoints` as
+  (C6); no pool entry, step 1 included, is fetched there. Every such request, the node's own (a renewal included) as a
+  step 2's attachment, has its `pool_request_auth` row and retrieval material written before its first dispatch
+  ([NODE-STO-11](store.md#NODE-STO-11)), so a `202` survives a restart. The node dials the operator's `[pqz_verifier] endpoints` as
   configured (a toml dial target, [NODE-STO-03](store.md#NODE-STO-03); a loopback verifier included); an `msig`
   verifier's members' descriptor URLs, which come from the chain, only through the SSRF guard
   ([admin-auth.md](admin-auth.md#mesh-peer-url)) at every dial, retries and dials after a restart included, no redirects

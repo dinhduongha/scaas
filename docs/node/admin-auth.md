@@ -234,7 +234,7 @@ credential CLIs above); read-only ones take no lock:
 
 ```bash
 scaas-node store init|restored --config node.toml       # restored: restore_epoch + 1, every chain paused, purge
-scaas-node lane accept-nonce --chain <key> --lane <label> [--confirm <n>] --config node.toml     # NODE-RUN-03
+scaas-node lane accept-nonce --chain <key> --lane <label> [--confirm <n> [--confirm-winner <nonce>:<hash> …]] --config node.toml  # NODE-RUN-03
 scaas-node index reset --chain <key> --to <block> --confirm <block> --config node.toml          # NODE-OPS-12 (c)
 scaas-node addresses [--chain <key> --labels] --config node.toml                               # read-only
 scaas-node report usage --from <day> --to <day> [--prices prices.csv] [--format csv|json]      # read-only, ops.md#finops
