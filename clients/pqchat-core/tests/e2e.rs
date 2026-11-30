@@ -1306,12 +1306,13 @@ impl Drop for RemoveOnDrop {
 #[cfg(feature = "user-profile")]
 async fn landed(sdk: &Arc<scaas_sdk::Sdk>, rpc: &str, call: scaas_sdk::app_core::AppCall) {
     let quote = call.quote.quote.clone();
+    let (selector, from) = common::chain::call_key(&call);
     let op = sdk.wallet().submit_native_send(call.quote).await.unwrap();
     let s = common::chain::follow(sdk, op).await;
-    let scaas_sdk::OpState::Landed { hash, .. } = &s else {
+    let scaas_sdk::OpState::Landed { block, .. } = &s else {
         panic!("{s:?}")
     };
-    common::chain::receipt_within(rpc, hash, &quote);
+    common::chain::receipt_within(rpc, *block, &from, &selector, &quote);
 }
 
 /// A delivery on a chain store followed to `Landed`.

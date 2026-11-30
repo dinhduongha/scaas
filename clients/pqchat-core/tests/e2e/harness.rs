@@ -328,6 +328,7 @@ impl World {
             "the harness sends no regular gas above 2^24 ({regular})"
         );
         let quote = call.quote.quote.clone();
+        let (selector, from) = call_key(&call);
         let op = self
             .l
             .sdk
@@ -335,10 +336,15 @@ impl World {
             .submit_native_send(call.quote)
             .await
             .unwrap();
-        self.follow_landed(op).await;
-        // review X-2: the receipt held to the quote
-        let hash = self.txs.lock().unwrap().last().cloned().unwrap();
-        crate::common::chain::receipt_within(&self.l.rpc, &hash, &quote);
+        let s = follow(&self.l.sdk, op).await;
+        match s {
+            OpState::Landed { block, hash } => {
+                self.txs.lock().unwrap().push(hash);
+                // review X-2: the receipt held to the quote
+                receipt_within(&self.l.rpc, block, &from, &selector, &quote);
+            }
+            s => panic!("{s:?}"),
+        }
     }
 
     pub async fn delivered(&self, d: &Delivery) {

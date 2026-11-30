@@ -254,7 +254,22 @@ pub fn profile_of(
         router: None,
         finality,
         tx_gas_cap: Some(TX_CAP),
-        gas: Default::default(),
+        // review X-1: this chain has no ML-DSA precompile, so a 0x0131 signer's check runs the registry's cached path, which
+        // the reference table's (precompile) row does not describe; the chain's own verify row bounds it: the deploy's cap of
+        // that path, 5,950,000 (DeployBase `CAP_MLDSA65`; `test/ua/PqGas.t.sol` `test_gas_mldsaCache`: the worst accepting
+        // input's least working gas + 30,000 at most the cap), the registry forwarding at most the cap, plus 150,000 for the
+        // registry's own check and the expanded key's reads (the precompile row's whole is 122,562)
+        gas: scaas_sdk::GasRows {
+            base: vec![],
+            verify: vec![scaas_sdk::GasVerify {
+                signer: 0x0131,
+                gas: 6_100_000,
+                sig_bytes: 3328,
+                margin: 0,
+                per_item: None,
+                line: Default::default(),
+            }],
+        },
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
@@ -490,15 +505,46 @@ pub async fn follow(sdk: &Arc<Sdk>, op: String) -> OpState {
     sdk.op().state(op).await.unwrap()
 }
 
-/// The landed transaction `hash`'s receipt held to its quote `q` (ARCH-POS-33; wave-2 review X-2): the gas it used at most the
-/// quote's gas limit, and where the receipt carries EIP-8037's split (`gasUsedRegular`), its regular gas at most the quote's
-/// regular bound. Anvil 1.9.0's receipt carries no split (checked 2026-11-30: `gasUsed` only): there the regular bound is
-/// checked only when the whole gas used is within it (regular gas is at most the whole), else said so on the output.
-pub fn receipt_within(rpc: &str, hash: &str, q: &scaas_sdk::op::SubmitQuote) {
+/// The landed call's receipt held to its quote `q` (ARCH-POS-33; wave-2 review X-2): the transaction is `from`'s with the call's
+/// `selector` in block `block` (`Landed` names the block); the gas it used at most the quote's gas limit, and where the receipt
+/// carries EIP-8037's split (`gasUsedRegular`), its regular gas at most the quote's regular bound. Anvil 1.9.0's receipt
+/// carries no split (checked 2026-11-30: `gasUsed` only): there the regular bound is checked only when the whole gas used is
+/// within it (regular gas is at most the whole), else said so on the output.
+pub fn receipt_within(
+    rpc: &str,
+    block: u64,
+    from: &str,
+    selector: &str,
+    q: &scaas_sdk::op::SubmitQuote,
+) {
+    let b: serde_json::Value = serde_json::from_str(&cast(&[
+        "rpc",
+        "eth_getBlockByNumber",
+        &format!("{block:#x}"),
+        "true",
+        "--rpc-url",
+        rpc,
+    ]))
+    .unwrap();
+    let str_of = |v: &serde_json::Value, k: &str| {
+        v.get(k)
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("-")
+            .to_ascii_lowercase()
+    };
+    let tx = b["transactions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .rfind(|t| {
+            str_of(t, "from") == from.to_ascii_lowercase()
+                && str_of(t, "input").starts_with(selector)
+        })
+        .expect("the landed call in its block");
     let r: serde_json::Value = serde_json::from_str(&cast(&[
         "rpc",
         "eth_getTransactionReceipt",
-        hash,
+        &str_of(tx, "hash"),
         "--rpc-url",
         rpc,
     ]))
@@ -522,10 +568,18 @@ pub fn receipt_within(rpc: &str, hash: &str, q: &scaas_sdk::op::SubmitQuote) {
         ),
         None if used <= q.regular_gas => {}
         None => println!(
-            "[gas] {hash}: the receipt has no regular / state split; regular bound {} not checked (gas used {used})",
+            "[gas] {selector}: the receipt has no regular / state split; regular bound {} not checked (gas used {used})",
             q.regular_gas
         ),
     }
+}
+
+/// The landed call's `(selector, from)`, as [`receipt_within`] finds it.
+pub fn call_key(call: &scaas_sdk::app_core::AppCall) -> (String, String) {
+    (
+        call.quote.data.get(..10).unwrap_or("0x").to_string(),
+        call.quote.from.to_ascii_lowercase(),
+    )
 }
 
 /// `call` refused by the harness when its regular gas is quoted above 2^24 (EIP-7825 under EIP-8037, ARCH-POS-33), else sent
@@ -544,10 +598,10 @@ pub async fn land(l: &Local, call: scaas_sdk::app_core::AppCall) -> u64 {
     let quote = call.quote.quote.clone();
     let op = l.sdk.wallet().submit_native_send(call.quote).await.unwrap();
     let s = follow(&l.sdk, op).await;
-    let OpState::Landed { hash, .. } = &s else {
+    let OpState::Landed { block, .. } = &s else {
         panic!("{s:?}")
     };
-    receipt_within(&l.rpc, hash, &quote);
+    receipt_within(&l.rpc, *block, &from, &selector, &quote);
     // the path-less delta P8: every landed transaction's gas as the node counts it (its receipt), its entry by selector; a
     // gas count, no timing. `Landed` names the block; the transaction is the sender's one with that selector in it
     if let (true, OpState::Landed { block, .. }) = (std::env::var("PQCHAT_GAS_ROWS").is_ok(), &s) {
