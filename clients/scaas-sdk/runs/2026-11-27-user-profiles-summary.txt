@@ -541,3 +541,10 @@ W8E | pqc-e2e-p, anvil 1.9.0 (pinned), after the gas commit | 135e86801 | 101 | 
 W8E | pqc-e2e (--features vectors --test e2e --ignored), anvil 1.9.0 | c1e468aac | 0 | 2 passed (e2e_matrix_conformance, e2e_run, 437 s); control: a 30 M loop stopped at 16777216 gas
 W8E | pqc-e2e-p, anvil 1.9.0 | c1e468aac | 101 | red at tests/e2e.rs:1560 GasAboveTxCap: createSession by prepare_app_call, no measured row: the whole estimate 21,350,264 (and 18,621,211) held as regular [measured, a debug print removed after]
 W8E | pqc-e2e-p, fixture tx_gas_cap None (diagnostic only, not kept) | c1e468aac | 0 | 2 passed (anvil holds the regular gas to 2^24 itself)
+GAS | app rows (controller call 2026-11-30, owner: no): forge PqChatSdkGas.t.sol SDK_GAS_WRITE, then the pins re-checked; generate.py; --check; test_generate | 3db6e086c | 0 | 1/1; createSession base 2,283,000 (regular 113,000), per member 3,112,268 (regular 82,393), measured_max 64; storeMessage no row (1,538 a byte > GAS_PER_BYTE_MAX 1,000); check ok; ok (red on the old generator: "no measurement for app createSession fresh")
+GAS | sdk app_core; sdk-test (--features F); sdk-clippy (F,vectors; default) | 3db6e086c | 0 | 17 passed; 532 passed, 0 failed, 18 ignored (42 binaries); clean
+GAS | pqc; pqvault; cli; fmt; docs | 3db6e086c | 0 | 195 passed, 9 ignored, clippy x2 clean; 46 passed, 6 ignored, clippy x2 clean; 95 passed, 1 ignored, clippy clean; every part ok; 0 errors, rename 0 hits
+GAS | mutants gas, the prepare_app_call rows (4 new rows, one per call) | 3db6e086c | 0 | 4/4 killed (the record 11/11)
+W8E | pqc-e2e (anvil 1.9.0), after the harness holds the regular gas (be110c9d0's change; red first: harness.rs:326 "nothing above 2^24 gas (17024532)") | be110c9d0 | 0 | 2 passed (e2e_run 344 s)
+W8E | pqc-e2e-p (anvil 1.9.0, fixture tx_gas_cap 2^24, the reference table opted in) | be110c9d0 | 0 | 2 passed (e2e_two_instances_child, e2e_two_instances_two_profiles)
+W8E | pqchat-core e2e mutant rows 6, 7 (runs/2026-11-17-pqchat-core-e2e-mutants.py, one per call) | be110c9d0 | 0 | 2/2 killed (the record 15/15)
