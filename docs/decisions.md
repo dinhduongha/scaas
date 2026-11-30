@@ -1277,6 +1277,29 @@ full matrix holds the machine for hours beside other heavy work.
 what ran where.
 **Source.** Owner ruling 2026-11-29.
 
+<a id="ARCH-POS-35"></a>
+### ARCH-POS-35 — The verifier service is the reference for the PQZ pool rules it shares with the node; the node follows it
+- old: — · status: current · owner: yes · date: 2026-12-01 · normative: decisions.md#ARCH-POS-35 · superseded-by: —
+
+**Rule.** The rules the PQZ verifier service and the node share for the anonymity pool (and for every `OFFCHAIN` verdict
+request the node makes) are defined once, in the verifier-service spec (`superpowers/specs/2026-11-30-pqz-verifier-service.md`,
+rule ids `VS-n`, carried into component docs by its build round): the request and result formats and names, the
+outcomes and their codes, `202` and retry semantics, which refusal is retryable, the expected verdict, the assembly of
+`msig` parts, the request authorization by class and its renewal, a request's lifetime and the use of its results. The
+node's rules link those `VS-n` rules and state only the node's own behaviour (job states, waiting reasons, lanes, store,
+journal and settlement, operator steps); where the node's text and the service's need differ, the service's wins and
+the node's text changes. Spec and build both follow it: the verifier service is built first and the node follows it.
+**Supersedes** the owner's ruling of 2026-11-30 for the spec phase, "the node spec is written first and is the reference
+over the verifier-service spec", recorded in the pool spec's PQP-95 (`superpowers/specs/2026-11-30-pqz-anonymity-pool.md#PQP-95`)
+and carried by NODE-JOB-30 … NODE-JOB-36 and NODE-STO-11 as merged in PR #39; that ruling had no entry of its own here.
+**Status.** SPECIFIED: applied on branch `verifier-service` (2026-12-01): the service spec gains VS-73 and VS-74 and the
+pool rows D-V1 … D-V14; NODE-JOB-32, NODE-JOB-34, NODE-JOB-35, NODE-JOB-36 and NODE-STO-11 link them.
+**Why.** The verifier is the party whose answers the node consumes; one definition, at the producer, keeps the two from
+drifting (the node review's ALL-23 was such a drift).
+**Cost if wrong.** A shared rule written twice diverges, and a node built to its own copy mishandles the service's answers.
+**Source.** Owner ruling 2026-12-01 (through the controller): the verifier service is primary and the reference; the node
+follows the verifier.
+
 ## 2. Node — General
 
 ### NODE-GEN-01 — Node holds no subject funds or keys
@@ -1493,6 +1516,7 @@ Change (2026-12-01, controller call; Codex re-review R5 of branch `node-pool-dep
 Change (2026-12-01, controller call; Codex re-review R6 of branch `node-pool-deps`, rows R6-2; status: SPECIFIED): a gap-filler's `pool_nonce_tx` row is also the decision that only gap-fillers follow at its nonce, written when made, even while the fee cap keeps it unsent ([store.md](node/store.md#NODE-STO-11)).
 Change (2026-12-01, controller call; Codex re-review R7 of branch `node-pool-deps`, rows R7-1; status: SPECIFIED): `pool_nonce_tx` rows carry the store's `restore_epoch` when written; a nonce whose rows carry an earlier one (journaled before a restore, whose backup may predate a gap-filler decision) takes only gap-fillers; a journaled pool nonce's `lane_adopted` row is kept until its settlement ([store.md](node/store.md#NODE-STO-11)).
 Change (2026-12-01, controller call; Codex re-review R9 of branch `node-pool-deps`, rows R9-2; status: SPECIFIED): `pool_request_auth` holds every pool verdict request's authorization and retrieval material, the node's own requests of every other class (a renewal included, its authorization the class's: a `poolNoteOut`'s lane-key `requestSig`, step 1's and a ragequit's retained `pqzAuth` / `poolAuth`; amended after Codex R10-2) as a step 2's attachments, written before the first dispatch, so a `202` is fetched after a restart ([store.md](node/store.md#NODE-STO-11)).
+Change (2026-12-01, owner: yes, [ARCH-POS-35](#ARCH-POS-35); status: SPECIFIED): the retrieval material's lifetime is the verifier service's VS-74; a restarted node fetches direct results by VS-11's key (`requestId`, `verifier`, `pqzVerifierEpoch`, `verdictValidUntil`) ([store.md](node/store.md#NODE-STO-11)).
 
 ### NODE-STO-80 — In-memory gateway queue and DEX book
 - old: R16 · status: superseded · owner: no · date: 2026-10-03 · normative: — · superseded-by: CTR-DEX-01, NODE-DEX-01, INT-ERP-12, NODE-STO-04, NODE-DEX-14
@@ -1832,6 +1856,7 @@ Change (2026-12-01, controller call; Codex re-review R4 of branch `node-pool-dep
 Change (2026-12-01, controller call; Codex re-review R5 of branch `node-pool-deps`, rows R5-5; status: SPECIFIED): the group cancel's answers are NODE-JOB-30's table: a member already terminal (a step B settled `mined`, its dependency row gone) is left as it is and blocks nothing; cancelling the queued parent then succeeds and cancelling the mined step B is `409 TOO_LATE` ([job-api.md](node/job-api.md#NODE-JOB-32)).
 Change (2026-12-01, controller call; Codex re-review R6 of branch `node-pool-deps`, rows R6-1; status: SPECIFIED): a parent's failure ends a journaled child only at its nonce's settlement (NODE-JOB-30); a child released by its own records keeps its claim when its local parent is ended (deny list, `POOL_PARENT_FAILED`) ([job-api.md](node/job-api.md#pool-settlement)).
 Change (2026-12-01, controller call; Codex re-review R7 of branch `node-pool-deps`, rows R7-3; status: SPECIFIED): a parent's failure makes only a child not journaled `dead` / `POOL_PARENT_FAILED`; a journaled child, released by its own records, takes its settlement's outcome, `mined` included, superseding the R6 line's "only at its nonce's settlement" ([job-api.md](node/job-api.md#NODE-JOB-32)).
+Change (2026-12-01, owner: yes, [ARCH-POS-35](#ARCH-POS-35); status: SPECIFIED): check (2)'s key checks are the verifier's VS-18 step 14, linked ([job-api.md](node/job-api.md#NODE-JOB-32)).
 
 ### NODE-JOB-33 — The node's cache of scoped-key proof checks is keyed by the registration evidence and bound to a canonical checkpoint
 - old: — · status: current · owner: no · date: 2026-11-30 · normative: node/job-api.md#NODE-JOB-33 · superseded-by: —
@@ -1854,6 +1879,7 @@ Change (2026-11-30, controller call; Codex re-review R of branch `node-pool-deps
 **Source.** Controller call, 2026-11-30: pool spec PQP-95 row D-N9 (Codex R9-3), PQP-61, PQP-63, PQP-94 (Codex R2-10, R3-8, R4-7, R5-3), §17 items 41 and 48.
 Change (2026-11-30, controller call; Codex ALL review of branch `node-pool-deps`, rows ALL-20, ALL-21; status: SPECIFIED): pool verdicts use `POST /v1/pqz-verify` with its pending and part outcomes, the legacy `/v1/pqz-verdict` serving only NODE-JOB-22's twelve debits; descriptor URLs dialed through the SSRF guard; the cap is a gas fit from the chain profile's `txGasCap` (2^24 on the SCaaS testnet, none where null), the lane's `max_gas_per_tx` and the block ([job-api.md](node/job-api.md#NODE-JOB-34)).
 Change (2026-11-30, controller call; Codex re-review R of branch `node-pool-deps`, rows R-17; status: SPECIFIED): the operator's `[pqz_verifier] endpoints` are dialed as configured (loopback included); only an `msig` member's descriptor URL goes through the SSRF guard ([job-api.md](node/job-api.md#NODE-JOB-34)).
+Change (2026-12-01, owner: yes, [ARCH-POS-35](#ARCH-POS-35); status: SPECIFIED): the request formats, outcomes, the expected verdict (`proofSystemId` by entry), the assembly and the request authorization by class are the verifier service's (VS-10, VS-20, VS-52, VS-73); this rule links them and keeps the node's transport dialing, renewal waits, gas fit and fit before broadcast ([job-api.md](node/job-api.md#NODE-JOB-34)).
 
 ### NODE-JOB-35 — POST /v1/jobs/{uid}/request-auth attaches a depositor's request authorization to a waiting step 2
 - old: — · status: current · owner: no · date: 2026-11-30 · normative: node/job-api.md#NODE-JOB-35 · superseded-by: —
@@ -1866,6 +1892,7 @@ Change (2026-11-30, controller call; Codex re-review R of branch `node-pool-deps
 Change (2026-11-30, controller call; Codex ALL review of branch `node-pool-deps`, rows ALL-15, ALL-16; status: SPECIFIED): the caller is the job's namespace (any of its `submit` keys); idempotency is decided under the job row's lock against every accepted attachment's hash, kept for the job's retention ([job-api.md](node/job-api.md#NODE-JOB-35)).
 Change (2026-12-01, controller call; Codex re-review R5 of branch `node-pool-deps`, rows R5-6; status: SPECIFIED): the idempotency lookup comes first in every job state: an attachment equal to one the job accepted is `200` with the current snapshot and no dispatch also while the job is journaled or terminal ([job-api.md](node/job-api.md#pool-answers)).
 Change (2026-12-01, controller call; Codex re-review R7 of branch `node-pool-deps`, rows R7-10; status: SPECIFIED): the submitter learns the `POOL_REQUEST_AUTH` wait from its job event or from the job's snapshot (`GET /v1/jobs/{uid}`, the jobs feed's recovery read once the event has passed retention); either is enough, the route's checks decide; the pool spec's PQP-94 and item 48 say the same ([job-api.md](node/job-api.md#NODE-JOB-35)).
+Change (2026-12-01, owner: yes, [ARCH-POS-35](#ARCH-POS-35); status: SPECIFIED): the attachment's checks after the waiting state are the verifier service's carrier checks (VS-73), each failure mapped to the route's named `reason`; route, caller and idempotency unchanged ([job-api.md](node/job-api.md#NODE-JOB-35)).
 
 ### NODE-JOB-36 — An attached authorization is usable while its verifier and epoch are current and it is unexpired or carries a current verdict; when it stops, the job takes a replacement at once
 - old: — · status: current · owner: no · date: 2026-11-30 · normative: node/job-api.md#NODE-JOB-36 · superseded-by: —
@@ -1879,6 +1906,7 @@ Change (2026-11-30, controller call; Codex ALL review of branch `node-pool-deps`
 Change (2026-11-30, controller call; Codex re-review R of branch `node-pool-deps`, rows R-14; status: SPECIFIED): a request a signer took and then lost (`404 UNKNOWN_REQUEST`) or holds as a retryable refusal is sent again from the retained material while usable and before `expiresAt` ([job-api.md](node/job-api.md#NODE-JOB-36)).
 Change (2026-12-01, controller call; Codex re-review R4 of branch `node-pool-deps`, row R4-3; status: SPECIFIED): a journaled step 2 takes its returns to `POOL_REQUEST_AUTH` only in the transaction that settles its nonce; until then an attachment is `NOT_WAITING` ([job-api.md](node/job-api.md#NODE-JOB-36)).
 Change (2026-12-01, controller call; Codex re-review R5 of branch `node-pool-deps`, rows R5-4, R5-6; status: SPECIFIED): a journaled step 2 takes its returns only at its nonce's settlement and is answered meanwhile by NODE-JOB-30's table, replacing the R4 "`NOT_WAITING` until settlement" sentence, which also caught an identical replay ([job-api.md](node/job-api.md#NODE-JOB-36)).
+Change (2026-12-01, owner: yes, [ARCH-POS-35](#ARCH-POS-35); status: SPECIFIED): usability, delivery and resend, the expiry transition, held-verdict expiry and the discard on a verifier or epoch change are the verifier service's request lifetime (VS-74); this rule keeps the node's `409`, persistence, return to `POOL_REQUEST_AUTH` / `POOL_QUORUM_UNFIT` and settlement timing ([job-api.md](node/job-api.md#NODE-JOB-36)).
 
 ### NODE-JOB-80 — Node talks to ERP only over json/2
 - old: R6 · status: superseded · owner: no · date: 2026-10-03 · normative: — · superseded-by: ARCH-POS-05, NODE-JOB-06, INT-ERP-16, INT-ERP-18
@@ -8318,6 +8346,7 @@ verdict without talking to each other or being online together, and lets clients
 metadata leak.
 **Source.** Owner 2026-11-30: the verifier as a service storing requests and results; two transports, direct and through
 an external store such as Supabase where verifiers sign and put their results; helpful for `msig` verifiers.
+Change (2026-12-01, controller calls C18 to C24 of the spec; pool spec PQP-95 rows D-V1 … D-V14 and the node review's ALL-23; status: SPECIFIED): the pool entries' map (op, class, statement view) and VS-18's checks by entry (PQP-40's header, the struct's `validUntilBlock`, the sink key recomputed, `verifierFee = 0` for ops 8–14); step 2's request is the depositor's `requestSig`; a descriptor's `maxAssertionLen` for a `webauthn-p256` signer; assembly without minimality, a part over its bound dropped; the transport fit per outcome and a fixed JSON form of results (`RESULT_TOO_LARGE` otherwise); a kept result answers only its key `(requestId, verifier, pqzVerifierEpoch, verdictValidUntil)` and in-flight work joins only that key; results retained past `expiresAt`; the request authorization by class and its renewal (VS-73) and a request's lifetime (VS-74), which the node follows ([ARCH-POS-35](#ARCH-POS-35)).
 
 ## 26. Networks — common model
 

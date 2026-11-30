@@ -437,7 +437,7 @@ CREATE TABLE pool_request_auth (job_uid BIGINT NOT NULL, seq INTEGER NOT NULL,
   reply_master BLOB,                     -- VS-12; set for every sealed dispatch, NULL iff sealed = 0 or cleared
   signers TEXT,                          -- the asked signers, the endpoints and stores each was sent to and each one's
                                          -- delivery state, pending or delivered, back to pending on its 404 or
-                                         -- retryable refusal (NODE-JOB-36) (JSON); cleared with reply_master
+                                         -- retryable refusal (VS-74) (JSON); cleared with reply_master
   state TEXT NOT NULL CHECK (state IN ('usable', 'expired', 'discarded')),
   created_at BIGINT NOT NULL, PRIMARY KEY (job_uid, seq));
 -- verified outcomes (NODE-JOB-36): a member's part, or a single verifier's complete verdict
@@ -453,12 +453,12 @@ verdict request: a step 2's attachment and the node's own request of every other
 included; `payload_hash` over its fields), its authorization the class's ([NODE-JOB-34](job-api.md#NODE-JOB-34)): the
 depositor's attached `requestSig` for a step 2, the lane key's `requestSig` for a `poolNoteOut`, the job's retained
 `pqzAuth` / `poolAuth` for step 1 and a ragequit (exactly one, `request_sig` NULL, no lane signature). Its retrieval
-material (`request_sig`, `reply_master`, `signers`) and its `pool_verdict_part` rows are kept while a verdict over it can
-still be used (its digest's `validUntil` and epoch current), not only until `expiresAt`, across a restart and across a
-replacement attachment, and cleared when that stops; the row itself, with `payload_hash`, stays until the job row is
+material (`request_sig`, `reply_master`, `signers`) and its `pool_verdict_part` rows are kept as long as the verifier
+service's request lifetime says ([VS-74](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-74): while a verdict over it can still be used, across a restart and a
+replacement attachment), and cleared when that stops; the row itself, with `payload_hash`, stays until the job row is
 purged, so a repeated attachment is still recognised. A restarted node resumes from these rows: it sends each undelivered
-dispatch of a usable row before its `expiresAt`, fetches each kept request's results by `requestId` and
-`verdictValidUntil` (direct) or by `resultId(w)` from `reply_master` (sealed), evaluates every retained verdict and part
+dispatch of a usable row before its `expiresAt`, fetches each kept request's results by VS-11's key (direct: `requestId`,
+`verifier`, `pqzVerifierEpoch`, `verdictValidUntil`, [VS-20](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-20)) or by `resultId(w)` from `reply_master` (sealed), evaluates every retained verdict and part
 and uses the first usable verdict. `reply_master` opens only that request's results, which are self-authenticating; it is
 no key of anyone ([NODE-GEN-01](README.md#NODE-GEN-01)). Pin: a mailbox-only path, a node restart between the request's
 expiry at 12:02 and the second part's arrival at 12:03, the depositor offline: the verdict assembled and the job
