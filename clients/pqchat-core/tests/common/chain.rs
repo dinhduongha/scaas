@@ -5,7 +5,7 @@
 //! release and one listed instance) and the UAs' registrations through the SDK run first on an anvil without the flag, whose
 //! state is dumped on exit; the chain every test then writes to is an `anvil --enable-tx-gas-limit` loaded from that state
 //! (the same genesis: one fixed timestamp), its positive control first (a loop sent with 30 M gas stops at 2^24). Every write of
-//! the crate runs there, and the harness sends nothing above 2^24 gas (the second line). Local only; each anvil is stopped
+//! the crate runs there, and the harness sends no regular gas quoted above 2^24 (the second line). Local only; each anvil is stopped
 //! on drop and its state file removed.
 #![allow(
     dead_code,
@@ -489,12 +489,14 @@ pub async fn follow(sdk: &Arc<Sdk>, op: String) -> OpState {
     sdk.op().state(op).await.unwrap()
 }
 
-/// `call` refused by the harness above 2^24 gas, else sent exactly and followed to `Landed`; its gas limit.
+/// `call` refused by the harness when its regular gas is quoted above 2^24 (EIP-7825 under EIP-8037, ARCH-POS-33), else sent
+/// exactly and followed to `Landed`; its gas limit.
 pub async fn land(l: &Local, call: scaas_sdk::app_core::AppCall) -> u64 {
     let gas = call.quote.quote.gas_limit;
+    let regular = call.quote.quote.regular_gas;
     assert!(
-        gas <= TX_CAP,
-        "the harness sends nothing above 2^24 gas ({gas})"
+        regular <= TX_CAP,
+        "the harness sends no regular gas above 2^24 ({regular})"
     );
     let (selector, from) = (
         call.quote.data.get(..10).unwrap_or("0x").to_string(),

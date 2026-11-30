@@ -320,12 +320,12 @@ impl World {
         }
     }
 
-    /// `call` landed (nothing above 2^24 gas is sent).
+    /// `call` landed (nothing whose regular gas is quoted above 2^24 is sent: EIP-7825 under EIP-8037, ARCH-POS-33).
     pub async fn land(&self, call: AppCall) {
-        let gas = call.quote.quote.gas_limit;
+        let regular = call.quote.quote.regular_gas;
         assert!(
-            gas <= TX_CAP,
-            "the harness sends nothing above 2^24 gas ({gas})"
+            regular <= TX_CAP,
+            "the harness sends no regular gas above 2^24 ({regular})"
         );
         let op = self
             .l
