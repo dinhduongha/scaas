@@ -218,10 +218,13 @@ refuses to lease (correct).
 1. Who else signs with this key? A second `scaas-node` on a copied mnemonic, a restored old store, a manual wallet send.
    `scaas-node addresses --config $CFG` on every host holding the mnemonic; explorer txs after `journal_max`.
 2. Second user or unknown sender ⇒ the mnemonic is **exposed**: KC creates a new one, NO moves every lane (RB-03 step
-   6) and drains old lanes; security incident.
+   6) and drains old lanes; security incident. An unexplained pool winner (NODE-RUN-03) is then adopted with `lane
+   accept-nonce --confirm` (node stopped), so its job settles by the chain's state.
 3. Only after a restore of this store (RB-08), with node stopped: `scaas-node lane accept-nonce --chain $C --lane $L
-   --config $CFG` without `--confirm` prints the adopted nonces; **any nonce whose digest matches no job of the restored
-   store and no tx we sent ⇒ step 2**. Otherwise rerun with `--confirm <pending−1>`.
+   --config $CFG` without `--confirm` prints the adopted nonces and the unexplained pool winners; **any nonce whose
+   digest matches no job of the restored store and no tx we sent, or a pool winner matching no send of ours after the
+   backup point (its shape alone, a 0-value self-send included, proves nothing) ⇒ step 2**. Otherwise rerun with
+   `--confirm <pending−1>`.
 4. `ScaasConsumedOnPrivate` (P3) is the soft version: find the relayer from `MetaTransactionExecuted.relayer`.
 
 #### 2.1.5 RB-05 RPC divergence
@@ -407,7 +410,8 @@ answers with that limit stated. `ScaasDenylistChanged` is checked against the or
 <a id="backup-dr"></a><a id="NODE-RUN-02"></a>**NODE-RUN-02** — **Restore is one fixed sequence and starts paused**:
 stop → evidence → restore → integrity check → `store restored` (bumps `restore_epoch`, **sets every chain `paused`**,
 runs the retention purge, audited) → `lane accept-nonce` for every sequence-family lane (refuses where nothing is to
-adopt) → start (paused chains accept, index and track, never lease) → re-apply, through the admin API, every
+adopt) → start (paused chains accept, index and track, never lease; a pool nonce journaled before the restore takes only
+gap-fillers, [NODE-JOB-30](job-api.md#pool-settlement)) → re-apply, through the admin API, every
 security-relevant mutation newer than the backup point from the off-host audit events (key revokes, admin disables,
 deny add/lift, token `active`/removal, chain state, `fee_recipient`, namespace suspension, peer bans) **or** rotate
 `master_key` → each ERP admin acknowledges; the acknowledgement also posts `cancel {origin}` for every job the client
@@ -431,14 +435,16 @@ flowchart LR
 <n> --config node.toml`** (sequence families; node stopped; owner lock, epoch + 1). Reads `nonce_at(latest)` and
 `nonce_at(pending)` from **every** configured endpoint (all must answer) and uses the **maximum** `pending` (on Cosmos,
 Aptos, Soroban and GRAM `pending` = the committed sequence). **Refuses unless `pending − 1 > lane.journal_max`**
-(monotonicity). Prints every nonce in `[journal_max + 1, pending)` with its tx hash, `to`, and whether its meta-tx
-digest matches a job of the restored store; requires `--confirm` = `pending − 1`; sets `lane.journal_max` and inserts one
+(monotonicity) **or a pool winner below is listed**. Prints every nonce in `[journal_max + 1, pending)` with its tx
+hash, `to`, and whether its meta-tx digest matches a job of the restored store, and every journaled pool nonce whose
+transaction at `latest` is none of the hashes it keeps ([NODE-JOB-30](job-api.md#pool-settlement)'s unexplained
+winner); requires `--confirm` = `pending − 1`; sets `lane.journal_max` (never lowered) and inserts one
 `lane_adopted (chain_key, lane_label, nonce, tx_hash, adopted_at)` row per adopted nonce, audited.
 
 The lane tracks
 adopted nonces like journaled ones: a stuck adopted head is replaced by a 0-value self-send at that nonce, bumped ×1.25
 over the observed fee (the lost intents were re-pushed by clients and stay protected by subject nonces); rows are
-deleted once `latest` passes them. Sui and Solana have no lane nonce: after `store restored` the lane re-reads its gas
+deleted once `latest` passes them, a journaled pool nonce's at its settlement. Sui and Solana have no lane nonce: after `store restored` the lane re-reads its gas
 objects (and waits until none is locked by a pending certificate) or its durable-nonce account at start and never
 re-sends journaled bytes from the restored store. After a restore the chain is ahead of the journal by design; the
 foreign-nonce check refuses such a lane, and the only other way out is a new lane. An operator could adopt a nonce

@@ -165,7 +165,8 @@ delegate all sign raw 32-byte digests with ed25519: one key across two families 
 cross-chain oracle.)
 
 **Same lane keys in two stores** is forbidden and detected ([store.md#durability](store.md#durability)): on sequence
-families `nonce_at(latest) > journal_max + 1 + tracked` ⇒ the lane refuses to lease, `/readyz` reason, metric
+families `nonce_at(latest) > journal_max + 1 + tracked`, or a journaled pool nonce won by a hash the store does not
+keep ([NODE-JOB-30](job-api.md#pool-settlement)), ⇒ the lane refuses to lease, `/readyz` reason, metric
 `scaas_lane_foreign_nonce_total`.
 
 ## <a id="journal"></a>4. Journal
@@ -348,7 +349,9 @@ allowance" answer of the simulation (no gas field, so the RPC's gas cap — Neth
 `pqz-core/nethermind/runs/2026-10-22-testnet-gasless-call.txt`) is the job's answer (`dead`), any other simulation or
 block-read error is transient (`queued`). A padded limit that reaches the block gas limit is accepted with a warning
 log (the transaction then takes a whole block's gas reservation; controller ruling 2026-10-22, owner may override). A
-job rebuilt after a restart keeps its sent transaction's gas limit (`eth_getTransactionByHash`) for replacements; only
+job rebuilt after a restart keeps its sent transaction's gas limit (`eth_getTransactionByHash`) for replacements (a
+pool job's replacement takes its own simulation's, run at the block whose lane count its round read,
+[NODE-JOB-30](job-api.md#pool-settlement)); only
 when the RPC does not know it, the cap above. The fee is the chain's `eth_feeHistory` estimate (`maxFeePerGas` ≥ 1
 wei), never a zero gas price.
 
@@ -663,19 +666,24 @@ outer nonce `n` whose newest hash has no receipt:
 ```
 if any receipt among s.hashes:                       # an EARLIER hash of ours mined
     settle from that receipt (reverted ⇒ consumption check above); remove; continue
-    # a pool job: only once that receipt is final; settled by NODE-JOB-30 (a), (b); a reorg resumes tracking
+    # a pool job: only once that receipt is final; settled by NODE-JOB-30's winner; a reorg resumes tracking
 if not stuck (elapsed < stuck_after_secs): continue
 count = chain.nonce_at(lane, latest)        ; on RPC error: no bump this round, continue   (fail closed)
 if count > n:                                         # outer nonce used by a tx we no longer track
     remove; if meta: classify; continue
     # a pool job: tracked until the block that used n is final, then settled by NODE-JOB-30's winner
-    # (its kept hashes, else the lane's address and nonce), read under the finality quorum
+    # (its kept hashes, else the lane's address and nonce), read under the finality quorum; a winner whose hash
+    # is not kept settles nothing and the lane does not lease until lane accept-nonce adopts it (RB-04)
 if s.work is a pool job:                             # by its NODE-JOB-30 wire row, whatever meta holds
-    serve = its consumption read, bounds, verdict   ; on RPC error: nothing this round (no gap-filler bump), continue
+    B = the block count was read at (n unused there)
+    serve = its consumption read at B, bounds, verdict, n's rows of the store's restore_epoch
+                                                    ; on RPC error: nothing this round (no gap-filler bump), continue
     if serve and n has no gap-filler row (pool_nonce_tx):   # the decision survives restart, reorg and the fee cap
-        reserve the replacement's work units (short: deferred, keep tracking); renew its verdict where its class
-        renews (NODE-JOB-34); simulate it, check its gas fit   ; on RPC error: nothing this round, continue
-        if both pass: bump the operation, its hash stored first; continue
+        NODE-JOB-34's fit before a verdict request (a renewal's: zero requests when over); reserve the
+        replacement's work units (short: deferred, keep tracking); renew its verdict where its class renews;
+        simulate it at B, its gas limit from this simulation; check that transaction's gas fit
+                                                    ; on RPC error: nothing this round, continue
+        if all pass: bump the operation with that gas limit, its hash stored first; continue
     # cannot serve (a refused simulation or gas fit included), or decided before: only gap-fillers from here
     store the gap-filler's hash (pool_nonce_tx) first, also when the fee cap keeps it unsent; replace at n with it
     once the cap allows; no report; keep tracking every hash of n; continue          # settlement classifies

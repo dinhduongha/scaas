@@ -324,6 +324,7 @@ CREATE TABLE breaker_latch (chain_key TEXT NOT NULL, breaker TEXT NOT NULL, open
   reason TEXT NOT NULL, PRIMARY KEY (chain_key, breaker));                      -- re-read at start; cleared only by breaker/reset
 CREATE TABLE lane_adopted (chain_key TEXT NOT NULL, lane_label TEXT NOT NULL, nonce BIGINT NOT NULL,
   tx_hash TEXT, adopted_at BIGINT NOT NULL, PRIMARY KEY (chain_key, lane_label, nonce));   -- deleted once latest passes
+                                                                  -- (a journaled pool nonce's at its settlement)
 CREATE TABLE usage_day (
   day            TEXT NOT NULL,                  -- 'YYYY-MM-DD', UTC
   chain_key      TEXT NOT NULL,
@@ -412,9 +413,11 @@ CREATE TABLE pool_spend_claim (chain_key TEXT NOT NULL, token TEXT NOT NULL,
 -- every hash a journaled pool job's nonce can settle by (NODE-JOB-30 "Settlement" (3)): the original, each replacement,
 -- each gap-filler; written before that hash is sent (no row, no send), in the journal transaction for the original;
 -- a gap-filler's row is also the decision that only gap-fillers follow at that nonce, written when it is made, even
--- while the fee cap keeps it unsent; deleted in the settlement transaction, never by feed retention
+-- while the fee cap keeps it unsent; deleted in the settlement transaction, never by feed retention; a nonce whose
+-- rows carry an earlier restore_epoch than meta's takes only gap-fillers (a backup may predate that decision)
 CREATE TABLE pool_nonce_tx (chain_key TEXT NOT NULL, lane_label TEXT NOT NULL, outer_nonce BIGINT NOT NULL,
   tx_hash TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('operation', 'gap_filler')), job_uid BIGINT NOT NULL,
+  restore_epoch BIGINT NOT NULL,         -- meta restore_epoch when the row was written
   PRIMARY KEY (chain_key, lane_label, outer_nonce, tx_hash));
 -- dependent pool jobs (NODE-JOB-32): one parent per child; written in the insert transaction of the group, deleted
 -- with the child's final state, never with the parent's row
