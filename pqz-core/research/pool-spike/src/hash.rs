@@ -27,6 +27,8 @@ pub const TAG_PAD: u64 = 9;
 pub const TAG_NF_LINEAGE: u64 = 10;
 /// the hidden deposit's step-1 commitment c = C_11(p, (beta, 0^7)) (tagged compression)
 pub const TAG_COMMIT: u64 = 11;
+/// the auditor link's commitment cl = C_12(rho_l, (n, 0^7)) (tagged compression; the pool spec's PQP-36)
+pub const TAG_LINK: u64 = 12;
 pub const DEPTH: usize = 32;
 
 /// the six domain words of a sponge's capacity (after the tag and the input length)

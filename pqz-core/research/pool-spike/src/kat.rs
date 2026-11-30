@@ -3,7 +3,7 @@
 
 use crate::hash::{
     compress, expand, permute, sponge, tcompress, St, Tree, D8, TAG_ADDR, TAG_ASP, TAG_COMMIT,
-    TAG_CW, TAG_LABEL, TAG_LEAF, TAG_NF, TAG_NF_LINEAGE, TAG_PAD, TAG_PRE, TAG_RHO_NEXT,
+    TAG_CW, TAG_LABEL, TAG_LEAF, TAG_LINK, TAG_NF, TAG_NF_LINEAGE, TAG_PAD, TAG_PRE, TAG_RHO_NEXT,
 };
 use pqzh_ligero::fq::{Fq, Q};
 
@@ -103,11 +103,14 @@ pub fn json() -> String {
     let salt: [Fq; 2] = expand(b"pool-kat-salt", 2).try_into().unwrap();
     let mut beta1 = [Fq::ZERO; 8];
     beta1[0] = Fq::ONE;
+    let mut n5 = [Fq::ZERO; 8];
+    n5[0] = Fq(5);
     let tc: Vec<String> = [
         (TAG_PRE, pool, "precommitment p = C_7(a, rho)", None),
         (TAG_PAD, crate::hash::pad_dom(&pool, salt), "CREATOR value pad C_9(rho', nf), salt in the domain", None),
         (TAG_NF_LINEAGE, nf, "LINEAGE nullifier C_10(rho, nk): x = rho, y = nk (the shifted block), leaf index 5", None),
         (TAG_COMMIT, pool, "step-1 commitment c = C_11(p, (beta = 1, 0^7))", Some(beta1)),
+        (TAG_LINK, pool, "the auditor link's commitment cl = C_12(rho_l, (n = 5, 0^7))", Some(n5)),
     ]
     .iter()
     .map(|&(tag, dom, what, y)| {

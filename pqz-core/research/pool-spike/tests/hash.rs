@@ -144,7 +144,7 @@ fn sponge_and_tagged_compression_identities() {
 
 /// hash review F-7: the committed vectors hold a row for every tag the pool spec uses, in its mode and length: the
 /// sponge tags 1 (the 19-word leaf), 2 (the 8-word CREATOR nullifier), 3, 4, 5, 6, 8, and the tagged compressions 7, 9,
-/// 10, 11
+/// 10, 11, 12 (the auditor link's commitment, Fable re-review R-4 / the owner's Q6 answer)
 #[test]
 fn vectors_cover_every_tag_in_use() {
     let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(pool_spike::kat::path());
@@ -157,7 +157,7 @@ fn vectors_cover_every_tag_in_use() {
         .split("\"tcompress\"")
         .nth(1)
         .expect("no tagged compression rows");
-    for tag in [7, 9, 10, 11] {
+    for tag in [7, 9, 10, 11, 12] {
         assert!(
             tc.contains(&format!("\"tag\": {tag},")),
             "no tagged compression row for tag {tag}"

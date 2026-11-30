@@ -5,7 +5,9 @@ nk, never the payer's rho); kat.rs: the tag-10 row relabelled (x = rho, y = nk; 
 section per set and variant (nk, a = H_3(nk), the payer's crafted rho = kappa_3 - kappa_10 at leaf 5, its nullifier;
 rho2 = rho - e_2 at leaf 6, its nullifier); gen_params.py --check recomputes the section with its own permutation and
 refuses nf - a = nk or nf = nf2; PoolHashBase.sol test_lineageNullifier recomputes it with positive controls (the
-shift on rho's block recovers nk and gives one nullifier).
+shift on rho's block recovers nk and gives one nullifier). Second commit: tag 12, the auditor link's commitment
+C_12(rho_l, (n, 0^7)) of the owner's answer on the link (spec PQP-36): TAG_LINK and a tagged-compression row per set and
+variant (red: vectors_cover_every_tag_in_use "no tagged compression row for tag 12"); gates rerun on that tree.
 
 red lines (spec form C_10(nk, rho), before the fix):
   cargo test --test hash: lineage_nullifier_hides_nk_from_a_chosen_rho "assertion `left != right` failed: nk recovered from nf - a"
@@ -13,7 +15,7 @@ red lines (spec form C_10(nk, rho), before the fix):
 
 step | rc | counts
 pool_kat write, 3 sets x 2 variants | 0 | 6 vector files regenerated (generator output, not hand-edited)
-gen_params.py --check | 0 | every file byte-identical; per set and variant 12 permutations, 4 compressions, 9 sponges, 4 tagged compressions, 1 lineage row, 0 differ
+gen_params.py --check | 0 | every file byte-identical; per set and variant 12 permutations, 4 compressions, 9 sponges, 5 tagged compressions (4 before tag 12), 1 lineage row, 0 differ
 cargo test --test hash, 3 sets x 2 variants | 0 | 12 passed each
 cargo test (all), n2304-kmax4096, POOL_LAYOUT=L3 | 0 | hash 12, lig 2, mutants 2, neg 15, ragequit 3, recover 1, shape 4, sis 1 passed
 cargo clippy --all-targets -D warnings (n2304-kmax4096) | 0 | clean
