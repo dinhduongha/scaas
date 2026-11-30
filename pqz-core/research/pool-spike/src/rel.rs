@@ -519,6 +519,23 @@ impl Rel for Ragequit {
     }
 }
 
+/// E-5: the amount a ciphertext's leg carries, from the randomness its sender re-derives from its seed (the
+/// CTR-PQZ-23 path): v - pk^T r - e2 = Delta d exactly, so no decryption and no secret key (the sink's and the
+/// recipient's keys are not needed); a wallet restored from its seed recovers a hidden withdraw's w, then its change
+pub fn recover_amount(ct: &Ct, leg: usize, w: &CtWit) -> u64 {
+    use pqzh_ligero::ring::{dot_int, modq, polys};
+    let r = polys(&w.r);
+    let y = dot_int(
+        &ct.pks[leg].iter().collect::<Vec<_>>(),
+        &r.iter().collect::<Vec<_>>(),
+    );
+    (0..16).fold(0u64, |acc, i| {
+        let x = modq(ct.vs[leg][i] - modq(y[i]) - w.e2[leg][i]);
+        assert_eq!(x % DELTA, 0, "not this ciphertext's randomness");
+        acc | ((x / DELTA) as u64) << (4 * i)
+    })
+}
+
 // ---- gadgets ----
 
 /// a value < 2^32 in a free slot with its 32 range bits
