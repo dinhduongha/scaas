@@ -1314,10 +1314,10 @@ Change (2026-11-06, group 3f, controller call C7 in the owner-approved spec `sup
 
 ### NODE-GEN-06 — Never dead because landed elsewhere
 - old: SCaaS:N6 · status: current · owner: no · date: 2026-10-07 · normative: node/README.md#NODE-GEN-06 · superseded-by: —
-Change (2026-11-30, controller call; pool spec PQP-95 row D-N6, Codex R7-6; status: SPECIFIED): a waiting pool step 2 whose credit another completion consumed is `consumed` by its record, never `dead` for it; `dead` only by this rule's supersession and expiry ([NODE-JOB-31](node/job-api.md#NODE-JOB-31)).
 
 **Why.** An intent that landed through another relayer succeeded; reporting it dead would make clients re-ask the subject.
 **Source.** [history/SCaaS-2026-10-07.md](history/SCaaS-2026-10-07.md) line 885.
+Change (2026-11-30, controller call; pool spec PQP-95 row D-N6, Codex R7-6; status: SPECIFIED): a waiting pool step 2 whose credit another completion consumed is `consumed` by its record, never `dead` for it; `dead` only by this rule's supersession and expiry ([NODE-JOB-31](node/job-api.md#NODE-JOB-31)).
 
 ### NODE-GEN-07 — Unbound wire values never submitted
 - old: SCaaS:N7 · status: current · owner: no · date: 2026-10-07 · normative: node/README.md#NODE-GEN-07 · superseded-by: —
@@ -1781,14 +1781,15 @@ Change (owner 2026-11-19, spec `2026-11-19-registry-verify-only-kinds.md` F9; st
 **Cost if wrong.** A relayer pays for unsigned jobs that never pay it, or relays a junk proof at a full verify per simulation.
 **Source.** Controller call, 2026-11-30: pool spec `superpowers/specs/2026-11-30-pqz-anonymity-pool.md` PQP-94 (review E-4, E-7; Codex ALL-10), carried into the node spec under PQP-95; the code names `POOL_FEE_BELOW_QUOTE`, `POOL_NOT_ADMITTED` and the default 6 are this controller's.
 
-### NODE-JOB-31 — A pool job waits under a named reason, ends as POOL_REPROVE only when its proof is unusable, and is consumed by its own record
+### NODE-JOB-31 — A pool job waits under a named reason, ends dead with POOL_REPROVE only when its proof is unusable, and is consumed by its own record
 - old: — · status: current · owner: no · date: 2026-11-30 · normative: node/job-api.md#NODE-JOB-31 · superseded-by: —
 
-**Rule.** (Summary; normative [job-api.md](node/job-api.md#NODE-JOB-31).) The pool spec's `waiting` is `queued` with `last_error` one of `POOL_PARENT_PENDING`, `POOL_QUORUM_UNFIT`, `POOL_REQUEST_AUTH`, never leased while the reason holds; `POOL_REPROVE` only for an expired struct or a changed proof-bound input; an unsigned pool job's consumption read is its own record, also while it waits (a new `queued → consumed` edge, no lease, no attempt counted); a step 2 whose credit another completion consumed is `consumed`, reconciled from the final `PoolDeposited`, `dead` only by G6's rule.
-**Status.** SPECIFIED. **Open (owner):** the node state that carries the end `POOL_REPROVE`. The pool spec says the job is "never `dead` while its obligation stands", while the node ends a job that can no longer land as `dead` (expiry before submit, §12). Options: (a) `dead` with `error = POOL_REPROVE` (no state-machine change; a client reads `POOL_REPROVE` as "re-prove", the obligation stays in state); (b) a new terminal state, for example `returned` (the store's `CHECK`, `transitions.json` and every client's `TRANSITIONS` / `LATE_NOOP` tables change); (c) `queued` with `POOL_REPROVE` until the submitter cancels it (no new state; a resubmission at `generation + 1` meets `PREVIOUS_GENERATION_LIVE`, so it needs a new origin key). No default is applied; a build waits for the answer.
+**Rule.** (Summary; normative [job-api.md](node/job-api.md#NODE-JOB-31).) The pool spec's `waiting` is `queued` with `last_error` one of `POOL_PARENT_PENDING`, `POOL_QUORUM_UNFIT`, `POOL_REQUEST_AUTH`, never leased while the reason holds; `dead` with `POOL_REPROVE` only for an expired struct or a changed proof-bound input; an unsigned pool job's consumption read is its own record, also while it waits (a new `queued → consumed` edge, no lease, no attempt counted); a step 2 whose credit another completion consumed is `consumed`, reconciled from the final `PoolDeposited`, `dead` only by G6's rule.
+**Status.** SPECIFIED. The end `dead` with `POOL_REPROVE` is the owner's (Change below).
 **Why.** A pool job has no subject nonce, and a step 2 may wait days for its depositor; neither may go `dead` while it can still land, nor be leased into `ATTEMPTS_EXHAUSTED` while it waits.
 **Cost if wrong.** A waiting step 2 is reported `dead` and its client re-asks the depositor, or a superseded one is never reconciled.
 **Source.** Controller call, 2026-11-30: pool spec PQP-95 rows D-N1 (the reasons; Codex R3-8, R4-7, R5-4) and D-N6 (Codex R6-1, R7-6), PQP-94, §17 items 38, 48, 51.
+Change (owner 2026-11-30; owner: yes for this point; status: SPECIFIED): the open question of the end state is answered by option (a): a pool job that needs re-proving ends `dead` with `error = POOL_REPROVE`, no state-machine change; the job's bytes can never land, while the obligation stays in contract state and a new job with a fresh proof completes it. Options (b), a new terminal state, and (c), `queued` until cancelled, were not taken. The pool spec's "never `dead` while its obligation stands" (PQP-94, §15 pins, §17 items 38 and 48) is changed to match.
 
 ### NODE-JOB-32 — Dependent pool jobs are accepted with their parent and released after its canonical receipt; a fee-deferred parent is sent only after its child is checked
 - old: — · status: current · owner: no · date: 2026-11-30 · normative: node/job-api.md#NODE-JOB-32 · superseded-by: —
@@ -1900,12 +1901,12 @@ It said: result queue default, node-configured callbacks.
 
 ### NODE-LANE-09 — Consumption check before bump or resend
 - old: R80, UD:§22.1, UD:§22.8 · status: current · owner: yes · date: 2026-10-05 · normative: node/submit-lanes.md#NODE-LANE-09 · superseded-by: —
-Change (2026-11-30, controller call; pool spec PQP-95 row D-N6, Codex R6-1, R7-6; status: SPECIFIED): an unsigned pool job has no subject nonce; its consumption read is its own record, also while it waits under a `POOL_*` reason ([NODE-JOB-31](node/job-api.md#NODE-JOB-31)).
 
 **Why.** A bump after the subject nonce is consumed only burns gas.
 **Source.** [history/specs/2026-10-05-relayer-mesh-design.md](history/specs/2026-10-05-relayer-mesh-design.md) line 80; [research/_USER-DECISIONS.md](research/_USER-DECISIONS.md) line 1690; [research/_USER-DECISIONS.md](research/_USER-DECISIONS.md) line 1930.
 Change (2026-11-06, ua-mtx-merge T35, regulated-kinds spec §7; status: BUILT, `submit::tests::{frozen_revert_is_refusal_not_dead, registry_unavailable_is_refusal}`, e2e `regulated_transfer_refused_frozen`): after the consumption check, a simulation revert a later block may lift — `Frozen`, `TokenPaused`, `NotEligible`, `FeeRecipientFrozen`, `RegistryUnavailable`, `RegistryGasStarved` (`abi::regulated_refusal`) — is reported `queued` with `REGULATED_REFUSED: <named error>`, never `dead`: the payload may still land after an unfreeze, an unpause or an attestation, or by another relayer. It ends `dead` only by expiry or the attempt cap (NODE-LANE-14). Every §3.1 error and `NotProposer` is decoded by name; a named error outside the six is `dead` as before.
 Change (2026-11-11, ua-mtx-fix-node, Fable review of ua-mtx-merge E N-1; controller call; status: BUILT, UNAUDITED): one revert classifier (`guard::revert_verdict`) serves the EVM `Submitter` and the generic lane runner of every EVM-contract family (Hedera), so the liftable refusals (`REGULATED_REFUSED`, `WRAP_LIMIT_REFUSED`, `PQZ_*`, `PROOF_STORE_OVER_LANE_CAP`, a starved liquidity check) are requeued and `LIQUIDITY_ORDER_CLOSED` is `consumed` there too ([submit-lanes.md](node/submit-lanes.md#NODE-LANE-09)).
+Change (2026-11-30, controller call; pool spec PQP-95 row D-N6, Codex R6-1, R7-6; status: SPECIFIED): an unsigned pool job has no subject nonce; its consumption read is its own record, also while it waits under a `POOL_*` reason ([NODE-JOB-31](node/job-api.md#NODE-JOB-31)).
 
 ### NODE-LANE-10 — Normalize unbound relayer and feeRecipient
 - old: R84, R100 · status: current · owner: no · date: 2026-10-06 · normative: node/submit-lanes.md#NODE-LANE-10 · superseded-by: —

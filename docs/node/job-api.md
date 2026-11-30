@@ -557,8 +557,8 @@ round); nothing below is built. The pool spec's "`waiting`" is the node state `q
 - A submit option that holds a governance exclusion back from gossip until its inclusion is **PLANNED** (PQP-94); until it
   exists the issuer accepts that a watched holder can withdraw first.
 
-<a id="NODE-JOB-31"></a>**NODE-JOB-31** — **A pool job waits under a named reason, ends as `POOL_REPROVE` only when its
-proof is unusable, and is `consumed` by its own record.** Status: **SPECIFIED**.
+<a id="NODE-JOB-31"></a>**NODE-JOB-31** — **A pool job waits under a named reason, ends `dead` with `POOL_REPROVE` only when
+its proof is unusable, and is `consumed` by its own record.** Status: **SPECIFIED**.
 
 - **Waiting.** A pool job that waits is `queued` with `last_error` its reason and is never leased while the reason holds
   (no simulation, no verdict request, no broadcast); the node rechecks the reason at each new block it reads. The
@@ -567,11 +567,11 @@ proof is unusable, and is `consumed` by its own record.** Status: **SPECIFIED**.
   `POOL_REQUEST_AUTH` (a step 2 waiting for a fresh request authorization of its depositor,
   [NODE-JOB-34](#NODE-JOB-34), [NODE-JOB-35](#NODE-JOB-35), [NODE-JOB-36](#NODE-JOB-36)). A waiting job keeps its
   statement and proof across restarts ([NODE-STO-11](store.md#NODE-STO-11)); it is never `dead` while it waits.
-- **`POOL_REPROVE`** ends the job's attempt only when its struct's `validUntilBlock` has passed or a proof-bound input
+- **`POOL_REPROVE`**: the job ends `dead` with `error = POOL_REPROVE` only when its struct's `validUntilBlock` has passed or a proof-bound input
   changed: a key version the statement reads, a root that left its window (`POOL_ROOT_STALE`), the parent record; never
-  for an expired or old-epoch verdict, which is renewed over the same proof ([NODE-JOB-34](#NODE-JOB-34)). The spending
-  wallet re-proves and submits a new job. The node state that carries this end is an open owner question
-  (this rule's entry in [decisions.md](../decisions.md)); a build waits for its answer.
+  for an expired or old-epoch verdict, which is renewed over the same proof ([NODE-JOB-34](#NODE-JOB-34)). The job's
+  bytes can never land; the obligation stays in contract state and a new job with a fresh proof, which the spending
+  wallet makes, completes it (owner 2026-11-30: no state-machine change).
 - **Consumption.** An unsigned pool entry has no subject nonce: its consumption read
   ([NODE-LANE-09](submit-lanes.md#NODE-LANE-09)) is its own record at the read block: a step 2 its deposit's `status = 2`
   (`poolDeposit(depositNo)`; step 2 sets it as it consumes the credit, PQP-21), a withdraw, merged withdraw or step A its
@@ -600,7 +600,7 @@ canonical receipt; a fee-deferred parent is sent only after its child is checked
   `POOL_PARENT_PENDING` ([NODE-JOB-31](#NODE-JOB-31)). A parent that fails (`reverted`, `dead`) releases nothing: the
   child is `dead` with `POOL_PARENT_FAILED` and the pair is reported failed. If the state at the parent's receipt no
   longer matches the child's proof (an auditor key rotated or replaced, the recipient's key rotated), the child ends
-  `POOL_REPROVE`.
+  `dead` with `POOL_REPROVE`.
 - **A fee-deferred parent** (a linked withdraw or linked step A, which pays this node only through its link) is
   broadcast only after these checks of its link, at one pinned block: (1) the link proof verified locally
   (`pqz-offchain`'s op 14) against the statement the parent would create: `π`, the parent's `linkCommit` from its named
@@ -621,7 +621,7 @@ canonical receipt; a fee-deferred parent is sent only after its child is checked
   expiring inside the margin, zero parent sends each; on an `OFFCHAIN` token a valid op-14 proof under an auditor
   registration the verifier must refuse (an `offchain-token` record stored `CHECKED_NONE` whose `R_REG` proof fails),
   zero parent sends, with the same pair under a valid registration sent as the positive control; a valid pair followed
-  by an auditor rotation, the child `POOL_REPROVE`; a pair surviving a node restart between the parent's broadcast and
+  by an auditor rotation, the child `dead` with `POOL_REPROVE`; a pair surviving a node restart between the parent's broadcast and
   its receipt, the child released once.
 
 <a id="NODE-JOB-33"></a>**NODE-JOB-33** — **The node's cache of scoped-key proof checks is keyed by the registration
@@ -667,7 +667,7 @@ class, held back while over the cap, fitted before every broadcast.** Status: **
   verdict is requested, or the job waits).
 - Pins: a quorum raised after step A, zero broadcasts and verdict requests while over the cap, completion after a fitting
   quorum returns; the same with the verdict expired during the wait and the struct live: a renewed verdict over the same
-  proof, no `POOL_REPROVE`; with the struct expired: `POOL_REPROVE`; a `poolNoteOut` renewal signed by the node's lane
+  proof, no `POOL_REPROVE`; with the struct expired: `dead` with `POOL_REPROVE`; a `poolNoteOut` renewal signed by the node's lane
   key with nobody online; a step 1 renewed with its unexpired `pqzAuth`, no new request signature.
 
 <a id="NODE-JOB-35"></a>**NODE-JOB-35** — **`POST /v1/jobs/{uid}/request-auth` attaches a depositor's request
@@ -1538,7 +1538,7 @@ intake answer it 503, [submit-lanes.md](submit-lanes.md#rpc-failover)); a lane s
 `TREE_SET_WAITING` or `EXIT_WAITING`, `consumed` with `TREE_SET_COMPLETE`, `dead` with `TREE_SET_REFUSED` or
 `TREE_SET_SUPERSEDED` ([the whole-set guard](#tree-set-guard)); job `dead` before sending with `UA_VERIFY_ONLY` or
 `UA_WRONG_GENERATION` (a registry write sent to the wrong generation of the line, its target named), and after a part's
-revert with `UA_KEY_NOT_CACHEABLE` ([CTR-UA-65](../contracts/accounts.md#CTR-UA-65)); a pool job's end `POOL_REPROVE` (its state an open owner question), `dead` with `POOL_PARENT_FAILED` or `POOL_PAIR_REFUSED` ([NODE-JOB-31](#NODE-JOB-31), [NODE-JOB-32](#NODE-JOB-32)); chain `halted` with reason `PROGRAM_UPGRADEABLE` ([NODE-STO-07](store.md#NODE-STO-07)).
+revert with `UA_KEY_NOT_CACHEABLE` ([CTR-UA-65](../contracts/accounts.md#CTR-UA-65)); a pool job `dead` with `POOL_REPROVE`, `POOL_PARENT_FAILED` or `POOL_PAIR_REFUSED` ([NODE-JOB-31](#NODE-JOB-31), [NODE-JOB-32](#NODE-JOB-32)); chain `halted` with reason `PROGRAM_UPGRADEABLE` ([NODE-STO-07](store.md#NODE-STO-07)).
 
 ## 15. Client conformance
 
