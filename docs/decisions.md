@@ -1162,6 +1162,12 @@ The round `gas-8037` carries it out:
 - **TreeKEM in one transaction where it fits, for every mode:** `groupMode` 0 (flat), 1 (TreeKEM, commits with their
   path) and 2 (TreeKEM, path-less commits); see the [CTR-CHAT-25](#ctr-chat-25--pqchatsession-carries-uint8-groupmode-fixed-at-creation-this-release-accepts-0-only)
   Change of 2026-11-30.
+- **TreeKEM at 512 and 1024 leaves, side by side** (owner 2026-11-30): both sizes are supported, chosen per session
+  at creation and fixed: the signed session record carries the tree's size (512, depth 9, as today; or 1024, depth 10),
+  one PqChat contract serving up to 1024 (the path array and the storage layout sized for 1024; a 512 session keeps
+  today's bounds and gas, its extra read measured); the record's typehash and the vectors change, every client reads the
+  session's size. The round measures both sizes (regular, state, total; 2^24 and the 60 M / 200 M blocks) and sets
+  `TREE_CHANGES_MAX` per size where 1024 needs a lower one; the change lands in the round's contract release.
 **Status.** SPECIFIED; the round is PLANNED (branch `gas-8037`).
 **Why.** The SDK held whole estimates to 2^24 where only regular gas is capped (the user-profiles W8 e2e on anvil 1.9.0:
 a UA registration of 5.998 M regular + 15.23 M state refused), and every figure pinned before EIP-8037's state gas was
