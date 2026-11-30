@@ -36,6 +36,12 @@ Rust and Solidity, the harness's non-canonical sponge input, and vectors for eve
 (`runs/2026-11-30-hashfix.txt`; CF-2, CF-7, CF-9). The figures of §6 are the record before the `TreeFull` guard, which
 adds 19 gas per insert [measured, same file].
 
+**Re-review fix round (2026-11-30, Fable's re-review R-1, R-2):** the `LINEAGE` nullifier was `C_10(nk, ρ)`, the
+capacity shift (with the leaf index) added to the payer's `ρ`: a payer that chose `ρ = κ_3 − κ_10` read the payee's `nk`
+as `nf − a` from its first spend, and a `ρ` shifted by the index difference gave two notes one nullifier. It is now
+`C_10(ρ, nk; π + idx)`, the shift on the owner's `nk`, under a rule for every tag (§3.2); the argument per use is
+rewritten (§3.3); vectors and negatives in `runs/2026-11-30-rerev.txt`.
+
 ## 1. Result
 
 1. **Proposal (the default)**: a permutation `P` on `F_q^16`, `q = 2^42 − 215`, S-box `x^3`, **`R_F = 10` full rounds
@@ -113,7 +119,16 @@ that no `M_I^i` has an invariant subspace (§5), which the generator checks.
   the linear form `Σ 2^i b_i` of the committed path bits).
 - **Tagged compression** (owner 2026-11-30, CF-1): for a 16-word input `(x, y)`, `C_tag(x, y; dom) = C(x, y + κ)` with
   `κ = (tag, 16, IV + dom)`, the sponge's capacity with length word 16: one permutation where the sponge needs two.
-  Its tags (7, 9, 10, 11) are never sponge tags (1–6, 8), and the length word 16 differs from every one-block sponge's.
+  Its tags (7, 9, 10, 11, 12) are never sponge tags (1–6, 8), and the length word 16 differs from every one-block sponge's.
+  **The shift rule** (Fable re-review R-1): the additive domain gives `C_tag(x, y; dom) = C_tag′(x, y + κ − κ′; dom′)`
+  and `C_tag(x, y) = C(x, y + κ)`, so whoever chooses the shifted block `y` chooses which domain, and which
+  compression or one-block sponge input, the value lands in. The shifted block is therefore chosen only by a party
+  that knows every input of the hash, or fixed by the relation: tag 7 `p = C_7(a, ρ)` shifts `ρ`, chosen by the payer,
+  who knows `a`; tag 9 `C_9(ρ′, nf; π + salt)` shifts `nf` with the withdrawer's salt, and the withdrawer knows `ρ′`;
+  tag 10 `C_10(ρ, nk; π + idx)` shifts the owner's `nk` (the payer chooses only `ρ`, the unshifted block); tag 11
+  `C_11(p, (β, 0^7))` shifts `(β, 0^7)`, fixed by the relation up to one bit; tag 12, the auditor link's commitment
+  `C_12(ρ_l, (n, 0^7))` (added with the owner's answer on the link, spec PQP-36), shifts `(n, 0^7)`, chosen by the
+  withdrawer, who knows `ρ_l`.
 - **The identity, stated** (CF-5; test `sponge_and_tagged_compression_identities`): for every one-block message `m`,
   `H_tag(m) = C(m, κ_8) − m` with `κ_8 = (tag, len, IV + dom)`, and `C_tag(x, y) = C(x, y + κ)`. So the IV does **not**
   make the compression and the sponge independent functions: all three modes are the one compression on different
@@ -122,16 +137,17 @@ that no `M_I^i` has an invariant subspace (§5), which the generator checks.
   takes, and that no value is read in another use's position: tree nodes are compared only along a path of fixed depth
   32 whose bottom is a leaf the relation computes as `H_1(…)` (or the contract computes), nullifiers only in the
   nullifier set, `p`, `c`, labels and pads only as inputs of the one hash that consumes them. A value of one use that
-  equals a value of another therefore never satisfies a check of the other. Where two uses could take the same input
-  (`p = C_7(a, ρ)` and the `LINEAGE` nullifier `C_10(nk, ρ)` share `ρ`), the tags make them different values. The
-  earlier test (a one-block sponge is not `C(m, (tag, len, 0^6)) − m`) stays: it shows the IV is in the capacity, no
+  equals a value of another therefore never satisfies a check of the other. Distinct tags alone do **not** keep two
+  uses of one input apart: a party that chooses a shifted block can cancel the difference of two capacities (with
+  `C_10(nk, ρ)` the payer's `ρ = κ_3 − κ_10` made the nullifier `H_3(nk) + nk`, Fable re-review R-1); the shift rule
+  above does. The earlier test (a one-block sponge is not `C(m, (tag, len, 0^6)) − m`) stays: it shows the IV is in the capacity, no
   more.
 - Uses, the pool spec's (`docs/superpowers/specs/2026-11-30-pqz-anonymity-pool.md` PQP-11; the spike's relations keep
   the earlier 26-word leaf and two-block nullifier, measured as such): `a = H_3(nk)` (1 permutation),
   `p = C_7(a, ρ; π)` (1), leaf `cm = H_1(v_lo, v_hi, β, label, p)` (19 words, 3), `LINEAGE` nullifier
-  `C_10(nk, ρ; π + idx)` (1), `CREATOR` nullifier `H_2(ρ; π + idx)` (1), `c_w = H_4(w_lo, w_hi, ρ_w)` (10 words, 2),
+  `C_10(ρ, nk; π + idx)` (1), `CREATOR` nullifier `H_2(ρ; π + idx)` (1), `c_w = H_4(w_lo, w_hi, ρ_w)` (10 words, 2),
   the association leaf `H_5(label)` (1), the label `H_6(n)` (1), the `CREATOR` chain `H_8(ρ)` (1), the value pad
-  `C_9(ρ′, nf; π + salt)` (1), the step-1 commitment `c = C_11(p, (β, 0^7); π)` (1), a tree level (1). Every tag has a
+  `C_9(ρ′, nf; π + salt)` (1), the step-1 commitment `c = C_11(p, (β, 0^7); π)` (1), the link commitment `C_12(ρ_l, (n, 0^7); π)` (1), a tree level (1). Every tag has a
   vector row per set and variant (CF-7).
 
 ### 3.3 Width and capacity
@@ -145,17 +161,31 @@ that no `M_I^i` has an invariant subspace (§5), which the generator checks.
 | two or more sponge blocks | preimage (meet in the middle on the inner state) | `2^(c/2)` | `2^(c/3)` | 168 / 112 | 183.2 / 122.1 | 200 / 133.3 |
 
 Per use, the property the pool needs and the input it takes (the "restricted application inputs"): the address
-`H_3(nk)` (one block) hides `nk` by preimage resistance; `p = C_7(a, ρ)`, the `LINEAGE` nullifier `C_10(nk, ρ)`, the
-`CREATOR` nullifier `H_2(ρ)`, the chain `H_8(ρ)`, the pad `C_9(ρ′, nf)` and the commitment `c = C_11(p, (β, 0^7))` hide
+`H_3(nk)` (one block) hides `nk` by preimage resistance; `p = C_7(a, ρ)`, the `LINEAGE` nullifier `C_10(ρ, nk)`, the
+`CREATOR` nullifier `H_2(ρ)`, the chain `H_8(ρ)`, the pad `C_9(ρ′, nf)`, the commitment `c = C_11(p, (β, 0^7))` and the
+link commitment `C_12(ρ_l, (n, 0^7))` hide
 secret 8-word inputs by preimage resistance and pseudorandomness, one block each: the one-block level, 183.2 bits
 quantum at the design set (before the owner's ruling, `H_7` and the `LINEAGE` `H_2` absorbed two blocks: 122.1 bits,
 112 at `n2048`). The leaf `H_1` (19 words) and `c_w = H_4` (10 words) absorb several blocks, but neither needs
 preimage resistance: their low-entropy parts (an amount `< 2^64`, `β`, a public label) sit beside a uniform 8-word
 secret (`p`, `ρ_w`), so for every candidate amount some secret gives the same digest and a preimage attack finds *a*
 preimage, not the opening; they need collision resistance (binding), the collision level. The label `H_6(n)` (`n <
-2^32`), the association leaf `H_5(label)` and the tree need collision resistance only. A nullifier collision between two
-notes needs both notes' secrets, so only their common owner (or a payer who chose both `ρ` for one address) can make two
-notes share one, losing one of them: no one else is harmed.
+2^32`), the association leaf `H_5(label)` and the tree need collision resistance only.
+
+**The nullifiers, per mode** (rewritten after Fable's re-review R-1, R-2). `LINEAGE`: `nf = C_10(ρ, nk; π + idx) =
+first8(P(ρ ‖ nk + κ_10)) + ρ`, `κ_10 = (10, 16, IV + π + idx·e_0)`. The payer chooses `ρ`, the left block, and nothing
+of the right block `nk + κ_10`, which the owner's seed fixes and the index shifts. (i) *Hiding `nk` from the payer*: `a`
+is `P(nk ‖ κ_3)[0..8]` and `nf − ρ` is `P(ρ ‖ nk + κ_10)[0..8]`; the two inputs are equal only for `ρ = nk` and `nk +
+κ_10 = κ_3`, which needs `nk`; otherwise they are two outputs of the permutation on distinct inputs containing the
+secret `nk`, so the payer learns nothing of `nk` beyond the pseudorandomness assumption (with the old order the payer's
+`ρ` reached the block next to `nk`, R-1). (ii) *Uniqueness*: two notes of one owner at indices `i ≠ j` have right blocks
+that differ in word 2 whatever `ρ` the payer picks, so equal nullifiers need a collision of the compression on distinct
+inputs, the collision level (183.2 / 122.1 bits at the design set); one note in two pools differs in words 2–7. Two
+owners collide only if their `nk` differ by exactly a capacity difference, a `q^−8` event for seed-drawn keys, or an
+owner's own choice of `nk` (its own loss). `CREATOR`: `nf = H_2(ρ; π + idx)`, the index and the pool in the sponge's
+capacity, which no input word reaches: two notes at two indices or in two pools differ in the capacity, so equal
+nullifiers need a collision; the creator chooses `ρ`, but one index holds one note. In both modes the wallet also
+compares a received note's nullifier with its own notes' (spec PQP-93), as defence in depth.
 
 Capacity 8 words of 42 bits is 336 bits: the generic sponge bound `2^(c/2) = 2^168` for collisions and the digest's
 `2^168` birthday bound classically; under the quantum collision bound `2^(n/3)` (Brassard, Høyer, Tapp) 2^112, and
@@ -452,7 +482,9 @@ a withdraw adds its leaf, nullifier and conservation rows.
    cheaper than CICO), the 2025–26 Gröbner models run with their authors' tooling at each `q`, the generated matrices
    against Slipway's trail conditions, the constants' generation of §5, and what the pool needs beyond collision
    resistance (spec review F-9): preimage resistance and pseudorandomness with a secret 8-word input (`p`, the
-   nullifiers, `c`, `c_w`, the `H_8` chain, the value pad), the 19-word leaf, tags 7–11.
+   nullifiers, `c`, `c_w`, the `H_8` chain, the value pad, the link commitment), the 19-word leaf, tags 7–12, and the shift rule of §3.2
+   with the per-mode nullifier argument of §3.3 (Fable re-review R-1, R-2: a domain added to a block another party
+   chooses gave the payee's `nk` away).
 2. **Quantum algebraic attacks**: Grover-accelerated algebraic or hybrid attacks on arithmetization-oriented hashes are
    "largely unexplored" (Poseidon Initiative 2026 slides) [cited]; the generic quantum bounds of §3.3 hold, the
    algebraic margin against a quantum adversary is not argued here.
