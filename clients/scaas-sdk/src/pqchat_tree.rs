@@ -1432,6 +1432,8 @@ pub struct PqCommitShape {
     pub cts: u64,
     pub keys: u64,
     pub adds: u64,
+    /// the session's `treeLeaves` (512 or 1,024; 0 reads as 512): its changes per commit (ARCH-POS-33)
+    pub leaves: u32,
 }
 
 impl PqCommitShape {
@@ -1439,6 +1441,26 @@ impl PqCommitShape {
         self.changes.saturating_sub(self.adds)
     }
 }
+
+/// ARCH-POS-33 (owner 2026-11-30): at 512 leaves an ML-DSA-87 author's commit carries at most 16 Adds (the worst Adds commit
+/// at 20 changes is 17.03 M regular, over 2^24; the contract keeps 20).
+pub const MLDSA87_ADDS_512: u64 = 16;
+
+/// The most Adds one commit of `s` may carry whatever the gas: the session's changes per commit (`scaas-ua`'s
+/// `changes_max`: 20 at 512 leaves, 8 at 1,024) less its Removes; at 512 an ML-DSA-87 author at most [`MLDSA87_ADDS_512`].
+pub fn adds_cap(signer: &str, s: &PqCommitShape) -> u64 {
+    let leaves = if s.leaves == 0 { 512 } else { s.leaves };
+    let cap =
+        (scaas_ua::wallet::tree_public::changes_max(leaves) as u64).saturating_sub(s.removes());
+    if leaves <= 512 && signer == "mldsa87" {
+        cap.min(MLDSA87_ADDS_512)
+    } else {
+        cap
+    }
+}
+
+/// A commit whose Removes leave no room for one Add in the session's changes per commit ([`adds_cap`]).
+pub const NO_ADD_ROOM: &str = "no room for an Add in the session's changes per commit";
 
 /// One planned transaction: the entry, its first index and count (ciphertexts, wraps), and its gas.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1597,8 +1619,8 @@ pub fn margined(l: PqLimits) -> PqLimits {
 }
 
 /// The most Adds of `s` one commit takes within the margined limits (`s` with that many Adds, its Removes, admins, info and
-/// pieces as they are): what an app suggests ("at most N Adds per transaction"). A shape with no Add: 0. Not even one Add:
-/// the refusal by name of the one-Add commit.
+/// pieces as they are) and within [`adds_cap`]: what an app suggests ("at most N Adds per transaction"). A shape with no
+/// Add: 0. Not even one Add: the refusal by name of the one-Add commit ([`NO_ADD_ROOM`] when the cap leaves none).
 pub fn adds_per_commit(
     g: &PqTreeGas,
     l: PqLimits,
@@ -1611,8 +1633,17 @@ pub fn adds_per_commit(
         changes: s.removes() + n,
         ..*s
     };
+    let cap = adds_cap(signer, s);
+    if s.adds > 0 && cap == 0 {
+        return Err(PqTreeRefused {
+            what: NO_ADD_ROOM,
+            asked: s.changes,
+            regular: 0,
+            limits: (l.block, l.tx_regular),
+        });
+    }
     let mut best = 0;
-    for n in 1..=s.adds {
+    for n in 1..=s.adds.min(cap) {
         match plan_commit(g, m, signer, &with(n)) {
             Ok(_) => best = n,
             Err(e) if n == 1 => return Err(e),
@@ -2130,6 +2161,7 @@ mod tests {
             cts: 3,
             keys: 2,
             adds: 0,
+            leaves: 512,
         }
     }
     fn bounds() -> PqCommitShape {
@@ -2140,7 +2172,52 @@ mod tests {
             cts: 511,
             keys: 9,
             adds: 20,
+            leaves: 512,
         }
+    }
+
+    /// ARCH-POS-33 (owner 2026-11-30): the tree's size caps a commit whatever the gas. At 1,024 leaves at most 8 changes: 20
+    /// cheap Adds (a warm tree, nothing else) split 8 + 8 + 4, and with 3 Removes 5 Adds a commit; at 512 the same Adds are one
+    /// commit with ML-DSA-65 (20 changes) and 16 + 4 with an ML-DSA-87 author; Removes filling the 8 leave no Add: refused by
+    /// name. Controls: `leaves` 0 reads as 512; a 512 ML-DSA-65 commit of 20 cheap Adds is one.
+    #[test]
+    fn the_trees_size_caps_the_adds_per_commit() {
+        let g = rows();
+        let cheap = |leaves, adds, changes| PqCommitShape {
+            changes,
+            admins: 0,
+            info: 0,
+            cts: 0,
+            keys: 0,
+            adds,
+            leaves,
+        };
+        assert_eq!(
+            split_adds(&g, L60, "mldsa65", &cheap(1024, 20, 20)),
+            Ok(vec![8, 8, 4])
+        );
+        assert_eq!(
+            adds_per_commit(&g, L60, "mldsa65", &cheap(1024, 20, 23)),
+            Ok(5)
+        );
+        assert_eq!(
+            split_adds(&g, L60, "mldsa65", &cheap(512, 20, 20)),
+            Ok(vec![20])
+        );
+        assert_eq!(
+            split_adds(&g, L60, "mldsa65", &cheap(0, 20, 20)),
+            Ok(vec![20])
+        );
+        assert_eq!(
+            split_adds(&g, L60, "mldsa87", &cheap(512, 20, 20)),
+            Ok(vec![16, 4])
+        );
+        assert_eq!(
+            split_adds(&g, L60, "mldsa87", &cheap(512, 16, 16)),
+            Ok(vec![16])
+        );
+        let e = adds_per_commit(&g, L60, "mldsa65", &cheap(1024, 1, 9)).unwrap_err();
+        assert_eq!(e.what, NO_ADD_ROOM);
     }
 
     /// Owner 2026-11-27 (CTR-CHAT-27): the worst case's 20 Adds split into 16 + 4, each commit planned within the cap less
@@ -2361,6 +2438,7 @@ mod tests {
             cts: 0,
             keys: 0,
             adds: 0,
+            leaves: 512,
         };
         for kind in ["mldsa65", "mldsa87"] {
             let p = plan_commit(&g, L60, kind, &s).unwrap_or_else(|e| panic!("{kind}: {e:?}"));
@@ -2438,6 +2516,7 @@ mod tests {
             cts: 0,
             keys: 0,
             adds: 0,
+            leaves: 512,
         }
     }
 

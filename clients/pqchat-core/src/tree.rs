@@ -1323,7 +1323,7 @@ impl PqChat {
         let (mut prepared, mut head_confirmed, _) =
             self.tree_built(s, st, &c, &c.adds, leaf, false).await?;
         let mut split = self
-            .tree_split(s, &c.me, &shape_of(&prepared.record))
+            .tree_split(s, &c.me, &shape_of(&prepared.record, st.replay.tree_leaves))
             .await?;
         let first = split.batches.first().copied().unwrap_or(0) as usize;
         let (head, left) = c.adds.split_at(first.min(c.adds.len()));
@@ -1337,7 +1337,7 @@ impl PqChat {
             (prepared, head_confirmed, _) =
                 self.tree_built(s, st, &quoted, head, leaf, false).await?;
             split = self
-                .tree_split(s, &c.me, &shape_of(&prepared.record))
+                .tree_split(s, &c.me, &shape_of(&prepared.record, st.replay.tree_leaves))
                 .await?;
         }
         let plan = split.plans.first().cloned().unwrap_or_else(one_tx);
@@ -1384,7 +1384,7 @@ impl PqChat {
         leaf: u32,
     ) -> Result<TreeSplit, PqChatError> {
         let (prepared, _, form) = self.tree_built(s, st, c, &c.adds, leaf, true).await?;
-        let shape = shape_of(&prepared.record);
+        let shape = shape_of(&prepared.record, st.replay.tree_leaves);
         let mut split = self.tree_split(s, &c.me, &shape).await?;
         if prepared.record.get("pathless") == Some(&json!(true)) {
             // the path-less delta §6.5, §9: the quote names both prices, this one and "add and refresh"'s
@@ -1396,7 +1396,7 @@ impl PqChat {
             // path-less Add that fits
             split.refresh = match self.tree_built(s, st, &refresh, &c.adds, leaf, true).await {
                 Ok((path, _, _)) => self
-                    .tree_split(s, &c.me, &shape_of(&path.record))
+                    .tree_split(s, &c.me, &shape_of(&path.record, st.replay.tree_leaves))
                     .await
                     .ok()
                     .map(|x| x.plans),
@@ -1712,7 +1712,7 @@ impl PqChat {
         plan: &pt::PqTreePlan,
         payer: &KeyRef,
     ) -> Result<Option<AppCall>, PqChatError> {
-        let shape = shape_of(&c.record);
+        let shape = shape_of(&c.record, 0);
         let fin = self.tree_landed(s, c, false).await?;
         let landed = if fin.complete {
             fin.clone()
@@ -1750,7 +1750,7 @@ impl PqChat {
         latest: bool,
     ) -> Result<PqTreeLanded, PqChatError> {
         let eid = &c.epoch_id;
-        let shape = shape_of(&c.record);
+        let shape = shape_of(&c.record, 0);
         let read = |item: &'static str, args: Value| async move {
             if latest {
                 self.net.read_latest(&s.chain, &s.home, item, args).await
@@ -2119,8 +2119,9 @@ fn strings(v: &Value) -> Value {
     }
 }
 
-/// The planner's shape of a commit record.
-fn shape_of(rec: &Value) -> PqCommitShape {
+/// The planner's shape of a commit record in a session of `leaves` (its `treeLeaves`, which caps the Adds per commit,
+/// ARCH-POS-33; 0 where only the pieces are planned, which the size does not change).
+fn shape_of(rec: &Value, leaves: u32) -> PqCommitShape {
     let n = |k: &str| {
         rec.get(k)
             .and_then(Value::as_array)
@@ -2136,6 +2137,7 @@ fn shape_of(rec: &Value) -> PqCommitShape {
         cts: rec.get("ctCount").and_then(Value::as_u64).unwrap_or(0),
         keys: n("nodeKeyHashes"),
         adds: n("adds"),
+        leaves,
     }
 }
 
