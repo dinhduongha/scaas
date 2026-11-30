@@ -83,3 +83,22 @@ fn nullifier_binds_index_and_pool() {
     assert_ne!(n.nf(&p1, 4), n.nf(&p1, 5), "two leaves, one nullifier");
     assert_ne!(n.nf(&p1, 5), n.nf(&p2, 5), "two pools, one nullifier");
 }
+
+/// E-3, the option `Creator` (owner 2026-11-30): a ragequit publishes the nullifier a withdraw of the note would, so
+/// the nullifier comes from the note secret rho that its creator holds (and delivers to the owner), the leaf index and
+/// the pool's constant, not from the owner's nk: two notes with one rho and different owners have one nullifier at one
+/// index
+#[test]
+fn nullifier_is_the_creators_to_compute() {
+    use pool_spike::rel::fixture;
+    let (a, mut b) = (fixture::note(1, 5), fixture::note(1, 5));
+    b.nk = fixture::d8("another-owner", 0);
+    let p = fixture::pool_dom();
+    assert_eq!(
+        a.nf_creator(&p, 7),
+        b.nf_creator(&p, 7),
+        "the nullifier depends on the owner's nk"
+    );
+    // the default `Lineage` nullifier is the owner's: it needs nk
+    assert_ne!(a.nf(&p, 7), b.nf(&p, 7));
+}

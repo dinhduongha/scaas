@@ -45,6 +45,34 @@ pub enum Mutant {
     DropVRow,
     /// the nullifier's index from a free witness slot, not the path bits
     DropIdx,
+    /// ragequit: the opened leaf not bound to the stored leaf
+    DropLeaf,
+    /// `Lineage`: the change note's owner a free witness, not the spender's address
+    DropOwner,
+}
+
+/// The pool's ragequit mode, a token-creation option (E-3, owner 2026-11-30).
+/// `Lineage` (the default): a withdraw's change note keeps the spender as owner (no transfer to another owner inside
+/// the pool), so every note stays in its owner's lineage; the depositor ragequits with its signature and the opening
+/// with nk, and the nullifier is H_nf(nk || rho).
+/// `Creator` (the option): the change note's owner is free; the nullifier is H_nf(rho), from the note secret its
+/// creator holds, so the creator (the depositor UA) ragequits a note it created for another owner without that
+/// owner's nk, and a ragequit and a withdraw of one note publish one nullifier (whichever lands first wins). Spend
+/// authority on a withdraw stays the proof of nk in both.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mode {
+    Lineage,
+    Creator,
+}
+
+impl Mode {
+    /// the op's mode bit: the option's circuits are other circuits (F-4)
+    fn bit(self) -> u8 {
+        match self {
+            Mode::Lineage => 0,
+            Mode::Creator => 0x10,
+        }
+    }
 }
 
 /// cheating witness values the honest builder would not produce (negative tests and mutants only)
@@ -74,13 +102,25 @@ impl Note {
     pub fn leaf(&self, pool: &Dom) -> D8 {
         leaf_of(pool, self.v, &self.label, &self.addr(), &self.rho)
     }
-    /// the nullifier of the note at leaf `idx` of the pool's tree (F-1, E-4)
+    /// the nullifier of the note at leaf `idx` of the pool's tree in the default mode `Lineage`: H_nf(nk || rho) with
+    /// the pool's constant and the index (F-1, E-4)
     pub fn nf(&self, pool: &Dom, idx: u64) -> D8 {
         hash::sponge(
             TAG_NF,
             &hash::nf_dom(pool, idx),
             &[self.nk, self.rho].concat(),
         )
+    }
+    /// the nullifier in the option `Creator`: H_nf(rho), rho the note secret its creator chooses and delivers to the
+    /// owner, so the creator's ragequit publishes the nullifier a withdraw would
+    pub fn nf_creator(&self, pool: &Dom, idx: u64) -> D8 {
+        hash::sponge(TAG_NF, &hash::nf_dom(pool, idx), &self.rho)
+    }
+    pub fn nf_in(&self, mode: Mode, pool: &Dom, idx: u64) -> D8 {
+        match mode {
+            Mode::Lineage => self.nf(pool, idx),
+            Mode::Creator => self.nf_creator(pool, idx),
+        }
     }
 }
 
@@ -131,8 +171,9 @@ pub enum Amount {
 
 #[derive(Clone)]
 pub struct Withdraw {
-    /// the pool's constant (E-4), from the contract's state
+    /// the pool's constant (E-4) and ragequit mode (E-3), from the contract's state
     pub pool: Dom,
+    pub mode: Mode,
     pub root: D8,
     pub asp_root: Option<D8>,
     pub nf: D8,
@@ -223,14 +264,14 @@ fn put_ctx(out: &mut Vec<u8>, ctx: &[u32; 8], m: Option<Mutant>) {
 impl Rel for Withdraw {
     type W = WithdrawWit;
     fn op(&self) -> u8 {
-        match (&self.amount, self.asp_root.is_some()) {
+        (match (&self.amount, self.asp_root.is_some()) {
             (Amount::Public(_), false) => 0xa1,
             (Amount::Public(_), true) => 0xa2,
             (Amount::Committed(_), false) => 0xa5,
             (Amount::Committed(_), true) => 0xa7,
             (Amount::Encrypted(_), false) => 0xa6,
             (Amount::Encrypted(_), true) => 0xa8,
-        }
+        }) | self.mode.bit()
     }
     fn bytes(&self, m: Option<Mutant>) -> Vec<u8> {
         let mut o = POOL_LABEL.to_vec();
@@ -341,6 +382,77 @@ impl Rel for NoteOut {
     }
 }
 
+/// Ragequit (E-3, owner 2026-11-30): the depositor UA (its signature on top, checked by the contract, which also
+/// pays to that UA's own account) opens a leaf it created, for itself or for another owner, without the owner's nk,
+/// and publishes the note's nullifier, the one a withdraw would publish: whichever lands first pays the note.
+/// Public: the pool's constant, the leaf index and the stored leaf (state), the label of the depositor's deposit
+/// (state: label -> depositor UA), the nullifier, the payout (public amount, or its encryption to the depositor UA's
+/// PQZ key and the auditor key), the context word.
+#[derive(Clone)]
+pub struct Ragequit {
+    pub pool: Dom,
+    pub mode: Mode,
+    pub idx: u64,
+    pub cm: D8,
+    pub label: D8,
+    pub nf: D8,
+    pub payout: Amount,
+    pub ctx: [u32; 8],
+}
+
+/// the opening: the value, the note secret rho, the payout's randomness, and in `Lineage` the depositor's own nk, in
+/// `Creator` the owner's address a (the creator holds it, not the owner's nk)
+#[derive(Clone)]
+pub struct RagequitWit {
+    pub v: u64,
+    pub nk: D8,
+    pub a: D8,
+    pub rho: D8,
+    pub ct: Option<CtWit>,
+}
+
+impl Rel for Ragequit {
+    type W = RagequitWit;
+    fn op(&self) -> u8 {
+        (match self.payout {
+            Amount::Public(_) => 0xa9,
+            Amount::Encrypted(_) => 0xaa,
+            Amount::Committed(_) => panic!("a ragequit pays a public or an encrypted amount"),
+        }) | self.mode.bit()
+    }
+    fn bytes(&self, m: Option<Mutant>) -> Vec<u8> {
+        let mut o = POOL_LABEL.to_vec();
+        put(&mut o, &self.pool);
+        o.extend_from_slice(&self.idx.to_be_bytes());
+        put(&mut o, &self.cm);
+        put(&mut o, &self.label);
+        put(&mut o, &self.nf);
+        match &self.payout {
+            Amount::Public(v) => o.extend_from_slice(&v.to_be_bytes()),
+            Amount::Encrypted(c) => put_ct(&mut o, c),
+            Amount::Committed(_) => unreachable!(),
+        }
+        put_ctx(&mut o, &self.ctx, m);
+        o
+    }
+    fn build(&self, w: &RagequitWit, ell: usize, m: Option<Mutant>) -> B {
+        ragequit(self, w, ell, m)
+    }
+    fn dummy(&self) -> RagequitWit {
+        let z = [Fq::ZERO; 8];
+        RagequitWit {
+            v: 0,
+            nk: z,
+            a: z,
+            rho: z,
+            ct: match &self.payout {
+                Amount::Encrypted(c) => Some(CtWit::zero(c)),
+                _ => None,
+            },
+        }
+    }
+}
+
 // ---- gadgets ----
 
 /// a value < 2^32 in a free slot with its 32 range bits
@@ -442,7 +554,11 @@ pub fn withdraw(s: &Withdraw, w: &WithdrawWit, ell: usize, m: Option<Mutant>) ->
     };
     let mut nfd = pool.clone();
     nfd[0] = nfd[0].add(&at);
-    let nf = b.sponge(TAG_NF, &nfd, &[&nk[..], &rho].concat());
+    let nf_in: Vec<V> = match s.mode {
+        Mode::Lineage => [&nk[..], &rho].concat(),
+        Mode::Creator => rho.clone(),
+    };
+    let nf = b.sponge(TAG_NF, &nfd, &nf_in);
     if m != Some(Mutant::DropNf) {
         b.eq_pub8(&nf, &s.nf);
     }
@@ -489,7 +605,13 @@ pub fn withdraw(s: &Withdraw, w: &WithdrawWit, ell: usize, m: Option<Mutant>) ->
         );
     }
     b.eq(&v[1], &wl[1].add(&c[1]).add(&k).addc(fl[1]));
-    let a2 = b.frees(&w.change_a);
+    // Lineage (the default, E-3): the change note's owner is the spender's address, so a note never moves to another
+    // owner inside the pool; Creator: any owner
+    let a2 = if s.mode == Mode::Lineage && m != Some(Mutant::DropOwner) {
+        a.clone()
+    } else {
+        b.frees(&w.change_a)
+    };
     let rho2 = b.frees(&w.change_rho);
     let cm2 = b.sponge(TAG_LEAF, &pool, &[&c[..], &label, &a2, &rho2].concat());
     b.eq_pub8(&cm2, &s.change);
@@ -518,6 +640,51 @@ pub fn note_out(s: &NoteOut, w: &NoteOutWit, ell: usize, m: Option<Mutant>) -> B
     let rw = b.frees(&w.rho_w);
     let h = b.sponge(TAG_CW, &konst6(&s.pool), &[&[lo, hi][..], &rw].concat());
     b.eq_pub8(&h, &s.cw);
+    b
+}
+
+pub fn ragequit(s: &Ragequit, w: &RagequitWit, ell: usize, m: Option<Mutant>) -> B {
+    let mut b = B::new(ell);
+    let pool = konst6(&s.pool);
+    let nk = b.frees(&w.nk);
+    let a = match s.mode {
+        Mode::Lineage => b.sponge(TAG_ADDR, &konst6(&NO_DOM), &nk),
+        Mode::Creator => b.frees(&w.a),
+    };
+    let rho = b.frees(&w.rho);
+    let v: [V; 2] = match &s.payout {
+        Amount::Public(x) => limbs(*x).map(V::konst),
+        Amount::Encrypted(ct) => {
+            let (ds, lo, hi) = digit_limbs(&mut b, w.v);
+            enc(
+                &mut b,
+                ct,
+                w.ct.as_ref().expect("ciphertext witness"),
+                &ds,
+                m,
+            );
+            [lo, hi]
+        }
+        Amount::Committed(_) => unreachable!(),
+    };
+    let cm = b.sponge(
+        TAG_LEAF,
+        &pool,
+        &[&v[..], &konst8(&s.label), &a, &rho].concat(),
+    );
+    if m != Some(Mutant::DropLeaf) {
+        b.eq_pub8(&cm, &s.cm);
+    }
+    let mut nfd = pool;
+    nfd[0] = nfd[0].addc(Fq(s.idx));
+    let nf_in: Vec<V> = match s.mode {
+        Mode::Lineage => [&nk[..], &rho].concat(),
+        Mode::Creator => rho.clone(),
+    };
+    let nf = b.sponge(TAG_NF, &nfd, &nf_in);
+    if m != Some(Mutant::DropNf) {
+        b.eq_pub8(&nf, &s.nf);
+    }
     b
 }
 
@@ -602,7 +769,8 @@ pub mod fixture {
         let n = p.notes[5].clone();
         let (w, fee) = (123_456_789_012u64, 7u64);
         let change_v = n.v - w - fee;
-        let (change_a, change_rho, rho_w) = (d8("a2", 0), d8("rho2", 0), d8("rhow", 0));
+        // Lineage: the change note keeps the spender as owner
+        let (change_a, change_rho, rho_w) = (n.addr(), d8("rho2", 0), d8("rhow", 0));
         let mut rng = Rng::new();
         let (amount, ct) = match mode {
             0 => (Amount::Public(w), None),
@@ -615,6 +783,7 @@ pub mod fixture {
         };
         let s = Withdraw {
             pool: pool_dom(),
+            mode: Mode::Lineage,
             root: p.tree.root,
             asp_root: asp.then_some(p.asp.root),
             nf: n.nf(&pool_dom(), 5),
@@ -638,6 +807,51 @@ pub mod fixture {
             raw: Raw::default(),
         };
         (s, wit)
+    }
+
+    /// the withdraw `(s, w)` in the option `Creator` (its nullifier H_nf(rho))
+    pub fn as_creator(mut s: Withdraw, w: &WithdrawWit) -> Withdraw {
+        s.mode = Mode::Creator;
+        s.nf = w.note.nf_creator(&s.pool, w.idx);
+        s
+    }
+
+    /// the depositor of note `i` of `pool()` ragequits it in `mode`: a public payout (`hidden` false) or the payout
+    /// encrypted to its own key and the auditor's (`Lineage`: the pool's notes are self-deposits, the depositor holds
+    /// nk; `Creator`: the witness has the owner's address and rho, no nk)
+    pub fn ragequit(i: usize, hidden: bool, mode: Mode) -> (Ragequit, RagequitWit) {
+        let p = pool();
+        let n = &p.notes[i];
+        let mut rng = Rng::new();
+        let (payout, ct) = if hidden {
+            let pks = vec![keygen(&mut rng).pk, keygen(&mut rng).pk];
+            let (ct, cw) = encrypt_to(&mut rng, pks, n.v);
+            (Amount::Encrypted(ct), Some(cw))
+        } else {
+            (Amount::Public(n.v), None)
+        };
+        (
+            Ragequit {
+                pool: pool_dom(),
+                mode,
+                idx: i as u64,
+                cm: p.tree.leaves[i],
+                label: n.label,
+                nf: n.nf_in(mode, &pool_dom(), i as u64),
+                payout,
+                ctx: CTX,
+            },
+            RagequitWit {
+                v: n.v,
+                nk: match mode {
+                    Mode::Lineage => n.nk,
+                    Mode::Creator => [Fq::ZERO; 8],
+                },
+                a: n.addr(),
+                rho: n.rho,
+                ct,
+            },
+        )
     }
 
     /// (c): a step-1 credit of v to the uniform pk_pool, and the new leaf

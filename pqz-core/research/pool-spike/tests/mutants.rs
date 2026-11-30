@@ -65,6 +65,17 @@ fn mutants() {
         Mutant::DropIdx,
     );
     both(
+        "change note for another owner",
+        |m| {
+            let other = fixture::d8("another-owner", 0);
+            let (mut s1, mut w1) = (s.clone(), w.clone());
+            w1.change_a = other;
+            s1.change = rel::leaf_of(&s.pool, w.change_v, &w.note.label, &other, &w.change_rho);
+            ok(&s1, &w1, m)
+        },
+        Mutant::DropOwner,
+    );
+    both(
         "amount off by one",
         |m| {
             let mut s1 = s.clone();
@@ -92,6 +103,36 @@ fn mutants() {
             ok(&sa, &w1, m)
         },
         Mutant::DropAsp,
+    );
+    let (sr, wr) = fixture::ragequit(3, true, rel::Mode::Lineage);
+    both(
+        "ragequit with a fresh nullifier",
+        |m| {
+            let mut s1 = sr.clone();
+            s1.nf = fixture::d8("other-nf", 0);
+            roundtrip(&s1, &wr, &p, m).is_ok()
+        },
+        Mutant::DropNf,
+    );
+    both(
+        "ragequit of another leaf",
+        |m| {
+            let mut s1 = sr.clone();
+            s1.cm = fixture::pool().tree.leaves[2];
+            roundtrip(&s1, &wr, &p, m).is_ok()
+        },
+        Mutant::DropLeaf,
+    );
+    both(
+        "ragequit paying another amount's encryption",
+        |m| {
+            let (s4, w4) = fixture::ragequit(4, true, rel::Mode::Lineage);
+            let (mut s1, mut w1) = (sr.clone(), wr.clone());
+            s1.payout = s4.payout.clone();
+            w1.ct = w4.ct.clone();
+            roundtrip(&s1, &w1, &p, m).is_ok()
+        },
+        Mutant::DropVRow,
     );
     let (si, wi) = fixture::note_in();
     both(

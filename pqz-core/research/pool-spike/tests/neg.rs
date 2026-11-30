@@ -84,6 +84,27 @@ fn nullifier_at_another_index_refused() {
     );
 }
 
+/// E-3, the default `Lineage`: a withdraw's change note keeps the spender as owner; a change note for another owner is
+/// refused (no transfer inside the pool), and the option `Creator` accepts it
+#[test]
+fn change_for_another_owner_refused() {
+    let (s, w) = fixture::withdraw(false, 0);
+    assert!(roundtrip(&s, &w, &p(), None).is_ok(), "positive control");
+    let other = fixture::d8("another-owner", 0);
+    let (mut s1, mut w1) = (s.clone(), w.clone());
+    w1.change_a = other;
+    s1.change = rel::leaf_of(&s.pool, w.change_v, &w.note.label, &other, &w.change_rho);
+    assert!(
+        roundtrip(&s1, &w1, &p(), None).is_err(),
+        "a change note for another owner accepted"
+    );
+    let s2 = fixture::as_creator(s1, &w1);
+    assert!(
+        roundtrip(&s2, &w1, &p(), None).is_ok(),
+        "the option Creator refuses another owner"
+    );
+}
+
 /// the contract model's nullifier set: a valid proof spends once
 #[test]
 fn reused_nullifier_refused() {

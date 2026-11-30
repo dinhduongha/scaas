@@ -25,6 +25,19 @@ fn every_form_has_its_own_op() {
             ops.push(s.op());
         }
     }
+    for asp in [false, true] {
+        for mode in 0..3 {
+            let (s, w) = fixture::withdraw(asp, mode);
+            ops.push(fixture::as_creator(s, &w).op());
+        }
+    }
+    for mode in [rel::Mode::Lineage, rel::Mode::Creator] {
+        for hidden in [false, true] {
+            let (s, _) = fixture::ragequit(1, hidden, mode);
+            assert!(s.bytes(None).starts_with(rel::POOL_LABEL));
+            ops.push(s.op());
+        }
+    }
     let (si, _) = fixture::note_in();
     let (so, _) = fixture::note_out();
     assert!(
