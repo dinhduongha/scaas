@@ -1,0 +1,6 @@
+# gas-8037 T3 (ARCH-POS-33): runs/2026-11-30-gas8037-t3-mutants.py on d1b256fc9 (test/pqchat, no gas or size row, forge -j 2).
+# Full output in git-ignored .log files. Each line: verdict | mutant | file | rc | the tests that failed.
+step | commit | rc | counts
+baseline (unmutated) | d1b256fc9 | 0 | green
+killed   | M1 a path-less commit in any tree session | PqGroupTree.sol | rc=1 | 1 failed: test_mode1RefusesAPathlessAdd
+# M2-M22 not run yet (about 6 min each at -j 2): the plan's resume point.

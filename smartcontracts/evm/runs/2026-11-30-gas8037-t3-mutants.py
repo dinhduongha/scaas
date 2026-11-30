@@ -33,7 +33,7 @@ ENV = dict(
     PATH=os.path.expanduser("~/.foundry/bin") + os.pathsep + os.environ.get("PATH", ""),
 )
 NO_GAS = r"^test_gas_|^test_gas[A-Z]_|^test_gas\(|_gas\(|^test_sizes\("
-FORGE = ([CAPPED, "forge", "test", "-j", "1", "--no-match-contract", "Gas", "--no-match-test", NO_GAS], E)
+FORGE = ([CAPPED, "forge", "test", "-j", "2", "--no-match-contract", "Gas", "--no-match-test", NO_GAS], E)
 M = [
     # groupMode 2 (the CTR-CHAT-25 Change of 2026-11-30)
     ("a path-less commit in any tree session", [(G, "        if (!t.pathlessAdds) _treeFail(T_PATH_REQUIRED, 0, 0);\n", "")]),
