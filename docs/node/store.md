@@ -457,7 +457,9 @@ depositor's attached `requestSig` for a step 2, the lane key's `requestSig` for 
 material (`request_sig`, `reply_master`, `signers`) and its `pool_verdict_part` rows are kept as long as the verifier
 service's request lifetime says ([VS-74](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-74): while a verdict over it can still be used, across a restart and a
 replacement attachment), and cleared when that stops; the row itself, with `payload_hash`, stays until the job row is
-purged, so a repeated attachment is still recognised. A restarted node resumes from these rows: it sends each undelivered
+purged, so a repeated attachment is still recognised. Each later dispatch (another signer, destination or encoding) is recorded in `signers` before it is sent. A restarted
+node resumes from these rows, fetching for every sealed signer both encodings' `resultId(w, enc)` from `reply_master`
+(Codex review R4-5 of the verifier-service spec): it sends each undelivered
 dispatch of a usable row before its `expiresAt`, fetches each kept request's results by VS-11's key (direct: `requestId`,
 `verifier`, `pqzVerifierEpoch`, `verdictValidUntil`, [VS-20](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-20)) or by `resultId(w)` from `reply_master` (sealed), evaluates every retained verdict and part
 and uses the first usable verdict. `reply_master` opens only that request's results, which are self-authenticating; it is
@@ -466,7 +468,9 @@ expiry at 12:02 and the second part's arrival at 12:03, the depositor offline: t
 completed; a journaled step B's sealed renewal answered `202`, the node restarted, the verifier offline with the
 result in its mailbox: the result fetched by `resultId(w)` from the kept `reply_master`, then a fresh round's reads and
 one operation bump; a step 1 and a ragequit restarted before their renewal's first dispatch: sent with their retained
-`pqzAuth` / `poolAuth`, zero lane signatures.
+`pqzAuth` / `poolAuth`, zero lane signatures; a mailbox accepting a later ABI dispatch of a sealed request, the node
+stopped before anything else, restarted after `expiresAt` with the depositor offline: the ABI part fetched by its
+`resultId(w, 2)` and used (build test).
 
 ### <a id="mesh-tables"></a>4.1 Mesh tables
 
