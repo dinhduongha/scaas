@@ -174,7 +174,8 @@ mode without an issuer, two enabled listeners on one port (same host, or either 
 `[app] enabled` without `dir/index.html`, and more than the capacity caps (16 chains, 8 lanes per chain, 32
 namespaces, 64 tokens per chain, 256 watched wrapper legs; admin routes answer `422 LIMIT`,
 [NODE-OPS-13](ops.md#NODE-OPS-13)). `MAX_BODY` is a per-route parameter: gateway 64 KiB, a job submission (`POST /v1/op`) 1.25 MiB on every chain
-([NODE-GW-08](gateway.md#NODE-GW-08)), job API 1 MiB.
+([NODE-GW-08](gateway.md#NODE-GW-08)), job API 1 MiB (`POST /v1/jobs` the same 1.25 MiB; one dependent pool group 3,932,160 B,
+[NODE-JOB-32](job-api.md#NODE-JOB-32)).
 
 Toml sections of the listeners (toml-only per [NODE-STO-03](store.md#NODE-STO-03), except the bootstrap list, which
 is imported into the store):
@@ -198,7 +199,7 @@ is imported into the store):
 | <a id="NODE-GEN-03"></a>**NODE-GEN-03** | No outer nonce is ever abandoned. | Replacement up to the fee cap; expired job ⇒ 0-value self-send gap-filler at that nonce ([NODE-LANE-04](submit-lanes.md#NODE-LANE-04)) | **BUILT** |
 | <a id="NODE-GEN-04"></a>**NODE-GEN-04** | At most one live outer transaction per intent per node. | Per-chain in-flight digest set shared by every lane, gateway and mesh (G2); durable `job_live_digest` UNIQUE index ([NODE-JOB-02](job-api.md#NODE-JOB-02)) | set **BUILT**; index **SPECIFIED** |
 | <a id="NODE-GEN-05"></a>**NODE-GEN-05** | After observing consumption, never bump, resend or re-sign that intent. | Consumption read before every bump/resend and after every reverted receipt; fails closed ([NODE-LANE-09](submit-lanes.md#NODE-LANE-09), G3) | **BUILT** |
-| <a id="NODE-GEN-06"></a>**NODE-GEN-06** | A job is never `dead`/`reverted` because someone else landed it. | `consumed` state; the client marks it final from the event feed, or `dead` only if superseded after `valid_until + grace + 1 h` (G6) | **BUILT** |
+| <a id="NODE-GEN-06"></a>**NODE-GEN-06** | A job is never `dead`/`reverted` because someone else landed it. | `consumed` state; the client marks it final from the event feed, or `dead` only if superseded after `valid_until + grace + 1 h` (G6); an unsigned pool job is `consumed` by its own record ([NODE-JOB-31](job-api.md#NODE-JOB-31), SPECIFIED) | **BUILT** |
 | <a id="NODE-GEN-07"></a>**NODE-GEN-07** | Wire values of unbound `relayer`/`feeRecipient` are never submitted. | normalization on every origin ([NODE-LANE-10](submit-lanes.md#NODE-LANE-10)) | **BUILT** for gateway and outbox jobs (EVM, Hedera); mesh **SPECIFIED** |
 | <a id="NODE-GEN-08"></a>**NODE-GEN-08** | Nothing is booked before finality. | The indexer delivers only final, quorum-agreed, contiguous ranges ([indexer-feeds.md](indexer-feeds.md)) | **BUILT** |
 | <a id="NODE-GEN-09"></a>**NODE-GEN-09** | Circuit breakers never block indexing, tracking of signed txs, rescues or gap-fillers. | Breakers gate new work only ([NODE-LANE-05](submit-lanes.md#NODE-LANE-05)) | **BUILT** |

@@ -218,6 +218,7 @@ CREATE TABLE job (
   -- digest-bearing kind without its digest would bypass durable G2. CHECK ((payload_hash IS NULL) = (kind = 'tombstone')).
   -- ua_metatx is digest-bearing: digest = the UA digest (mtxDigest / mtxTransferDigest). pqz_call is a direct call like call: digest NULL, call_hash set.
   valid_until     BIGINT NOT NULL,
+  valid_until_block BLOB,                                         -- pool jobs only: the block bound, 32 B big-endian (NODE-STO-11)
   lane_hint       TEXT,                                           -- NODE-JOB-08
   bus_scope       TEXT NOT NULL DEFAULT 'restricted' CHECK (bus_scope IN ('restricted', 'open', 'public')),
                   -- open "exposes … to admitted peers" (partners); public: also the open mesh
@@ -253,7 +254,8 @@ CREATE INDEX job_event_ns ON job_event (namespace, seq);
 
 -- the outer transaction (NODE-LANE-12) and adapter journals (NODE-LANE-19)
 CREATE TABLE outer_tx (chain_key TEXT NOT NULL, lane_label TEXT NOT NULL, outer_nonce BIGINT NOT NULL,
-  tx_hash TEXT NOT NULL,                                 -- latest sent; replacements update it (each logged in job_event)
+  tx_hash TEXT NOT NULL,                                 -- latest sent; replacements update it (each logged in job_event;
+                                                         -- a pool job's every hash also kept in pool_nonce_tx, NODE-STO-11)
   state TEXT NOT NULL CHECK (state IN ('signed', 'broadcast', 'mined', 'reverted', 'dropped')),  -- dropped: nonce
                                                          -- gap-filled or never landed, items requeued by plan()
   items INTEGER NOT NULL,                                -- 1, or the batch size; items = job rows journaled with this triple
@@ -322,6 +324,7 @@ CREATE TABLE breaker_latch (chain_key TEXT NOT NULL, breaker TEXT NOT NULL, open
   reason TEXT NOT NULL, PRIMARY KEY (chain_key, breaker));                      -- re-read at start; cleared only by breaker/reset
 CREATE TABLE lane_adopted (chain_key TEXT NOT NULL, lane_label TEXT NOT NULL, nonce BIGINT NOT NULL,
   tx_hash TEXT, adopted_at BIGINT NOT NULL, PRIMARY KEY (chain_key, lane_label, nonce));   -- deleted once latest passes
+                                                                  -- (a journaled pool nonce's at its settlement)
 CREATE TABLE usage_day (
   day            TEXT NOT NULL,                  -- 'YYYY-MM-DD', UTC
   chain_key      TEXT NOT NULL,
@@ -388,6 +391,81 @@ The job state machine is in [job-api.md#states](job-api.md#states); DEX tables i
 <a id="NODE-STO-09"></a>**NODE-STO-09** (open; default applied) — Names chosen where the design sources gave none
 stand as written here: `chain.max_valid_for_secs`, `token.features` value `ua`, `token.reg_cache`, the `/readyz`
 body ([ops.md#health](ops.md#health)), the client-side event-cursor reset action of the integration guide.
+
+<a id="NODE-STO-11"></a>**NODE-STO-11** — **A pool job's bounds, claim and pair, its attached request authorizations, their
+delivery and retrieval material and its held verdicts live in the store while they can be used.** Status: **SPECIFIED** (the
+node's pool round ships the migration). A waiting pool job is a `job` row (`queued`, `last_error` its reason,
+[NODE-JOB-31](job-api.md#NODE-JOB-31)) whose payload keeps its statement inputs and proof, with one more column,
+`valid_until_block BLOB` (its block bound, NULL for the exclusion and every other job; `valid_until` stays its time
+bound, [NODE-JOB-30](job-api.md#NODE-JOB-30)). The bound is a `uint64` or step 1's `uint256`, so it is stored lossless
+as 32 bytes big-endian, which compare bytewise as numbers; a signed `BIGINT` would not hold `2^63`. Pin: `2^63` and a
+step-1 bound above `2^64` stored, read back equal and compared with the head correctly. Beside it:
+
+```sql
+-- one live claim per pool operation (NODE-JOB-30): a first spend's inserted in the job's insert transaction, after the
+-- idempotency lookup; a link's, step B's or step 2's in its journal transaction (leased -> signed); deleted in the
+-- transaction that makes the job terminal, a continuation's also in the one that returns it to queued; for a
+-- journaled job that transaction is its nonce's settlement (NODE-JOB-30 "Settlement")
+CREATE TABLE pool_spend_claim (chain_key TEXT NOT NULL, token TEXT NOT NULL,
+  class TEXT NOT NULL CHECK (class IN ('first_spend', 'link', 'step_b', 'step_2')),
+  claim_key BLOB NOT NULL,               -- the nullifier; for step_2 the depositNo, 32 B big-endian
+  job_uid BIGINT NOT NULL, PRIMARY KEY (chain_key, token, class, claim_key));
+-- every hash a journaled pool job's nonce can settle by (NODE-JOB-30 "Settlement" (3)): the original, each replacement,
+-- each gap-filler; written before that hash is sent (no row, no send), in the journal transaction for the original;
+-- a gap-filler's row is also the decision that only gap-fillers follow at that nonce, written when it is made, even
+-- while the fee cap keeps it unsent; deleted in the settlement transaction, never by feed retention; a nonce whose
+-- rows carry an earlier restore_epoch than meta's takes only gap-fillers (a backup may predate that decision)
+CREATE TABLE pool_nonce_tx (chain_key TEXT NOT NULL, lane_label TEXT NOT NULL, outer_nonce BIGINT NOT NULL,
+  tx_hash TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('operation', 'gap_filler')), job_uid BIGINT NOT NULL,
+  restore_epoch BIGINT NOT NULL,         -- meta restore_epoch when the row was written
+  PRIMARY KEY (chain_key, lane_label, outer_nonce, tx_hash));
+-- dependent pool jobs (NODE-JOB-32): one parent per child; written in the insert transaction of the group, deleted
+-- with the child's final state, never with the parent's row
+CREATE TABLE pool_job_dep (chain_key TEXT NOT NULL, child_uid BIGINT NOT NULL, parent_uid BIGINT NOT NULL,
+  parent_journaled INTEGER NOT NULL DEFAULT 0,  -- 1 from the parent's leased -> signed: a fee-deferred parent's link
+                                                -- is then not cancellable and not ended by its valid_until
+  PRIMARY KEY (chain_key, child_uid));
+-- request authorizations of a pool job's verdict requests, by class (NODE-JOB-34): a step 2's attached depositor
+-- requestSig (NODE-JOB-35, NODE-JOB-36), a poolNoteOut's lane-key requestSig, step 1's and a ragequit's retained
+-- pqzAuth / poolAuth (request_sig NULL): seq 0 the first, + 1 per replacement or renewal
+CREATE TABLE pool_request_auth (job_uid BIGINT NOT NULL, seq INTEGER NOT NULL,
+  payload_hash BLOB NOT NULL,            -- NODE-JOB-04's hash of the attached fields; kept for the job's retention
+  verifier BLOB NOT NULL, pqz_verifier_epoch BIGINT NOT NULL, verdict_valid_until BIGINT NOT NULL, expires_at BIGINT NOT NULL,
+  request_sig BLOB,                      -- the UASig as attached (ABI); cleared with the retrieval material
+  request_id BLOB NOT NULL,              -- VS-2
+  sealed INTEGER NOT NULL,               -- 1 = sent sealed (VS-30), on either transport (VS-20)
+  reply_master BLOB,                     -- VS-12; set for every sealed dispatch, NULL iff sealed = 0 or cleared
+  signers TEXT,                          -- the asked signers, the endpoints and stores each was sent to and each one's
+                                         -- delivery state, pending or delivered, back to pending on its 404 or
+                                         -- retryable refusal (NODE-JOB-36) (JSON); cleared with reply_master
+  state TEXT NOT NULL CHECK (state IN ('usable', 'expired', 'discarded')),
+  created_at BIGINT NOT NULL, PRIMARY KEY (job_uid, seq));
+-- verified outcomes (NODE-JOB-36): a member's part, or a single verifier's complete verdict
+CREATE TABLE pool_verdict_part (job_uid BIGINT NOT NULL, seq INTEGER NOT NULL, writer BLOB NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('part', 'verdict')),
+  verdict_digest BLOB NOT NULL, valid_until BIGINT NOT NULL, pqz_verifier_epoch BIGINT NOT NULL,
+  sig BLOB NOT NULL, verified_at BIGINT NOT NULL,  -- the MemberSig or the UASig, checked as VS-52 / VS-10 check it
+  PRIMARY KEY (job_uid, seq, writer));
+```
+
+A `pool_request_auth` row is written before its request's first dispatch, under the job row's lock, for every pool
+verdict request: a step 2's attachment and the node's own request of every other class (a renewal of a journaled job
+included; `payload_hash` over its fields), its authorization the class's ([NODE-JOB-34](job-api.md#NODE-JOB-34)): the
+depositor's attached `requestSig` for a step 2, the lane key's `requestSig` for a `poolNoteOut`, the job's retained
+`pqzAuth` / `poolAuth` for step 1 and a ragequit (exactly one, `request_sig` NULL, no lane signature). Its retrieval
+material (`request_sig`, `reply_master`, `signers`) and its `pool_verdict_part` rows are kept while a verdict over it can
+still be used (its digest's `validUntil` and epoch current), not only until `expiresAt`, across a restart and across a
+replacement attachment, and cleared when that stops; the row itself, with `payload_hash`, stays until the job row is
+purged, so a repeated attachment is still recognised. A restarted node resumes from these rows: it sends each undelivered
+dispatch of a usable row before its `expiresAt`, fetches each kept request's results by `requestId` and
+`verdictValidUntil` (direct) or by `resultId(w)` from `reply_master` (sealed), evaluates every retained verdict and part
+and uses the first usable verdict. `reply_master` opens only that request's results, which are self-authenticating; it is
+no key of anyone ([NODE-GEN-01](README.md#NODE-GEN-01)). Pin: a mailbox-only path, a node restart between the request's
+expiry at 12:02 and the second part's arrival at 12:03, the depositor offline: the verdict assembled and the job
+completed; a journaled step B's sealed renewal answered `202`, the node restarted, the verifier offline with the
+result in its mailbox: the result fetched by `resultId(w)` from the kept `reply_master`, then a fresh round's reads and
+one operation bump; a step 1 and a ragequit restarted before their renewal's first dispatch: sent with their retained
+`pqzAuth` / `poolAuth`, zero lane signatures.
 
 ### <a id="mesh-tables"></a>4.1 Mesh tables
 
