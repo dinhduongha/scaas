@@ -1159,6 +1159,11 @@ The round `gas-8037` carries it out:
   only in the SDK changes only there), a combined entry where an operation split in two now fits one and none exists
   (one entry per operation), and any fix the `gasleft()` check finds; new releases in the factory's catalogue (nothing
   deployed is upgraded), every forge directory, the set-sensitive tests at the four sets, the size gate, mutants.
+  The release also adds `proofHash` to the typed `PqzAuth` (owner 2026-11-30): the token computes `keccak256(proof)` of the
+  calldata and checks the holder's signature over it, on every PQZ token in both modes, so one signature authorizes the
+  operation and authenticates its request to an `OFFCHAIN` verifier (the verifier-service ruling of 2026-11-30, on branch
+  `verifier-service`) bound to that proof; the typehash pin moves (old → new), `ua-rs`, the SDK, clientkeys, the
+  bindings and the vectors build the new struct, and the client signs after proving.
 - **TreeKEM in one transaction where it fits, for every mode:** `groupMode` 0 (flat), 1 (TreeKEM, commits with their
   path) and 2 (TreeKEM, path-less commits); see the [CTR-CHAT-25](#ctr-chat-25--pqchatsession-carries-uint8-groupmode-fixed-at-creation-this-release-accepts-0-only)
   Change of 2026-11-30.
