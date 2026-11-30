@@ -148,7 +148,7 @@ const NESTED: &[(&str, &str)] = &[
     // the op of that name
     ("MemberKey", "bytes32 ua,uint64 keyId,bytes32 via"),
     ("Wrap", "bytes32 member,uint64 keyId,bytes mlkemCt,bytes32 x25519Eph,bytes sealedKey"),
-    ("PqChatSession", "bytes32 creator,uint64 nonce,bytes32 homeChain,address homeChatContract,bytes32[] admins,MemberKey[] members,bytes32[] wrapHashes,bytes sealedInfo,uint8 groupMode,uint32 pathRefreshBound,bytes32 confirmTag"),
+    ("PqChatSession", "bytes32 creator,uint64 nonce,bytes32 homeChain,address homeChatContract,bytes32[] admins,MemberKey[] members,bytes32[] wrapHashes,bytes sealedInfo,uint8 groupMode,uint32 pathRefreshBound,bytes32 confirmTag,uint16 treeLeaves"),
     ("PqChatEpoch", "bytes32 sessionId,bytes32 author,uint64 nonce,uint64 epoch,bytes32 parentEpochId,bytes32[] admins,MemberKey[] members,bytes32[] wrapHashes,bytes sealedInfo"),
     ("PqChatLeave", "bytes32 sessionId,bytes32 epochId,bytes32 member,uint64 nonce"),
     ("PqChatRemove", "bytes32 sessionId,bytes32 epochId,uint64 nextEpoch,bytes32[] members,bytes32 admin,uint64 nonce"),
@@ -924,14 +924,14 @@ fn compliance_bounds(fields: &[(String, String)], vals: &[Val]) -> Result<()> {
 
 /// CTR-CHAT-27 (spec 2026-11-23-pqchat-treekem §2 C10, C14, C21, C24, §13): `PqChatCore`'s tree bounds and `PqGroupTree`'s
 /// sizes, so the node refuses what the contract refuses and nothing it accepts. A path holds at most `depth(TREE_LEAVES_MAX)`
-/// node keys and `TREE_LEAVES_MAX - 1` ciphertexts (`ctCount < leaves`).
-const TREE_LEAVES_MAX: u64 = 512; // R8: 256 -> 512 (owner 2026-11-25), depth 9
+/// node keys and `TREE_LEAVES_MAX - 1` ciphertexts (`ctCount < leaves`). ARCH-POS-33 (owner 2026-11-30): the size per session,
+/// 512 or 1,024 (`treeLeaves`); these are the bounds of the largest, a commit's own session checked by the contract.
+const TREE_SIZES: [u64; 2] = [512, 1024];
+const TREE_LEAVES_MAX: u64 = 1024; // R8: 256 -> 512 (owner 2026-11-25); ARCH-POS-33: 1,024, depth 10
 const TREE_ADMINS_MAX: usize = 32;
 const TREE_CHANGES_MAX: usize = 20; // C10: 32 -> 20 (owner 2026-11-25)
 const TREE_INFO_MAX: usize = 4124;
-/// C41 (the path-less delta §3.1): the largest `pathRefreshBound` that can bind, `TREE_LEAVES_MAX − 2`.
-const PATH_REFRESH_BOUND_MAX: u64 = TREE_LEAVES_MAX - 2;
-const TREE_DEPTH_MAX: usize = 9;
+const TREE_DEPTH_MAX: usize = 10;
 const TREE_CTS_MAX: usize = TREE_LEAVES_MAX as usize - 1;
 /// A node key (`0x01 ‖ ek ‖ pk_X`), a path ciphertext's ML-KEM ciphertext and its sealed secret.
 const KEM_PK: usize = 1601;
@@ -1087,24 +1087,28 @@ fn tree_shape(entry: &str, fields: &[(String, String)], vals: &[Val]) -> Result<
             };
             let sf = &NESTED_MAP["PqChatSession"];
             let sv = |n: &str| pos(sf, n).map(|i| &t[i]);
-            // the path-less delta §3.1 (C41, C43): both 0 in mode 0, the bound at most 510 in mode 1
-            let bound = num(sv("pathRefreshBound"));
+            // the path-less delta §3.1 (C41, C43) and ARCH-POS-33 (the tree's size): the three 0 in mode 0; in the tree
+            // modes 1 and 2 the size 512 or 1,024, the bound at most the size - 2
+            let (mode, bound, size) = (
+                num(sv("groupMode")),
+                num(sv("pathRefreshBound")),
+                num(sv("treeLeaves")),
+            );
             let tag_zero = sv("confirmTag")
                 .and_then(Val::as_fixed_bytes)
                 .is_some_and(|b| b.0.iter().all(|x| *x == 0));
-            if num(sv("groupMode")) == 0 && (bound != 0 || !tag_zero) {
-                return bad("s: pathRefreshBound and confirmTag 0 in mode 0");
+            if mode == 0 && (bound != 0 || !tag_zero || size != 0) {
+                return bad("s: pathRefreshBound, confirmTag and treeLeaves 0 in mode 0");
             }
-            if num(sv("groupMode")) == 1 && bound > PATH_REFRESH_BOUND_MAX {
-                return bad(&format!(
-                    "s.pathRefreshBound: above {PATH_REFRESH_BOUND_MAX} in a tree session"
-                ));
-            }
-            if num(sv("groupMode")) == 1 {
-                if len(sv("members")) as u64 > TREE_LEAVES_MAX {
-                    return bad(&format!(
-                        "s.members: above {TREE_LEAVES_MAX} in a tree session"
-                    ));
+            if matches!(mode, 1 | 2) {
+                if !TREE_SIZES.contains(&size) {
+                    return bad("s.treeLeaves: 512 or 1024 in a tree session");
+                }
+                if bound > size - 2 {
+                    return bad("s.pathRefreshBound: above treeLeaves - 2 in a tree session");
+                }
+                if len(sv("members")) as u64 > size {
+                    return bad("s.members: above treeLeaves in a tree session");
                 }
                 if len(sv("admins")) > TREE_ADMINS_MAX {
                     return bad(&format!(
@@ -5792,8 +5796,9 @@ mod tests {
         assert_eq!(n, 14);
         assert_eq!(
             format!("{:#x}", keccak256(th("PqChatSession"))),
-            // the path-less delta (C41, C43: `pathRefreshBound`, `confirmTag`): 0x7e832d4c…62d911 -> 0xb7d1fba0…298dfa
-            "0xb7d1fba0c3c10705c0296f7869a15d1fa7868c4319e81d78e69294fc7e298dfa"
+            // the path-less delta (C41, C43: `pathRefreshBound`, `confirmTag`): 0x7e832d4c…62d911 -> 0xb7d1fba0…298dfa;
+            // ARCH-POS-33 (`uint16 treeLeaves`): -> 0x1b94b054…3d5651
+            "0x1b94b05479bea9f4f136288bde1b7da8db85ed5c03beebad36ea62c03a3d5651"
         );
         assert_eq!(
             format!("{:#x}", keccak256(th("PqTopic"))),
@@ -6149,21 +6154,21 @@ mod tests {
         );
         pair(
             "commit",
-            &|a| big(a, 512, 511, 9),
-            &|a| big(a, 513, 511, 9),
-            "c.leaves: above 512",
+            &|a| big(a, 1024, 1023, 10),
+            &|a| big(a, 1025, 1023, 10),
+            "c.leaves: above 1024",
         );
         pair(
             "commit",
-            &|a| big(a, 512, 511, 9),
-            &|a| big(a, 512, 511, 10),
-            "c.nodeKeyHashes: more than 9",
+            &|a| big(a, 1024, 1023, 10),
+            &|a| big(a, 1024, 1023, 11),
+            "c.nodeKeyHashes: more than 10",
         );
         pair(
             "commit",
-            &|a| big(a, 512, 511, 9),
-            &|a| big(a, 512, 512, 9),
-            "ctTargets: more than 511",
+            &|a| big(a, 1024, 1023, 10),
+            &|a| big(a, 1024, 1024, 10),
+            "ctTargets: more than 1023",
         );
         let depth = "c: ctCount below leaves, at most depth(leaves) nodeKeyHashes";
         pair("commit", &|a| big(a, 4, 3, 2), &|a| big(a, 4, 3, 3), depth);
@@ -6257,9 +6262,9 @@ mod tests {
         };
         pair(
             "addPathList",
-            &|a| pl(a, 511, 511),
-            &|a| pl(a, 512, 512),
-            "ctTargets: more than 511",
+            &|a| pl(a, 1023, 1023),
+            &|a| pl(a, 1024, 1024),
+            "ctTargets: more than 1023",
         );
         pair(
             "addPathList",
@@ -6275,9 +6280,9 @@ mod tests {
         );
         pair(
             "addPathKeys",
-            &|a| a["nodeKeys"] = keys(9),
             &|a| a["nodeKeys"] = keys(10),
-            "nodeKeys: more than 9",
+            &|a| a["nodeKeys"] = keys(11),
+            "nodeKeys: more than 10",
         );
         let pk = "nodeKeys: 1 or more, each of 1601 bytes";
         pair(
@@ -6292,24 +6297,24 @@ mod tests {
             &|a| a["nodeKeys"][0] = b(1602),
             pk,
         );
-        let ap = "cts: firstCt plus the count at most 511";
+        let ap = "cts: firstCt plus the count at most 1023";
         pair(
             "addPath",
-            &|a| a["firstCt"] = json!(510),
-            &|a| a["firstCt"] = json!(511),
+            &|a| a["firstCt"] = json!(1022),
+            &|a| a["firstCt"] = json!(1023),
             ap,
         );
         pair(
             "addPath",
             &|a| {
                 a["firstCt"] = json!(0);
-                a["cts"] = cts(511)
+                a["cts"] = cts(1023)
             },
             &|a| {
                 a["firstCt"] = json!(0);
-                a["cts"] = cts(512)
+                a["cts"] = cts(1024)
             },
-            "cts: more than 511",
+            "cts: more than 1023",
         );
         pair(
             "addPath",
@@ -6332,13 +6337,18 @@ mod tests {
                     .collect(),
             )
         };
-        let leaves = TREE_LEAVES_MAX as usize;
-        let tree = |a: &mut Value| a["s"]["groupMode"] = json!(1);
+        // ARCH-POS-33: a session of 512 (the size per session, `treeLeaves`)
+        let leaves = 512;
+        let tree = |a: &mut Value| {
+            a["s"]["groupMode"] = json!(1);
+            a["s"]["treeLeaves"] = json!(512)
+        };
         // mode 0 with the path-less fields at 0 (C41, C43), the sample's counter values refused there
         let flat = |a: &mut Value| {
             a["s"]["groupMode"] = json!(0);
             a["s"]["pathRefreshBound"] = json!("0");
-            a["s"]["confirmTag"] = json!(format!("0x{}", "00".repeat(32)))
+            a["s"]["confirmTag"] = json!(format!("0x{}", "00".repeat(32)));
+            a["s"]["treeLeaves"] = json!(0)
         };
         pair(
             "createSession",
@@ -6352,7 +6362,7 @@ mod tests {
                 a["s"]["members"] = members(leaves + 1);
                 a["s"]["wrapHashes"] = hs(leaves + 1)
             },
-            &format!("s.members: above {leaves} in a tree session"),
+            "s.members: above treeLeaves in a tree session",
         );
         pair(
             "createSession",
@@ -6406,7 +6416,7 @@ mod tests {
                 flat0(a);
                 a["s"]["pathRefreshBound"] = json!("1")
             },
-            "s: pathRefreshBound and confirmTag 0 in mode 0",
+            "s: pathRefreshBound, confirmTag and treeLeaves 0 in mode 0",
         );
         pair(
             "createSession",
@@ -6415,7 +6425,7 @@ mod tests {
                 flat0(a);
                 a["s"]["confirmTag"] = h(4)
             },
-            "s: pathRefreshBound and confirmTag 0 in mode 0",
+            "s: pathRefreshBound, confirmTag and treeLeaves 0 in mode 0",
         );
         pair(
             "createSession",
@@ -6427,7 +6437,62 @@ mod tests {
                 tree(a);
                 a["s"]["pathRefreshBound"] = json!("511")
             },
-            "s.pathRefreshBound: above 510 in a tree session",
+            "s.pathRefreshBound: above treeLeaves - 2 in a tree session",
+        );
+        // ARCH-POS-33 (owner 2026-11-30): the size 512 or 1,024 in the tree modes 1 and 2, 0 in mode 0; the bound at most the
+        // size - 2; a mode-2 session as mode 1's
+        let size = |n: u64| {
+            move |a: &mut Value| {
+                tree(a);
+                a["s"]["treeLeaves"] = json!(n)
+            }
+        };
+        pair(
+            "createSession",
+            &size(1024),
+            &size(600),
+            "s.treeLeaves: 512 or 1024 in a tree session",
+        );
+        pair(
+            "createSession",
+            &size(512),
+            &size(0),
+            "s.treeLeaves: 512 or 1024 in a tree session",
+        );
+        pair(
+            "createSession",
+            &flat0,
+            &|a| {
+                flat0(a);
+                a["s"]["treeLeaves"] = json!(512)
+            },
+            "s: pathRefreshBound, confirmTag and treeLeaves 0 in mode 0",
+        );
+        pair(
+            "createSession",
+            &|a| {
+                size(1024)(a);
+                a["s"]["pathRefreshBound"] = json!("1022")
+            },
+            &|a| {
+                size(1024)(a);
+                a["s"]["pathRefreshBound"] = json!("1023")
+            },
+            "s.pathRefreshBound: above treeLeaves - 2 in a tree session",
+        );
+        pair(
+            "createSession",
+            &|a| {
+                tree(a);
+                a["s"]["groupMode"] = json!(2);
+                a["s"]["admins"] = hs(32)
+            },
+            &|a| {
+                tree(a);
+                a["s"]["groupMode"] = json!(2);
+                a["s"]["admins"] = hs(33)
+            },
+            "s.admins: above 32 in a tree session",
         );
         // the stateless part of the delta §5.1 items 2, 3 (C42, R19): a path-less commit of Adds only, no path, no Remove
         let pathless = |a: &mut Value| {

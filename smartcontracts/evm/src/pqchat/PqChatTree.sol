@@ -36,7 +36,15 @@ contract PqChatTree is PqChatCore {
         Epoch storage ep = _s().epochs[sid];
         if (!ep.home) revert IPqChat.PqChatTreeHome();
         if (s.sealedInfo.length > TREE_INFO_MAX) revert IPqChat.PqChatShape();
-        _treeOpen(sid, PqChatTypes.hashSession(s), s.members.length, s.admins, s.pathRefreshBound);
+        // ARCH-POS-33: the size the record signs (512 or 1,024, `PqChat._checkSession`); mode 2 = mode 1 plus path-less Adds
+        _treeOpen(
+            sid,
+            PqChatTypes.hashSession(s),
+            s.members.length,
+            s.admins,
+            TreeOpts(s.treeLeaves, s.pathRefreshBound, s.groupMode == 2)
+        );
+        _treeSigner(reg, _tree(sid), s.creator);
         _s().sessions[s.creator].push(sid);
         _treeListed(sid, s.creator);
         _landTree(reg, sid, ep, 0, wraps, s.members, s.wrapHashes, limit);
@@ -139,6 +147,7 @@ contract PqChatTree is PqChatCore {
         (IUARegistry reg, uint256 limit,) = _env();
         Tree storage t = _treeOf(c.sessionId);
         if (c.treeId != t.treeId) revert IPqChat.PqChatTreeHome();
+        _treeSigner(reg, t, c.author);
         _parentOf(c.parentEpochId, c.sessionId, c.epoch);
         bytes32 stored = _treeHash(reg, t);
         if (c.parentTreeHash != stored) revert IPqChat.PqChatTreeParent(stored);

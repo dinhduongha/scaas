@@ -740,6 +740,11 @@
       "internalType": "bytes32",
       "name": "confirmTag",
       "type": "bytes32"
+     },
+     {
+      "internalType": "uint16",
+      "name": "treeLeaves",
+      "type": "uint16"
      }
     ],
     "internalType": "struct IPqChat.PqChatSession",
@@ -2869,6 +2874,11 @@
       "internalType": "bytes32",
       "name": "confirmTag",
       "type": "bytes32"
+     },
+     {
+      "internalType": "uint16",
+      "name": "treeLeaves",
+      "type": "uint16"
      }
     ],
     "internalType": "struct IPqChat.PqChatSession",

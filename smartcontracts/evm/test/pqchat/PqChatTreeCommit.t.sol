@@ -163,6 +163,7 @@ abstract contract PqChatTreeWorld is PqChatBase {
         s.groupMode = uint8(_j().readUint(string.concat(g, ".groupMode")));
         s.pathRefreshBound = uint32(_j().readUint(string.concat(g, ".pathRefreshBound")));
         s.confirmTag = _j().readBytes32(string.concat(g, ".confirmTag"));
+        s.treeLeaves = uint16(_j().readUint(string.concat(g, ".treeLeaves")));
         s.wrapHashes = _j().readBytes32Array(string.concat(g, ".wrapHashes"));
         s.sealedInfo = _j().readBytes(string.concat(g, ".sealedInfo"));
         w = _wrapsAt(string.concat(_sc(si), ".genesis.wraps"));
@@ -689,9 +690,10 @@ contract PqChatTreeScenarioTest is PqChatTreeWorld {
         }
         // the path-less delta (C42, C43; C41 for the genesis): PqChatCommit 0xce1e681e…23fd4d -> 0x871e8239…d62a01 (`bool
         // pathless`, `bytes32 confirmTag` after `sealedInfo`); TreeGenesis 0xb3b1ba63…e7337d -> 0xbdb75e71…fdc0ae
-        // (`uint32 pathRefreshBound` after `groupMode`)
+        // (`uint32 pathRefreshBound` after `groupMode`); ARCH-POS-33 (owner 2026-11-30, `uint16 treeLeaves` last, as the
+        // session record): TreeGenesis -> 0x4ee8ba22…2d96b6
         assertEq(PqChatTypes.COMMIT_TYPEHASH, 0x871e8239f743e42defe7cdfeaeefb9df9dc72f76b294214408868ef0e6d62a01);
-        assertEq(PqChatTypes.TREE_GENESIS_TYPEHASH, 0xbdb75e71daf7422753cfe342b2598d1a2c47cec7acdc5ec82837682920fdc0ae);
+        assertEq(PqChatTypes.TREE_GENESIS_TYPEHASH, 0x4ee8ba22457cf9e0b376bd3cac1b5b0b19b0f0d0bb770cde17eb48eba52d96b6);
         bytes32 empty = th2.pathList(new uint32[](0), new bytes32[](0));
         assertEq(empty, vm.parseJsonBytes32(tj, ".digests.emptyPathList"));
         assertEq(

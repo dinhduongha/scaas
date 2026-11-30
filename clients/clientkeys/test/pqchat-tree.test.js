@@ -274,8 +274,9 @@ test("an Add takes a blank leaf below used or leaf used; leaves doubles; the rec
   );
 });
 
-test("the tree never grows past TREE_LEAVES_MAX (R8, owner 2026-11-25: 512, depth 9)", () => {
-  assert.equal(tr.TREE_LEAVES_MAX, 512);
+test("the tree never grows past its size (R8, owner 2026-11-25: 512, depth 9; ARCH-POS-33: the size per session)", () => {
+  assert.equal(tr.TREE_LEAVES_MAX, 1024);
+  assert.deepEqual(tr.TREE_SIZES, [512, 1024]);
   const full = tr.coldTree(Array.from({ length: 512 }, (_, i) => key(`m${i}`)));
   assert.equal(full.leaves, 512);
   assert.equal(tr.filteredPath(full, 0).length, 9);
@@ -289,6 +290,46 @@ test("the tree never grows past TREE_LEAVES_MAX (R8, owner 2026-11-25: 512, dept
     nodeKeyHashes: path(full, 0),
   });
   whole(commit(freed.tree, by(key("m0"), 0), { adds: [{ leaf: 511, ...key("over") }], nodeKeyHashes: path(full, 0) }));
+});
+
+test("ARCH-POS-33: a session of 1,024 (depth 10) takes Adds past 512 and none at 1,024; sizes other than 512 and 1,024 refused", () => {
+  for (const z of [0, 256, 513, 2048]) refused("PqChatShape", () => tr.coldTree([key("m0")], 0, false, z));
+  refused("PqChatShape", () =>
+    tr.coldTree(
+      Array.from({ length: 1025 }, (_, i) => key(`m${i}`)),
+      0,
+      false,
+      1024,
+    ),
+  );
+  const big = tr.coldTree(
+    Array.from({ length: 600 }, (_, i) => key(`m${i}`)),
+    0,
+    false,
+    1024,
+  );
+  assert.equal(big.leaves, 1024);
+  assert.equal(tr.filteredPath(big, 0).length, 10);
+  whole(commit(big, by(key("m0"), 0), { adds: [{ leaf: 600, ...key("over") }], nodeKeyHashes: path(big, 0) }));
+  const full = tr.coldTree(
+    Array.from({ length: 1024 }, (_, i) => key(`m${i}`)),
+    0,
+    false,
+    1024,
+  );
+  refused("PqChatTreeLeaf", () =>
+    commit(full, by(key("m0"), 0), { adds: [{ leaf: 1024, ...key("over") }], nodeKeyHashes: path(full, 0) }),
+  );
+  assert.deepEqual(tr.treeFromJson(tr.treeJson(big)).size, 1024);
+  refused("TreeReadCorrupted", () => tr.treeFromJson({ ...tr.treeJson(big), size: 600 }));
+  refused("TreeReadCorrupted", () => tr.treeFromJson({ ...tr.treeJson(big), pathlessAdds: 0 }));
+});
+
+test("ARCH-POS-33: a path-less commit needs a session with path-less Adds (groupMode 2), else PqChatTreePathRequired", () => {
+  const [A, B, D] = ["A", "B", "D"].map((n) => key(n));
+  const c = { ...by(A, 0), pathless: true, removes: [], adds: [{ leaf: 2, ...D }], nodeKeyHashes: [] };
+  refused("PqChatTreePathRequired", () => tr.applyCommit(tr.coldTree([A, B]), c));
+  assert.equal(tr.applyCommit(tr.coldTree([A, B], 0, true), c).tree.sincePath, 1);
 });
 
 test("refusals, each with its twin: the author's leaf, a Remove's named key, the author's own leaf removed", () => {
@@ -457,7 +498,7 @@ const SPEC = {
   PqChatTreeRemove:
     "PqChatTreeRemove(bytes32 sessionId,bytes32 treeId,bytes32 epochId,uint64 nextEpoch,bytes32[] members,bytes32 admin,uint64 nonce)",
   TreeGenesis:
-    "TreeGenesis(bytes32 creator,uint64 nonce,bytes32 homeChain,address homeChatContract,bytes32[] admins,MemberKey[] members,uint8 groupMode,uint32 pathRefreshBound)MemberKey(bytes32 ua,uint64 keyId,bytes32 via)",
+    "TreeGenesis(bytes32 creator,uint64 nonce,bytes32 homeChain,address homeChatContract,bytes32[] admins,MemberKey[] members,uint8 groupMode,uint32 pathRefreshBound,uint16 treeLeaves)MemberKey(bytes32 ua,uint64 keyId,bytes32 via)",
   TreeLeaf: "TreeLeaf(uint32 leaf,bytes32 ua,uint64 keyId,bytes32 kemHash)",
   TreeParent: "TreeParent(bytes32 keyHash,bytes32 left,bytes32 right)",
 };
@@ -486,6 +527,7 @@ const session = {
   groupMode: 1,
   pathRefreshBound: 24,
   confirmTag: id("tag"),
+  treeLeaves: 512,
 };
 const tree = { ...session, groupMode: 1 };
 
@@ -509,6 +551,7 @@ test("genesisCtx: every genesis field moves it, wrapHashes and sealedInfo do not
     members: session.members.slice(1),
     groupMode: 2,
     pathRefreshBound: 25,
+    treeLeaves: 1024,
   }))
     assert.notEqual(hex(tr.genesisCtx({ ...tree, [f]: v })), g, f);
   refused("PqChatShape", () => tr.genesisCtx({ ...tree, groupMode: undefined }));
@@ -668,7 +711,15 @@ test("tree.json treeHash rows: cold trees, commits from their before tree, refus
   const keys = Object.fromEntries(V.keys.map((k) => [k.name, k]));
   const trees = {};
   for (const row of V.treeHash.cold) {
-    const t = tr.coldTree(row.members.map((n) => ({ ua: keys[n].ua, keyId: keys[n].keyId, kemHash: keys[n].kemHash })));
+    // ARCH-POS-33: the rows' cold trees take path-less Adds but "cold 3, mode 1"; "cold 3 of 1,024" is a session of 1,024
+    const t = tr.coldTree(
+      row.members.map((n) => ({ ua: keys[n].ua, keyId: keys[n].keyId, kemHash: keys[n].kemHash })),
+      0,
+      row.tree.pathlessAdds,
+      row.tree.size,
+    );
+    assert.equal(row.tree.pathlessAdds, row.name !== "cold 3, mode 1", row.name);
+    assert.equal(row.tree.size, row.name === "cold 3 of 1,024" ? 1024 : 512, row.name);
     assert.deepEqual(json(asRow(t)), row.tree, row.name);
     trees[row.name] = row.tree;
   }
@@ -806,6 +857,10 @@ test("D-5: at most TREE_CHANGES_MAX changes and KEYS_PER_UA_MAX keys of one UA a
   const others = (n) => Array.from({ length: n }, (_, i) => ({ leaf: 2 + i, ...key(`U${i}`) }));
   assert.ok(tr.filteredPathAfter(t, 0, c(others(20)))); // TREE_CHANGES_MAX 20 (owner 2026-11-25)
   refused("PqChatShape", () => tr.filteredPathAfter(t, 0, c(others(21))));
+  // ARCH-POS-33: 8 in a session of 1,024
+  const t1 = tr.coldTree([a, key("B")], 0, false, 1024);
+  assert.ok(tr.filteredPathAfter(t1, 0, c(others(8))));
+  refused("PqChatShape", () => tr.filteredPathAfter(t1, 0, c(others(9))));
 });
 
 test("judgeCommit (§8, §9; F-2, E-2): a non-admin drops a gone admin plainly; every refusal of the contract's _walkJudge beside its twin", () => {

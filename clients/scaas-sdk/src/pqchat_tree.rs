@@ -753,6 +753,9 @@ pub struct PqTreeReplay {
     pub since_path: u32,
     pub path_bound: u32,
     pub path_warning: bool,
+    /// the session's `groupMode` 2 (path-less Adds) and its `treeLeaves` (ARCH-POS-33)
+    pub pathless_adds: bool,
+    pub tree_leaves: u32,
     /// the head's admin list, from the walk (also on a resume that finds no new epoch, fable-D-3)
     pub head_admins: Vec<String>,
     /// whether the device holds the head's epoch (its handle with `next`, inside `scaas-ua`): a path-less Add can be built
@@ -813,13 +816,18 @@ impl AppCore {
         if let Some(o) = session.as_object_mut() {
             o.entry("pathRefreshBound")
                 .or_insert(Value::from(PATH_REFRESH_BOUND_DEFAULT));
+            // ARCH-POS-33: a session of 512 when the caller names no size
+            o.entry("treeLeaves").or_insert(Value::from(512));
         }
-        if session.get("groupMode").and_then(Value::as_u64) != Some(1)
-            || session
-                .get("creator")
-                .and_then(Value::as_str)
-                .and_then(|c| h32(c).ok())
-                != Some(me)
+        // the two tree modes: 1, and 2 with path-less Adds (ARCH-POS-33)
+        if !matches!(
+            session.get("groupMode").and_then(Value::as_u64),
+            Some(1 | 2)
+        ) || session
+            .get("creator")
+            .and_then(Value::as_str)
+            .and_then(|c| h32(c).ok())
+            != Some(me)
         {
             return Err(SdkError::Argument);
         }
@@ -1254,6 +1262,8 @@ impl AppCore {
                 review: r.review.clone(),
                 since_path: r.since_path,
                 path_bound: r.pin.tree.path_bound,
+                pathless_adds: r.pathless_adds,
+                tree_leaves: r.tree_leaves,
                 path_warning: r.path_warning,
                 head_admins: r.head_admins.iter().map(|a| hex(a)).collect(),
                 holds_head: r.head.is_some(),
@@ -1724,6 +1734,8 @@ pub fn deferred_cost(g: &PqTreeGas, owed_ciphertexts: u64) -> PqGas {
 /// is not visible: the contract's order decides) and a `try` is left; otherwise a path commit with the Adds.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct PqPathlessCheck {
+    /// the session's `groupMode` 2 (ARCH-POS-33): in mode 1 every commit carries its path
+    pub pathless_adds: bool,
     pub holds_head: bool,
     pub owed: u32,
     pub gone_admin: bool,
@@ -1739,6 +1751,9 @@ pub struct PqPathlessCheck {
 impl PqPathlessCheck {
     /// The path-less form is offered (`Ok`); else the reason the path form is built.
     pub fn form(&self) -> Result<(), &'static str> {
+        if !self.pathless_adds {
+            return Err("the session carries a path on every commit (groupMode 1)");
+        }
         if !self.holds_head {
             return Err("the device does not hold the head's epoch");
         }
@@ -1982,6 +1997,7 @@ mod tests {
     #[test]
     fn pathless_form_and_its_plan() {
         let ok = PqPathlessCheck {
+            pathless_adds: true,
             holds_head: true,
             owed: 0,
             gone_admin: false,
@@ -1994,7 +2010,15 @@ mod tests {
             tries_left: true,
         };
         assert_eq!(ok.form(), Ok(()));
-        let no: [(PqPathlessCheck, &str); 9] = [
+        let no: [(PqPathlessCheck, &str); 10] = [
+            // ARCH-POS-33: mode 1 carries a path on every commit
+            (
+                PqPathlessCheck {
+                    pathless_adds: false,
+                    ..ok
+                },
+                "groupMode 1",
+            ),
             (
                 PqPathlessCheck {
                     holds_head: false,

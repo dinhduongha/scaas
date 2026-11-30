@@ -144,7 +144,7 @@ contract PqChat is IPqChat, IPqChatTreeViews, PqChatCore {
         ep.wraps = uint32(s.members.length);
         ep.home = s.homeChain == uid && s.homeChatContract == address(this);
         emit PqChatSessionCreated(sid, s.creator, s.homeChain);
-        if (s.groupMode == 1) _forwardAs(PqChatTree.treeCreate.selector); // CTR-CHAT-26: the tree and its wraps
+        if (s.groupMode != 0) _forwardAs(PqChatTree.treeCreate.selector); // CTR-CHAT-26: the tree and its wraps
         _indexAll(sid, s.members);
         _landWraps(sid, ep, 0, wraps, s.members, s.wrapHashes, limit);
     }
@@ -158,9 +158,14 @@ contract PqChat is IPqChat, IPqChatTreeViews, PqChatCore {
 
     /// @dev P8, 3C-D6: the lists, the creator a member and an admin, the home instance named (P32).
     function _checkSession(IUARegistry reg, PqChatSession calldata s) internal view {
-        if (s.groupMode > 1) revert PqChatModeUnsupported(s.groupMode); // CTR-CHAT-25, CTR-CHAT-26: flat wraps and TreeKEM
-        // the path-less delta §3.1 (C41, C43): both fields 0 in mode 0; the bound at most TREE_LEAVES_MAX - 2 in mode 1
-        if (s.groupMode == 0 ? s.pathRefreshBound != 0 || s.confirmTag != 0 : s.pathRefreshBound > TREE_LEAVES_MAX - 2) revert PqChatShape();
+        // CTR-CHAT-25, CTR-CHAT-26: flat wraps and the two TreeKEM modes (2: path-less Adds too, ARCH-POS-33); 3, 4 reserved
+        if (s.groupMode > 2) revert PqChatModeUnsupported(s.groupMode);
+        // the path-less delta §3.1 (C41, C43) and ARCH-POS-33 (the tree's size): the three fields 0 in mode 0; in modes 1 and
+        // 2 the size 512 or 1,024 and the bound at most the size - 2
+        if (s.groupMode == 0
+                ? s.pathRefreshBound != 0 || s.confirmTag != 0 || s.treeLeaves != 0
+                : (s.treeLeaves != TREE_LEAVES_512 && s.treeLeaves != TREE_LEAVES_1024)
+                    || s.pathRefreshBound > s.treeLeaves - 2) revert PqChatShape();
         MemberKey[] memory members = s.members;
         bytes32[] memory admins = s.admins;
         _checkLists(reg, admins, members, s.wrapHashes.length, 2);
@@ -177,7 +182,7 @@ contract PqChat is IPqChat, IPqChatTreeViews, PqChatCore {
         returns (bytes32 eid)
     {
         (IUARegistry reg, uint256 limit,) = _env();
-        if (_isTree(e.sessionId)) revert PqChatModeEntry(1); // CTR-CHAT-27: a tree session's epochs are commits
+        _flatOnly(e.sessionId); // CTR-CHAT-27: a tree session's epochs are commits
         _indexAdded(e, _rightsOf(reg, _parentOf(e.parentEpochId, e.sessionId, e.epoch), e));
         bytes memory rec = _record(PqChatLib.epochRecord.selector);
         _useNonce(PqChatTypes.scopeEpoch(e.sessionId, e.author), e.nonce);
@@ -340,7 +345,7 @@ contract PqChat is IPqChat, IPqChatTreeViews, PqChatCore {
     function epochOf(bytes32 epochId) external view returns (PqChatEpoch memory e, bytes32 sigHash) {
         Epoch storage ep = _known(epochId);
         if (ep.sessionId == epochId) revert PqChatUnknown(epochId);
-        if (_isTree(ep.sessionId)) revert PqChatModeEntry(1); // a tree epoch is a commit
+        _flatOnly(ep.sessionId); // a tree epoch is a commit
         (e, sigHash) = abi.decode(_get(ep.record), (PqChatEpoch, bytes32));
     }
 

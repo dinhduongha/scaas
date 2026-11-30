@@ -155,15 +155,88 @@ fn tree_json_needs_its_counter() {
             kem_hash: keccak256(&ua),
         }],
         5,
+        true,
+        512,
     )
     .unwrap();
     let j = t.to_json();
     assert_eq!(Tree::vectors_from_json(&j).unwrap().to_json(), j, "control");
-    for f in ["sincePath", "pathBound"] {
+    // ARCH-POS-33: the mode and the size likewise, and a size other than 512 or 1,024 is a lying read
+    for f in ["sincePath", "pathBound", "pathlessAdds", "size"] {
         let mut k = j.clone();
         k.as_object_mut().unwrap().remove(f);
         assert!(Tree::vectors_from_json(&k).is_err(), "{f} missing");
     }
+    let mut k = j.clone();
+    k["size"] = json!(600);
+    assert_eq!(code(Tree::vectors_from_json(&k)), "TreeReadCorrupted");
+}
+
+/// ARCH-POS-33 (owner 2026-11-30): the tree's size per session and path-less Adds per mode, as clientkeys'
+/// `pqchat-tree.test.js`: sizes other than 512 and 1,024 refused; a session of 1,024 takes 8 changes and Adds past 512 and
+/// walks a path of 10; a path-less commit in a mode-1 tree is `PqChatTreePathRequired`, in a mode-2 tree it lands.
+#[test]
+fn tree_size_and_mode() {
+    let leaf = |i: u32| {
+        let mut ua = [0u8; 32];
+        ua[28..].copy_from_slice(&(i + 1).to_be_bytes());
+        Leaf {
+            ua,
+            key_id: 1,
+            kem_hash: keccak256(&ua),
+        }
+    };
+    for z in [0, 256, 513, 2048] {
+        assert_eq!(
+            code(Tree::cold_with(&[leaf(0)], 0, false, z)),
+            "PqChatShape",
+            "{z}"
+        );
+    }
+    let many = |n: u32| (0..n).map(leaf).collect::<Vec<_>>();
+    assert_eq!(
+        code(Tree::cold_with(&many(1025), 0, false, 1024)),
+        "PqChatShape"
+    );
+    let big = Tree::cold_with(&many(600), 0, false, 1024).unwrap();
+    assert_eq!(big.leaves, 1024);
+    assert_eq!(big.filtered_path(0).len(), 10);
+    let add = |l: u32, i: u32| Add {
+        leaf: l,
+        ua: leaf(i).ua,
+        key_id: 1,
+        via: ZERO,
+        kem_hash: leaf(i).kem_hash,
+    };
+    let ch = |adds: Vec<Add>, pathless: bool| Changes {
+        author: leaf(0).ua,
+        leaf: 0,
+        key_id: 1,
+        removes: vec![],
+        adds,
+        pathless,
+    };
+    let c = ch(vec![add(600, 5000)], false);
+    let n = big.filtered_path_after(&c).unwrap().len();
+    assert!(
+        big.apply_commit(&c, &vec![[7u8; 32]; n]).is_ok(),
+        "an Add past 512 in a session of 1,024"
+    );
+    let two = Tree::cold_with(&many(2), 0, false, 1024).unwrap();
+    let c8 = ch((0..8).map(|i| add(2 + i, 6000 + i)).collect(), false);
+    assert!(two.filtered_path_after(&c8).is_ok(), "8 changes at 1,024");
+    let c9 = ch((0..9).map(|i| add(2 + i, 6000 + i)).collect(), false);
+    assert_eq!(
+        code(two.filtered_path_after(&c9)),
+        "PqChatShape",
+        "9 changes at 1,024"
+    );
+    let small = Tree::cold_with(&many(2), 0, false, 512).unwrap();
+    assert!(small.filtered_path_after(&c9).is_ok(), "9 changes at 512");
+    let pl = ch(vec![add(2, 7000)], true);
+    assert_eq!(code(small.apply_commit(&pl, &[])), "PqChatTreePathRequired");
+    let m2 = Tree::cold_with(&many(2), 0, true, 512).unwrap();
+    assert_eq!(m2.apply_commit(&pl, &[]).unwrap().tree.since_path, 1);
 }
 
 /// fable-E-4 of the path-less review: the two path-less refusals by name in the public walk. On a cold tree of 3 leaves with
@@ -181,7 +254,7 @@ fn tree_pathless_refusals_by_name() {
         }
     };
     let three: Vec<Leaf> = (0..3).map(leaf).collect();
-    let t = Tree::cold_with(&three, 2).unwrap();
+    let t = Tree::cold_with(&three, 2, true, 512).unwrap();
     let adds = |n: u32| -> Vec<Add> {
         (0..n)
             .map(|i| {
@@ -335,13 +408,17 @@ fn tree_json_every_row() {
     // the cold trees, the commits applied, the refusals
     let mut trees: BTreeMap<String, Tree> = BTreeMap::new();
     for r in v["treeHash"]["cold"].as_array().unwrap() {
-        let t = Tree::cold(
+        // ARCH-POS-33: the rows' trees with their mode and size
+        let t = Tree::cold_with(
             &r["members"]
                 .as_array()
                 .unwrap()
                 .iter()
                 .map(leaf_of)
                 .collect::<Vec<_>>(),
+            0,
+            r["tree"]["pathlessAdds"].as_bool().unwrap(),
+            u(&r["tree"]["size"]) as u32,
         )
         .unwrap();
         assert_eq!(tree_json(&t), r["tree"], "{}", r["name"]);
@@ -760,7 +837,13 @@ fn new_home(
             kem_hash: keccak256(kems[&(a32(&m["ua"]), u(&m["keyId"]))].kem_pk()),
         })
         .collect();
-    let tree = Tree::cold_with(&cold, u(&rec["pathRefreshBound"]) as u32).unwrap();
+    let tree = Tree::cold_with(
+        &cold,
+        u(&rec["pathRefreshBound"]) as u32,
+        u(&rec["groupMode"]) == 2,
+        u(&rec["treeLeaves"]) as u32,
+    )
+    .unwrap();
     Home {
         tree_id,
         genesis_tree_hash: tree.tree_hash(),
@@ -1935,7 +2018,7 @@ impl Own {
         let session = json!({"creator": hx(&self.ua(0)), "nonce": 1, "homeChain": hx(&[7; 32]),
             "homeChatContract": hx(&[0xc4; 20]), "admins": [hx(&self.ua(0))],
             "members": (0..3).map(|i| json!({"ua": hx(&self.ua(i)), "keyId": 1, "via": hx(&ZERO)})).collect::<Vec<_>>(),
-            "groupMode": 1, "pathRefreshBound": 0});
+            "groupMode": 1, "pathRefreshBound": 0, "treeLeaves": 512});
         let kems: Vec<KemRecord> = (0..3).map(|i| self.record(i)).collect();
         let g = self
             .keys
@@ -3218,7 +3301,7 @@ fn tree_genesis_tag_decides() {
     let session = json!({"creator": hx(&o.ua(0)), "nonce": 1, "homeChain": hx(&[7; 32]),
         "homeChatContract": hx(&[0xc4; 20]), "admins": [hx(&o.ua(0))],
         "members": (0..3).map(|i| json!({"ua": hx(&o.ua(i)), "keyId": 1, "via": hx(&ZERO)})).collect::<Vec<_>>(),
-        "groupMode": 1, "pathRefreshBound": 0});
+        "groupMode": 1, "pathRefreshBound": 0, "treeLeaves": 512});
     let kems: Vec<KemRecord> = (0..3).map(|i| o.record(i)).collect();
     let g = o
         .keys
@@ -3258,7 +3341,7 @@ fn tree_session_bound_above_the_cap_is_a_lie() {
             json!({"creator": hx(&o.ua(0)), "nonce": 1, "homeChain": hx(&[7; 32]),
             "homeChatContract": hx(&[0xc4; 20]), "admins": [hx(&o.ua(0))],
             "members": (0..3).map(|i| json!({"ua": hx(&o.ua(i)), "keyId": 1, "via": hx(&ZERO)})).collect::<Vec<_>>(),
-            "groupMode": 1, "pathRefreshBound": b})
+            "groupMode": 1, "pathRefreshBound": b, "treeLeaves": 512})
         };
         let kems: Vec<KemRecord> = (0..3).map(|i| o.record(i)).collect();
         // fable-E-3 = C-5: a creation above the cap is refused before anything is built; the lying record is the 510 one

@@ -31,7 +31,7 @@ pub const TYPE_STRINGS: &[(&str, &str)] = &[
     ),
     (
         "PqChatSession",
-        "PqChatSession(bytes32 creator,uint64 nonce,bytes32 homeChain,address homeChatContract,bytes32[] admins,MemberKey[] members,bytes32[] wrapHashes,bytes sealedInfo,uint8 groupMode,uint32 pathRefreshBound,bytes32 confirmTag)",
+        "PqChatSession(bytes32 creator,uint64 nonce,bytes32 homeChain,address homeChatContract,bytes32[] admins,MemberKey[] members,bytes32[] wrapHashes,bytes sealedInfo,uint8 groupMode,uint32 pathRefreshBound,bytes32 confirmTag,uint16 treeLeaves)",
     ),
     (
         "PqChatEpoch",
@@ -107,7 +107,7 @@ pub const TYPE_STRINGS: &[(&str, &str)] = &[
     ),
     (
         "TreeGenesis",
-        "TreeGenesis(bytes32 creator,uint64 nonce,bytes32 homeChain,address homeChatContract,bytes32[] admins,MemberKey[] members,uint8 groupMode,uint32 pathRefreshBound)",
+        "TreeGenesis(bytes32 creator,uint64 nonce,bytes32 homeChain,address homeChatContract,bytes32[] admins,MemberKey[] members,uint8 groupMode,uint32 pathRefreshBound,uint16 treeLeaves)",
     ),
     (
         "TreeLeaf",

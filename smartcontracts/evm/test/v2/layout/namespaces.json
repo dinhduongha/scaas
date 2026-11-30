@@ -1242,7 +1242,7 @@
       "trees[G].treeId",
       "trees[G].genesisTreeHash",
       "trees[G].head",
-      "trees[G].used|leaves|owed|sincePath|pathBound",
+      "trees[G].used|leaves|owed|sincePath|pathBound|pathlessAdds|size",
       "trees[G].leafAt[0].ua",
       "trees[G].leafAt[0].keyId|joinEpoch|wrapIndex|live",
       "trees[G].nodeAt[3].hash",

@@ -44,6 +44,11 @@ abstract contract PqChatTreeModel is PqChatTreeWorld {
     uint256 internal constant MODEL_NODES = 2 * MODEL_LEAVES - 1;
 
     uint64 internal nonceN = 1000;
+    /// The `groupMode` `_open` / `_openB` create (CTR-CHAT-25 Change 2026-11-30: 1 commits with their path, 2 also path-less
+    /// Adds).
+    uint8 internal treeMode = 1;
+    /// The `treeLeaves` `_open` / `_openB` sign (ARCH-POS-33: 512 or 1,024).
+    uint16 internal treeSize = 512;
     bytes internal nodeKey; // an admitted key, every path node's
     /// The vectors' values the model reads, kept in storage: a test that runs at the bounds does not hold the whole of
     /// `tree-secrets.json` in its memory (its memory cost grows with the square of the file).
@@ -89,8 +94,8 @@ abstract contract PqChatTreeModel is PqChatTreeWorld {
     {
         IPqChat.PqChatSession memory s;
         (s.creator, s.nonce, s.homeChain, s.homeChatContract) = (members[0].ua, ++nonceN, homeChain_, address(vchat));
-        (s.admins, s.members, s.groupMode, s.sealedInfo) = (admins, members, 1, hex"5ea1");
-        (s.pathRefreshBound, s.confirmTag) = (bound, keccak256("epoch 0's tag"));
+        (s.admins, s.members, s.groupMode, s.sealedInfo) = (admins, members, treeMode, hex"5ea1");
+        (s.pathRefreshBound, s.confirmTag, s.treeLeaves) = (bound, keccak256("epoch 0's tag"), treeSize);
         IPqChat.Wrap[] memory w = _wraps(members, PqChatTypes.sessionId(s.creator, s.nonce));
         s.wrapHashes = _hashes(w);
         m.sid = vchat.createSession(s, w, _sig(s.creator, h.session(s)));

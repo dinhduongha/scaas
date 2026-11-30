@@ -83,6 +83,11 @@ pub struct CreateTree {
     pub payer: KeyRef,
     /// the session's `pathRefreshBound` (the path-less delta §3.1, R18): `None` the client default 20, 0 never forced
     pub path_refresh_bound: Option<u32>,
+    /// ARCH-POS-33 (owner 2026-11-30), fixed at creation: `groupMode` 2 (Adds may go without refreshing the group's keys)
+    /// when true, else 1 (every commit carries its path); the tree's size, `None` 512, else 512 or 1,024 (a session of
+    /// 1,024 takes no ML-DSA-87 signer: `TreeSigner`)
+    pub pathless_adds: bool,
+    pub tree_leaves: Option<u32>,
 }
 
 /// A tree session built for the review, unsigned (CLI-SDK-36): [`PqChat::confirm`] signs it into a [`TreeCreated`].
@@ -375,6 +380,8 @@ fn create_key(session_id: &str) -> String {
 
 /// C10: Adds plus Removes per commit, and the leaves a head may owe (`scaas-ua`'s `TREE_CHANGES_MAX`).
 const TREE_CHANGES_MAX: usize = 20;
+/// ARCH-POS-33: in a session of 1,024 (`scaas-ua`'s `changes_max`).
+const TREE_CHANGES_MAX_1024: usize = 8;
 
 /// C3: the tree mode is proposed from this many member keys where several members commit; a hint, never enforced.
 pub const TREE_HINT_KEYS: usize = 7;
@@ -867,6 +874,14 @@ impl PqChat {
         }
         let c = self.conf(&r.chain)?.clone();
         let kind = self.signer_kind(&r.me)?;
+        let size = r.tree_leaves.unwrap_or(512);
+        if size != 512 && size != 1024 {
+            // the size bounds the member list (ARCH-POS-33): any other is a list the contract refuses
+            return Err(PqChatError::MembersInvalid);
+        }
+        if size > 512 && kind == "mldsa87" {
+            return Err(PqChatError::TreeSigner);
+        }
         if let Some(g) = c.tree_gas.as_deref() {
             let g: PqTreeGas = serde_json::from_str(g).map_err(|_| PqChatError::Internal)?;
             // C-7: a kind the rows do not name is held to the quote alone, as without rows
@@ -878,7 +893,8 @@ impl PqChat {
             }
         }
         let mut session = json!({"creator": me, "nonce": r.nonce, "homeChain": c.chain_uid,
-            "homeChatContract": r.home.to_ascii_lowercase(), "admins": admins, "members": members, "groupMode": 1});
+            "homeChatContract": r.home.to_ascii_lowercase(), "admins": admins, "members": members,
+            "groupMode": if r.pathless_adds { 2 } else { 1 }, "treeLeaves": size});
         if let (Some(b), Some(o)) = (r.path_refresh_bound, session.as_object_mut()) {
             o.insert("pathRefreshBound".into(), json!(b));
         }
@@ -1496,6 +1512,10 @@ impl PqChat {
         leaf: u32,
         preview: bool,
     ) -> Result<(pt::PqTreeCommit, bool, Result<(), &'static str>), PqChatError> {
+        // ARCH-POS-33: a session of 1,024 takes no ML-DSA-87 author
+        if st.replay.tree_leaves > 512 && self.signer_kind(&c.me)? == "mldsa87" {
+            return Err(PqChatError::TreeSigner);
+        }
         // C33: the device seals the info in force when it holds it, else the marker; a new info after a gap (the device
         // holds none in force) is the admin's reviewed action only (codex-r3-7), never sealed by itself
         let info = match (&c.info, st.replay.info_to_seal.as_ref()) {
@@ -1651,6 +1671,7 @@ impl PqChat {
             .await?;
         let head = st.ids.last().map(|x| x.to_ascii_lowercase());
         let check = pt::PqPathlessCheck {
+            pathless_adds: r.pathless_adds,
             holds_head: r.holds_head,
             // the SDK's named JSON: a number as a decimal string; anything else counts as owed (the path form)
             owed: at(seen, "owed")
@@ -1822,6 +1843,7 @@ impl PqChat {
         payer: &KeyRef,
     ) -> Result<TreeExitWrite, PqChatError> {
         self.exit_epoch(s, epoch_id).await?;
+        self.tree_signer_fits(s, me).await?;
         let tree_id = self.tree_id(s).await?;
         let p = self
             .app
@@ -1889,6 +1911,10 @@ impl PqChat {
         if members.is_empty() || members.len() > TREE_CHANGES_MAX {
             return Err(PqChatError::MembersInvalid);
         }
+        let st = self.tree_signer_fits(s, me).await?;
+        if st > 512 && members.len() > TREE_CHANGES_MAX_1024 {
+            return Err(PqChatError::MembersInvalid);
+        }
         let named = self.exit_epoch(s, epoch_id).await?;
         let tree_id = self.tree_id(s).await?;
         let p = self
@@ -1907,6 +1933,28 @@ impl PqChat {
             .map_err(sdk)?;
         self.tree_exit(s, me, "IPqChat.treeRemove", "r", p, payer)
             .await
+    }
+
+    /// ARCH-POS-33 (owner 2026-11-30): the session's `treeLeaves`; a tree record of a session of 1,024 by an ML-DSA-87
+    /// signer is `TreeSigner` (the contract's `PqChatTreeSigner`), nothing signed.
+    async fn tree_signer_fits(&self, s: &SessionRef, me: &Me) -> Result<u32, PqChatError> {
+        let v = self
+            .home_read(
+                s,
+                "IPqChat.sessionOf",
+                json!({ "sessionId": s.session_id.to_ascii_lowercase() }),
+            )
+            .await?;
+        let z = at(at(&v, "s"), "treeLeaves");
+        let size = z
+            .as_str()
+            .and_then(|x| x.parse::<u32>().ok())
+            .or_else(|| z.as_u64().and_then(|x| u32::try_from(x).ok()))
+            .ok_or(PqChatError::Internal)?;
+        if size > 512 && self.signer_kind(me)? == "mldsa87" {
+            return Err(PqChatError::TreeSigner);
+        }
+        Ok(size)
     }
 
     async fn tree_id(&self, s: &SessionRef) -> Result<String, PqChatError> {

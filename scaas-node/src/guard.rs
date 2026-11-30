@@ -5803,7 +5803,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     }
 
     /// CTR-CHAT-27: `PqChatTree.treeCreate`, the module's creation step that `PqChat.createSession` calls; no row of any kind.
-    const TREE_CREATE: &str = "treeCreate((bytes32,uint64,bytes32,address,bytes32[],(bytes32,uint64,bytes32)[],bytes32[],bytes,uint8,uint32,bytes32),\
+    const TREE_CREATE: &str = "treeCreate((bytes32,uint64,bytes32,address,bytes32[],(bytes32,uint64,bytes32)[],bytes32[],bytes,uint8,uint32,bytes32,uint16),\
         (bytes32,uint64,bytes,bytes32,bytes)[],(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))";
     /// `PqChat`'s unsigned writes (UA-7 P17; CTR-CHAT-27: the tree commit's three pieces), under `params.relay_unsigned_pqchat`.
     const UNSIGNED_PQCHAT: [&str; 5] = [
@@ -6196,8 +6196,9 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             .collect();
         assert_eq!(ours, theirs, "the PqChat allow-list, both directions");
         let forge: HashSet<[u8; 4]> = [
-            // the path-less delta (C41-C43): createSession 821d41ae -> f2f10b9f, commit 9575f9cb -> 1af1cd19
-            "f2f10b9f", "1222a945", "2b9ab93a", "3c289881", "6035115c", "a52f4d6d", "95660a78",
+            // the path-less delta (C41-C43): createSession 821d41ae -> f2f10b9f, commit 9575f9cb -> 1af1cd19;
+            // ARCH-POS-33 (the session's `uint16 treeLeaves`): createSession f2f10b9f -> ab7aba16
+            "ab7aba16", "1222a945", "2b9ab93a", "3c289881", "6035115c", "a52f4d6d", "95660a78",
             "47bee6d5", "c8de3d2d", "04857ea8", "1fd5aeac", "f3ee47ee", "5aee92d5",
             // CTR-CHAT-27: commit, addPathList, addPathKeys, addPath, treeLeave, treeRemove
             "1af1cd19", "0b9b356b", "de142cf8", "44889230", "12a4e9ac", "eb3f5236",
@@ -6240,10 +6241,11 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         }
         // CTR-CHAT-27: `treeCreate` is the module's step under `createSession`, the tree views `PqChatTreeViews`' (read-only)
         // the positive control (the path-less delta §13): the string is `PqChatTree.treeCreate`'s selector, forge's
-        // methodIdentifiers of out/PqChatTree.sol (0x86320c45 since the session's two fields), so "no row" checks a live one
+        // methodIdentifiers of out/PqChatTree.sol (0x86320c45 since the session's two fields; ARCH-POS-33, `uint16
+        // treeLeaves`: -> 0x0e24bdbb), so "no row" checks a live one
         assert_eq!(
             sel(TREE_CREATE),
-            [0x86, 0x32, 0x0c, 0x45],
+            [0x0e, 0x24, 0xbd, 0xbb],
             "PqChatTree.treeCreate"
         );
         for s in [

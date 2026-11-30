@@ -30,8 +30,8 @@
       "hash": "0x712a9e208274502e129186f58bef9663c42444a4082b000f0595b597380331db"
     },
     "TreeGenesis": {
-      "type": "TreeGenesis(bytes32 creator,uint64 nonce,bytes32 homeChain,address homeChatContract,bytes32[] admins,MemberKey[] members,uint8 groupMode,uint32 pathRefreshBound)MemberKey(bytes32 ua,uint64 keyId,bytes32 via)",
-      "hash": "0xbdb75e71daf7422753cfe342b2598d1a2c47cec7acdc5ec82837682920fdc0ae"
+      "type": "TreeGenesis(bytes32 creator,uint64 nonce,bytes32 homeChain,address homeChatContract,bytes32[] admins,MemberKey[] members,uint8 groupMode,uint32 pathRefreshBound,uint16 treeLeaves)MemberKey(bytes32 ua,uint64 keyId,bytes32 via)",
+      "hash": "0x4ee8ba22457cf9e0b376bd3cac1b5b0b19b0f0d0bb770cde17eb48eba52d96b6"
     },
     "TreeLeaf": {
       "type": "TreeLeaf(uint32 leaf,bytes32 ua,uint64 keyId,bytes32 kemHash)",
@@ -8541,6 +8541,8 @@
         "goneKey": [],
         "sincePath": 0,
         "pathBound": 0,
+        "pathlessAdds": false,
+        "size": 512,
         "nodeHashes": [
           "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
           "0xa351465ee5523ea6919de25a85c90f9a93f6a4ca0807ca02fc9ffdf1b2ffcc9b",
@@ -9042,6 +9044,8 @@
         "goneKey": [],
         "sincePath": 0,
         "pathBound": 0,
+        "pathlessAdds": true,
+        "size": 512,
         "nodeHashes": [
           "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
           "0xc391db6dbc38e597ecc33a6f03ca2153c90f52776fef330e33a6ecd08c25a64c",
@@ -10245,6 +10249,8 @@
         "goneKey": [],
         "sincePath": 0,
         "pathBound": 0,
+        "pathlessAdds": false,
+        "size": 512,
         "nodeHashes": [
           "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
           "0x86ab38b9aba053b90c657f7b7f33a5087915b6fdda3fd127dc68d871d68e1ccc",
@@ -12695,6 +12701,8 @@
           "goneKey": [],
           "sincePath": 0,
           "pathBound": 0,
+          "pathlessAdds": true,
+          "size": 512,
           "nodeHashes": [
             "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
             "0xc391db6dbc38e597ecc33a6f03ca2153c90f52776fef330e33a6ecd08c25a64c",
@@ -12739,6 +12747,8 @@
           "goneKey": [],
           "sincePath": 0,
           "pathBound": 0,
+          "pathlessAdds": true,
+          "size": 512,
           "nodeHashes": [
             "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
             "0xc391db6dbc38e597ecc33a6f03ca2153c90f52776fef330e33a6ecd08c25a64c",
@@ -12805,6 +12815,8 @@
           "goneKey": [],
           "sincePath": 0,
           "pathBound": 0,
+          "pathlessAdds": true,
+          "size": 512,
           "nodeHashes": [
             "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
             "0xc391db6dbc38e597ecc33a6f03ca2153c90f52776fef330e33a6ecd08c25a64c",
@@ -12884,6 +12896,8 @@
           "goneKey": [],
           "sincePath": 0,
           "pathBound": 0,
+          "pathlessAdds": true,
+          "size": 512,
           "nodeHashes": [
             "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
             "0xc391db6dbc38e597ecc33a6f03ca2153c90f52776fef330e33a6ecd08c25a64c",
@@ -12973,6 +12987,8 @@
           "goneKey": [],
           "sincePath": 0,
           "pathBound": 0,
+          "pathlessAdds": true,
+          "size": 512,
           "nodeHashes": [
             "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
             "0xc391db6dbc38e597ecc33a6f03ca2153c90f52776fef330e33a6ecd08c25a64c",
@@ -13034,6 +13050,8 @@
           "goneKey": [],
           "sincePath": 0,
           "pathBound": 0,
+          "pathlessAdds": true,
+          "size": 512,
           "nodeHashes": [
             "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
             "0xc391db6dbc38e597ecc33a6f03ca2153c90f52776fef330e33a6ecd08c25a64c",
@@ -13044,6 +13062,106 @@
             "0x64fab67cecbfa659fcb4949242c448391364d860d6039f495c54e26a27e976ef"
           ],
           "treeHash": "0x9894c4bb5f455dca71e2cfe5742f42503eff8256d5d5a41739849760eb3f2113"
+        }
+      },
+      {
+        "name": "cold 3, mode 1",
+        "members": [
+          "A",
+          "B",
+          "C"
+        ],
+        "tree": {
+          "leaves": 4,
+          "used": 3,
+          "nodes": [
+            {
+              "ua": "0x2c2fdeb5b3b2f4d946139e33cec6984f182bb6f8c9914705e9ce36a54f070ed2",
+              "keyId": 1,
+              "kemHash": "0xf4fee5537cee28dfae94f101eb6139b810daac69c8139d4cd388e623ada23bc6"
+            },
+            null,
+            {
+              "ua": "0x366bb20cc73b4c9a689fc6aed2a6e01a4bdea0b22da290b7a1f029b61f03f4ce",
+              "keyId": 1,
+              "kemHash": "0xe8625e7e9a77e2af80ec9cda875c2abb2b652c986e9dc719cffce4fb0d1a7fc3"
+            },
+            null,
+            {
+              "ua": "0x3917b3076ac2ff9b48086b1f81d401245d3e6362045fac79b099cd07ecc13d53",
+              "keyId": 1,
+              "kemHash": "0x96b16e212a92514dcca77b35cf9fd9029cd09ba61d36ed5ca97ed4a0ad20e86c"
+            },
+            null,
+            null
+          ],
+          "goneUa": [],
+          "goneOwnKey": {},
+          "goneKey": [],
+          "sincePath": 0,
+          "pathBound": 0,
+          "pathlessAdds": false,
+          "size": 512,
+          "nodeHashes": [
+            "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
+            "0xc391db6dbc38e597ecc33a6f03ca2153c90f52776fef330e33a6ecd08c25a64c",
+            "0x0d528e4ee182ee07aed5181c83a195b90b7c8b4de4616beffe914e951a1c8465",
+            "0x5a93575b8d984b5e764716b7c1a01490e874b4efa44177c41e402cedc39dea90",
+            "0xbffcc63ad3538b93181f328c1d142bd750f4ef417bcd62f71f487e37383f8093",
+            "0x04c657df2254ec5d434a294275f8790df99e7ced30536637446186fb3e2b0841",
+            "0x0000000000000000000000000000000000000000000000000000000000000000"
+          ],
+          "treeHash": "0x5a93575b8d984b5e764716b7c1a01490e874b4efa44177c41e402cedc39dea90"
+        }
+      },
+      {
+        "name": "cold 3 of 1,024",
+        "members": [
+          "A",
+          "B",
+          "C"
+        ],
+        "tree": {
+          "leaves": 4,
+          "used": 3,
+          "nodes": [
+            {
+              "ua": "0x2c2fdeb5b3b2f4d946139e33cec6984f182bb6f8c9914705e9ce36a54f070ed2",
+              "keyId": 1,
+              "kemHash": "0xf4fee5537cee28dfae94f101eb6139b810daac69c8139d4cd388e623ada23bc6"
+            },
+            null,
+            {
+              "ua": "0x366bb20cc73b4c9a689fc6aed2a6e01a4bdea0b22da290b7a1f029b61f03f4ce",
+              "keyId": 1,
+              "kemHash": "0xe8625e7e9a77e2af80ec9cda875c2abb2b652c986e9dc719cffce4fb0d1a7fc3"
+            },
+            null,
+            {
+              "ua": "0x3917b3076ac2ff9b48086b1f81d401245d3e6362045fac79b099cd07ecc13d53",
+              "keyId": 1,
+              "kemHash": "0x96b16e212a92514dcca77b35cf9fd9029cd09ba61d36ed5ca97ed4a0ad20e86c"
+            },
+            null,
+            null
+          ],
+          "goneUa": [],
+          "goneOwnKey": {},
+          "goneKey": [],
+          "sincePath": 0,
+          "pathBound": 0,
+          "pathlessAdds": true,
+          "size": 1024,
+          "nodeHashes": [
+            "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
+            "0xc391db6dbc38e597ecc33a6f03ca2153c90f52776fef330e33a6ecd08c25a64c",
+            "0x0d528e4ee182ee07aed5181c83a195b90b7c8b4de4616beffe914e951a1c8465",
+            "0x5a93575b8d984b5e764716b7c1a01490e874b4efa44177c41e402cedc39dea90",
+            "0xbffcc63ad3538b93181f328c1d142bd750f4ef417bcd62f71f487e37383f8093",
+            "0x04c657df2254ec5d434a294275f8790df99e7ced30536637446186fb3e2b0841",
+            "0x0000000000000000000000000000000000000000000000000000000000000000"
+          ],
+          "treeHash": "0x5a93575b8d984b5e764716b7c1a01490e874b4efa44177c41e402cedc39dea90"
         }
       }
     ],
@@ -13121,6 +13239,8 @@
           "goneKey": [],
           "sincePath": 0,
           "pathBound": 0,
+          "pathlessAdds": true,
+          "size": 512,
           "nodeHashes": [
             "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
             "0xc391db6dbc38e597ecc33a6f03ca2153c90f52776fef330e33a6ecd08c25a64c",
@@ -13217,6 +13337,8 @@
           ],
           "sincePath": 0,
           "pathBound": 0,
+          "pathlessAdds": true,
+          "size": 512,
           "nodeHashes": [
             "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
             "0x3533e7e938140314671a13a586dc51dfb13ea8742c2a6397e74c3e2a1846b733",
@@ -13323,6 +13445,8 @@
           "goneKey": [],
           "sincePath": 0,
           "pathBound": 0,
+          "pathlessAdds": true,
+          "size": 512,
           "nodeHashes": [
             "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
             "0x0b8a5faa1b1b5cf9512051ba00cca30b32244d04087fa6aecbf5dd6b61ee3bac",
@@ -13403,6 +13527,8 @@
           "goneKey": [],
           "sincePath": 0,
           "pathBound": 0,
+          "pathlessAdds": true,
+          "size": 512,
           "nodeHashes": [
             "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
             "0x23a00da4759c5f55c04e615876a7c50fcdeae68cb96d44c9d45c71392357e811",
@@ -13535,6 +13661,8 @@
           "goneKey": [],
           "sincePath": 0,
           "pathBound": 0,
+          "pathlessAdds": true,
+          "size": 512,
           "nodeHashes": [
             "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
             "0xdd18b8ad4977c9ab31354bf13dfe8f03322aeec41fec953beaf2213a15623c8d",
@@ -13569,6 +13697,223 @@
             "0x0000000000000000000000000000000000000000000000000000000000000000"
           ],
           "treeHash": "0x46827825adcf14594800007d621a770807bffd7f83801e2d7e90e50b6cf5a942"
+        }
+      },
+      {
+        "name": "eight changes in a session of 1,024",
+        "before": "cold 3 of 1,024",
+        "commit": {
+          "author": "0x2c2fdeb5b3b2f4d946139e33cec6984f182bb6f8c9914705e9ce36a54f070ed2",
+          "keyId": 1,
+          "leaf": 0,
+          "removes": [],
+          "adds": [
+            {
+              "leaf": 3,
+              "ua": "0x525d7c34e5d8a6432c0596202f9c091724ac199bdacf01ee9f5ac91662553fcb",
+              "keyId": 1,
+              "kemHash": "0xbfd49125b7507a71069ba45c9d0da56255d4a35f3759dde8cf520d73d706605d",
+              "via": "0x0000000000000000000000000000000000000000000000000000000000000000"
+            },
+            {
+              "leaf": 4,
+              "ua": "0x6672f017f55eace61f0ac6fb74462d0e3443494ee64785b74b759d2e97a20be7",
+              "keyId": 1,
+              "kemHash": "0x2d1fa2969b9424b57d94494bca9415dbf85422dd0a7e3ffaabebd3117ecbfb92",
+              "via": "0x0000000000000000000000000000000000000000000000000000000000000000"
+            },
+            {
+              "leaf": 5,
+              "ua": "0x86121336797e5a8b69f68725d228727cb51cdff6cf1e4e1a2b51627f2fb93978",
+              "keyId": 1,
+              "kemHash": "0x8f1a9dca5a141c9f3db4dfe7b65bac71d38f64c785045581302466b0c3d53fe6",
+              "via": "0x0000000000000000000000000000000000000000000000000000000000000000"
+            },
+            {
+              "leaf": 6,
+              "ua": "0x87f2ddad95aea4fabedf66fab5888b1d6ba61086a857744074ea23e8d19f42d8",
+              "keyId": 1,
+              "kemHash": "0x891b53eee6c6edd09c49bccd4129d0d1135f6cd794543f507ce6ffd31c5774b6",
+              "via": "0x0000000000000000000000000000000000000000000000000000000000000000"
+            },
+            {
+              "leaf": 7,
+              "ua": "0x8880f7c0fa79a7ede41da53d01c869e829c5c85776a2cd981af6866f5f71b5fc",
+              "keyId": 1,
+              "kemHash": "0xf53e06b26974081b3557694faf807e8724fb6d3eab186417d45741b22454b28b",
+              "via": "0x0000000000000000000000000000000000000000000000000000000000000000"
+            },
+            {
+              "leaf": 8,
+              "ua": "0xb40741c371abab329645678db4bed8c737718a20c043df2289dc74ce51524854",
+              "keyId": 1,
+              "kemHash": "0x8405b2370fe61d3edb8a968c5b08f797527bb22141783ccacf63ac1621d71d98",
+              "via": "0x0000000000000000000000000000000000000000000000000000000000000000"
+            },
+            {
+              "leaf": 9,
+              "ua": "0xf9814752693868fb5fd14c9cba3dd0c20af8df1d2c028530764b6db8d8dd3cb5",
+              "keyId": 1,
+              "kemHash": "0x7e17d7c3b410d0be8b8668e449ec5e6cea0a4e890868b3733da5748e2af52e45",
+              "via": "0x0000000000000000000000000000000000000000000000000000000000000000"
+            },
+            {
+              "leaf": 10,
+              "ua": "0x2c2fdeb5b3b2f4d946139e33cec6984f182bb6f8c9914705e9ce36a54f070ed2",
+              "keyId": 2,
+              "kemHash": "0xb4069fdaeac2034bbee6c5989c6ca53c33c62d07673f893ac97a983c6855cc49",
+              "via": "0x0000000000000000000000000000000000000000000000000000000000000000"
+            }
+          ],
+          "nodeKeyHashes": [
+            "0x588dbd1ef3d9829f323a65405d49772fd34fe01a93826eaae114cf583bcdf9a4",
+            "0x1b38dc7ee3302fdd84da9db6ebd75972135990c7ed3009ef2f605c3dc756c774",
+            "0x6e570a4e6d878fb98ca2a3eee40450e68f3212fe5d908ce3d0606b27a8dc845b",
+            "0xcf99e82e79d7b20d183acec965c9fd05c1a0b4c352e413b6ddc9a6c9a440fb94"
+          ]
+        },
+        "ctTargets": [
+          2,
+          4,
+          6,
+          8,
+          10,
+          12,
+          14,
+          16,
+          18,
+          20
+        ],
+        "ctTargetsHash": "0xda21c446c80b66a9b32efc775cdae4cb1911ad1572020c0f49f2ee7fe5e05eee",
+        "after": {
+          "leaves": 16,
+          "used": 11,
+          "nodes": [
+            {
+              "ua": "0x2c2fdeb5b3b2f4d946139e33cec6984f182bb6f8c9914705e9ce36a54f070ed2",
+              "keyId": 1,
+              "kemHash": "0xf4fee5537cee28dfae94f101eb6139b810daac69c8139d4cd388e623ada23bc6"
+            },
+            {
+              "keyHash": "0x588dbd1ef3d9829f323a65405d49772fd34fe01a93826eaae114cf583bcdf9a4"
+            },
+            {
+              "ua": "0x366bb20cc73b4c9a689fc6aed2a6e01a4bdea0b22da290b7a1f029b61f03f4ce",
+              "keyId": 1,
+              "kemHash": "0xe8625e7e9a77e2af80ec9cda875c2abb2b652c986e9dc719cffce4fb0d1a7fc3"
+            },
+            {
+              "keyHash": "0x1b38dc7ee3302fdd84da9db6ebd75972135990c7ed3009ef2f605c3dc756c774"
+            },
+            {
+              "ua": "0x3917b3076ac2ff9b48086b1f81d401245d3e6362045fac79b099cd07ecc13d53",
+              "keyId": 1,
+              "kemHash": "0x96b16e212a92514dcca77b35cf9fd9029cd09ba61d36ed5ca97ed4a0ad20e86c"
+            },
+            null,
+            {
+              "ua": "0x525d7c34e5d8a6432c0596202f9c091724ac199bdacf01ee9f5ac91662553fcb",
+              "keyId": 1,
+              "kemHash": "0xbfd49125b7507a71069ba45c9d0da56255d4a35f3759dde8cf520d73d706605d"
+            },
+            {
+              "keyHash": "0x6e570a4e6d878fb98ca2a3eee40450e68f3212fe5d908ce3d0606b27a8dc845b"
+            },
+            {
+              "ua": "0x6672f017f55eace61f0ac6fb74462d0e3443494ee64785b74b759d2e97a20be7",
+              "keyId": 1,
+              "kemHash": "0x2d1fa2969b9424b57d94494bca9415dbf85422dd0a7e3ffaabebd3117ecbfb92"
+            },
+            null,
+            {
+              "ua": "0x86121336797e5a8b69f68725d228727cb51cdff6cf1e4e1a2b51627f2fb93978",
+              "keyId": 1,
+              "kemHash": "0x8f1a9dca5a141c9f3db4dfe7b65bac71d38f64c785045581302466b0c3d53fe6"
+            },
+            null,
+            {
+              "ua": "0x87f2ddad95aea4fabedf66fab5888b1d6ba61086a857744074ea23e8d19f42d8",
+              "keyId": 1,
+              "kemHash": "0x891b53eee6c6edd09c49bccd4129d0d1135f6cd794543f507ce6ffd31c5774b6"
+            },
+            null,
+            {
+              "ua": "0x8880f7c0fa79a7ede41da53d01c869e829c5c85776a2cd981af6866f5f71b5fc",
+              "keyId": 1,
+              "kemHash": "0xf53e06b26974081b3557694faf807e8724fb6d3eab186417d45741b22454b28b"
+            },
+            {
+              "keyHash": "0xcf99e82e79d7b20d183acec965c9fd05c1a0b4c352e413b6ddc9a6c9a440fb94"
+            },
+            {
+              "ua": "0xb40741c371abab329645678db4bed8c737718a20c043df2289dc74ce51524854",
+              "keyId": 1,
+              "kemHash": "0x8405b2370fe61d3edb8a968c5b08f797527bb22141783ccacf63ac1621d71d98"
+            },
+            null,
+            {
+              "ua": "0xf9814752693868fb5fd14c9cba3dd0c20af8df1d2c028530764b6db8d8dd3cb5",
+              "keyId": 1,
+              "kemHash": "0x7e17d7c3b410d0be8b8668e449ec5e6cea0a4e890868b3733da5748e2af52e45"
+            },
+            null,
+            {
+              "ua": "0x2c2fdeb5b3b2f4d946139e33cec6984f182bb6f8c9914705e9ce36a54f070ed2",
+              "keyId": 2,
+              "kemHash": "0xb4069fdaeac2034bbee6c5989c6ca53c33c62d07673f893ac97a983c6855cc49"
+            },
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ],
+          "goneUa": [],
+          "goneOwnKey": {},
+          "goneKey": [],
+          "sincePath": 0,
+          "pathBound": 0,
+          "pathlessAdds": true,
+          "size": 1024,
+          "nodeHashes": [
+            "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
+            "0x70f741070c63cafde642becc3cc0c6cb1dd5cc04b32d293909d5e54d3018cf31",
+            "0x0d528e4ee182ee07aed5181c83a195b90b7c8b4de4616beffe914e951a1c8465",
+            "0xd1acacf44388e56b5e7f9dbf80da26bca72f489a8f7603e57f4dbd6ee7f93646",
+            "0xbffcc63ad3538b93181f328c1d142bd750f4ef417bcd62f71f487e37383f8093",
+            "0x3cb8fd8a74e3116beb54fb2b2f08a554b7e46a23200b118bc1538a8aefc2c74a",
+            "0x0796a7fd8b8aea11782bdf4cf414fc3e2aa1def21833cd27accaa22df7f9f71d",
+            "0xc51b5900e02ac1b5a2ca1e2707c24dccddb6191d5010a3b476815d6aa676a143",
+            "0xd8889d7fa6b2eddf429d24c8292255c05aa59f72ad470642543009800b6ba27a",
+            "0xf0fc0872c711c23c38f730297a2604b9619b2bfa240b256813c4da19617a53a0",
+            "0x705fe5a2c3db510a9c4de1e1d291aa177a6a73d9556a89c4eee4919e21af1da8",
+            "0x7924c3dc6d878e2f0602916694ad120ea8b95481007cda6a7d36fae949bad0d3",
+            "0x89d62c415bce4d0d8eb5efacfbdd9619360b092be6752a532b3fe131253ae61b",
+            "0x3884ceba6ccd2c56c4570b01a2c2d561ef4cc4aa9b2933a63df5b26f15cdb6e7",
+            "0x55b3170f4a80809c65b9d728747032ff6e1833fb09216c86bad50234d22dd48e",
+            "0x00c16afd4fb2a31c5502b10ded0bb2c2ae04b4f056d2188dd4f2fd9d308efdc1",
+            "0x0d7c0b92587be58975d1f9b0664b01355ff3fab165bb11a5de3302a9bc7c0428",
+            "0x8aa478610361aba4a3d39e75bc9060f60c89156638f1eb200f4768224d6d241f",
+            "0xa5f712bdedd4d0ee3b9e7aa66042cb5af1dec6a481667df2bb296cb414b37a48",
+            "0x5238f3cd7c8f1167e5e6c9cc6ddb520f982c45d8cd0c614f202b2082d40f3fa6",
+            "0xc9ada05d90021a2bdbf779e88f6e06beae897c606c000555615f00ede7854a86",
+            "0xdb877a39147485f0807e9117bf9d9e7223367b19a0104666fe65552c18c79fc9",
+            "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "0x5fac08bf51e27f6426ab701dbb5f6c69634be7e82823b61df0e387a76dc8ab23",
+            "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "0x0000000000000000000000000000000000000000000000000000000000000000"
+          ],
+          "treeHash": "0x00c16afd4fb2a31c5502b10ded0bb2c2ae04b4f056d2188dd4f2fd9d308efdc1"
         }
       },
       {
@@ -13649,6 +13994,8 @@
           "goneKey": [],
           "sincePath": 0,
           "pathBound": 0,
+          "pathlessAdds": true,
+          "size": 512,
           "nodeHashes": [
             "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
             "0x364c4519c3d8ef6992b0576a6493bac57ab0101c72eff73fc79675c8aa571bfd",
@@ -13748,6 +14095,8 @@
           "goneKey": [],
           "sincePath": 0,
           "pathBound": 0,
+          "pathlessAdds": true,
+          "size": 512,
           "nodeHashes": [
             "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
             "0x364c4519c3d8ef6992b0576a6493bac57ab0101c72eff73fc79675c8aa571bfd",
@@ -13865,6 +14214,8 @@
           ],
           "sincePath": 0,
           "pathBound": 0,
+          "pathlessAdds": true,
+          "size": 512,
           "nodeHashes": [
             "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
             "0x5955dd2dd4522f82d293d2ce3cfb9ce167f057c52ccb97a12b289e3f8e90b15e",
@@ -13945,6 +14296,8 @@
           "goneKey": [],
           "sincePath": 0,
           "pathBound": 0,
+          "pathlessAdds": true,
+          "size": 512,
           "nodeHashes": [
             "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
             "0xc391db6dbc38e597ecc33a6f03ca2153c90f52776fef330e33a6ecd08c25a64c",
@@ -14028,6 +14381,8 @@
           "goneKey": [],
           "sincePath": 0,
           "pathBound": 0,
+          "pathlessAdds": true,
+          "size": 512,
           "nodeHashes": [
             "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
             "0x6bf2d1095d6ca622260c5849d82d2125d1fa92bf3ac8ea1eb5e9c301703154b5",
@@ -14095,6 +14450,8 @@
           ],
           "sincePath": 0,
           "pathBound": 0,
+          "pathlessAdds": true,
+          "size": 512,
           "nodeHashes": [
             "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
             "0xdd5e812245f1c005b85649ac90c2715168f1acfc94c035ad3dc9002e978dedaa",
@@ -14183,6 +14540,8 @@
           "goneKey": [],
           "sincePath": 1,
           "pathBound": 0,
+          "pathlessAdds": true,
+          "size": 512,
           "nodeHashes": [
             "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
             "0xc391db6dbc38e597ecc33a6f03ca2153c90f52776fef330e33a6ecd08c25a64c",
@@ -14259,6 +14618,8 @@
           "goneKey": [],
           "sincePath": 1,
           "pathBound": 0,
+          "pathlessAdds": true,
+          "size": 512,
           "nodeHashes": [
             "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
             "0xc391db6dbc38e597ecc33a6f03ca2153c90f52776fef330e33a6ecd08c25a64c",
@@ -14340,6 +14701,8 @@
           "goneKey": [],
           "sincePath": 0,
           "pathBound": 0,
+          "pathlessAdds": true,
+          "size": 512,
           "nodeHashes": [
             "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
             "0xc391db6dbc38e597ecc33a6f03ca2153c90f52776fef330e33a6ecd08c25a64c",
@@ -14417,6 +14780,8 @@
           "goneKey": [],
           "sincePath": 0,
           "pathBound": 0,
+          "pathlessAdds": true,
+          "size": 512,
           "nodeHashes": [
             "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
             "0x94c2f8b272a80c1944e71c9cd47de33d89a03b560c73f81fc8b889fa669be066",
@@ -15602,6 +15967,8 @@
           "goneKey": [],
           "sincePath": 0,
           "pathBound": 0,
+          "pathlessAdds": false,
+          "size": 512,
           "nodeHashes": [
             "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
             "0x301c007784101376f4e4a8726f24179ed9e3979b6c1fb59473198372ac235aaf",
@@ -16918,6 +17285,105 @@
         "error": "PqChatShape"
       },
       {
+        "name": "path-less in mode 1",
+        "before": "cold 3, mode 1",
+        "commit": {
+          "removes": [],
+          "adds": [
+            {
+              "leaf": 3,
+              "ua": "0x525d7c34e5d8a6432c0596202f9c091724ac199bdacf01ee9f5ac91662553fcb",
+              "keyId": 1,
+              "kemHash": "0xbfd49125b7507a71069ba45c9d0da56255d4a35f3759dde8cf520d73d706605d",
+              "via": "0x0000000000000000000000000000000000000000000000000000000000000000"
+            }
+          ],
+          "nodeKeyHashes": [],
+          "author": "0x2c2fdeb5b3b2f4d946139e33cec6984f182bb6f8c9914705e9ce36a54f070ed2",
+          "keyId": 1,
+          "leaf": 0,
+          "pathless": true
+        },
+        "error": "PqChatTreePathRequired"
+      },
+      {
+        "name": "nine changes in a session of 1,024",
+        "before": "cold 3 of 1,024",
+        "commit": {
+          "removes": [],
+          "adds": [
+            {
+              "leaf": 3,
+              "ua": "0x525d7c34e5d8a6432c0596202f9c091724ac199bdacf01ee9f5ac91662553fcb",
+              "keyId": 1,
+              "kemHash": "0xbfd49125b7507a71069ba45c9d0da56255d4a35f3759dde8cf520d73d706605d",
+              "via": "0x0000000000000000000000000000000000000000000000000000000000000000"
+            },
+            {
+              "leaf": 4,
+              "ua": "0x6672f017f55eace61f0ac6fb74462d0e3443494ee64785b74b759d2e97a20be7",
+              "keyId": 1,
+              "kemHash": "0x2d1fa2969b9424b57d94494bca9415dbf85422dd0a7e3ffaabebd3117ecbfb92",
+              "via": "0x0000000000000000000000000000000000000000000000000000000000000000"
+            },
+            {
+              "leaf": 5,
+              "ua": "0x86121336797e5a8b69f68725d228727cb51cdff6cf1e4e1a2b51627f2fb93978",
+              "keyId": 1,
+              "kemHash": "0x8f1a9dca5a141c9f3db4dfe7b65bac71d38f64c785045581302466b0c3d53fe6",
+              "via": "0x0000000000000000000000000000000000000000000000000000000000000000"
+            },
+            {
+              "leaf": 6,
+              "ua": "0x87f2ddad95aea4fabedf66fab5888b1d6ba61086a857744074ea23e8d19f42d8",
+              "keyId": 1,
+              "kemHash": "0x891b53eee6c6edd09c49bccd4129d0d1135f6cd794543f507ce6ffd31c5774b6",
+              "via": "0x0000000000000000000000000000000000000000000000000000000000000000"
+            },
+            {
+              "leaf": 7,
+              "ua": "0x8880f7c0fa79a7ede41da53d01c869e829c5c85776a2cd981af6866f5f71b5fc",
+              "keyId": 1,
+              "kemHash": "0xf53e06b26974081b3557694faf807e8724fb6d3eab186417d45741b22454b28b",
+              "via": "0x0000000000000000000000000000000000000000000000000000000000000000"
+            },
+            {
+              "leaf": 8,
+              "ua": "0xb40741c371abab329645678db4bed8c737718a20c043df2289dc74ce51524854",
+              "keyId": 1,
+              "kemHash": "0x8405b2370fe61d3edb8a968c5b08f797527bb22141783ccacf63ac1621d71d98",
+              "via": "0x0000000000000000000000000000000000000000000000000000000000000000"
+            },
+            {
+              "leaf": 9,
+              "ua": "0xf9814752693868fb5fd14c9cba3dd0c20af8df1d2c028530764b6db8d8dd3cb5",
+              "keyId": 1,
+              "kemHash": "0x7e17d7c3b410d0be8b8668e449ec5e6cea0a4e890868b3733da5748e2af52e45",
+              "via": "0x0000000000000000000000000000000000000000000000000000000000000000"
+            },
+            {
+              "leaf": 10,
+              "ua": "0x2c2fdeb5b3b2f4d946139e33cec6984f182bb6f8c9914705e9ce36a54f070ed2",
+              "keyId": 2,
+              "kemHash": "0xb4069fdaeac2034bbee6c5989c6ca53c33c62d07673f893ac97a983c6855cc49",
+              "via": "0x0000000000000000000000000000000000000000000000000000000000000000"
+            },
+            {
+              "leaf": 11,
+              "ua": "0x3917b3076ac2ff9b48086b1f81d401245d3e6362045fac79b099cd07ecc13d53",
+              "keyId": 2,
+              "kemHash": "0xf95477ed04c890df7b68a0ee60818fb24f7190a2225210b883a9776164790838",
+              "via": "0x0000000000000000000000000000000000000000000000000000000000000000"
+            }
+          ],
+          "nodeKeyHashes": [],
+          "author": "0x2c2fdeb5b3b2f4d946139e33cec6984f182bb6f8c9914705e9ce36a54f070ed2",
+          "keyId": 1,
+          "leaf": 0
+        },
+        "error": "PqChatShape"
+      },
+      {
         "name": "path-less with a node key",
         "before": "cold 3",
         "commit": {
@@ -17130,6 +17596,8 @@
             "goneKey": [],
             "sincePath": 0,
             "pathBound": 0,
+            "pathlessAdds": false,
+            "size": 512,
             "nodeHashes": [
               "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
               "0x78c05aff81e14682b06681956f4867a5194a0fa0ff39ae0369d6d357245e47d5",
@@ -17199,6 +17667,8 @@
             "goneKey": [],
             "sincePath": 0,
             "pathBound": 0,
+            "pathlessAdds": false,
+            "size": 512,
             "nodeHashes": [
               "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
               "0xe80620a50c98facfccf3a382eaeff2d3ac4ec9a3069b88afb64e986a282dc700",
@@ -17348,6 +17818,8 @@
             "goneKey": [],
             "sincePath": 0,
             "pathBound": 0,
+            "pathlessAdds": false,
+            "size": 512,
             "nodeHashes": [
               "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
               "0x96541f29fcff4aec32c2db76d2639d13a78894223cd8de07daad86e03b44e68c",
@@ -17417,6 +17889,8 @@
             "goneKey": [],
             "sincePath": 0,
             "pathBound": 0,
+            "pathlessAdds": false,
+            "size": 512,
             "nodeHashes": [
               "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
               "0x43db57a272d0c02f56d5853c03267f27be4028c02a4842e4c153e7c5118e3ce8",
@@ -17492,6 +17966,8 @@
             "goneKey": [],
             "sincePath": 0,
             "pathBound": 0,
+            "pathlessAdds": false,
+            "size": 512,
             "nodeHashes": [
               "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
               "0xe3366b5b6c6f401ba8e824c9c60495c8f0e38f314dc02eae96b85577b161bf36",
@@ -17582,6 +18058,8 @@
             "goneKey": [],
             "sincePath": 0,
             "pathBound": 0,
+            "pathlessAdds": false,
+            "size": 512,
             "nodeHashes": [
               "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
               "0xe6e83d6279d9d3c20027f9cd2c3bbf34780b1484229b075dfd79f0d4dfea1f36",
@@ -17672,6 +18150,8 @@
             "goneKey": [],
             "sincePath": 0,
             "pathBound": 0,
+            "pathlessAdds": false,
+            "size": 512,
             "nodeHashes": [
               "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
               "0x5b9107e153bfb7c7322a161234bb411e515114ee25190d962162aec001fed474",
@@ -17771,6 +18251,8 @@
             "goneKey": [],
             "sincePath": 0,
             "pathBound": 0,
+            "pathlessAdds": false,
+            "size": 512,
             "nodeHashes": [
               "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
               "0x353d21124f0f78ec797439ce54c8afadef444becad873ea43caae2a8dffff3a2",
@@ -17874,6 +18356,8 @@
             "goneKey": [],
             "sincePath": 0,
             "pathBound": 0,
+            "pathlessAdds": false,
+            "size": 512,
             "nodeHashes": [
               "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
               "0xfb8234a6158b2dbd4c329d9ab8793024820631bfb9144ffe56d2211685330824",
@@ -17972,6 +18456,8 @@
             "goneKey": [],
             "sincePath": 0,
             "pathBound": 0,
+            "pathlessAdds": false,
+            "size": 512,
             "nodeHashes": [
               "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
               "0x7fd8ba1df44edf3b42b4922398c7d263bee1a97f992b74b753aae1d4b1cd4014",
@@ -18076,6 +18562,8 @@
             "goneKey": [],
             "sincePath": 0,
             "pathBound": 0,
+            "pathlessAdds": false,
+            "size": 512,
             "nodeHashes": [
               "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
               "0x1fa397df5cf6bdfbe63d74f74665a778ba3c6388961cda423fefb4e126b19d4d",
@@ -18184,6 +18672,8 @@
             "goneKey": [],
             "sincePath": 0,
             "pathBound": 0,
+            "pathlessAdds": false,
+            "size": 512,
             "nodeHashes": [
               "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
               "0x1e79efa32668fdafd111c78cf4aebb25d30d0419a429646753421dffdaa30cdf",
@@ -18310,6 +18800,8 @@
             "goneKey": [],
             "sincePath": 0,
             "pathBound": 0,
+            "pathlessAdds": false,
+            "size": 512,
             "nodeHashes": [
               "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
               "0x1e79efa32668fdafd111c78cf4aebb25d30d0419a429646753421dffdaa30cdf",
@@ -18425,6 +18917,8 @@
             "goneKey": [],
             "sincePath": 0,
             "pathBound": 0,
+            "pathlessAdds": false,
+            "size": 512,
             "nodeHashes": [
               "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
               "0xfe86f390f299c1d769f9606dd7abc94ac1f0e681f498fe3d9b02d957241597ce",
@@ -18494,6 +18988,8 @@
             "goneKey": [],
             "sincePath": 0,
             "pathBound": 0,
+            "pathlessAdds": false,
+            "size": 512,
             "nodeHashes": [
               "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
               "0x4b3b50963fcd57f2f848eea48003aaabe6b698da9f565fbc28243c9d67eb5985",
@@ -18569,6 +19065,8 @@
             "goneKey": [],
             "sincePath": 0,
             "pathBound": 0,
+            "pathlessAdds": false,
+            "size": 512,
             "nodeHashes": [
               "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
               "0xd3d2dc08496f3b33e77f20d18c5b9d2b7d38000cf35572389034c1390c5a86c4",
@@ -18630,6 +19128,8 @@
             "goneKey": [],
             "sincePath": 0,
             "pathBound": 0,
+            "pathlessAdds": false,
+            "size": 512,
             "nodeHashes": [
               "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
               "0xd3d2dc08496f3b33e77f20d18c5b9d2b7d38000cf35572389034c1390c5a86c4",
@@ -18702,6 +19202,8 @@
             ],
             "sincePath": 0,
             "pathBound": 0,
+            "pathlessAdds": false,
+            "size": 512,
             "nodeHashes": [
               "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
               "0x86ab38b9aba053b90c657f7b7f33a5087915b6fdda3fd127dc68d871d68e1ccc",
@@ -18868,6 +19370,8 @@
             "goneKey": [],
             "sincePath": 0,
             "pathBound": 0,
+            "pathlessAdds": false,
+            "size": 512,
             "nodeHashes": [
               "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
               "0xfe86f390f299c1d769f9606dd7abc94ac1f0e681f498fe3d9b02d957241597ce",
@@ -18937,6 +19441,8 @@
             "goneKey": [],
             "sincePath": 0,
             "pathBound": 0,
+            "pathlessAdds": false,
+            "size": 512,
             "nodeHashes": [
               "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
               "0x4b3b50963fcd57f2f848eea48003aaabe6b698da9f565fbc28243c9d67eb5985",
@@ -19012,6 +19518,8 @@
             "goneKey": [],
             "sincePath": 0,
             "pathBound": 0,
+            "pathlessAdds": false,
+            "size": 512,
             "nodeHashes": [
               "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
               "0xd3d2dc08496f3b33e77f20d18c5b9d2b7d38000cf35572389034c1390c5a86c4",
@@ -19073,6 +19581,8 @@
             "goneKey": [],
             "sincePath": 0,
             "pathBound": 0,
+            "pathlessAdds": false,
+            "size": 512,
             "nodeHashes": [
               "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
               "0xd3d2dc08496f3b33e77f20d18c5b9d2b7d38000cf35572389034c1390c5a86c4",
@@ -19145,6 +19655,8 @@
             ],
             "sincePath": 0,
             "pathBound": 0,
+            "pathlessAdds": false,
+            "size": 512,
             "nodeHashes": [
               "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
               "0x86ab38b9aba053b90c657f7b7f33a5087915b6fdda3fd127dc68d871d68e1ccc",
@@ -19311,6 +19823,8 @@
             "goneKey": [],
             "sincePath": 0,
             "pathBound": 0,
+            "pathlessAdds": false,
+            "size": 512,
             "nodeHashes": [
               "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
               "0xfe86f390f299c1d769f9606dd7abc94ac1f0e681f498fe3d9b02d957241597ce",
@@ -19380,6 +19894,8 @@
             "goneKey": [],
             "sincePath": 0,
             "pathBound": 0,
+            "pathlessAdds": false,
+            "size": 512,
             "nodeHashes": [
               "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
               "0x4b3b50963fcd57f2f848eea48003aaabe6b698da9f565fbc28243c9d67eb5985",
@@ -19455,6 +19971,8 @@
             "goneKey": [],
             "sincePath": 0,
             "pathBound": 0,
+            "pathlessAdds": false,
+            "size": 512,
             "nodeHashes": [
               "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
               "0xd3d2dc08496f3b33e77f20d18c5b9d2b7d38000cf35572389034c1390c5a86c4",
@@ -19527,6 +20045,8 @@
             ],
             "sincePath": 0,
             "pathBound": 0,
+            "pathlessAdds": false,
+            "size": 512,
             "nodeHashes": [
               "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
               "0x86ab38b9aba053b90c657f7b7f33a5087915b6fdda3fd127dc68d871d68e1ccc",
@@ -19696,6 +20216,8 @@
             "goneKey": [],
             "sincePath": 0,
             "pathBound": 0,
+            "pathlessAdds": false,
+            "size": 512,
             "nodeHashes": [
               "0xd74ec847e1b629053e89b7f03a65b498a28f37493f1cb0c1d7cae6e16feaff1b",
               "0x45ca92595bb68e896c7817b369279aaa12fa3458b98feba3468ae4c197b67bf2",
@@ -19822,6 +20344,8 @@
             "goneKey": [],
             "sincePath": 0,
             "pathBound": 0,
+            "pathlessAdds": false,
+            "size": 512,
             "nodeHashes": [
               "0x09503e8885c6df062d0beeaccb25b1c3ba851f68453d7bdfc823e6979d266149",
               "0xc391db6dbc38e597ecc33a6f03ca2153c90f52776fef330e33a6ecd08c25a64c",
@@ -19959,11 +20483,12 @@
       "sealedInfo": "0xa2298a48d230c6e399a73ddffef78b1ae24bb3afc193485f9137ed354bb174e7e03c1a7755c13e62e3fc51b688b71ddcb16ea4a54e415c8cffa9ec3b1d845b82725a591e1161eb04adc58510fbbac110bacfef20d8147b3acb4b3ee7ab5cc050b5679255e3e881e98f0f4d13d2110db2dede236126e8b2d6d302905439f2ff6aa3ee78d6fc4bebe84a28f8c7812c8d22fce48e44c92f9a79b543fc3f7f97f2e75f30923f64915e089f3d2534e3bc3271cc2368ddf6635dca263295e08771764abe88dd473f93e204bce5fe899cafd0f3635ff2b0a921afc4c3dc95c311d89199fad5b0b24ae473430baba11ecc05116e86c59c3d0a84d350c2dd92717f696a53674cb1d42d80eea44d8bc73bfddc62ebbcca255060a0387c3e2f9e54",
       "groupMode": 1,
       "pathRefreshBound": 24,
-      "confirmTag": "0x27873210b28805636c1c89ee3a4c0154c100a6bd80eea596ffcce803bf85c3e3"
+      "confirmTag": "0x27873210b28805636c1c89ee3a4c0154c100a6bd80eea596ffcce803bf85c3e3",
+      "treeLeaves": 512
     },
     "sessionId": "0xfe70bb1e1f9cb8bbf96f36e42919277b9fbbd3d288737b161c77cccd17b22692",
-    "treeId": "0xfbb4af297c7a725a05505abbfaa37c5bdf0874a9a7033fe465151708e3abe86d",
-    "genesisCtx": "0xfa1aa1ddf7e23e407a34c525ed9588f5fdd8ca6e81258ded8af2355fc757b4d0",
+    "treeId": "0x87170c056bd41df6ff80bf0b572479e96e658b5ed00d8e005e83df4fce75e5a5",
+    "genesisCtx": "0x7dd7a00f576e535cc95a8dc0850e3033fb4607885a9467c6cc76d3961a52ad17",
     "genesisGroupMode": 1,
     "epochId": "0x991362ac94e771e73b42e1d7aad03427ae793046a8eebed583593ff836423ba8",
     "ctTargets": [
@@ -19988,7 +20513,7 @@
           "nonce": 5,
           "epoch": 1,
           "parentEpochId": "0xfe70bb1e1f9cb8bbf96f36e42919277b9fbbd3d288737b161c77cccd17b22692",
-          "treeId": "0xfbb4af297c7a725a05505abbfaa37c5bdf0874a9a7033fe465151708e3abe86d",
+          "treeId": "0x87170c056bd41df6ff80bf0b572479e96e658b5ed00d8e005e83df4fce75e5a5",
           "parentTreeHash": "0x5a93575b8d984b5e764716b7c1a01490e874b4efa44177c41e402cedc39dea90",
           "leaf": 1,
           "keyId": 1,
@@ -20020,28 +20545,28 @@
           "pathless": false,
           "confirmTag": "0xa05bed81f5ddfefb153db1efeff06aab191f5201522c0d98157a1256294b5509"
         },
-        "structHash": "0xcdf7da055a76702c5ce4b5acbc1b1e118fa36075cf9f54df2f37a39dc3e91f80",
-        "typed": "0x04de07a8fe1baf9941fedec91fdb45e74d948bb711d4e4864ae0b03aa2f0c8c3",
-        "signedDigest": "0x4559e0e9abb4f5db0ff98dca9df8bbdef73feb447ea10a40b19b3509c3c0f1fd"
+        "structHash": "0xa3bd2ba70fa20c84857237e70ef5508d49b8662fba0ec9dcaea75abec62e5164",
+        "typed": "0x67e4043637b0544560e79106eb38652427de108c17567a5ec87b68b4450b1897",
+        "signedDigest": "0xd6f014f21b8b5867f3f8906c2950058e7b73c5569b52aba98f2fe19cb8085e84"
       },
       {
         "struct": "PqChatTreeLeave",
         "record": {
           "sessionId": "0xfe70bb1e1f9cb8bbf96f36e42919277b9fbbd3d288737b161c77cccd17b22692",
-          "treeId": "0xfbb4af297c7a725a05505abbfaa37c5bdf0874a9a7033fe465151708e3abe86d",
+          "treeId": "0x87170c056bd41df6ff80bf0b572479e96e658b5ed00d8e005e83df4fce75e5a5",
           "epochId": "0x991362ac94e771e73b42e1d7aad03427ae793046a8eebed583593ff836423ba8",
           "member": "0x3917b3076ac2ff9b48086b1f81d401245d3e6362045fac79b099cd07ecc13d53",
           "nonce": 6
         },
-        "structHash": "0x121516d45564a8fa9c548386b681ea1560bd7440700f09be20ec02256d6ebfde",
-        "typed": "0x64c07f37c794a5335c3a02176ecc7a9bb00ac205f9ac09af78b4604b3e433d78",
-        "signedDigest": "0x5ee18dc6127d586c980faae75394ede26c7a8e8eecb381dbf536b361013e176b"
+        "structHash": "0x67d004d2710cc15fe380d27f85b4890088163c245ecfd29776ce8ef086acb572",
+        "typed": "0x4c69bb599bc796f83c68aba965097942812f6f14c24d6e5fda3b215867ae06f4",
+        "signedDigest": "0x929e02d18d4a2e002109d7b9f70b37b67484bdedf9bc2b7ce6f92c0f17bb8073"
       },
       {
         "struct": "PqChatTreeRemove",
         "record": {
           "sessionId": "0xfe70bb1e1f9cb8bbf96f36e42919277b9fbbd3d288737b161c77cccd17b22692",
-          "treeId": "0xfbb4af297c7a725a05505abbfaa37c5bdf0874a9a7033fe465151708e3abe86d",
+          "treeId": "0x87170c056bd41df6ff80bf0b572479e96e658b5ed00d8e005e83df4fce75e5a5",
           "epochId": "0x991362ac94e771e73b42e1d7aad03427ae793046a8eebed583593ff836423ba8",
           "nextEpoch": 2,
           "members": [
@@ -20050,9 +20575,9 @@
           "admin": "0x2c2fdeb5b3b2f4d946139e33cec6984f182bb6f8c9914705e9ce36a54f070ed2",
           "nonce": 7
         },
-        "structHash": "0x862c01bbbd584b674c0e661e837dde7762509263576785983448201ff2153152",
-        "typed": "0xd6fa32a44d4ee102f02b5a59fff90e6c8a7dc342b04783218053a2542d5163bd",
-        "signedDigest": "0x038e0765d631ee40286332acba5102d27e66989c4d702f458bde6e5181cf3e0a"
+        "structHash": "0x0099584fcce8be6735b182905fd68a547f94e83f130614d96f35f9c52ea228c1",
+        "typed": "0xd8141624be129bcf43a744a582e17e74cfa98d5821978daa450182a1ac88ad3b",
+        "signedDigest": "0xeb25b688d264238ef1fa1d4dc7a8cc340ed76fccdcba2c89e5feb40e807d65f1"
       },
       {
         "struct": "PathCt",

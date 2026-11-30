@@ -14,6 +14,8 @@
 # The removal schedule follows `changes` (changes / 4 UAs of 4 keys a commit) and the bound's Adds spread over the tree
 # (subtrees of 32 x leaves / 512); the slot-count and node-key asserts log instead (GAS / SLOTS lines).
 # Output: runs/2026-11-30-gas8037-tree-<label>.log (git-ignored). Test only.
+# Kept as T2's evidence: it patches the sources as they were at a49daf3c8 (`TREE_LEAVES_MAX = 512;`, the path array of 9).
+# From T3 on (the tree's size per session, ARCH-POS-33) a session of 1,024 is measured in the work tree itself.
 set -eu
 CL=${1:?contract leaves}
 TL=${2:?test leaves}

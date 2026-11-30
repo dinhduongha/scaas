@@ -139,7 +139,13 @@ impl Home {
                 }
             })
             .collect();
-        let tree = Tree::cold_with(&cold, u(&rec["pathRefreshBound"]) as u32).unwrap();
+        let tree = Tree::cold_with(
+            &cold,
+            u(&rec["pathRefreshBound"]) as u32,
+            u(&rec["groupMode"]) == 2,
+            u(&rec["treeLeaves"]) as u32,
+        )
+        .unwrap();
         let mut msigs = BTreeMap::new();
         let mut signers = BTreeMap::new();
         for r in v["signers"].as_array().unwrap() {

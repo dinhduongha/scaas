@@ -102,9 +102,11 @@ contract PqChatGasTest is PqTopicsBase {
     // asked x 1.05 57,049,057 of 60 M.
     // Contract toolchain round 2026-11-29 (solc 0.8.38, OpenZeppelin 5.7.0 codegen): 33,605 -> 33,532 B; regular 2,341,506
     // -> 2,335,264; state 51,990,930 -> 51,879,240 (-73 x 1,530); asked x 1.05 56,925,229 of 60 M.
-    uint256 internal constant RUNTIME = 33_532;
-    uint256 internal constant RELEASE_REGULAR = 2_335_264;
-    uint256 internal constant RELEASE_STATE = 51_879_240;
+    // ARCH-POS-33 (owner 2026-11-30: `groupMode` 2, the tree's size per session in the record and the tree, `PqChatTreeSigner`): 33,532 -> 33,776 B; regular 2,335,264
+    // -> 2,351,908; state 51,879,240 -> 52,252,560 (+244 x 1,530); asked x 1.05 57,334,691 of 60 M.
+    uint256 internal constant RUNTIME = 33_776;
+    uint256 internal constant RELEASE_REGULAR = 2_351_908;
+    uint256 internal constant RELEASE_STATE = 52_252_560;
     // owner 2026-11-10 (group 3p): the topic `name` bound 128 -> 512 B, one PUSH2 for a PUSH1 twice:
     // 16,396 -> 16,398 B, state
     // 25,269,480 -> 25,272,540 (+2 x 1,530), regular unchanged
@@ -126,9 +128,11 @@ contract PqChatGasTest is PqTopicsBase {
     // regular 2,166,743 -> 2,224,997, state 50,385,960 -> 51,761,430 (+899 x 1,530); PqChatTreeViews 9,640 -> 9,761 B,
     // 660,455 -> 666,697, 14,932,800 -> 15,117,930 (+121 x 1,530); PqChatTreeMembers (the base's checks) 13,981 -> 14,157
     // B, 941,324 -> 953,807, 21,574,530 -> 21,843,810 (+176 x 1,530)
-    uint256 internal constant TREE_RUNTIME = 33_711;
-    uint256 internal constant TREE_REGULAR = 2_224_997;
-    uint256 internal constant TREE_STATE = 51_761_430; // asked x 1.05 56,685,748
+    // ARCH-POS-33 (owner 2026-11-30: `groupMode` 2, the tree's size per session in the record and the tree, `PqChatTreeSigner`): PqChatTree 33,711 -> 34,436 B,
+    // regular 2,224,997 -> 2,272,849, state 51,761,430 -> 52,870,680 (+725 x 1,530), asked x 1.05 57,900,705
+    uint256 internal constant TREE_RUNTIME = 34_436;
+    uint256 internal constant TREE_REGULAR = 2_272_849;
+    uint256 internal constant TREE_STATE = 52_870_680; // asked x 1.05 57,900,705
     uint256 internal constant VIEWS_RUNTIME = 9_761;
     uint256 internal constant VIEWS_REGULAR = 666_697;
     uint256 internal constant VIEWS_STATE = 15_117_930; // asked x 1.05 16,573,858
@@ -136,13 +140,17 @@ contract PqChatGasTest is PqTopicsBase {
     // runtime 13,506 -> 13,507 B; state 20,847,780 -> 20,849,310 (+1 x 1,530); regular 910,116 unchanged
     // E-2, A-16 (controller call 2026-11-25: at home an exit's UAs in the named epoch's lists too; a replica takes a repeat):
     // runtime 13,507 -> 13,981 B; regular 910,116 -> 941,324; state 20,849,310 -> 21,574,530 (+474 x 1,530)
-    uint256 internal constant MEMBERS_RUNTIME = 14_157;
-    uint256 internal constant MEMBERS_REGULAR = 953_807;
-    uint256 internal constant MEMBERS_STATE = 21_843_810; // asked x 1.05 23,937,497
+    // ARCH-POS-33 (owner 2026-11-30: `groupMode` 2, the tree's size per session in the record and the tree, `PqChatTreeSigner`): runtime 14,157 -> 14,529 B;
+    // regular 953,807 -> 976,692; state 21,843,810 -> 22,412,970 (+372 x 1,530)
+    uint256 internal constant MEMBERS_RUNTIME = 14_529;
+    uint256 internal constant MEMBERS_REGULAR = 976_692;
+    uint256 internal constant MEMBERS_STATE = 22_412_970; // asked x 1.05 24,559,145
     // CTR-CHAT-32 (owner 2026-11-28): the linked library `PqChatLib`, first pins
-    uint256 internal constant LIB_RUNTIME = 4_918;
-    uint256 internal constant LIB_REGULAR = 348_379;
-    uint256 internal constant LIB_STATE = 7_708_140; // asked x 1.05 8,459,344
+    // ARCH-POS-33 (owner 2026-11-30: `groupMode` 2, the tree's size per session in the record and the tree, `PqChatTreeSigner`): runtime 4,918 -> 4,996 B; regular
+    // 348,379 -> 352,540; state 7,708,140 -> 7,827,480 (+78 x 1,530)
+    uint256 internal constant LIB_RUNTIME = 4_996;
+    uint256 internal constant LIB_REGULAR = 352_540;
+    uint256 internal constant LIB_STATE = 7_827_480; // asked x 1.05 8,589,021
 
     function _row(string memory what, uint256 regular, uint256 state) internal {
         Vm.Gas memory g = vm.lastCallGas();
@@ -186,7 +194,8 @@ contract PqChatGasTest is PqTopicsBase {
         // the path-less delta P4 (C24, C41-C44: the session's `pathRefreshBound` and `confirmTag`, 64 B more of record):
         // 346,600 / 8,131,950 -> 348,009 / 8,229,870
         // CTR-CHAT-32 (owner 2026-11-28: the signed-record step by DELEGATECALL into the linked PqChatLib, the entry's calldata copied): regular 348,009 -> 356,047
-        _row("createSession 2 members, both wraps, index 2", 356_047, 8_229_870);
+        // ARCH-POS-33 (the session's `uint16 treeLeaves`, one word more in calldata and the record): 356,047 / 8,229,870 -> 356,722 / 8,278,830
+        _row("createSession 2 members, both wraps, index 2", 356_722, 8_278_830);
 
         (IPqChat.PqChatEpoch memory e, IPqChat.Wrap[] memory ew) = _epoch(sid, ids[1], 1, 1, sid, s.admins, s.members);
         sig = _sig(e.author, h.epoch(e));
@@ -264,7 +273,8 @@ contract PqChatGasTest is PqTopicsBase {
         // 453,528 / 10,959,390 -> 455,576 / 11,008,350
         // the path-less delta P4 (C24, C41-C44: the session's `pathRefreshBound` and `confirmTag`, 64 B more of record):
         // 455,576 / 11,008,350 -> 459,672 / 11,106,270
-        _row("createSession 2 members, 3 wraps (a device key)", 459_672, 11_106_270);
+        // ARCH-POS-33 (the session's `uint16 treeLeaves`, one word more in calldata and the record): 459,672 / 11,106,270 -> 461,720 / 11,155,230
+        _row("createSession 2 members, 3 wraps (a device key)", 461_720, 11_155_230);
         IPqChat.MemberKey[] memory m4 = new IPqChat.MemberKey[](4);
         (m4[0], m4[1], m4[2], m4[3]) = (m[0], m[1], m[2], IPqChat.MemberKey(b, 1, bytes32(0)));
         (IPqChat.PqChatEpoch memory e, IPqChat.Wrap[] memory ew) = _epoch(sid, ids[1], 1, 1, sid, s.admins, m4);
@@ -289,7 +299,8 @@ contract PqChatGasTest is PqTopicsBase {
         // the path-less delta P4 (C24, C41-C44: the session's `pathRefreshBound` and `confirmTag`, 64 B more of record):
         // 298,914 / 5,451,390 -> 300,271 / 5,549,310
         // CTR-CHAT-32 (owner 2026-11-28: the signed-record step by DELEGATECALL into the linked PqChatLib, the entry's calldata copied): regular 300,271 -> 307,555
-        _row("createSession 2 members, one wrap", 307_555, 5_549_310);
+        // ARCH-POS-33 (the session's `uint16 treeLeaves`, one word more in calldata and the record): 307,555 / 5,549,310 -> 308,237 / 5,598,270
+        _row("createSession 2 members, one wrap", 308_237, 5_598_270);
         IPqChat.Wrap[] memory rest = _slice(w, 1, 2);
         vm.prank(STRANGER);
         chat.addWraps(sid, 1, rest);
@@ -327,7 +338,8 @@ contract PqChatGasTest is PqTopicsBase {
         // 1,356,696 / 32,660,910 -> 1,358,744 / 32,709,870
         // the path-less delta P4 (C24, C41-C44: the session's `pathRefreshBound` and `confirmTag`, 64 B more of record):
         // 1,358,744 / 32,709,870 -> 1,362,840 / 32,807,790
-        _row("createSession 10 members, all wraps", 1_362_840, 32_807_790);
+        // ARCH-POS-33 (the session's `uint16 treeLeaves`, one word more in calldata and the record): 1,362,840 / 32,807,790 -> 1,364,888 / 32,856,750
+        _row("createSession 10 members, all wraps", 1_364_888, 32_856_750);
         (s, w) = _session(20, 2, address(chat));
         sig = _sig(s.creator, h.session(s));
         vm.prank(STRANGER);
@@ -337,7 +349,8 @@ contract PqChatGasTest is PqTopicsBase {
         // 2,646,936 / 62,306,190 -> 2,648,984 / 62,355,150
         // the path-less delta P4 (C24, C41-C44: the session's `pathRefreshBound` and `confirmTag`, 64 B more of record):
         // 2,648,984 / 62,355,150 -> 2,653,080 / 62,453,070
-        _row("createSession 20 members, all wraps", 2_653_080, 62_453_070);
+        // ARCH-POS-33 (the session's `uint16 treeLeaves`, one word more in calldata and the record): 2,653,080 / 62,453,070 -> 2,655,128 / 62,502,030
+        _row("createSession 20 members, all wraps", 2_655_128, 62_502_030);
         (IPqChat.PqChatEpoch memory e, IPqChat.Wrap[] memory ew) = _epoch(sid, ids[3], 1, 1, sid, s.admins, s.members);
         sig = _sig(e.author, h.epoch(e));
         vm.prank(STRANGER);
@@ -363,7 +376,8 @@ contract PqChatGasTest is PqTopicsBase {
         // the path-less delta P4 (C24, C41-C44: the session's `pathRefreshBound` and `confirmTag`, 64 B more of record):
         // 1,541,381 / 34,570,350 -> 1,542,894 / 34,668,270
         // CTR-CHAT-32 (owner 2026-11-28: the signed-record step by DELEGATECALL into the linked PqChatLib, the entry's calldata copied): regular 1,542,894 -> 1,568,121
-        _row("createSession 20 members, first 10 wraps", 1_568_121, 34_668_270);
+        // ARCH-POS-33 (the session's `uint16 treeLeaves`, one word more in calldata and the record): 1,568,121 / 34,668,270 -> 1,568,897 / 34,717,230
+        _row("createSession 20 members, first 10 wraps", 1_568_897, 34_717_230);
         vm.prank(STRANGER);
         chat.addWraps(sid, 10, _slice(w, 10, 20));
         _row("addWraps 10 wraps, completing 20 members", 1_231_768, 26_990_730);

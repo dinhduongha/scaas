@@ -42,7 +42,7 @@ contract TreeHarness is PqChatCore {
     }
 
     function open(bytes32 gid, uint256 used, bytes32[] calldata admins) external {
-        _treeOpen(gid, keccak256(abi.encode(gid)), used, admins, 0);
+        _treeOpen(gid, keccak256(abi.encode(gid)), used, admins, TreeOpts(512, 0, false));
     }
 
     function setLeaf(IUARegistry reg, bytes32 gid, uint256 i, bytes32 ua, uint64 keyId) external returns (bool) {
@@ -65,7 +65,7 @@ contract TreeHarness is PqChatCore {
     function poke(bytes32 gid, bytes32 ua, bytes32 kemHash) external {
         Tree storage t = _tree(gid);
         (t.genesisTreeHash, t.head, t.owed) = (bytes32(uint256(0x61)), bytes32(uint256(0x62)), 5);
-        (t.sincePath, t.pathBound) = (9, 11); // the path-less delta's C44, slot 3
+        (t.sincePath, t.pathBound, t.pathlessAdds) = (9, 11, true); // the path-less delta's C44, ARCH-POS-33: slot 3
         t.nodeAt[3] = Node(bytes32(uint256(0x63)), 0x64);
         t.gone[ua] = Gone(2, 7);
         t.goneOwnKey[ua][kemHash] = GoneKey(3, 7, true);
@@ -171,7 +171,7 @@ contract PqChatTreeTest is PqChatBase {
         w = _wraps(members, PqChatTypes.sessionId(s.creator, nonce));
         s.wrapHashes = _hashes(w);
         s.sealedInfo = new bytes(284);
-        s.groupMode = 1;
+        (s.groupMode, s.treeLeaves) = (1, 512);
     }
 
     function _mk(bytes32[] memory uas) internal pure returns (IPqChat.MemberKey[] memory m) {
@@ -320,8 +320,8 @@ contract PqChatTreeTest is PqChatBase {
             string memory row = string.concat(".treeHash.cold[", vm.toString(r), "]");
             IPqChat.MemberKey[] memory m = _vectorMembers(tj, tj.readStringArray(string.concat(row, ".members")));
             bytes32 want = tj.readBytes32(string.concat(row, ".tree.treeHash"));
-            uint256 shape =
-                tj.readUint(string.concat(row, ".tree.used")) | tj.readUint(string.concat(row, ".tree.leaves")) << 32;
+            uint256 shape = tj.readUint(string.concat(row, ".tree.used"))
+                | tj.readUint(string.concat(row, ".tree.leaves")) << 32 | 512 << 168; // ARCH-POS-33: the session's size
             for (uint64 order; order < 3; ++order) {
                 (IPqChat.PqChatSession memory s, IPqChat.Wrap[] memory w) =
                     _tsession(m, uint64(100 + 3 * r + order), address(chat));
@@ -336,7 +336,7 @@ contract PqChatTreeTest is PqChatBase {
                 assertEq(bytes32(_at(address(chat), _t(sid) + 2)), sid, "the head is epoch 0");
                 (bytes32 hs,) = h.structHashes(s, _anyMessage());
                 assertEq(bytes32(_at(address(chat), _t(sid))), hs, "treeId = hashStruct(PqChatSession)");
-                assertEq(_at(address(chat), _t(sid) + 3), shape, "used, leaves, owed 0");
+                assertEq(_at(address(chat), _t(sid) + 3), shape, "used, leaves, owed 0, size");
             }
         }
     }
@@ -456,7 +456,7 @@ contract PqChatTreeTest is PqChatBase {
         vm.expectRevert(abi.encodeWithSelector(IPqChat.PqChatKemKey.selector, x, uint64(0)));
         chat.addWraps(sid, uint32(bi), _one(w[bi]));
         // mode 0 takes the same key (its check is scheme and length, P3)
-        s.groupMode = 0;
+        (s.groupMode, s.treeLeaves) = (0, 0);
         s.nonce = 2;
         w = _wraps(s.members, PqChatTypes.sessionId(s.creator, 2));
         s.wrapHashes = _hashes(w);
@@ -520,29 +520,36 @@ contract PqChatTreeTest is PqChatBase {
         }
     }
 
-    /// C10 (owner, R8; 256 -> 512 owner 2026-11-25): at most 512 leaf positions: 513 member keys refused, 512 accepted (no wrap sent; the registry's
-    /// key answer stubbed for the made-up ids, 8 keys each).
+    /// C10 (owner, R8; 256 -> 512 owner 2026-11-25; ARCH-POS-33, owner 2026-11-30: the size per session, 512 or 1,024): at
+    /// most `treeLeaves` leaf positions: one member key more refused, `treeLeaves` accepted, its size in the tree's slot 3
+    /// (no wrap sent; the registry's key answer stubbed for the made-up ids, 8 keys each).
     function test_leafCap() public {
         bytes32 c = tm[tm.length - 1]; // the creator, above the made-up ids
         IUARegistry.KemKey memory k = _kemOf(_keyPk("A"));
         vm.mockCall(address(p), abi.encodeWithSelector(IUARegistry.kemKeyAt.selector), abi.encode(k, bytes("")));
-        for (uint256 n = 513; n >= 512; --n) {
-            IPqChat.MemberKey[] memory m = new IPqChat.MemberKey[](n);
-            for (uint256 i; i < n - 1; ++i) {
-                m[i] = IPqChat.MemberKey(bytes32(i / 8 + 1), uint64(i % 8), 0);
+        uint16[2] memory sizes = [uint16(512), 1024];
+        for (uint256 z; z < 2; ++z) {
+            uint256 size = sizes[z];
+            for (uint256 n = size + 1; n >= size; --n) {
+                IPqChat.MemberKey[] memory m = new IPqChat.MemberKey[](n);
+                for (uint256 i; i < n - 1; ++i) {
+                    m[i] = IPqChat.MemberKey(bytes32(i / 8 + 1), uint64(i % 8), 0);
+                }
+                m[n - 1] = IPqChat.MemberKey(c, 0, 0);
+                IPqChat.PqChatSession memory s;
+                (s.creator, s.nonce, s.homeChain, s.homeChatContract, s.groupMode, s.treeLeaves) =
+                (c, uint64(n), chainUidA, address(chat), 1, uint16(size));
+                s.admins = _list(c);
+                s.members = m;
+                s.wrapHashes = new bytes32[](n);
+                s.sealedInfo = new bytes(284);
+                IUARegistry.UASig memory sig = _sig(c, h.session(s));
+                if (n > size) vm.expectRevert(IPqChat.PqChatShape.selector);
+                bytes32 sid = chat.createSession(s, new IPqChat.Wrap[](0), sig);
+                if (n == size) {
+                    assertEq(_at(address(chat), _t(sid) + 3), size | size << 32 | size << 168, "used, leaves, size");
+                }
             }
-            m[n - 1] = IPqChat.MemberKey(c, 0, 0);
-            IPqChat.PqChatSession memory s;
-            (s.creator, s.nonce, s.homeChain, s.homeChatContract, s.groupMode) =
-            (c, uint64(n), chainUidA, address(chat), 1);
-            s.admins = _list(c);
-            s.members = m;
-            s.wrapHashes = new bytes32[](n);
-            s.sealedInfo = new bytes(284);
-            IUARegistry.UASig memory sig = _sig(c, h.session(s));
-            if (n == 513) vm.expectRevert(IPqChat.PqChatShape.selector);
-            bytes32 sid = chat.createSession(s, new IPqChat.Wrap[](0), sig);
-            if (n == 512) assertEq(_at(address(chat), _t(sid) + 3), 512 | 512 << 32, "used 512, leaves 512");
         }
     }
 
@@ -634,7 +641,8 @@ contract PqChatTreeTest is PqChatBase {
             uint256(hs), // treeId (the clone)
             0x61, // genesisTreeHash
             0x62, // head
-            2 | 2 << 32 | 5 << 64 | 9 << 96 | 11 << 128, // used | leaves | owed | sincePath | pathBound
+            // used | leaves | owed | sincePath | pathBound | pathlessAdds | size (ARCH-POS-33: the last two appended)
+            2 | 2 << 32 | 5 << 64 | 9 << 96 | 11 << 128 | 1 << 160 | 512 << 168,
             uint256(ua), // leafAt[0].ua
             1 << 160, // leafAt[0]: keyId 0, joinEpoch 0, wrapIndex 0, live
             0x63, // nodeAt[3].hash
