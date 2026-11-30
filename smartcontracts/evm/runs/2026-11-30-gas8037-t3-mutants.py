@@ -32,6 +32,9 @@ ENV = dict(
     FOUNDRY_CACHE_PATH="cache/g8037-mutants",
     PATH=os.path.expanduser("~/.foundry/bin") + os.pathsep + os.environ.get("PATH", ""),
 )
+# the unmutated baseline builds in its own out / cache, so after the first call it compiles nothing (a mutant's build would
+# otherwise be undone first): one mutant and its call's baseline fit one 10-minute call
+BASE_ENV = dict(ENV, FOUNDRY_OUT="out/g8037-base", FOUNDRY_CACHE_PATH="cache/g8037-base")
 NO_GAS = r"^test_gas_|^test_gas[A-Z]_|^test_gas\(|_gas\(|^test_sizes\("
 FORGE = ([CAPPED, "forge", "test", "-j", "2", "--no-match-contract", "Gas", "--no-match-test", NO_GAS], E)
 M = [
@@ -72,7 +75,7 @@ bad = 0
 lo, hi = (int(sys.argv[1]), int(sys.argv[2])) if len(sys.argv) == 3 else (1, len(M))
 guard.refuse_dirty([f for _, reps, *_ in M[lo - 1:hi] for f, _, _ in reps], ".")
 for n, (name, reps, *rest) in enumerate(M[lo - 1:hi], lo):
-    lim = guard.limit(FORGE[0], cwd=FORGE[1], env=ENV)
+    lim = guard.limit(FORGE[0], cwd=FORGE[1], env=BASE_ENV)
     suite, cwd = FORGE
     files = sorted({f for f, _, _ in reps})
     saved = {f: open(f, "rb").read() for f in files}
