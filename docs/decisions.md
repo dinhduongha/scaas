@@ -1219,6 +1219,10 @@ trust in its verifier) turns out unacceptable to an issuer and needs a token-pro
   (by the link or step B) rechecks the receiver at payout (CTR-AS-07, no exception); a refused receiver makes the payout
   revert with nothing consumed, and it lands once the receiver is allowed again or frozen. An issuer that never acts
   holds the payout (accepted).
+- **PQZ pool, an unreadable delivery record (owner 2026-11-30):** the same rule as the Zether pool below, one rule for
+  the shared payment KEM record: no on-chain repair or resend; `mtxPoolDeliver` is dropped from the PQZ spec (it
+  replaces the earlier on-chain resend for PQZ); a resent opening reaches the payee off chain, is validated against the
+  scanned pages and kept in its wallet's vault, outside seed-only recovery.
 - **Zether pool, an unreadable delivery record (owner 2026-11-30):** no on-chain repair: a resent opening reaches the
   payee off chain and stays in its wallet's vault, outside seed-only recovery (a stated limit); under `CREATOR` the payer
   may ragequit and deposit again. No `mtxPoolRedeliver`, signed or open.
