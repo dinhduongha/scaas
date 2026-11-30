@@ -1183,7 +1183,12 @@ The round `gas-8037` carries it out:
 - **A commit's target list in pages (owner 2026-11-30):** `addPathList` takes the list in pages, bound by a running hash
   checked against the record's `ctListHash` at completion, so a commit whose resolution is the whole tree (1,023 targets
   at 1024 leaves, ≈ 64 M asked, over a 60 M block; a group grown by Adds with few path commits, after removes, or after
-  path-less Adds) fits any chain's block; in the round's contract release.
+  path-less Adds) fits any chain's block; in the round's contract release. Pages carry their position, land in order,
+  once each (a repeat or an out-of-order page refused), and update the running hash; a commit takes the slot only when
+  the list is whole and matches `ctListHash` and every other piece has landed. A commit left with some pages missing
+  therefore never takes the slot, as an incomplete child today ("The slot", CTR-CHAT): the group is not blocked (another
+  child completes and wins), anyone may finish it with the pieces under the signed hash, and the unfinished pages' gas
+  falls on whoever sent them.
 **Status.** SPECIFIED; the round is PLANNED (branch `gas-8037`).
 **Why.** The SDK held whole estimates to 2^24 where only regular gas is capped (the user-profiles W8 e2e on anvil 1.9.0:
 a UA registration of 5.998 M regular + 15.23 M state refused), and every figure pinned before EIP-8037's state gas was
