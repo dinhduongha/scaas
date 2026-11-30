@@ -7,4 +7,5 @@ pub mod poseidon;
 mod poseidon_consts;
 pub mod soliditygen;
 pub mod spike;
+pub mod transcript;
 pub mod tree;

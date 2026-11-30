@@ -5,7 +5,6 @@
 use ark_bls12_381::{Bls12_381, Fr};
 use ark_serialize::CanonicalSerialize;
 use jf_plonk::proof_system::{PlonkKzgSnark, UniversalSNARK};
-use jf_plonk::transcript::SolidityTranscript;
 use jf_relation::{Arithmetization, Circuit, PlonkCircuit};
 use serde_json::json;
 use std::path::PathBuf;
@@ -14,6 +13,7 @@ use zether_anonymity_spike::circuit::{
 };
 use zether_anonymity_spike::soliditygen::{fr_hex, poseidon_sol, proof_bytes, vk_sol};
 use zether_anonymity_spike::spike::{example_witness, prover_rng, setup};
+use zether_anonymity_spike::transcript::PoolTranscript;
 
 type Snark = PlonkKzgSnark<Bls12_381>;
 
@@ -57,9 +57,9 @@ fn main() {
     let mut fx = json!({});
     for (name, wit) in [("positive", &pos), ("full", &full)] {
         let ci = build(wit).unwrap();
-        let proof = Snark::prove::<_, _, SolidityTranscript>(&mut rng, &ci, &pk, None).unwrap();
+        let proof = Snark::prove::<_, _, PoolTranscript>(&mut rng, &ci, &pk, None).unwrap();
         let pi = wit.public_inputs();
-        Snark::verify::<SolidityTranscript>(&vk, &pi, &proof, None).unwrap();
+        Snark::verify::<PoolTranscript>(&vk, &pi, &proof, None).unwrap();
         let mut comp = Vec::new();
         proof.serialize_compressed(&mut comp).unwrap();
         println!(

@@ -1316,6 +1316,7 @@ dependencies = [
  "ark-serialize",
  "ark-std",
  "hex",
+ "jf-pcs",
  "jf-plonk",
  "jf-relation",
  "rand_chacha",

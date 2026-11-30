@@ -33,11 +33,24 @@ def sol(test):
 
 C = "clients/zether-prover/research/anonymity/src/circuit.rs"
 S = "clients/zether-prover/research/anonymity/src/spike.rs"
+TR = "clients/zether-prover/research/anonymity/src/transcript.rs"
 P = "smartcontracts/evm/test/research/zether-anonymity/ZetherPoolSpike.sol"
 V = "smartcontracts/evm/test/research/zether-anonymity/PlonkVerifierBls.sol"
 FX_RECIPIENT = "address(0x1111111111111111111111111111111111111111)"
 FX_RELAYER = "address(0x2222222222222222222222222222222222222222)"
 MUTANTS = [
+    (
+        "transcript: domain_size at the 32-bit width",
+        [
+            (
+                TR,
+                "    h[4..12].copy_from_slice(&domain_size.to_be_bytes());\n",
+                "    h[8..12].copy_from_slice(&(domain_size as u32).to_be_bytes());\n",
+            )
+        ],
+        rs("pool_transcript_pins_widths_and_equals_jellyfish"),
+        "pool_transcript_pins_widths_and_equals_jellyfish",
+    ),
     (
         "prover: the blinding seed fixed without the feature",
         [(S, '    if cfg!(feature = "fixed-seed") {\n', "    if true {\n")],

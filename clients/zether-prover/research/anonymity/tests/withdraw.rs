@@ -9,14 +9,15 @@ use jf_relation::Circuit;
 use zether_anonymity_spike::circuit::{build, constrain, Poseidon, WithdrawWitness};
 use zether_anonymity_spike::poseidon::hash2;
 use zether_anonymity_spike::spike::{example_witness, prover_rng, setup};
+use zether_anonymity_spike::transcript::PoolTranscript;
 
 type Snark = PlonkKzgSnark<Bls12_381>;
 
 fn prove_verify(wit: &WithdrawWitness, verify_pi: &[Fr]) -> Result<(), jf_plonk::PlonkError> {
     let c = build(wit).expect("satisfiable circuit");
     let (pk, vk) = setup(&c);
-    let proof = Snark::prove::<_, _, SolidityTranscript>(&mut prover_rng(), &c, &pk, None)?;
-    Snark::verify::<SolidityTranscript>(&vk, verify_pi, &proof, None)
+    let proof = Snark::prove::<_, _, PoolTranscript>(&mut prover_rng(), &c, &pk, None)?;
+    Snark::verify::<PoolTranscript>(&vk, verify_pi, &proof, None)
 }
 
 #[test]
@@ -117,10 +118,31 @@ fn prover_seed_is_fresh() {
     let wit = example_witness();
     let c = build(&wit).unwrap();
     let (pk, _) = setup(&c);
-    let a = Snark::prove::<_, _, SolidityTranscript>(&mut prover_rng(), &c, &pk, None).unwrap();
-    let b = Snark::prove::<_, _, SolidityTranscript>(&mut prover_rng(), &c, &pk, None).unwrap();
+    let a = Snark::prove::<_, _, PoolTranscript>(&mut prover_rng(), &c, &pk, None).unwrap();
+    let b = Snark::prove::<_, _, PoolTranscript>(&mut prover_rng(), &c, &pk, None).unwrap();
     assert_ne!(
         a.wires_poly_comms[0], b.wires_poly_comms[0],
         "two proofs of one statement are identical: the prover seed is fixed"
     );
+}
+
+/// A-1: the pool transcript pins the header widths (`u64`), so a 32-bit prover hashes what the verifier hashes; on this
+/// 64-bit host it equals Jellyfish's own `SolidityTranscript`, both ways.
+#[test]
+fn pool_transcript_pins_widths_and_equals_jellyfish() {
+    use zether_anonymity_spike::transcript::header;
+    let h = header(255, 8192, 6);
+    assert_eq!(h.len(), 4 + 8 + 8 + 12);
+    assert_eq!(
+        &h[..20],
+        &[0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0x20, 0, 0, 0, 0, 0, 0, 0, 0, 6]
+    );
+    let wit = example_witness();
+    let c = build(&wit).unwrap();
+    let (pk, vk) = setup(&c);
+    let pi = wit.public_inputs();
+    let p = Snark::prove::<_, _, PoolTranscript>(&mut prover_rng(), &c, &pk, None).unwrap();
+    Snark::verify::<SolidityTranscript>(&vk, &pi, &p, None).unwrap();
+    let q = Snark::prove::<_, _, SolidityTranscript>(&mut prover_rng(), &c, &pk, None).unwrap();
+    Snark::verify::<PoolTranscript>(&vk, &pi, &q, None).unwrap();
 }

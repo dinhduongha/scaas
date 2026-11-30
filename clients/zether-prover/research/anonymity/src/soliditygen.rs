@@ -3,6 +3,7 @@
 //! constants, the 1,984-byte proof wire format and the 128-byte EIP-2537 point form (zether.md §3).
 
 use crate::poseidon::{is_full, params, R_F, R_P, T};
+use crate::transcript::header;
 use ark_bls12_381::{Bls12_381, Fq, Fr, G1Affine, G2Affine};
 use ark_ec::AffineRepr;
 use ark_ff::{BigInteger, PrimeField};
@@ -86,7 +87,7 @@ fn sol_bytes(name: &str, b: &[u8]) -> String {
     )
 }
 
-/// The verifying key: the transcript prefix (`SolidityTranscript::append_vk_and_pub_input` up to the public inputs) and
+/// The verifying key: the transcript prefix (`PoolTranscript::append_vk_and_pub_input` up to the public inputs) and
 /// the key's points in EIP-2537 form for the verifier's G1MSM and PAIRING_CHECK.
 pub fn vk_sol(vk: &VerifyingKey<Bls12_381>) -> String {
     assert!(vk.plookup_vk.is_none() && !vk.is_merged);
@@ -94,11 +95,12 @@ pub fn vk_sol(vk: &VerifyingKey<Bls12_381>) -> String {
         (vk.selector_comms.len(), vk.sigma_comms.len(), vk.k.len()),
         (13, 5, 5)
     );
-    let mut prefix = Vec::new();
-    prefix.extend(Fr::MODULUS_BIT_SIZE.to_be_bytes());
-    prefix.extend((vk.domain_size as u64).to_be_bytes());
-    prefix.extend((vk.num_inputs as u64).to_be_bytes());
-    prefix.extend([0u8; 12]);
+    let mut prefix = header(
+        Fr::MODULUS_BIT_SIZE,
+        vk.domain_size as u64,
+        vk.num_inputs as u64,
+    )
+    .to_vec();
     let mut g2c = Vec::new();
     vk.open_key.powers_of_h[1]
         .serialize_compressed(&mut g2c)
