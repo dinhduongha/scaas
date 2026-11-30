@@ -1108,6 +1108,109 @@ design.
 trust in its verifier) turns out unacceptable to an issuer and needs a token-property switch.
 **Source.** Owner answers, 2026-11-29, to the questions of [research/2026-11-28-pqz-anonymity.md](research/2026-11-28-pqz-anonymity.md) §15 and [research/2026-11-28-zether-anonymity.md](research/2026-11-28-zether-anonymity.md) §9.
 
+**Change (owner 2026-11-30), after the research spikes** (still a research direction; no spec):
+- **Zether pool setup:** the withdraw's PLONK / KZG reference string is the EIP-4844 KZG ceremony transcript of 2^15 G1
+  powers (BLS12-381), extended by our own contribution and open to further contributors; it is sound if one participant,
+  us included, is honest. This replaces the fresh universal ceremony above. Ceiling: a circuit over 2^15 needs a new
+  ceremony (the measured withdraw is a 2^13 domain, 8,195 G1 powers; with an association set a 2^14 domain).
+- **Zether hidden-amount deposit (Z-a):** both proof systems, chosen at token creation: (1) a commit-and-prove PLONK /
+  KZG on the same reference string, the default; (2) LegoGroth16, which needs a circuit-specific phase-2 ceremony of its
+  own over a phase 1 large enough for it. The Σ link to the Zether ciphertext is the same for both.
+- **PQZ pool hash:** both external-matrix variants, chosen at token creation: the Cauchy MDS matrix in the full rounds,
+  and Poseidon2's own matrix with full rounds added to cover the skipped-round attack (ePrint 2026/306). Each needs its
+  cryptanalysis review before a spec; the Cauchy MDS variant is the default.
+- **PQZ hidden withdraw at the default set `n2304-kmax4096`:** one transaction (the merged circuit, 15.79 M regular gas
+  [computed from measured bytes], 0.99 M under 2^24); the ≈ 1 M headroom asked above is met at that figure.
+- **After the review fix round (owner 2026-11-30):** the merged hidden withdraw at `n2304-kmax4096` measured 16.00 M
+  (0.77 M under 2^24) in the crate's row forms (verifier dense work 4.4× `R_REG`) against 15.79 M (0.99 M) in the
+  spike's first layout (10.5×); every layout (the first, the crate's, the crate's without the padded last rows by a
+  column count that divides 2,304, and others the spike finds) is measured in bytes and gas, and the one calibration of
+  verify per relation, run when the heavy streams have finished, picks the layout; the one-transaction ruling above
+  stands if the picked layout keeps ≈ 1 M headroom at the calibrated price. At `n2560-kmax16384` step B's 0.46 M and the
+  hidden-payout ragequit's 0.14 M headroom are accepted. Ragequit limits: in the option, a note may be passed on once
+  only (a note made by an in-pool transfer keeps its owner), so every note stays ragequittable by its depositor; in the
+  default, a deposit made for another owner has no ragequit (a stated limit). CI gains the spike's stdlib generator
+  check (`gen_params.py --check`).
+- **Layout L3 (owner 2026-11-30):** the one product layout of every pool relation with encryption groups, at every set:
+  full rows in the big groups at the preset's columns, the leftover values sparse, one norm over both (merged hidden
+  withdraw at `n2304-kmax4096`: 95 rows, 15.78 M [computed at the `R_REG` price], 0.996 M under 2^24); L0, L1 and L2 stay
+  build options for measurement only. The calibration confirms it; if L3's calibrated price at `n2304-kmax4096` passes
+  ≈ 6.2 M the layout or the one-transaction form is reconsidered. `n2304-kmax4096` is the set the pool is designed and
+  tuned for; the other sets serve a customer that asks for them.
+- **Other sets** (customer chains only, owner 2026-11-14): at `n2560-kmax16384` the hidden withdraw is two transactions
+  (the merged circuit is 18.03 M, over 2^24), and step B's 0.88 M headroom (15.89 M) is accepted; `n2816-kmax65536` has
+  no pool (no PQZH, and `x^3` is no permutation of its field): a PQZ token at that set cannot take the property.
+- **PQZ SIS hash:** it does not fit a 2^24 transaction at depth 32 (a path is ≈ 594 KB of Ligero proof [estimate],
+  ≈ 38 M gas of calldata floor; about 8 levels fit), so the algebraic hash over `F_q` is the pool's hash wherever that cap
+  applies (the SCaaS testnet included). The SIS hash stays a precompile op a chain switches on or off: on for a chain
+  without a per-transaction cap and with blocks large enough for the withdraw, off elsewhere. A spike measures the SIS
+  relation in Ligero to replace the estimate. A precompile for the algebraic permutation (a depth-32 insert is
+  ≈ 5.3–5.6 M gas in Solidity [measured]) stays a later research item.
+- **Ragequit, both pools (PQZ and Zether), a token-creation option with two values.** Default: a withdraw's change or
+  new note keeps the spender as its owner (no in-pool transfer of a note to another owner), so every note stays in its
+  depositor's line and the depositor's ragequit (its UA's signature and the note's opening) spends the note's own
+  nullifier. Option: the depositor may also ragequit a note it created for another owner, with its signature and the
+  note's opening and without the owner's `nk`; then the nullifier is derived from a per-note secret its creator holds
+  (with the leaf index and a per-pool constant), so a ragequit and a withdraw of one note publish the same nullifier
+  and only the first is paid; a note its owner passed on again is not ragequittable by the original depositor (open).
+- **Verification paths of the PQZ pool (the spec's required scope).** Every pool proof is PQZH (Ligero) and has no
+  Solidity path that fits (≈ 400–530 M gas [estimate]), so each runs on the PQZ precompile (`PRECOMPILE`) or on the
+  verifier UA's verdict (`OFFCHAIN`): the hidden deposit's step 1 (op 1, `R_TX`) and step 2 (`R_NOTE_IN`), the public and
+  hidden withdraws (`R_NOTE_OUT`, the merged circuit, with or without the association tree) and the ragequit's proof. The
+  public deposit, the tree insert, the root window, the nullifier set, the `CHAIN_DERIVED` association roots and the
+  delivery records need no proof (Solidity; the delivery records are ciphertexts in state). Two extensions follow and
+  belong to the spec: (1) the precompile gains the new relations through `pqz-ffi` / `stmt` (new relation ids, vectors,
+  a full gate, an audit round; on 22776 only after the production gates; each relation's price from the one calibration
+  after the builder optimisation); (2) `OFFCHAIN` is PQZL-only today: for the pool, `scaas-pqz-verifier` verifies the
+  new PQZH relations and an `OFFCHAIN` pool token admits them.
+- **Who signs in the PQZ pool:** every pool action a UA signs (the public deposit, the hidden deposit, the ragequit, in
+  either ragequit value) needs a PQ signing UA, the holders of [CTR-PQZ-12](contracts/pq-zero-knowledge.md#CTR-PQZ-12)
+  (otherwise `UAPqzHolder`), so no classical key moves value into or out of the pool; a withdraw carries no UA signature
+  (the proof of `nk`), and its recipient is any UA or address. The signature itself is checked on the UA's path
+  ([CTR-UA-23](contracts/accounts.md#CTR-UA-23)): the ML-DSA precompile where the chain has it (the SCaaS testnet's
+  `MldsaVerifier`), else the pure-Solidity verifier with its cache.
+- **The payment KEM key, both pools (owner 2026-11-30):** its own record space in the UA registry (a registry release),
+  one key per family: the record carries `family` (`zether-pool`, `pqz-pool`), each family's key with its own version
+  and rotation, derived from the seed on its own path, the delivery record's KDF labelled with the family; the hybrid
+  ML-KEM-1024 + X25519 runs only in clients (the contracts store the key and the ciphertexts, no precompile and no
+  verifier); a delivery record the recipient cannot open is the payer's to resend (the note stays in the pool).
+- **PQZ pool spec answers (owner 2026-11-30):** the leaf precommitment `p = H(a ‖ ρ)` accepted (merged hidden withdraw
+  ≈ 15.87 M, ≈ 0.90 M under 2^24 [estimate], the calibration deciding); the auditor link a separate encryption group (with
+  the link the hidden withdraw is two transactions); **the hidden deposit's step 2 carries no signature**, replacing "step 2
+  needs the depositor UA's signature" above: the depositor commits the new leaf at step 1 (its `pqzAuth` binds the
+  commitment), step 2's proof binds the sink credit to exactly that leaf, so nobody else consumes the credit, anyone may
+  send step 2, and it fits 2^24 on every chain (without the ML-DSA precompile too); the pool bodies and the hash in linked
+  external libraries, the state in the token.
+- **Zether pool spec answers (owner 2026-11-30):** the state in the token, the pool bodies and Poseidon in linked
+  external libraries; the hidden-amount withdraw ships in the same release as the hidden deposit; the regulated Zether
+  kinds are 10 / 11 (the "12 / 13" above names the PQZ ids); the shared payment KEM record is defined once, in the Zether
+  pool spec (ZAP-54), and the PQZ pool spec takes its family 2. Accepted risk: a forged Zether pool withdraw proof (a setup or
+  soundness failure) can drain the token's `SHIELD_POOL` up to `totalShielded`; no on-chain bound or rate limit.
+  Under `PAUSE` a pool's ragequit stays open, its payout skipping the receiver check (a CTR-GOV-17 addition: as unwrap,
+  ragequit is never paused, ARCH-POS-31's "ragequit always available"); neither `PAUSE` nor bit 5 `FREEZE` is required
+  on a pool token of the regulated kinds 10 / 11 (owner 2026-11-30, revised: the pool does not change what those bits
+  mean or force them on a token): without `FREEZE` the token has no exclusion (only its holder calls `poolExclude`);
+  without `PAUSE` an exclusion can be delayed by deposits that keep its association path stale, a stated limit of such
+  a token; `poolExclude` checks neither bit's state (exclusion runs after a pause, no batch exclusion); the hidden-amount entries carry an explicit Σ proof
+  of knowledge of the commitment's opening (≈ 0.06 M gas [estimate], one 5-point MSM) from the start, so their soundness does not wait on a
+  written commit-and-prove argument (owner 2026-11-30).
+- **The pool hash's review (owner 2026-11-30):** the "review before a spec" of the algebraic hash over `F_q` (both
+  external-matrix variants) is the AI review: Fable's review of the cryptanalysis study (the spike review, area F) and a
+  Codex review of the same study, its parameters, generator and implementations; an external cryptanalysis review is a
+  gate before 22776 only (with the other production gates), not before the spec or a testnet build.
+- **PQZ pool spec review answers (owner 2026-11-30):** the two inputs that absorbed two sponge blocks (`H_7(a ‖ ρ)` and
+  the `LINEAGE` nullifier `H_2(nk ‖ ρ)`) use the one-permutation compression with its own domain tag, raising their
+  generic quantum preimage level to the one-block level (≈ 183 bits at `n2304-kmax4096`, Codex F-1) and saving a
+  permutation each; the label and the association leaf of a hidden deposit are inserted at step 2 (step 1 then fits 2^24
+  without the ML-DSA precompile), provided the spec shows no race reopened, else such chains take only ML-DSA-44 /
+  FN-DSA depositors; neither `PAUSE` nor `FREEZE` is required on a PQZ pool token (as for Zether: without `FREEZE` no
+  exclusion, without `PAUSE` an exclusion can be delayed); the step-1 commitment is hiding, `c = H(β ‖ p)`, the label
+  coming from state at step 2.
+- **No software Zether verify on EVM:** every EVM target has EIP-2537 ([NET-EVM-06](networks/evm.md#NET-EVM-06), Change 2026-11-30), so
+  the research item above for an EVM software path is dropped; Zether and its pool run wherever EIP-2537 is.
+
+**Source.** The Change: owner answers, 2026-11-30, to the questions of the PQZ spike (its hash study `research/2026-11-30-pqz-pool-hash.md`, on branch `pqz-anonymity` until it merges) and the Zether spike ([research/2026-11-28-zether-anonymity.md](research/2026-11-28-zether-anonymity.md), its §11 on branch `zether-anonymity`).
+
 <a id="ARCH-POS-32"></a>
 ### ARCH-POS-32 — A round's end-of-round full matrix runs on CI by manual dispatch; the machine runs only what CI lacks
 - old: — · status: current · owner: yes · date: 2026-11-29 · normative: decisions.md#ARCH-POS-32 · superseded-by: —
@@ -8344,6 +8447,11 @@ Change (2026-11-02, typed-signing CD; controller correction of the text, no code
 Change (2026-11-10, the `ua*` / `mtx*` merge, [CTR-MTX-30](contracts/metatx.md#CTR-MTX-30), spec row R40, owner answer Q4 as recommended; status: the testnet gate BUILT (`script/DeployBase.sol`, `STATE_GAS_PER_BYTE = 1530`, `runtime x 1,530 + 2^24`), the public-chain gate SPECIFIED): the owner's formula stays the testnet gate; a public deploy is gated on the measured regular + state gas x 1.05 of the release transaction, with regular x 1.05 < 2^24.
 
 Change (2026-11-15, owner, TODO 3zh MD-5; status: BUILT on branch `3zh-mldsa`): the same inclusion rule gates the ML-DSA expanded-key cache at deploy time: `DeployBase._cacheFits` enables an ML-DSA kind on the cache only where each part transaction's least working regular gas × 1.05 < 2^24 and (regular + state) × 1.05 ≤ the chain's block gas limit (`script/DeployGas.sol`, measured by `UARegistryPq.t.sol`); otherwise the kind gets no verifier, by name. A deploy-time snapshot: a later cut under a part stops new keys of that kind from being cached (fail closed), the chain operator's change. forge's `enable_tx_gas_limit` stays off (owner ruling (4) on CTR-UA-23's Source line of 2026-11-15): tests assert regular × 1.05 < 2^24 explicitly.
+
+**Change (owner 2026-11-30; SPECIFIED).** Every EVM chain that runs these contracts has EIP-2537 (BLS12-381), on top of
+Glamsterdam and for a contract deployed under NET-EVM-18 too; a chain without it is not a deployment target, so no EVM
+software path for BLS12-381 is built (ARCH-POS-18 is met by the requirement). Glamsterdam includes it (Prague). The
+deploy-time probe is PLANNED. Normative: [networks/evm.md](networks/evm.md#NET-EVM-06).
 
 ### NET-EVM-07 — EIP-7702 is off on the SCaaS testnet and mainnet
 - old: — · status: current · owner: yes · date: 2026-10-30 · normative: networks/evm.md#NET-EVM-07 · superseded-by: —
