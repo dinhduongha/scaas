@@ -172,6 +172,18 @@ secret (`p`, `ρ_w`), so for every candidate amount some secret gives the same d
 preimage, not the opening; they need collision resistance (binding), the collision level. The label `H_6(n)` (`n <
 2^32`), the association leaf `H_5(label)` and the tree need collision resistance only.
 
+**The wallet's derivation bounds these levels end to end** (Codex ALL-24) [computed, generic]. The one-block preimage
+figures above describe a secret drawn uniformly from the whole 8-word domain (336–400 bits). A wallet derives `nk`,
+`ρ`, `ρ′`, `ρ_w`, `ρ_l` and the pads from `poolSeed` through HKDF-SHA256 (pool spec PQP-90): the extract key has 256
+bits and the expansion to 336–400 field bits adds no entropy, while a public address `H_3(nk)` or nullifier checks each
+candidate. Recovering a wallet's secrets is therefore a search over its seed: at most ≈ 2^256 classical and ≈ 2^128
+quantum (Grover over the 256-bit key), lower for a seed source of less entropy (a 12-word BIP-39 seed has 128 bits:
+≈ 2^128 classical, ≈ 2^64 quantum). So the end-to-end level of a wallet's pool secrets is
+`min(the permutation's one-block level, the seed search)`, ≈ 128 bits quantum at every set for a 24-word seed, not the
+183.2 bits of the design set's one-block row; the permutation figures stay the hash's own level, the one that matters
+for a secret not derived from a seed (the sink has none; `p` and the pads inherit `ρ`'s). No figure of the pool spec
+claims more for a wallet's secrets.
+
 **The nullifiers, per mode** (rewritten after Fable's re-review R-1, R-2). `LINEAGE`: `nf = C_10(ρ, nk; π + idx) =
 first8(P(ρ ‖ nk + κ_10)) + ρ`, `κ_10 = (10, 16, IV + π + idx·e_0)`. The payer chooses `ρ`, the left block, and nothing
 of the right block `nk + κ_10`, which the owner's seed fixes and the index shifts. (i) *Hiding `nk` from the payer*: `a`
