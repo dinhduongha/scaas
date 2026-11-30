@@ -389,13 +389,16 @@ it retrievable under its own key. A request with the same `requestId` under anot
 signs anew (re-signing is harmless, §9.5). **A signed result is never evicted before its retention (VS-23) while it can
 be used**, so a `202` always leads to a fetchable outcome (R1-8, R2-4): at most 16 signed results are kept or in flight
 per `requestId`. A key takes its place once step 12 passed (the verifier and epoch read at the pinned block), before
-steps 13 to 15, so a request that fails earlier takes none (R3-3); a kept result of the token whose `pqzVerifierEpoch` is below the epoch
-that run read, which the token refuses for ever (the epoch only grows), is dropped first (R3-4), never a result of the
+steps 13 to 15, so a request that fails earlier takes none (R3-3); a kept result of the token whose `pqzVerifierEpoch` is below an epoch
+read at a final block (the chain's finality rule, as the node's indexer reads it), which the token then refuses for ever
+(the epoch only grows on one history), is dropped first (R3-4, R5-3); a higher epoch seen only above the final block
+evicts nothing, never a result of the
 same or a higher epoch, so a run on an older pinned block evicts nothing newer (R4-4); with 16 left, the new key is
 `BUSY`, kept as its refusal (the run was counted). Keys of the current pair differ only in `verdictValidUntil` (C25). Refusals are kept by the rule below,
 apart from these 16. **Chain checks per `requestId`** (R1-9, R2-5): at most
 `checks_per_request_minute` (default 8) runs past step 10 per `requestId` per minute, every key counted, chain-state
-refusals included; a run beyond it is `BUSY`, answered in the `POST` (VS-20) and not kept. Only an authenticated run counts: a run that fails
+refusals included; a run beyond it is `BUSY`, answered in the `POST` (VS-20) and not kept; on a store path it writes nothing at all (no
+result row), and the client's timed fresh seal (VS-74) brings it back once the allowance resets (R5-4). Only an authenticated run counts: a run that fails
 step 10 draws on the per-address rate and the store-path read budget only (VS-24, VS-38), so nobody without the
 authorization spends the allowance. Filling the keys or the allowance takes the statement, the proof and the
 authorization, and delays only the op their holder already holds (VS-62). Only the proof check's answer is reused across keys,
@@ -404,7 +407,7 @@ because `pqz-offchain(proofSystemId, statement, proof)` is a pure function of th
 configuration, reached after every check) is kept per `requestId`, `retryable: false`; a refusal of steps 11 to 14 (chain
 state: `NOT_THIS_VERIFIER`, `EPOCH_MISMATCH`, `FEE_WORD_MISMATCH`, `POOL_DISABLED`, `STATEMENT_*`, `KEY_*`; load:
 `RPC_UNAVAILABLE`, `BUSY`; bounded by the authenticated runs below)
-is kept per key until `expiresAt`, `retryable: true`, so that a later fetch answers it, and a new `POST` checks again;
+is kept per key until `expiresAt`, `retryable: true` (until the latest `expiresAt` among the requests that joined its key, VS-22; R5-2), so that a later fetch answers it, and a new `POST` checks again;
 the verdict that check signs replaces the kept refusal of its key (a `GET` then answers the verdict), so a refusal
 planted with a wrong `verifierFee` (outside `pqzAuth`) lasts only until the honest request is sent again. A refusal
 before authentication (steps 3 to 10) is answered and never kept: it would follow from fields outside `requestId` that
@@ -577,7 +580,7 @@ served). The signer's descriptor (VS-15) is the public face of this configuratio
 
 | Route | Body / answer |
 |---|---|
-| `POST /v1/pqz-verify` | the request (VS-1, unsealed, without `replySecret`; JSON or ABI by `Content-Type`) → `200` the result (VS-10) when it is ready within `sync_wait_ms` (default 2,000), else `202 {requestId, status: "pending"}`, sent only once step 10 passed and the run took its place in VS-11's allowance: every refusal up to there is answered in the `POST` itself, so every acknowledged attempt has a retrievable outcome (R4-2, R4-3); or a sealed request row (VS-32) → `200` its sealed result row (VS-34), `202 {status: "pending"}` with no id in clear, or `400 ENVELOPE_REJECTED` (steps 1-2, VS-35) |
+| `POST /v1/pqz-verify` | the request (VS-1, unsealed, without `replySecret`; JSON or ABI by `Content-Type`) → `200` the result (VS-10) when it is ready within `sync_wait_ms` (default 2,000), else `202 {requestId, status: "pending"}`, sent only once step 10 passed and the run took its place in VS-11's allowance: every refusal up to there is answered in the `POST` itself, so every acknowledged attempt has a retrievable outcome (R4-2, R4-3); the same gate holds for a sealed request's `202` and for a repeat, which joins pending work (VS-22) only after its own step 10 (R5-5); or a sealed request row (VS-32) → `200` its sealed result row (VS-34), `202 {status: "pending"}` with no id in clear, or `400 ENVELOPE_REJECTED` (steps 1-2, VS-35) |
 | `GET /v1/pqz-verify/{requestId}` | query `verifier`, `pqzVerifierEpoch`, `verdictValidUntil` (all required: VS-11's key); → `200` the verdict (a member: its part), `202 pending`, the kept refusal object (VS-11) with its status, or `404 UNKNOWN_REQUEST`; also after `expiresAt`, within VS-23's retention; a `disclose` result is never served here (it is kept only under its `resultId`, sealed): this route answers `404 UNKNOWN_REQUEST` for its key, as for an unknown one (C9; R1-19) |
 | `GET /v1/pqz-verify/sealed/{resultId}` | → `200` the sealed result row(s) of a sealed request, `202 pending`, or `404 UNKNOWN_REQUEST` |
 | `GET /v1/descriptor` | the signer's current descriptors (VS-15) |
@@ -745,8 +748,12 @@ the backend's own limits, e.g. a chain backend's transaction, VS-40; R3-7) and t
 taken from above: the relation's `MAX_PROOF`, the statement length of its `(op, opTag)` at the set, `op.args` at the
 entry's largest form (the proof at the pool's generated `max_proof_len(relation, set, matrix)` where the pool
 gives one), the authorization at the largest of the subject's admissible signing lists (`UARegistry._msig`'s predicate,
-VS-52) with each member at its kind's longest encoded signature (VS-5: an `slhdsa128s` member 7,856 B; a variable kind at
-its registry bound), in the chosen encoding with its framing (R4-1); the actual bytes replace the bound once they exist (R3-8); the path one of the signer's endpoints, or a store both the signer's descriptor and the client's own list
+VS-52) with each member at its kind's longest encoded signature (VS-5: an `slhdsa128s` member 7,856 B); a member whose
+kind has no fixed length (a `webauthn-p256` member, a native ERC-1271 member, at any level) counts at the longest signature the
+signing wallet's own signer for it can produce (the SDK knows it for its own depositor's authenticator or contract), a
+bound the wallet then never exceeds when it signs the request (VS-73), and where no such bound is known (the node before an attachment, a signer it does not control) the
+request counts at the largest seal bucket, 1 MiB − 64 of plaintext (VS-33), so only a path carrying that bucket
+qualifies; in the chosen encoding with its framing (R4-1, R5-1); the actual bytes replace the bound once they exist (R3-8); the path one of the signer's endpoints, or a store both the signer's descriptor and the client's own list
 name (VS-31; R1-15, R2-9); a signer with no such path is not counted. Pins: the pool's §10 boundary rows (a member at a 32,416 B bound counted in JSON and at 32,448 B
 only in ABI; a single-key `webauthn-p256` verifier at 32,288 B counted in JSON, at 32,320 B only in ABI; a 65,536 B
 bound counted in neither), each figure regenerated from this JSON form and each fixture verdict accepted by
@@ -1056,7 +1063,8 @@ the authorization binds the times:
 **Before a `requestSig`** (C24) the signer checks what it signs: the statement equals the one its own builder rebuilds from
 the entry's struct (for step 2 a struct naming its own deposit and the leaf it re-derives, pool PQP-91), both hashes
 recompute (VS-2), the verifier and epoch equal its own reads (ARCH-POS-15), the times follow VS-4's rule within every
-signer it lists, and the proof is known valid: its `proofHash` one it recorded when it proved or verified that statement,
+signer it lists, the signature it makes stays within any bound it fixed for its own variable-length members when the
+request's path was chosen (VS-34; R5-1), and the proof is known valid: its `proofHash` one it recorded when it proved or verified that statement,
 else it runs `pqz-offchain` on the proof against its rebuilt statement first. A proof that fails gets no signature and
 the signer proves afresh where it can (a signed request spends the subject's quota at step 11; a refusal is never the
 trigger, VS-53).
@@ -1155,7 +1163,14 @@ clientkeys, `scaas-pqz-verifier`, the node and the Cloudflare Worker (headers, `
   whose signature then fails, and an authenticated request taking the remaining slot; 16 epoch-7 results kept, the
   token reassigned at epoch 9, the first epoch-9 request served (an epoch-7 result dropped); an older worker pinned
   before the reassignment finishing after an epoch-9 result was kept, that result fetched after `expiresAt`; the
-  allowance exhausted and one more authenticated key: `BUSY` in its `POST`, no record kept; a slow step-10 refusal and a
+  allowance exhausted and one more authenticated key: `BUSY` in its `POST`, no record kept, and the same through a
+deletable mailbox: no result row, the fresh seal after the reset answered (R5-4); two joined `POST`s of one key expiring
+at 12:01 and 12:04 ending in a slot `BUSY`, fetched at 12:02 (R5-2); 16 slots full, a higher epoch seen on a branch
+later replaced, the original part fetched after `expiresAt` (R5-3); the slow fixtures through clear and sealed `POST`s
+with an identical repeat arriving while step 10 blocks (R5-5); a two-member `mldsa65` + `webauthn-p256` depositor at
+`n2304-kmax4096` whose bounded step-2 request crosses from the 256 KiB to the 512 KiB bucket only with a 32,288 B
+assertion: with no fixed bound a 256 KiB-only path not counted (zero step-1 sends), with the wallet's own authenticator
+bounded at 1,024 B counted, and a request signature over that bound never made (R5-1); a slow step-10 refusal and a
   slow authenticated success: the refusal in the `POST`, the success by `202` and a fetch;
 - request fit (R4-8): the same oversized debit counted on a fitting clear endpoint and refused on a store-only path; a
   depositor `msig` with an `slhdsa128s` member whose bounded step-2 request crosses a path's limit while its response
