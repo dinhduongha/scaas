@@ -576,11 +576,16 @@ leaf; follow each note's nullifier record (ZAP-8) to its change leaf (`v′ = v 
 or a zero change. A test recovers a hidden deposit, two partial withdraws and a ragequit on a fresh install.
 
 **ZAP-54 — The payment KEM key** (ruling 8). A UA publishes payment KEM keys in their own record space of the registry,
-never the CTR-UA-32 chat key: `UAPaymentKemRecord{ua, version, scheme, keccak256(kemPk)}` signed as `uaMessage(kind,
+never the CTR-UA-32 chat key, one key per pool family (owner 2026-11-30): `UAPaymentKemRecord{ua, family, version, scheme,
+keccak256(kemPk)}` with `family` `zether-pool` here (`pqz-pool` for the PQZ pool), each family its own version and
+rotation, signed as `uaMessage(kind,
 PURPOSE_PAYMENT_KEM, digest)`, `PURPOSE_PAYMENT_KEM = keccak256("scaas.ua.purpose.payment-kem.v1")`, scheme 1 (ML-KEM-1024
-+ X25519, 1,601 B) as CTR-UA-32, versioned, write-once in any order, never revoked; `paymentKemAt(ua, version)`,
-`paymentKemLatest(ua)`. The rule belongs in `contracts/accounts.md` when built and serves any pool that delivers notes; the
-wallet derives the key on its own seed branch (controller call on the form; §17 Q3).
++ X25519, 1,601 B) as CTR-UA-32, versioned, write-once in any order, never revoked; `paymentKemAt(ua, family, version)`,
+`paymentKemLatest(ua, family)`. The rule belongs in `contracts/accounts.md` when built and serves any pool that delivers
+notes; the wallet derives each family's key on its own seed path; the delivery record's KDF carries the family label; the
+KEM runs only in clients (the contract stores the key and the ciphertexts; no precompile, no verifier); a delivery record
+the recipient cannot open is the payer's to resend (the note stays in the pool), and the wallet says so (owner
+2026-11-30; §17 Q3).
 
 **ZAP-55 — Delivery records.** A payment request (off chain; a QR payload kind is PLANNED) carries `(recipient UA,
 payment KEM version, a_k)`. The payer encapsulates to that key (`kemCt`, 1,600 B), derives `key = HKDF(kemSecret,
