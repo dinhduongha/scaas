@@ -1188,7 +1188,9 @@ The round `gas-8037` carries it out:
   the list is whole and matches `ctListHash` and every other piece has landed. A commit left with some pages missing
   therefore never takes the slot, as an incomplete child today ("The slot", CTR-CHAT): the group is not blocked (another
   child completes and wins), anyone may finish it with the pieces under the signed hash, and the unfinished pages' gas
-  falls on whoever sent them.
+  falls on whoever sent them. **Each page is checked when it lands (owner 2026-11-30):** the signed commit carries the
+  list of page hashes (`ctListHash` = keccak of that list), each page at its position is checked against its own hash,
+  so a wrong page is refused at once and the right page can still land (no unsigned page can void a commit).
 - **`groupMode` 2 defined (owner 2026-11-30):** mode 2 is mode 1 plus path-less Adds. In mode 1 every commit carries its
   path; in mode 2 an Add may be path-less (cheaper, no healing until the next path commit, bounded by
   `pathRefreshBound` and the path-less key chain of R9 / C23), while a Remove, a refresh and a leave carry their path as
