@@ -50,7 +50,8 @@ pub fn user(i: u32) -> String {
 }
 
 pub struct World {
-    pub synapse: Synapse,
+    /// the homeserver (none in a chain-only world: [`World::chain`])
+    pub synapse: Option<Synapse>,
     pub chain: Local,
     /// the registered UAs, account `i` at `i`
     pub mes: Vec<Me>,
@@ -61,22 +62,34 @@ pub struct World {
 impl World {
     /// The chain with the UAs of accounts `0..n`, Synapse with users `u0..un`.
     pub async fn start(n: u32) -> World {
+        World::with(n, true).await
+    }
+
+    /// The chain with the UAs of accounts `0..n`, no homeserver (plan B3's flows that never sign in to Matrix).
+    pub async fn chain(n: u32) -> World {
+        World::with(n, false).await
+    }
+
+    async fn with(n: u32, matrix: bool) -> World {
         let accounts: Vec<(u32, bool)> = (0..n).map(|i| (i, true)).collect();
         let (chain, mes) = local(&accounts).await;
-        // the Synapse helper's reqwest has no rustls provider of its own (the binary's is scaas-matrix's ring)
-        let _ = rustls::crypto::ring::default_provider().install_default();
-        let synapse = Synapse::start().await;
-        for i in 0..n {
-            synapse.register(&user(i), false);
-        }
-        let profiles = json!({"chain_profiles": [{"key": crate::chain::CHAIN, "family": "Evm", "chain_id": 31337,
-            "chain_uid": chain.uid, "rpc": [{"url": chain.rpc}], "finality": {"Depth": 0},
-            "tx_gas_cap": crate::chain::TX_CAP, "registry": chain.registry, "factory": chain.factory, "router": null,
-            "max_valid_secs": null}]})
-        .to_string();
+        let synapse = if matrix {
+            // the Synapse helper's reqwest has no rustls provider of its own (the binary's is scaas-matrix's ring)
+            let _ = rustls::crypto::ring::default_provider().install_default();
+            let synapse = Synapse::start().await;
+            for i in 0..n {
+                synapse.register(&user(i), false);
+            }
+            Some(synapse)
+        } else {
+            None
+        };
+        let profiles = json!({"chain_profiles": [World::profile_of(&chain, crate::chain::CHAIN, &[&chain.rpc], "failover")]})
+            .to_string();
         println!(
-            "[world] chain {} and Matrix {} up, {n} UAs",
-            chain.rpc, synapse.base
+            "[world] chain {} up, {n} UAs, Matrix {}",
+            chain.rpc,
+            synapse.as_ref().map_or("none", |s| s.base.as_str())
         );
         World {
             synapse,
@@ -86,16 +99,39 @@ impl World {
         }
     }
 
+    /// The homeserver of a world started with one.
+    pub fn synapse(&self) -> &Synapse {
+        self.synapse.as_ref().expect("a world with Matrix")
+    }
+
+    /// A chain profile row of the world's chain: `key`, the endpoints `rpc` in order under `policy` (`failover`,
+    /// `strict_majority`), the world's registry and factory, the SDK's reference gas rows opted in.
+    pub fn profile(&self, key: &str, rpc: &[&str], policy: &str) -> serde_json::Value {
+        World::profile_of(&self.chain, key, rpc, policy)
+    }
+
+    fn profile_of(chain: &Local, key: &str, rpc: &[&str], policy: &str) -> serde_json::Value {
+        let rpc: Vec<_> = rpc.iter().map(|u| json!({"url": u})).collect();
+        json!({"key": key, "family": "Evm", "chain_id": 31337, "chain_uid": chain.uid, "rpc": rpc, "rpc_policy": policy,
+            "finality": {"Depth": 0}, "tx_gas_cap": crate::chain::TX_CAP, "registry": chain.registry,
+            "factory": chain.factory, "router": null, "max_valid_secs": null, "gas_opt_in": ["reference"]})
+    }
+
     /// Instance `i`: its data directory holding the repository seed under a fresh passphrase with the UA of account `i` and
     /// the payer listed, then the binary spawned on it (a `dev-chain-profiles` build: the world's chain profile file).
     pub async fn instance(&self, i: u32) -> Instance {
+        self.instance_with(i, &self.profiles).await
+    }
+
+    /// [`World::instance`] over the chain profile file `profiles` (its text).
+    pub async fn instance_with(&self, i: u32, profiles: &str) -> Instance {
         let d = dirs();
         let pass = canary();
         let file = d.path().join("chain profiles.json");
-        std::fs::write(&file, &self.profiles).unwrap();
+        std::fs::write(&file, profiles).unwrap();
         {
             let sdk = Sdk::open(SdkConfig {
-                chain_profiles: scaas_tui::chain_profiles::parse(&self.profiles)
+                chain_profiles: scaas_tui::chain_profiles::parse(profiles)
                     .map_err(|r| r.code)
                     .unwrap(),
                 store: FileStore::new(d.path().join("data").join("scaas")).unwrap(),
@@ -153,6 +189,55 @@ impl World {
             user: user(i),
         }
     }
+}
+
+/// A second anvil answering as chain 31337 from the same genesis as the world's (its block 0's timestamp and the fixture's
+/// flags), never deployed to: a node whose answers differ from the world's (plan B3, the strict-majority refusal).
+pub async fn other_chain(w: &World) -> (crate::chain::Anvil, String) {
+    let ts = crate::chain::cast(&[
+        "block",
+        "0",
+        "--field",
+        "timestamp",
+        "--rpc-url",
+        &w.chain.rpc,
+    ]);
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .and_then(|l| l.local_addr())
+        .unwrap()
+        .port()
+        .to_string();
+    let rpc = format!("http://127.0.0.1:{port}");
+    let a = crate::chain::Anvil(
+        std::process::Command::new("anvil")
+            .args([
+                "--chain-id",
+                "31337",
+                "--hardfork",
+                "amsterdam",
+                "--gas-limit",
+                "200000000",
+                "--code-size-limit",
+                "65536",
+                "--timestamp",
+                &ts,
+                "--silent",
+                "--port",
+                &port,
+            ])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .expect("anvil in PATH"),
+    );
+    for _ in 0..300 {
+        let id = crate::chain::cast_out(&["chain-id", "--rpc-url", &rpc]);
+        if id.status.success() && String::from_utf8_lossy(&id.stdout).trim() == "31337" {
+            return (a, rpc);
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("the second anvil never answered");
 }
 
 /// One TUI instance on its pseudo-terminal.
@@ -263,6 +348,32 @@ impl Instance {
         self.select(&name, b"\x1b[A", 8);
         self.op("Chat: Matrix rooms and PqChat sessions");
         self.wait("Chat: Matrix rooms (classical encryption)");
+    }
+
+    /// The accounts screen, the row named `name` selected.
+    pub fn row(&mut self, name: &str) {
+        self.p.write(b"\t");
+        self.wait(&self.ua.clone()[..18]);
+        self.key(b"\x1b[H");
+        self.select(name, b"\x1b[B", 8);
+    }
+
+    /// The balances view of the row named `name`, read: the native balance's smallest units.
+    pub fn balances(&mut self, name: &str) -> String {
+        self.row(name);
+        self.p.write(b"\r");
+        self.wait("at block");
+        self.native()
+    }
+
+    /// The native balance the open balances view shows (its smallest units).
+    pub fn native(&self) -> String {
+        self.wait("native, smallest units: ");
+        let t = self.text();
+        t.lines()
+            .find_map(|l| l.split("native, smallest units: ").nth(1))
+            .map(|v| v.trim_end_matches(['|', ' ']).trim().to_owned())
+            .unwrap_or_default()
     }
 
     /// The open form's fields typed in order (Tab between them), then Enter.

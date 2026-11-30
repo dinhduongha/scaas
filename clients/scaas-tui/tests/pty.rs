@@ -962,3 +962,203 @@ fn topics_pty() {
     assert!(!contains(&b, b"\x1b]52"), "the OSC reached the terminal");
     assert_eq!(foreign_sequences(&b), Vec::<String>::new());
 }
+
+// ---- plan B3 (owner 2026-11-28, 1): the seed lifecycle across two instances ----
+
+/// The line of the seed list whose label is `label`: its tokens (marks and label).
+fn seed_line(p: &Pty, label: &str) -> Vec<String> {
+    contents(p)
+        .lines()
+        .find(|l| l.split_whitespace().any(|t| t == label))
+        .map(|l| l.split_whitespace().map(str::to_owned).collect())
+        .unwrap_or_default()
+}
+
+/// Whether the row of `label` shows the mark `word` (a token: `locked` is not `unlocked`).
+fn marked(p: &Pty, label: &str, word: &str) -> bool {
+    seed_line(p, label).iter().any(|t| t == word)
+}
+
+fn wait_marked(p: &Pty, label: &str, word: &str) {
+    wait_mark(p, label, word, true);
+}
+
+/// Until the row of `label` shows (`on`) or no longer shows the mark `word`.
+fn wait_mark(p: &Pty, label: &str, word: &str, on: bool) {
+    let ok = p.wait_until(pty::DEADLINE, |b| {
+        rows_of(&screen(b))
+            .lines()
+            .find(|l| l.split_whitespace().any(|t| t == label))
+            .is_some_and(|l| l.split_whitespace().any(|t| t == word) == on)
+    });
+    assert!(ok, "{label}: {word} never {on}: {}", contents(p));
+}
+
+/// Down until the selected row (`>` first) is `label`.
+fn select_seed(p: &mut Pty, label: &str) {
+    let on = |b: &[u8]| {
+        rows_of(&screen(b)).lines().any(|l| {
+            l.trim_start_matches(['|', ' ']).starts_with('>')
+                && l.split_whitespace().any(|t| t == label)
+        })
+    };
+    for key in [&b"\x1b[H"[..], b"\x1b[B", b"\x1b[B", b"\x1b[B"] {
+        if on(&p.bytes()) {
+            return;
+        }
+        p.write(key);
+        p.wait_until(Duration::from_millis(800), on);
+    }
+    assert!(on(&p.bytes()), "{label} never selected: {}", contents(p));
+}
+
+/// The native EVM key 0 of the seed labelled `label` in the data directory under `dirs`, unlocked by `pass` (the SDK over the
+/// instance's own keystore, after the instance quit).
+fn evm0(rt: &tokio::runtime::Runtime, dirs: &std::path::Path, label: &str, pass: &str) -> String {
+    use scaas_sdk::{
+        account::AddNative, vault::FileStore, vault::Unlock, Limits, RuntimeChoice, Sdk, SdkConfig,
+    };
+    rt.block_on(async {
+        let sdk = Sdk::open(SdkConfig {
+            chain_profiles: vec![],
+            store: FileStore::new(dirs.join("data").join("scaas")).unwrap(),
+            authenticator: None,
+            rp_id: None,
+            runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
+            limits: Limits::default(),
+            clock: None,
+            gas_tables: vec![],
+        })
+        .await
+        .unwrap();
+        let seed = sdk
+            .vault()
+            .seeds()
+            .await
+            .unwrap()
+            .into_iter()
+            .find(|s| s.label == label)
+            .unwrap_or_else(|| panic!("no seed {label}"))
+            .id;
+        let secret = scaas_ua::wallet::SecretBytes::from_zeroizing(zeroize::Zeroizing::new(
+            pass.as_bytes().to_vec(),
+        ))
+        .unwrap();
+        sdk.vault()
+            .unlock(
+                seed.clone(),
+                Unlock::Passphrase(std::sync::Arc::new(secret)),
+            )
+            .await
+            .unwrap();
+        let a = sdk
+            .account()
+            .add_native(AddNative {
+                seed,
+                network: "evm".into(),
+                index: 0,
+                name: "check".into(),
+            })
+            .await
+            .unwrap()
+            .id_text;
+        let _ = sdk.vault().lock_all().await;
+        a
+    })
+}
+
+/// A generates a seed: its 24 words shown once under the reveal gate, the backup checked. B, its own data directory and
+/// passphrase, restores it from those words typed into the import form, then generates a second seed; the two are locked and
+/// unlocked apart (one locked, the other still open; the other's passphrase does not open it, its own does). After both quit,
+/// the SDK over each keystore derives the same native EVM key 0 from A's seed and B's restored one, another from B's second.
+#[test]
+fn seed_lifecycle() {
+    let _h = heavy();
+    let mut a = start_seeds(&[], dirs(), true);
+    to_gate(&mut a, "origin");
+    let words = reveal(&mut a);
+    leave_and_check(&mut a, &words, None);
+    wait_marked(&a, "origin", "unlocked");
+    // the backup checked: its mark gone
+    wait_mark(&a, "origin", "pending", false);
+    a.write(b"q");
+    assert!(a.wait_exit().success());
+    // B: A's words typed into the import form
+    let mut b = start_seeds(&[], dirs(), true);
+    b.write(b"i");
+    b.wait_for("Import a seed");
+    b.write(b"restored\t");
+    for w in &words {
+        b.write(w.as_bytes());
+        b.write(b"\t");
+    }
+    b.write(IMPORT_PASS.as_bytes());
+    b.write(b"\t");
+    b.write(IMPORT_PASS.as_bytes());
+    b.write(b"\r");
+    wait_marked(&b, "restored", "unlocked");
+    assert!(
+        !marked(&b, "restored", "short_seed") && !marked(&b, "restored", "pending"),
+        "{}",
+        contents(&b)
+    );
+    // a second seed beside it (its backup left pending)
+    to_gate(&mut b, "second");
+    b.write(b"\x1b");
+    wait_marked(&b, "second", "unlocked");
+    // apart: the restored one locked, the second still open
+    select_seed(&mut b, "restored");
+    b.write(b"x");
+    wait_marked(&b, "restored", "locked");
+    assert!(marked(&b, "second", "unlocked"), "{}", contents(&b));
+    // the second's passphrase does not open it; its own does
+    b.write(b"\r");
+    b.wait_for("The seed's vault passphrase");
+    b.write(PASS.as_bytes());
+    b.write(b"\r");
+    b.wait_for("the passphrase is wrong");
+    b.write(b"\x1b");
+    b.wait_for("q quit");
+    wait_marked(&b, "restored", "locked");
+    select_seed(&mut b, "restored");
+    b.write(b"\r");
+    b.wait_for("The seed's vault passphrase");
+    b.write(IMPORT_PASS.as_bytes());
+    b.write(b"\r");
+    wait_marked(&b, "restored", "unlocked");
+    assert!(marked(&b, "second", "unlocked"));
+    // and the second locked alone
+    select_seed(&mut b, "second");
+    b.write(b"x");
+    wait_marked(&b, "second", "locked");
+    assert!(marked(&b, "restored", "unlocked"), "{}", contents(&b));
+    b.write(b"q");
+    assert!(b.wait_exit().success());
+    // the streams: no typed passphrase, nothing foreign (A's words drawn in A's reveal only: B never drew them)
+    for (who, p) in [("A", &a), ("B", &b)] {
+        let s = p.bytes();
+        for c in [PASS, IMPORT_PASS] {
+            assert!(
+                !contains(&s, c.as_bytes()),
+                "{who}: {c} reached the terminal"
+            );
+        }
+        assert_eq!(foreign_sequences(&s), Vec::<String>::new(), "{who}");
+    }
+    assert!(
+        contains(&a.bytes(), words[0].as_bytes()),
+        "the control: A drew its words"
+    );
+    let bb = b.bytes();
+    assert_eq!(
+        shown_between(&bb, &[], 0, bb.len(), &words),
+        None,
+        "B drew the words"
+    );
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let origin = evm0(&rt, a.dirs.path(), "origin", PASS);
+    let restored = evm0(&rt, b.dirs.path(), "restored", IMPORT_PASS);
+    let second = evm0(&rt, b.dirs.path(), "second", PASS);
+    assert_eq!(restored, origin, "the restored seed derives A's key");
+    assert_ne!(second, origin, "the second seed is another");
+}
