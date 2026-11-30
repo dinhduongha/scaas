@@ -1131,6 +1131,12 @@ trust in its verifier) turns out unacceptable to an issuer and needs a token-pro
   only (a note made by an in-pool transfer keeps its owner), so every note stays ragequittable by its depositor; in the
   default, a deposit made for another owner has no ragequit (a stated limit). CI gains the spike's stdlib generator
   check (`gen_params.py --check`).
+- **Layout L3 (owner 2026-11-30):** the one product layout of every pool relation with encryption groups, at every set:
+  full rows in the big groups at the preset's columns, the leftover values sparse, one norm over both (merged hidden
+  withdraw at `n2304-kmax4096`: 95 rows, 15.78 M [computed at the `R_REG` price], 0.996 M under 2^24); L0, L1 and L2 stay
+  build options for measurement only. The calibration confirms it; if L3's calibrated price at `n2304-kmax4096` passes
+  ≈ 6.2 M the layout or the one-transaction form is reconsidered. `n2304-kmax4096` is the set the pool is designed and
+  tuned for; the other sets serve a customer that asks for them.
 - **Other sets** (customer chains only, owner 2026-11-14): at `n2560-kmax16384` the hidden withdraw is two transactions
   (the merged circuit is 18.03 M, over 2^24), and step B's 0.88 M headroom (15.89 M) is accepted; `n2816-kmax65536` has
   no pool (no PQZH, and `x^3` is no permutation of its field): a PQZ token at that set cannot take the property.
