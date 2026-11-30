@@ -8021,7 +8021,8 @@ fields, and a binary encoding of the same named fields (about half the per-byte 
 permanent store (Arweave) may hold requests too, an option per deployment and client, the request sealed to its
 verifiers (its permanence an accepted cost of that option). A pool withdraw's request is signed by the relayer its
 context word binds or by the recipient, never by the note's owner; a debit's request is authenticated by the operation's own
-`pqzAuth` (no second signature; a bounded number of failed proofs per statement, never blocking the honest request); each verifier's request key is in its signed off-chain descriptor (no registry change).
+`pqzAuth` (no second signature), which gains `proofHash` in round gas-8037's contract release (the gas-8037 ruling of 2026-11-30, on branch `gas-8037`) so it
+binds the proof; on earlier releases a bounded number of failed proofs per statement, never blocking the honest request; each verifier's request key is in its signed off-chain descriptor (no registry change).
 **Status.** SPECIFIED as a direction; the spec (API of both transports, formats, the store adapter, the `msig` assembly)
 is PLANNED on branch `verifier-service`, with a Fable review. `scaas-pqz-verifier` today verifies and signs (BUILT); the
 service, store and `msig` assembly are not built.
