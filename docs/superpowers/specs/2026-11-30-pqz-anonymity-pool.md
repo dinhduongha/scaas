@@ -1070,8 +1070,9 @@ increasing slot order, the weight before the last member below the threshold, th
 its shortest index prefix reaching the threshold already meets, stopping at the threshold with no minimality
 condition (the registry calls that require minimality follow its own rules, §10; Codex R5-1 withdraws the R4
 minimality instruction, R6-4); and the transport-fit check before a signer is counted, sized per outcome (VS-10:
-`verdict` for a single-key verifier, `part` for an `msig` member; VS-7's two encodings, VS-34's framed result bucket;
-Codex R6-3), with VS-10 fixing the result's JSON serialization (separators, number forms) so a client computes a
+`verdict` for a single-key verifier with its full kind-specific `UASig`, a `webauthn-p256` key's 96-byte `keyData`
+included, `part` for an `msig` member; VS-7's two encodings, VS-34's framed result bucket; Codex R6-3, R7-1), with VS-10
+fixing the result's JSON serialization (separators, number forms) so a client computes a
 result's framed size exactly.
 It decrypts nothing and holds no
 secret of the pool (there is none).
@@ -1320,11 +1321,24 @@ transactions (PQP-28).
   prefix, within the path's limit (VS-34's 64 KiB result bucket for a mailbox or store row). The SDK then sends its
   requests to that signer in an encoding that fits; a signer with no fitting path and encoding is left out of every
   admissible list, as above (a single-key verifier so fitting none leaves the token without a fitting verdict, the
-  deposit refused before step 1 with zero sends). The two outcomes differ at the boundary: with a 32,416 B signature,
-  chain id 11155111, epoch 1,000, ten-digit times, member index 0, empty `keyData` and the JSON separators `", "` and
-  `": "`, the framed JSON `part` is 65,514 B (fits) and the framed JSON `verdict` 65,537 B (one byte over), while the
-  `verdict` in ABI 33,508 B framed (a 65,536 B signature: 66,628 B, over in ABI too) [computed, Codex R6-3,
-  reproduced]; the JSON byte counts depend on the serialization,
+  deposit refused before step 1 with zero sends). The single-key `verdict` carries the **full kind-specific `UASig`**
+  (Codex R7-1): a single-key verifier signs under `PURPOSE_PQZ_VERDICT`, for which the registry derives the UA from the
+  supplied `keyData` (`UARegistry`'s kind dispatch; empty `keyData` fails), so a `webauthn-p256` verdict carries the
+  96-byte `x ‖ y ‖ rpIdHash` ([accounts.md](../../contracts/accounts.md), derived kinds); a member's `part` signs under
+  `PURPOSE_MEMBER` against its registered key, with no `keyData`. Every single-key size fixture first passes
+  `requireAuthorized` (an `eth_call`). The two outcomes then differ at the boundary: with chain id 11155111, epoch
+  1,000, ten-digit times, member index 0 and the JSON separators `", "` and `": "`, the framed sizes are [computed,
+  Codex R7-1; the 32,448 B row at 2 B per signature byte in JSON, 1 B in ABI, the member figure as Codex R6-3]:
+
+  | Assertion | Member JSON `part` | Single-key JSON `verdict` | Single-key ABI `verdict` |
+  |---:|---:|---:|---:|
+  | 32,288 B | 65,258 B | 65,473 B | 33,476 B |
+  | 32,320 B | 65,322 B | **65,537 B** (over) | 33,508 B |
+  | 32,416 B | 65,514 B | 65,729 B (over) | 33,604 B |
+  | 32,448 B | **65,578 B** (over) | 65,793 B (over) | 33,636 B |
+
+  (a 65,536 B signature: the single-key `verdict` 66,724 B framed in ABI, over in both encodings); the JSON byte counts
+  depend on the serialization,
   which the build fixes from the verifier service's JSON form (a verifier-service mirror item, §9) and regenerates. Every endpoint
   and store adapter takes both encodings (VS-7), so "a path in JSON" below is the same mailbox asked in JSON, not a
   mailbox that refuses ABI. JSON doubles a signature into hex: a
@@ -1342,9 +1356,18 @@ transactions (PQP-28).
   assembles that list over a **valid** step-2 proof, asserts the floor from that transaction's actual encoded length
   (15,182,744 at the measured 230,686 B proof [computed, Codex R6-5]; another valid proof's length moves it), checks
   `requireAuthorized` accepts it and lands it on the SCaaS testnet's profile (EIP-7825's 2^24 cap, its block gas limit)
-  on a local Nethermind node, which enforces the cap where forge and anvil skip it by default, once with the ML-DSA
-  precompile and once with the Solidity `mldsa65` verifier (≈ 5.81 M, CTR-UA-23), its standard side asserted below
-  the floor and 2^24 in both (Codex R6-5); and an additional
+  on a local Nethermind node, which enforces the cap where forge and anvil skip it by default, with the ML-DSA
+  precompile (the 16-slot verifier registers there: its eight-signer registration worst is at most 8 × 400,000 +
+  8 × 45,000 + 3,500 = 3,563,500 against the 12,000,000 budget [computed]); on the **software profile** (the Solidity
+  `mldsa65` verifier, ≈ 5.81 M, CTR-UA-23) that verifier is **refused at registration**, pinned: its eight weight-1
+  EOAs make the registry's largest signer count eight, so registration charges the eight largest member caps,
+  8 × 5,950,000 + 8 × 45,000 + 3,500 = 47,963,500 before the forwarding hold, over the 12,000,000 budget
+  (`UAKeyData`, `UARegistryRegLib._membersWorst`; caps `DeployBase.sol`) [computed, Codex R7-2]; the software landing
+  instead uses a registrable versioned verifier of seven EOAs and one cached `mldsa65`, all required (weight 1 each,
+  threshold 8; registration worst at most 9,201,595 with the forwarding hold [computed]), whose verdict carries the same
+  encoded signing list (seven EOA signatures, then one `mldsa65`) over a valid proof; in both landings the actual
+  standard-side gas is asserted from the landed transaction, below the floor, and the transaction within both inclusion
+  limits of that profile, 2^24 and the block gas limit (Codex R6-5, R7-2); and an additional
   signature after the threshold (eight EOAs then one `mldsa65`; one `mldsa65` then an EOA) refused by it; the
   cap-crossing verifier refused before step 1 with zero sends, and the same members with the heavy one at slot 0
   admitted as its positive control; a flat 16-of-16 EOA verdict on the measured 230,686 B proof priced by its ABI (not
@@ -1354,11 +1377,12 @@ transactions (PQP-28).
   admitted only through a quorum without it; transport, each on one mailbox asked first in JSON, then in ABI (VS-7):
   an `msig` member at a 32,416 B committed bound counted with its requests in JSON (framed `part` 65,514 B), at the
   next canonical length (32,448 B, 32 B longer) not counted in JSON (65,578 B) and counted in ABI (its requests sent in
-  ABI); a **single-key** `webauthn-p256` verifier at the same 32,416 B bound sized as its `verdict`, not counted in JSON
-  (65,537 B, one byte over, though its `part`-shaped size would fit) and selected in ABI, the deposit admitted with its
-  requests in ABI, and at 32,384 B counted in JSON (65,473 B); and a 65,536 B bound counted in neither encoding as a
+  ABI); a **single-key** `webauthn-p256` verifier sized as its `verdict` with its full `UASig` (the 96-byte `keyData`;
+  each fixture verdict accepted by `requireAuthorized`), at a 32,320 B bound not counted in JSON (65,537 B, one byte
+  over, though its `part`-shaped size would fit) and selected in ABI (33,508 B), the deposit admitted with its requests
+  in ABI, and at 32,288 B counted in JSON (65,473 B) (Codex R7-1); and a 65,536 B bound counted in neither encoding as a
   member (admitted only through a quorum without it, else refused before step 1 with zero sends) nor as a single-key
-  verifier (refused before step 1 with zero sends). The ragequits, which are exits rather
+  verifier (66,724 B framed in ABI; refused before step 1 with zero sends). The ragequits, which are exits rather
   than continuations, are priced with the depositor's key class and the quorum when chosen. Routes known unfit
   [estimate, ≈ 0.21 M per `mldsa65` verdict signature at the floor; the build prices the budget and the shape as
   above]: at `n2560-kmax16384` step B on an opening `OFFCHAIN` token is ≈ 16.47 M with one `mldsa65` verdict
@@ -1538,15 +1562,15 @@ ragequit**, PQP-32's limit, and under `CREATOR` the depositor's ragequit of the 
 <a id="PQP-91"></a>**PQP-91 — The hidden deposit as one operation.** The SDK prices step 2 first (§10's continuations at
 the verifier's maximum proof length, Codex R2-1, R3-1: a step 2 that would not fit refuses the operation with zero
 sends, and the wallet has shown the token's deposit availability before funding), then sends step 1, waits for its
-receipt, reads `depositNo` from `poolDepositAt(ua, i)`, proves step 2 and sends it (itself or through any relayer;
-step 2 is unsigned); a failure of step 2 is retried with no deadline (on `OFFCHAIN` a quorum raised over the cap after
+receipt, reads `depositNo` from `poolDepositAt(ua, i)`, proves step 2, records its `proofHash` with the statement
+(PQP-94's handoff check) and sends it (itself or through any relayer; step 2 is unsigned); a failure of step 2 is retried with no deadline (on `OFFCHAIN` a quorum raised over the cap after
 step 1 is waited out without broadcasts, §18 Q9 = (a), PQP-94; an expired verdict is renewed over the same proof,
 which is re-proved only when the step-2 struct expired or a proof-bound input changed, Codex R3-8; the renewal's
 request is the depositor's signer's, on the wallet side, PQP-63, so a step 2 waits for it as `POOL_REQUEST_AUTH` and
 the depositor's wallet, on its next session, takes the retained request inputs from the job's submitter, checks them,
 signs a fresh request over the same proof and returns it to that submitter, which attaches it to the waiting job,
-PQP-94's submitter handoff; a fresh install recovers the credit from the seed and state but cannot rebuild the old
-proof's hash, and without a submitter holding the job proves step 2 afresh; Codex R4-7, R5-3, R5-4, R6-1). **Recovery from
+PQP-94's submitter handoff, a proof it has no record of verified locally first; a fresh install recovers the credit from the seed and state but cannot rebuild the old
+proof's hash, and without a submitter holding the job proves step 2 afresh; Codex R4-7, R5-3, R5-4, R6-1, R7-3). **Recovery from
 the seed and state alone** (ruling 2; review A-18), by
 PQP-92's reads only (ordered whole pages and reads keyed by the wallet's own UA, Codex ALL-7): for each own deposit
 (`poolDepositAt(ua, i)`, keyed by its own UA; its record from the `poolDeposits` pages) still `status = 1`, take its `sendCounter`, key version and salt,
@@ -1812,17 +1836,25 @@ the class and its entry), the token's current `verifier` and `pqzVerifierEpoch`,
 VS-4 limits from their descriptors, and the job's origin as an opaque handle; none of it is secret (struct, statement
 and proof land on chain with step 2; the deposit record is public); (3) the wallet signs only when the struct names its
 own deposit and the leaf it re-derives from its seed (PQP-91's recovery), the statement equals the one its own
-statement builder rebuilds from that struct, both hashes recompute from the bytes (VS-2), and the verifier and epoch
-equal its own reads (ARCH-POS-15); it need not have made the proof (another valid proof of its own statement serves as
-well; an invalid one gets `VERDICT_ZERO`, and the wallet proves afresh); it picks `expiresAt` and `verdictValidUntil`
+statement builder rebuilds from that struct, both hashes recompute from the bytes (VS-2), the verifier and epoch
+equal its own reads (ARCH-POS-15), and the **proof is known valid** for that statement (Codex R7-3): its `proofHash`
+is one the wallet recorded when it proved (or verified) that statement, or, without such a record (a fresh install,
+a proof it did not make), the wallet verifies the handed-over proof locally against its own rebuilt statement before
+signing; a proof that fails gets zero request signatures and the wallet proves afresh (a verifier's refusal is never
+the trigger: it is unsigned and advisory, VS-53, and a signed request would already have spent the depositor's
+verifier quota, VS-18); it picks `expiresAt` and `verdictValidUntil`
 by VS-4's rule within every listed signer's limits, signs the `PqzVerifyRequest` (subject the depositor) under
 `PURPOSE_PQZ_VERIFY_REQUEST`, and returns the five fields with the handle; (4) the submitter posts them. A wallet
 whose state was kept and a **fresh install** proceed alike, but a fresh install, which recovers the pending credit from
 the seed and state, cannot rebuild the old proof (fresh prover randomness, PQP-52), so the old `proofHash` and
 `requestId` come only from the submitter's retained bytes; when no submitter answers, it proves step 2 afresh and
-submits that as a new job (to any relayer or itself), and the old job, which can no longer land once that completion
-consumes the credit (a step 2 needs its credit unconsumed, below), is reported `dead` only once that consumption is
-final. The node rebuilds the `PqzVerifyRequest` from the job's **retained** statement, proof and class, the deposit
+submits that as a new job (to any relayer or itself). The old job can no longer land once that completion consumes
+the credit (a step 2 needs its credit unconsumed, below): its consumption read (the credit's `consumed`) classifies it
+`consumed`, never `dead` ([G6](../../node/README.md#NODE-GEN-06),
+[NODE-LANE-09](../../node/submit-lanes.md#NODE-LANE-09); Codex R7-6), its submitter reconciles the deposit from the
+matching `PoolDeposited` event, which the feed delivers only when final (NODE-GEN-08), so a completion reorged out
+books nothing and leaves the credit pending for PQP-91's recovery, and `dead` comes only by G6's existing supersession
+and expiry rule. The node rebuilds the `PqzVerifyRequest` from the job's **retained** statement, proof and class, the deposit
 record's depositor as subject and these fields, and accepts only when the job is `waiting` with `POOL_REQUEST_AUTH`,
 `verifier` and `pqzVerifierEpoch` equal the token's current ones at the block it reads, both times are multiples of 60
 and `now < expiresAt ≤ verdictValidUntil`, both are within VS-4's limits of **every signer it will ask**
@@ -1831,13 +1863,18 @@ R6-2), and `requestSig` verifies for the depositor under `PURPOSE_PQZ_VERIFY_REQ
 check); a failure is `422` with the reason named and leaves the job as it was. The call is idempotent on `(uid,
 payload_hash)` (`NODE-JOB-04`'s hash over the parsed fields): the same fields again return `200` with the current
 snapshot and cause no second verdict dispatch; other fields while the accepted authorization is still **usable** are
-`409 IDEMPOTENCY_MISMATCH`. It is usable (Codex R6-2) before its `expiresAt` while no verdict is held, and afterwards
-only through a verdict obtained before then (a single key's, or parts reaching the threshold), while that verdict's
-`validUntil` and epoch are current. When it stops being usable, the job returns to `POOL_REQUEST_AUTH` with its proof
-retained and accepts new fields: at `expiresAt` with no verdict obtained (VS-4 refuses work on an expired request, so
-waiting for `verdictValidUntil` would hold a live struct for nothing; parts held below the threshold are dropped, since
-a new `verdictValidUntil` makes another `PqzVerdict`), or when an obtained verdict expires or its epoch passes. A
-verdict obtained before `expiresAt` is kept and used until its own `validUntil`. The node never
+`409 IDEMPOTENCY_MISMATCH`. It is usable (Codex R6-2, R7-4, R7-5) while its `verifier` and `pqzVerifierEpoch` are the
+token's current ones (read at each new block, as the attach check) and either its `expiresAt` has not passed or a
+verdict over it is held (a single key's, or parts reaching the threshold) whose `validUntil` and epoch are current.
+When it stops being usable, the job returns to `POOL_REQUEST_AUTH` with its proof retained and accepts new fields at
+once: (a) at `expiresAt` with no verdict held, the node stops dispatching that request (VS-4 refuses work on it) but
+keeps its verified parts and still fetches delayed results by id (VS-21, within VS-23's retention) for the same
+verdict digest while that digest's `validUntil` and epoch are current, assembling them (VS-52) with any later part over
+it; the first usable verdict, over the old digest or a replacement's, is used (no signature binds when the node
+received it); (b) when a held verdict expires or its epoch passes; (c) when the token's verifier or epoch changes,
+before the first result or after: results of the old epoch are discarded, the proof kept, and a fresh attachment for
+the new verifier and epoch is accepted immediately, unless the new quorum puts the continuation over the cap, when the
+job waits as `POOL_QUORUM_UNFIT` (above) with no request until a fitting quorum is set. The node never
 signs, edits or relaxes the request: the authorization is the depositor's, the node only checks and carries it.
 It returns the job as `POOL_REPROVE` (a fresh `ctx`) only when the pool struct's `validUntilBlock` has passed or a
 proof-bound input changed (a key version the statement reads, a root that left its window, the parent record), never
@@ -1853,13 +1890,24 @@ no `POOL_REPROVE`, then the restarted wallet, holding no `uid`, asking a **separ
 process holding the `submit` credential, itself restarted and recovering the `uid` by resending its original
 submission), checking the handed inputs and signing a fresh depositor request over the same proof, and the submitter
 posting it **through `POST /v1/jobs/{uid}/request-auth`** twice (one verdict request, the second call `200` with the
-same snapshot), and completion; a fresh install completing the same job over the submitter's retained proof; a fresh
-install with no submitter answering proving afresh, its new job completing, the old job `dead` only once that
-completion is final; the wallet refusing a handoff whose struct names another deposit or leaf or whose statement its
+same snapshot), and completion; a fresh install completing the same job over the submitter's retained proof, which it
+verifies locally first (no recorded `proofHash`); the same handoff with the proof changed in one place and its
+`proofHash` correctly recomputed: zero request signatures, the wallet proving afresh (Codex R7-3); a fresh install with
+no submitter answering proving afresh, a replacement completion first observed and then reorged out, then one that
+becomes final: the old job `consumed` (never `dead`), the deposit reconciled from the final `PoolDeposited` only
+(Codex R7-6); the wallet refusing a handoff whose struct names another deposit or leaf or whose statement its
 builder does not rebuild; **request expiry before any verdict** (Codex R6-2): a request expiring at 12:02 with
 `verdictValidUntil` 12:10, the verifier unavailable until 12:03: at 12:02 the job is `POOL_REQUEST_AUTH` again with
 the proof kept, a replacement attached at 12:03 accepted, delivered twice with one verdict dispatch, and completed; a
-verdict obtained at 12:01 used after 12:02, until 12:10, with no return to `POOL_REQUEST_AUTH`; `422` for a time not a
+verdict obtained at 12:01 used after 12:02, until 12:10, with no return to `POOL_REQUEST_AUTH`; **a delayed second
+part** (Codex R7-5): a two-member quorum both signing the same verdict by 12:01 (`validUntil` 12:10), one part received
+before the request expires at 12:02, the second available on the direct result endpoint at 12:03, the depositor
+offline: no dispatch of the expired request after 12:02, the first part kept, the second fetched at 12:03, the verdict
+assembled and the job completed with no new request signature; **a rotation before the first result** (Codex R7-4):
+an attachment for verifier A at epoch 7 expiring at 12:10, the token switched to a fitting verifier B at epoch 8 at
+12:01 with no result yet: `POOL_REQUEST_AUTH` at once, a replacement for B at epoch 8 accepted at 12:02 (no `409`),
+a late A result discarded, completion; the same switch to a B whose quorum puts the step 2 over the cap:
+`POOL_QUORUM_UNFIT`, no request, an attachment refused with `422`; `422` for a time not a
 multiple of 60, `expiresAt` after `verdictValidUntil` or not in the future, and either beyond a signer's VS-4 limit;
 negatives: a request signed by another UA, for another verifier or epoch, or over another
 statement or proof refused with `422` and the job still waiting; the call from another namespace `404`; a `poolNoteOut`
@@ -2047,8 +2095,10 @@ at slots 8–15) admitted at `n2560-kmax16384`'s maximum step-2 proof where the 
 2,041 admissible lists enumerated by the ordinary `requireAuthorized` predicate, the pre-funding budget test asserting
 the worst floor seven EOAs followed by one `mldsa65` at 15,410,072 at the 234,238 B budget, the landing test that list
 over a valid proof with the floor asserted from its actual encoded length (15,182,744 at the measured 230,686 B),
-accepted by `requireAuthorized` and landing on the SCaaS testnet's profile on a local Nethermind node, with and
-without the ML-DSA precompile (R6-5), and an additional
+accepted by `requireAuthorized` and landing on the SCaaS testnet's profile on a local Nethermind node with the ML-DSA
+precompile; on the software profile that verifier refused at registration (47,963,500 over 12,000,000), and a
+registrable versioned verifier of seven EOAs and one cached `mldsa65`, all required, landing the same encoded signing
+list, the standard-side gas and both inclusion limits asserted in both landings (R6-5, R7-2), and an additional
 signature after the threshold (eight EOAs then one `mldsa65`) refused by it; the cap-crossing verifier of §10 (one EOA
 and seven `mldsa65` of weight 1, then one `mldsa65` of weight 8) refused before step 1 with zero sends (16,858,008),
 the heavy member at slot 0 admitted as its positive control (16,651,160) (R4-5, R5-1); a `webauthn-p256` member's part at its
@@ -2056,17 +2106,24 @@ committed descriptor bound used, a part at the next canonical encoded length abo
 broadcast, and a member with no committed bound admitted only through a quorum without it (R4-6); §10's transport
 pins, each on one mailbox asked in JSON then in ABI: the member boundary (a 32,416 B committed WebAuthn bound counted in
 JSON, framed `part` 65,514 B; 32,448 B not in JSON, counted in ABI), the single-key boundary sized as the `verdict`
-outcome (32,416 B: 65,537 B in JSON, ABI selected, the deposit admitted with its requests in ABI; 32,384 B in JSON),
-and a 65,536 B bound counted in neither encoding as a member or a single-key verifier (R5-5, R6-3); a relayed step 2 whose verdict expires with the depositor offline,
+outcome with its full `UASig` (96-byte `keyData`, each fixture accepted by `requireAuthorized`; 32,320 B: 65,537 B in
+JSON, ABI selected, the deposit admitted with its requests in ABI; 32,288 B in JSON, 65,473 B), and a 65,536 B bound
+counted in neither encoding as a member or a single-key verifier (66,724 B in ABI) (R5-5, R6-3, R7-1); a relayed step 2 whose verdict expires with the depositor offline,
 across a node restart: `waiting` with `POOL_REQUEST_AUTH`, the proof kept, no `POOL_REPROVE`, then the restarted
 wallet, holding no `uid`, completing it through a separate server-side submitter (restarted, `uid` recovered by
 resending its original submission) by PQP-94's handoff: inputs handed, checked, a fresh depositor request over the
 same proof signed and returned, attached through `POST /v1/jobs/{uid}/request-auth`, delivered twice with one verdict
-request, and completion; a fresh install completing the same job over the retained proof, and with no submitter
-answering proving afresh, the old job `dead` only once the new completion is final; a handoff naming another deposit
-or leaf refused by the wallet (R6-1); the request expiring at 12:02 before any verdict (`verdictValidUntil` 12:10,
-verifier back at 12:03): `POOL_REQUEST_AUTH` again at 12:02, a replacement at 12:03 accepted, delivered twice with one
-dispatch, completed; a verdict obtained at 12:01 used until 12:10; the expiry checks' `422`s (R6-2); with PQP-94's
+request, and completion; a fresh install completing the same job over the retained proof after verifying it locally,
+and with no submitter answering proving afresh; a handoff naming another deposit or leaf refused by the wallet
+(R6-1); a handed-over proof with one change and its `proofHash` correctly recomputed: zero request signatures (R7-3);
+a replacement completion observed, then reorged out, then one that becomes final: the old job `consumed`, never
+`dead`, the deposit reconciled from the final `PoolDeposited` (R7-6); the request expiring at 12:02 before any verdict
+(`verdictValidUntil` 12:10, verifier back at 12:03): `POOL_REQUEST_AUTH` again at 12:02, a replacement at 12:03
+accepted, delivered twice with one dispatch, completed; a verdict obtained at 12:01 used until 12:10; the expiry
+checks' `422`s (R6-2); a two-member quorum's second part fetched at 12:03 after the request expired at 12:02, the
+depositor offline: the verdict assembled and used, no new request signature (R7-5); a rotation to a fitting verifier
+before the first result: the replacement accepted at once, old-epoch results discarded, completed; the same rotation
+to a quorum over the cap: `POOL_QUORUM_UNFIT` (R7-4); with PQP-94's
 negatives (another signer, verifier, epoch, statement or proof; another namespace); a `poolNoteOut` renewal signed by
 the node's own lane key with nobody online; a step 1 renewed with its unexpired `pqzAuth` (R4-7, R5-3, R5-4); the node's warm scoped-key cache across a branch replacement
 with the same key and another registration proof, zero parent sends (R5-2); a note-only payment request issued by a
@@ -2219,11 +2276,14 @@ sequenceDiagram
     the maxima are taken; a WebAuthn member only at the maximum assertion length its authenticated descriptor commits
     to, else not counted; a member counted only when a configured result path carries its largest framed part in a
     selectable encoding, sized as the outcome that signer returns (a single-key verifier's `verdict` with its full
-    `UASig`, a member's `part`); each part checked against its member's bound before assembly and the final encoded bytes
+    kind-specific `UASig`, a WebAuthn signer's 96-byte `keyData` included, each fixture accepted by
+    `requireAuthorized`; a member's `part`); each part checked against its member's bound before assembly and the final encoded bytes
     before every broadcast; calldata-only ceilings labelled apart from attainable quorums; the budget pins asserted at
-    the maximum proof and the landing pins at a valid proof's actual length; and §18 Q9 (a)'s wait
+    the maximum proof and the landing pins at a valid proof's actual length, each fixture verifier registrable on its
+    profile (the 16-slot one on the precompile profile, its registration refusal pinned on the software profile, a
+    seven-EOA and one-`mldsa65` verifier landing there); and §18 Q9 (a)'s wait
     applied to a pending step 2 as to step B and the link (Codex RR-13, R2-1, R2-7, R2-10, R3-7, R4-5, R4-6, R4-8,
-    R5-1, R5-5, R6-3, R6-5; §10, PQP-62, PQP-91, PQP-94).
+    R5-1, R5-5, R6-3, R6-5, R7-1, R7-2; §10, PQP-62, PQP-91, PQP-94).
 42. Ruling 16 applied to fee recipients at payment: a refused or frozen fee recipient makes the paying entry wait
     (Codex RR-1; §6).
 43. The full stored-node path (66 slots) budgeted for every association insert where `poolAssocStep() = 2`, with no
@@ -2258,9 +2318,12 @@ sequenceDiagram
     authority by request class: step 1 and a ragequit by their unexpired `pqzAuth` / `poolAuth`, a `poolNoteOut` by
     either authorized subject (the node's bound lane key included), a step 2 only by the depositor's signer on the
     wallet side (never a subject key on the node, NODE-GEN-01), held `waiting` (`POOL_REQUEST_AUTH`) with its proof
-    until that request is attached (item 51), and returned there with the proof kept when an attached request reaches
-    its `expiresAt` with no verdict obtained, a verdict obtained before then kept until its own `validUntil` (Codex
-    R2-10, R3-8, R4-7, R5-3, R6-2; PQP-63, PQP-91, PQP-94).
+    until that request is attached (item 51), and returned there with the proof kept, a replacement accepted at once,
+    when the attached request stops being usable: at its `expiresAt` with no verdict held (dispatch stopped, its verified
+    parts kept and delayed results for the same digest still collected while that digest is current), when a held
+    verdict expires or its epoch passes, or when the token's verifier or epoch changes (old-epoch results discarded;
+    `POOL_QUORUM_UNFIT` first when the new quorum does not fit) (Codex R2-10, R3-8, R4-7, R5-3, R6-2, R7-4, R7-5;
+    PQP-63, PQP-91, PQP-94).
 49. Every continuation priced at the verifier's maximum proof length of its relation, set and matrix (`max_len`,
     generated into the vectors) rather than a measured proof or a prover limit with retries; the consequence stated
     (a verifier whose quorum puts step 2 over leaves the token without SDK hidden deposits, self-deposits included,
@@ -2276,8 +2339,10 @@ sequenceDiagram
     asked signer's VS-4 limits), rather than a new submission, which `NODE-JOB-04` would answer with
     `IDEMPOTENCY_MISMATCH` or `PREVIOUS_GENERATION_LIVE`; called by the job's original submitter (the `submit`
     credential stays server-side, NODE-ADM-06), which hands the depositor's wallet the retained request inputs by
-    deposit identity and receives its signature (an SDK handoff off the node); a fresh install without such a
-    submitter proves step 2 afresh; the node spec carries the route (Codex R5-4, R6-1, R6-2; PQP-91, PQP-94).
+    deposit identity and receives its signature (an SDK handoff off the node), the wallet signing only over a proof it
+    recorded for that statement or verified locally; a fresh install without such a submitter proves step 2 afresh,
+    the old job then `consumed` (G6), never `dead` for it, the deposit reconciled from the final event; the node spec
+    carries the route (Codex R5-4, R6-1, R6-2, R7-3, R7-6; PQP-91, PQP-94).
 
 ## 18. Open questions for the owner
 
