@@ -30,8 +30,8 @@ MUTANTS = [
        "    for r in rows.iter() {\n")],
      TUI),
     ("the key-locked line not drawn",
-     [("clients/scaas-tui/src/ui/backup.rs", "        .chain(c.locked.iter().map(",
-       "        .chain(c.locked.iter().take(0).map(")],
+     [("clients/scaas-tui/src/ui/backup.rs", "            c.locked\n                .iter()\n",
+       "            c.locked\n                .iter()\n                .take(0)\n")],
      TUI),
 ]
 
