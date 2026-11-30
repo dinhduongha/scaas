@@ -40,6 +40,84 @@ FX_RECIPIENT = "address(0x1111111111111111111111111111111111111111)"
 FX_RELAYER = "address(0x2222222222222222222222222222222222222222)"
 MUTANTS = [
     (
+        "circuit: the nullifier's nk a free variable",
+        [
+            (
+                C,
+                "    let nf_c = ph.hash2(&mut c, TAG_NF, nk, index)?;\n",
+                "    let nk2 = c.create_variable(wit.cheat.nk_nf.unwrap_or(wit.nk))?;\n"
+                "    let nf_c = ph.hash2(&mut c, TAG_NF, nk2, index)?;\n",
+            )
+        ],
+        rs("nullifier_from_another_nk_refused"),
+        "nullifier_from_another_nk_refused",
+    ),
+    (
+        "circuit: the nullifier's index a free variable",
+        [
+            (
+                C,
+                "    let nf_c = ph.hash2(&mut c, TAG_NF, nk, index)?;\n",
+                "    let i2 = c.create_variable(wit.cheat.index_nf.unwrap_or(Fr::from(wit.index())))?;\n"
+                "    let nf_c = ph.hash2(&mut c, TAG_NF, nk, i2)?;\n",
+            )
+        ],
+        rs("nullifier_from_another_index_refused"),
+        "nullifier_from_another_index_refused",
+    ),
+    (
+        "circuit: the owner a free variable, not hash2(OWNER, nk, 0)",
+        [
+            (
+                C,
+                "    let a = ph.hash2(&mut c, TAG_OWNER, nk, zero)?;\n",
+                "    let a = c.create_variable(wit.cheat.owner.unwrap_or(owner(wit.nk)))?;\n",
+            )
+        ],
+        rs("owner_not_from_nk_refused"),
+        "owner_not_from_nk_refused",
+    ),
+    (
+        "circuit: the path bit without its boolean gate",
+        [
+            (
+                C,
+                "        let b: Variable = c.create_boolean_variable(wit.bits[h])?.into();\n",
+                "        let b: Variable = c.create_variable(match wit.cheat.bit0 {\n"
+                "            Some(x) if h == 0 => x,\n"
+                "            _ => Fr::from(wit.bits[h]),\n"
+                "        })?;\n",
+            )
+        ],
+        rs("path_bit_not_boolean_refused"),
+        "path_bit_not_boolean_refused",
+    ),
+    (
+        "circuit: the change note's label a free variable",
+        [
+            (
+                C,
+                "    let cl = leaf_gadget(&mut c, &ph, change, label, a, rho2)?;\n",
+                "    let label2 = c.create_variable(wit.cheat.label2.unwrap_or(wit.label))?;\n"
+                "    let cl = leaf_gadget(&mut c, &ph, change, label2, a, rho2)?;\n",
+            )
+        ],
+        rs("change_label_changed_refused"),
+        "change_label_changed_refused",
+    ),
+    (
+        "circuit: no fee range check",
+        [(C, "    c.enforce_in_range(fee, RANGE_BITS)?;\n", "")],
+        rs("fee_out_of_range_refused"),
+        "fee_out_of_range_refused",
+    ),
+    (
+        "circuit: no amount range check",
+        [(C, "    c.enforce_in_range(w, RANGE_BITS)?;\n", "")],
+        rs("amount_out_of_range_refused"),
+        "amount_out_of_range_refused",
+    ),
+    (
         "circuit: the change note's owner free (in-pool transfer)",
         [
             (
@@ -114,6 +192,12 @@ MUTANTS = [
         [(P, "ROOTS = 30;", "ROOTS = 31;")],
         sol("test_rejectsStaleRoot"),
         "test_rejectsStaleRoot",
+    ),
+    (
+        "pool: the nullifier set not read",
+        [(P, "        if (spent[nullifier]) revert NullifierSpent();\n", "")],
+        sol("test_rejectsSecondProofOfSpentNote"),
+        "test_rejectsSecondProofOfSpentNote",
     ),
     (
         "pool: the nullifier not stored",

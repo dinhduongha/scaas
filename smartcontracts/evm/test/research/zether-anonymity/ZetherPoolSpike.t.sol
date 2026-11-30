@@ -129,6 +129,16 @@ contract ZetherPoolSpikeTest is Test {
         _withdraw(x);
     }
 
+    /// E-1: another proof of the same note (the full withdraw after the partial one): the nullifier is the note's,
+    /// whatever the proof, amount or blinding.
+    function test_rejectsSecondProofOfSpentNote() public {
+        _withdraw(_w("positive"));
+        W memory x = _w("full");
+        assertEq(x.nf, _w("positive").nf);
+        vm.expectRevert(ZetherPoolSpike.NullifierSpent.selector);
+        _withdraw(x);
+    }
+
     /// A root the pool never had (a proof on a wrong path proves another root; the circuit refuses the path itself,
     /// `tests/withdraw.rs::wrong_path_unsatisfiable`).
     function test_rejectsUnknownRoot() public {

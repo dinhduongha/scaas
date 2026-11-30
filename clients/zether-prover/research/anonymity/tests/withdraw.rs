@@ -2,12 +2,12 @@
 //! The withdraw circuit (grade Z-c): the positive control first, then one change per negative.
 
 use ark_bls12_381::{Bls12_381, Fr};
-use ark_ff::One;
+use ark_ff::{One, Zero};
 use jf_plonk::proof_system::{PlonkKzgSnark, UniversalSNARK};
 use jf_plonk::transcript::SolidityTranscript;
 use jf_relation::Circuit;
-use zether_anonymity_spike::circuit::{build, constrain, Poseidon, WithdrawWitness};
-use zether_anonymity_spike::poseidon::hash2;
+use zether_anonymity_spike::circuit::{build, constrain, leaf, owner, Poseidon, WithdrawWitness};
+use zether_anonymity_spike::poseidon::{hash2, TAG_NF};
 use zether_anonymity_spike::spike::{example_witness, prover_rng, setup};
 use zether_anonymity_spike::transcript::PoolTranscript;
 
@@ -152,7 +152,6 @@ fn pool_transcript_pins_widths_and_equals_jellyfish() {
 /// at 2 (without the position, spending one would make the other unspendable).
 #[test]
 fn nullifier_bound_to_position() {
-    use zether_anonymity_spike::circuit::{leaf, owner};
     use zether_anonymity_spike::tree::Tree;
     let mut w2 = example_witness();
     let note = leaf(Fr::from(w2.v), w2.label, owner(w2.nk), w2.rho);
@@ -187,7 +186,6 @@ fn nullifier_bound_to_position() {
 /// safe. A change note for another owner is refused.
 #[test]
 fn change_note_for_another_owner_refused() {
-    use zether_anonymity_spike::circuit::{leaf, owner};
     let mut wit = example_witness();
     let other = owner(Fr::from(0xbeefu64));
     wit.cheat.owner2 = Some(other);
@@ -197,4 +195,102 @@ fn change_note_for_another_owner_refused() {
         .unwrap()
         .check_circuit_satisfiability(&pi)
         .is_err());
+}
+
+// E-1: each binding that stops a double spend or a forged note, against the value a cheating prover would choose for a
+// free variable (`Cheat`); the relation fixes each, so each is refused. Each has a mutant that frees the variable.
+
+fn refused(wit: &WithdrawWitness, pi: [Fr; 6]) -> bool {
+    constrain(wit, pi)
+        .unwrap()
+        .check_circuit_satisfiability(&pi)
+        .is_err()
+}
+
+/// A nullifier from another `nk`: one note would have a fresh nullifier per chosen `nk`.
+#[test]
+fn nullifier_from_another_nk_refused() {
+    let mut wit = example_witness();
+    let nk2 = wit.nk + Fr::one();
+    wit.cheat.nk_nf = Some(nk2);
+    let mut pi = wit.public_inputs();
+    pi[1] = hash2(TAG_NF, nk2, Fr::from(wit.index()));
+    assert!(refused(&wit, pi));
+}
+
+/// A nullifier from another index: the same.
+#[test]
+fn nullifier_from_another_index_refused() {
+    let mut wit = example_witness();
+    let i2 = Fr::from(wit.index() + 1);
+    wit.cheat.index_nf = Some(i2);
+    let mut pi = wit.public_inputs();
+    pi[1] = hash2(TAG_NF, wit.nk, i2);
+    assert!(refused(&wit, pi));
+}
+
+/// The payer knows the note's opening, not its `nk`: with `a` free he would spend the payee's note with his own `nk`.
+#[test]
+fn owner_not_from_nk_refused() {
+    let mut wit = example_witness();
+    let victim = owner(wit.nk);
+    wit.nk = Fr::from(0xa77ac4u64);
+    wit.cheat.owner = Some(victim);
+    let mut pi = wit.public_inputs();
+    pi[2] = leaf(wit.change(), wit.label, victim, wit.rho2);
+    assert!(refused(&wit, pi));
+}
+
+/// A level-0 path bit that is not a bit: `left = cur + b (sib - cur)`, `right = cur + sib - left` give any pair with the
+/// sum `cur + sib`, so a fake leaf `F` with `sib = L2 + L3 - F` reaches the real node `hash2(NODE, L2, L3)`: a note of
+/// any value under the real root.
+#[test]
+fn path_bit_not_boolean_refused() {
+    let mut wit = example_witness();
+    let (l2, l3) = (
+        leaf(Fr::from(wit.v), wit.label, owner(wit.nk), wit.rho),
+        Fr::from(103u64),
+    );
+    wit.v = 1_000_000;
+    let fake = leaf(Fr::from(wit.v), wit.label, owner(wit.nk), wit.rho);
+    let sib = l2 + l3 - fake;
+    let b = (l2 - fake) / (sib - fake);
+    wit.path[0] = sib;
+    wit.cheat.bit0 = Some(b);
+    let mut pi = wit.public_inputs();
+    pi[1] = hash2(TAG_NF, wit.nk, b + Fr::from(wit.index()));
+    assert!(refused(&wit, pi));
+}
+
+/// The change note under another label: value moved onto another deposit's label (ragequit, exclusion).
+#[test]
+fn change_label_changed_refused() {
+    let mut wit = example_witness();
+    let label2 = wit.label + Fr::one();
+    wit.cheat.label2 = Some(label2);
+    let mut pi = wit.public_inputs();
+    pi[2] = leaf(wit.change(), label2, owner(wit.nk), wit.rho2);
+    assert!(refused(&wit, pi));
+}
+
+/// `fee = r - 1`, `w = v + 1`: change 0 in range, the recipient paid more than the note.
+#[test]
+fn fee_out_of_range_refused() {
+    let wit = example_witness();
+    let mut pi = wit.public_inputs();
+    pi[3] = Fr::from(wit.v + 1);
+    pi[4] = -Fr::one();
+    pi[2] = leaf(Fr::zero(), wit.label, owner(wit.nk), wit.rho2);
+    assert!(refused(&wit, pi));
+}
+
+/// `w = r - 1`, `fee = v + 1`: the same with the roles swapped.
+#[test]
+fn amount_out_of_range_refused() {
+    let wit = example_witness();
+    let mut pi = wit.public_inputs();
+    pi[3] = -Fr::one();
+    pi[4] = Fr::from(wit.v + 1);
+    pi[2] = leaf(Fr::zero(), wit.label, owner(wit.nk), wit.rho2);
+    assert!(refused(&wit, pi));
 }

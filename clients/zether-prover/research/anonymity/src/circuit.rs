@@ -14,8 +14,8 @@ use crate::tree::DEPTH;
 use ark_bls12_381::Fr;
 use ark_ff::{PrimeField, Zero};
 use jf_relation::constants::GATE_WIDTH;
-use jf_relation::gates::Gate;
-use jf_relation::{BoolVar, Circuit, CircuitError, PlonkCircuit, Variable};
+use jf_relation::gates::{CondSelectGate, Gate};
+use jf_relation::{Circuit, CircuitError, PlonkCircuit, Variable};
 
 pub const RANGE_BITS: usize = 64;
 
@@ -134,6 +134,20 @@ fn leaf_gadget(
     h.hash2(c, TAG_LEAF, l, r)
 }
 
+/// `x0 + b (x1 - x0)`: Jellyfish's `conditional_select` gate (`CondSelectGate`, wires `[b, x0, b, x1, y]`) with the
+/// witness computed for any `b`, so the booleanity of `b` rests on its own gate, never on the witness generator's check.
+fn select(
+    c: &mut PlonkCircuit<Fr>,
+    b: Variable,
+    x0: Variable,
+    x1: Variable,
+) -> Result<Variable, CircuitError> {
+    let (bv, v0, v1) = (c.witness(b)?, c.witness(x0)?, c.witness(x1)?);
+    let y = c.create_variable(v0 + bv * (v1 - v0))?;
+    c.insert_gate(&[b, x0, b, x1, y], Box::new(CondSelectGate))?;
+    Ok(y)
+}
+
 /// `sum_h 2^h bits[h]`: one gate for the first four bits, then one per three (11 gates for 32 bits).
 fn pack_bits(c: &mut PlonkCircuit<Fr>, bits: &[Variable]) -> Result<Variable, CircuitError> {
     let pow = |h: usize| Fr::from(1u64 << h);
@@ -183,6 +197,16 @@ pub fn nullifier(nk: Fr, index: u64) -> Fr {
 pub struct Cheat {
     /// the change note's owner (E-2's default: the change note's owner is the spender's `a`)
     pub owner2: Option<Fr>,
+    /// the `nk` the nullifier is computed from (the relation: the note's own `nk`)
+    pub nk_nf: Option<Fr>,
+    /// the index the nullifier is computed from (the relation: the path bits)
+    pub index_nf: Option<Fr>,
+    /// the note's owner `a` (the relation: `hash2(OWNER, nk, 0)`)
+    pub owner: Option<Fr>,
+    /// the value of the level-0 path bit (the relation: boolean)
+    pub bit0: Option<Fr>,
+    /// the change note's label (the relation: the spent note's label)
+    pub label2: Option<Fr>,
 }
 
 #[derive(Clone)]
@@ -256,9 +280,9 @@ pub fn constrain(wit: &WithdrawWitness, pi: [Fr; 6]) -> Result<PlonkCircuit<Fr>,
     let mut bits = Vec::with_capacity(DEPTH);
     for h in 0..DEPTH {
         let sib = c.create_variable(wit.path[h])?;
-        let b: BoolVar = c.create_boolean_variable(wit.bits[h])?;
-        bits.push(b.into());
-        let left = c.conditional_select(b, cur, sib)?;
+        let b: Variable = c.create_boolean_variable(wit.bits[h])?.into();
+        bits.push(b);
+        let left = select(&mut c, b, cur, sib)?;
         // right = cur + sib - left, one gate
         let right = c.lc(
             &[cur, sib, left, zero],
