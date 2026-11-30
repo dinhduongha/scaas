@@ -22,7 +22,10 @@ import {SdkGasMeter} from "../gas/SdkGasMeter.sol";
 ///   at 64 members and the same counts of wraps (one at least); each line's worst neighbouring slope,
 ///   `app_3_createSession_per_item_flat` (a member) and `app_3_createSession_per_also_flat` (a wrap), the intercept
 ///   `app_3_createSession_used_flat` (the line `b + members x slope + wraps x slope'` at or above every point of both lines) and
-///   its excess at 64 members and 64 wraps `app_3_createSession_overshoot_flat`;
+///   its excess at 64 members and 64 wraps `app_3_createSession_overshoot_flat`; three points inside the grid too,
+///   `app_3_createSession_m<M>w<W>_used_flat` at (2, 2), (8, 8) and (32, 32), each from the state before any creation (no
+///   member indexed: the dearest case), in the intercept's fit (review R2-B-5: a wrap beside few members costs more than
+///   the wraps' line at 64 members said);
 /// - `storeMessage` at a 64-B envelope `app_storeMessage_used_pqchat` (with `_regular`, `_state`) and its whole-gas slope a
 ///   byte up to 5,100 B (an ML-DSA-65 envelope of a 1,024-B bucket, spec §11; that point `app_storeMessage_size5100_pqchat`)
 ///   `app_storeMessage_per_byte_pqchat`.
@@ -89,6 +92,18 @@ contract PqChatSdkGasTest is PqChatBase {
         for (uint8 i = 6; ids.length < n[6]; ++i) {
             _member(i);
         }
+        // review R2-B-5: three points inside the grid, (2, 2), (8, 8) and (32, 32), each from this state (no member indexed
+        // yet: the dearest case) and put back after it
+        uint256 fresh = vm.snapshotState();
+        uint256[3] memory inner = [uint256(2), 8, 32];
+        uint256[3] memory gi;
+        for (uint256 k; k < 3; ++k) {
+            string memory c = vm.toString(inner[k]);
+            gi[k] = _createMeasured(
+                string.concat("app_3_createSession_m", c, "w", c, "_used_flat"), inner[k], inner[k], uint64(k + 15)
+            );
+            vm.revertToState(fresh);
+        }
         // the members' line at one wrap, then the wraps' line at 64 members
         uint256[7] memory gm;
         uint256[7] memory gw;
@@ -113,10 +128,17 @@ contract PqChatSdkGasTest is PqChatBase {
             a = sm * 64 + sw * ws[k];
             if (gw[k] > a && gw[k] - a > b) b = gw[k] - a;
         }
+        for (uint256 k; k < 3; ++k) {
+            uint256 a = (sm + sw) * inner[k];
+            if (gi[k] > a && gi[k] - a > b) b = gi[k] - a;
+        }
         assertGt(b, 0, "a positive intercept");
         for (uint256 k; k < 7; ++k) {
             assertGe(b + sm * n[k] + sw, gm[k], "the line at or above every members' point");
             assertGe(b + sm * 64 + sw * ws[k], gw[k], "the line at or above every wraps' point");
+        }
+        for (uint256 k; k < 3; ++k) {
+            assertGe(b + (sm + sw) * inner[k], gi[k], "the line at or above every point inside the grid");
         }
         _pin("app_3_createSession_per_item_flat", sm);
         _pin("app_3_createSession_per_also_flat", sw);
@@ -133,5 +155,6 @@ contract PqChatSdkGasTest is PqChatBase {
             abi.encodeCall(IPqChat.storeMessage, (1, bytes8(keccak256("hi")), new bytes(5100)))
         );
         _pin("app_storeMessage_per_byte_pqchat", (hi - lo + 5100 - 64 - 1) / (5100 - 64));
+
     }
 }

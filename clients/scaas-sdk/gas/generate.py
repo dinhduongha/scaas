@@ -160,7 +160,8 @@ def per_item_also(inputs, m, src, kind, entry, lane, row):
     its own line at the first count's largest: its whole-gas slope the harness's `<kind>_<entry>_per_also_<variant>` (the
     row's intercept fitted by the harness over both lines), its regular slope the steepest between two neighbouring points
     `<kind>_<entry>_also<W>_<lane>_<variant>_regular`, its `measured_max` the largest W. The row's regular line is then
-    checked at or above every such point (the first count at its measured largest). Sets `item_also` and `per_item_also`."""
+    checked at or above every such point (the first count at its measured largest) and every point inside the grid,
+    `<kind>_<entry>_m<M>w<W>_<lane>_<variant>_regular` (review R2-B-5). Sets `item_also` and `per_item_also`."""
     item = inputs.get("per_item_also", {}).get(f"{kind}:{entry}")
     if item is None:
         return
@@ -180,6 +181,13 @@ def per_item_also(inputs, m, src, kind, entry, lane, row):
         for p in pts.values():
             for w, k in p.items():
                 line = row["regular"]["measured"] + row["per_item"]["regular"] * top + slope * w
+                if line < m[k]:
+                    raise SystemExit(f"{kind} {entry}: the regular line {line} is below {k} {m[k]}")
+        # review R2-B-5: the points inside the grid, `<kind>_<entry>_m<M>w<W>_<lane>_<variant>_regular`, under it too
+        inner = re.compile(rf"^{re.escape(kind)}_{re.escape(entry)}_m(\d+)w(\d+)_{lane}_.+_regular$")
+        for k in m:
+            if hit := inner.match(k):
+                line = row["regular"]["measured"] + row["per_item"]["regular"] * int(hit[1]) + slope * int(hit[2])
                 if line < m[k]:
                     raise SystemExit(f"{kind} {entry}: the regular line {line} is below {k} {m[k]}")
     row["item_also"] = item

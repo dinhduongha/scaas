@@ -743,8 +743,8 @@ secret is created** (owner 2026-11-27; BUILT: `scaas-profile` `first_run_default
 
 <a id="CLI-UPR-06"></a>**CLI-UPR-06** — **A profile is open in at most one instance; instances meet only over the network** (owner
 2026-11-27; BUILT: the instance lock, `scaas-profile` `tests/lock.rs`; the two-instance PqChat end-to-end test, `pqchat-core`
-`e2e_two_instances_two_profiles`, plan W8, local: green on anvil 1.8.5, and on anvil 1.9.0 since `be110c9d0` (the fixture
-opted in to the reference table under the EIP-8037 gas ruling; review B-8)). A lock file in the profile's directory; a second instance opening the same profile is refused with
+`e2e_two_instances_two_profiles`, plan W8, local: green on anvil 1.8.5, and on anvil 1.9.0 since `676116204` (the fixture's
+chain carries its ML-DSA-65 cached-path verify row; review X-1, re-review X-4)). A lock file in the profile's directory; a second instance opening the same profile is refused with
 `ProfileInUse`. Instances with different profiles work together only over PqChat, Matrix and the node, with no local side channel,
 so two-person chat is tested on one machine.
 

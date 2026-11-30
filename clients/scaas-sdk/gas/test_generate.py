@@ -216,6 +216,17 @@ def main():
         list(t) == [("app", "createSession", False)] and t[("app", "createSession", False)]["regular"]["gas"] == 1_000
     ), t
     assert refused(lambda: table(u, kinds=("app",), entries=("createSession",), native=nat))
+    # review R2-B-5: the committed measurement's points inside the createSession grid are under the row's regular line; one
+    # raised above it refuses the table (the control: as measured, it builds)
+    import json
+
+    with open(os.path.join(generate.ROOT, "clients", "scaas-sdk", "gas", "inputs.json")) as f:
+        inputs = json.load(f)
+    with open(os.path.join(generate.ROOT, inputs["measurements"])) as f:
+        real = json.load(f)
+    key = "app_3_createSession_m8w8_used_flat_regular"
+    assert key in real and not refused(lambda: generate.table(inputs, real)), "control"
+    assert refused(lambda: generate.table(inputs, dict(real, **{key: real[key] * 10}))), "a point inside the grid above"
     print("[test_generate] ok")
 
 

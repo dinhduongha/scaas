@@ -583,7 +583,8 @@ under CLI-SDK-36 and CLI-PQC-18; the owner may override; BUILT on branch `pqchat
   describe it, review B-3). `fit` halves a creation's wraps on `GasAboveTxCap` (a cap, the chain's or a lowered `Limits`),
   and the rows follow the wraps sent (a second count). Tests: `tests/session.rs` `chunks_sized_by_the_quote`,
   `plain_rekey_is_the_parents_number_plus_one` (the signer each prepare names); the e2e harness holds every landed call's
-  receipt to its quote (`receipt_within`: the regular split where the receipt carries it; anvil 1.9.0's carries none).
+  receipt to its quote (`receipt_within`: the regular split where the receipt carries it; anvil 1.9.0's carries none, so the
+  regular bound is unchecked on every recorded run: review X-2-open, a run on the local Nethermind copy is the open evidence).
 - **Relayed** (`Path::Relayed`, the default a front-end passes; `Path::Payer(key)` the option). Only the six topic records
   (`net::RELAYED`); `SdkNet` relays through the SDK's `AppCore::relay_app_call` to the chain profile's gateways (door A,
   [NODE-GW-09](../node/gateway.md#NODE-GW-09), which an operator may switch off and which holds an hourly bucket per signing
