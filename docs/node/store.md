@@ -218,6 +218,7 @@ CREATE TABLE job (
   -- digest-bearing kind without its digest would bypass durable G2. CHECK ((payload_hash IS NULL) = (kind = 'tombstone')).
   -- ua_metatx is digest-bearing: digest = the UA digest (mtxDigest / mtxTransferDigest). pqz_call is a direct call like call: digest NULL, call_hash set.
   valid_until     BIGINT NOT NULL,
+  valid_until_block BIGINT,                                       -- pool jobs only: the block bound (NODE-STO-11)
   lane_hint       TEXT,                                           -- NODE-JOB-08
   bus_scope       TEXT NOT NULL DEFAULT 'restricted' CHECK (bus_scope IN ('restricted', 'open', 'public')),
                   -- open "exposes … to admitted peers" (partners); public: also the open mesh
@@ -389,38 +390,55 @@ The job state machine is in [job-api.md#states](job-api.md#states); DEX tables i
 stand as written here: `chain.max_valid_for_secs`, `token.features` value `ua`, `token.reg_cache`, the `/readyz`
 body ([ops.md#health](ops.md#health)), the client-side event-cursor reset action of the integration guide.
 
-<a id="NODE-STO-11"></a>**NODE-STO-11** — **A pool job's pair, its attached request authorizations, their retrieval
-material and their verified parts live in the store while a verdict over them can be used.** Status: **SPECIFIED** (the
+<a id="NODE-STO-11"></a>**NODE-STO-11** — **A pool job's bounds, claim and pair, its attached request authorizations, their
+delivery and retrieval material and its held verdicts live in the store while they can be used.** Status: **SPECIFIED** (the
 node's pool round ships the migration). A waiting pool job is a `job` row (`queued`, `last_error` its reason,
-[NODE-JOB-31](job-api.md#NODE-JOB-31)) whose payload keeps its statement inputs and proof; beside it:
+[NODE-JOB-31](job-api.md#NODE-JOB-31)) whose payload keeps its statement inputs and proof, with one more column,
+`valid_until_block BIGINT` (its block bound, NULL for every other job; `valid_until` stays its time bound,
+[NODE-JOB-30](job-api.md#NODE-JOB-30)); beside it:
 
 ```sql
--- dependent pool jobs (NODE-JOB-32): written in the insert transaction of the pair, deleted with the child's final state
+-- one live claim per pool operation (NODE-JOB-30): inserted in the job's insert transaction, after the idempotency
+-- lookup; deleted in the transaction that makes the job terminal
+CREATE TABLE pool_spend_claim (chain_key TEXT NOT NULL, token TEXT NOT NULL,
+  class TEXT NOT NULL CHECK (class IN ('first_spend', 'link', 'step_b')),
+  claim_key BLOB NOT NULL,               -- the nullifier
+  job_uid BIGINT NOT NULL, PRIMARY KEY (chain_key, token, class, claim_key));
+-- dependent pool jobs (NODE-JOB-32): one parent per child; written in the insert transaction of the group, deleted
+-- with the child's final state
 CREATE TABLE pool_job_dep (chain_key TEXT NOT NULL, child_uid BIGINT NOT NULL, parent_uid BIGINT NOT NULL,
   PRIMARY KEY (chain_key, child_uid));
 -- attached request authorizations of a step 2 (NODE-JOB-35, NODE-JOB-36): seq 0 the first, + 1 per replacement
 CREATE TABLE pool_request_auth (job_uid BIGINT NOT NULL, seq INTEGER NOT NULL,
+  payload_hash BLOB NOT NULL,            -- NODE-JOB-04's hash of the attached fields; kept for the job's retention
   verifier BLOB NOT NULL, pqz_verifier_epoch BIGINT NOT NULL, verdict_valid_until BIGINT NOT NULL, expires_at BIGINT NOT NULL,
-  request_sig BLOB NOT NULL,             -- the UASig as attached (ABI)
-  payload_hash BLOB NOT NULL,            -- NODE-JOB-04's hash of the attached fields (idempotency)
+  request_sig BLOB,                      -- the UASig as attached (ABI); cleared with the retrieval material
   request_id BLOB NOT NULL,              -- VS-2
-  reply_master BLOB,                     -- VS-12, a sealed dispatch; NULL when sent direct only
-  signers TEXT NOT NULL,                 -- the asked signers with the endpoints and stores each was sent to (JSON)
+  sealed INTEGER NOT NULL,               -- 1 = sent sealed (VS-30), on either transport (VS-20)
+  reply_master BLOB,                     -- VS-12; set for every sealed dispatch, NULL iff sealed = 0 or cleared
+  signers TEXT,                          -- the asked signers, the endpoints and stores each was sent to and each one's
+                                         -- delivery state, pending or delivered (JSON); cleared with reply_master
   state TEXT NOT NULL CHECK (state IN ('usable', 'expired', 'discarded')),
   created_at BIGINT NOT NULL, PRIMARY KEY (job_uid, seq));
+-- verified outcomes (NODE-JOB-36): a member's part, or a single verifier's complete verdict
 CREATE TABLE pool_verdict_part (job_uid BIGINT NOT NULL, seq INTEGER NOT NULL, writer BLOB NOT NULL,
-  verdict_digest BLOB NOT NULL, part BLOB NOT NULL, verified_at BIGINT NOT NULL,   -- a part checked as VS-52 checks it
+  kind TEXT NOT NULL CHECK (kind IN ('part', 'verdict')),
+  verdict_digest BLOB NOT NULL, valid_until BIGINT NOT NULL, pqz_verifier_epoch BIGINT NOT NULL,
+  sig BLOB NOT NULL, verified_at BIGINT NOT NULL,  -- the MemberSig or the UASig, checked as VS-52 / VS-10 check it
   PRIMARY KEY (job_uid, seq, writer));
 ```
 
-A `pool_request_auth` row is written before its request's first dispatch and kept, with its parts, while a verdict over
-it can still be used (its digest's `validUntil` and epoch current), not only until `expiresAt`, across a restart and
-across a replacement attachment; it is deleted when that stops or at the job's final state. A restarted node resumes from
-these rows: it fetches each kept request's results by `requestId` and `verdictValidUntil` (direct) or by `resultId(w)`
-from `reply_master` (sealed), and assembles with the kept parts. `reply_master` opens only that request's results, which
-are self-authenticating; it is no key of anyone ([NODE-GEN-01](README.md#NODE-GEN-01)). Pin: a mailbox-only path, a node
-restart between the request's expiry at 12:02 and the second part's arrival at 12:03, the depositor offline: the verdict
-assembled and the job completed.
+A `pool_request_auth` row is written before its request's first dispatch, under the job row's lock. Its retrieval
+material (`request_sig`, `reply_master`, `signers`) and its `pool_verdict_part` rows are kept while a verdict over it can
+still be used (its digest's `validUntil` and epoch current), not only until `expiresAt`, across a restart and across a
+replacement attachment, and cleared when that stops; the row itself, with `payload_hash`, stays until the job row is
+purged, so a repeated attachment is still recognised. A restarted node resumes from these rows: it sends each undelivered
+dispatch of a usable row before its `expiresAt`, fetches each kept request's results by `requestId` and
+`verdictValidUntil` (direct) or by `resultId(w)` from `reply_master` (sealed), evaluates every retained verdict and part
+and uses the first usable verdict. `reply_master` opens only that request's results, which are self-authenticating; it is
+no key of anyone ([NODE-GEN-01](README.md#NODE-GEN-01)). Pin: a mailbox-only path, a node restart between the request's
+expiry at 12:02 and the second part's arrival at 12:03, the depositor offline: the verdict assembled and the job
+completed.
 
 ### <a id="mesh-tables"></a>4.1 Mesh tables
 
