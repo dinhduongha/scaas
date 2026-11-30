@@ -1126,6 +1126,58 @@ full matrix holds the machine for hours beside other heavy work.
 what ran where.
 **Source.** Owner ruling 2026-11-29.
 
+<a id="ARCH-POS-33"></a>
+### ARCH-POS-33 — Gas under EIP-8037: regular gas against the transaction cap, regular + state against the block; every contract measured again
+- old: — · status: current · owner: yes · date: 2026-11-30 · normative: decisions.md#ARCH-POS-33 · superseded-by: —
+
+**Rule.** On every EVM target a transaction fits when its regular gas is at most the chain's per-transaction cap (2^24
+where EIP-7825 applies) and its regular + EIP-8037 state gas is at most the block gas limit; nothing else is held to
+2^24. Every EVM target runs Amsterdam: a chain without the Amsterdam fork is not supported (its code-size limit does not
+take the contracts), which replaces [NET-EVM-18](#net-evm-18--a-contract-deploys-before-a-chains-amsterdam-fork-only-when-its-amsterdam-build-fits-that-chain).
+The round `gas-8037` carries it out:
+- **SDK.** `Limits` holds a regular cap (default: the chain's transaction cap) and a total cap (default: the block gas
+  limit, or half of it where a rule names half the block); `ProfileSdkConfig` can set the limits (a profile's settings
+  still only lower them); `FeeAboveCap` and the quoted maximum cost count regular + state gas. Without a measured row the
+  SDK keeps the whole estimate as the regular figure (the safe side) and the quote says so; the SCaaS chain profiles opt
+  in to the reference table by default.
+- **Node.** Lane caps, gateway quotes and estimates apply the same two limits.
+- **Measured again, every contract and entry** (EVM; PQZ at the four sets): per entry the old figure, regular, state and
+  regular + state, and per chain profile whether it fits; `reference.json`, `sdk_gas.json` and the forge pins
+  regenerated, each pin naming what it pins, old → new in the commit.
+- **Splits re-evaluated on the new figures:** TreeKEM and PqChat (the Adds per commit, session creation with every
+  wrap, `next_wraps`, a commit with its path, a path-less commit, groups of 64 and 512), the PQ registration split, PQZ
+  rollovers, multi transfers and auditor operations, PqVault share boxes, Zether multi transfers; a split that is no
+  longer needed becomes one transaction, with its rule changed on the figures. The PQZ hidden deposit stays two
+  transactions (its calldata floor is regular gas).
+- **Checked first:** every contract path that reads `gasleft()` or forwards gas to a call, under EIP-8037's accounting.
+- **TreeKEM in one transaction where it fits, for every mode:** `groupMode` 0 (flat), 1 (TreeKEM, commits with their
+  path) and 2 (TreeKEM, path-less commits); see the [CTR-CHAT-25](#ctr-chat-25--pqchatsession-carries-uint8-groupmode-fixed-at-creation-this-release-accepts-0-only)
+  Change of 2026-11-30.
+**Status.** SPECIFIED; the round is PLANNED (branch `gas-8037`).
+**Why.** The SDK held whole estimates to 2^24 where only regular gas is capped (the user-profiles W8 e2e on anvil 1.9.0:
+a UA registration of 5.998 M regular + 15.23 M state refused), and every figure pinned before EIP-8037's state gas was
+counted needs its split.
+**Cost if wrong.** Operations split or refused that fit one transaction; or, the other way, a transaction quoted to fit
+that a chain refuses.
+**Source.** Owner 2026-11-30: the cap rule agreed; every contract measured again (old, regular, state, regular + state),
+PQZ tokens and TreeKEM first; TreeKEM in one transaction across the three modes if the figures allow; chains without
+Amsterdam not supported (the code-size limit); without a measured row the whole estimate stays the regular figure.
+
+<a id="ARCH-POS-34"></a>
+### ARCH-POS-34 — Language bindings support a floor version per language, chosen once
+- old: — · status: current · owner: yes · date: 2026-11-30 · normative: decisions.md#ARCH-POS-34 · superseded-by: —
+
+**Rule.** The bindings are built with the newest tools (ARCH-POS-30) but support, per language, a floor version: the
+most widely used version still in use, decided once per language and kept; a developer is not forced onto the newest
+compiler or runtime. .NET: 10.0.15. The other floors come from a survey (usage share, upstream support, what each binding
+generator itself requires); the floors are recorded here once surveyed; CI tests the floor and the newest. A Rust crate
+others compile (`ua-rs`, `scaas-sdk`) states its MSRV the same way.
+**Status.** SPECIFIED; the survey is PLANNED.
+**Why.** Third-party developers integrate on the toolchains they already run.
+**Cost if wrong.** A binding that builds only on the newest toolchain loses integrators; a floor set too low holds the
+generators back.
+**Source.** Owner 2026-11-30: the floor per language is the most-used version still in use, chosen once; .NET 10.0.15.
+
 ## 2. Node — General
 
 ### NODE-GEN-01 — Node holds no subject funds or keys
@@ -8487,6 +8539,8 @@ Change (2026-11-21, the spec's revision 2 after Fable's review; controller call,
 **Cost if wrong.** A contract that uses an opcode the chain lacks deploys and fails at run time.
 **Source.** [spec](superpowers/specs/2026-11-21-avax-polkadot-arweave.md) and its [plan](superpowers/plans/2026-11-21-avax-polkadot-arweave.md); owner rulings and controller calls in [ARCH-POS-19](#ARCH-POS-19) and [ARCH-POS-20](#ARCH-POS-20).
 Change (2026-11-21, the spec's revision 2 after Fable's review; controller call, ARCH-POS-20 C5; owner: no): old, a linear disassembly against a list of new opcodes and the tests "against `anvil --hardfork`" (forge runs its own EVM at its `evm_version`, so that could pass under Amsterdam rules); new, the allow-list scan, execution at the chain's fork with a control that must fail, check (5) for precompiles, and a testnet round trip (review F7, F8).
+Change (owner 2026-11-30, [ARCH-POS-33](#ARCH-POS-33)): superseded: a chain without the Amsterdam fork is not supported (its code-size limit does not take the contracts); the five checks' code stays as a backup, no deploy relies on it.
+
 
 ### NET-EVM-19 — Every EVM chain profile passes one probe set before `enabled`
 - old: — · status: current · owner: no · date: 2026-11-21 · normative: networks/evm.md#NET-EVM-19 · superseded-by: —
@@ -14735,6 +14789,8 @@ Change (owner 2026-11-23, CLI-PQC-15; status: BUILT on branch `pqchat-sigs`, UNA
 Change (owner: yes, 2026-11-25, relayed by the controller, and its correction of the same day that no ledger service is to be built; status: reserved only, nothing specified or built; normative [pqchat.md](contracts/pqchat.md#CTR-CHAT-25)): two values of the range "2–255 later variants" are **reserved** for a possible off-chain deployment (an immutable store such as immudb, or Supabase): **`groupMode = 2`**, the whole group off chain, a tree of depth up to 18; **`groupMode = 3`**, the membership on chain and the KEM bytes off chain. No build is decided or scheduled. No contract change: contracts refuse 2–255 with `PqChatModeUnsupported` (mode 1 is [CTR-CHAT-26](#ctr-chat-26--pqchats-treekem-mode-groupmode--1-is-built-now-in-minimal-scope-in-a-body-module)); the PqChat records vectors carry a signed `groupMode = 2` row with that error (review C-5). **Why:** the ids are fixed before any client could ship either use. **Cost if wrong:** a reserved id with no use. **Source:** owner 2026-11-25 (relayed by the controller), on the TreeKEM scale research of that day.
 
 Change (2026-11-25, the path-less [delta spec](superpowers/specs/2026-11-25-treekem-pathless-add.md); owner: yes (R18) for the field, controller calls C41 and C43 for its place, type, bounds and the tag; status: SPECIFIED, nothing built): `uint32 pathRefreshBound` and `bytes32 confirmTag` follow `groupMode`; both 0 in mode 0 (`PqChatShape`), the bound at most 510 in mode 1; R3's 'appended at the end' and the stability sentence amended (the struct and its typehash move once more, on test-only chains). **Pins moved:** the `PqChatSession` typehash `0x7e832d4c…62d911` → `0xb7d1fba0…298dfa`, `PqChatCommit` `0xce1e681e…23fd4d` → `0x871e8239…d62a01`, `TreeGenesis` `0xb3b1ba63…e7337d` → `0xbdb75e71…fdc0ae`; the selectors of `createSession` `0x821d41ae` → `0xf2f10b9f`, `commit` `0x9575f9cb` → `0x1af1cd19`, `PqChatTree.treeCreate` → `0x86320c45`, `sessionOf`'s and `commitOf`'s returns; `IPqChat`'s `interfaceId` `0x7b7acc12` → `0x8412b2f1` (`IPqChatTreeViews` `0xec42e734` unchanged); `selector_audit.json`, the node's type rows and `TREE_CREATE`.
+Change (owner: yes, 2026-11-30, [ARCH-POS-33](#ARCH-POS-33); status: SPECIFIED, the code in round `gas-8037`): **`groupMode = 2`** is TreeKEM with path-less commits (the path-less delta's commits as a session mode of its own); the values reserved for a possible off-chain deployment move from 2 and 3 to **3** (the whole group off chain) and **4** (the membership off chain), still reserved only.
+
 
 ### CTR-CHAT-24 — A member may hold several KEM keys in an epoch: members sorted by `(ua, keyId)`, at most 8 per UA
 - old: — · status: current · owner: yes · date: 2026-11-23 · normative: contracts/pqchat.md#CTR-CHAT-24 · superseded-by: —
