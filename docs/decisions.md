@@ -1180,6 +1180,10 @@ The round `gas-8037` carries it out:
   spec); the settlement still fails closed (`MatchFailed`); the DEX stays open to any token. (2) A 1024-leaf session
   refuses ML-DSA-87 authors (its commits miss 2^24 regular whatever `TREE_CHANGES_MAX` is: the tree check alone ≈ 17.8 M
   with ML-DSA-87); ML-DSA-65 fits every row; a 512 session keeps ML-DSA-87.
+- **A commit's target list in pages (owner 2026-11-30):** `addPathList` takes the list in pages, bound by a running hash
+  checked against the record's `ctListHash` at completion, so a commit whose resolution is the whole tree (1,023 targets
+  at 1024 leaves, ≈ 64 M asked, over a 60 M block; a group grown by Adds with few path commits, after removes, or after
+  path-less Adds) fits any chain's block; in the round's contract release.
 **Status.** SPECIFIED; the round is PLANNED (branch `gas-8037`).
 **Why.** The SDK held whole estimates to 2^24 where only regular gas is capped (the user-profiles W8 e2e on anvil 1.9.0:
 a UA registration of 5.998 M regular + 15.23 M state refused), and every figure pinned before EIP-8037's state gas was
