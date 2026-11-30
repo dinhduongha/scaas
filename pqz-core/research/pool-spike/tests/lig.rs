@@ -63,7 +63,7 @@ fn copy_proves_crate_layout() {
 #[test]
 fn prover_seed_is_fresh() {
     use pool_spike::rel::fixture;
-    let p = Params::proven();
+    let p = pool_spike::run::params();
     let (s, w) = fixture::note_out();
     let a = pool_spike::run::prove(&s, &w, &p, None);
     let c = pool_spike::run::prove(&s, &w, &p, None);

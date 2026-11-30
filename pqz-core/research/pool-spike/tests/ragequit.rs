@@ -7,7 +7,7 @@ use pool_spike::run::{prove, roundtrip, verify};
 use pqzh_ligero::Params;
 
 fn p() -> Params {
-    Params::proven()
+    pool_spike::run::params()
 }
 
 #[test]

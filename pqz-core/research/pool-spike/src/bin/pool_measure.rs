@@ -7,10 +7,13 @@
 //! how far the precompile price may rise before the standard side binds) and the precompile price up to which the
 //! row fits with the headroom. The precompile price is the R_REG row, an [estimate] for the pool's circuits until
 //! the calibration (`pool_calib`).
-use pool_spike::cs::B;
+//! Layouts (ARCH-POS-31 Change 2026-11-30, `cs::Layout`): the relations are measured in every layout, one table each,
+//! with the calldata floor, the standard side at the R_REG price [estimate] and the side that binds; `--sis` and
+//! `--search` run in the build's layout (`POOL_LAYOUT`, default L1).
+use pool_spike::cs::{self, Layout, B};
 use pool_spike::lig;
 use pool_spike::rel::{fixture, Mode, Rel};
-use pool_spike::run::roundtrip;
+use pool_spike::run::{params, roundtrip};
 use pqzh_ligero::fft::smooth;
 use pqzh_ligero::fq::{Fq, F4};
 use pqzh_ligero::ligero::factor;
@@ -53,9 +56,9 @@ fn op1() -> (u64, u64) {
     }
 }
 const CAP: u64 = 1 << 24;
-const HEADER: &str = "relation | rows m | triples | proof bytes | bound | soundness bits | calldata | regular gas | fits | \
-                      own rows | t own l | / R_REG | sparse terms | tolerance (floor - standard) | \
-                      precompile price that still fits with headroom";
+const HEADER: &str = "relation | rows m | own rows | t own l | / R_REG | / R_TX | proof bytes | bound | soundness bits | \
+                      calldata | floor | standard [estimate] | binds | regular gas | fits | tolerance (floor - standard) | \
+                      precompile price that still fits with headroom | headroom under 2^24 | price up to which the floor binds";
 const HEADROOM: u64 = 1_000_000;
 
 fn gas(calldata: usize, exec: u64) -> u64 {
@@ -73,11 +76,11 @@ fn rho() -> F4 {
     F4([Fq(3), Fq(5), Fq(7), Fq(11)])
 }
 
-/// the crate's R_REG and R_TX: rows, own rows, t x own x l (the reference of A-1)
-fn reference(p: &Params) -> usize {
+/// the crate's R_REG and R_TX at the set's preset: rows, own rows, t x own x l (the reference of A-1)
+fn reference(p: &Params) -> (usize, usize) {
     use pqzh_ligero::{client, cs, Form, OP_REGISTER, OP_TRANSFER};
     let st = client::setup();
-    let mut reg = 0;
+    let mut r = vec![];
     for (f, op, name) in [
         (Form::Register, OP_REGISTER, "R_REG"),
         (Form::Transfer, OP_TRANSFER, "R_TX"),
@@ -88,15 +91,13 @@ fn reference(p: &Params) -> usize {
             .ok()
             .unwrap();
         let (own, prod) = dense(&c, p);
-        if f == Form::Register {
-            reg = prod;
-        }
+        r.push(prod);
         println!(
             "reference {name} (crate) | rows {} | own rows {own} | t own l {prod}",
             lay.m
         );
     }
-    reg
+    (r[0], r[1])
 }
 
 fn row<R: Rel>(name: &str, s: &R, w: &R::W, extra: usize, exec: u64, p: &Params) -> usize {
@@ -106,16 +107,18 @@ fn row<R: Rel>(name: &str, s: &R, w: &R::W, extra: usize, exec: u64, p: &Params)
     let cd = len + extra;
     let g = gas(cd, exec);
     let (own, prod) = dense(&b.comb(rho()), p);
-    let nnz: usize = b.lin.iter().map(|l| l.0.len()).sum();
     let std = 15_000 + 16 * cd as u64 + PRECOMPILE + exec;
     let floor = 15_000 + 64 * cd as u64;
     let limit = (CAP - HEADROOM).saturating_sub(std - PRECOMPILE);
+    let (reg, tx) = REF.with(|r| *r.borrow());
     println!(
-        "{name} | {} | {} | {len} | {} | {:.2} | {cd} | {g} | {} | {own} | {prod} | {:.2} | {nnz} | {} | {}",
+        "{name} | {} | {own} | {prod} | {:.2} | {:.2} | {len} | {} | {:.2} | {cd} | {floor} | {std} | {} | {g} | {} | {} | {} | {} | {}",
         b.m(),
-        b.triples.len(),
+        prod as f64 / reg as f64,
+        prod as f64 / tx as f64,
         lig::max_len(b.m(), p),
         lig::soundness_bits(b.m(), b.nweights(), p),
+        if floor >= std { "floor" } else { "standard" },
         if g + HEADROOM <= CAP {
             "yes"
         } else if g <= CAP {
@@ -123,15 +126,16 @@ fn row<R: Rel>(name: &str, s: &R, w: &R::W, extra: usize, exec: u64, p: &Params)
         } else {
             "no"
         },
-        prod as f64 / REG.with(|r| *r.borrow()) as f64,
         floor as i64 - std as i64,
-        if floor + HEADROOM <= CAP { limit.to_string() } else { "floor over the cap".into() }
+        if floor + HEADROOM <= CAP { limit.to_string() } else { "none (the floor within 1 M of 2^24)".into() },
+        CAP as i64 - g as i64,
+        if floor >= std { (PRECOMPILE + floor - std).to_string() } else { "-".into() }
     );
     len
 }
 
 thread_local! {
-    static REG: std::cell::RefCell<usize> = const { std::cell::RefCell::new(1) };
+    static REF: std::cell::RefCell<(usize, usize)> = const { std::cell::RefCell::new((1, 1)) };
 }
 
 /// smooth divisors of the domain bound
@@ -143,7 +147,7 @@ fn smooth_sizes() -> Vec<usize> {
 
 fn search<R: Rel>(name: &str, s: &R, w: &R::W, extra: usize, exec: u64) {
     let build = |ell: usize| -> B { s.build(w, ell, None) };
-    let pre = Params::proven();
+    let pre = params();
     let b0 = build(pre.ell);
     let target = lig::soundness_bits(b0.m(), b0.nweights(), &pre);
     let sizes = smooth_sizes();
@@ -234,20 +238,38 @@ fn sis_measure(p: &Params) {
 
 fn main() {
     let insert = insert_gas();
-    let p = Params::proven();
+    let pre = Params::proven();
     println!(
         "set {}; execution of an insert {insert}",
         pool_spike::params::SET
     );
     println!(
         "preset n {} k {} t {} l {}; precompile {PRECOMPILE} [estimate: the R_REG row]; cap 2^24 with {HEADROOM} headroom",
-        p.n, p.k, p.t, p.ell
+        pre.n, pre.k, pre.t, pre.ell
     );
-    REG.with(|r| *r.borrow_mut() = reference(&p));
-    if std::env::args().any(|a| a == "--sis") {
-        sis_measure(&p);
-        return;
+    REF.with(|r| *r.borrow_mut() = reference(&pre));
+    let one = ["--sis", "--search"]
+        .iter()
+        .any(|f| std::env::args().any(|a| a == *f));
+    let layouts = if one {
+        vec![cs::layout()]
+    } else {
+        Layout::ALL.to_vec()
+    };
+    for l in layouts {
+        cs::set_layout(l);
+        let p = params();
+        println!("== layout {l:?}: l {}", p.ell);
+        if std::env::args().any(|a| a == "--sis") {
+            sis_measure(&p);
+            return;
+        }
+        relations(insert, &p);
     }
+}
+
+fn relations(insert: u64, p: &Params) {
+    let p = *p;
     println!("{HEADER}");
     let (s, w) = fixture::withdraw(false, 0);
     row(

@@ -5,11 +5,10 @@ use pool_spike::rel::{Mutant, Rel};
 use pool_spike::run::roundtrip;
 use pool_spike::sis::fixture;
 use pqzh_ligero::fq::Fq;
-use pqzh_ligero::Params;
 
 #[test]
 fn sis_path_negatives() {
-    let p = Params::proven();
+    let p = pool_spike::run::params();
     let (s, w) = fixture::path(4);
     assert_eq!(s.build(&w, p.ell, None).check(), Ok(()));
     assert!(roundtrip(&s, &w, &p, None).is_ok(), "positive control");

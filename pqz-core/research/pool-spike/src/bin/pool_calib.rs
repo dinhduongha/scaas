@@ -6,6 +6,9 @@
 //!   CARGO_INCREMENTAL=0 scripts/capped cargo run --manifest-path pqz-core/research/pool-spike/Cargo.toml --release \
 //!     --offline -j2 --features set-n2304-kmax4096 --bin pool_calib -- [--iterations N] [--dry]
 //! `--dry` proves and verifies each relation once and times nothing (a check that the runner works).
+//! Every layout (`cs::Layout`, ARCH-POS-31 Change 2026-11-30) in the one run: each relation's verify per layout, against
+//! the one R_REG reference, so the calibration picks the layout.
+use pool_spike::cs::{self, Layout};
 use pool_spike::lig;
 use pool_spike::rel::{fixture, Mode, Rel};
 use pool_spike::run;
@@ -53,15 +56,15 @@ fn main() {
         .iter()
         .position(|x| x == "--iterations")
         .map_or(200, |i| a[i + 1].parse().expect("--iterations N"));
-    let p = Params::proven();
+    let pre = Params::proven();
     println!(
         "set {}; {n} iterations per relation; dry {dry}",
         pool_spike::params::SET
     );
     let st = client::setup();
     let (stmt, wit) = st.rel(Form::Register);
-    let pf = ligero::prove(OP_REGISTER, stmt, wit, run::seed(), &p).unwrap();
-    let reg_ok = || ligero::verify(OP_REGISTER, stmt, &pf, &p);
+    let pf = ligero::prove(OP_REGISTER, stmt, wit, run::seed(), &pre).unwrap();
+    let reg_ok = || ligero::verify(OP_REGISTER, stmt, &pf, &pre);
     let reg = if dry {
         assert!(reg_ok());
         (1.0, 1.0)
@@ -75,18 +78,27 @@ fn main() {
             reg.0, reg.1
         );
     }
+    for l in Layout::ALL {
+        cs::set_layout(l);
+        let p = run::params();
+        println!("== layout {l:?}: l {}", p.ell);
+        relations(&p, n, dry, reg);
+    }
+}
+
+fn relations(p: &Params, n: usize, dry: bool, reg: (f64, f64)) {
     let (s, w) = fixture::withdraw(false, 0);
-    pool("(a) withdraw, public amount", &s, &w, &p, n, dry, reg);
+    pool("(a) withdraw, public amount", &s, &w, p, n, dry, reg);
     let (s, w) = fixture::withdraw(true, 0);
-    pool("(b) withdraw + association tree", &s, &w, &p, n, dry, reg);
+    pool("(b) withdraw + association tree", &s, &w, p, n, dry, reg);
     let (s, w) = fixture::withdraw(false, 1);
-    pool("(a') step A", &s, &w, &p, n, dry, reg);
+    pool("(a') step A", &s, &w, p, n, dry, reg);
     let (s, w) = fixture::note_in();
-    pool("(c) R_NOTE_IN", &s, &w, &p, n, dry, reg);
+    pool("(c) R_NOTE_IN", &s, &w, p, n, dry, reg);
     let (s, w) = fixture::note_out();
-    pool("(d) R_NOTE_OUT", &s, &w, &p, n, dry, reg);
+    pool("(d) R_NOTE_OUT", &s, &w, p, n, dry, reg);
     let (s, w) = fixture::withdraw(false, 2);
-    pool("(e) merged hidden withdraw", &s, &w, &p, n, dry, reg);
+    pool("(e) merged hidden withdraw", &s, &w, p, n, dry, reg);
     for hidden in [false, true] {
         let (s, w) = fixture::ragequit(3, hidden, Mode::Lineage);
         pool(
@@ -97,7 +109,7 @@ fn main() {
             },
             &s,
             &w,
-            &p,
+            p,
             n,
             dry,
             reg,

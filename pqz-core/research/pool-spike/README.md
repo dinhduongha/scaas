@@ -19,7 +19,7 @@ default); `fixed-seed` fixes the prover seed (reproducible measurement runs only
 | `src/kat.rs`, `src/bin/pool_kat.rs` | the vectors `smartcontracts/evm/test/research/pool/poseidon2q-kat-<set>[-p2].json` of the build (`write`, `check`) |
 | `sis_size.py` | the SIS (Ajtai) hash sizing model (H2), output `runs/2026-11-30-h2-sis.txt`; every figure an estimate (the path is measured since: `src/sis.rs`) |
 | `src/lig.rs` | pqzh's Ligero prove / verify, copied and generic over the circuit (source and differences in its header) |
-| `src/cs.rs` | the constraint builder: row groups and triples, linear forms, ring rows, big groups in the crate's `beta` / `ones` forms, ranges, norms, the hash gadget |
+| `src/cs.rs` | the constraint builder: row groups and triples, linear forms, ring rows, big groups in the crate's `beta` / `ones` forms, ranges, norms, the hash gadget; the encryption's `Layout` (L0 sparse, L1 the crate's forms, the default, L2 at a column count dividing N, L3 full rows + a sparse remainder), a build option per thread (`set_layout`) or `POOL_LAYOUT` |
 | `src/rel.rs` | the relations as `Rel` (op, statement bytes, circuit; the verifier's circuit from the statement alone): (a) public withdraw, (b) + association tree, (a') step A, (c) `R_NOTE_IN`, (d) `R_NOTE_OUT`, (e) merged hidden withdraw, (g) ragequit; the ragequit modes `Lineage` (default) and `Creator`; the association-root window; amount recovery; fixtures, cheats, mutants |
 | `src/sis.rs` | the SIS tree path relation (extra (i) of the review round) |
 | `src/run.rs`, `src/bin/pool_measure.rs` | prove / verify helpers (the prover seed is fresh OS randomness unless `fixed-seed`, whose proofs are not zero knowledge); rows, proof bytes, the verifier's dense work, gas, tolerance per relation (`--sis`: the SIS path per depth; `--search`: the (f) preset search) |
@@ -38,11 +38,13 @@ for f in "" set-n2304-kmax4096 set-n2560-kmax16384 matrix-p2 set-n2304-kmax4096,
   CARGO_INCREMENTAL=0 scripts/capped cargo run --manifest-path $M --release --offline -j2 ${f:+--features $f} --bin pool_kat -- check
 done
 for f in "" set-n2304-kmax4096 set-n2560-kmax16384; do
-  CARGO_INCREMENTAL=0 scripts/capped cargo test --manifest-path $M --release --offline -j2 ${f:+--features $f} -- --test-threads=2
+  for L in L0 L1 L2 L3; do   # the same test set in every layout
+    POOL_LAYOUT=$L CARGO_INCREMENTAL=0 scripts/capped cargo test --manifest-path $M --release --offline -j2 ${f:+--features $f} -- --test-threads=2
+  done
 done
 CARGO_INCREMENTAL=0 scripts/capped cargo clippy --manifest-path $M --release --offline -j2 --features set-n2304-kmax4096 --all-targets -- -D warnings
 scripts/format.sh --check rust py sol
 (cd smartcontracts/evm && ../../scripts/capped forge test --match-path 'test/research/pool/*' -vv)
-# measurements (fixed seed; --insert: the set's first insert of runs/2026-11-30-fix-forge.txt)
+# measurements, every layout in one run (fixed seed; --insert: the set's first insert of runs/2026-11-30-fix-forge.txt)
 CARGO_INCREMENTAL=0 scripts/capped cargo run --manifest-path $M --release --offline -j2 --features set-n2304-kmax4096,fixed-seed --bin pool_measure -- --insert 5545492
 ```

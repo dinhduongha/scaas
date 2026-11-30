@@ -5,7 +5,6 @@
 use pool_spike::rel::{self, fixture, Amount, Mutant};
 use pool_spike::run::{prove, roundtrip, verify};
 use pqzh_ligero::fq::Fq;
-use pqzh_ligero::Params;
 
 fn both(name: &str, run: impl Fn(Option<Mutant>) -> bool, m: Mutant) {
     assert!(
@@ -21,7 +20,7 @@ fn both(name: &str, run: impl Fn(Option<Mutant>) -> bool, m: Mutant) {
 
 #[test]
 fn mutants() {
-    let p = Params::proven();
+    let p = pool_spike::run::params();
     let (s, w) = fixture::withdraw(false, 0);
     let ok = |s: &rel::Withdraw, w: &rel::WithdrawWit, m| roundtrip(s, w, &p, m).is_ok();
     both(
@@ -246,5 +245,20 @@ fn mutants() {
             roundtrip(&s1, &w1, &p, m).is_ok()
         },
         Mutant::DropVRow,
+    );
+}
+
+/// L3 only (its sparse remainder): under `DropRest` the norm leaves out the group's last values
+#[test]
+fn mutant_rest() {
+    pool_spike::cs::set_layout(pool_spike::cs::Layout::L3);
+    let p = pool_spike::run::params();
+    both(
+        "norm covers the last values (e1's last two coefficients at the bound)",
+        |m| {
+            let (s, w) = fixture::cheat::e1_tail(2);
+            roundtrip(&s, &w, &p, m).is_ok()
+        },
+        Mutant::DropRest,
     );
 }

@@ -117,16 +117,63 @@ pub struct Ring {
     pub rhs: Vec<Fq>,
 }
 
+/// The layout of the encryption's N-value short vectors r and e1 (ARCH-POS-31 Change 2026-11-30: every layout measured,
+/// the calibration picks one). A build option of the builder, read by `B::new`, so the prover's and the verifier's
+/// circuits are built alike: per thread (`set_layout`), else the environment variable `POOL_LAYOUT` (`L0` ... `L3`), else
+/// L1. L2's column count is a Ligero parameter: `run::params()`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Layout {
+    /// every value, square and range bit in the shared sparse row groups (`B::short`; the spike's first layout)
+    L0,
+    /// big groups in the crate's `beta` / `ones` forms at the preset's columns (the last rows padded)
+    L1,
+    /// L1 at the largest column count up to the preset's that divides N (no padded rows)
+    L2,
+    /// big groups of full rows at the preset's columns, the N mod l remaining values sparse, one norm over both
+    L3,
+}
+
+impl Layout {
+    pub const ALL: [Layout; 4] = [Layout::L0, Layout::L1, Layout::L2, Layout::L3];
+    fn from_env() -> Layout {
+        match std::env::var("POOL_LAYOUT").as_deref() {
+            Err(_) | Ok("L1") => Layout::L1,
+            Ok("L0") => Layout::L0,
+            Ok("L2") => Layout::L2,
+            Ok("L3") => Layout::L3,
+            Ok(x) => panic!("POOL_LAYOUT={x}: L0, L1, L2 or L3"),
+        }
+    }
+}
+
+thread_local! {
+    static LAYOUT: std::cell::Cell<Layout> = std::cell::Cell::new(Layout::from_env());
+}
+
+/// the builder's layout on this thread
+pub fn layout() -> Layout {
+    LAYOUT.with(|l| l.get())
+}
+
+/// the layout for the builders this thread makes from now on
+pub fn set_layout(l: Layout) {
+    LAYOUT.with(|c| c.set(l));
+}
+
 /// a big group (the crate's `cs::Big`, A-1): n values in nr = ceil(n / l) value rows, their squares in nr rows and
 /// `bits` bit rows per value row; x + off = sum_j 2^j b_j in every column (the combination's shared `beta` form: no own
 /// vector) and sum x^2 + slack = B^2 over the square rows (`ones`); padding columns hold 0
 pub struct Big {
     pub base: usize,
+    /// the group's values in its rows (the rest of an L3 group is sparse)
+    pub n: usize,
     pub nr: usize,
     pub bits: usize,
     pub off: i64,
     pub b2: i64,
     pub slack: usize,
+    /// L3: the square slots of the sparse remainder, in the group's norm
+    pub rest: Vec<usize>,
 }
 
 impl Big {
@@ -149,8 +196,11 @@ pub struct B {
     pub lin: Vec<(Vec<(usize, Fq)>, Fq)>,
     pub rings: Vec<Ring>,
     pub bigs: Vec<Big>,
-    /// false only under the mutant `DropBig`: the big groups' range rows left out of the combination
+    /// false only under the mutant `DropBig`: the ranges of the encryption's r and e1 left out (every layout)
     pub big_range: bool,
+    /// false only under the mutant `DropRest`: an L3 group's sparse remainder left out of its norm
+    pub rest_norm: bool,
+    pub layout: Layout,
 }
 
 impl B {
@@ -164,6 +214,8 @@ impl B {
             rings: vec![],
             bigs: vec![],
             big_range: true,
+            rest_norm: true,
+            layout: layout(),
         }
     }
     pub fn m(&self) -> usize {
@@ -271,15 +323,10 @@ impl B {
     }
     /// a short vector: each value in its Sq column with its range bits, and sum x^2 + slack = b^2 (slack in bits)
     pub fn short(&mut self, xs: &[i64], bound: usize) -> Vec<V> {
-        let (bits, off) = range_of(bound);
-        let mut vs = vec![];
-        let mut sq = vec![];
-        for &x in xs {
-            let (v, z) = self.sq(Fq::from_i64(x));
-            self.range(&v, bits, off);
-            vs.push(v);
-            sq.push(z);
-        }
+        self.short_r(xs, bound, true)
+    }
+    fn short_r(&mut self, xs: &[i64], bound: usize, ranged: bool) -> Vec<V> {
+        let (vs, sq) = self.sparse(xs, bound, ranged);
         let b2 = (bound * bound) as i64;
         let l2 = xs
             .iter()
@@ -290,20 +337,47 @@ impl B {
         self.eq_pub(&s, Fq(b2 as u64));
         vs
     }
+    /// values in Sq columns with their range bits (if `ranged`): the values and their squares
+    fn sparse(&mut self, xs: &[i64], bound: usize, ranged: bool) -> (Vec<V>, Vec<V>) {
+        let (bits, off) = range_of(bound);
+        let (mut vs, mut sq) = (vec![], vec![]);
+        for &x in xs {
+            let (v, z) = self.sq(Fq::from_i64(x));
+            if ranged {
+                self.range(&v, bits, off);
+            }
+            vs.push(v);
+            sq.push(z);
+        }
+        (vs, sq)
+    }
 
-    /// a short vector as a big group (A-1): its values' slots
+    /// one of the encryption's N-value short vectors (r, e1) in the builder's layout
+    pub fn long(&mut self, xs: &[i64], bound: usize) -> Vec<V> {
+        match self.layout {
+            Layout::L0 => self.short_r(xs, bound, self.big_range),
+            _ => self.big(xs, bound),
+        }
+    }
+
+    /// a short vector as a big group (A-1): its values' slots; at L3 the full rows only, the rest sparse in its norm
     pub fn big(&mut self, xs: &[i64], bound: usize) -> Vec<V> {
         let (bits, off) = range_of(bound);
         let ell = self.ell;
-        let nr = xs.len().div_ceil(ell);
+        let (n, nr) = match self.layout {
+            Layout::L3 => (xs.len() / ell * ell, xs.len() / ell),
+            _ => (xs.len(), xs.len().div_ceil(ell)),
+        };
         let base = self.vals.len();
         let g = Big {
             base,
+            n,
             nr,
             bits,
             off,
             b2: (bound * bound) as i64,
             slack: 0,
+            rest: vec![],
         };
         for _ in 0..nr * (2 + bits) {
             self.vals.push(vec![Fq::ZERO; ell]);
@@ -324,19 +398,28 @@ impl B {
                 }
             }
         }
-        // the slack in the field (a cheat's value may square past i64)
-        let l2 = xs
+        let (rest, rsq) = self.sparse(&xs[n..], bound, self.big_range);
+        // the slack in the field (a cheat's value may square past i64); under `DropRest` without the rest
+        let normed = if self.rest_norm { xs } else { &xs[..n] };
+        let l2 = normed
             .iter()
             .fold(Fq::ZERO, |a, &x| a + Fq::from_i64(x) * Fq::from_i64(x));
         let slack = self.free(Fq::from_i64(g.b2) - l2);
         self.range(&slack, blen(g.b2 as usize), 0);
+        let vs = (0..n)
+            .map(|i| V::slot(g.vrow(i / ell) * ell + i % ell, Fq::from_i64(xs[i])))
+            .chain(rest)
+            .collect();
         self.bigs.push(Big {
             slack: slack.t[0].0,
+            rest: if self.rest_norm {
+                rsq.iter().map(|z| z.t[0].0).collect()
+            } else {
+                vec![]
+            },
             ..g
         });
-        (0..xs.len())
-            .map(|i| V::slot(g.vrow(i / ell) * ell + i % ell, Fq::from_i64(xs[i])))
-            .collect()
+        vs
     }
 
     // ---- the pool hash ----
@@ -512,6 +595,9 @@ impl B {
                     l2 += self.vals[g.srow(r)][c];
                 }
             }
+            for &z in &g.rest {
+                l2 += self.val(z);
+            }
             if l2 != Fq::from_i64(g.b2) {
                 return Err(format!("big group {i} norm"));
             }
@@ -595,6 +681,9 @@ impl B {
                     ones[g.srow(r)] += w;
                 }
                 acc[g.slack].add(&w, Fq::ONE);
+                for &z in &g.rest {
+                    acc[z].add(&w, Fq::ONE);
+                }
                 rhs += w * Fq::from_i64(g.b2);
                 w = w * rho;
                 n += 1;

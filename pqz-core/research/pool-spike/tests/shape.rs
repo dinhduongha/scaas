@@ -55,7 +55,7 @@ fn every_form_has_its_own_op() {
 #[test]
 fn verifier_circuit_is_the_statements() {
     use pool_spike::run::{prove, verify};
-    let p = Params::proven();
+    let p = pool_spike::run::params();
     for asp in [false, true] {
         for mode in 0..3 {
             let (s, w) = fixture::withdraw(asp, mode);
@@ -72,29 +72,45 @@ fn verifier_circuit_is_the_statements() {
     }
 }
 
-/// A-1: the encryption's short vectors r and e1 are big groups in the crate's layout (`pqzh/ligero/src/cs.rs` `Big`):
-/// their range bit rows and square rows carry no own combination vector, only the shared `beta` / `ones` forms
+/// A-1 and the layouts (ARCH-POS-31 Change 2026-11-30, `cs::Layout`): L0 keeps the encryption's r and e1 in the shared
+/// sparse groups (no row in the `beta` / `ones` forms only); L1 in big groups at the preset's columns, the last rows
+/// padded where N is no multiple of them; L2 in big groups at the largest column count up to the preset's that divides
+/// N (no padding); L3 in big groups of full rows at the preset's columns, the remainder sparse (no padding)
 #[test]
-fn encryption_ranges_in_the_beta_form() {
+fn layouts() {
+    use pool_spike::cs::{set_layout, Layout};
     use pqzh_ligero::fq::{Fq, F4};
-    let p = Params::proven();
-    for (name, b) in [
-        ("R_NOTE_OUT", {
-            let (s, w) = fixture::note_out();
-            s.build(&w, p.ell, None)
-        }),
-        ("merged", {
-            let (s, w) = fixture::withdraw(false, 2);
-            s.build(&w, p.ell, None)
-        }),
-    ] {
-        let c = b.comb(F4([Fq(3), Fq(5), Fq(7), Fq(11)]));
-        let cheap = (0..b.m())
-            .filter(|&r| c.own[r].is_none() && (c.beta[r] != F4::ZERO || c.ones[r] != F4::ZERO))
-            .count();
-        assert!(
-            cheap >= 10,
-            "{name}: {cheap} rows in the beta / ones form only"
-        );
+    use pqzh_ligero::ring::N;
+    let pre = Params::proven().ell;
+    for l in Layout::ALL {
+        set_layout(l);
+        let p = pool_spike::run::params();
+        for (name, b) in [
+            ("R_NOTE_OUT", {
+                let (s, w) = fixture::note_out();
+                s.build(&w, p.ell, None)
+            }),
+            ("merged", {
+                let (s, w) = fixture::withdraw(false, 2);
+                s.build(&w, p.ell, None)
+            }),
+        ] {
+            let c = b.comb(F4([Fq(3), Fq(5), Fq(7), Fq(11)]));
+            let cheap = (0..b.m())
+                .filter(|&r| c.own[r].is_none() && (c.beta[r] != F4::ZERO || c.ones[r] != F4::ZERO))
+                .count();
+            let padded = b.bigs.iter().any(|g| g.nr * p.ell > g.n);
+            let ok = match l {
+                Layout::L0 => cheap == 0 && b.bigs.is_empty() && p.ell == pre,
+                Layout::L1 => cheap >= 10 && padded == !N.is_multiple_of(pre) && p.ell == pre,
+                Layout::L2 => cheap >= 10 && !padded && N.is_multiple_of(p.ell) && p.ell <= pre,
+                Layout::L3 => cheap >= 10 && !padded && p.ell == pre,
+            };
+            assert!(
+                ok,
+                "{l:?} {name}: {cheap} rows in the beta / ones form only, padded {padded}, l {}",
+                p.ell
+            );
+        }
     }
 }

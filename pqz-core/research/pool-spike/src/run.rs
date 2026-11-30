@@ -18,6 +18,22 @@ pub fn seed() -> [u8; 32] {
     s
 }
 
+/// the Ligero parameters of the build's layout (`cs::layout`): the set's preset, at L2 with l the largest divisor of N
+/// up to the preset's l (n, k, t unchanged: the query term is the preset's, zero knowledge holds with t < k - l)
+pub fn params() -> Params {
+    let p = Params::proven();
+    match crate::cs::layout() {
+        crate::cs::Layout::L2 => Params {
+            ell: (1..=p.ell)
+                .rev()
+                .find(|&l| pqzh_ligero::ring::N.is_multiple_of(l))
+                .unwrap(),
+            ..p
+        },
+        _ => p,
+    }
+}
+
 /// the proof for the witness `w` (no honest-prover check: a cheating witness reaches the proof system)
 pub fn prove<R: Rel>(s: &R, w: &R::W, p: &Params, m: Option<Mutant>) -> Vec<u8> {
     let b = s.build(w, p.ell, m);

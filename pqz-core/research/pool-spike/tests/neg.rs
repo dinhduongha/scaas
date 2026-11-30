@@ -9,7 +9,7 @@ use pqzh_ligero::fq::Fq;
 use pqzh_ligero::Params;
 
 fn p() -> Params {
-    Params::proven()
+    pool_spike::run::params()
 }
 
 /// A-4: the check that refused a cheat (None: accepted), so that each negative names its reason
@@ -254,6 +254,19 @@ fn big_group_out_of_range_refused() {
         why(&s1, &w1) == Some(Why::LinearSum),
         "e1[0] = {x} (above its bound, small square mod q) accepted"
     );
+}
+
+/// the layouts (`cs::Layout`): a group's norm covers its last values (at L3 its sparse remainder, at L1 the padded
+/// last rows): e1 with its last two coefficients at the bound, each in range, is refused in every layout
+#[test]
+fn norm_covers_the_last_values() {
+    let (s, w) = cheat::e1_tail(1);
+    assert!(
+        roundtrip(&s, &w, &p(), None).is_ok(),
+        "positive control: one coefficient at the bound"
+    );
+    let (s, w) = cheat::e1_tail(2);
+    assert_eq!(why(&s, &w), Some(Why::LinearSum), "l2 = 2 B^2 accepted");
 }
 
 /// F-3: the inflation bindings, each cheat expressed in field values (`fixture::cheat`), each with its positive control

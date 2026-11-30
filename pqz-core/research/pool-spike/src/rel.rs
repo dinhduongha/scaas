@@ -49,8 +49,10 @@ pub enum Mutant {
     DropLeaf,
     /// `Lineage`: the change note's owner a free witness, not the spender's address
     DropOwner,
-    /// the big groups' range rows (beta form) left out
+    /// the ranges of the encryption's r and e1 left out (L1 / L2: the big groups' beta form; L0: their sparse ranges)
     DropBig,
+    /// L3: the big group's sparse remainder left out of its norm
+    DropRest,
     /// the change note's limbs without their 32-bit range (F-3)
     DropRange,
     /// the carry k without its 2-bit range (F-3)
@@ -569,10 +571,11 @@ fn digit_limbs(b: &mut B, x: u64) -> (Vec<V>, V, V) {
 /// u = A^T r + e1, v_x = pk_x^T r + e2_x + Delta d (k < 16) for every leg x, with the norms of r, e1, e2_x
 fn enc(b: &mut B, ct: &Ct, w: &CtWit, ds: &[V], m: Option<Mutant>) {
     use crate::cs::Ring;
-    // r and e1 (N values each) as big groups, e2 (16 per leg) as small values: the crate's layout (A-1)
+    // r and e1 (N values each) in the builder's layout (L1: big groups, the crate's), e2 (16 per leg) as small values
     b.big_range = m != Some(Mutant::DropBig);
-    let r = b.big(&w.r, BETA_S);
-    let e1 = b.big(&w.e1, BETA_E);
+    b.rest_norm = m != Some(Mutant::DropRest);
+    let r = b.long(&w.r, BETA_S);
+    let e1 = b.long(&w.e1, BETA_E);
     let x = r;
     let a = a_matrix();
     let rhs = |ps: &[Poly], kk: usize| {
@@ -1101,6 +1104,19 @@ pub mod fixture {
             w.raw.sel = Some((0..32).map(|i| Fq((5 >> i) & 1)).collect());
             w.raw.bits = Some((0..32).map(|i| Fq((4 >> i) & 1)).collect());
             s.nf = w.note.nf(&s.pool, 4);
+            (s, w)
+        }
+
+        /// R_NOTE_OUT with e1 zero but its last k coefficients at the bound, the ciphertext recomputed: each value in
+        /// range, the l2 norm k B^2 (k = 1: the positive control; k = 2: over the bound, refused by the norm only; at
+        /// L3 those values are the group's sparse remainder)
+        pub fn e1_tail(k: usize) -> (NoteOut, NoteOutWit) {
+            let (mut s, mut w) = note_out();
+            w.ct.e1 = vec![0; N];
+            for x in &mut w.ct.e1[N - k..] {
+                *x = BETA_E as i64;
+            }
+            s.ct = encrypt_with(s.ct.pks.clone(), w.w, &w.ct);
             (s, w)
         }
     }
