@@ -1848,6 +1848,7 @@ async fn app_rows_follow_the_class_the_counts_and_the_verify_path() {
 
 /// Wave-2 review B-6: a tree plan's limits are the quote's two caps: the block gas limit (30 M on the fake) or a lower
 /// `Limits::max_gas`, and the lower of the chain's 2^24 and `Limits::max_regular_gas`; the control, default limits.
+#[cfg(feature = "pqchat-records")]
 #[tokio::test(flavor = "multi_thread")]
 async fn tree_limits_take_the_app_limits() {
     let limits = Limits {

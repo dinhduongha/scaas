@@ -174,7 +174,7 @@ MUTANTS += [
                 "            block: block.limit,\n",
             )
         ],
-        f"{CARGO} --features app-core --test app_core -- tree_limits_take_the_app_limits",
+        f"{CARGO} --features app-core,pqchat-records --test app_core -- tree_limits_take_the_app_limits",
     ),
     (
         "EXTRA (k): validUntil past on the SDK's clock, not the chain's",
