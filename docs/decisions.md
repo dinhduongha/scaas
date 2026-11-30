@@ -8020,7 +8020,8 @@ public anyway). Both envelope encodings are accepted by every endpoint and store
 fields, and a binary encoding of the same named fields (about half the per-byte cost); a client may use either. A
 permanent store (Arweave) may hold requests too, an option per deployment and client, the request sealed to its
 verifiers (its permanence an accepted cost of that option), except a disclosure request, whose content is never on
-chain: it never goes to a permanent store. A pool withdraw's request is signed by the relayer its
+chain: it never goes to a permanent store; a public testnet store (one that resets or prunes) does not count as
+permanent. A pool withdraw's request is signed by the relayer its
 context word binds or by the recipient, never by the note's owner; a debit's request is authenticated by the operation's own
 `pqzAuth` (no second signature), which gains `proofHash` in round gas-8037's contract release (the gas-8037 ruling of 2026-11-30, on branch `gas-8037`) so it
 binds the proof; on earlier releases a bounded number of failed proofs per statement, never blocking the honest request; each verifier's request key is in its signed off-chain descriptor (no registry change).
