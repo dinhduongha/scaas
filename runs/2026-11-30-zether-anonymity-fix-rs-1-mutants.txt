@@ -1,0 +1,7 @@
+# fix-rs-1 mutants at commit a44c0218b (name | outcome | test)
+circuit: the nullifier's nk a free variable | killed | CARGO_INCREMENTAL=0 ../../../../scripts/capped cargo test --locked --offline -j2 --test withdraw -- --exact nullifier_from_another_nk_refused
+circuit: the nullifier's index a free variable | killed | CARGO_INCREMENTAL=0 ../../../../scripts/capped cargo test --locked --offline -j2 --test withdraw -- --exact nullifier_from_another_index_refused
+circuit: the owner a free variable, not hash2(OWNER, nk, 0) | killed | CARGO_INCREMENTAL=0 ../../../../scripts/capped cargo test --locked --offline -j2 --test withdraw -- --exact owner_not_from_nk_refused
+circuit: the path bit without its boolean gate | killed | CARGO_INCREMENTAL=0 ../../../../scripts/capped cargo test --locked --offline -j2 --test withdraw -- --exact path_bit_not_boolean_refused
+circuit: the change note's label a free variable | killed | CARGO_INCREMENTAL=0 ../../../../scripts/capped cargo test --locked --offline -j2 --test withdraw -- --exact change_label_changed_refused
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

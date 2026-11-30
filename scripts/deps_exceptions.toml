@@ -99,6 +99,15 @@ ends = "releases of frost-core and ark-std (and eth-keystore for the verifier) o
 review = "2027-02-28"
 
 [[exception]]
+name = "ark-*"
+ecosystem = "cargo"
+line = "0.5"
+path = "clients/zether-prover/research/anonymity/"
+reason = "upstream jf-plonk 0.8.0 (git tag jf-plonk-v0.8.0, Jellyfish's newest; not on crates.io) is on arkworks 0.5; the Zether anonymity research crate, never shipped"
+ends = "a Jellyfish release on arkworks 0.6"
+review = "2027-02-28"
+
+[[exception]]
 name = "rand_chacha"
 ecosystem = "cargo"
 line = "0.3"

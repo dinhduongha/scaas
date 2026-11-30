@@ -1215,6 +1215,9 @@ trust in its verifier) turns out unacceptable to an issuer and needs a token-pro
   `CREATOR` case [estimate]) is accepted at `n2304-kmax4096`; the cases that do not fit at the other sets (the hidden
   ragequit on an opening token and the link at `n2560-kmax16384`, step 1 with a delivery on a PQZH value token) are
   restricted there, measured first.
+- **Zether pool, an unreadable delivery record (owner 2026-11-30):** no on-chain repair: a resent opening reaches the
+  payee off chain and stays in its wallet's vault, outside seed-only recovery (a stated limit); under `CREATOR` the payer
+  may ragequit and deposit again. No `mtxPoolRedeliver`, signed or open.
 - **No software Zether verify on EVM:** every EVM target has EIP-2537 ([NET-EVM-06](networks/evm.md#NET-EVM-06), Change 2026-11-30), so
   the research item above for an EVM software path is dropped; Zether and its pool run wherever EIP-2537 is.
 
