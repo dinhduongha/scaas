@@ -39,28 +39,14 @@ export function codeOf(name: string): Cell {
   return codeCache[name];
 }
 
-/// CDATASIZE: distinct cells of the tree (by hash) and their data bits.
-export function dataSize(c: Cell): { cells: number; bits: number } {
-  const seen = new Set<string>();
-  let bits = 0;
-  const walk = (x: Cell) => {
-    const h = x.hash().toString("hex");
-    if (seen.has(h)) return;
-    seen.add(h);
-    bits += x.bits.length;
-    x.refs.forEach(walk);
-  };
-  walk(c);
-  return { cells: seen.size, bits };
-}
-
-const u256 = (c: Cell) => BigInt("0x" + c.hash().toString("hex"));
-
-/// What Mandate, DEX and router store of the wallet code (controller call D1): hash and depth.
-function storeWalletRef(b: Builder) {
-  const w = codeOf("jetton-wallet");
-  b.storeUint(u256(w), 256).storeUint(w.depth(), 16);
-}
+/// The code-set builder a deployer runs too (scripts/codes.js, review T-4), found next to build/ (also from the shim).
+const codes: {
+  dataSize(c: Cell): { cells: number; bits: number };
+  storeWalletRef(b: Builder): Builder;
+  routerCodes(): Cell;
+} = require(join(dirname(buildDir()), "scripts", "codes.js"));
+export const dataSize = codes.dataSize;
+const storeWalletRef = codes.storeWalletRef;
 
 // ------------------------------------------------------------------ messages
 
@@ -356,6 +342,10 @@ export class Mandate extends Base {
   async getGetWallet(p: ContractProvider) {
     return (await p.get("get_wallet", [])).stack.readAddress();
   }
+  async getGetCodeSet(p: ContractProvider) {
+    const r = (await p.get("get_code_set", [])).stack;
+    return { hash: r.readBigNumber(), depth: r.readBigNumber() };
+  }
   async getGetLaneNonce(p: ContractProvider, lane: bigint) {
     return (await p.get("get_lane_nonce", args(lane))).stack.readBigNumber();
   }
@@ -394,6 +384,10 @@ export class ScaasDex extends Base {
   }
   async getGetFees(p: ContractProvider, master: Address) {
     return (await p.get("get_fees", args(master))).stack.readBigNumber();
+  }
+  async getGetCodeSet(p: ContractProvider) {
+    const r = (await p.get("get_code_set", [])).stack;
+    return { hash: r.readBigNumber(), depth: r.readBigNumber() };
   }
 }
 
@@ -445,17 +439,7 @@ export class RelayExecutor extends Base {
 }
 
 /// The router's code set: `walletCodeHash walletCodeDepth walletCells walletBits mandateHash ^executorCode`.
-export function routerCodes(): Cell {
-  const ws = dataSize(codeOf("jetton-wallet"));
-  const b = beginCell();
-  storeWalletRef(b);
-  return b
-    .storeUint(ws.cells, 32)
-    .storeUint(ws.bits, 32)
-    .storeUint(u256(codeOf("mandate")), 256)
-    .storeRef(codeOf("relay-executor"))
-    .endCell();
-}
+export const routerCodes = codes.routerCodes;
 
 /// The router's data: `escrows busy settling settled ^codes` (a new router: all empty).
 export function routerData(o: { escrows?: Dictionary<bigint, Cell>; busy?: Dictionary<Address, bigint> } = {}): Cell {
@@ -552,6 +536,13 @@ export class ScaasRelayFee extends Base {
   async getGetCodes(p: ContractProvider) {
     const r = (await p.get("get_codes", [])).stack;
     return { $$type: "CodeSet" as const, wallet: r.readBigNumber(), mandate: r.readBigNumber() };
+  }
+  async getGetCodeSet(p: ContractProvider) {
+    const r = (await p.get("get_code_set", [])).stack;
+    const [walletHash, walletDepth, walletCells, walletBits, mandateHash, executorHash] = [0, 0, 0, 0, 0, 0].map(() =>
+      r.readBigNumber(),
+    );
+    return { walletHash, walletDepth, walletCells, walletBits, mandateHash, executorHash };
   }
 }
 

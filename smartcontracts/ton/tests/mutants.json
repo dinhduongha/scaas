@@ -474,5 +474,83 @@
     ],
     "spec": "tests/relayfee.spec.ts",
     "test": "refund on call bounce: payer refunded, nothing to the relayer"
+  },
+  {
+    "id": "BOUNCE-wallet-no-restore",
+    "file": "contracts/jetton-wallet.tolk",
+    "edits": [["    w.balance += b.loadCoins();", "    w.balance += 0 * b.loadCoins();"]],
+    "spec": "tests/nullchecks.spec.ts",
+    "test": "bounce readers (review T-6): a wallet restores a bounced transfer or burn, the master a bounced mint"
+  },
+  {
+    "id": "BOUNCE-wallet-burn-ignored",
+    "file": "contracts/jetton-wallet.tolk",
+    "edits": [["    if (op != 0x178d4519 && op != 0x7bdd97de) {", "    if (op != 0x178d4519) {"]],
+    "spec": "tests/nullchecks.spec.ts",
+    "test": "bounce readers (review T-6): a wallet restores a bounced transfer or burn, the master a bounced mint"
+  },
+  {
+    "id": "BOUNCE-master-no-supply",
+    "file": "contracts/jetton-master.tolk",
+    "edits": [["    st.totalSupply -= amount;", "    st.totalSupply -= amount - amount;"]],
+    "spec": "tests/nullchecks.spec.ts",
+    "test": "bounce readers (review T-6): a wallet restores a bounced transfer or burn, the master a bounced mint"
+  },
+  {
+    "id": "BOUNCE-dex-amount-misread",
+    "file": "contracts/dex.tolk",
+    "edits": [
+      [
+        "    b.skipBits(64);\n    val amount = b.loadCoins();\n    var d = Dex.load();",
+        "    val amount = b.loadCoins();\n    var d = Dex.load();"
+      ]
+    ],
+    "spec": "tests/dex.spec.ts",
+    "test": "a payout our wallet bounces is kept on record for the admin, not lost (review L14)"
+  },
+  {
+    "id": "BOUNCE-mandate-queryid-32",
+    "file": "contracts/mandate.tolk",
+    "edits": [["    val queryId = b.loadUint(64);", "    val queryId = b.loadUint(32);"]],
+    "spec": "tests/mandate.spec.ts",
+    "test": "the owner withdraws what reached the wallet uncounted; a refused payout is undone (balance, spend, payRef) (review L9)"
+  },
+  {
+    "id": "BOUNCE-router-settle-any-sender",
+    "file": "contracts/relayfee.tolk",
+    "edits": [
+      [
+        "        if (in.senderAddress != r.codes.load().wallet.addressOf(contract.getAddress(), e.master)) {",
+        "        if (false) {"
+      ]
+    ],
+    "spec": "tests/relayfee.spec.ts",
+    "test": "a settlement transfer that bounces restores the escrow; RelayRefund sends it again (important 3)"
+  },
+  {
+    "id": "BOUNCE-executor-probe-unrecognised",
+    "file": "contracts/relay-executor.tolk",
+    "edits": [
+      [
+        "    if (b.remainingBitsCount() >= 32 + 64 && b.preloadUint(32) == 0x5b0a1d32) {",
+        "    if (b.remainingBitsCount() >= 32 + 64 && b.preloadUint(32) == 0x5b0a1d33) {"
+      ]
+    ],
+    "spec": "tests/relayfee.spec.ts",
+    "test": "release on the served entry's acknowledgment, before the probe's bounce"
+  },
+  {
+    "id": "RELAY-call-size-unbounded",
+    "file": "contracts/relayfee.tolk",
+    "edits": [["    assert (small) throw E_RELAY_SHAPE;\n", "    assert (small || true) throw E_RELAY_SHAPE;\n"]],
+    "spec": "tests/relayfee.spec.ts",
+    "test": "a served call of at most MAX_CALL_CELLS distinct cells is released; one cell more is refused before escrow (review T-1)"
+  },
+  {
+    "id": "GAS-exec-below-measured",
+    "file": "contracts/relay-shared.tolk",
+    "edits": [["const EXEC_GAS = 33000", "const EXEC_GAS = 11000"]],
+    "spec": "tests/relayfee.spec.ts",
+    "test": "release on the served entry's acknowledgment, before the probe's bounce"
   }
 ]
