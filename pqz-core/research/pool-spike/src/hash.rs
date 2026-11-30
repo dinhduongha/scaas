@@ -23,7 +23,7 @@ pub const TAG_PRE: u64 = 7;
 pub const TAG_RHO_NEXT: u64 = 8;
 /// the CREATOR value pad C_9(rho', nf) in the domain pi + salt (tagged compression)
 pub const TAG_PAD: u64 = 9;
-/// the LINEAGE nullifier C_10(nk, rho) in the domain pi + leaf index (tagged compression)
+/// the LINEAGE nullifier C_10(rho, nk) in the domain pi + leaf index (tagged compression; the shift on nk, R-1)
 pub const TAG_NF_LINEAGE: u64 = 10;
 /// the hidden deposit's step-1 commitment c = C_11(p, (beta, 0^7)) (tagged compression)
 pub const TAG_COMMIT: u64 = 11;

@@ -46,6 +46,9 @@ Q = BITS = LABEL = SET = TAG = VARIANT = None
 M4 = [[5, 7, 1, 3], [4, 6, 1, 1], [1, 3, 5, 7], [1, 1, 4, 6]]
 # the full rounds ePrint 2026/306 skips through Poseidon2's external layer at t = 16 (about t / 4)
 P2_SKIP = 4
+# the pool spec's tags (PQP-11): sponge 1-6, 8 (1, 2 also in the spike's earlier forms); tagged compressions 7, 9-12
+SPONGE_TAGS = {1, 2, 3, 4, 5, 6, 8}
+TCOMPRESS_TAGS = [7, 9, 10, 11, 12]
 
 
 def set_toml(name):
@@ -527,6 +530,29 @@ def kat_check(hp):
         o = perm(r["x"] + [(r["y"][i] + cap[i]) % Q for i in range(8)])
         if r["capacity"] != cap or [(o[i] + r["x"][i]) % Q for i in range(8)] != r["output"]:
             bad.append(f"{path}: tcompress row {k}")
+    # Codex ALL-25: the exact tag set of the pool spec (PQP-11), so a dropped row is refused, not skipped
+    if {r["tag"] for r in kat["sponge"]} != SPONGE_TAGS:
+        bad.append(f"{path}: sponge tags {sorted({r['tag'] for r in kat['sponge']})}, want {sorted(SPONGE_TAGS)}")
+    if sorted(r["tag"] for r in kat.get("tcompress", [])) != TCOMPRESS_TAGS:
+        bad.append(f"{path}: tagged compression tags, want {TCOMPRESS_TAGS}")
+    # Codex ALL-25: every tree row recomputed (roots[0] the empty root, roots[k + 1] after leaves[0..k])
+    node = lambda l, r: [(x + l[i]) % Q for i, x in enumerate(perm(l + r)[:8])]
+    zeros = [[0] * 8]
+    for _ in range(32):
+        zeros.append(node(zeros[-1], zeros[-1]))
+
+    def root(leaves):
+        level = leaves
+        for h in range(32):
+            level = [node(level[i], level[i + 1] if i + 1 < len(level) else zeros[h]) for i in range(0, len(level), 2)]
+        return level[0] if level else zeros[32]
+
+    tree = kat["tree"]
+    if tree["depth"] != 32 or len(tree["roots"]) != len(tree["leaves"]) + 1:
+        bad.append(f"{path}: tree shape")
+    for k, want in enumerate(tree["roots"]):
+        if root(tree["leaves"][:k]) != want:
+            bad.append(f"{path}: tree root {k}")
     # Fable re-review R-1, R-2: the LINEAGE nullifier C_10(rho, nk; pi + idx) shifts nk's block, so the payer's crafted
     # rho = kappa_3 - kappa_10 does not give nf = a + nk, and rho shifted by the index difference gives another nullifier
     ln = kat.get("lineage")
@@ -554,7 +580,8 @@ def kat_check(hp):
     print(
         f"{SET}{suffix()}: vectors checked against this generator's permutation: {len(kat['permute'])} permutations, "
         f"{len(kat['compress'])} compressions, {len(kat['sponge'])} sponges, "
-        f"{len(kat.get('tcompress', []))} tagged compressions, {int('lineage' in kat)} lineage row, {len(bad)} differ"
+        f"{len(kat.get('tcompress', []))} tagged compressions, {int('lineage' in kat)} lineage row, "
+        f"{len(kat['tree']['roots'])} tree roots, {len(bad)} differ"
     )
     return bad
 

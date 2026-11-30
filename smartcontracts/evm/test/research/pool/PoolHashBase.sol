@@ -177,14 +177,17 @@ abstract contract PoolHashGasBase is Test {
             }
         }
         // hash review F-1, F-7: the tagged compressions C_tag(x, y; dom) = C(x, y + capacity(tag, 16, dom))
+        // Codex ALL-25: exactly the spec's tags 7, 9, 10, 11, 12 (PQP-11), in that order: a dropped row fails
         uint256 nt = _rows(".tcompress");
-        assertGe(nt, 4, "tagged compression rows");
+        assertEq(nt, 5, "tagged compression rows");
+        uint8[5] memory tags = [7, 9, 10, 11, 12];
         for (uint256 k; k < nt; ++k) {
             string memory p = string.concat(".tcompress[", vm.toString(k), "]");
             uint256[8] memory x = _arr8(string.concat(p, ".x"));
             uint256[8] memory y = _arr8(string.concat(p, ".y"));
             uint256[8] memory cap = _arr8(string.concat(p, ".capacity"));
-            assertEq(cap[0], vm.parseJsonUint(j, string.concat(p, ".tag")));
+            assertEq(vm.parseJsonUint(j, string.concat(p, ".tag")), tags[k], "tagged compression tag");
+            assertEq(cap[0], tags[k]);
             assertEq(cap[1], 16);
             for (uint256 i; i < 8; ++i) {
                 assertLt(y[i], _q(), "tcompress y canonical");
