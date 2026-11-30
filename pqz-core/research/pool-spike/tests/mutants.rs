@@ -75,6 +75,32 @@ fn mutants() {
         },
         Mutant::DropOwner,
     );
+    use fixture::cheat;
+    for (name, (sc, wc), mu) in [
+        (
+            "carry (withdraw v + 1, change q - 1 - fee)",
+            cheat::carry_cheat(),
+            Mutant::DropCarry,
+        ),
+        (
+            "change limb at 2^32",
+            cheat::limb_cheat(),
+            Mutant::DropRange,
+        ),
+        ("change high limb + 1", cheat::hi_cheat(), Mutant::DropHi),
+        (
+            "path bit 2 (duplicate leaf)",
+            cheat::bit_cheat(),
+            Mutant::DropBit,
+        ),
+        (
+            "selection not the index bits",
+            cheat::sel_cheat(),
+            Mutant::DropSel,
+        ),
+    ] {
+        both(name, |m| ok(&sc, &wc, m), mu);
+    }
     both(
         "amount off by one",
         |m| {

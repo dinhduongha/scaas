@@ -230,6 +230,18 @@ impl B {
         let z = x.v * y.v;
         V::slot(self.put(r + 2, c, z), z)
     }
+    /// x y with x's copy holding `xv` (the honest value is x.v) and its copy constraint dropped if `free_x`
+    fn mul_sel(&mut self, x: &V, xv: Fq, y: &V, free_x: bool) -> V {
+        let (r, c) = self.col(G::Mul);
+        let sx = V::slot(self.put(r, c, xv), xv);
+        let sy = V::slot(self.put(r + 1, c, y.v), y.v);
+        if !free_x {
+            self.eq(&sx, x);
+        }
+        self.eq(&sy, y);
+        let z = xv * y.v;
+        V::slot(self.put(r + 2, c, z), z)
+    }
     /// x^3 as a new slot
     pub fn cube(&mut self, x: &V) -> V {
         let (r, c) = self.col(G::Cube);
@@ -381,6 +393,21 @@ impl B {
     /// the root of `leaf` along `path` with the index bits `idx` (bit i = 1: the current node is the right input), and
     /// the index as the linear form sum_i 2^i b_i of the committed bits
     pub fn path(&mut self, leaf: &[V], idx: u64, path: &[D8]) -> (Vec<V>, V) {
+        let bits: Vec<Fq> = (0..path.len()).map(|i| Fq((idx >> i) & 1)).collect();
+        self.path_with(leaf, &bits, &bits, path, false, false)
+    }
+
+    /// `path` with the committed index bits and the selection values given (negative tests); `free_bits`: the bits
+    /// without booleanity (mutant `DropBit`), `free_sel`: the selection's copy of each bit unbound (mutant `DropSel`)
+    pub fn path_with(
+        &mut self,
+        leaf: &[V],
+        bits: &[Fq],
+        sel: &[Fq],
+        path: &[D8],
+        free_bits: bool,
+        free_sel: bool,
+    ) -> (Vec<V>, V) {
         assert_eq!(
             path.len(),
             crate::hash::DEPTH,
@@ -389,10 +416,16 @@ impl B {
         let mut cur = leaf.to_vec();
         let mut at = V::konst(Fq::ZERO);
         for (i, sib) in path.iter().enumerate() {
-            let b = self.bit(Fq((idx >> i) & 1));
+            let b = if free_bits {
+                self.free(bits[i])
+            } else {
+                self.bit(bits[i])
+            };
             at = at.add(&b.scale(Fq(1 << i)));
             let sib = self.frees(sib);
-            let p: Vec<V> = (0..8).map(|j| self.mul(&b, &sib[j].sub(&cur[j]))).collect();
+            let p: Vec<V> = (0..8)
+                .map(|j| self.mul_sel(&b, sel[i], &sib[j].sub(&cur[j]), free_sel))
+                .collect();
             let l: Vec<V> = (0..8).map(|j| cur[j].add(&p[j])).collect();
             let r: Vec<V> = (0..8).map(|j| sib[j].sub(&p[j])).collect();
             cur = self.compress(&l, &r);

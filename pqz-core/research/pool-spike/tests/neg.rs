@@ -2,13 +2,19 @@
 //! Negative tests of the pool relations, each with its positive control first. A cheating witness reaches the proof
 //! system (no honest-prover check) and the verifier builds its circuit from the statement alone, so the verifier is the
 //! deciding check. `tests/mutants.rs` shows each one can fail.
-use pool_spike::rel::{self, fixture, Amount, Rel};
+use pool_spike::lig::Why;
+use pool_spike::rel::{self, fixture, fixture::cheat, Amount, Rel};
 use pool_spike::run::{prove, roundtrip, verify};
 use pqzh_ligero::fq::Fq;
 use pqzh_ligero::Params;
 
 fn p() -> Params {
     Params::proven()
+}
+
+/// A-4: the check that refused a cheat (None: accepted), so that each negative names its reason
+fn why<R: Rel>(s: &R, w: &R::W) -> Option<Why> {
+    roundtrip(s, w, &p(), None).err()
 }
 
 #[test]
@@ -32,7 +38,7 @@ fn withdraw_negatives() {
     s1.nf = w.note.nf(&s.pool, w1.idx);
     assert!(s1.build(&w1, ell, None).check().is_err());
     assert!(
-        roundtrip(&s1, &w1, &p(), None).is_err(),
+        why(&s1, &w1) == Some(Why::LinearSum),
         "wrong path bit accepted"
     );
 
@@ -40,7 +46,7 @@ fn withdraw_negatives() {
     let mut w2 = w.clone();
     w2.path[7][3] += Fq::ONE;
     assert!(
-        roundtrip(&s, &w2, &p(), None).is_err(),
+        why(&s, &w2) == Some(Why::LinearSum),
         "wrong sibling accepted"
     );
 
@@ -48,24 +54,23 @@ fn withdraw_negatives() {
     let mut s3 = s.clone();
     s3.nf = fixture::d8("other-nf", 0);
     assert!(
-        roundtrip(&s3, &w, &p(), None).is_err(),
+        why(&s3, &w) == Some(Why::LinearSum),
         "unbound nullifier accepted"
     );
 
     // amount off by one (the statement claims w + 1)
     let mut s4 = s.clone();
     s4.amount = Amount::Public(w.w + 1);
-    assert!(
-        roundtrip(&s4, &w, &p(), None).is_err(),
-        "amount + 1 accepted"
-    );
+    assert!(why(&s4, &w) == Some(Why::LinearSum), "amount + 1 accepted");
 
     // context word changed after proving (a relayer redirecting the withdraw)
     let pf = prove(&s, &w, &p(), None);
     let mut s5 = s.clone();
     s5.ctx[0] ^= 1;
-    assert!(
-        verify(&s5, &pf, &p(), None).is_err(),
+    // the context word is bound by the transcript: the grinding nonce no longer holds
+    assert_eq!(
+        verify(&s5, &pf, &p(), None),
+        Err(Why::Pow),
         "changed context word accepted"
     );
 }
@@ -79,7 +84,7 @@ fn nullifier_at_another_index_refused() {
     let mut s1 = s.clone();
     s1.nf = w.note.nf(&s.pool, 4);
     assert!(
-        roundtrip(&s1, &w, &p(), None).is_err(),
+        why(&s1, &w) == Some(Why::LinearSum),
         "the nullifier of index 4 accepted for the leaf at index 5"
     );
 }
@@ -95,7 +100,7 @@ fn change_for_another_owner_refused() {
     w1.change_a = other;
     s1.change = rel::leaf_of(&s.pool, w.change_v, &w.note.label, &other, &w.change_rho);
     assert!(
-        roundtrip(&s1, &w1, &p(), None).is_err(),
+        why(&s1, &w1) == Some(Why::LinearSum),
         "a change note for another owner accepted"
     );
     let s2 = fixture::as_creator(s1, &w1);
@@ -125,7 +130,7 @@ fn withdraw_asp_negative() {
     let mut w1 = w.clone();
     w1.asp_path[2][0] += Fq::ONE;
     assert!(
-        roundtrip(&s, &w1, &p(), None).is_err(),
+        why(&s, &w1) == Some(Why::LinearSum),
         "label outside the association tree accepted"
     );
 }
@@ -140,7 +145,7 @@ fn note_in_wrong_opening() {
     w1.v += 1;
     s1.cm = rel::leaf_of(&s1.pool, w1.v, &s1.label, &w1.a, &w1.rho);
     assert!(
-        roundtrip(&s1, &w1, &p(), None).is_err(),
+        why(&s1, &w1) == Some(Why::LinearSum),
         "wrong sink opening accepted"
     );
 }
@@ -155,7 +160,7 @@ fn note_out_wrong_opening() {
     w1.w += 1;
     s1.cw = rel::cw_of(&s1.pool, w1.w, &w1.rho_w);
     assert!(
-        roundtrip(&s1, &w1, &p(), None).is_err(),
+        why(&s1, &w1) == Some(Why::LinearSum),
         "wrong opening accepted"
     );
 }
@@ -177,7 +182,7 @@ fn merged_wrong_opening() {
         &w1.change_rho,
     );
     assert!(
-        roundtrip(&s1, &w1, &p(), None).is_err(),
+        why(&s1, &w1) == Some(Why::LinearSum),
         "wrong opening accepted"
     );
 }
@@ -246,7 +251,33 @@ fn big_group_out_of_range_refused() {
     let (s1, w1) = with(x as i64);
     assert!(x > b && (x * x) % q <= b * b, "x = {x}: the norm holds");
     assert!(
-        roundtrip(&s1, &w1, &p(), None).is_err(),
+        why(&s1, &w1) == Some(Why::LinearSum),
         "e1[0] = {x} (above its bound, small square mod q) accepted"
     );
+}
+
+/// F-3: the inflation bindings, each cheat expressed in field values (`fixture::cheat`), each with its positive control
+#[test]
+fn inflation_bindings() {
+    let (s, w) = fixture::withdraw(false, 0);
+    assert!(roundtrip(&s, &w, &p(), None).is_ok(), "positive control");
+    let (s, w) = cheat::bit_control();
+    assert!(
+        roundtrip(&s, &w, &p(), None).is_ok(),
+        "positive control: the duplicate-leaf tree"
+    );
+    // the linear bindings refuse in the linear test's sum, booleanity in the quadratic test
+    for (name, (s, w), want) in [
+        ("carry", cheat::carry_cheat(), Why::LinearSum),
+        ("limb at 2^32", cheat::limb_cheat(), Why::LinearSum),
+        ("high limb + 1", cheat::hi_cheat(), Why::LinearSum),
+        ("path bit 2", cheat::bit_cheat(), Why::Quadratic),
+        (
+            "selection not the index bits",
+            cheat::sel_cheat(),
+            Why::LinearSum,
+        ),
+    ] {
+        assert_eq!(why(&s, &w), Some(want), "{name}");
+    }
 }

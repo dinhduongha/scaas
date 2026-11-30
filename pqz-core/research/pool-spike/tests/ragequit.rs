@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Ragequit (E-3, owner 2026-11-30): the depositor opens a note it created (no owner nk) and publishes the note's
 //! nullifier; a withdraw of the same note publishes the same one, so a note is paid out once. Positive control first.
+use pool_spike::lig::Why;
 use pool_spike::rel::{fixture, Amount, Mode, Rel};
 use pool_spike::run::{prove, roundtrip, verify};
 use pqzh_ligero::Params;
@@ -31,14 +32,14 @@ fn ragequit_negatives() {
         let mut s1 = s.clone();
         s1.nf = fixture::d8("other-nf", 0);
         assert!(
-            roundtrip(&s1, &w, &p(), None).is_err(),
+            roundtrip(&s1, &w, &p(), None).err() == Some(Why::LinearSum),
             "fresh nullifier accepted"
         );
         // the stored leaf of another note
         let mut s2 = s.clone();
         s2.cm = fixture::pool().tree.leaves[2];
         assert!(
-            roundtrip(&s2, &w, &p(), None).is_err(),
+            roundtrip(&s2, &w, &p(), None).err() == Some(Why::LinearSum),
             "another leaf accepted"
         );
     }
@@ -46,7 +47,7 @@ fn ragequit_negatives() {
     let (mut s, w) = fixture::ragequit(3, false, Mode::Lineage);
     s.payout = Amount::Public(w.v + 1);
     assert!(
-        roundtrip(&s, &w, &p(), None).is_err(),
+        roundtrip(&s, &w, &p(), None).err() == Some(Why::LinearSum),
         "payout v + 1 accepted"
     );
     // a hidden payout encrypting v + 1 while the note holds v
@@ -57,7 +58,7 @@ fn ragequit_negatives() {
     let mut s4 = s.clone();
     s4.payout = s3.payout.clone();
     assert!(
-        roundtrip(&s4, &w4, &p(), None).is_err(),
+        roundtrip(&s4, &w4, &p(), None).err() == Some(Why::LinearSum),
         "another amount's encryption accepted"
     );
 }

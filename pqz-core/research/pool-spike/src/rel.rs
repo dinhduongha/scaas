@@ -51,6 +51,16 @@ pub enum Mutant {
     DropOwner,
     /// the big groups' range rows (beta form) left out
     DropBig,
+    /// the change note's limbs without their 32-bit range (F-3)
+    DropRange,
+    /// the carry k without its 2-bit range (F-3)
+    DropCarry,
+    /// the high-limb equation of the conservation dropped (F-3)
+    DropHi,
+    /// the path bits without booleanity (F-3)
+    DropBit,
+    /// the path selection's copy of each bit unbound from the bit (A-4: a path-select constraint dropped)
+    DropSel,
 }
 
 /// The pool's ragequit mode, a token-creation option (E-3, owner 2026-11-30).
@@ -82,6 +92,11 @@ impl Mode {
 pub struct Raw {
     /// the index a `DropIdx` builder puts into the nullifier
     pub nf_idx: Option<u64>,
+    /// the change note's limbs as field values (F-3), the carry k, the committed path bits, the selection's copies
+    pub change: Option<[Fq; 2]>,
+    pub carry: Option<Fq>,
+    pub bits: Option<Vec<Fq>>,
+    pub sel: Option<Vec<Fq>>,
 }
 
 #[derive(Clone, Debug)]
@@ -127,7 +142,12 @@ impl Note {
 }
 
 pub fn leaf_of(pool: &Dom, v: u64, label: &D8, a: &D8, rho: &D8) -> D8 {
-    hash::sponge(TAG_LEAF, pool, &[&limbs(v)[..], label, a, rho].concat())
+    leaf_limbs(pool, limbs(v), label, a, rho)
+}
+
+/// the leaf of the value's limbs as field values (a cheat's non-canonical limbs)
+pub fn leaf_limbs(pool: &Dom, v: [Fq; 2], label: &D8, a: &D8, rho: &D8) -> D8 {
+    hash::sponge(TAG_LEAF, pool, &[&v[..], label, a, rho].concat())
 }
 
 pub fn cw_of(pool: &Dom, w: u64, rho_w: &D8) -> D8 {
@@ -546,7 +566,22 @@ pub fn withdraw(s: &Withdraw, w: &WithdrawWit, ell: usize, m: Option<Mutant>) ->
     let pool = konst6(&s.pool);
     let a = b.sponge(TAG_ADDR, &konst6(&NO_DOM), &nk);
     let cm = b.sponge(TAG_LEAF, &pool, &[&v[..], &label, &a, &rho].concat());
-    let (root, at) = b.path(&cm, w.idx, &w.path);
+    let (root, at) = {
+        let bits: Vec<Fq> = w
+            .raw
+            .bits
+            .clone()
+            .unwrap_or_else(|| (0..DEPTH).map(|i| Fq((w.idx >> i) & 1)).collect());
+        let sel = w.raw.sel.clone().unwrap_or_else(|| bits.clone());
+        b.path_with(
+            &cm,
+            &bits,
+            &sel,
+            &w.path,
+            m == Some(Mutant::DropBit),
+            m == Some(Mutant::DropSel),
+        )
+    };
     if m != Some(Mutant::DropRoot) {
         b.eq_pub8(&root, &s.root);
     }
@@ -593,22 +628,29 @@ pub fn withdraw(s: &Withdraw, w: &WithdrawWit, ell: usize, m: Option<Mutant>) ->
             [lo, hi]
         }
     };
-    let c = [
-        limb(&mut b, w.change_v & 0xffff_ffff),
-        limb(&mut b, w.change_v >> 32),
-    ];
+    let c = w.raw.change.unwrap_or(limbs(w.change_v)).map(|x| {
+        let v = b.free(x);
+        if m != Some(Mutant::DropRange) {
+            b.range(&v, 32, 0);
+        }
+        v
+    });
     // v_lo + 2^32 k = w_lo + fee_lo + c_lo; v_hi = w_hi + fee_hi + c_hi + k; k in {0, 1, 2, 3} (all sums < 2^35 < q)
     let fl = limbs(s.fee);
     let lo = (w.w & 0xffff_ffff) + (s.fee & 0xffff_ffff) + (w.change_v & 0xffff_ffff);
-    let k = b.free(Fq(lo >> 32));
-    b.range(&k, 2, 0);
+    let k = b.free(w.raw.carry.unwrap_or(Fq(lo >> 32)));
+    if m != Some(Mutant::DropCarry) {
+        b.range(&k, 2, 0);
+    }
     if m != Some(Mutant::DropLo) {
         b.eq(
             &v[0].add(&k.scale(Fq(1 << 32))),
             &wl[0].add(&c[0]).addc(fl[0]),
         );
     }
-    b.eq(&v[1], &wl[1].add(&c[1]).add(&k).addc(fl[1]));
+    if m != Some(Mutant::DropHi) {
+        b.eq(&v[1], &wl[1].add(&c[1]).add(&k).addc(fl[1]));
+    }
     // Lineage (the default, E-3): the change note's owner is the spender's address, so a note never moves to another
     // owner inside the pool; Creator: any owner
     let a2 = if s.mode == Mode::Lineage && m != Some(Mutant::DropOwner) {
@@ -899,5 +941,97 @@ pub mod fixture {
             },
             NoteOutWit { w, rho_w, ct: cw },
         )
+    }
+
+    /// F-3: the inflation bindings' cheats, in field values (`Raw`)
+    pub mod cheat {
+        use super::*;
+        use crate::hash::Tree;
+
+        /// withdraw v + 1 from a note of v, the change q - 1 - fee (in range as two limbs): conservation holds mod q
+        /// only, with a carry k that is a field element, not 0..3
+        pub fn carry_cheat() -> (Withdraw, WithdrawWit) {
+            let (mut s, mut w) = withdraw(false, 0);
+            let q = pqzh_ligero::fq::Q;
+            let v = w.note.v;
+            w.w = v + 1;
+            s.amount = Amount::Public(w.w);
+            w.change_v = q - 1 - s.fee;
+            let lim = |x: u64| [x & 0xffff_ffff, x >> 32];
+            let (vl, wl, fl, cl) = (lim(v), lim(w.w), lim(s.fee), lim(w.change_v));
+            let k = (Fq(wl[0]) + Fq(fl[0]) + Fq(cl[0]) - Fq(vl[0])) * Fq(1 << 32).inv();
+            w.raw.carry = Some(k);
+            s.change = leaf_of(
+                &s.pool,
+                w.change_v,
+                &w.note.label,
+                &w.change_a,
+                &w.change_rho,
+            );
+            (s, w)
+        }
+
+        /// the change with its low limb at 2^32 + c_lo and its high limb c_hi - 1 (the same integer; a limb out of range)
+        pub fn limb_cheat() -> (Withdraw, WithdrawWit) {
+            let (mut s, mut w) = withdraw(false, 0);
+            let c = limbs(w.change_v);
+            let lo = (w.w & 0xffff_ffff) + (s.fee & 0xffff_ffff) + (w.change_v & 0xffff_ffff);
+            let ch = [c[0] + Fq(1 << 32), c[1] - Fq::ONE];
+            w.raw = Raw {
+                change: Some(ch),
+                carry: Some(Fq((lo >> 32) + 1)),
+                ..Raw::default()
+            };
+            s.change = leaf_limbs(&s.pool, ch, &w.note.label, &w.change_a, &w.change_rho);
+            (s, w)
+        }
+
+        /// the change's high limb + 1: 2^32 units more than conservation allows
+        pub fn hi_cheat() -> (Withdraw, WithdrawWit) {
+            let (mut s, mut w) = withdraw(false, 0);
+            let c = limbs(w.change_v);
+            let ch = [c[0], c[1] + Fq::ONE];
+            w.raw.change = Some(ch);
+            s.change = leaf_limbs(&s.pool, ch, &w.note.label, &w.change_a, &w.change_rho);
+            (s, w)
+        }
+
+        /// a tree whose leaves 4 and 5 are one note (so the sibling at level 0 equals the current node), and the spend
+        /// of leaf 5 with path bit b_0 = 2: the root still holds, the index form is 6, a third nullifier for two leaves
+        pub fn bit_cheat() -> (Withdraw, WithdrawWit) {
+            let (mut s, mut w) = withdraw(false, 0);
+            let p = pool();
+            let mut t = Tree::new();
+            for n in &p.notes[..4] {
+                t.insert(n.leaf(&s.pool));
+            }
+            t.insert(w.note.leaf(&s.pool));
+            t.insert(w.note.leaf(&s.pool));
+            s.root = t.root;
+            w.path = t.path(5);
+            let mut bits: Vec<Fq> = (0..32).map(|i| Fq((5 >> i) & 1)).collect();
+            bits[0] = Fq(2);
+            w.raw.bits = Some(bits);
+            s.nf = w.note.nf(&s.pool, 6);
+            (s, w)
+        }
+
+        /// the honest spend of leaf 5 in `bit_cheat`'s tree (its positive control)
+        pub fn bit_control() -> (Withdraw, WithdrawWit) {
+            let (mut s, mut w) = bit_cheat();
+            w.raw.bits = None;
+            s.nf = w.note.nf(&s.pool, 5);
+            (s, w)
+        }
+
+        /// the path selected by the bits of 5 (the true position) while the committed index bits say 4: a second
+        /// nullifier for the leaf
+        pub fn sel_cheat() -> (Withdraw, WithdrawWit) {
+            let (mut s, mut w) = withdraw(false, 0);
+            w.raw.sel = Some((0..32).map(|i| Fq((5 >> i) & 1)).collect());
+            w.raw.bits = Some((0..32).map(|i| Fq((4 >> i) & 1)).collect());
+            s.nf = w.note.nf(&s.pool, 4);
+            (s, w)
+        }
     }
 }
