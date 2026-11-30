@@ -1800,6 +1800,19 @@ async fn sim_refused_is_written_and_followed() {
             (row.digest.as_str(), row.state.as_str(), row.detail.as_str()),
             (p.id().as_str(), "signed", "SimRefused")
         );
+        // EXTRA (i): the reason kept: the endpoint's revert text, or the gas above the signed limit
+        let why = t
+            .sdk
+            .op()
+            .refusal(op.clone())
+            .await
+            .unwrap()
+            .expect("a reason");
+        if revert {
+            assert!(!why.is_empty() && !why.contains("gas limit"), "{why}");
+        } else {
+            assert!(why.contains("above the signed gas limit"), "{why}");
+        }
         assert!(row.gas_limit < Some(q.gas_limit * 2));
         // EXTRA (l): nothing was broadcast, so the payer's next quote takes the refused nonce again (no gap)
         {

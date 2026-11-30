@@ -113,6 +113,7 @@ macro_rules! binding_list {
             object Op = crate::op::Op {
                 #[cfg(feature = "account")] async member_sign / member_sign_blocking (prepared: Arc<Prepared>) -> String;
                 async state / state_blocking (op: String) -> OpState;
+                async refusal / refusal_blocking (op: String) -> Option<String>;
                 async quote / quote_blocking (prepared: Arc<Prepared>, path: SubmitPath) -> SubmitQuote;
                 async quote_with_gas / quote_with_gas_blocking (prepared: Arc<Prepared>, path: SubmitPath, gas: u64) -> SubmitQuote;
                 async submit / submit_blocking (prepared: Arc<Prepared>, quote: SubmitQuote) -> String;

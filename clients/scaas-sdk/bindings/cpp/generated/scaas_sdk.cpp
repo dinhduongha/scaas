@@ -588,6 +588,9 @@ void ensure_initialized() {
     if (uniffi_scaas_sdk_checksum_method_op_quote_with_gas_blocking() != 52997) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
+    if (uniffi_scaas_sdk_checksum_method_op_refusal_blocking() != 20112) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
     if (uniffi_scaas_sdk_checksum_method_op_register_bls_multi_blocking() != 55393) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
@@ -2573,6 +2576,12 @@ SubmitQuote Op::quote_with_gas_blocking(const std::shared_ptr<Prepared> &prepare
         uniffi_scaas_sdk_fn_method_op_quote_with_gas_blocking,
         uniffi::FfiConverterSdkError::lift,
         this->_uniffi_internal_clone_handle(), uniffi::FfiConverterPrepared::lower(prepared), uniffi::FfiConverterSubmitPath::lower(path), uniffi::FfiConverterUInt64::lower(gas), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::optional<std::string> Op::refusal_blocking(const std::string &op, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterOptionalString::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_op_refusal_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterString::lower(op), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
 }
 std::string Op::register_bls_multi_blocking(const std::string &chain, const std::string &key_data, const std::vector<BlsMultiPart> &parts, const SubmitQuote &quote, std::shared_ptr<CancelToken> cancel) {
     return uniffi::FfiConverterString::lift(uniffi::rust_call(

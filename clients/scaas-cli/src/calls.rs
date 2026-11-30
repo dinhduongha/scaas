@@ -658,6 +658,7 @@ calls! { cx;
 
     // ---- op
     "op state" "Op::state" {op: String} => js(sdk(cx)?.op().state(op).await?);
+    "op refusal" "Op::refusal" {op: String} => named("refusal", sdk(cx)?.op().refusal(op).await?);
     "op quote" "Op::quote" {prepared: H<Arc<Prepared>>, path: SubmitPath} => { let q = sdk(cx)?.op().quote(prepared.0, path).await?; let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) };
     "op quote-with-gas" "Op::quote_with_gas" {prepared: H<Arc<Prepared>>, path: SubmitPath, gas: u64} => { let q = sdk(cx)?.op().quote_with_gas(prepared.0, path, gas).await?; let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) };
     "op submit" "Op::submit" {prepared: H<Arc<Prepared>>, quote: H<SubmitQuote>} @sign => { cx.confirm_op(&prepared.0, &quote.0)?; { let op = sdk(cx)?.op().submit(prepared.0, quote.0).await?; cx.sent(op).await } };

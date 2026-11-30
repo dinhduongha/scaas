@@ -217,7 +217,9 @@ answering endpoint reports it (the `latest` header, under the chain profile's re
 compared with them as text then only lowers). A quote handed back to `submit_native_send` or `submit_registry_write` is held to
 both caps again (review B-5); a tree plan's limits are the same two caps (`pqchat_tree_limits`, review B-6). A self-relay whose
 simulation is refused (`SimRefused`, never broadcast) gives its payer nonce back, so the payer's next quote takes it (EXTRA
-(l) of the wave-2 round). The quote's `regular_gas` comes from the rows' `regular` figures;
+(l) of the wave-2 round), and keeps why: `Op::refusal(op)` answers the endpoint's revert text (the contract's error as the
+node decodes it, e.g. `MissingRole(1, …)`, else its data) or the gas it needed above the signed limit, at most 512
+characters, shown, never parsed (EXTRA (i); BUILT, `src/op/tests.rs` `sim_refused_is_written_and_followed`). The quote's `regular_gas` comes from the rows' `regular` figures;
 without a measured row (a native send's estimate, the app's figure, a registry write without its row) the whole estimate is the
 regular figure, the safe side, and the quote's `gas_from` names the estimate or the app's figure as its base. A registration
 carrying its PQZ key's proof goes in two steps when one does not fit, each step also held to half the block gas limit (the total

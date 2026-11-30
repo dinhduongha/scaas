@@ -24,6 +24,7 @@ public interface OpInterface {
     public java.util.concurrent.CompletableFuture<SubmitQuote> quote(Prepared prepared, SubmitPath path) ;
     public java.util.concurrent.CompletableFuture<SubmitQuote> quoteRegisterBlsMulti(java.lang.String chain, java.lang.String keyData, KeyRef payer) ;
     public java.util.concurrent.CompletableFuture<SubmitQuote> quoteWithGas(Prepared prepared, SubmitPath path, long gas) ;
+    public java.util.concurrent.CompletableFuture<java.lang.String> refusal(java.lang.String op) ;
     public java.util.concurrent.CompletableFuture<java.lang.String> registerBlsMulti(java.lang.String chain, java.lang.String keyData, java.util.List<BlsMultiPart> parts, SubmitQuote quote) ;
     public java.util.concurrent.CompletableFuture<java.lang.Void> resend(java.lang.String op, SubmitQuote quote) ;
     public java.util.concurrent.CompletableFuture<java.lang.Void> resendImported(java.lang.String op, SubmitQuote quote, ConfirmImportedResign confirm) ;

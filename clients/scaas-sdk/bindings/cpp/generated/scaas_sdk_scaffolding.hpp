@@ -225,6 +225,7 @@ RustBuffer uniffi_scaas_sdk_fn_method_op_member_sign_blocking(uint64_t ptr, uint
 RustBuffer uniffi_scaas_sdk_fn_method_op_quote_blocking(uint64_t ptr, uint64_t prepared, RustBuffer path, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_op_quote_register_bls_multi_blocking(uint64_t ptr, RustBuffer chain, RustBuffer key_data, RustBuffer payer, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_op_quote_with_gas_blocking(uint64_t ptr, uint64_t prepared, RustBuffer path, uint64_t gas, RustBuffer cancel, RustCallStatus *out_status);
+RustBuffer uniffi_scaas_sdk_fn_method_op_refusal_blocking(uint64_t ptr, RustBuffer op, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_op_register_bls_multi_blocking(uint64_t ptr, RustBuffer chain, RustBuffer key_data, RustBuffer parts, RustBuffer quote, RustBuffer cancel, RustCallStatus *out_status);
 void uniffi_scaas_sdk_fn_method_op_resend_blocking(uint64_t ptr, RustBuffer op, RustBuffer quote, RustBuffer cancel, RustCallStatus *out_status);
 void uniffi_scaas_sdk_fn_method_op_resend_imported_blocking(uint64_t ptr, RustBuffer op, RustBuffer quote, RustBuffer confirm, RustBuffer cancel, RustCallStatus *out_status);
@@ -618,6 +619,7 @@ uint16_t uniffi_scaas_sdk_checksum_method_op_member_sign_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_op_quote_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_op_quote_register_bls_multi_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_op_quote_with_gas_blocking();
+uint16_t uniffi_scaas_sdk_checksum_method_op_refusal_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_op_register_bls_multi_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_op_resend_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_op_resend_imported_blocking();

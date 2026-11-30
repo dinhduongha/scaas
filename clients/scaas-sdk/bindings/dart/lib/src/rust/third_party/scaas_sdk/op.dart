@@ -112,6 +112,12 @@ abstract class Op implements RustOpaqueInterface {
     required BigInt gas,
   });
 
+  /// Why a self-relay's simulation refused the operation (`InFlight { SimRefused }`; the wave-2 fix round's EXTRA (i)): the
+  /// endpoint's revert text, the contract's error as the node decodes it (`MissingRole(1, …)`) else its data, or the gas it
+  /// needed above the signed limit; at most 512 characters, an endpoint's words (shown, never parsed). `None` for an
+  /// operation never refused so. `Argument`: no such operation.
+  Future<String?> refusal({required String op});
+
   /// `registerBlsMulti` of the group `key_data` (`0x` hex) on `chain` by the self-relay `quote`
   /// ([`Op::quote_register_bls_multi`]): the PoP aggregated from every member's part (`RegistrationPopInvalid` for a bad or
   /// missing one; [`Op::bls_multi_pop_part_ok`] names it), the calldata simulated from the payer (a revert sends nothing),

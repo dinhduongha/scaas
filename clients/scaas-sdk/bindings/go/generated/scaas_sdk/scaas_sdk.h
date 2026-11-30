@@ -1544,6 +1544,11 @@ uint64_t uniffi_scaas_sdk_fn_method_op_quote_register_bls_multi(uint64_t ptr, Ru
 uint64_t uniffi_scaas_sdk_fn_method_op_quote_with_gas(uint64_t ptr, uint64_t prepared, RustBuffer path, uint64_t gas
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_OP_REFUSAL
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_OP_REFUSAL
+uint64_t uniffi_scaas_sdk_fn_method_op_refusal(uint64_t ptr, RustBuffer op
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_OP_REGISTER_BLS_MULTI
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_OP_REGISTER_BLS_MULTI
 uint64_t uniffi_scaas_sdk_fn_method_op_register_bls_multi(uint64_t ptr, RustBuffer chain, RustBuffer key_data, RustBuffer parts, RustBuffer quote
@@ -3898,6 +3903,12 @@ uint16_t uniffi_scaas_sdk_checksum_method_op_quote_register_bls_multi(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_OP_QUOTE_WITH_GAS
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_OP_QUOTE_WITH_GAS
 uint16_t uniffi_scaas_sdk_checksum_method_op_quote_with_gas(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_OP_REFUSAL
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_OP_REFUSAL
+uint16_t uniffi_scaas_sdk_checksum_method_op_refusal(void
     
 );
 #endif

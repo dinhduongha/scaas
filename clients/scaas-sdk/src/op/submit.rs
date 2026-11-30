@@ -493,6 +493,7 @@ impl Op {
                     .map(|(f, b, n)| (hex(f), b.to_string(), n.to_string()))
                     .unwrap_or_default();
                 let row = Row {
+                    refusal: None,
                     op: crate::vault::uuid4()?,
                     chain: prepared.chain(),
                     entry: prepared.entry(),
@@ -727,9 +728,13 @@ pub(crate) fn detach(sdk: &Arc<Sdk>, f: impl std::future::Future<Output = ()> + 
 /// error before any post, a simulation that failed in transport, every gateway unreachable) leaves it `signed` with the
 /// detail `Signed`, so `resume` sends it again.
 pub(crate) async fn send(sdk: &Arc<Sdk>, mut row: Row) {
-    let detail = send_once(sdk, &row).await.unwrap_or(InFlight::Signed);
+    let (detail, refusal) = send_once(sdk, &row)
+        .await
+        .unwrap_or((InFlight::Signed, None));
     if detail == InFlight::SimRefused {
         give_back_nonce(sdk, &row);
+        // EXTRA (i): the reason kept, bounded, for `Op::refusal`
+        row.refusal = refusal.map(|r| r.chars().take(state::REFUSAL_MAX).collect());
     }
     if detail != InFlight::SimRefused && detail != InFlight::Signed {
         row.state = "sent".into();
@@ -762,7 +767,8 @@ fn give_back_nonce(sdk: &Sdk, row: &Row) {
     }
 }
 
-async fn send_once(sdk: &Sdk, row: &Row) -> Result<InFlight, SdkError> {
+/// One send's detail, with a refused simulation's reason (EXTRA (i)).
+async fn send_once(sdk: &Sdk, row: &Row) -> Result<(InFlight, Option<String>), SdkError> {
     let (_, chain_id, pool) = evm(sdk, &row.chain)?;
     // the row's path decides (review T26 B-5): a self-relayed row `resend` moved to the gateways keeps its old transaction
     if let (Some(raw), false) = (&row.raw, row.path == "gateway") {
@@ -778,17 +784,25 @@ async fn send_once(sdk: &Sdk, row: &Row) -> Result<InFlight, SdkError> {
             let data = alloy::primitives::Bytes::from(unhex(&row.calldata)?);
             match pool.simulate_from(from, to, data).await {
                 Ok(g) if row.gas_limit.is_some_and(|l| g <= l) => {}
-                Ok(_) | Err(scaas_rpc::evm::SimError::Revert(_)) => {
-                    return Ok(InFlight::SimRefused)
+                Ok(g) => {
+                    let limit = row.gas_limit.unwrap_or(0);
+                    return Ok((
+                        InFlight::SimRefused,
+                        Some(format!("needs {g} gas, above the signed gas limit {limit}")),
+                    ));
+                }
+                Err(scaas_rpc::evm::SimError::Revert(reason)) => {
+                    return Ok((InFlight::SimRefused, Some(reason)))
                 }
                 // review T26 B-6: no answer is no refusal
                 Err(e) => return Err(super::sim(e)),
             }
         }
-        return Ok(match pool.broadcast(&unhex(raw)?, Fanout::All).await? {
+        let sent = match pool.broadcast(&unhex(raw)?, Fanout::All).await? {
             BroadcastOutcome::Sent { .. } => InFlight::Sent,
             BroadcastOutcome::Rejected { .. } => InFlight::BroadcastRejected,
-        });
+        };
+        return Ok((sent, None));
     }
     let node = kept_gateways(sdk, &row.chain).await?;
     let outcome = if row.entry == "mtxExecuteTransfer" {
@@ -807,7 +821,7 @@ async fn send_once(sdk: &Sdk, row: &Row) -> Result<InFlight, SdkError> {
     } else {
         node.submit_op(chain_id, &row.op_json, Fanout::All).await?
     };
-    Ok(match outcome {
+    let detail = match outcome {
         SubmitOutcome::Queued { .. } => InFlight::Queued,
         // review T26 B-6 (CLI-RPC-09): an unreachable gateway may not have it; every gateway refusing has given it up
         SubmitOutcome::NotQueued { outcomes }
@@ -818,5 +832,6 @@ async fn send_once(sdk: &Sdk, row: &Row) -> Result<InFlight, SdkError> {
             InFlight::Signed
         }
         SubmitOutcome::NotQueued { .. } => InFlight::GivenUpByEveryNode,
-    })
+    };
+    Ok((detail, None))
 }

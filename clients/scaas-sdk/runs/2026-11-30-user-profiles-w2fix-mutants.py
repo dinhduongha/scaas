@@ -142,6 +142,17 @@ RESEAL = (
 )
 MUTANTS += [
     (
+        "EXTRA (i): the refusal's reason not kept",
+        [
+            (
+                SU,
+                "        row.refusal = refusal.map(|r| r.chars().take(state::REFUSAL_MAX).collect());\n",
+                "        let _ = refusal;\n",
+            )
+        ],
+        lib("sim_refused_is_written_and_followed"),
+    ),
+    (
         "F-1: UniFFI keychain error read as no item",
         [
             (

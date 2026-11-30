@@ -89,6 +89,17 @@ impl Op {
             .await
     }
 
+    /// Why a self-relay's simulation refused the operation (`InFlight { SimRefused }`; the wave-2 fix round's EXTRA (i)): the
+    /// endpoint's revert text, the contract's error as the node decodes it (`MissingRole(1, …)`) else its data, or the gas it
+    /// needed above the signed limit; at most 512 characters, an endpoint's words (shown, never parsed). `None` for an
+    /// operation never refused so. `Argument`: no such operation.
+    pub async fn refusal(&self, op: String) -> Result<Option<String>, SdkError> {
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move { Ok(state::row(&sdk, &op).await?.refusal) })
+            .await
+    }
+
     /// The operation's state now (spec §13.5), its row updated and `Event::OpState` emitted when it changed. A terminal state
     /// is final: it is not read again. An `imported` one is not read before [`Op::follow_imported`] (user-profiles spec §10.1):
     /// `InFlight { Imported }`. `Argument`: no such operation.

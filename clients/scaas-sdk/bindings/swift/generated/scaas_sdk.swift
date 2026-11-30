@@ -5019,6 +5019,8 @@ public protocol OpProtocol: AnyObject, Sendable {
     
     func quoteWithGas(prepared: Prepared, path: SubmitPath, gas: UInt64) async throws  -> SubmitQuote
     
+    func refusal(op: String) async throws  -> String?
+    
     func registerBlsMulti(chain: String, keyData: String, parts: [BlsMultiPart], quote: SubmitQuote) async throws  -> String
     
     func resend(op: String, quote: SubmitQuote) async throws 
@@ -5260,6 +5262,23 @@ open func quoteWithGas(prepared: Prepared, path: SubmitPath, gas: UInt64)async t
             completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
             freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
             liftFunc: FfiConverterTypeSubmitQuote_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func refusal(op: String)async throws  -> String?  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_op_refusal(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(op)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterOptionString.lift,
             errorHandler: FfiConverterTypeSdkError_lift
         )
 }
@@ -35924,6 +35943,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_op_quote_with_gas() != 30578) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_op_refusal() != 33165) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_op_register_bls_multi() != 57695) {

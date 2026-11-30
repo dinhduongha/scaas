@@ -1171,6 +1171,8 @@ external fun uniffi_scaas_sdk_checksum_method_op_quote_register_bls_multi(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_op_quote_with_gas(
 ): Int
+external fun uniffi_scaas_sdk_checksum_method_op_refusal(
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_register_bls_multi(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_op_resend(
@@ -1821,6 +1823,8 @@ external fun uniffi_scaas_sdk_fn_method_op_quote(`ptr`: Long,`prepared`: Long,`p
 external fun uniffi_scaas_sdk_fn_method_op_quote_register_bls_multi(`ptr`: Long,`chain`: RustBuffer.ByValue,`keyData`: RustBuffer.ByValue,`payer`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_op_quote_with_gas(`ptr`: Long,`prepared`: Long,`path`: RustBuffer.ByValue,`gas`: Long,
+): Long
+external fun uniffi_scaas_sdk_fn_method_op_refusal(`ptr`: Long,`op`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_op_register_bls_multi(`ptr`: Long,`chain`: RustBuffer.ByValue,`keyData`: RustBuffer.ByValue,`parts`: RustBuffer.ByValue,`quote`: RustBuffer.ByValue,
 ): Long
@@ -2896,6 +2900,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_op_quote_with_gas() != 30578) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_op_refusal() != 33165) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_op_register_bls_multi() != 57695) {
@@ -9760,6 +9767,8 @@ public interface OpInterface {
     
     suspend fun `quoteWithGas`(`prepared`: Prepared, `path`: SubmitPath, `gas`: kotlin.ULong): SubmitQuote
     
+    suspend fun `refusal`(`op`: kotlin.String): kotlin.String?
+    
     suspend fun `registerBlsMulti`(`chain`: kotlin.String, `keyData`: kotlin.String, `parts`: List<BlsMultiPart>, `quote`: SubmitQuote): kotlin.String
     
     suspend fun `resend`(`op`: kotlin.String, `quote`: SubmitQuote)
@@ -10089,6 +10098,27 @@ open class Op: Disposable, AutoCloseable, OpInterface
         { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
         // lift function
         { FfiConverterTypeSubmitQuote.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `refusal`(`op`: kotlin.String) : kotlin.String? {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_op_refusal(
+                uniffiHandle,
+                FfiConverterString.lower(`op`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterOptionalString.lift(it) },
         // Error FFI converter
         SdkException.ErrorHandler,
     )

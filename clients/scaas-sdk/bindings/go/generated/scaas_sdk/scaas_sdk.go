@@ -2187,6 +2187,15 @@ func uniffiCheckChecksums() {
 	}
 	{
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_op_refusal()
+		})
+		if checksum != 33165 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_op_refusal: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_scaas_sdk_checksum_method_op_register_bls_multi()
 		})
 		if checksum != 57695 {
@@ -10251,6 +10260,7 @@ type OpInterface interface {
 	Quote(prepared *Prepared, path SubmitPath) (SubmitQuote, error)
 	QuoteRegisterBlsMulti(chain string, keyData string, payer KeyRef) (SubmitQuote, error)
 	QuoteWithGas(prepared *Prepared, path SubmitPath, gas uint64) (SubmitQuote, error)
+	Refusal(op string) (*string, error)
 	RegisterBlsMulti(chain string, keyData string, parts []BlsMultiPart, quote SubmitQuote) (string, error)
 	Resend(op string, quote SubmitQuote) error
 	ResendImported(op string, quote SubmitQuote, confirm ConfirmImportedResign) error
@@ -10560,6 +10570,41 @@ func (_self *Op) QuoteWithGas(prepared *Prepared, path SubmitPath, gas uint64) (
 		},
 		C.uniffi_scaas_sdk_fn_method_op_quote_with_gas(
 			_pointer, FfiConverterPreparedINSTANCE.Lower(prepared), FfiConverterSubmitPathINSTANCE.Lower(path), FfiConverterUint64INSTANCE.Lower(gas)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Op) Refusal(op string) (*string, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Op")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) *string {
+			return FfiConverterOptionalStringINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_op_refusal(
+			_pointer, FfiConverterStringINSTANCE.Lower(op)),
 		// pollFn
 		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
 			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)

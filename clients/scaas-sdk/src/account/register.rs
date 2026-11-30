@@ -1250,6 +1250,7 @@ impl Account {
                     }
                 };
                 let row = Row {
+                    refusal: None,
                     op: crate::vault::uuid4()?,
                     chain: write.chain.clone(),
                     entry: write.entry.clone(),

@@ -14,6 +14,9 @@ const STATE: &str = "sdk.state";
 const STATE_MAX: usize = 16 << 20;
 const TRIES: usize = 3;
 
+/// The longest refusal text kept on a row.
+pub(crate) const REFUSAL_MAX: usize = 512;
+
 /// One operation as written ahead (spec §13.4). `state`: `signed`, `sent`, or the terminal `landed` / `consumed` / `expired`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -78,6 +81,11 @@ pub(crate) struct Row {
     /// self-relay `resend` recomputes the operation's own gas figure from them (PR A review, finding 2)
     #[serde(default)]
     pub extra: serde_json::Value,
+    /// why a self-relay's simulation refused it (`SimRefused`; the wave-2 fix round's EXTRA (i)): the endpoint's revert text
+    /// (the contract's error as the node decodes it, else its data), or the gas it needed above the signed limit; at most
+    /// [`REFUSAL_MAX`] characters. `None` on every other row
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refusal: Option<String>,
     /// what a `consumed` or `expired` rests on (review T26 B-14): `majority` or `one-endpoint`; none in a row of an older build
     #[serde(default)]
     pub basis: Option<String>,
