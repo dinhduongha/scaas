@@ -191,8 +191,11 @@ b), and `PQZ_SET=<set> build-image.sh <label>` builds that set's library, plugin
 not the reviewed one` unless the two hashes are equal; the Dockerfile checks the library in the image against the same
 value and the plugin refuses to start with any other library. A change to the library is therefore: build, review the
 new hash (the failure line prints it), set it in `SelfTest.cs`, commit, build again (the `ffi` stage comes from the
-cache). Since the R0 review fix part b `SelfTest.cs` holds one reviewed hash per set; at `n2304-kmax4096` it is
-`dd0e7668…e5601`, the library of `2.2.0-pqz5` and `2.2.0-pqz6`. `clang` in the Dockerfile is pinned to exact Debian 13 package versions (clang 19.1.7; Debian 12, clang 14, before 2026-11-29).
+cache). Since the R0 review fix part b `SelfTest.cs` holds one reviewed hash per set: compare a node's `PQZ-START sha256=`
+line with `SelfTest.cs` and the newest `runs/*-pins.txt`, not with a value quoted here (review S-4). The hash follows the
+sources, the base image (by digest: its link environment) and the Rust toolchain (by version and by the digest of its
+installed files, `RUST_TOOLCHAIN_SHA256`); no C compiler takes part (the node's library has no C backend).
+`ffi-hashes.sh` rebuilds the four libraries from a commit's tree and prints their hashes (review S-1).
 
 The commands show the first image label, `pqz1`; the live image is `pqz6` (above). History: the multi-recipient
 calibration of 2026-10-17 was `calibrate.sh pqz2 --ops 7`: it writes only the op 7 rows

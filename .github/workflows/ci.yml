@@ -16,7 +16,7 @@
 #   contract-aptos:    test.sh aptos (aptos move test --dev; check_entry_visibility.sh; aptos CLI 9.6.0)
 #   contract-sui:      test.sh sui (sui move test; sui CLI 1.85.1, testnet-v1.85.1)
 #   contract-cosmos:   test.sh cosmos (cargo test)
-#   contract-ton:      test.sh ton (npm ci; npm test = Tolk build (@ton/tolk-js 1.5.0) + jest; Node 26.13.1)
+#   contract-ton:      test.sh ton (npm ci; npm test = Tolk build (@ton/tolk-js 1.5.0) + the shim compiled (tsc --noEmit) + jest; Node 26.13.1)
 #   After the cargo deny / cargo audit of scaas-rpc, scaas-pqz-verifier, scaas-node, scaas-sdk and pqchat-core: cargo tree --locked
 #                  --target all -e all -i aws-lc-rs prints nothing (TLS is scaas-rpc's src/tls.rs: rustls, ring, webpki-roots).
 #   Every cargo deny / cargo audit below: cargo-deny 0.22.1, cargo-audit 0.23.0 (taiki-e/install-action at the pinned SHA; ARCH-POS-30
@@ -27,7 +27,8 @@
 #                  cargo deny --locked ... check -D index-failure (without the crates.io index the yanked check is otherwise skipped with a
 #                  warning). Weekly and on demand, whatever the paths: deps-weekly.yml (every lock with a policy, the dated exits).
 #   scaas-node:    first cargo deny --locked check -D index-failure and cargo audit (scaas-node/deny.toml, scaas-node/.cargo/audit.toml);
-#                  then cargo clippy --all-targets -- -D warnings; cargo test; cargo test --test e2e -- --ignored
+#                  then cargo clippy --all-targets -- -D warnings; cargo test; cargo test --test e2e -- --ignored;
+#                  (cd smartcontracts/ton && npm ci --ignore-scripts && npm run build); cargo test --test e2e_ton -- --ignored
 #   scaas-pqz-verifier: first cargo deny --locked check -D index-failure and cargo audit (its deny.toml, .cargo/audit.toml);
 #                  cargo tree --locked -e normal -i alloy-signer-local prints nothing (alloy's PrivateKeySigner dev-only);
 #                  cargo clippy --locked --all-targets -- -D warnings; cargo test --locked (tests/anvil.rs, opt-in, stays local)
@@ -745,6 +746,13 @@ jobs:
         run: cargo build --release --bin zether-cli --features hazmat
       - name: e2e on anvil
         run: cargo test --test e2e -- --ignored --test-threads=1
+      # the adapter against the compiled Tolk contracts through the sandbox shim (review T-2 / X-3); the test builds the
+      # shim with tsc, the contracts are built here (npm ci from the lockfile, then the Tolk build)
+      - name: TON contracts for the e2e
+        working-directory: smartcontracts/ton
+        run: npm ci --ignore-scripts && npm run build
+      - name: e2e_ton on the sandbox shim
+        run: cargo test --test e2e_ton -- --ignored --test-threads=1
 
   docs:
     needs: changes
@@ -760,7 +768,7 @@ jobs:
         run: python3 scripts/docs_check.py facts check
       - name: no machine paths in tracked files
         run: python3 scripts/docs_check.py paths
-      - name: no consumer name in the node's code (scaas-node/src, scaas-node/tests)
+      - name: no consumer name in the node's code and the TON contracts (scaas-node/{src,tests}, smartcontracts/ton/{contracts,tests})
         run: python3 scripts/docs_check.py consumer
       # spec 2026-11-27-user-profiles §15 (CLI-UPR-01): no old chain-profile name or bare "profile" for a chain profile
       - name: the chain-profile rename (its self-test, then the tree)

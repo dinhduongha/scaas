@@ -1,0 +1,11 @@
+# The node's TON adapter end to end against the compiled Tolk contracts (wave-2 review T-2 / X-3), branch ton-pins-fixes
+# on 11da3532d (the review fixes T-1 ... E-4 included). Local, scripts/capped -j 2; the sandbox shim (@ton/sandbox 0.45.0,
+# Tolk 1.5.0 build of smartcontracts/ton, npm ci from the lockfile, then npm run build), started and stopped by the test.
+step | commit | rc | counts
+smartcontracts/scripts/test.sh ton (Tolk build, shim tsc --noEmit, jest) | 11da3532d | 0 | 79/79, vectors byte-identical
+cargo test --test e2e_ton -- --ignored --test-threads=1 | 11da3532d | 0 | 1 passed (ton_payments_lanes_finality_and_anti_lock, 3.82 s)
+cargo test --lib ton | 11da3532d | 0 | 44 passed
+cargo test --lib mesh; --test mesh_vectors --test families_vectors | 11da3532d | 0 | 21; 5 + 1 (1 ignored: the writer)
+cargo clippy --all-targets -- -D warnings | 11da3532d | 0 | clean
+node mutants: relay_fee_job call-size check off (T-1); wallet_code caching a None (E-4) | 11da3532d | 101 each | 2/2 killed
+smartcontracts/ton: node scripts/mutants.js (all rows) | 11da3532d | 0 | 57: 49 killed by an assertion, 7 killed only by an error (NULL-MD1, NULL-D5, NULL-D16, NULL-D17, NULL-R11, NULL-R12, EVENT-paymentsettled-amount-width), NULL-D7 equivalent

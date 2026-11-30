@@ -94,14 +94,14 @@ def main():
         'let x = "' + name.lower() + '19";',
         "// " + name.upper() + " X-" + name + "-Database",
     ):
-        for d in ("src", "tests"):
-            (repo / "scaas-node" / d).mkdir(exist_ok=True)
-            (repo / "scaas-node" / d / "b.rs").write_text("fn f() {}\n" + planted + "\n")
-            subprocess.run(["git", "-C", str(repo), "add", "scaas-node"], check=True)
+        for d in ("scaas-node/src", "scaas-node/tests", "smartcontracts/ton/contracts", "smartcontracts/ton/tests"):
+            (repo / d).mkdir(parents=True, exist_ok=True)
+            (repo / d / "b.rs").write_text("fn f() {}\n" + planted + "\n")
+            subprocess.run(["git", "-C", str(repo), "add", d], check=True)
             r = run(repo / "docs", "consumer")
-            assert r.returncode == 1 and f"scaas-node/{d}/b.rs:2: consumer name" in r.stdout, r.stdout
-            subprocess.run(["git", "-C", str(repo), "rm", "-q", "--cached", f"scaas-node/{d}/b.rs"], check=True)
-            (repo / "scaas-node" / d / "b.rs").unlink()
+            assert r.returncode == 1 and f"{d}/b.rs:2: consumer name" in r.stdout, r.stdout
+            subprocess.run(["git", "-C", str(repo), "rm", "-q", "--cached", f"{d}/b.rs"], check=True)
+            (repo / d / "b.rs").unlink()
     sys.path.insert(0, str(SCRIPT.parent))
     import docs_check as dc
 
