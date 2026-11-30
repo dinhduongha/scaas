@@ -215,11 +215,14 @@ answering endpoint reports it (the `latest` header, under the chain profile's re
 `Limits::max_gas` pins it (wave-2 review E-3; the money bound, `max_cost`, is the configuration's). `max_fee_per_gas` and
 `max_cost` are 1 to 78 ASCII digits, else `Argument` where the `Sdk` and a profile's settings open (review E-1: a profile's cap
 compared with them as text then only lowers). A quote handed back to `submit_native_send` or `submit_registry_write` is held to
-both caps again (review B-5); a tree plan's limits are the same two caps (`pqchat_tree_limits`, review B-6). A self-relay whose
+both caps again (review B-5; a `regular_gas` of 0 read as the gas limit, re-review E-2), a registration's to half the block too
+(re-review B-4); a tree plan's limits are the same two caps (`pqchat_tree_limits`, review B-6). A self-relay whose
 simulation is refused (`SimRefused`, never broadcast) gives its payer nonce back, so the payer's next quote takes it (EXTRA
-(l) of the wave-2 round), and keeps why: `Op::refusal(op)` answers the endpoint's revert text (the contract's error as the
+(l) of the wave-2 round; a `sent` row refused at a resend's simulation gives nothing back, re-review X-1; a broadcast holds its
+nonce again, and a refused row whose nonce a later write took is not sent again, `PreparedStale`, re-review B-1), and keeps why: `Op::refusal(op)` answers the endpoint's revert text (the contract's error as the
 node decodes it, e.g. `MissingRole(1, …)`, else its data) or the gas it needed above the signed limit, at most 512
-characters, shown, never parsed (EXTRA (i); BUILT, `src/op/tests.rs` `sim_refused_is_written_and_followed`). The quote's `regular_gas` comes from the rows' `regular` figures;
+characters, shown, never parsed, cut and stripped of control characters on read too, and dropped from an import's
+rows (re-reviews E-1, F-1) (EXTRA (i); BUILT, `src/op/tests.rs` `sim_refused_is_written_and_followed`). The quote's `regular_gas` comes from the rows' `regular` figures;
 without a measured row (a native send's estimate, the app's figure, a registry write without its row) the whole estimate is the
 regular figure, the safe side, and the quote's `gas_from` names the estimate or the app's figure as its base. A registration
 carrying its PQZ key's proof goes in two steps when one does not fit, each step also held to half the block gas limit (the total
@@ -483,8 +486,9 @@ counted, [CLI-PQV-17](../decisions.md#CLI-PQV-17) (7)):
 the gas tables alone, never a simulation: the base row `(entry's name, "app_<class>", not fresh)`, `<class>` the contract's
 factory class as the chain profile's factory records it (`infoOf`; wave-2 review B-3: an app row is keyed by the contract's
 class, never by the entry's name alone; a contract of no recorded class has no row), and the signer kind's verify row (its
-`sig_bytes` at the calldata price) on the chain's verify path (review X-1: for an ML-DSA kind the SDK reads the registry's
-`verifierOf(kind)` and its `PRECOMPILE()`; where none is named the check runs on the registry's cached path and only a `cache`
+`sig_bytes` at the calldata price) on the chain's verify path (review X-1: for each ML-DSA kind the SDK reads the registry's
+`verifierOf(kind)` and its `PRECOMPILE()`, cached when any one names none (re-review X-3); without a registry to read,
+cached (re-review B-2); where none is named the check runs on the registry's cached path and only a `cache`
 row answers from a module or the reference table, whose ML-DSA rows assume the precompile; the chain profile's own rows answer
 as measured; a failed read counts as the cached path), the transaction row with the unsigned calldata, in the lookup order
 chain → module → reference, with the margin; `AppQuote.quote` none (unquoted) without the rows, or for a count above the rows'
@@ -816,8 +820,10 @@ at its new revision; an older envelope written back with its revision raised ope
 `ProfileRollback` with its event, nothing written. **Change (controller 2026-11-28, review A-3, A-7; BUILT, `ua-rs`
 `platform_rows`, `scaas-profile` `platform_enable_and_disable`, `platform_key_left_by_a_reseal_is_removed_at_open`):** the
 platform secret is exactly 32 bytes (the platform key's output; another length `Argument`, as an all-zero one), and a protected
-open of an envelope with no `platform` wrap removes the keychain item `scaas.profile.<id>.unlock` best-effort (a delete that
-failed at a re-seal or a `hide()` leaves no item for good); a re-seal whose delete fails says so with `Event::ProfileKeychainStale`
+open of an envelope with no `platform` wrap removes the keychain item `scaas.profile.<id>.unlock` best-effort, only where the
+keychain's `get` finds it (a delete that failed at a re-seal or a `hide()` leaves no item for good; re-review C-1: a keychain
+answering an absent item's delete with an error raises no event); a re-seal or an open whose delete fails says so with
+`Event::ProfileKeychainStale`
 (no field; plan W7, `platform_key_left_by_a_reseal_is_removed_at_open`). **Change (controller 2026-11-28, review H-8, A-4; BUILT, vectors
 first: `envelope.json` `platform`, `labels`, `wrap_refusals`, `platform_refusals`; `scaas-profile`
 `platform_wrap_put_back_after_disable_is_refused`, `platform_checked_at_parse`, `platform_survives_a_rename_not_a_hide`):** the

@@ -1196,8 +1196,9 @@ impl Account {
 
     /// Signs the payer's transaction carrying exactly `write`, writes the operation's row, returns its id; the send runs on
     /// and reports as `Event::OpState`; `Op::state` follows it to `Landed` by the record. `PreparedUnknown` (a write not of
-    /// this SDK, or submitted already), `Argument` (a quote of another payer), `FeeAboveCap`; a failed signing of the payer's
-    /// transaction (`WalletLocked`, …) leaves the write in the table, submittable again.
+    /// this SDK, or submitted already), `Argument` (a quote of another payer), `FeeAboveCap`; the quote held to the caps as
+    /// its quote held it: `GasAboveTxCap`, and a registration's `GasAboveBlockShare` (reviews B-5, R2-B-4); a failed signing of
+    /// the payer's transaction (`WalletLocked`, …) leaves the write in the table, submittable again.
     pub async fn submit_registry_write(
         &self,
         write: Arc<RegistryWrite>,
@@ -1226,6 +1227,21 @@ impl Account {
                     quote.gas_limit,
                     block.limit,
                 )?;
+                // review R2-B-4: a registration's quote handed back held to half the block too, as its quote held it
+                // (owner 2026-11-20)
+                let handed_back = StepGas {
+                    entry: write.entry.clone(),
+                    gas: Some(quote.gas_limit),
+                    regular_gas: Some(quote.regular_gas),
+                };
+                if write.registration.is_some() {
+                    if let Some(e) = Caps::of(&sdk, &write.chain, &pool)
+                        .await?
+                        .refusal(&handed_back)
+                    {
+                        return Err(e);
+                    }
+                }
                 let registry = write.to;
                 let from_block = crate::op::final_number(&pool, &chain_profile).await?;
                 // one submit of a write: taken out of the table before it is signed, put back when the signing fails (owner

@@ -340,7 +340,8 @@ pub(crate) async fn self_relay(
 
 /// EIP-8037 under EIP-7825 (ARCH-POS-33): a transaction's regular gas `regular` above the regular cap ([`regular_cap`]), or its
 /// gas limit `gas` (regular + state) above the chain's block gas limit `block`, is `GasAboveTxCap`; [`check_cost`] holds it to
-/// `Limits::max_gas` on every path. Nothing else is held to the per-transaction cap.
+/// `Limits::max_gas` on every path. Nothing else is held to the per-transaction cap. A `regular` of 0 is the gas limit, whole
+/// (review R2-E-2: a record handed back with its regular gas unfilled, as `signed_quote` reads it, M17).
 pub(crate) fn above_caps(
     limits: &crate::Limits,
     chain_profile: &crate::ChainProfile,
@@ -348,6 +349,7 @@ pub(crate) fn above_caps(
     gas: u64,
     block: u64,
 ) -> Result<(), SdkError> {
+    let regular = if regular == 0 { gas } else { regular };
     if regular_cap(limits, chain_profile).is_some_and(|c| regular > c) || gas > block {
         return Err(SdkError::GasAboveTxCap);
     }

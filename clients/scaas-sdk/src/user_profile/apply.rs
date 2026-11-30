@@ -404,6 +404,32 @@ mod tests {
         apply(&s, chains, &mut Limits::default(), true).map_err(|e| e.code())
     }
 
+    /// Review E-1 (the path it named; E-1-open): an app limit written with `_` is refused before a profile's cap is compared
+    /// with it as text, so the cap `9999` never replaces `1_000` (which `Sdk::open` would then take as digits). Control: the
+    /// limit in digits keeps the lower of the two.
+    #[test]
+    fn e1_app_limits_checked_before_a_cap_is_compared() {
+        let s = ProfileSettings {
+            caps: scaas_profile::settings::Caps {
+                max_cost: Some("9999".into()),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let mut l = Limits {
+            max_cost: "1_000".into(),
+            ..Limits::default()
+        };
+        let r = apply(&s, &mut [chain("c")], &mut l, true).map_err(|e| e.code());
+        assert_eq!((r, l.max_cost.as_str()), (Err("Argument"), "1_000"));
+        let mut l = Limits {
+            max_cost: "1000".into(),
+            ..Limits::default()
+        };
+        apply(&s, &mut [chain("c")], &mut l, true).unwrap();
+        assert_eq!(l.max_cost, "1000", "control");
+    }
+
     /// Review B-4 = H-1 (second form): a credential's label must name exactly one endpoint of its list in a chain profile the
     /// build holds, after the settings' endpoints are merged: two (a settings endpoint marked `first` with the build's label)
     /// or none is `Argument`, nothing attached. Control: exactly one attaches.

@@ -49,7 +49,9 @@ fn tmp() -> PathBuf {
 
 /// The app's keychain; `.1` set: every delete fails (`VaultIo`), nothing removed.
 #[derive(Default)]
-struct Keychain(Mutex<HashMap<String, Vec<u8>>>, AtomicBool);
+/// A platform keychain: `.1` fails every delete; `.2` answers the delete of an item that is not there with an error (a
+/// native keychain's usual answer, review R2-C-1).
+struct Keychain(Mutex<HashMap<String, Vec<u8>>>, AtomicBool, AtomicBool);
 
 impl ProfileKeychain for Keychain {
     fn get(&self, name: &str) -> Result<Option<Vec<u8>>, Error> {
@@ -63,8 +65,10 @@ impl ProfileKeychain for Keychain {
         if self.1.load(SeqCst) {
             return Err(Error::VaultIo);
         }
-        self.0.lock().unwrap().remove(name);
-        Ok(())
+        match self.0.lock().unwrap().remove(name) {
+            None if self.2.load(SeqCst) => Err(Error::VaultIo),
+            _ => Ok(()),
+        }
     }
 }
 
@@ -528,6 +532,21 @@ fn platform_key_left_by_a_reseal_is_removed_at_open() {
         .drain_events()
         .contains(&ProfileEvent::ProfileKeychainStale));
     assert!(o.info().protected);
+    // review R2-C-1: no item there, and a keychain whose delete of an absent item is an error: no event (nothing stale)
+    kc.2.store(true, SeqCst);
+    drop(o);
+    let o = p.open(&id, Some(PASS)).unwrap();
+    assert!(!p
+        .drain_events()
+        .contains(&ProfileEvent::ProfileKeychainStale));
+    // control: an item there whose delete fails is still said
+    kc.put(&unlock, b"k").unwrap();
+    kc.1.store(true, SeqCst);
+    drop(o);
+    let _o = p.open(&id, Some(PASS)).unwrap();
+    assert!(p
+        .drain_events()
+        .contains(&ProfileEvent::ProfileKeychainStale));
 }
 
 /// Review C-1 = F-1 (controller 2026-11-28 call 3; spec §7.2): part `pqchat`'s pruned-epoch watermark is carried by a re-seal

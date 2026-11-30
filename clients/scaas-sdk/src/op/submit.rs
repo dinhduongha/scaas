@@ -578,7 +578,8 @@ impl Op {
     /// signer's kind and unsigned length (written before Q5), or neither `signed` nor `sent` (an `imported` one before
     /// [`Op::follow_imported`]): `Argument`.
     /// A followed imported gateway operation self-relayed is `ConfirmationMissing` (review B-2: the payer would sign the
-    /// export author's `contract` and `calldata`): [`Op::resend_imported`].
+    /// export author's `contract` and `calldata`): [`Op::resend_imported`]. A self-relay refused at its simulation whose
+    /// nonce, given back, a later write of its payer took in this session: `PreparedStale` (review R2-B-1).
     pub async fn resend(&self, op: String, quote: SubmitQuote) -> Result<(), SdkError> {
         self.resend_with(op, quote, None).await
     }
@@ -613,7 +614,11 @@ impl Op {
                     (SubmitPath::Gateway, _) if !row.op_json.is_null() => {
                         row.path = "gateway".into()
                     }
-                    (SubmitPath::SelfRelay { .. }, "self") => {}
+                    (SubmitPath::SelfRelay { .. }, "self") => {
+                        if nonce_taken(&sdk, &row) {
+                            return Err(SdkError::PreparedStale);
+                        }
+                    }
                     (SubmitPath::SelfRelay { payer }, _) => {
                         if row.relayer_bound {
                             return Err(SdkError::Argument);
@@ -731,8 +736,8 @@ pub(crate) async fn send(sdk: &Arc<Sdk>, mut row: Row) {
     let (detail, refusal) = send_once(sdk, &row)
         .await
         .unwrap_or((InFlight::Signed, None));
+    move_floor(sdk, &row, detail);
     if detail == InFlight::SimRefused {
-        give_back_nonce(sdk, &row);
         // EXTRA (i): the reason kept, bounded, for `Op::refusal`
         row.refusal = refusal.map(|r| r.chars().take(state::REFUSAL_MAX).collect());
     }
@@ -748,11 +753,12 @@ pub(crate) async fn send(sdk: &Arc<Sdk>, mut row: Row) {
     }
 }
 
-/// A self-relay refused at its simulation was never broadcast: its payer nonce is given back (wave-2 fix round, EXTRA (l)), so
-/// the payer's next quote takes it again instead of stalling behind a gap; only where nothing later was signed from that
-/// payer in this session (the floor is still this nonce plus one). The refused row keeps its signed bytes: a `resend` of them
-/// after another write took the nonce is refused by the chain.
-fn give_back_nonce(sdk: &Sdk, row: &Row) {
+/// The payer's nonce floor after one send of a self-relayed row. A row refused at its simulation and never broadcast (state
+/// `signed`) gives its nonce back (wave-2 fix round, EXTRA (l)), so the payer's next quote takes it again instead of stalling
+/// behind a gap; only where nothing later was signed from that payer in this session (the floor is still this nonce plus
+/// one). A `sent` row refused at a resend's simulation gives nothing back: its transaction may be in a mempool (review
+/// R2-X-1). A broadcast holds the nonce again (review R2-B-1: the `resend` of a row whose nonce was given back).
+fn move_floor(sdk: &Sdk, row: &Row, detail: InFlight) {
     let (Some(n), Some(payer)) = (row.tx_nonce, row.payer.as_deref()) else {
         return;
     };
@@ -760,11 +766,30 @@ fn give_back_nonce(sdk: &Sdk, row: &Row) {
         .sent_nonces
         .lock()
         .unwrap_or_else(PoisonError::into_inner);
-    if let Some(f) = floors.get_mut(&(row.chain.clone(), payer.to_ascii_lowercase())) {
-        if *f == n.saturating_add(1) {
-            *f = n;
-        }
+    let f = floors
+        .entry((row.chain.clone(), payer.to_ascii_lowercase()))
+        .or_insert(0);
+    match detail {
+        InFlight::SimRefused if row.state == "signed" && *f == n.saturating_add(1) => *f = n,
+        InFlight::Sent => *f = (*f).max(n.saturating_add(1)),
+        _ => {}
     }
+}
+
+/// Whether `row`'s nonce was given back at a refused simulation and a later write of its payer took it since in this session
+/// (review R2-B-1): its stored transaction is not broadcast again.
+fn nonce_taken(sdk: &Sdk, row: &Row) -> bool {
+    let (Some(n), Some(payer)) = (row.tx_nonce, row.payer.as_deref()) else {
+        return false;
+    };
+    row.state == "signed"
+        && row.detail == "SimRefused"
+        && sdk
+            .sent_nonces
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&(row.chain.clone(), payer.to_ascii_lowercase()))
+            .is_some_and(|f| *f > n)
 }
 
 /// One send's detail, with a refused simulation's reason (EXTRA (i)).

@@ -497,6 +497,29 @@ async fn pq_registration_one_transaction_above_2_24() {
             .code(),
         "GasAboveTxCap"
     );
+    // reviews R2-B-3, R2-B-4, R2-E-2: its gas raised above the block (200 M), or above half of it (a registration step),
+    // and its regular gas left 0 (read as the gas, 91 M, above 2^24): each refused at the submit
+    for (gas_limit, regular_gas, why) in [
+        (200_000_001, q.regular_gas, "GasAboveTxCap"),
+        (100_000_001, q.regular_gas, "GasAboveBlockShare"),
+        (q.gas_limit, 0, "GasAboveTxCap"),
+    ] {
+        let raised = crate::op::SubmitQuote {
+            gas_limit,
+            regular_gas,
+            ..q.clone()
+        };
+        assert_eq!(
+            t.sdk
+                .account()
+                .submit_registry_write(ws[0].clone(), raised)
+                .await
+                .map(|_| ())
+                .map_err(|e| e.code()),
+            Err(why),
+            "{gas_limit} {regular_gas}"
+        );
+    }
     t.sdk
         .account()
         .submit_registry_write(ws[0].clone(), q)

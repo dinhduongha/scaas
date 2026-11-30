@@ -885,8 +885,13 @@ impl Profiles {
                 kc.put(&marker, b"1")?;
             }
             // a platform key no wrap names (a re-seal's or `hide()`'s delete that failed, review A-7): removed best-effort, the
-            // event said again while it fails (wave-2 review F-8)
-            if env.platform.is_none() && kc.delete(&keychain_name(&env.id, "unlock")).is_err() {
+            // event said again while it fails (wave-2 review F-8); only an item that is there (review R2-C-1: a keychain may
+            // answer the delete of an absent item with an error), a read that fails counted as there
+            let unlock = keychain_name(&env.id, "unlock");
+            if env.platform.is_none()
+                && !matches!(kc.get(&unlock).map(|v| v.map(Zeroizing::new)), Ok(None))
+                && kc.delete(&unlock).is_err()
+            {
                 opened.core.event(ProfileEvent::ProfileKeychainStale);
             }
         }

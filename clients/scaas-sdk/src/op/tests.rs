@@ -1887,6 +1887,180 @@ async fn sim_refused_is_written_and_followed() {
     sent_txs(&t, 1).await;
 }
 
+/// Reviews R2-B-1, R2-X-1 (EXTRA (l)'s give-back): a refused self-relay's `resend` that is broadcast holds its nonce again;
+/// a broadcast row whose `resend` is refused at its simulation keeps it (it may be in a mempool); a refused row whose nonce
+/// another write took since is not broadcast again (`PreparedStale`). The fake endpoint's pending nonce is always 0, so the
+/// session's floor decides each quote's nonce.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_given_back_nonce_is_held_again_once_broadcast() {
+    let t = setup(0, |_, _| {}).await;
+    // `submit` sends in a task of its own: each send's event is awaited before the next quote
+    let sub = t.sdk.subscribe();
+    let quote = |p: Arc<Prepared>| {
+        let sdk = t.sdk.clone();
+        let payer = payer(&t);
+        async move {
+            sdk.op()
+                .quote(p, SubmitPath::SelfRelay { payer })
+                .await
+                .unwrap()
+        }
+    };
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let q = quote(p.clone()).await;
+    t.chain.lock().unwrap().call_revert = true;
+    let a = t.sdk.op().submit(p, q.clone()).await.unwrap();
+    event(&sub, &a).await;
+    let n = q.tx_nonce;
+    // control: given back
+    let p2 = prepare(&t, cancel(&t, "token", TOKEN, "6", "0")).await;
+    assert_eq!(
+        quote(p2.clone()).await.tx_nonce,
+        n,
+        "the refused nonce given back"
+    );
+    // the condition clears: its resend broadcasts the stored bytes, nonce n, and the next quote is above it
+    t.chain.lock().unwrap().call_revert = false;
+    t.sdk.op().resend(a.clone(), q.clone()).await.unwrap();
+    sent_txs(&t, 1).await;
+    assert_eq!(
+        quote(p2.clone()).await.tx_nonce,
+        n + 1,
+        "a broadcast resend holds its nonce"
+    );
+    // the broadcast row resent again and refused at its simulation: its nonce stays held
+    t.chain.lock().unwrap().call_revert = true;
+    t.sdk.op().resend(a.clone(), q.clone()).await.unwrap();
+    let row = state::row(&t.sdk, &a).await.unwrap();
+    assert_eq!(
+        (row.state.as_str(), row.detail.as_str()),
+        ("sent", "SimRefused")
+    );
+    assert_eq!(
+        quote(p2).await.tx_nonce,
+        n + 1,
+        "a sent row's refused resend gives nothing back"
+    );
+    // another refused row (nonce n + 1, given back), then a write that takes n + 1: the refused row is not broadcast again
+    let p3 = prepare(&t, cancel(&t, "token", TOKEN, "7", "0")).await;
+    let q3 = quote(p3.clone()).await;
+    let b = t.sdk.op().submit(p3, q3.clone()).await.unwrap();
+    event(&sub, &b).await;
+    assert_eq!(q3.tx_nonce, n + 1);
+    t.chain.lock().unwrap().call_revert = false;
+    let p4 = prepare(&t, cancel(&t, "token", TOKEN, "8", "0")).await;
+    let q4 = quote(p4.clone()).await;
+    assert_eq!(q4.tx_nonce, n + 1, "given back");
+    t.sdk.op().submit(p4, q4).await.unwrap();
+    sent_txs(&t, 2).await;
+    assert_eq!(
+        code(t.sdk.op().resend(b, q3).await),
+        "PreparedStale",
+        "its nonce taken by a later write"
+    );
+    assert_eq!(t.chain.lock().unwrap().sent.len(), 2, "nothing more sent");
+}
+
+/// Reviews R2-E-1, R2-F-1: `Op::refusal` answers at most [`state::REFUSAL_MAX`] characters and no control character, whatever
+/// the row holds (a row of a crafted import, a store written by another build); the control, an endpoint's plain words as kept.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refusal_is_cut_and_cleaned_on_read() {
+    let t = setup(0, |_, _| {}).await;
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let q = t
+        .sdk
+        .op()
+        .quote(p.clone(), SubmitPath::SelfRelay { payer: payer(&t) })
+        .await
+        .unwrap();
+    t.chain.lock().unwrap().call_revert = true;
+    let sub = t.sdk.subscribe();
+    let op = t.sdk.op().submit(p, q).await.unwrap();
+    event(&sub, &op).await;
+    let mut row = state::row(&t.sdk, &op).await.unwrap();
+    row.refusal = Some("MissingRole(1)".into());
+    state::put(&t.sdk, &row).await.unwrap();
+    assert_eq!(
+        t.sdk.op().refusal(op.clone()).await.unwrap().as_deref(),
+        Some("MissingRole(1)"),
+        "control"
+    );
+    row.refusal = Some(format!(
+        "\u{1b}]52;c;x\u{7}{}",
+        "a".repeat(state::REFUSAL_MAX * 4)
+    ));
+    state::put(&t.sdk, &row).await.unwrap();
+    let why = t.sdk.op().refusal(op).await.unwrap().unwrap();
+    assert!(
+        why.chars().count() <= state::REFUSAL_MAX && !why.chars().any(char::is_control),
+        "{} {:?}",
+        why.len(),
+        &why[..8]
+    );
+}
+
+/// Reviews R2-B-2, R2-X-3, R2-B-3: the chain's ML-DSA verify path (X-1) read per kind, each at its own verifier, cached when
+/// any one is; without a registry to read, cached (the safe side); a `verifierOf` or `PRECOMPILE()` read that does not decode,
+/// cached. The controls: every kind on its precompile, and no ML-DSA kind (never cached, nothing read).
+#[tokio::test(flavor = "multi_thread")]
+async fn mldsa_verify_path_is_read_per_kind() {
+    const REG: &str = "0x00000000000000000000000000000000000000ab";
+    const V65: &str = "0x00000000000000000000000000000000000000c1";
+    const V87: &str = "0x00000000000000000000000000000000000000c2";
+    let t = setup(0, |p, _| p.registry = Some(REG.into())).await;
+    let (_, _, pool) = evm(&t.sdk, "local").unwrap();
+    let set = |to: &str, prefix: String, out: String| {
+        let mut c = t.chain.lock().unwrap();
+        c.answers.retain(|(a, p, _)| !(a == to && *p == prefix));
+        c.answers.push((to.into(), prefix, out));
+    };
+    let sel = |s: &str| fake_chain::keccak_hex(s.as_bytes())[..10].to_string();
+    let verifier = |kind: u16, out: String| {
+        set(
+            REG,
+            format!("{}{kind:064x}", sel("verifierOf(uint16)")),
+            out,
+        )
+    };
+    let precompile = |v: &str, p: u64| set(v, sel("PRECOMPILE()"), format!("0x{p:064x}"));
+    verifier(0x0131, format!("0x{:0>64}", &V65[2..]));
+    verifier(0x0134, format!("0x{:0>64}", &V87[2..]));
+    precompile(V65, 0x13);
+    precompile(V87, 0x14);
+    let cached = |reg: Option<&'static str>, kinds: &'static [u16]| {
+        let pool = pool.clone();
+        async move { crate::line::mldsa_cached(&pool, reg, kinds).await }
+    };
+    assert!(
+        !cached(Some(REG), &[0x0131, 0x0134]).await,
+        "control: both kinds on their precompiles"
+    );
+    assert!(!cached(None, &[0x0001]).await, "control: no ML-DSA kind");
+    assert!(
+        cached(None, &[0x0131]).await,
+        "R2-B-2 (a): no registry read"
+    );
+    precompile(V87, 0);
+    assert!(
+        cached(Some(REG), &[0x0131, 0x0134]).await,
+        "R2-B-2 (b): the second kind on the cached path"
+    );
+    assert!(
+        !cached(Some(REG), &[0x0131]).await,
+        "control: the first kind alone"
+    );
+    precompile(V87, 0x14);
+    // R2-B-3: a read that does not decode is the cached path
+    set(V65, sel("PRECOMPILE()"), "0x".into());
+    assert!(
+        cached(Some(REG), &[0x0131]).await,
+        "PRECOMPILE() unreadable"
+    );
+    precompile(V65, 0x13);
+    verifier(0x0131, "0x".into());
+    assert!(cached(Some(REG), &[0x0131]).await, "verifierOf unreadable");
+}
+
 /// P2-5: the scan starts at the final block when the operation was signed, never the head: an operation landing between
 /// the two is `Landed`, not `Consumed`.
 #[tokio::test(flavor = "multi_thread")]
