@@ -121,6 +121,13 @@ pub fn tcompress(tag: u64, dom: &Dom, x: &D8, y: &D8) -> D8 {
     compress(x, &std::array::from_fn(|i| y[i] + k[i]))
 }
 
+/// the LINEAGE nullifier of the note at leaf `idx`, `C_10(rho, nk; pi + idx)` (pool spec PQP-11; Fable re-review R-1,
+/// R-2): the capacity, with the index, shifts the owner's `nk`, never the payer's `rho`. The rule for every tag: the
+/// shifted block is chosen only by a party that knows every input of the hash (or is fixed by the relation)
+pub fn nf_lineage(pool: &Dom, idx: u64, nk: &D8, rho: &D8) -> D8 {
+    tcompress(TAG_NF_LINEAGE, &nf_dom(pool, idx), rho, nk)
+}
+
 /// H_tag(m) in domain `dom`, m non-empty
 pub fn sponge(tag: u64, dom: &Dom, m: &[Fq]) -> D8 {
     assert!(!m.is_empty());

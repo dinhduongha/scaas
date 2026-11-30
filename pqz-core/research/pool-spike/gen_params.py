@@ -527,10 +527,34 @@ def kat_check(hp):
         o = perm(r["x"] + [(r["y"][i] + cap[i]) % Q for i in range(8)])
         if r["capacity"] != cap or [(o[i] + r["x"][i]) % Q for i in range(8)] != r["output"]:
             bad.append(f"{path}: tcompress row {k}")
+    # Fable re-review R-1, R-2: the LINEAGE nullifier C_10(rho, nk; pi + idx) shifts nk's block, so the payer's crafted
+    # rho = kappa_3 - kappa_10 does not give nf = a + nk, and rho shifted by the index difference gives another nullifier
+    ln = kat.get("lineage")
+    sub = lambda x, y: [(x[i] - y[i]) % Q for i in range(8)]
+    add = lambda x, y: [(x[i] + y[i]) % Q for i in range(8)]
+    if not ln:
+        bad.append(f"{path}: no lineage row")
+    else:
+        cap = lambda dom: [10, 16] + [(iv[i] + dom[i]) % Q for i in range(6)]
+        nf = lambda rho, dom: add(perm(rho + add(ln["nk"], cap(dom)))[:8], rho)
+        a = perm(ln["nk"] + ln["capacityA"])[:8]
+        rho2 = list(ln["rho"])
+        rho2[2] = (rho2[2] - 1) % Q
+        if (
+            ln["capacityA"] != [3, 8] + [iv[i] % Q for i in range(6)]
+            or [ln["capacity"], ln["capacity2"]] != [cap(ln["dom"]), cap(ln["dom2"])]
+            or ln["a"] != a
+            or ln["rho"] != sub(ln["capacityA"], ln["capacity"])
+            or ln["rho2"] != rho2
+            or [ln["nf"], ln["nf2"]] != [nf(ln["rho"], ln["dom"]), nf(rho2, ln["dom2"])]
+            or sub(ln["nf"], a) == ln["nk"]
+            or ln["nf"] == ln["nf2"]
+        ):
+            bad.append(f"{path}: lineage row")
     print(
         f"{SET}{suffix()}: vectors checked against this generator's permutation: {len(kat['permute'])} permutations, "
         f"{len(kat['compress'])} compressions, {len(kat['sponge'])} sponges, "
-        f"{len(kat.get('tcompress', []))} tagged compressions, {len(bad)} differ"
+        f"{len(kat.get('tcompress', []))} tagged compressions, {int('lineage' in kat)} lineage row, {len(bad)} differ"
     )
     return bad
 

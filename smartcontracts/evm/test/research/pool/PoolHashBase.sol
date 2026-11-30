@@ -198,6 +198,58 @@ abstract contract PoolHashGasBase is Test {
         }
     }
 
+    function _shifted(uint256[8] memory x, uint256[8] memory y, uint256[8] memory cap)
+        internal
+        pure
+        returns (uint256[8] memory)
+    {
+        uint256[8] memory z;
+        for (uint256 i; i < 8; ++i) {
+            z[i] = addmod(y[i], cap[i], _q());
+        }
+        return _compress(x, z);
+    }
+
+    function _minus(uint256[8] memory x, uint256[8] memory y) internal pure returns (uint256[8] memory d) {
+        for (uint256 i; i < 8; ++i) {
+            d[i] = addmod(x[i], _q() - y[i], _q());
+        }
+    }
+
+    function _eq(uint256[8] memory x, uint256[8] memory y) internal pure returns (bool) {
+        return keccak256(abi.encode(x)) == keccak256(abi.encode(y));
+    }
+
+    /// Fable re-review R-1, R-2: the LINEAGE nullifier C_10(rho, nk; pi + idx) = C(rho, nk + capacity) recomputed; the
+    /// payer's crafted rho = capacityA - capacity does not give nf = a + nk, and rho2 (rho shifted by the index
+    /// difference, leaf 6) another nullifier. Positive controls: with the shift on rho's block both attacks work
+    function test_lineageNullifier() public view {
+        uint256[8] memory nk = _arr8(".lineage.nk");
+        uint256[8] memory rho = _arr8(".lineage.rho");
+        uint256[8] memory rho2 = _arr8(".lineage.rho2");
+        uint256[8] memory cap = _arr8(".lineage.capacity");
+        uint256[8] memory cap2 = _arr8(".lineage.capacity2");
+        uint256[8] memory capA = _arr8(".lineage.capacityA");
+        uint256[] memory m = new uint256[](8);
+        for (uint256 i; i < 8; ++i) {
+            m[i] = nk[i];
+        }
+        uint256[16] memory s = spongeOf(m, capA);
+        uint256[8] memory a = _arr8(".lineage.a");
+        for (uint256 i; i < 8; ++i) {
+            assertEq(s[i], a[i], "a = H_3(nk)");
+        }
+        assertTrue(_eq(rho, _minus(capA, cap)), "the crafted rho");
+        uint256[8] memory nf = _shifted(rho, nk, cap);
+        uint256[8] memory nf2 = _shifted(rho2, nk, cap2);
+        assertTrue(_eq(nf, _arr8(".lineage.nf")), "nf");
+        assertTrue(_eq(nf2, _arr8(".lineage.nf2")), "nf2");
+        assertTrue(_eq(_minus(_shifted(nk, rho, cap), a), nk), "control: nk from nf - a");
+        assertTrue(_eq(_shifted(nk, rho, cap), _shifted(nk, rho2, cap2)), "control: one nullifier");
+        assertFalse(_eq(_minus(nf, a), nk), "nk recovered from nf - a");
+        assertFalse(_eq(nf, nf2), "two notes share one nullifier");
+    }
+
     /// hash review F-7: the harness's sponge refuses an input word >= q instead of reducing it (q - 1 accepted)
     function test_spongeRefusesNonCanonical() public {
         uint256[8] memory cap;

@@ -164,3 +164,73 @@ fn vectors_cover_every_tag_in_use() {
         );
     }
 }
+
+/// Fable re-review R-1 (P0): the payer of a LINEAGE deposit chooses rho. Were the capacity shift added to rho's block
+/// (`C_10(nk, rho)`), rho = kappa_3 - kappa_10 makes the nullifier `P(nk || kappa_3)[..8] + nk = a + nk`, and the payer,
+/// who holds `a`, reads `nk = nf - a` from the payee's spend
+#[test]
+fn lineage_nullifier_hides_nk_from_a_chosen_rho() {
+    use pool_spike::hash::{
+        capacity, expand, nf_dom, nf_lineage, pool_dom, tcompress, TAG_ADDR, TAG_NF_LINEAGE,
+    };
+    let pool = pool_dom(&[0x76; 32], &[0x22; 20]);
+    let nk: D8 = expand(b"r1-nk", 8).try_into().unwrap();
+    let a = sponge(TAG_ADDR, &NO_DOM, &nk);
+    let (k3, k10) = (
+        capacity(TAG_ADDR, 8, &NO_DOM),
+        capacity(TAG_NF_LINEAGE, 16, &nf_dom(&pool, 5)),
+    );
+    let rho: D8 = std::array::from_fn(|i| k3[i] - k10[i]);
+    let minus_a = |nf: D8| -> D8 { std::array::from_fn(|i| nf[i] - a[i]) };
+    // positive control: the attack works on the order with the shift on rho's block
+    let shifted_on_rho = tcompress(TAG_NF_LINEAGE, &nf_dom(&pool, 5), &nk, &rho);
+    assert_eq!(minus_a(shifted_on_rho), nk, "control: the attack's rho");
+    assert_ne!(
+        minus_a(nf_lineage(&pool, 5, &nk, &rho)),
+        nk,
+        "nk recovered from nf - a"
+    );
+}
+
+/// Fable re-review R-2: with the index in the shifted block, a rho shifted by the index difference gave two notes of
+/// one nk one nullifier at two leaves. A nullifier is unique per (nk, leaf index, pool): no shift of rho in any word
+/// cancels the index
+#[test]
+fn lineage_nullifier_unique_per_note() {
+    use pool_spike::hash::{expand, nf_dom, nf_lineage, pool_dom, tcompress, TAG_NF_LINEAGE};
+    let (pool, other) = (
+        pool_dom(&[0x76; 32], &[0x22; 20]),
+        pool_dom(&[0x76; 32], &[0x23; 20]),
+    );
+    let nk: D8 = expand(b"r2-nk", 8).try_into().unwrap();
+    let rho: D8 = expand(b"r2-rho", 8).try_into().unwrap();
+    let shift = |w: usize| -> D8 {
+        let mut r = rho;
+        r[w] += Fq(5) - Fq(6);
+        r
+    };
+    // positive control: the index shift cancels when it lands on rho's block (word 2 = domain word 0)
+    assert_eq!(
+        tcompress(TAG_NF_LINEAGE, &nf_dom(&pool, 5), &nk, &rho),
+        tcompress(TAG_NF_LINEAGE, &nf_dom(&pool, 6), &nk, &shift(2)),
+        "control: the shifted rho"
+    );
+    let nf = nf_lineage(&pool, 5, &nk, &rho);
+    for w in 0..8 {
+        assert_ne!(
+            nf,
+            nf_lineage(&pool, 6, &nk, &shift(w)),
+            "two notes share one nullifier (rho shifted in word {w})"
+        );
+    }
+    assert_ne!(
+        nf,
+        nf_lineage(&pool, 6, &nk, &rho),
+        "two leaves, one nullifier"
+    );
+    assert_ne!(
+        nf,
+        nf_lineage(&other, 5, &nk, &rho),
+        "two pools, one nullifier"
+    );
+}

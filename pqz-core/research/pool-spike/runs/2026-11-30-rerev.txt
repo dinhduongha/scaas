@@ -1,0 +1,27 @@
+PQZ pool hash, fix round of Fable's re-review (R-1 P0, R-2): the LINEAGE nullifier C_10(rho, nk; pi + idx).
+Research code, UNAUDITED. Full outputs local (runs/rerev-*.log, git-ignored). Forge 1.9.0, isolate = true.
+Changes: hash.rs nf_lineage = tcompress(10, nf_dom(pool, idx), rho, nk) (the capacity with the index shifts the owner's
+nk, never the payer's rho); kat.rs: the tag-10 row relabelled (x = rho, y = nk; values unchanged) and a "lineage"
+section per set and variant (nk, a = H_3(nk), the payer's crafted rho = kappa_3 - kappa_10 at leaf 5, its nullifier;
+rho2 = rho - e_2 at leaf 6, its nullifier); gen_params.py --check recomputes the section with its own permutation and
+refuses nf - a = nk or nf = nf2; PoolHashBase.sol test_lineageNullifier recomputes it with positive controls (the
+shift on rho's block recovers nk and gives one nullifier).
+
+red lines (spec form C_10(nk, rho), before the fix):
+  cargo test --test hash: lineage_nullifier_hides_nk_from_a_chosen_rho "assertion `left != right` failed: nk recovered from nf - a"
+  cargo test --test hash: lineage_nullifier_unique_per_note "assertion `left != right` failed: two notes share one nullifier (rho shifted in word 2)"
+
+step | rc | counts
+pool_kat write, 3 sets x 2 variants | 0 | 6 vector files regenerated (generator output, not hand-edited)
+gen_params.py --check | 0 | every file byte-identical; per set and variant 12 permutations, 4 compressions, 9 sponges, 4 tagged compressions, 1 lineage row, 0 differ
+cargo test --test hash, 3 sets x 2 variants | 0 | 12 passed each
+cargo test (all), n2304-kmax4096, POOL_LAYOUT=L3 | 0 | hash 12, lig 2, mutants 2, neg 15, ragequit 3, recover 1, shape 4, sis 1 passed
+cargo clippy --all-targets -D warnings (n2304-kmax4096) | 0 | clean
+forge test test/research/pool/* | 0 | 6 suites x 8 passed
+format.sh --check rust sol; ruff 0.17.6 (uvx) format --check + check gen_params.py | 0 | ok
+mutants (one change each, then restored) | - | 5/5 killed:
+  M1 Rust nf_lineage with the shift back on rho's block: lineage_nullifier_hides_nk_from_a_chosen_rho, lineage_nullifier_unique_per_note, kat_file_matches FAILED
+  M2 Rust nf_dom without the index: lineage_nullifier_unique_per_note, nullifier_binds_index_and_pool, kat_file_matches FAILED
+  P1 gen_params.py lineage nullifier with the shift on rho's block: --check "lineage row" differs per set and variant, rc 1
+  S1 harness nf with the shift on rho's block: test_lineageNullifier FAIL "nf"
+  S2 harness tagged compression without the shift: test_lineageNullifier FAIL "nf"

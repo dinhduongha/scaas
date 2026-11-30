@@ -106,7 +106,7 @@ pub fn json() -> String {
     let tc: Vec<String> = [
         (TAG_PRE, pool, "precommitment p = C_7(a, rho)", None),
         (TAG_PAD, crate::hash::pad_dom(&pool, salt), "CREATOR value pad C_9(rho', nf), salt in the domain", None),
-        (TAG_NF_LINEAGE, nf, "LINEAGE nullifier C_10(nk, rho), leaf index 5", None),
+        (TAG_NF_LINEAGE, nf, "LINEAGE nullifier C_10(rho, nk): x = rho, y = nk (the shifted block), leaf index 5", None),
         (TAG_COMMIT, pool, "step-1 commitment c = C_11(p, (beta = 1, 0^7))", Some(beta1)),
     ]
     .iter()
@@ -125,6 +125,35 @@ pub fn json() -> String {
         )
     })
     .collect();
+    // Fable re-review R-1, R-2: the LINEAGE nullifier on the payer's crafted rho = kappa_3 - kappa_10 (nf - a must not
+    // be nk) and on rho2 = rho shifted by the index difference in word 2 at leaf 6 (must not share the nullifier)
+    let nk = d8(&expand(b"pool-kat-lineage-nk", 8));
+    let (dom2, cap_a) = (
+        crate::hash::nf_dom(&pool, 6),
+        crate::hash::capacity(TAG_ADDR, 8, &crate::hash::NO_DOM),
+    );
+    let (cap, cap2) = (
+        crate::hash::capacity(TAG_NF_LINEAGE, 16, &nf),
+        crate::hash::capacity(TAG_NF_LINEAGE, 16, &dom2),
+    );
+    let rho: D8 = std::array::from_fn(|i| cap_a[i] - cap[i]);
+    let mut rho2 = rho;
+    rho2[2] -= Fq::ONE;
+    let lineage = format!(
+        "{{\"use\": \"R-1: nf - a != nk for the crafted rho; R-2: nf != nf2\", \"nk\": {}, \"a\": {}, \"capacityA\": {}, \
+         \"rho\": {}, \"dom\": {}, \"capacity\": {}, \"nf\": {}, \"rho2\": {}, \"dom2\": {}, \"capacity2\": {}, \"nf2\": {}}}",
+        arr(&nk),
+        arr(&sponge(TAG_ADDR, &crate::hash::NO_DOM, &nk)),
+        arr(&cap_a),
+        arr(&rho),
+        arr(&nf),
+        arr(&cap),
+        arr(&crate::hash::nf_lineage(&pool, 5, &nk, &rho)),
+        arr(&rho2),
+        arr(&dom2),
+        arr(&cap2),
+        arr(&crate::hash::nf_lineage(&pool, 6, &nk, &rho2))
+    );
     let mut t = Tree::new();
     let mut leaves = vec![];
     let mut roots = vec![arr(&t.root)];
@@ -136,11 +165,12 @@ pub fn json() -> String {
     }
     format!(
         "{{\n  \"q\": {Q},\n  \"permute\": [\n{}\n  ],\n  \"compress\": [\n{}\n  ],\n  \"sponge\": [\n{}\n  ],\n  \
-         \"tcompress\": [\n{}\n  ],\n  \"tree\": {{\"depth\": 32, \"leaves\": [{}], \"roots\": [{}]}}\n}}\n",
+         \"tcompress\": [\n{}\n  ],\n  \"lineage\": {},\n  \"tree\": {{\"depth\": 32, \"leaves\": [{}], \"roots\": [{}]}}\n}}\n",
         perm.join(",\n"),
         comp.join(",\n"),
         sp.join(",\n"),
         tc.join(",\n"),
+        lineage,
         leaves.join(", "),
         roots.join(", ")
     )
