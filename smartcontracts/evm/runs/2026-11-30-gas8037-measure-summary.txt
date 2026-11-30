@@ -41,3 +41,25 @@ proofHash keccak per PQZ debit (copied from calldata and hashed / hashed in plac
 7. TreeKEM at 1024 (20 changes): an ML-DSA-87 signer does not fit 2^24 regular on three rows (the last live leaf on the worst head 17.65 M, at the spec's bound 17.28 M, 20 Adds on the reached tree 21.0 M) and the plain commit's tree check on a cold tree of 1024 is about 17.8 M with ML-DSA-87 at no change [derived]; ML-DSA-65 fits each. TREE_CHANGES_MAX at 1024 for the last-live-leaf rows, at the 512 harness's slope of 192,111 regular a change (its pins at 32 and 20 changes): 15 [estimate]; the cold-tree check does not depend on the change count, so a lower TREE_CHANGES_MAX does not make an ML-DSA-87 commit on a cold 1024 tree fit.
 8. PqVault share boxes (test/pqvault/PqVaultGas.t.sol, signatures mocked: a real signer adds its verify, ML-DSA-65 about 5.8 M): rekeyVault 1 -> 2 members (share) with both wraps 400,830 / 9,943,470 / 10,344,300; one more wrap about 2.87 M state and 0.13 M regular (addVaultWraps 1 wrap 144,280 / 2,865,690): the wraps per transaction are bounded by the block (about 19 on 60 M, about 65 on 200 M), never by 2^24.
 9. Every non-SDK forge gas pin measured by gasleft() deltas (130 sites, 49 files) is a total (regular + state) in forge's default regime; those held to 2^24 hold the total. Their split is taken when task 4 rewrites each pin.
+# T2 step 3b completed (the rows left undone above): runs/2026-11-30-gas8037-tree1024.sh now raises forge's memory limit to
+# 2^30 in the lane (the 1024 fixture's empty revert was forge's default 2^27 B memory limit, not the schedule), removes
+# changes / 4 UAs of 4 keys a commit (the schedule follows the change count) and spreads the bound's Adds over subtrees of
+# 32 x leaves / 512; and it adds the Adds row at its worst (the reached tree, 32 admins replaced, 4,124 B of info).
+step | commit | rc | counts
+TreeKEM lane 1024 / 1024 / 20 changes (memory 2^30, the bound spread x 2) | 7978ba3e1+lane | 0 | 12 passed
+TreeKEM lane 1024 / 1024 / 16 | 7978ba3e1+lane | 0 | 12 passed
+TreeKEM lane 1024 / 1024 / 12 (with the worst Adds row) | 7978ba3e1+lane | 0 | 12 passed
+TreeKEM lane 1024 / 1024 / 8 | 7978ba3e1+lane | 1 | 10 passed, 2 failed: test_completionFixture32To64 (PqChatTreeBacklog(9): an 8-key UA's treeLeave owes 8 + 1) and test_pathlessAddRows (10 Adds > 8), fixtures, no row of the bound
+TreeKEM lane 1024 / sessions 512 / 20 (worst Adds row) | 7978ba3e1+lane | 0 | 10 passed
+TreeKEM lane 1024 / sessions 512 / 16 | 7978ba3e1+lane | 0 | 10 passed
+# rows [measured] (regular with the verify / state); 1024 = sessions of 1024 under the 1024 build
+1024, 20 changes: completion at its bounds with the held ciphertext 8,865,275 / 30,515,850 (284 new slots, the ciphertext's own included; at 512: 7,960,311 / 28,655,370, 265); the node keys as the last piece 9,742,537 / 42,691,590 (asked x 1.05 55.1 M, within 60 M); acceptance + completion in one transaction 20,091,764 (ML-DSA-65): the record goes alone, as at 512
+1024 per change (regular, ML-DSA-87 rows 20 -> 16 -> 12 changes): worst head 17,653,688 -> 16,521,129 -> 15,605,923 (283,140 then 228,802 a change); spec bound 17,280,493 -> 16,225,927 -> 15,267,058; completion at its bounds 331,519 regular + 1,101,600 state a change; the forced-Removes record 40,934 a change (9,703,638 / 9,539,901 / 9,384,326 / 9,228,273 at 20 / 16 / 12 / 8)
+1024 the Adds row at its worst, ML-DSA-65 (the reached tree, 32 admins, 4,124 B): 12 changes 17,191,922 (over 2^24 by 414,706), 8 changes 16,532,751 (244,465 under); 164,793 a change; 9 changes 16,697,544 [derived], 10 over [derived]
+1024 at 8 changes, ML-DSA-65, every row of the harness: worst head 11,395,893, spec bound 11,154,201, record at its bounds 8,782,595, the plain record on a cold tree of 1024 14,874,486 (no change in it), the forced Removes 15,178,273: all under 2^24
+1024 independent of the change count: the list of a cold commit, 1,023 targets, 4,215,704 / 56,727,810 (asked x 1.05 64.0 M: over a 60 M block, under 100 M); reachability's list likewise over 60 M: a 1024 session's cold commit does not land on a 60 M chain (addPathList takes the list whole)
+512 (sessions of 512 under the 1024 build; +152 regular at most vs the 512 build) the Adds row at its worst: ML-DSA-87 20 changes 17,031,798 (over 2^24 by 254,582), 16 changes 16,375,576 (401,640 under); 164,056 a change; 18 changes 16,703,686 [derived]; ML-DSA-65 at 20 14,085,123 (fits). The harness's own 512 rows (pins) all fit at 20.
+# TREE_CHANGES_MAX per size, by these rows (controller call, plan task 3): 1024 -> 8 (every row with ML-DSA-65 at 8 measured;
+# 8 = KEYS_PER_UA_MAX keeps one UA's removal within the backlog bound); 512 keeps 20 (owner: a 512 session keeps today's bounds)
+# and the Adds row at its worst with an ML-DSA-87 author is over 2^24 at 20: a question for the owner (lower 512 to 16, or the SDK
+# caps such a commit at 16 Adds); the cold commit's list at 1024 over a 60 M block: a question for the owner.
