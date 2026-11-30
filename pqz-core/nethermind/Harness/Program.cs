@@ -184,7 +184,7 @@ static class Fault
             case "panic-logger": PqzPrecompile.Log = new ILogger(new ThrowingLogger()); break;
             default: Console.WriteLine($"fault child: unknown variant {variant}"); return 2;
         }
-        IntPtr lib = NativeLibrary.Load(PqzNative.LibraryPath);
+        IntPtr lib = PqzNative.LoadImage(); // the copy the resolver loaded (review F-10: the hashed bytes)
         unsafe
         {
             var hook = (delegate* unmanaged<byte, void>)NativeLibrary.GetExport(lib, variant == "panic-logger" ? "pqz_test_panic" : "pqz_test_fail_worker");
@@ -217,7 +217,7 @@ static class Panic
         byte[] input = corpus.First(r => r.kind == "honest" && r.id == "pqzl").input;
         string Call() => Convert.ToHexStringLower(PqzPrecompile.Run(input, s).Data!);
         string before = Call();
-        IntPtr lib = NativeLibrary.Load(PqzNative.LibraryPath);
+        IntPtr lib = PqzNative.LoadImage(); // the copy the resolver loaded (review F-10: the hashed bytes)
         unsafe
         {
             var panic = (delegate* unmanaged<byte, void>)NativeLibrary.GetExport(lib, "pqz_test_panic");

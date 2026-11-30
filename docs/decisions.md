@@ -1014,6 +1014,17 @@ W-G step of the 2026-10-19 plugin review fixes: the library built from the revie
 build cache) in the joint Fable review of user-profiles W7–W8 and round `ton-tolk`, on dev; no PQZ image built from these pins
 rolls out (reset 8b-6 included) before that review passes.
 
+Change (2026-11-30, controller calls on the wave-2 review S-1 … S-4, F-2 … F-4, F-10, owner may override; status: BUILT on
+branch `ton-pins-fixes`, the library UNAUDITED; whether the pins pass is still the owner's): (1) the hash script is in the
+repo, `pqz-core/nethermind/ffi-hashes.sh`, and builds from a commit's archive (`git archive`, as `build-image.sh`'s
+`FFI_REV`), printing the commit; the `ffi-hashes.sh` named above was the lane's scratch script, whose build context was its
+work tree. (2) The Dockerfile's `rust` stage installs no clang (the node's library has no C backend; the hash follows the base
+image's digest and the toolchain), pins the rustup-installed 1.100.1 by the digest of its sysroot files
+(`RUST_TOOLCHAIN_SHA256`, until `rust:1.100.1-trixie` is published), and the BuildKit frontend is pinned by digest. (3) Rebuilt
+on the review-fix tree with that Dockerfile: the four values unchanged; the plugin's whole suite (corpus replay included) passes
+against each pinned file; evidence `pqz-core/nethermind/runs/2026-11-30-pins-review-fixes.txt`. (4) The plugin hashes and
+loads the same bytes (`PqzNative.Image`, loaded from a sealed memfd), never the path twice.
+
 Change (owner: yes, 2026-11-29, on the 2026-11-28 Changes above, item (2) and the native replacement): **no audit round for
 `falcon-rs` 0.4.0.** Its `round3` is a re-export of the published 0.3.1 crate, unchanged, the tree unit 32 `vendor-falcon-rs`
 read (2026-11-26); the 0.4.0 wrapper, the `vendor.sh` `round3_path` step and the `ua-rs` glue of `141a2beec` (native now on

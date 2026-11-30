@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using Nethermind.Core;
 using Nethermind.Serialization.Json;
@@ -72,6 +73,28 @@ public class PqzPrecompileTests
         Assert.That(m.Single(x => x.Groups[1].Value == SelfTest.Set).Groups[2].Value, Is.EqualTo(SelfTest.ExpectedLibrarySha256));
         Assert.That(m.Select(x => x.Groups[2].Value).Distinct().Count(), Is.EqualTo(4), "a library per set");
         Assert.That(File.ReadAllText(Repo.Path_("pqz-core", "nethermind", "build-image.sh")), Does.Contain(@"ExpectedLibrarySha256 = ""\([0-9a-f]\{64\}\)"";"));
+    }
+
+    [Test]
+    public void The_library_loaded_is_the_bytes_hashed_not_the_file_read_again()
+    {
+        // review F-10: a file replaced between the hash and the load is never what runs (the resolver loads Image)
+        string dir = Directory.CreateTempSubdirectory("pqz-f10-").FullName, before = PqzNative.LibraryDirectory;
+        try
+        {
+            File.Copy(PqzNative.LibraryPath, Path.Combine(dir, "libpqz_ffi.so"));
+            PqzNative.LibraryDirectory = dir;
+            string sha = SelfTest.LibrarySha256();
+            File.WriteAllBytes(PqzNative.LibraryPath, new byte[64]); // replaced after the hash: not a library at all
+            IntPtr h = PqzNative.LoadImage();
+            Assert.That(NativeLibrary.TryGetExport(h, "pqz_max_input", out _), Is.True);
+            Assert.That(SelfTest.LibrarySha256(), Is.EqualTo(sha), "the hash is of the bytes read once");
+        }
+        finally
+        {
+            PqzNative.LibraryDirectory = before;
+            Directory.Delete(dir, true);
+        }
     }
 
     [Test]
