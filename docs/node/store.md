@@ -435,7 +435,8 @@ CREATE TABLE pool_request_auth (job_uid BIGINT NOT NULL, seq INTEGER NOT NULL,
   request_id BLOB NOT NULL,              -- VS-2
   sealed INTEGER NOT NULL,               -- 1 = sent sealed (VS-30), on either transport (VS-20)
   reply_master BLOB,                     -- VS-12; set for every sealed dispatch, NULL iff sealed = 0 or cleared
-  signers TEXT,                          -- the asked signers, the endpoints and stores each was sent to and each one's
+  signers TEXT,                          -- the asked signers, the endpoints and stores each was sent to, the encodings
+                                         -- it was sent in (each its own resultId(w, enc), VS-12) and each one's
                                          -- delivery state, pending or delivered, back to pending on its 404 or
                                          -- retryable refusal (VS-74) (JSON); cleared with reply_master
   state TEXT NOT NULL CHECK (state IN ('usable', 'expired', 'discarded')),

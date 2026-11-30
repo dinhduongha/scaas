@@ -1857,8 +1857,9 @@ matching `PoolDeposited` event, which the feed delivers only when final (NODE-GE
 books nothing and leaves the credit pending for PQP-91's recovery, and `dead` comes only by G6's existing supersession
 and expiry rule. The node accepts only when the job is `waiting` with `POOL_REQUEST_AUTH` and the request passes the verifier service's
 carrier checks over the job's **retained** statement, proof and class, the deposit record's depositor as subject
-(VS-73, the reference for this check, ARCH-POS-35; [NODE-JOB-35](../../node/job-api.md#NODE-JOB-35)); a failure is
-`422` with the reason named and leaves the job as it was. The call is idempotent on `(uid,
+(VS-73, the reference for this check, ARCH-POS-35); its answers are [NODE-JOB-35](../../node/job-api.md#NODE-JOB-35)'s
+(a refusal `422` with the reason named, a check that cannot conclude `503`, the same attachment posted again), each
+leaving the job as it was. The call is idempotent on `(uid,
 payload_hash)` (`NODE-JOB-04`'s hash over the parsed fields): the same fields again return `200` with the current
 snapshot and cause no second verdict dispatch; other fields while the accepted authorization is still **usable** are
 `409 IDEMPOTENCY_MISMATCH`. Its usability and what ends it (the request's
