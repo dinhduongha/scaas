@@ -190,6 +190,11 @@ fn form_text(v: &Value) -> String {
 /// The App on the accounts screen with one UA row, the admin entry `name`'s form filled with a typed value per field: the
 /// request it emitted.
 fn request_of(name: &str) -> (usize, Value) {
+    request_with(name, &[])
+}
+
+/// [`request_of`] with the fields `over` typed instead of their class's value.
+fn request_with(name: &str, over: &[(&str, &str)]) -> (usize, Value) {
     let i = ENTRIES.iter().position(|e| e.name == name).unwrap();
     let e = ENTRIES[i];
     let mut app = App::new(vec![], LOOK, Keymap::Basic);
@@ -226,6 +231,9 @@ fn request_of(name: &str) -> (usize, Value) {
     };
     for (n, class) in e.fields {
         set(f, admin::label(n), &form_text(&typed(n, class)));
+    }
+    for (n, v) in over {
+        set(f, n, v);
     }
     for (n, v) in [
         ("lane", "3"),
@@ -314,6 +322,25 @@ fn review_complete_admin_unsigned() {
 #[test]
 fn review_complete_admin_unsigned_struct() {
     complete::<scaas_sdk::admin::UaCreateToken>("UACreateToken", "xj");
+}
+
+/// Plan B3 (CLI-TUI-32 (9)): a creation's whole config fits its field. A real `TokenConfig` as named-field JSON (the vector
+/// `smartcontracts/vectors/factory/create_config.json`'s token row, 1.5 KB) reaches the SDK's struct as typed, never cut at a
+/// scalar field's bound; a struct field holds at most 16 KiB, as a payer key's does.
+#[test]
+fn creation_takes_a_whole_config() {
+    let v: Value = serde_json::from_str(
+        &std::fs::read_to_string(root().join("smartcontracts/vectors/factory/create_config.json"))
+            .unwrap(),
+    )
+    .unwrap();
+    let config = v["token"]["config"].to_string();
+    assert!(
+        config.len() > 1024,
+        "the control: a config above a scalar field's bound"
+    );
+    let (_, req) = request_with("UACreateToken", &[("config", &config)]);
+    assert_eq!(req["config"], json!(config), "the config cut");
 }
 
 /// Every class of the SDK's list has its test above.

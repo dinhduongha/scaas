@@ -407,3 +407,212 @@ async fn b3_register() {
     scanned(&a);
     println!("b3_register: {steps} step(s) landed, the second ask refused");
 }
+
+/// A Normal token created by the deployer through the factory's `createToken` (kind 0, release 1; `cast`), its config
+/// `name`, `features`, `admin` the UA id and its minter, every other field zero: its address. The router's `UACreateToken` through the TUI
+/// waits for the gas rows (decisions CLI-TUI-32, the controller's Change (j)).
+#[cfg(feature = "admin")]
+fn create_normal(w: &World, name: &str, features: u64, admin: &str) -> String {
+    let z32 = format!("0x{}", "0".repeat(64));
+    let z20 = format!("0x{}", "0".repeat(40));
+    let ty = "f((string,string,uint8,uint256,uint256,bytes32,(bytes32,bytes32,bytes32,bytes32,bytes32,bytes32),uint256,\
+              address,(address,uint256,uint256)[],(uint32,uint16),(bytes,uint256,uint256,uint256,uint8,uint8,uint256,uint8,\
+              bytes32,bool,uint8,uint64,uint64,bool,bool),uint64,address,uint256,uint256,(address,uint64,uint64,bytes32,\
+              bytes32)))";
+    let v = format!(
+        "({name},{name},6,{features},0,{admin},({admin},{z32},{z32},{z32},{z32},{z32}),0,{z20},[],(0,0),\
+         (0x,0,0,0,0,0,0,0,{z32},false,0,0,0,false,false),0,{z20},0,0,({z20},0,0,{z32},{z32}))"
+    );
+    let init = chain::cast(&["abi-encode", ty, &v]);
+    let salt = format!("0x{}", "5a".repeat(32));
+    let sig = "createToken(uint8,uint64,bytes,bytes32)";
+    let f = w.chain.factory.as_str();
+    let rpc = w.chain.rpc.as_str();
+    let token = chain::cast(&[
+        "call",
+        "--rpc-url",
+        rpc,
+        "--from",
+        chain::DEPLOYER_ADDRESS,
+        f,
+        &format!("{sig}(address)"),
+        "0",
+        "1",
+        &init,
+        &salt,
+    ]);
+    chain::cast(&[
+        "send",
+        "--rpc-url",
+        rpc,
+        "--private-key",
+        chain::DEPLOYER,
+        f,
+        sig,
+        "0",
+        "1",
+        &init,
+        &salt,
+    ]);
+    assert_ne!(
+        chain::cast(&["code", "--rpc-url", rpc, &token]),
+        "0x",
+        "no token at {token}"
+    );
+    token
+}
+
+/// The envelope's fields of a form after its own (lane, chain word where the entry has one, valid until, fee mode, fee,
+/// relayer, fee recipient, path): lane 1, the chain profile's word, half an hour after the chain's last block (the SDK checks
+/// it against its own clock, the signing policy against the chain's: [`group::clock_to_now`] first), fee 0, self-relay.
+#[cfg(feature = "admin")]
+fn envelope(rpc: &str, chain_word: bool) -> Vec<String> {
+    let now: u64 = chain::cast(&["block", "latest", "--field", "timestamp", "--rpc-url", rpc])
+        .parse()
+        .unwrap();
+    let until = (now + 1800).to_string();
+    let mut v = vec!["1".to_string()];
+    if chain_word {
+        v.push(String::new());
+    }
+    v.extend([
+        until,
+        "0".into(),
+        "0".into(),
+        String::new(),
+        String::new(),
+        "self-relay".into(),
+    ]);
+    v
+}
+
+/// Plan B3 (owner 2026-11-28, 9): a Normal token's admin and holder sides on the real binary (feature `admin`). The
+/// instance holds the UA of account 1 (`ua1`, registered, `0x0131`) and the seed's native EVM key 0 (`payer`, funded); the
+/// token is made by the factory's `createToken` with the payer's native id `N` its admin and minter ([`create_normal`]).
+/// `N` mints to `ua1` (`UAMintToUA`); `N` grants `ua1` the minter role (`UAGrantRole`, bit 1) and revokes it
+/// (`UARevokeRole`); `N` mints to its address (`UAMint`), burns (`UABurn`) and sends to `ua1` (a transfer on ids); last, `ua1`'s own mint
+/// is refused (no minter role: the simulation from the payer refuses it, nothing sent, the balance unchanged). Each write
+/// reviewed and confirmed with the picker's payer, each step read back on the chain. The stream scanned. Waiting for the SDK's gas rows
+/// (decisions CLI-TUI-32 Change (j)): the router's `UACreateToken` from the TUI and every write a `0x0131` UA signs as admin
+/// or holder (its payer's simulation needs more gas than the reference row quotes).
+#[cfg(feature = "admin")]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate tui-b3-tokens)"]
+async fn b3_tokens() {
+    let w = World::chain(2).await;
+    group::clock_to_now(&w);
+    let ua1 = w.mes[1].ua.clone();
+    let mut a = w
+        .instance_extra(0, &w.profiles, &[(1, chain::KIND, "ua1")])
+        .await;
+    a.unlock();
+    let payer = payer_address();
+    let n = format!(
+        "0x{:0>64}",
+        payer.trim_start_matches("0x").to_ascii_lowercase()
+    );
+    let token = create_normal(&w, "TUIN", 7, &n);
+    let env = envelope(&w.chain.rpc, false);
+    let envc = envelope(&w.chain.rpc, true);
+    let with = |head: &[&str], env: &[String]| -> Vec<String> {
+        head.iter()
+            .map(|s| s.to_string())
+            .chain(env.iter().cloned())
+            .collect()
+    };
+    let go =
+        |a: &mut Instance, row: &str, entry: &str, vals: Vec<String>, state: &str, fun: &str| {
+            a.admin(row, entry);
+            let v: Vec<&str> = vals.iter().map(String::as_str).collect();
+            a.fill(&v, &payer);
+            a.sent(fun, state);
+            println!("[tokens] {row} {entry}: {state}");
+        };
+    let bal = |who: &str| group::view(&w.chain, &token, "balanceOfUA(bytes32)(uint256)", &[who]);
+    let role = || {
+        group::view(
+            &w.chain,
+            &token,
+            "hasRole(uint8,bytes32)(bool)",
+            &["1", &ua1],
+        )
+    };
+    // a chain fact the last landed write made, read until it holds (the row's `landed` may be an earlier one's)
+    let until = |what: &str, f: &dyn Fn() -> bool| {
+        for _ in 0..240 {
+            if f() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(500));
+        }
+        panic!("never on the chain: {what}");
+    };
+    let mint = |to: &str, v: &str| with(&[&token, to, v], &envc);
+    go(
+        &mut a,
+        "payer",
+        "UAMintToUA",
+        mint(&ua1, "1000"),
+        "landed",
+        "mtxMintToUA",
+    );
+    until("minted 1000", &|| bal(&ua1) == "1000");
+    go(
+        &mut a,
+        "payer",
+        "UAGrantRole",
+        with(&[&token, "1", &ua1], &envc),
+        "landed",
+        "mtxGrantRole",
+    );
+    until("the role granted", &|| role() == "true");
+    go(
+        &mut a,
+        "payer",
+        "UARevokeRole",
+        with(&[&token, "1", &ua1], &envc),
+        "landed",
+        "mtxRevokeRole",
+    );
+    until("the role revoked", &|| role() == "false");
+    // the holder's side, the admin's own balance: a mint to itself, a burn, a transfer on ids
+    go(
+        &mut a,
+        "payer",
+        "UAMint",
+        mint(&payer, "300"),
+        "landed",
+        "mtxMint",
+    );
+    until("minted 300", &|| bal(&n) == "300");
+    a.row("payer");
+    a.op("Burn (UABurn)");
+    a.wait("fee recipient");
+    let v = with(&[&token, "100"], &env);
+    a.fill(&v.iter().map(String::as_str).collect::<Vec<_>>(), &payer);
+    a.sent("mtxBurn", "landed");
+    until("burnt 100", &|| bal(&n) == "200");
+    a.row("payer");
+    a.p.write(b"s");
+    a.wait("fee recipient");
+    let v = with(&[&token, &ua1, "50"], &env);
+    a.fill(&v.iter().map(String::as_str).collect::<Vec<_>>(), &payer);
+    a.sent("mtxExecuteTransfer", "landed");
+    until("sent 50", &|| bal(&n) == "150" && bal(&ua1) == "1050");
+    // a holder without the minter role: refused before anything is sent (the last write: the SDK keeps the refused
+    // transaction's payer nonce, so a later self-relay of that payer would wait behind it, decisions CLI-TUI-32 Change (l))
+    go(
+        &mut a,
+        "ua1",
+        "UAMintToUA",
+        mint(&ua1, "5"),
+        "in flight: simulation refused, not sent",
+        "mtxMintToUA",
+    );
+    assert_eq!(bal(&ua1), "1050", "a refused mint changed the balance");
+    assert!(a.quit().success());
+    scanned(&a);
+    println!(
+        "b3_tokens: a Normal token minted, a mint refused, a role granted and revoked, burnt, sent"
+    );
+}

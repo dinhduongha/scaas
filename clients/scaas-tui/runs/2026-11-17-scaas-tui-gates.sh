@@ -34,6 +34,7 @@ STEPS=(
     "tui-group|clients/scaas-tui|$cap cargo test $C --features pqchat,dev-chain-profiles,test-hooks --test group two_ptys -- --ignored --nocapture"
     "tui-tree-chain|clients/scaas-tui|$cap cargo test $C --features pqchat,dev-chain-profiles,test-hooks --test group tree_session -- --ignored --nocapture"
     "tui-b3-chain|clients/scaas-tui|$cap cargo test $C --features pqchat,dev-chain-profiles,test-hooks --test group b3_ -- --ignored --nocapture --test-threads 1"
+    "tui-b3-tokens|clients/scaas-tui|$cap cargo test $C --features pqchat,dev-chain-profiles,test-hooks,admin --test group b3_tokens -- --ignored --nocapture --test-threads 1"
     "tui-e2e-vault|clients/scaas-tui|$cap cargo test $C --features pqvault,dev-chain-profiles,test-hooks --test e2e_vault -- --ignored --nocapture"
     "sdk-test|clients/scaas-sdk|$cap cargo test $C --features $F"
     "docs|.|python3 scripts/docs_check.py check && python3 scripts/test_docs_check.py"

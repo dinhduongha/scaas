@@ -534,6 +534,7 @@ pub fn form(op: Op, row: &AccountInfo, chain: &str, rows: &[AccountInfo]) -> Opt
             let cap = match *n {
                 NOTE => 1024,
                 PAYER_KEY | PAYER_SIG => 16 * 1024,
+                _ if wide(op, n) => 16 * 1024,
                 _ => 128,
             };
             Field::text(n, cap)
@@ -545,6 +546,21 @@ pub fn form(op: Op, row: &AccountInfo, chain: &str, rows: &[AccountInfo]) -> Opt
         };
     }
     Some(f)
+}
+
+/// Whether `op`'s field `n` holds a struct, a list or an unsigned argument (an admin form's `j`, `xj`, `v`, `x` class: a
+/// creation's whole config), held to 16 KiB as a payer key is.
+fn wide(op: Op, n: &str) -> bool {
+    #[cfg(feature = "admin")]
+    if let Op::AdminEntry(i) = op {
+        return super::admin::ENTRIES.get(i).is_some_and(|e| {
+            e.fields
+                .iter()
+                .any(|(f, k)| super::admin::label(f) == n && matches!(*k, "j" | "xj" | "v" | "x"))
+        });
+    }
+    let _ = (op, n);
+    false
 }
 
 fn number<T: std::str::FromStr>(f: &Form, name: &str) -> Result<T, &'static str> {

@@ -56,8 +56,11 @@ flow fixtures in its tests, with no dependency on scaas-app: [CLI-TUI-19](../dec
 pseudo-terminals over local nodes, every byte stream scanned. BUILT, UNAUDITED, for the seed lifecycle across two instances
 (`tests/pty.rs` `seed_lifecycle`), the node list (a dead endpoint failed over, a strict majority over two disagreeing nodes
 refused by name) with a chain-profile switch while running (`tests/group.rs` `b3_node_list`) and a PQ UA's registration through
-the TUI (`b3_register`: FN-DSA-512 with its KEM key, the second ask refused by name), gate `tui-b3-chain`; SPECIFIED for the rest
-(decisions §42, the B3 Change: what waits, and on what).
+the TUI (`b3_register`: FN-DSA-512 with its KEM key, the second ask refused by name), gate `tui-b3-chain`, and a Normal token's
+admin and holder sides through the admin forms (`b3_tokens`: mint to a UA, a holder's mint refused at the payer's simulation, a
+role granted and revoked, a mint, a burn and a transfer on ids by a native admin; gate `tui-b3-tokens`, feature `admin`);
+SPECIFIED for the rest (decisions §42, the B3 Changes: what waits, and on what; the router's creation and a PQ UA's own token
+writes wait for the SDK's gas rows, Change (j)).
 
 <a id="CLI-TUI-17"></a>**CLI-TUI-17** — **The build and the process hold the TUI to the SDK's surface** (controller call; BUILT,
 UNAUDITED: `tests/feature_tree.rs`, `start_refuses_feature_bits` in `tests/term.rs` and `tests/pty.rs`, `activity_reread_on_focus`).

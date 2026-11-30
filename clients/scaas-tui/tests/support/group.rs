@@ -114,7 +114,7 @@ impl World {
         let rpc: Vec<_> = rpc.iter().map(|u| json!({"url": u})).collect();
         json!({"key": key, "family": "Evm", "chain_id": 31337, "chain_uid": chain.uid, "rpc": rpc, "rpc_policy": policy,
             "finality": {"Depth": 0}, "tx_gas_cap": crate::chain::TX_CAP, "registry": chain.registry,
-            "factory": chain.factory, "router": null, "max_valid_secs": null, "gas_opt_in": ["reference"]})
+            "factory": chain.factory, "router": router_of(chain), "max_valid_secs": null, "gas_opt_in": ["reference"]})
     }
 
     /// Instance `i`: its data directory holding the repository seed under a fresh passphrase with the UA of account `i` and
@@ -211,6 +211,42 @@ impl World {
             user: user(i),
         }
     }
+}
+
+/// The chain's `GovernanceRouter`: the one its factory names (`govRouter()`, set once by the deploy).
+pub fn router_of(chain: &Local) -> String {
+    crate::chain::cast(&[
+        "call",
+        "--rpc-url",
+        &chain.rpc,
+        &chain.factory,
+        "govRouter()(address)",
+    ])
+}
+
+/// The chain's clock moved to the wall clock (the fixture's anvil starts at a fixed genesis time): the next block at now,
+/// mined. An envelope's `valid until` is checked against the SDK's clock at the prepare and against the chain's time by the
+/// signing policy, so a chain whose time lags by more than the window signs nothing.
+pub fn clock_to_now(w: &World) {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
+        .to_string();
+    let rpc = w.chain.rpc.as_str();
+    crate::chain::cast(&["rpc", "--rpc-url", rpc, "evm_setNextBlockTimestamp", &now]);
+    crate::chain::cast(&["rpc", "--rpc-url", rpc, "evm_mine"]);
+}
+
+/// A view of `to` through `cast` (`sig` and its arguments), its first word (cast's decimal, without the `[1e3]` note).
+pub fn view(chain: &Local, to: &str, sig: &str, args: &[&str]) -> String {
+    let mut a = vec!["call", "--rpc-url", &chain.rpc, to, sig];
+    a.extend_from_slice(args);
+    crate::chain::cast(&a)
+        .split_whitespace()
+        .next()
+        .unwrap_or_default()
+        .to_owned()
 }
 
 /// A second anvil answering as chain 31337 from the same genesis as the world's (its block 0's timestamp and the fixture's
@@ -408,6 +444,67 @@ impl Instance {
             .find_map(|l| l.split("native, smallest units: ").nth(1))
             .map(|v| v.trim_end_matches(['|', ' ']).trim().to_owned())
             .unwrap_or_default()
+    }
+
+    /// The router's entry `entry` (`UACreateToken`, `UAMintToUA`, ...) of the row named `row`: its form open.
+    pub fn admin(&mut self, row: &str, entry: &str) {
+        self.row(row);
+        self.op("Admin: the GovernanceRouter's entries");
+        self.wait("UAGrantRole");
+        let exact = |s: &str| {
+            s.lines().any(|l| {
+                let l = l.trim_matches(['|', '│', ' ']);
+                l.starts_with('>') && l.trim_start_matches(['>', ' ']) == entry
+            })
+        };
+        for _ in 0..90 {
+            if exact(&self.text()) {
+                break;
+            }
+            self.key(b"\x1b[B");
+        }
+        assert!(
+            exact(&self.text()),
+            "[{}] {entry} never selected\n{}",
+            self.user,
+            self.text()
+        );
+        self.p.write(b"\r");
+        self.wait("fee recipient");
+    }
+
+    /// The open form's fields typed in order, Tab after each (the last one's Tab onto the payer field), then the picker's
+    /// payer `payer` waited for and Enter.
+    pub fn fill(&mut self, values: &[&str], payer: &str) {
+        for v in values {
+            if !v.is_empty() {
+                self.p.write(v.as_bytes());
+            }
+            self.key(b"\t");
+        }
+        self.wait(&format!("* {payer}"));
+        self.key(b"\r");
+    }
+
+    /// The open review confirmed (see [`Instance::confirm`]), then the activity's newest row (selected) of `entry` in the state `state`
+    /// (`landed`, `in flight: simulation refused`) within 3 minutes.
+    pub fn sent(&mut self, entry: &str, state: &str) {
+        self.confirm();
+        self.wait("[Activity]");
+        // rows are listed in the order sent: the last one selected, so the newest is drawn
+        self.key(b"\x1b[F");
+        // the selected row (the newest), never an earlier one of the same entry
+        let want = format!("> {state}  {entry}  ");
+        let want2 = want.clone();
+        assert!(
+            self.p
+                .wait_until(Duration::from_secs(180), move |b| screen(b)
+                    .contents()
+                    .contains(&want2)),
+            "[{}] never {want:?}\n{}",
+            self.user,
+            self.text()
+        );
     }
 
     /// The open review read to its end and its quote in, then `Ctrl-Y` past the settle interval (CLI-TUI-08).
