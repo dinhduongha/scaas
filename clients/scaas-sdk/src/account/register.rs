@@ -13,8 +13,8 @@
 //! write ahead → simulate → send). Its gas (controller call, owner auto-run 2026-11-19): where the gas table has its form's rows
 //! ([`GasShape`]: `register` by the UA's kind, plus a KEM key's and a PQZ key's (with or without its proof) additions,
 //! `registerWebAuthn`, `storePqzPop`, `setKemKey`, `cacheExpandedKey`, `registerMsig` / `acceptMembership` / `updateMsig` by
-//! `members` plus each signing slot's verify row), the regular bound is the table's and the gas limit max(the node's estimate,
-//! the table's); without them the estimate, whole, held to the cap (a successful estimate is never read as proof that the
+//! `members` plus each signing slot's verify row), the gas limit max(the node's estimate, the table's) and the regular bound
+//! the table's plus the estimate's excess over it (wave-2 review B-1: gas the rows do not describe is of unknown kind); without them the estimate, whole, held to the cap (a successful estimate is never read as proof that the
 //! regular gas fits: anvil and a node that does not enforce the cap pass anything); it lands **by its record** (`isRegistered`, `pqzPopOf(…)` non-empty:
 //! the proof stored, proven or not, as on a chain with no PoP verifier (owner 2026-11-19, S2), `kemKeyAt(…)`), whoever sent
 //! it: a registration is portable, its PoP binds no caller (CTR-UA-07). UNAUDITED.
@@ -114,7 +114,8 @@ pub struct StepGas {
     /// calldata and the margin; `None` where neither is known yet (a later step is not estimated before the one before it
     /// landed)
     pub gas: Option<u64>,
-    /// the bound of its regular part (EIP-8037): the table's; the estimate, whole, where the table has no row
+    /// the bound of its regular part (EIP-8037): the table's, plus the estimate's excess over the table's figure (review B-1);
+    /// the estimate, whole, where the table has no row
     pub regular_gas: Option<u64>,
 }
 
@@ -487,14 +488,18 @@ pub(crate) fn shape_of(entry: &str, args: &Value) -> GasShape {
 }
 
 /// The gas table's figure of `shape` on `chain` for `len` bytes of calldata ([`crate::op::gas::registry_gas`]: the intrinsic
-/// cost, the calldata, the margin on the data-dependent parts only); `None` without every row.
-fn table_figure(
+/// cost, the calldata, the margin on the data-dependent parts only); `None` without every row. A slot's ML-DSA verify row on
+/// the chain's verify path (review X-1).
+async fn table_figure(
     sdk: &Sdk,
     chain: &str,
     shape: &GasShape,
     len: usize,
 ) -> Result<Option<Figure>, SdkError> {
     let c = sdk.chain(chain)?;
+    let (_, _, pool) = evm(sdk, chain)?;
+    let cached =
+        crate::line::mldsa_cached(&pool, c.chain_profile.registry.as_deref(), &shape.signers).await;
     crate::op::gas::registry_gas(
         &c.chain_profile.gas,
         &c.chain_profile.gas_opt_in,
@@ -502,6 +507,7 @@ fn table_figure(
         &shape.rows,
         shape.members,
         &shape.signers,
+        cached,
         len,
     )
 }
@@ -542,7 +548,8 @@ impl Caps {
 }
 
 /// A step's gas (owner 2026-11-20): the table's figure of `entry` with `args`, and with `estimate` the node's (`None` when the
-/// estimate fails); the gas the larger, the regular bound the table's, else the estimate, whole.
+/// estimate fails); the gas the larger, the regular bound the table's plus the estimate's excess over it (review B-1), else
+/// the estimate, whole.
 #[allow(clippy::too_many_arguments)]
 async fn step(
     sdk: &Sdk,
@@ -555,7 +562,7 @@ async fn step(
     estimate: bool,
 ) -> Result<Option<StepGas>, SdkError> {
     let cd = registry_call(entry, args)?;
-    let table = table_figure(sdk, chain, &shape_of(entry, args), cd.len())?;
+    let table = table_figure(sdk, chain, &shape_of(entry, args), cd.len()).await?;
     let est = match estimate {
         false => None,
         true => match pool.simulate_from(from, registry, Bytes::from(cd)).await {
@@ -563,10 +570,15 @@ async fn step(
             Err(_) => return Ok(None),
         },
     };
+    // the table's figure against the estimate (`Figure::with_estimate`, review B-1); without the table the estimate, whole
+    let fig = match (table, est) {
+        (Some(t), Some(e)) => Some(t.with_estimate(e)),
+        (t, e) => t.or(e.map(|e| Figure::whole(e, GasSources::both(GasFrom::Estimate)))),
+    };
     Ok(Some(StepGas {
         entry: entry.into(),
-        gas: est.max(table.as_ref().map(|t| t.gas)),
-        regular_gas: table.map(|t| t.regular).or(est),
+        gas: fig.as_ref().map(|f| f.gas),
+        regular_gas: fig.map(|f| f.regular),
     }))
 }
 
@@ -1130,7 +1142,8 @@ impl Account {
     }
 
     /// The quote of `write` by its payer (spec §13.3): its gas (controller call, owner auto-run 2026-11-19: where the gas table
-    /// has the write's rows, the regular bound the table's and the gas limit max(the estimate of its calldata, the table's);
+    /// has the write's rows, the gas limit max(the estimate of its calldata, the table's) and the regular bound the table's
+    /// plus the estimate's excess over it, review B-1;
     /// else the estimate, whole), the chain's and the SDK's caps (a registration step also half the block gas limit, owner
     /// 2026-11-20), the payer's nonce. Quote a later step only after the one before it landed (its estimate reverts before).
     /// `PreparedUnknown`, `GasAboveTxCap`, `GasAboveBlockShare`, `GasCountUnknown` (an `msig` above the counts measured),
@@ -1151,12 +1164,8 @@ impl Account {
                     .await
                     .map_err(sim)?;
                 let len = write.calldata.len();
-                let fig = match table_figure(&sdk, &write.chain, &write.shape, len)? {
-                    Some(t) => Figure {
-                        gas: t.gas.max(est),
-                        regular: t.regular,
-                        from: t.from,
-                    },
+                let fig = match table_figure(&sdk, &write.chain, &write.shape, len).await? {
+                    Some(t) => t.with_estimate(est),
                     None => Figure::whole(est, GasSources::both(GasFrom::Estimate)),
                 };
                 if write.registration.is_some() {
@@ -1208,6 +1217,15 @@ impl Account {
                     return Err(SdkError::Argument);
                 }
                 let (chain_profile, chain_id, pool) = evm(&sdk, &write.chain)?;
+                // review B-5: the quote handed back held to the gas caps as its quote held it (ARCH-POS-33)
+                let block = pool.block_gas().await.map_err(sim)?;
+                crate::op::quote::above_caps(
+                    &sdk.limits,
+                    &chain_profile,
+                    quote.regular_gas,
+                    quote.gas_limit,
+                    block.limit,
+                )?;
                 let registry = write.to;
                 let from_block = crate::op::final_number(&pool, &chain_profile).await?;
                 // one submit of a write: taken out of the table before it is signed, put back when the signing fails (owner

@@ -61,7 +61,7 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   §13, owner 2026-11-28 on its names): `list`, `create`, `create-hidden`, `hidden-matches`, `delete-locked`, `rebuild-index`,
   `purge-tombstones`, `import-preview`, `import`, `migrated-seeds`, `set-passphrase`, `change-passphrase`, `hide`, `show`,
   `rename`, `enable-platform-unlock`, `disable-platform-unlock`, `delete-preview`, `delete`, `settings`, `set-settings`, `export`,
-  `accept-rollback`; `import-review name | hidden | settings` over a session's review. `list`, `create`, `create-hidden`,
+  `accept-rollback`; `import-review name | hidden | settings | seeds | accounts` over a session's review. `list`, `create`, `create-hidden`,
   `hidden-matches`, `delete-locked`, `rebuild-index`, `purge-tombstones`, `import-preview`, `import` and `import-review` open no
   profile; every other command (of every group) opens one, and a session opens it at its first line that is not one of
   those (review E-2: a session of `import-preview` and `import` opens none). The commands of the `profile` group use the

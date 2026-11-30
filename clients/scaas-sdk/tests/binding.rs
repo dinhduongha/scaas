@@ -695,3 +695,46 @@ mod sync {
         assert_eq!(refused(config()), None);
     }
 }
+
+/// Wave-2 review D-2: the FRB profile surface (`ffi/src/api/user_profile.rs`, written by hand) binds the same calls as the
+/// UniFFI one (`profile_binding.rs`'s rows of `binding::surface()`): the `pub` calls of `impl ProfilesHandle` and
+/// `impl ProfileHandle` equal those of `UserProfiles` and `UserProfile`, FRB's `events` (UniFFI's own call outside the
+/// objects' table) aside.
+#[cfg(feature = "user-profile")]
+#[test]
+fn frb_profile_surface_equals_the_uniffi_one() {
+    let src = std::fs::read_to_string("ffi/src/api/user_profile.rs").unwrap();
+    let mut frb = BTreeSet::new();
+    let mut obj = None;
+    for line in src.lines() {
+        if let Some(rest) = line.strip_prefix("impl ") {
+            obj = match rest.trim_end_matches(" {") {
+                "ProfilesHandle" => Some("UserProfiles"),
+                "ProfileHandle" => Some("UserProfile"),
+                _ => None,
+            };
+        } else if line == "}" {
+            obj = None;
+        } else if let Some(o) = obj {
+            let t = line.trim_start();
+            let f = t
+                .strip_prefix("pub async fn ")
+                .or_else(|| t.strip_prefix("pub fn "));
+            if let Some(f) = f.and_then(|f| f.split(['(', '<']).next()) {
+                if f != "events" {
+                    frb.insert((o.to_string(), f.to_string()));
+                }
+            }
+        }
+    }
+    let uniffi: BTreeSet<_> = scaas_sdk::binding::surface()
+        .into_iter()
+        .filter(|(o, _, _)| *o == "UserProfiles" || *o == "UserProfile")
+        .map(|(o, f, _)| (o.to_string(), f.to_string()))
+        .collect();
+    assert!(uniffi.len() > 20, "control: the UniFFI rows are read");
+    assert_eq!(
+        frb, uniffi,
+        "the FRB profile handles against the UniFFI objects"
+    );
+}

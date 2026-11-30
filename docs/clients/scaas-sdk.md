@@ -210,7 +210,14 @@ BUILT in the SDK, `src/op/tests.rs` `default_limits_hold_the_whole_to_the_block_
 `src/account/register_tests.rs` `pq_registration_held_to_the_app_limits`): a transaction's regular gas above the regular cap
 (`Limits::max_regular_gas`, default `None`: the chain profile's `tx_gas_cap`, none where it names none; a value lowers it) or its
 gas limit (regular + state) above the total cap (`Limits::max_gas`, default `None`: the block gas limit; a value lowers it) is
-`GasAboveTxCap`; nothing else is held to the per-transaction cap. The quote's `regular_gas` comes from the rows' `regular` figures;
+`GasAboveTxCap`; nothing else is held to the per-transaction cap. By default the total cap is the block gas limit as the
+answering endpoint reports it (the `latest` header, under the chain profile's read policy): `strict_majority` or a
+`Limits::max_gas` pins it (wave-2 review E-3; the money bound, `max_cost`, is the configuration's). `max_fee_per_gas` and
+`max_cost` are 1 to 78 ASCII digits, else `Argument` where the `Sdk` and a profile's settings open (review E-1: a profile's cap
+compared with them as text then only lowers). A quote handed back to `submit_native_send` or `submit_registry_write` is held to
+both caps again (review B-5); a tree plan's limits are the same two caps (`pqchat_tree_limits`, review B-6). A self-relay whose
+simulation is refused (`SimRefused`, never broadcast) gives its payer nonce back, so the payer's next quote takes it (EXTRA
+(l) of the wave-2 round). The quote's `regular_gas` comes from the rows' `regular` figures;
 without a measured row (a native send's estimate, the app's figure, a registry write without its row) the whole estimate is the
 regular figure, the safe side, and the quote's `gas_from` names the estimate or the app's figure as its base. A registration
 carrying its PQZ key's proof goes in two steps when one does not fit, each step also held to half the block gas limit (the total
@@ -471,16 +478,27 @@ The quote before the signature is `AppCore::quote_app_call(chain, contract, entr
 the payer checked first, an app row's `per_item` counting the one argument array of its name, the record's `sig` not
 counted, [CLI-PQV-17](../decisions.md#CLI-PQV-17) (7)):
 `prepare_app_call`'s review and contract checks over the arguments with the record's `UASig` empty, and the payer's quote from
-the gas tables alone, never a simulation: the base row `(entry's name, "app", not fresh)` and the signer kind's verify row (its
-`sig_bytes` at the calldata price), the transaction row with the unsigned calldata, in the lookup order chain → module →
-reference, with the margin; `AppQuote.quote` none (unquoted) without the rows. It is no transaction: the signed record's call
-is still `prepare_app_call(chain, contract, entry, args, payer, signer)`'s, whose simulation follows the signature; with
-`signer` (the record's key, where the caller holds it) and the same rows its gas limit is the larger of the estimate and the
-rows' figure and its regular bound the rows' (controller call 2026-11-30, owner: no; the registry write's rule under the EIP-8037
-gas ruling; BUILT, `tests/app_core.rs` `prepare_app_call_takes_the_rows_regular_bound`), else the estimate, whole. The
-reference table's `app` rows: `createSession` of a flat session, `members` counted, measured at 2 to 64 members
-(`smartcontracts/evm/test/pqchat/PqChatSdkGas.t.sol`; above 64 `GasCountUnknown`); `storeMessage` has none (its 1,538 gas a byte
-is above the table's per-byte bound of 1,000), and every other PqChat entry comes with round `gas-8037`. `AppCore::seal` wipes the plaintext it is given.
+the gas tables alone, never a simulation: the base row `(entry's name, "app_<class>", not fresh)`, `<class>` the contract's
+factory class as the chain profile's factory records it (`infoOf`; wave-2 review B-3: an app row is keyed by the contract's
+class, never by the entry's name alone; a contract of no recorded class has no row), and the signer kind's verify row (its
+`sig_bytes` at the calldata price) on the chain's verify path (review X-1: for an ML-DSA kind the SDK reads the registry's
+`verifierOf(kind)` and its `PRECOMPILE()`; where none is named the check runs on the registry's cached path and only a `cache`
+row answers from a module or the reference table, whose ML-DSA rows assume the precompile; the chain profile's own rows answer
+as measured; a failed read counts as the cached path), the transaction row with the unsigned calldata, in the lookup order
+chain → module → reference, with the margin; `AppQuote.quote` none (unquoted) without the rows, or for a count above the rows'
+measured counts (review C-1). It is no transaction: the signed record's call is still
+`prepare_app_call(chain, contract, entry, args, payer, signer)`'s, whose simulation follows the signature; with `signer` (the
+record's key, where the caller holds it) and the same rows its gas limit is the larger of the estimate and the rows' figure
+and its regular bound the rows' plus the estimate's excess over their figure, the base then named `Estimate` (review B-1:
+gas the rows do not describe is of unknown kind; a registry write's quote and step take the same rule) (controller call
+2026-11-30, owner: no; BUILT, `tests/app_core.rs` `prepare_app_call_takes_the_rows_regular_bound`,
+`app_rows_follow_the_class_the_counts_and_the_verify_path`), else the estimate, whole. The reference table's app rows (kind
+`app_3`, PqChat): `createSession` of a flat session counted by its members and, apart, by the wraps it carries (a base row's
+second count `item_also` / `per_item_also`, item `wraps`; review B-2: a split creation sends fewer wraps than members),
+measured at 2 to 64 members with one wrap and at 1 to 64 wraps with 64 members
+(`smartcontracts/evm/test/pqchat/PqChatSdkGas.t.sol`); a tree creation has no row (pqchat-core quotes it by its estimate);
+`storeMessage` has none (its 1,538 gas a byte is above the table's per-byte bound of 1,000), and every other PqChat entry comes
+with round `gas-8037`. `AppCore::seal` wipes the plaintext it is given.
 `pqvault-core` and `pqchat-core` BUILT, UNAUDITED ([CLI-PQC-21](pqchat-core.md#CLI-PQC-21)).
 A signed record's call of the app's own contract may go relayed (owner 2026-11-27, [CLI-PQC-18](../decisions.md#CLI-PQC-18) F3;
 BUILT, UNAUDITED): `AppCore::relay_app_call(chain, kind, contract, entry, args)` checks `entry` and `args` as `prepare_app_call`
@@ -719,8 +737,8 @@ secret is created** (owner 2026-11-27; BUILT: `scaas-profile` `first_run_default
 
 <a id="CLI-UPR-06"></a>**CLI-UPR-06** — **A profile is open in at most one instance; instances meet only over the network** (owner
 2026-11-27; BUILT: the instance lock, `scaas-profile` `tests/lock.rs`; the two-instance PqChat end-to-end test, `pqchat-core`
-`e2e_two_instances_two_profiles`, plan W8, local: green on anvil 1.8.5; on anvil 1.9.0 it stops at its fixture's UA
-registration, `GasAboveTxCap`, as `e2e_run` does: open). A lock file in the profile's directory; a second instance opening the same profile is refused with
+`e2e_two_instances_two_profiles`, plan W8, local: green on anvil 1.8.5, and on anvil 1.9.0 since `be110c9d0` (the fixture
+opted in to the reference table under the EIP-8037 gas ruling; review B-8)). A lock file in the profile's directory; a second instance opening the same profile is refused with
 `ProfileInUse`. Instances with different profiles work together only over PqChat, Matrix and the node, with no local side channel,
 so two-person chat is tested on one machine.
 

@@ -30,6 +30,8 @@ pub struct FakeNet {
     pub wrap_cap: Mutex<Option<usize>>,
     /// CLI-SDK-36: every signing call the crate made through the port
     pub signs: AtomicU64,
+    /// review C-2: each prepare's item and whether it named the record's signer (the gas rows then bound its regular gas)
+    pub signers: Mutex<Vec<(String, bool)>>,
     /// the quotes asked before a signature: (contract, item, arguments)
     pub quotes: Mutex<Vec<(String, String, Value)>>,
     /// the writes relayed by the gateways: (contract, item, arguments)
@@ -207,9 +209,13 @@ impl Net for FakeNet {
         item: &'static str,
         args: Value,
         payer: &KeyRef,
-        _signer: Option<&KeyRef>,
+        signer: Option<&KeyRef>,
     ) -> Result<AppCall, PqChatError> {
         let n = args["wraps"].as_array().map_or(0, Vec::len);
+        self.signers
+            .lock()
+            .unwrap()
+            .push((item.into(), signer.is_some()));
         self.writes
             .lock()
             .unwrap()

@@ -563,6 +563,7 @@ fn gas_rows() -> GasRows {
         .into_iter()
         .flat_map(|(entry, kind)| {
             [true, false].map(|fresh| GasBase {
+                per_item_also: None,
                 entry: entry.clone(),
                 kind: kind.clone(),
                 fresh,
@@ -1555,6 +1556,7 @@ async fn smart_execute_decoded_only() {
 /// `rows` with the transaction row at Ethereum's figures (T26 B2-1: the SDK carries no gas figure; a test's table does).
 fn with_tx(mut rows: scaas_sdk::GasRows) -> scaas_sdk::GasRows {
     rows.base.push(scaas_sdk::GasBase {
+        per_item_also: None,
         entry: "transaction".into(),
         kind: "evm".into(),
         fresh: false,

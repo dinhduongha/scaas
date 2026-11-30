@@ -173,6 +173,17 @@ async fn chunks_sized_by_the_quote() {
     }
     assert_eq!(firsts, ["1", "2"]);
     assert_eq!(b.sent, 3);
+    // review C-2: a creation names its signer (the record is the creator's: its rows bound the regular gas), a chunk of
+    // `addWraps` none (the estimate, whole)
+    let signers = w.net.signers.lock().unwrap().clone();
+    for (item, named) in &signers {
+        match item.as_str() {
+            "IPqChat.createSession" => assert!(named, "a creation names its signer"),
+            "IPqChat.addWraps" => assert!(!named, "addWraps names none"),
+            _ => {}
+        }
+    }
+    assert!(signers.iter().any(|(i, _)| i == "IPqChat.addWraps"));
 }
 
 fn sref(o: &Opened) -> pqchat_core::reads::SessionRef {
@@ -232,6 +243,14 @@ async fn plain_rekey_is_the_parents_number_plus_one() {
     assert_eq!(b.epoch.author, w.bob.ua);
     assert_eq!(uas(&b.epoch), uas(&o.e));
     assert_eq!(w.net.writes_of("IPqChat.rekey").len(), 1);
+    // review C-2: a rekey names its signer (the author's record)
+    assert!(w
+        .net
+        .signers
+        .lock()
+        .unwrap()
+        .iter()
+        .any(|(i, named)| i == "IPqChat.rekey" && *named));
 }
 
 /// Every epoch draws its own `K`, never the parent's (their hints differ).

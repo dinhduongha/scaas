@@ -33,6 +33,8 @@ pub(crate) fn apply(
     limits: &mut Limits,
     protected: bool,
 ) -> Result<(), SdkError> {
+    // review E-1: the app's limits held to the caps' own rule (1 to 78 ASCII digits) before a cap is compared with them as text
+    limits.check()?;
     let weakens = !s.credentials.is_empty() || s.chains.values().any(|c| !c.endpoints.is_empty());
     if !protected && weakens {
         return Err(SdkError::ProfilePassphraseRequired);

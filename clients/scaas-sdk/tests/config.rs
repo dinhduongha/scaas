@@ -494,3 +494,28 @@ fn features_bits_match_the_build() {
         assert_eq!(f, bits::VAULT);
     }
 }
+
+/// Wave-2 review E-1: the app's `Limits::max_fee_per_gas` and `max_cost` are 1 to 78 ASCII digits (the profile caps' own rule),
+/// else `Argument` when the `Sdk` opens: `1_000` (which a number parser skipping `_` reads as 1000, but a cap compared with
+/// it as text reads as longer) and an empty or 79-digit string are refused; the control, digits, opens.
+#[tokio::test(flavor = "multi_thread")]
+async fn limits_are_digits_only() {
+    let with = |fee: &str, cost: &str| {
+        let mut c = config(vec![]);
+        c.limits.max_fee_per_gas = fee.into();
+        c.limits.max_cost = cost.into();
+        c
+    };
+    for (fee, cost) in [
+        ("1_000", "1000"),
+        ("1000", "1_000000000000000000"),
+        ("", "1000"),
+        ("1000", &"9".repeat(79)),
+        ("+1000", "1000"),
+    ] {
+        let r = Sdk::open(with(fee, cost)).await.map(|_| ());
+        assert_eq!(code(r), "Argument", "{fee} {cost}");
+    }
+    let r = Sdk::open(with("1000", &"9".repeat(78))).await.map(|_| ());
+    assert_eq!(code(r), "Ok", "the control");
+}

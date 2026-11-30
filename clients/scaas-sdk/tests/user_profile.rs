@@ -1279,7 +1279,7 @@ async fn g9_export_import_through_sdk() {
         .await
         .unwrap();
     assert!(snapshot(&root) == snap, "the preview wrote nothing");
-    assert!(review.name() == "work" && !review.hidden() && review.seeds == 1);
+    assert!(review.name() == "work" && !review.hidden() && review.seeds() == 1);
     let choices = ImportChoices {
         confirm: vec![],
         kdf: Some(TEST_KDF),

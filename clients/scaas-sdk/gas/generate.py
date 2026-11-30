@@ -43,7 +43,7 @@ import sys
 import time
 
 # The counts a row's `item` may name: the SDK's `GAS_ITEMS` (src/config.rs), which reads each from the operation.
-ITEMS = ("legs", "accounts", "entries", "members", "env_items", "orders")
+ITEMS = ("legs", "accounts", "entries", "members", "env_items", "orders", "wraps")
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 
@@ -153,6 +153,40 @@ def per_item(inputs, m, src, name, prefix):
         "item": item,
         "per_item": {"gas": max(m[k] for k in keys), "base_count": 0, "source": f"{src}#{','.join(keys)}"},
     }
+
+
+def per_item_also(inputs, m, src, kind, entry, lane, row):
+    """Wave-2 review B-2: a row's second count (`per_item_also` of the input list, `<kind>:<entry>` -> the item), measured as
+    its own line at the first count's largest: its whole-gas slope the harness's `<kind>_<entry>_per_also_<variant>` (the
+    row's intercept fitted by the harness over both lines), its regular slope the steepest between two neighbouring points
+    `<kind>_<entry>_also<W>_<lane>_<variant>_regular`, its `measured_max` the largest W. The row's regular line is then
+    checked at or above every such point (the first count at its measured largest). Sets `item_also` and `per_item_also`."""
+    item = inputs.get("per_item_also", {}).get(f"{kind}:{entry}")
+    if item is None:
+        return
+    if item not in ITEMS or "per_item" not in row:
+        raise SystemExit(f"{kind}:{entry}: a second item {item!r} needs a first count and one of {ITEMS}")
+    keys = sorted(k for k in m if k.startswith(f"{kind}_{entry}_per_also_"))
+    pat = re.compile(rf"^{re.escape(kind)}_{re.escape(entry)}_also(\d+)_{lane}_(.+)_regular$")
+    pts = {}
+    for k in m:
+        if hit := pat.match(k):
+            pts.setdefault(hit[2], {})[int(hit[1])] = k
+    if not keys or not pts:
+        raise SystemExit(f"no second-count measurement for {kind} {entry}")
+    slope = max(-(-(m[p[b]] - m[p[a]]) // (b - a)) for p in pts.values() for a, b in zip(sorted(p), sorted(p)[1:]))
+    top = row["per_item"]["measured_max"]
+    if "regular" in row:
+        for p in pts.values():
+            for w, k in p.items():
+                line = row["regular"]["measured"] + row["per_item"]["regular"] * top + slope * w
+                if line < m[k]:
+                    raise SystemExit(f"{kind} {entry}: the regular line {line} is below {k} {m[k]}")
+    row["item_also"] = item
+    row["per_item_also"] = {"gas": max(m[k] for k in keys), "base_count": 0, "source": f"{src}#{','.join(keys)}"}
+    if "regular" in row:
+        row["per_item_also"]["regular"] = max(slope, 0)
+    row["per_item_also"]["measured_max"] = max(w for p in pts.values() for w in p)
 
 
 def regular(m, src, kind, entry, lane, keys, counted):
@@ -314,6 +348,7 @@ def table(inputs, m):
                             row["per_item"]["regular"] = slope
                     if "per_item" in row and (top := measured_max(m, kind, entry, lane)) is not None:
                         row["per_item"]["measured_max"] = top
+                    per_item_also(inputs, m, src, kind, entry, lane, row)
                     if f"{kind}:{entry}" in inputs.get("base_stand_in", {}):  # I2: a stand-in priced the row
                         row["stand_in"] = inputs["base_stand_in"][f"{kind}:{entry}"]
                     base.append(row)

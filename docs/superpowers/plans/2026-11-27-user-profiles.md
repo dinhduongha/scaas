@@ -907,7 +907,8 @@ reference table's `register` `ua-0x0131` + `kem` rows are 15,230,000 + 2,888,000
 `clients/scaas-sdk/gas/reference.json`]; with the table opted in, `Limits::max_gas` (2^24 by default) refuses the same
 write (`FeeAboveCap`). Both pass on anvil 1.8.5 (forge and cast 1.9.0): `pqc-e2e-p` 2 passed, `e2e_run` 1 passed (311 s).
 pqchat-core's e2e mutant rows 6 and 7 wait for it (their runner puts `~/.foundry/bin`, anvil 1.9.0, first; its baseline is
-red, nothing written). The fixture's gas configuration is the opt-in anvil tests' fallout, out of W8's scope.
+red, nothing written). The fixture's gas configuration is the opt-in anvil tests' fallout, out of W8's scope. **Closed** by
+`be110c9d0` (the fixture opts in to the reference table; `pqc-e2e` and `pqc-e2e-p` green on anvil 1.9.0; wave-2 review B-8).
 
 **Built (GAS, the SDK part of the owner's EIP-8037 gas ruling of 2026-11-30; its decisions entry on branch `gas-8037`):**
 `Limits` holds a regular cap (`max_regular_gas`, default the chain profile's `tx_gas_cap`) and a total cap (`max_gas`,

@@ -12,12 +12,17 @@ import {SdkGasMeter} from "../gas/SdkGasMeter.sol";
 /// floor, which hides their execution gas in the transaction's total): the call by `SdkGasMeter`, itself the isolated
 /// top-level call, less `SG_METER_CALL` (3,038, held by `SdkGasMetered._meterControl`), regular and EIP-8037 state gas apart
 /// (the SDK adds the transaction row: 21,000 and 64 gas a calldata byte). The record's verifier is the stand-in (`MockVerifier`); the quote
-/// adds the signer kind's verify row. Keys, pinned in `test/vectors/sdk_gas.json` (`SDK_GAS_WRITE=true` writes them):
-/// - `createSession` (flat, `groupMode` 0) counted by `members` (every member one ML-KEM-1024 wrap, the largest): the points
-///   `app_createSession_n<N>_used_flat` (with `_regular`, `_state`) at the counts `_counts()` (a session has two UAs at
-///   least), the line's worst slope
-///   `app_createSession_per_item_flat` and intercept `app_createSession_used_flat` (at or above every point), its excess at
-///   the largest count `app_createSession_overshoot_flat`;
+/// adds the signer kind's verify row. The rows' kind is `app_3`, PqChat's factory class (CTR-CHAT-02; wave-2 review B-3: an
+/// app row is keyed by the contract's class, never by the entry's name alone). Keys, pinned in `test/vectors/sdk_gas.json`
+/// (`SDK_GAS_WRITE=true` writes them):
+/// - `createSession` (flat, `groupMode` 0) counted by `members` and, apart, by the `wraps` it carries (wave-2 review B-2: a
+///   split creation sends fewer wraps than members; each wrap one ML-KEM-1024 ciphertext, the largest): the members' points
+///   `app_3_createSession_n<N>_used_flat` (with `_regular`, `_state`) at the counts `_counts()` with one wrap (a session has two
+///   UAs at least; each count's new members indexed for the first time), the wraps' points `app_3_createSession_also<W>_used_flat`
+///   at 64 members and the same counts of wraps (one at least); each line's worst neighbouring slope,
+///   `app_3_createSession_per_item_flat` (a member) and `app_3_createSession_per_also_flat` (a wrap), the intercept
+///   `app_3_createSession_used_flat` (the line `b + members x slope + wraps x slope'` at or above every point of both lines) and
+///   its excess at 64 members and 64 wraps `app_3_createSession_overshoot_flat`;
 /// - `storeMessage` at a 64-B envelope `app_storeMessage_used_pqchat` (with `_regular`, `_state`) and its whole-gas slope a
 ///   byte up to 5,100 B (an ML-DSA-65 envelope of a 1,024-B bucket, spec §11; that point `app_storeMessage_size5100_pqchat`)
 ///   `app_storeMessage_per_byte_pqchat`.
@@ -59,38 +64,64 @@ contract PqChatSdkGasTest is PqChatBase {
         _pin(key, g);
     }
 
-    function test_sdkGas_pqchat() public {
-        uint256[7] memory n = _counts();
-        for (uint8 i = 6; ids.length < n[6]; ++i) {
-            _member(i);
+    /// A creation of the first `m` members carrying the first `w` of their wraps, nonce `nonce`, measured under `key`.
+    function _createMeasured(string memory key, uint256 m, uint256 w, uint64 nonce) internal returns (uint256) {
+        (IPqChat.PqChatSession memory s, IPqChat.Wrap[] memory all) = _session(m, nonce, address(chat));
+        IPqChat.Wrap[] memory ws = new IPqChat.Wrap[](w);
+        for (uint256 i; i < w; ++i) {
+            ws[i] = all[i];
         }
-        uint256[7] memory g;
-        for (uint256 k; k < 7; ++k) {
-            (IPqChat.PqChatSession memory s, IPqChat.Wrap[] memory w) = _session(n[k], uint64(k + 1), address(chat));
-            IUARegistry.UASig memory sig = _sig(s.creator, h.session(s));
-            g[k] = _measure(
-                string.concat("app_createSession_n", vm.toString(n[k]), "_used_flat"),
-                abi.encodeCall(IPqChat.createSession, (s, w, sig))
-            );
-        }
-        // the worst slope between two neighbouring counts, the intercept the largest `g - s * n`: at or above every point
-        uint256 slope;
+        IUARegistry.UASig memory sig = _sig(s.creator, h.session(s));
+        return _measure(key, abi.encodeCall(IPqChat.createSession, (s, ws, sig)));
+    }
+
+    /// The worst slope between two neighbouring counts of `n` over the points `g`.
+    function _slope(uint256[7] memory n, uint256[7] memory g) internal pure returns (uint256 slope) {
         for (uint256 k = 1; k < 7; ++k) {
             assertGe(g[k], g[k - 1], "the cost grows with the count");
             uint256 r = (g[k] - g[k - 1] + n[k] - n[k - 1] - 1) / (n[k] - n[k - 1]);
             if (r > slope) slope = r;
         }
+    }
+
+    function test_sdkGas_pqchat() public {
+        uint256[7] memory n = _counts();
+        for (uint8 i = 6; ids.length < n[6]; ++i) {
+            _member(i);
+        }
+        // the members' line at one wrap, then the wraps' line at 64 members
+        uint256[7] memory gm;
+        uint256[7] memory gw;
+        uint256[7] memory ws = [uint256(1), 2, 4, 8, 16, 32, 64];
+        for (uint256 k; k < 7; ++k) {
+            gm[k] = _createMeasured(
+                string.concat("app_3_createSession_n", vm.toString(n[k]), "_used_flat"), n[k], 1, uint64(k + 1)
+            );
+        }
+        for (uint256 k; k < 7; ++k) {
+            gw[k] = _createMeasured(
+                string.concat("app_3_createSession_also", vm.toString(ws[k]), "_used_flat"), 64, ws[k], uint64(k + 8)
+            );
+        }
+        uint256 sm = _slope(n, gm);
+        uint256 sw = _slope(ws, gw);
+        // the intercept the largest `g - sm * m - sw * w` over both lines: the line at or above every point
         uint256 b;
         for (uint256 k; k < 7; ++k) {
-            if (g[k] > slope * n[k] && g[k] - slope * n[k] > b) b = g[k] - slope * n[k];
+            uint256 a = sm * n[k] + sw;
+            if (gm[k] > a && gm[k] - a > b) b = gm[k] - a;
+            a = sm * 64 + sw * ws[k];
+            if (gw[k] > a && gw[k] - a > b) b = gw[k] - a;
         }
         assertGt(b, 0, "a positive intercept");
         for (uint256 k; k < 7; ++k) {
-            assertGe(b + slope * n[k], g[k], "the line at or above every point");
+            assertGe(b + sm * n[k] + sw, gm[k], "the line at or above every members' point");
+            assertGe(b + sm * 64 + sw * ws[k], gw[k], "the line at or above every wraps' point");
         }
-        _pin("app_createSession_per_item_flat", slope);
-        _pin("app_createSession_used_flat", b);
-        _pin("app_createSession_overshoot_flat", b + slope * n[6] - g[6]);
+        _pin("app_3_createSession_per_item_flat", sm);
+        _pin("app_3_createSession_per_also_flat", sw);
+        _pin("app_3_createSession_used_flat", b);
+        _pin("app_3_createSession_overshoot_flat", b + sm * 64 + sw * 64 - gw[6]);
 
         // two new hints: the slope between the two envelope lengths, each a first write of its hint
         uint256 lo = _measure(

@@ -249,6 +249,7 @@ fn record_offsets_added_checked() {
 /// A chain row `(entry, kind)` at a fresh lane: `gas` whole, `regular` its regular part.
 fn row(entry: &str, kind: &str, gas: u64, regular: u64) -> crate::GasBase {
     crate::GasBase {
+        per_item_also: None,
         entry: entry.into(),
         kind: kind.into(),
         fresh: true,
@@ -269,13 +270,14 @@ fn fig(g: u64, len: usize) -> u64 {
 }
 
 /// The rows of an ML-DSA-65 registration with its KEM key and PQZ key: the kind's, the KEM key's, the PQZ key's (with its
-/// proof, or without: the first step), `storePqzPop`'s; `pqz_key_regular` the first step's PQZ part.
+/// proof, or without: the first step), `storePqzPop`'s; `pqz_key_regular` the first step's PQZ part. Each form's rows cover
+/// its estimate ([`by_form`]: 91 M over 90 M, 41 M over 40 M; review B-1: an estimate above them raises the regular bound).
 fn reg_rows(pqz_key_regular: u64, store_regular: u64) -> Vec<crate::GasBase> {
     vec![
         row("register", "ua-0x0131", 5_000_000, 1_000_000),
         row("register", "kem", 1_000_000, 10_000),
-        row("register", "pqz-pop", 40_000_000, 2_000_000),
-        row("register", "pqz-key", 20_000_000, pqz_key_regular),
+        row("register", "pqz-pop", 85_000_000, 2_000_000),
+        row("register", "pqz-key", 35_000_000, pqz_key_regular),
         row("storePqzPop", "pqz", 30_000_000, store_regular),
     ]
 }
@@ -412,17 +414,16 @@ async fn reg_setup_with(name: &str, block: u64, rows: Vec<crate::GasBase>, limit
 const PQ: &str = "mldsa65/n2304-kmax4096";
 
 /// ARCH-POS-33: an app's lower `Limits::max_regular_gas` or `Limits::max_gas` holds a registration step as the chain's caps do:
-/// (a)'s one transaction (regular `r`, whole 90 M) goes in two steps under a regular cap of `r - 1` or a total cap of
-/// 90 M - 1; at `r` and 90 M it stays one (the control).
+/// (a)'s one transaction (regular `r`, whole `g`) goes in two steps under a regular cap of `r - 1` or a total cap of `g - 1`;
+/// at `r` and `g` it stays one (the control).
 #[tokio::test(flavor = "multi_thread")]
 async fn pq_registration_held_to_the_app_limits() {
     let t = reg_setup(PQ, 200_000_000, reg_rows(300_000, 2_000_000)).await;
     let one = writes(&t.sdk, "local", &t.payer, t.ua, &t.args, None)
         .await
         .unwrap();
-    let r = one[0].registration_gas().unwrap().steps[0]
-        .regular_gas
-        .unwrap();
+    let step = &one[0].registration_gas().unwrap().steps[0];
+    let (r, g) = (step.regular_gas.unwrap(), step.gas.unwrap());
     for (d, n) in [(1, 2), (0, 1)] {
         for l in [
             Limits {
@@ -430,7 +431,7 @@ async fn pq_registration_held_to_the_app_limits() {
                 ..Limits::default()
             },
             Limits {
-                max_gas: Some(90_000_000 - d),
+                max_gas: Some(g - d),
                 ..Limits::default()
             },
         ] {
@@ -443,9 +444,9 @@ async fn pq_registration_held_to_the_app_limits() {
     }
 }
 
-/// (a) An ML-DSA-65 registration with its PQZ key whose whole gas (the node's 90 M) is above 2^24 and whose regular gas (the
-/// table's) fits it, within half the block (200 M): one transaction, quoted at the estimate's whole and the table's regular,
-/// not refused, and sent (the fake chain enforces EIP-7825 on the regular gas at the send).
+/// (a) An ML-DSA-65 registration with its PQZ key whose whole gas (the table's 91 M, over the node's 90 M) is above 2^24 and
+/// whose regular gas (the table's) fits it, within half the block (200 M): one transaction, quoted at the table's whole and
+/// regular, not refused, and sent (the fake chain enforces EIP-7825 on the regular gas at the send).
 #[tokio::test(flavor = "multi_thread")]
 async fn pq_registration_one_transaction_above_2_24() {
     let t = reg_setup(PQ, 200_000_000, reg_rows(300_000, 2_000_000)).await;
@@ -457,29 +458,44 @@ async fn pq_registration_one_transaction_above_2_24() {
     assert_eq!(ws[0].calldata, registry_call("register", &t.args).unwrap());
     let len = ws[0].calldata.len();
     let regular = fig(1_000_000 + 10_000 + 2_000_000, len);
-    assert!(regular <= 1 << 24 && fig(46_000_000, len) < 90_000_000);
+    let whole = fig(91_000_000, len);
+    assert!(regular <= 1 << 24 && whole > 90_000_000);
     let plan = ws[0].registration_gas().expect("the registration's plan");
     assert_eq!(plan.transactions, 1);
     assert_eq!(
         plan.steps,
         [StepGas {
             entry: "register".into(),
-            gas: Some(90_000_000),
+            gas: Some(whole),
             regular_gas: Some(regular),
         }]
     );
-    assert_eq!(plan.total_gas, Some(90_000_000));
+    assert_eq!(plan.total_gas, Some(whole));
     let q = t
         .sdk
         .account()
         .quote_registry_write(ws[0].clone())
         .await
         .unwrap();
-    assert_eq!((q.gas_limit, q.regular_gas), (90_000_000, regular));
+    assert_eq!((q.gas_limit, q.regular_gas), (whole, regular));
     assert_eq!(
         q.gas_from.as_ref().map(|f| f.base.clone()),
         Some(crate::op::GasFrom::Chain),
         "the table's rows"
+    );
+    // review B-5: the quote handed back with its regular gas raised above the cap is refused at the submit
+    let raised = crate::op::SubmitQuote {
+        regular_gas: (1 << 24) + 1,
+        ..q.clone()
+    };
+    assert_eq!(
+        t.sdk
+            .account()
+            .submit_registry_write(ws[0].clone(), raised)
+            .await
+            .unwrap_err()
+            .code(),
+        "GasAboveTxCap"
     );
     t.sdk
         .account()
@@ -499,8 +515,50 @@ async fn pq_registration_one_transaction_above_2_24() {
     );
 }
 
-/// (b) The same registration on a block of 150 M: its whole 90 M is above half: two steps, `register` without the proof
-/// (estimate 40 M against the table's) then `storePqzPop` (the table's alone: it is not estimated before the first landed),
+/// Wave-2 review B-1: a registry write whose estimate (95 M) is above its rows' figure (a's 91 M) is quoted at the estimate,
+/// its regular bound the rows' plus the excess (gas the rows do not describe, of unknown kind), the base named `Estimate`, in
+/// its plan as at its quote; the control (a's estimate of 90 M, under the rows) keeps the rows' regular bound.
+#[tokio::test(flavor = "multi_thread")]
+async fn registry_write_estimate_above_the_rows_raises_the_regular_bound() {
+    let t = reg_setup(PQ, 200_000_000, reg_rows(300_000, 2_000_000)).await;
+    t.chain.lock().unwrap().gas_of = Some(|_| 95_000_000);
+    let ws = writes(&t.sdk, "local", &t.payer, t.ua, &t.args, None)
+        .await
+        .unwrap();
+    let len = ws[0].calldata.len();
+    let regular = fig(3_010_000, len) + 95_000_000 - fig(91_000_000, len);
+    let step = &ws[0].registration_gas().unwrap().steps[0];
+    assert_eq!(
+        (step.gas, step.regular_gas),
+        (Some(95_000_000), Some(regular))
+    );
+    let q = t
+        .sdk
+        .account()
+        .quote_registry_write(ws[0].clone())
+        .await
+        .unwrap();
+    assert_eq!((q.gas_limit, q.regular_gas), (95_000_000, regular));
+    assert_eq!(
+        q.gas_from.map(|f| f.base),
+        Some(crate::op::GasFrom::Estimate)
+    );
+    t.chain.lock().unwrap().gas_of = Some(by_form);
+    let q = t
+        .sdk
+        .account()
+        .quote_registry_write(ws[0].clone())
+        .await
+        .unwrap();
+    assert_eq!(
+        (q.gas_limit, q.regular_gas),
+        (fig(91_000_000, len), fig(3_010_000, len)),
+        "the control: the rows"
+    );
+}
+
+/// (b) The same registration on a block of 150 M: its whole 91 M is above half: two steps, `register` without the proof
+/// (the table's 41 M over the estimate's 40 M) then `storePqzPop` (the table's alone: it is not estimated before the first landed),
 /// each quoted, the plan stating both and the total.
 #[tokio::test(flavor = "multi_thread")]
 async fn pq_registration_two_steps_above_half_the_block() {
@@ -513,7 +571,7 @@ async fn pq_registration_two_steps_above_half_the_block() {
     let (l1, l2) = (ws[0].calldata.len(), ws[1].calldata.len());
     let s1 = StepGas {
         entry: "register".into(),
-        gas: Some(fig(26_000_000, l1).max(40_000_000)),
+        gas: Some(fig(41_000_000, l1)),
         regular_gas: Some(fig(1_310_000, l1)),
     };
     let s2 = StepGas {
@@ -537,9 +595,9 @@ async fn pq_registration_two_steps_above_half_the_block() {
         .unwrap();
     assert_eq!(
         (q.gas_limit, q.regular_gas),
-        (fig(26_000_000, l1).max(40_000_000), fig(1_310_000, l1))
+        (fig(41_000_000, l1), fig(1_310_000, l1))
     );
-    // at its quote a step is held to half the block again: the chain's limit lowered to 70 M (40 M > 35 M)
+    // at its quote a step is held to half the block again: the chain's limit lowered to 70 M (41 M > 35 M)
     t.chain.lock().unwrap().block_gas_limit = 70_000_000;
     assert_eq!(
         t.sdk
@@ -552,7 +610,7 @@ async fn pq_registration_two_steps_above_half_the_block() {
     );
 }
 
-/// (c) A step that alone does not fit: the first above half the block (70 M: 40 M > 35 M) is `GasAboveBlockShare`; the
+/// (c) A step that alone does not fit: the first above half the block (70 M: 41 M > 35 M) is `GasAboveBlockShare`; the
 /// second's regular gas above 2^24 is `GasAboveTxCap`; nothing kept, nothing sent. The control: the same within both.
 #[tokio::test(flavor = "multi_thread")]
 async fn pq_registration_step_that_does_not_fit_refused() {
@@ -747,6 +805,7 @@ fn reference_rows_cover_every_registry_write() {
             &rows,
             members,
             signers,
+            false,
             0,
         )
         .map(|f| f.map(|f| (f.gas, f.regular, f.from)))
@@ -1043,7 +1102,7 @@ fn registry_margin_on_the_data_dependent_parts_only() {
             .iter()
             .map(|(e, k)| (e.to_string(), k.to_string()))
             .collect();
-        let f = crate::op::gas::registry_gas(&chain, &[], &[], &rows, 2, signers, 100)
+        let f = crate::op::gas::registry_gas(&chain, &[], &[], &rows, 2, signers, false, 100)
             .unwrap()
             .unwrap();
         (f.gas, f.regular)
@@ -1111,6 +1170,7 @@ fn registry_quote_never_below_the_m20_receipts() {
             &s.rows,
             s.members,
             &s.signers,
+            false,
             cd.len(),
         )
         .unwrap()

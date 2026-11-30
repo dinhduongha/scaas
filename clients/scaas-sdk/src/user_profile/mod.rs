@@ -49,7 +49,8 @@ pub struct ProfilesConfig {
     pub authenticator: Option<Arc<dyn Authenticator>>,
     /// every profile's `Sdk` limits; `max_concurrent_heavy` is also the profiles' own Argon2id limiter
     pub limits: Limits,
-    /// this device's largest Argon2id memory in KiB (spec §7.5): 1 GiB by default, lower on mobile
+    /// this device's largest Argon2id memory in KiB (spec §7.5): 1,048,576 (1 GiB) on a desktop, 262,144 (256 MiB) on a phone
+    /// and in a browser; the default is the desktop's, so a mobile app sets it (a binding's caller always states it: review D-1)
     pub kdf_max_kib: u32,
     /// the CLI's data directory of today's single store (spec §12), migrated into "default" at start; the caller computes it
     /// (the SDK reads no environment)
@@ -154,12 +155,23 @@ pub struct ImportChoices {
 #[cfg_attr(feature = "uniffi", derive(uniffi::Object))]
 pub struct ImportReview {
     review: scaas_profile::ImportReview,
-    pub seeds: u32,
-    pub accounts: u32,
+    // read through `seeds()` / `accounts()`: a public field gave FRB setters on the counts the user confirms (review D-6)
+    seeds: u32,
+    accounts: u32,
 }
 
 #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl ImportReview {
+    /// The seeds of its keystore.
+    pub fn seeds(&self) -> u32 {
+        self.seeds
+    }
+
+    /// The accounts of its keystore.
+    pub fn accounts(&self) -> u32 {
+        self.accounts
+    }
+
     pub fn name(&self) -> &str {
         self.review.name()
     }
@@ -464,7 +476,9 @@ impl UserProfiles {
     }
 }
 
-/// An open profile (spec §11): its `Sdk`, its stores, its lock. No `Debug`.
+/// An open profile (spec §11): its `Sdk`, its stores, its lock. No `Debug`. Call `lock` when done with it (wave-2 review D-4): a
+/// profile object a garbage-collected language drops without it keeps the instance lock until its last handle is collected,
+/// so a re-open is `ProfileInUse` meanwhile.
 pub struct UserProfile {
     open: Arc<OpenProfile>,
     profiles: Arc<Profiles>,
@@ -504,7 +518,9 @@ impl Drop for UserProfile {
 
 #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl UserProfile {
-    /// The `Sdk` on this profile (its part `sdk` the store); a second call returns the same `Sdk`. `ProfileLocked` after lock.
+    /// The `Sdk` on this profile (its part `sdk` the store); a second call returns the same `Sdk`, opened with the first call's
+    /// config: a later call's config, its limits too, is not read (wave-2 review B-7; lock and open the profile again to change
+    /// them). `ProfileLocked` after lock.
     pub async fn sdk(&self, config: ProfileSdkConfig) -> Result<Arc<Sdk>, SdkError> {
         let mut held = self.sdk.lock().await;
         self.open.core().live()?;

@@ -445,10 +445,15 @@ fn call_review(entry: &str, args: &str, contract: &str) -> Result<CallReview, Sd
     Ok((f, o, data, review))
 }
 
+/// The gas rows' kind of a call to a contract of the factory class `class` (wave-2 review B-3): `app_<class>`.
+pub(crate) fn app_row_kind(class: u16) -> String {
+    format!("app_{class}")
+}
+
 /// The count an app gas row's `per_item` names (one of the gas tables' items, `members`, `legs`, …) in a call's arguments
 /// (review A-1): the length of the one array of that name, a top-level argument or a field of one (`v.members`), the
 /// record's signature `sig` not counted (its `members` are the signer's slots, empty before the signature: re-check R-1);
-/// `None` when there is none or more than one (the row then refuses, `GasCountUnknown`).
+/// `None` when there is none or more than one (the row then answers nothing: review C-1).
 fn arg_count(o: &serde_json::Map<String, serde_json::Value>, item: &str) -> Option<u64> {
     let mut found = o
         .iter()
@@ -1647,13 +1652,14 @@ impl AppCore {
     /// router, a listed token or DEX, or a contract the chain profile's factory made of a class other than `AppDesc.class` (its
     /// `infoOf` record read at the chain profile's final block; any class when the scope declares none). `Argument` for a malformed
     /// address. Depth only (T26 A-10): the guard is the purpose refusal below the SDK; a contract the factory did not make
-    /// (class 0) or a chain profile without a factory passes this layer.
+    /// (class 0) or a chain profile without a factory passes this layer. Returns the contract's class where the factory's
+    /// record names it (the app's own class: the identity an app's gas rows are keyed by, wave-2 review B-3), else `None`.
     async fn refuse_contract(
         &self,
         chain_profile: &crate::ChainProfile,
         pool: &EvmPool,
         contract: &str,
-    ) -> Result<(), SdkError> {
+    ) -> Result<Option<u16>, SdkError> {
         let refused = SdkError::Ua(scaas_ua::wallet::Error::AppDomainRefused);
         let c = addr20(&contract.to_ascii_lowercase())?;
         let listed = [
@@ -1670,7 +1676,7 @@ impl AppCore {
             return Err(refused);
         }
         let Some(f) = chain_profile.factory.as_deref() else {
-            return Ok(());
+            return Ok(None);
         };
         let f = Address::from(addr20(&f.to_ascii_lowercase())?);
         let mut arg = [0u8; 32];
@@ -1689,7 +1695,7 @@ impl AppCore {
         if class != 0 && Some(class) != self.class.map(usize::from) {
             return Err(refused);
         }
-        Ok(())
+        Ok(self.class.filter(|_| class != 0))
     }
 
     /// `key` wrapped to `recipient`'s KEM key at `kem_version` (spec §12.2, review K5): `kemKeyAt(recipient, kem_version)` read
@@ -1923,8 +1929,9 @@ impl AppCore {
     /// class); `Argument` for an entry that does not parse or arguments that are not its names and types. `signer` is the key
     /// that signed the record, where the caller holds it (controller call 2026-11-30, owner: no; the EIP-8037 gas ruling):
     /// where the gas rows have the call's figure ([`Self::quote_app_call`]'s rows), the gas limit is the larger of the
-    /// estimate and the rows' figure and the regular bound the rows' (as a registry write's quote); without them, or without
-    /// `signer` (a record another key signed), the estimate, whole (`GasCountUnknown` as `quote_app_call`'s).
+    /// estimate and the rows' figure and the regular bound the rows' plus the estimate's excess over their figure (wave-2
+    /// review B-1); without them (a contract of no class the factory records, a count above the rows' measured ones), or
+    /// without `signer` (a record another key signed), the estimate, whole (ARCH-POS-33's safe side).
     pub async fn prepare_app_call(
         self: &Arc<Self>,
         chain: String,
@@ -1936,10 +1943,14 @@ impl AppCore {
     ) -> Result<AppCall, SdkError> {
         let (f, o, data, review) = call_review(&entry, &args, &contract)?;
         let (chain_profile, _, pool) = crate::op::evm(&self.sdk, &chain)?;
-        self.refuse_contract(&chain_profile, &pool, &contract)
+        let class = self
+            .refuse_contract(&chain_profile, &pool, &contract)
             .await?;
         let rows = match &signer {
-            Some(k) => self.app_figure(&chain_profile, &f.name, &o, &data, k)?,
+            Some(k) => {
+                self.app_figure(&chain_profile, &pool, class, &f.name, &o, &data, k)
+                    .await?
+            }
             None => None,
         };
         let quote = crate::wallet::native_evm::native_quote(
@@ -1958,24 +1969,35 @@ impl AppCore {
         Ok(AppCall { review, quote })
     }
 
-    /// The gas rows' figure of a call of `entry` with the arguments `o` and calldata `data`, its record signed by `signer`
-    /// (CLI-SDK-36): the base row `(entry, "app", not fresh)` and the signer's verify row, the transaction row, in the lookup
-    /// order chain → module → reference, with the margin; `None` without the rows or for a signer whose verify gas this entry
-    /// does not read (an `msig`, a group, a stored key).
-    fn app_figure(
+    /// The gas rows' figure of a call of `entry` with the arguments `o` and calldata `data` to a contract of the factory class
+    /// `class`, its record signed by `signer` (CLI-SDK-36): the base row `(entry, "app_<class>", not fresh)` (wave-2 review
+    /// B-3: rows keyed by the contract's class as the factory records it, never by the entry's name alone) and the signer's
+    /// verify row on the chain's verify path (review X-1), the transaction row, in the lookup order chain → module →
+    /// reference, with the margin; `None` without the rows, for a contract of no recorded class, for a count above the rows'
+    /// measured ones (review C-1: no row describes it) or for a signer whose verify gas this entry does not read (an `msig`,
+    /// a group, a stored key).
+    #[allow(clippy::too_many_arguments)]
+    async fn app_figure(
         &self,
         chain_profile: &crate::ChainProfile,
+        pool: &EvmPool,
+        class: Option<u16>,
         entry: &str,
         o: &serde_json::Map<String, serde_json::Value>,
         data: &[u8],
         signer: &KeyRef,
     ) -> Result<Option<crate::op::gas::Figure>, SdkError> {
+        let Some(class) = class else {
+            return Ok(None);
+        };
         let kind = match signer {
             KeyRef::Ua { kind, .. } => *kind,
             KeyRef::Native { .. } | KeyRef::Imported { .. } => crate::op::gas::NATIVE_EVM,
             // an `msig`'s, a group's or a stored key's verify gas is not read here: no row answers it (unquoted)
             _ => u16::MAX,
         };
+        let cached =
+            crate::line::mldsa_cached(pool, chain_profile.registry.as_deref(), &[kind]).await;
         let len = data.len();
         let counted = |path: &str| arg_count(o, path);
         let op = crate::op::gas::OpGas {
@@ -1986,23 +2008,29 @@ impl AppCore {
             attached: None,
             holder: false,
             registry: chain_profile.registry.as_deref(),
+            cached,
         };
-        crate::op::gas::quoted(
+        let app_kind = app_row_kind(class);
+        match crate::op::gas::quoted(
             &chain_profile.gas,
             &chain_profile.gas_opt_in,
             &self.sdk.gas_tables,
             None,
-            (entry, "app", kind, false),
+            (entry, &app_kind, kind, false),
             len,
             &op,
-        )
+        ) {
+            // review C-1: a count the rows were not measured at (or not read) is no row: ARCH-POS-33's estimate, whole
+            Err(SdkError::GasCountUnknown) => Ok(None),
+            r => r,
+        }
     }
 
     /// The quote of a call of the app's own contract before its record is signed (CLI-SDK-36): `entry`, `args` and `payer` as
     /// [`Self::prepare_app_call`]'s (the payer checked first, `Argument` for one that is no native EVM key), the record's
     /// `UASig` in `args` empty (`keyData`, `signature` `0x`, no members), `signer` the key that will sign the record. Its gas
     /// from the gas tables alone, never a simulation (the simulation follows the signature, in `prepare_app_call`): the base
-    /// row `(entry's name, "app", not fresh)` and `signer`'s verify row (its `sig_bytes` at the calldata price), the
+    /// row `(entry's name, "app_<class>", not fresh)` of the contract's factory class and `signer`'s verify row (its `sig_bytes` at the calldata price), the
     /// transaction row with the unsigned calldata, in the lookup order chain → module → reference, with the margin; a row's
     /// `per_byte` input may be `calldata` (the unsigned calldata's length) and its `per_item` item counts the one argument
     /// array of that name, top level or a field of one (`v.members`: its length); `quote` none (unquoted) without the
@@ -2019,11 +2047,14 @@ impl AppCore {
     ) -> Result<AppQuote, SdkError> {
         let (f, o, data, review) = call_review(&entry, &args, &contract)?;
         let (chain_profile, _, pool) = crate::op::evm(&self.sdk, &chain)?;
-        self.refuse_contract(&chain_profile, &pool, &contract)
+        let class = self
+            .refuse_contract(&chain_profile, &pool, &contract)
             .await?;
         // the payer checked before anything is reviewed, rows or none (review A-2): `prepare_app_call` takes the same
         crate::op::quote::payer_address(&self.sdk, &payer)?;
-        let fig = self.app_figure(&chain_profile, &f.name, &o, &data, &signer)?;
+        let fig = self
+            .app_figure(&chain_profile, &pool, class, &f.name, &o, &data, &signer)
+            .await?;
         let quote = match fig {
             Some(fig) => Some(
                 crate::op::quote::self_relay(

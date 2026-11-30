@@ -69,19 +69,15 @@ pub(crate) async fn native_quote(
         };
         native_args(chain_id, &data)?;
         let from = payer_address(&sdk, &req.key)?;
-        // the rows' figure (an app call's, `AppCore::prepare_app_call`): the gas the larger of it and the estimate,
-        // the regular bound the rows' (controller call 2026-11-30, owner: no; as a registry write's quote)
+        // the rows' figure (an app call's, `AppCore::prepare_app_call`) against the estimate (controller call 2026-11-30,
+        // owner: no; as a registry write's quote): `Figure::with_estimate`
         let pinned = match rows {
             Some(t) => {
                 let est = pool
                     .simulate_value(from, to.into(), value, Bytes::from(data.clone()))
                     .await
                     .map_err(sim)?;
-                Some(Figure {
-                    gas: t.gas.max(est),
-                    regular: t.regular,
-                    from: t.from,
-                })
+                Some(t.with_estimate(est))
             }
             None => None,
         };
@@ -149,7 +145,16 @@ impl Wallet {
                 if !signs_with_key || format!("{:#x}", payer_address(&sdk, &q.key)?) != q.from {
                     return Err(SdkError::Argument);
                 }
-                let (_, chain_id, _) = evm(&sdk, &q.chain)?;
+                let (chain_profile, chain_id, pool) = evm(&sdk, &q.chain)?;
+                // review B-5: the record handed back held to the gas caps as `prepare` held it (ARCH-POS-33)
+                let block = pool.block_gas().await.map_err(sim)?;
+                crate::op::quote::above_caps(
+                    &sdk.limits,
+                    &chain_profile,
+                    q.quote.regular_gas,
+                    q.quote.gas_limit,
+                    block.limit,
+                )?;
                 let value = U256::from_str_radix(&q.value, 10).map_err(|_| SdkError::Argument)?;
                 // the caller's record is checked as `prepare` checks the request (T26 B-16)
                 let data = unhex(&q.data)?;

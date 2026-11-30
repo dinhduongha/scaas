@@ -203,7 +203,9 @@ impl ProfilesRt {
     }
 
     /// `f` as a task of this runtime, the foreign thread blocked for it (as a `*_blocking` twin of `binding`: `Internal` on a
-    /// runtime thread, `Cancelled` at the token's cancel while `f` goes on).
+    /// runtime thread, `Cancelled` at the token's cancel while `f` goes on). A cancelled call that commits (a passphrase set
+    /// or changed, a hide, a show, a rename, a delete, settings written, an import) may have completed (wave-2 review D-4):
+    /// `list`, or an `open` with each passphrase, tells which.
     #[cfg(feature = "sync-api")]
     fn block<T: Send + 'static>(
         &self,
@@ -219,8 +221,9 @@ impl ProfilesRt {
 
 /// The app's keychain (spec §11; `scaas-profile`'s `ProfileKeychain`): the store's anchors, the `protected` marker and the
 /// platform key's item, small items named `scaas.profile.<id>.<what>`. Synchronous in both surfaces (the store calls it on a
-/// blocking thread); `remove` is the item's delete (a C++ keyword). Any error, a foreign exception too, is the store's
-/// `VaultIo`.
+/// blocking thread); `remove` is the item's delete (a C++ keyword), and of an item that is not there succeeds (a protected open
+/// retries a stale item's removal and says it again while it fails: review F-8). Any error, a foreign exception too, is the
+/// store's `VaultIo`.
 #[uniffi::export(with_foreign)]
 pub trait ProfileKeychain: Send + Sync {
     fn get(&self, name: String) -> Result<Option<Vec<u8>>, StoreError>;
@@ -256,6 +259,8 @@ pub struct ProfilesConfig {
     pub need_features: u64,
     pub root: String,
     pub limits: Limits,
+    /// this device's largest Argon2id memory in KiB (spec §7.5): 1,048,576 (1 GiB) on a desktop, 262,144 (256 MiB) on a phone
+    /// and in a browser (review D-1); an envelope or an export above it is `ProfileKdfTooLarge` before any KDF runs
     pub kdf_max_kib: u32,
 }
 
@@ -454,7 +459,9 @@ impl UserProfiles {
 
 #[uniffi::export]
 impl ImportReview {
-    /// The export's profile name.
+    /// The export's profile name, as a plain string of the foreign language (not wiped): for a hidden profile ([`Self::hidden`])
+    /// that is its hidden name, which every other entry takes as a `SecretBytes` handle (wave-2 review F-7; the Rust API has
+    /// the same shape); a caller drops it as soon as the user has seen it.
     #[uniffi::method(name = "name")]
     pub fn binding_name(&self) -> String {
         self.name().into()
@@ -470,11 +477,13 @@ impl ImportReview {
         self.settings()
     }
     /// The seeds of its keystore.
-    pub fn seeds(&self) -> u32 {
-        self.seeds
+    #[uniffi::method(name = "seeds")]
+    pub fn binding_seeds(&self) -> u32 {
+        self.seeds()
     }
     /// The accounts of its keystore.
-    pub fn accounts(&self) -> u32 {
-        self.accounts
+    #[uniffi::method(name = "accounts")]
+    pub fn binding_accounts(&self) -> u32 {
+        self.accounts()
     }
 }

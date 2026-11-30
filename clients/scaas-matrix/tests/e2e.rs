@@ -109,6 +109,25 @@ fn uid(name: &str) -> String {
     format!("@{name}:localhost")
 }
 
+/// Standard base64 with padding (the test's needle of a key's text form).
+fn b64(b: &[u8]) -> String {
+    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::new();
+    for c in b.chunks(3) {
+        let n = (u32::from(*c.first().unwrap_or(&0)) << 16)
+            | (u32::from(*c.get(1).unwrap_or(&0)) << 8)
+            | u32::from(*c.get(2).unwrap_or(&0));
+        for i in 0..4 {
+            if i <= c.len() {
+                out.push(char::from(A[((n >> (18 - 6 * i)) & 63) as usize]));
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
+}
+
 /// Every file under `d` that holds `needle` (an unreadable file fails the test, one removed meanwhile is skipped).
 fn holders(d: &Path, needle: &[u8]) -> Vec<PathBuf> {
     let mut out = vec![];
@@ -731,6 +750,7 @@ async fn matrix_per_profile_against_synapse() {
     // ---- profile Pam: its store, its login; the client closed by the profile's lock
     let pa = open(&ids[0]).await;
     let mut ma = store_of(&pa).await;
+    // a copy for the test's comparisons only (review C-6): app code never copies the store key out of its handle
     let key_a = **ma.key;
     let ca = Arc::new(
         MatrixClient::login_password(
@@ -792,17 +812,37 @@ async fn matrix_per_profile_against_synapse() {
     );
     pb.lock().await;
 
-    // ---- no file of one profile holds the other's key, user id or device id
+    // ---- no file of one profile holds the other's key, user id or device id, nor its own store key in clear (review F-6,
+    // CLI-UPR-29: the key is a sealed item), raw, hex or base64
     let dir_a = root.join("p").join(&ids[0]);
     let dir_b = root.join("p").join(&ids[1]);
+    let forms = |k: &[u8; 32]| {
+        let hex: String = k.iter().map(|b| format!("{b:02x}")).collect();
+        [k.to_vec(), hex.into_bytes(), b64(k).into_bytes()]
+    };
+    let (fa, fb) = (forms(&key_a), forms(&key_b));
     for (d, other) in [
         (
             &dir_a,
-            [&key_b[..], uid("quin").as_bytes(), device_b.as_bytes()],
+            [
+                &key_b[..],
+                uid("quin").as_bytes(),
+                device_b.as_bytes(),
+                &fa[0][..],
+                &fa[1][..],
+                &fa[2][..],
+            ],
         ),
         (
             &dir_b,
-            [&key_a[..], uid("pam").as_bytes(), device_a.as_bytes()],
+            [
+                &key_a[..],
+                uid("pam").as_bytes(),
+                device_a.as_bytes(),
+                &fb[0][..],
+                &fb[1][..],
+                &fb[2][..],
+            ],
         ),
     ] {
         let files = all_files(d);
@@ -812,7 +852,7 @@ async fn matrix_per_profile_against_synapse() {
             for needle in other {
                 assert!(
                     !b.windows(needle.len()).any(|w| w == needle),
-                    "{} holds the other profile's value",
+                    "{} holds the other profile's value or its own key in clear",
                     f.display()
                 );
             }

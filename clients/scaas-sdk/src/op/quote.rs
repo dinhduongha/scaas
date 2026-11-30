@@ -3,6 +3,8 @@
 //! maximum cost beside the operation's own fee; above the chain profile's caps (from the SDK's configuration, never the answering
 //! endpoint) `FeeAboveCap`, the cost of the whole gas limit (regular + state); a regular gas above the regular cap or a gas limit
 //! above the total cap ([`above_caps`], ARCH-POS-33) `GasAboveTxCap`; a payer that is an EIP-7702 designator `PayerDelegated`.
+//! The total cap's default is the block gas limit as the answering endpoint reports it (wave-2 review E-3): `strict_majority`
+//! or a `Limits::max_gas` pins it; the money caps are the configuration's.
 use super::gas::{Figure, GasFrom, GasSources};
 use super::prepared::{envelope, Prepared};
 use super::{evm, key, sim, KeyRef, Op};
@@ -408,6 +410,7 @@ pub(crate) fn figure(
     app: Option<u64>,
     unsigned: usize,
     members: Option<u64>,
+    cached: bool,
 ) -> Result<Option<Figure>, SdkError> {
     let op = super::gas::OpGas {
         len: &|input| super::gas::input_len(extra, message, input),
@@ -428,6 +431,8 @@ pub(crate) fn figure(
         holder: super::gas::holder_derived(key.0, message),
         // CTR-UA-65: the verify rows of the registry the operation's contract binds (the chain profile's)
         registry: chain_profile.registry.as_deref(),
+        // review X-1: an ML-DSA check on the registry's cached path reads the `cache` rows
+        cached,
     };
     super::gas::quoted(
         &chain_profile.gas,
@@ -478,12 +483,22 @@ pub(crate) async fn signed_quote(
         ),
     };
     let base_regular = base_regular.min(base);
+    // review X-1: the signer's row read on the chain's verify path, as the quote read it
+    let cached = super::gas::cached_for(
+        sdk,
+        &c.chain_profile,
+        signer,
+        &serde_json::Value::Null,
+        &serde_json::Value::Null,
+    )
+    .await?;
     let counted = super::gas::counted_bytes(
         &c.chain_profile.gas,
         &c.chain_profile.gas_opt_in,
         &sdk.gas_tables,
         signer,
         c.chain_profile.registry.as_deref(),
+        cached,
         gas_from.as_ref(),
         unsigned,
     );
@@ -578,6 +593,15 @@ impl Op {
                 let entry = prepared.entry();
                 // a group signer's n (plan Task 17): `members`, read from its key data
                 let members = super::bls_multi::members(&prepared.signer());
+                // review X-1: the chain's verify path of the signer's (and an attached signature's) ML-DSA kind
+                let cached = super::gas::cached_for(
+                    &sdk,
+                    &chain.chain_profile,
+                    signer,
+                    &prepared.t.extra,
+                    &prepared.t.message,
+                )
+                .await?;
                 let figure = figure(
                     &sdk,
                     &chain.chain_profile,
@@ -588,6 +612,7 @@ impl Op {
                     app,
                     unsigned.calldata.len(),
                     members,
+                    cached,
                 )?;
                 let gateway = || SubmitQuote {
                     path: SubmitPath::Gateway,

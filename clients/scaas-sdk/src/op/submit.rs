@@ -634,8 +634,17 @@ impl Op {
                             usize::try_from(unsigned_len).map_err(|_| SdkError::Argument)?;
                         // PR A review, finding 2: the row's own figure (its entry, kind, signer kind and lane state, from
                         // its stored message and arguments), so a payer's quote of another operation never lowers it
+                        let c = sdk.chain(&row.chain)?;
+                        // review X-1: the chain's verify path of the row's ML-DSA kinds
+                        let cached = super::gas::cached_for(
+                            &sdk,
+                            &c.chain_profile,
+                            signer,
+                            &row.extra,
+                            &row.message,
+                        )
+                        .await?;
                         let own = {
-                            let c = sdk.chain(&row.chain)?;
                             let chain_profile = &c.chain_profile;
                             figure(
                                 &sdk,
@@ -647,6 +656,7 @@ impl Op {
                                 None,
                                 unsigned_len,
                                 row.members,
+                                cached,
                             )?
                         };
                         // Q5: the gas from the stored signed calldata, before anything is written or sent
@@ -718,6 +728,9 @@ pub(crate) fn detach(sdk: &Arc<Sdk>, f: impl std::future::Future<Output = ()> + 
 /// detail `Signed`, so `resume` sends it again.
 pub(crate) async fn send(sdk: &Arc<Sdk>, mut row: Row) {
     let detail = send_once(sdk, &row).await.unwrap_or(InFlight::Signed);
+    if detail == InFlight::SimRefused {
+        give_back_nonce(sdk, &row);
+    }
     if detail != InFlight::SimRefused && detail != InFlight::Signed {
         row.state = "sent".into();
     }
@@ -727,6 +740,25 @@ pub(crate) async fn send(sdk: &Arc<Sdk>, mut row: Row) {
             op: row.op.clone(),
             state: OpState::InFlight { detail },
         });
+    }
+}
+
+/// A self-relay refused at its simulation was never broadcast: its payer nonce is given back (wave-2 fix round, EXTRA (l)), so
+/// the payer's next quote takes it again instead of stalling behind a gap; only where nothing later was signed from that
+/// payer in this session (the floor is still this nonce plus one). The refused row keeps its signed bytes: a `resend` of them
+/// after another write took the nonce is refused by the chain.
+fn give_back_nonce(sdk: &Sdk, row: &Row) {
+    let (Some(n), Some(payer)) = (row.tx_nonce, row.payer.as_deref()) else {
+        return;
+    };
+    let mut floors = sdk
+        .sent_nonces
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    if let Some(f) = floors.get_mut(&(row.chain.clone(), payer.to_ascii_lowercase())) {
+        if *f == n.saturating_add(1) {
+            *f = n;
+        }
     }
 }
 

@@ -27,6 +27,8 @@ mod abi {
         function uaCount(uint16 kind) external view returns (uint256);
         function uaPage(uint16 kind, uint256 start, uint256 n) external view returns (bytes32[]);
         function pqzKeyOf(bytes32 ua) external view returns (uint64 version, address ptr, bytes32 pqzPopHash, bool proven);
+        function verifierOf(uint16 kind) external view returns (address);
+        function PRECOMPILE() external view returns (address);
     }
 }
 use abi::*;
@@ -95,6 +97,30 @@ async fn view<C: SolCall>(
         .with_input(c.abi_encode());
     let out = pool.call_tx(tx).await.map_err(sim)?;
     C::abi_decode_returns(&out).map_err(|_| SdkError::AbiMismatch)
+}
+
+/// Whether the chain profile's `registry` checks an ML-DSA signature on its cached path (wave-2 review X-1; ARCH-POS-18: a chain
+/// without the kind's precompile checks it in software, as `cacheExpandedKey`'s path): for the first ML-DSA kind of `kinds`,
+/// its `verifierOf(kind)` names no `PRECOMPILE()`. `false` without an ML-DSA kind in `kinds` or without a registry (no rows to
+/// choose); `true` when a read fails or does not decode (the `cache` rows then, which the reference table does not carry: no
+/// figure, the estimate whole, the safe side).
+pub(crate) async fn mldsa_cached(pool: &EvmPool, registry: Option<&str>, kinds: &[u16]) -> bool {
+    let Some(kind) = kinds
+        .iter()
+        .copied()
+        .find(|k| scaas_ua::mldsa_cache::parts(*k) > 0)
+    else {
+        return false;
+    };
+    let Some(r) = registry.and_then(|r| r.parse::<Address>().ok()) else {
+        return false;
+    };
+    let Ok(v) = view(pool, r, verifierOfCall { kind }).await else {
+        return true;
+    };
+    view(pool, v, PRECOMPILECall {})
+        .await
+        .map_or(true, |p| p == Address::ZERO)
 }
 
 /// The target of a registration of `kind` on the bound `registry` (§12): `kindHome(kind)`. `RegistrationKindDisabled`

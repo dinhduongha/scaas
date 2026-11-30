@@ -1123,8 +1123,8 @@ calls! { cx;
     "profile import-preview" "UserProfiles::import_preview" {path: String} ["export-passphrase"] => {
         let x = cx.secret("export-passphrase")?;
         let r = cx.profiles.import_preview(ImportSource::Path(path), x).await?;
-        let shown = json!({"name": (!r.hidden()).then(|| r.name().to_string()), "hidden": r.hidden(), "seeds": r.seeds,
-            "accounts": r.accounts, "settings": r.settings().iter().map(item).collect::<Vec<_>>()});
+        let shown = json!({"name": (!r.hidden()).then(|| r.name().to_string()), "hidden": r.hidden(), "seeds": r.seeds(),
+            "accounts": r.accounts(), "settings": r.settings().iter().map(item).collect::<Vec<_>>()});
         handle(r, shown)
     };
     "profile import" "UserProfiles::import" {review: H<Arc<ImportReview>>, confirm: Option<Vec<u32>>, kdf: Option<Kdf>, name: Option<String>} ["new-profile-passphrase", "new-name"] => {
@@ -1142,6 +1142,8 @@ calls! { cx;
     "import-review name" "ImportReview::name" {review: H<Arc<ImportReview>>} => named("name", (!review.0.hidden()).then(|| review.0.name().to_string()));
     "import-review hidden" "ImportReview::hidden" {review: H<Arc<ImportReview>>} => named("hidden", review.0.hidden());
     "import-review settings" "ImportReview::settings" {review: H<Arc<ImportReview>>} => named("settings", review.0.settings().iter().map(item).collect::<Vec<_>>());
+    "import-review seeds" "ImportReview::seeds" {review: H<Arc<ImportReview>>} => named("seeds", review.0.seeds());
+    "import-review accounts" "ImportReview::accounts" {review: H<Arc<ImportReview>>} => named("accounts", review.0.accounts());
     "profile migrated-seeds" "UserProfile::migrated_seeds" {} => {
         named("migrated", prof(cx)?.migrated_seeds().await?.map(|m| json!({"seeds": m.seeds, "labels": m.labels})))
     };

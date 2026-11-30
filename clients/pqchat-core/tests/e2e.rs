@@ -1291,12 +1291,27 @@ fn payer_on(seed: &str) -> scaas_sdk::op::KeyRef {
     }
 }
 
-/// `call` sent by `sdk` and followed to `Landed`.
+/// A directory removed when dropped (a test's temporary root, on a red run too).
 #[cfg(feature = "user-profile")]
-async fn landed(sdk: &Arc<scaas_sdk::Sdk>, call: scaas_sdk::app_core::AppCall) {
+struct RemoveOnDrop(std::path::PathBuf);
+
+#[cfg(feature = "user-profile")]
+impl Drop for RemoveOnDrop {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// `call` sent by `sdk`, followed to `Landed`, its receipt held to its quote on `rpc` (review X-2).
+#[cfg(feature = "user-profile")]
+async fn landed(sdk: &Arc<scaas_sdk::Sdk>, rpc: &str, call: scaas_sdk::app_core::AppCall) {
+    let quote = call.quote.quote.clone();
     let op = sdk.wallet().submit_native_send(call.quote).await.unwrap();
     let s = common::chain::follow(sdk, op).await;
-    assert!(matches!(s, scaas_sdk::OpState::Landed { .. }), "{s:?}");
+    let scaas_sdk::OpState::Landed { hash, .. } = &s else {
+        panic!("{s:?}")
+    };
+    common::chain::receipt_within(rpc, hash, &quote);
 }
 
 /// A delivery on a chain store followed to `Landed`.
@@ -1408,6 +1423,8 @@ async fn instance_b(cfg: Value) {
     };
     let found = ib.pq.sessions(&b).await.unwrap();
     assert_eq!(found.len(), 1);
+    // review C-4 (CLI-UPR-06: no local side channel): the session B found on the chain is the one the pipe named
+    assert_eq!(found[0].s.session_id, sid, "B's session from the chain");
     ib.pq.accept(&s, true).await.unwrap();
     // as `e2e_run`'s S1: the room cannot be joined without an invite, so B opens with Matrix detached, then attaches its own
     // login (the parent owns the container) to reply: the room refused, H's chain store delivers
@@ -1467,6 +1484,8 @@ async fn two_instances() {
     let root =
         std::env::temp_dir().join(format!("pqchat-e2e-user-profiles-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
+    // review C-6: the root removed on a red run too (an unwinding assertion)
+    let _gone = RemoveOnDrop(root.clone());
     let ups = UserProfiles::new(ProfilesConfig::new(root.to_string_lossy().into()))
         .await
         .unwrap();
@@ -1559,7 +1578,7 @@ async fn two_instances() {
         payer: payer.clone(),
     };
     let mut built = confirmed(&ia.pq, ia.pq.create(req).await).await.unwrap();
-    landed(&ia.sdk, built.call.clone()).await;
+    landed(&ia.sdk, &l.rpc, built.call.clone()).await;
     let sid = built.session_id.clone();
     let s = SessionRef {
         chain: CHAIN.into(),
@@ -1567,7 +1586,7 @@ async fn two_instances() {
         session_id: sid.clone(),
     };
     while let Some(c) = ia.pq.next_wraps(&s, &mut built, &payer).await.unwrap() {
-        landed(&ia.sdk, c).await;
+        landed(&ia.sdk, &l.rpc, c).await;
     }
     let use_epoch = |pq: Arc<PqChat>, k: Arc<scaas_sdk::app_core::AppKey>| {
         let (s, home, sid) = (s.clone(), l.home.clone(), sid.clone());

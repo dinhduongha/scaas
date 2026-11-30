@@ -5,8 +5,9 @@
 //! release and one listed instance) and the UAs' registrations through the SDK run first on an anvil without the flag, whose
 //! state is dumped on exit; the chain every test then writes to is an `anvil --enable-tx-gas-limit` loaded from that state
 //! (the same genesis: one fixed timestamp), its positive control first (a loop sent with 30 M gas stops at 2^24). Every write of
-//! the crate runs there, and the harness sends no regular gas quoted above 2^24 (the second line). Local only; each anvil is stopped
-//! on drop and its state file removed.
+//! the crate runs there, and the harness sends no regular gas quoted above 2^24 (the SDK's own figure against its own cap: no
+//! second line) and holds each landed receipt to its quote (`receipt_within`, review X-2; anvil 1.9.0's receipt has no regular /
+//! state split). Local only; each anvil is stopped on drop and its state file removed.
 #![allow(
     dead_code,
     clippy::unwrap_used,
@@ -489,8 +490,46 @@ pub async fn follow(sdk: &Arc<Sdk>, op: String) -> OpState {
     sdk.op().state(op).await.unwrap()
 }
 
+/// The landed transaction `hash`'s receipt held to its quote `q` (ARCH-POS-33; wave-2 review X-2): the gas it used at most the
+/// quote's gas limit, and where the receipt carries EIP-8037's split (`gasUsedRegular`), its regular gas at most the quote's
+/// regular bound. Anvil 1.9.0's receipt carries no split (checked 2026-11-30: `gasUsed` only): there the regular bound is
+/// checked only when the whole gas used is within it (regular gas is at most the whole), else said so on the output.
+pub fn receipt_within(rpc: &str, hash: &str, q: &scaas_sdk::op::SubmitQuote) {
+    let r: serde_json::Value = serde_json::from_str(&cast(&[
+        "rpc",
+        "eth_getTransactionReceipt",
+        hash,
+        "--rpc-url",
+        rpc,
+    ]))
+    .unwrap();
+    let num = |k: &str| {
+        r.get(k)
+            .and_then(serde_json::Value::as_str)
+            .map(|h| u64::from_str_radix(h.trim_start_matches("0x"), 16).unwrap())
+    };
+    let used = num("gasUsed").expect("a receipt's gasUsed");
+    assert!(
+        used <= q.gas_limit,
+        "gas used {used} above the quote's gas limit {}",
+        q.gas_limit
+    );
+    match num("gasUsedRegular") {
+        Some(reg) => assert!(
+            reg <= q.regular_gas,
+            "regular gas used {reg} above the quote's regular bound {}",
+            q.regular_gas
+        ),
+        None if used <= q.regular_gas => {}
+        None => println!(
+            "[gas] {hash}: the receipt has no regular / state split; regular bound {} not checked (gas used {used})",
+            q.regular_gas
+        ),
+    }
+}
+
 /// `call` refused by the harness when its regular gas is quoted above 2^24 (EIP-7825 under EIP-8037, ARCH-POS-33), else sent
-/// exactly and followed to `Landed`; its gas limit.
+/// exactly, followed to `Landed` and its receipt held to its quote ([`receipt_within`]); its gas limit.
 pub async fn land(l: &Local, call: scaas_sdk::app_core::AppCall) -> u64 {
     let gas = call.quote.quote.gas_limit;
     let regular = call.quote.quote.regular_gas;
@@ -502,9 +541,13 @@ pub async fn land(l: &Local, call: scaas_sdk::app_core::AppCall) -> u64 {
         call.quote.data.get(..10).unwrap_or("0x").to_string(),
         call.quote.from.to_ascii_lowercase(),
     );
+    let quote = call.quote.quote.clone();
     let op = l.sdk.wallet().submit_native_send(call.quote).await.unwrap();
     let s = follow(&l.sdk, op).await;
-    assert!(matches!(s, OpState::Landed { .. }), "{s:?}");
+    let OpState::Landed { hash, .. } = &s else {
+        panic!("{s:?}")
+    };
+    receipt_within(&l.rpc, hash, &quote);
     // the path-less delta P8: every landed transaction's gas as the node counts it (its receipt), its entry by selector; a
     // gas count, no timing. `Landed` names the block; the transaction is the sender's one with that selector in it
     if let (true, OpState::Landed { block, .. }) = (std::env::var("PQCHAT_GAS_ROWS").is_ok(), &s) {
@@ -571,8 +614,9 @@ fn positive_control(rpc: &str) {
         Some("0x0"),
         "the loop did not stop: {r}"
     );
-    assert!(
-        used <= TX_CAP,
+    // review C-6: exactly the cap, so a node that stops the loop early for another reason fails too
+    assert_eq!(
+        used, TX_CAP,
         "the loop used {used} gas: the node does not cap the regular gas at 2^24"
     );
     println!("[chain] {rpc}: a 30 M loop stopped at {used} gas (positive control)");

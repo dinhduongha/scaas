@@ -667,6 +667,18 @@ async fn on_fake_gas(
     gas: scaas_sdk::GasRows,
     tx_gas_cap: Option<u64>,
 ) -> (Arc<Sdk>, String, Fake) {
+    on_fake_tables(factory, class, gas, tx_gas_cap, vec![], Limits::default()).await
+}
+
+/// [`on_fake_gas`] with the module tables `tables`, each opted in by the chain profile.
+async fn on_fake_tables(
+    factory: Option<&str>,
+    class: scaas_rpc::Class,
+    gas: scaas_sdk::GasRows,
+    tx_gas_cap: Option<u64>,
+    tables: Vec<scaas_sdk::GasTable>,
+    limits: Limits,
+) -> (Arc<Sdk>, String, Fake) {
     let chain = fake();
     let url = serve(chain.clone()).await;
     let mut p = chain_profile();
@@ -676,15 +688,16 @@ async fn on_fake_gas(
     p.factory = factory.map(Into::into);
     p.gas = gas;
     p.tx_gas_cap = tx_gas_cap;
+    p.gas_opt_in = tables.iter().map(|t| t.name.clone()).collect();
     let s = Sdk::open(SdkConfig {
         chain_profiles: vec![p],
         store: MemoryStore::new(),
         authenticator: None,
         rp_id: None,
         runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
-        limits: Limits::default(),
+        limits,
         clock: None,
-        gas_tables: vec![],
+        gas_tables: tables,
     })
     .await
     .unwrap();
@@ -1362,14 +1375,15 @@ async fn prepare_app_call_builds_named_calldata() {
 }
 
 /// CLI-SDK-36: `quote_app_call` quotes a call of the app's contract before its record is signed, from the gas rows alone: the
-/// rows `(entry, "app", signer kind, not fresh)` and the transaction row of the chain profile give the figure (no simulation:
+/// rows `(entry, "app_<class>", signer kind, not fresh)` (the contract's factory class, 7 here: wave-2 review B-3) and the transaction row of the chain profile give the figure (no simulation:
 /// the fake chain's estimate is never asked, so a call that would revert still quotes); without the entry's row the call is
 /// unquoted (`quote` none), its review still built; the contract checks of `prepare_app_call` hold (a listed token refused).
 #[tokio::test(flavor = "multi_thread")]
 async fn quote_app_call_reads_the_gas_rows_before_the_signature() {
     let base = |entry: &str, gas: u64| scaas_sdk::GasBase {
+        per_item_also: None,
         entry: entry.into(),
-        kind: "app".into(),
+        kind: "app_7".into(),
         fresh: false,
         gas,
         per_byte: None,
@@ -1507,15 +1521,18 @@ async fn quote_app_call_reads_the_gas_rows_before_the_signature() {
 }
 
 /// Controller call 2026-11-30 (owner: no; the EIP-8037 gas ruling's rule for an operation with rows, as a registry write's
-/// quote): `prepare_app_call` reads the rows `quote_app_call` reads (`(entry, "app", signer kind, not fresh)`, the signer's
-/// verify row, the transaction row): the gas limit the larger of the estimate and the rows' figure, the regular bound the
-/// rows'. A call whose estimate (20 M, regular + state) is above the 2^24 cap is prepared with the rows' regular bound; the
-/// estimate below the rows' figure gives the figure; without the entry's row the estimate stays whole (`GasAboveTxCap`).
+/// quote): `prepare_app_call` reads the rows `quote_app_call` reads (`(entry, "app_<class>", signer kind, not fresh)`, the
+/// signer's verify row, the transaction row): the gas limit the larger of the estimate and the rows' figure, the regular bound
+/// the rows' plus the estimate's excess over their figure (wave-2 review B-1: gas the rows do not describe is of unknown
+/// kind; the base then named `Estimate`). A call whose estimate (20 M, regular + state) is above the 2^24 cap is prepared,
+/// its regular bound the rows' plus the 20 M's excess; the estimate below the rows' figure gives the figure, the rows'
+/// regular bound; without the entry's row the estimate stays whole (`GasAboveTxCap`).
 #[tokio::test(flavor = "multi_thread")]
 async fn prepare_app_call_takes_the_rows_regular_bound() {
     let base = |entry: &str, gas: u64, regular: Option<u64>| scaas_sdk::GasBase {
+        per_item_also: None,
         entry: entry.into(),
-        kind: "app".into(),
+        kind: "app_7".into(),
         fresh: false,
         gas,
         per_byte: None,
@@ -1610,8 +1627,19 @@ async fn prepare_app_call_takes_the_rows_regular_bound() {
         q.gas_limit, 20_000_000,
         "the estimate, above the rows' figure"
     );
-    assert_eq!(q.regular_gas, fig(100_000), "the rows' regular bound");
+    assert_eq!(
+        q.regular_gas,
+        fig(100_000) + 20_000_000 - fig(9_000_000),
+        "the rows' regular bound plus the estimate's excess (B-1)"
+    );
+    assert_eq!(
+        q.gas_from.as_ref().map(|f| &f.base),
+        Some(&scaas_sdk::op::GasFrom::Estimate)
+    );
     assert!(q.regular_gas < 1 << 24 && q.gas_limit > 1 << 24);
+    // an excess that takes the regular bound over the cap is refused (B-1)
+    chain.lock().unwrap().gas = fig(9_000_000) + (1 << 24);
+    assert_eq!(code(prep("putNote").await), "GasAboveTxCap");
     chain.lock().unwrap().gas = 1_000_000;
     let q = prep("putNote").await.unwrap().quote.quote;
     assert_eq!(
@@ -1619,11 +1647,235 @@ async fn prepare_app_call_takes_the_rows_regular_bound() {
         fig(9_000_000),
         "the rows' figure, above the estimate"
     );
+    assert_eq!(q.regular_gas, fig(100_000), "the rows' regular bound");
     // the twin without the entry's row: the estimate whole, above the cap
     chain.lock().unwrap().gas = 20_000_000;
     assert_eq!(code(prep("putOther").await), "GasAboveTxCap");
     // and without the signer (a record another key signed): the estimate, whole
     assert_eq!(code(prep_by("putNote", None).await), "GasAboveTxCap");
+    // review B-5: a quote handed back with its regular gas raised above the cap is refused at the submit, nothing signed
+    chain.lock().unwrap().gas = 1_000_000;
+    let mut q = prep("putNote").await.unwrap().quote;
+    q.quote.regular_gas = (1 << 24) + 1;
+    assert_eq!(
+        s.wallet().submit_native_send(q).await.unwrap_err().code(),
+        "GasAboveTxCap"
+    );
+    assert!(chain.lock().unwrap().sent.is_empty(), "nothing sent");
+}
+
+/// Wave-2 review B-3, C-1, X-1: an app's gas rows answer only (1) a contract whose factory record names the app's class (a
+/// contract of class 0, the factory's record of none, is quoted by the estimate, whole, even with the entry's row present), (2)
+/// a count within the rows' measured counts (above it: no row, the estimate whole, never `GasCountUnknown`), and (3) for an
+/// ML-DSA signer, the chain's verify path: its row of no path where the registry's verifier names a precompile, its `cache` row
+/// where it names none (no `cache` row: the estimate, whole); each with its control.
+#[tokio::test(flavor = "multi_thread")]
+async fn app_rows_follow_the_class_the_counts_and_the_verify_path() {
+    let base = |entry: &str, gas: u64| scaas_sdk::GasBase {
+        entry: entry.into(),
+        kind: "app_7".into(),
+        fresh: false,
+        gas,
+        per_byte: None,
+        save: None,
+        fee_extra: None,
+        ua_extra: None,
+        per_item: None,
+        per_item_also: None,
+        regular: None,
+    };
+    let tx = scaas_sdk::GasBase {
+        entry: "transaction".into(),
+        kind: "evm".into(),
+        per_byte: Some(scaas_sdk::GasPerByte {
+            input: "calldata".into(),
+            gas: 64,
+        }),
+        ..base("transaction", 21_000)
+    };
+    let list = scaas_sdk::GasBase {
+        per_item: Some(scaas_sdk::GasPerItem {
+            item: "members".into(),
+            gas: 1_000,
+            regular: None,
+            measured_max: Some(2),
+        }),
+        ..base("putList", 100_000)
+    };
+    let verify = |signer: u16, gas: u64, path: Option<&str>| scaas_sdk::GasVerify {
+        signer,
+        gas,
+        sig_bytes: 0,
+        margin: 0,
+        per_item: None,
+        line: scaas_sdk::GasLine {
+            path: path.map(Into::into),
+            ..Default::default()
+        },
+    };
+    let rows = scaas_sdk::GasRows {
+        base: vec![list, tx],
+        verify: vec![],
+    };
+    // the verify rows in a module table: the chain profile's own rows, measured on that chain, answer as they are (X-1)
+    let module = scaas_sdk::GasTable {
+        name: "rowsb".into(),
+        family: "evm".into(),
+        rows: scaas_sdk::GasRows {
+            base: vec![],
+            verify: vec![
+                verify(0x0132, 300_000, None),
+                verify(0x0131, 123_000, None),
+                verify(0x0131, 4_000_000, Some("cache")),
+                verify(0x0130, 81_000, None),
+            ],
+        },
+    };
+    let (s, seed, chain) = on_fake_tables(
+        Some(FACTORY),
+        scaas_rpc::Class::Named,
+        rows,
+        Some(1 << 24),
+        vec![module],
+        Limits::default(),
+    )
+    .await;
+    let mut d = desc(Some(APP_ID), &["scaas/rowsb/v1/"]);
+    d.class = Some(7);
+    let a = AppCore::new(s.clone(), d).unwrap();
+    let info = |contract: &str, class: u64| {
+        let mut c = [0u8; 32];
+        c[12..].copy_from_slice(&alloy::hex::decode(&contract[2..]).unwrap());
+        let out = format!(
+            "{}{}{}{}{}{}{}",
+            hexs(&c),
+            w(9),
+            w(class),
+            w(1),
+            w(1),
+            w(1),
+            w(1)
+        );
+        answer(&chain, FACTORY, "infoOf(address)", &c, out);
+    };
+    const OTHER: &str = "0x00000000000000000000000000000000000000bb";
+    info(APP_CONTRACT, 7);
+    info(OTHER, 0);
+    let payer = KeyRef::Native {
+        seed: seed.clone(),
+        network: "evm".into(),
+        index: 0,
+    };
+    let ua = |kind: u16| KeyRef::Ua {
+        seed: seed.clone(),
+        kind,
+        account: 0,
+        index: 0,
+    };
+    let entry = json!({"type": "function", "name": "putList", "stateMutability": "nonpayable", "outputs": [], "inputs": [
+        {"name": "members", "type": "bytes32[]"}]})
+    .to_string();
+    let args = |n: usize| json!({"members": vec![format!("0x{}", "11".repeat(32)); n]}).to_string();
+    let prep = |contract: &str, n: usize, k: KeyRef| {
+        let (a, c, e, args, p) = (
+            a.clone(),
+            contract.to_string(),
+            entry.clone(),
+            args(n),
+            payer.clone(),
+        );
+        async move {
+            a.prepare_app_call("local".into(), c, e, args, p, Some(k))
+                .await
+                .map(|x| x.quote.quote)
+        }
+    };
+    let rows_quoted = |q: &scaas_sdk::op::SubmitQuote| {
+        q.gas_from.as_ref().map(|f| f.base.clone()) != Some(scaas_sdk::op::GasFrom::Estimate)
+    };
+    chain.lock().unwrap().gas = 50_000;
+    // (1) the class: the app's own contract quoted by the rows; a contract the factory records as class 0 by the estimate
+    let q = prep(APP_CONTRACT, 2, ua(0x0132)).await.unwrap();
+    assert!(rows_quoted(&q) && q.gas_limit > 50_000, "control: the rows");
+    let q = prep(OTHER, 2, ua(0x0132)).await.unwrap();
+    assert_eq!(
+        (q.gas_limit, q.regular_gas),
+        (50_000, 50_000),
+        "B-3: no class, no row"
+    );
+    // (2) a count above the rows' measured counts: no row, the estimate whole (C-1)
+    let q = prep(APP_CONTRACT, 3, ua(0x0132)).await.unwrap();
+    assert_eq!(
+        (q.gas_limit, q.regular_gas),
+        (50_000, 50_000),
+        "C-1: above the measured counts"
+    );
+    // (3) an ML-DSA signer: the precompile named, its row; none named, a `cache` row only
+    let v = "0x00000000000000000000000000000000000000cc";
+    let mut vw = [0u8; 32];
+    vw[12..].copy_from_slice(&alloy::hex::decode(&v[2..]).unwrap());
+    for k in [0x0130u64, 0x0131] {
+        answer(
+            &chain,
+            REGISTRY,
+            "verifierOf(uint16)",
+            &word32(k),
+            hexs(&vw),
+        );
+    }
+    let precompile = |p: u64| answer(&chain, v, "PRECOMPILE()", &[], w(p));
+    precompile(0x13);
+    let named = prep(APP_CONTRACT, 2, ua(0x0131)).await.unwrap();
+    assert!(rows_quoted(&named), "X-1 control: the precompile's row");
+    let q = prep(APP_CONTRACT, 2, ua(0x0130)).await.unwrap();
+    assert!(rows_quoted(&q), "X-1 control: ML-DSA-44's row of no path");
+    precompile(0);
+    let cached = prep(APP_CONTRACT, 2, ua(0x0131)).await.unwrap();
+    assert!(rows_quoted(&cached), "X-1: the cache row");
+    let m = |g: u64| g + g / 2;
+    let d = (cached.gas_limit - named.gas_limit).abs_diff(m(4_000_000) - m(123_000));
+    assert!(
+        d <= 1,
+        "X-1: the cache row's gas, not the precompile's ({d})"
+    );
+    let q = prep(APP_CONTRACT, 2, ua(0x0130)).await.unwrap();
+    assert_eq!(
+        (q.gas_limit, q.regular_gas),
+        (50_000, 50_000),
+        "X-1: the cached path, no cache row"
+    );
+}
+
+/// Wave-2 review B-6: a tree plan's limits are the quote's two caps: the block gas limit (30 M on the fake) or a lower
+/// `Limits::max_gas`, and the lower of the chain's 2^24 and `Limits::max_regular_gas`; the control, default limits.
+#[tokio::test(flavor = "multi_thread")]
+async fn tree_limits_take_the_app_limits() {
+    let limits = Limits {
+        max_gas: Some(20_000_000),
+        max_regular_gas: Some(10_000_000),
+        ..Limits::default()
+    };
+    for (i, (l, want)) in [
+        (limits, (20_000_000, Some(10_000_000))),
+        (Limits::default(), (30_000_000, Some(1 << 24))),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (s, _, _) = on_fake_tables(
+            None,
+            scaas_rpc::Class::Named,
+            Default::default(),
+            Some(1 << 24),
+            vec![],
+            l,
+        )
+        .await;
+        let label = format!("scaas/treelim{i}/v1/");
+        let a = AppCore::new(s, desc(None, &[&label])).unwrap();
+        let got = a.pqchat_tree_limits("local").await.unwrap();
+        assert_eq!((got.block, got.tx_regular), want);
+    }
 }
 
 /// Controller call 2026-11-22 (CLI-SDK-33): one handle given twice in one call is `Argument`, before any lock is taken (it

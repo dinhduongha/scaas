@@ -211,6 +211,7 @@ fn gas_rows(g: u64) -> crate::GasRows {
         for k in r.kinds {
             for fresh in [true, false] {
                 base.push(crate::GasBase {
+                    per_item_also: None,
                     entry: r.entry.into(),
                     kind: (*k).into(),
                     fresh,
@@ -1800,6 +1801,20 @@ async fn sim_refused_is_written_and_followed() {
             (p.id().as_str(), "signed", "SimRefused")
         );
         assert!(row.gas_limit < Some(q.gas_limit * 2));
+        // EXTRA (l): nothing was broadcast, so the payer's next quote takes the refused nonce again (no gap)
+        {
+            let mut c = t.chain.lock().unwrap();
+            c.call_revert = false;
+            c.gas = 100_000;
+        }
+        let p2 = prepare(&t, cancel(&t, "token", TOKEN, "6", "0")).await;
+        let q2 = t
+            .sdk
+            .op()
+            .quote(p2, SubmitPath::SelfRelay { payer: payer(&t) })
+            .await
+            .unwrap();
+        assert_eq!(q2.tx_nonce, q.tx_nonce, "the refused nonce given back");
         // what the endpoint saw: the signed calldata, after the row was written
         assert!(t
             .chain
@@ -2134,9 +2149,10 @@ async fn the_prepared_table_drops_expired_entries() {
     assert!(table.contains_key(&live.id()), "control: kept");
 }
 
-/// Owner 2026-11-19, T13b ruling 1: an operation's `validUntil` is held to the SDK's clock (a fixed one here): one already past,
-/// or further ahead than the chain's window (the chain profile's, else the limits' default), is `ValidUntilRefused`, so an
-/// endpoint whose clock runs ahead cannot stretch a signature's life; inside the window it prepares (the controls).
+/// Owner 2026-11-19, T13b ruling 1, with the wave-2 round's EXTRA (k): an operation's `validUntil` already past on the chain's
+/// latest block time, or further ahead than the chain's window from the earlier of that time and the SDK's clock (a fixed one
+/// here), is `ValidUntilRefused`, so an endpoint whose clock runs ahead cannot stretch a signature's life and a chain behind the
+/// device still signs; inside the window it prepares (the controls).
 #[tokio::test(flavor = "multi_thread")]
 async fn valid_until_is_held_to_the_sdk_clock() {
     const NOW: u64 = 1_800_000_000; // the tests' fixed clock
@@ -2166,6 +2182,19 @@ async fn valid_until_is_held_to_the_sdk_clock() {
     assert_eq!(
         code(Op::prepare(&t.sdk, until(&t, NOW + 30 * 86_400 + 60)).await),
         "ValidUntilRefused"
+    );
+    // EXTRA (k): a chain a month behind the SDK's clock (anvil at its fixed genesis): a validUntil a minute after the chain's
+    // time prepares (one clock, the chain's, as its signing policy); already past on the chain's time is still refused
+    t.chain.lock().unwrap().timestamp = NOW - 30 * 86_400;
+    assert_eq!(
+        code(Op::prepare(&t.sdk, until(&t, NOW - 30 * 86_400 + 60)).await),
+        "Ok",
+        "a lagging chain signs"
+    );
+    assert_eq!(
+        code(Op::prepare(&t.sdk, until(&t, NOW - 30 * 86_400)).await),
+        "ValidUntilRefused",
+        "past on the chain's time"
     );
     // the chain profile's own window
     let t2 = setup(1, |p, _| p.max_valid_secs = Some(600)).await;

@@ -1289,14 +1289,16 @@ impl AppCore {
             .count())
     }
 
-    /// `chain`'s limits for a tree plan: the latest block's gas limit (read by RPC, failed over) and the chain profile's regular
-    /// gas cap of a transaction (EIP-7825; none assumed when the chain profile names none, as the SDK's quote).
+    /// `chain`'s limits for a tree plan, the SDK's quote's two caps (ARCH-POS-33; wave-2 review B-6): the total, the latest
+    /// block's gas limit (read by RPC, failed over) or `Limits::max_gas` where lower; the regular, the lower of the chain
+    /// profile's cap of a transaction (EIP-7825) and `Limits::max_regular_gas` (none assumed where neither names one).
     pub async fn pqchat_tree_limits(&self, chain: &str) -> Result<PqLimits, SdkError> {
         let (chain_profile, _, pool) = crate::op::evm(&self.sdk, chain)?;
         let block = pool.block_gas().await.map_err(crate::op::sim)?;
+        let limits = &self.sdk.limits;
         Ok(PqLimits {
-            block: block.limit,
-            tx_regular: chain_profile.tx_gas_cap,
+            block: limits.max_gas.map_or(block.limit, |m| m.min(block.limit)),
+            tx_regular: crate::op::quote::regular_cap(limits, &chain_profile),
         })
     }
 }

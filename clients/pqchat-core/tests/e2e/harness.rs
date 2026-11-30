@@ -327,6 +327,7 @@ impl World {
             regular <= TX_CAP,
             "the harness sends no regular gas above 2^24 ({regular})"
         );
+        let quote = call.quote.quote.clone();
         let op = self
             .l
             .sdk
@@ -335,6 +336,9 @@ impl World {
             .await
             .unwrap();
         self.follow_landed(op).await;
+        // review X-2: the receipt held to the quote
+        let hash = self.txs.lock().unwrap().last().cloned().unwrap();
+        crate::common::chain::receipt_within(&self.l.rpc, &hash, &quote);
     }
 
     pub async fn delivered(&self, d: &Delivery) {

@@ -21,7 +21,8 @@ R = "clients/scaas-sdk/src/account/register.rs"
 U = "clients/scaas-sdk/src/user_profile/mod.rs"
 CARGO = "cd clients/scaas-sdk && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2"
 AC = "clients/scaas-sdk/src/app_core.rs"
-NE = "clients/scaas-sdk/src/wallet/native_evm.rs"
+# the rows against the estimate moved to `Figure::with_estimate` (wave-2 review B-1): these rows re-anchored there
+G = "clients/scaas-sdk/src/op/gas.rs"
 SE = "clients/pqchat-core/src/session.rs"
 APP = f"{CARGO} --features app-core --test app_core -- prepare_app_call_takes_the_rows_regular_bound"
 PQC = (
@@ -105,12 +106,24 @@ MUTANTS = [
     ),
     (
         "the rows' regular bound replaced by the whole",
-        [(NE, "                    regular: t.regular,\n", "                    regular: t.gas.max(est),\n")],
+        [
+            (
+                G,
+                "            _ => self,\n        }\n",
+                "            _ => Figure::whole(self.gas, self.from),\n        }\n",
+            )
+        ],
         APP,
     ),
     (
         "the gas limit the rows' figure alone, below the estimate",
-        [(NE, "                    gas: t.gas.max(est),\n", "                    gas: t.gas,\n")],
+        [
+            (
+                G,
+                "                gas: est,\n                regular: self.regular",
+                "                gas: self.gas,\n                regular: self.regular",
+            )
+        ],
         APP,
     ),
     (
