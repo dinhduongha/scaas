@@ -108,7 +108,7 @@ abstract contract PoolHashGasBase is Test {
     }
 
     /// every permutation, compression and tree row of the Rust vectors (pool-spike `pool_kat`), the sponge through
-    /// the permutation (rate 8, word 8 = tag, word 9 = length)
+    /// the permutation (rate 8, capacity words 8..16 = the row's capacity: tag, length, IV + domain)
     function test_kat() public view {
         assertEq(vm.parseJsonUint(j, ".q"), _q());
         for (uint256 k; k < 12; ++k) {
@@ -132,8 +132,12 @@ abstract contract PoolHashGasBase is Test {
             string memory p = string.concat(".sponge[", vm.toString(k), "]");
             uint256[] memory m = vm.parseJsonUintArray(j, string.concat(p, ".input"));
             uint256[16] memory s;
-            s[8] = vm.parseJsonUint(j, string.concat(p, ".tag"));
-            s[9] = m.length;
+            uint256[8] memory cap = _arr8(string.concat(p, ".capacity"));
+            assertEq(cap[0], vm.parseJsonUint(j, string.concat(p, ".tag")));
+            assertEq(cap[1], m.length);
+            for (uint256 i; i < 8; ++i) {
+                s[8 + i] = cap[i];
+            }
             for (uint256 c; c < m.length; c += 8) {
                 for (uint256 i; i < 8 && c + i < m.length; ++i) {
                     s[i] = addmod(s[i], m[c + i], _q());

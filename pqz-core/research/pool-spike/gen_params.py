@@ -25,6 +25,7 @@ and PoolHash<TAG>.t.sol (the forge test on the shared PoolHashBase.sol), TAG = N
 """
 
 import hashlib
+import json
 import math
 import os
 import sys
@@ -270,7 +271,7 @@ def hdr(rf, rp):
     return HDR.format(set=SET, q=Q, rf=rf, rp=rp)
 
 
-def rust(rf, rp, rcf, rcp, me, mu):
+def rust(rf, rp, rcf, rcp, me, mu, iv):
     h = "".join("//! " + line + "\n" for line in hdr(rf, rp).splitlines())
     o = [h, "#![allow(clippy::unreadable_literal)]\n\n"]
     o.append(f'pub const SET: &str = "{SET}";\npub const Q: u64 = {Q};\n')
@@ -286,6 +287,11 @@ def rust(rf, rp, rcf, rcp, me, mu):
         o.append("    [" + ", ".join(str(v) for v in r) + "],\n")
     o.append(
         "];\n/// internal matrix J + diag(MU)\npub const MU: [u64; 16] = [" + ", ".join(str(v) for v in mu) + "];\n"
+    )
+    o.append(
+        "/// the sponge's capacity IV (words 10..16, added to the domain words; F-6)\npub const IV: [u64; 6] = ["
+        + ", ".join(str(v) for v in iv)
+        + "];\n"
     )
     return "".join(o)
 
@@ -411,6 +417,40 @@ def permute(s, rf, rp, rcf, rcp, me, mu):
     return s
 
 
+def kat_check(hp):
+    """A-6: this generator's own permutation, compression and sponge against every row of the set's vectors (written by
+    the Rust reference, read by forge): a second, independent evaluation"""
+    rf, rp, rcf, rcp, me, mu, iv = hp
+    full = os.path.join(SOL_DIR, f"poseidon2q-kat-{SET}.json")
+    path = os.path.relpath(full, os.path.join(HERE, "..", "..", ".."))
+    with open(full) as h:
+        kat = json.load(h)
+    perm = lambda s: permute(s, rf, rp, rcf, rcp, me, mu)
+    bad = []
+    for k, r in enumerate(kat["permute"]):
+        if perm(r["input"]) != r["output"]:
+            bad.append(f"{path}: permute row {k}")
+    for k, r in enumerate(kat["compress"]):
+        o = perm(r["left"] + r["right"])
+        if [(o[i] + r["left"][i]) % Q for i in range(8)] != r["output"]:
+            bad.append(f"{path}: compress row {k}")
+    for k, r in enumerate(kat["sponge"]):
+        m = r["input"]
+        cap = [r["tag"], len(m)] + [(iv[i] + r.get("dom", [0] * 6)[i]) % Q for i in range(6)]
+        s = [0] * 8 + cap
+        for c in range(0, len(m), 8):
+            for i, x in enumerate(m[c : c + 8]):
+                s[i] = (s[i] + x) % Q
+            s = perm(s)
+        if r.get("capacity") != cap or s[:8] != r["output"]:
+            bad.append(f"{path}: sponge row {k}")
+    print(
+        f"{SET}: vectors checked against this generator's permutation: {len(kat['permute'])} permutations, "
+        f"{len(kat['compress'])} compressions, {len(kat['sponge'])} sponges, {len(bad)} differ"
+    )
+    return bad
+
+
 def pmul(a, b):
     r = [0] * (len(a) + len(b) - 1)
     for i, x in enumerate(a):
@@ -453,12 +493,15 @@ def derive():
     assert upto >= rp, f"the subspace check covers M^1..M^{upto} only, R_P = {rp}"
     me, _ = cauchy(64, upto)
     mu, _ = internal(64, upto)
+    g = stream(b"/iv")
+    iv = [next(g) for _ in range(6)]
     zeros = [[0] * 8]
     for _ in range(32):
         z = zeros[-1]
         o = permute(z + z, rf, rp, rcf, rcp, me, mu)
         zeros.append([(o[i] + z[i]) % Q for i in range(8)])
-    return rust(rf, rp, rcf, rcp, me, mu), sol(rf, rp, rcf, rcp, me, mu, zeros), sol_test()
+    hp = (rf, rp, rcf, rcp, me, mu, iv)
+    return (rust(rf, rp, rcf, rcp, me, mu, iv), sol(rf, rp, rcf, rcp, me, mu, zeros), sol_test()), hp
 
 
 def main():
@@ -486,7 +529,9 @@ def main():
         if math.gcd(ALPHA, Q - 1) != 1:
             print(f"{name}: skipped, x^3 is not a permutation of F_q (gcd(3, q - 1) = {math.gcd(3, Q - 1)})")
             continue
-        texts = derive()
+        texts, hp = derive()
+        if "--check" in sys.argv:
+            bad += kat_check(hp)
         for f, text in zip(outputs(), texts):
             if "--check" in sys.argv:
                 with open(f) as h:

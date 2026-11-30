@@ -3,7 +3,7 @@
 //! the compression C(l, r) = first 8 of P(l || r) + (l || r) (tree nodes), the sponge H_tag (rate 8, capacity 8, word 8
 //! = tag, word 9 = input length, absorb by addition), and the depth-32 incremental tree (frontier, as the Solidity).
 
-use crate::params::{ME, MU, RC_FULL, RC_PART, RF, RP};
+use crate::params::{IV, ME, MU, RC_FULL, RC_PART, RF, RP};
 use pqzh_ligero::fq::Fq;
 
 pub type D8 = [Fq; 8];
@@ -14,6 +14,38 @@ pub const TAG_NF: u64 = 2;
 pub const TAG_ADDR: u64 = 3;
 pub const TAG_CW: u64 = 4;
 pub const DEPTH: usize = 32;
+
+/// the six domain words of a sponge's capacity (after the tag and the input length)
+pub type Dom = [Fq; 6];
+pub const NO_DOM: Dom = [Fq::ZERO; 6];
+
+/// the capacity of H_tag: word 8 = tag, word 9 = input length, words 10..16 = the generator's IV + dom (F-6: a tree
+/// node C(m, r) - m equals a one-block H_tag(m) only for r = this capacity, a fixed pseudo-random digest, so finding
+/// such a node is a preimage problem; E-4: dom carries the pool's constant; F-1: the nullifier adds the leaf index)
+pub fn capacity(tag: u64, len: usize, dom: &Dom) -> D8 {
+    std::array::from_fn(|i| match i {
+        0 => Fq(tag),
+        1 => Fq(len as u64),
+        _ => Fq(IV[i - 2]) + dom[i - 2],
+    })
+}
+
+/// the pool's constant (E-4): six words from its chain and token (the contract derives it once, at creation)
+pub fn pool_dom(chain_uid: &[u8], token: &[u8]) -> Dom {
+    expand(
+        &[b"SCAAS-POOL-DOM-V0".as_slice(), chain_uid, token].concat(),
+        6,
+    )
+    .try_into()
+    .unwrap()
+}
+
+/// the nullifier's domain (F-1): the pool's constant with the leaf index added to its word 0
+pub fn nf_dom(pool: &Dom, idx: u64) -> Dom {
+    let mut d = *pool;
+    d[0] += Fq(idx);
+    d
+}
 
 /// x^3
 pub fn cube(x: Fq) -> Fq {
@@ -58,12 +90,11 @@ pub fn compress(l: &D8, r: &D8) -> D8 {
     std::array::from_fn(|i| s[i] + l[i])
 }
 
-/// H_tag(m), m non-empty
-pub fn sponge(tag: u64, m: &[Fq]) -> D8 {
+/// H_tag(m) in domain `dom`, m non-empty
+pub fn sponge(tag: u64, dom: &Dom, m: &[Fq]) -> D8 {
     assert!(!m.is_empty());
     let mut s = [Fq::ZERO; 16];
-    s[8] = Fq(tag);
-    s[9] = Fq(m.len() as u64);
+    s[8..].copy_from_slice(&capacity(tag, m.len(), dom));
     for c in m.chunks(8) {
         for (i, &x) in c.iter().enumerate() {
             s[i] += x;

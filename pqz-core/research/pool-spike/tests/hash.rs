@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-use pool_spike::hash::{compress, permute, root_of, sponge, Tree, D8};
+use pool_spike::hash::{compress, permute, root_of, sponge, Tree, D8, NO_DOM};
 use pqzh_ligero::fq::{Fq, Q};
 
 /// the vector file is the one this build generates (the forge test reads the same rows)
@@ -50,7 +50,36 @@ fn tree_paths_and_sponge_domains() {
     assert_ne!(root_of(&t.leaves[4], 5, &t.path(4)), t.root);
     // tags and lengths separate domains
     let m = [Fq(7); 8];
-    assert_ne!(sponge(1, &m), sponge(2, &m));
-    assert_ne!(sponge(1, &m), sponge(1, &[Fq(7); 9][..]));
-    assert_ne!(compress(&[Fq(7); 8], &[Fq::ZERO; 8]), sponge(1, &m));
+    assert_ne!(sponge(1, &NO_DOM, &m), sponge(2, &NO_DOM, &m));
+    assert_ne!(sponge(1, &NO_DOM, &m), sponge(1, &NO_DOM, &[Fq(7); 9][..]));
+    assert_ne!(
+        compress(&[Fq(7); 8], &[Fq::ZERO; 8]),
+        sponge(1, &NO_DOM, &m)
+    );
+}
+
+/// F-6: the capacity carries the generator's IV, so a one-block sponge is not the compression of the message with
+/// the plain capacity (tag, length, 0^6) as the right child (the relation C(m, cap) - m = H(m) holds only for the
+/// full capacity, a fixed pseudo-random right child)
+#[test]
+fn a_sponge_is_not_the_plain_compression() {
+    let m: D8 = std::array::from_fn(|i| Fq(i as u64 + 11));
+    for tag in 1..=4u64 {
+        let mut right = [Fq::ZERO; 8];
+        right[0] = Fq(tag);
+        right[1] = Fq(8);
+        let c = compress(&m, &right);
+        let d: D8 = std::array::from_fn(|i| c[i] - m[i]);
+        assert_ne!(d, sponge(tag, &NO_DOM, &m), "tag {tag}");
+    }
+}
+
+/// F-1, E-4: one (nk, rho) gives another nullifier at another leaf index and in another pool
+#[test]
+fn nullifier_binds_index_and_pool() {
+    use pool_spike::rel::fixture;
+    let n = fixture::note(1, 5);
+    let (p1, p2) = (fixture::pool_dom(), fixture::other_pool_dom());
+    assert_ne!(n.nf(&p1, 4), n.nf(&p1, 5), "two leaves, one nullifier");
+    assert_ne!(n.nf(&p1, 5), n.nf(&p2, 5), "two pools, one nullifier");
 }

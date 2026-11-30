@@ -285,10 +285,16 @@ impl B {
         let p = self.permute(&s);
         (0..8).map(|i| p[i].add(&l[i])).collect()
     }
-    pub fn sponge(&mut self, tag: u64, m: &[V]) -> Vec<V> {
+    /// H_tag(m) with the domain words `dom` (6 linear forms: constants, or the nullifier's index form)
+    pub fn sponge(&mut self, tag: u64, dom: &[V], m: &[V]) -> Vec<V> {
+        let cap = crate::hash::capacity(tag, m.len(), &crate::hash::NO_DOM);
         let mut s: Vec<V> = (0..16).map(|_| V::konst(Fq::ZERO)).collect();
-        s[8] = V::konst(Fq(tag));
-        s[9] = V::konst(Fq(m.len() as u64));
+        for i in 0..8 {
+            s[8 + i] = V::konst(cap[i]);
+        }
+        for (i, d) in dom.iter().enumerate() {
+            s[10 + i] = s[10 + i].add(d);
+        }
         for c in m.chunks(8) {
             for (i, x) in c.iter().enumerate() {
                 s[i] = s[i].add(x);
@@ -298,23 +304,26 @@ impl B {
         s.truncate(8);
         s
     }
-    /// the root of `leaf` along `path` with the index bits `idx` (bit i = 1: the current node is the right input)
-    pub fn path(&mut self, leaf: &[V], idx: u64, path: &[D8]) -> Vec<V> {
+    /// the root of `leaf` along `path` with the index bits `idx` (bit i = 1: the current node is the right input), and
+    /// the index as the linear form sum_i 2^i b_i of the committed bits
+    pub fn path(&mut self, leaf: &[V], idx: u64, path: &[D8]) -> (Vec<V>, V) {
         assert_eq!(
             path.len(),
             crate::hash::DEPTH,
             "a path of 32 siblings (F-2: the depth is the relation's)"
         );
         let mut cur = leaf.to_vec();
+        let mut at = V::konst(Fq::ZERO);
         for (i, sib) in path.iter().enumerate() {
             let b = self.bit(Fq((idx >> i) & 1));
+            at = at.add(&b.scale(Fq(1 << i)));
             let sib = self.frees(sib);
             let p: Vec<V> = (0..8).map(|j| self.mul(&b, &sib[j].sub(&cur[j]))).collect();
             let l: Vec<V> = (0..8).map(|j| cur[j].add(&p[j])).collect();
             let r: Vec<V> = (0..8).map(|j| sib[j].sub(&p[j])).collect();
             cur = self.compress(&l, &r);
         }
-        cur
+        (cur, at)
     }
 
     /// the number of weight exponents the combination uses (its `nweights`) without building it

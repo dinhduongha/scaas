@@ -29,7 +29,9 @@ fn mutants() {
         |m| {
             let mut w1 = w.clone();
             w1.idx ^= 2;
-            ok(&s, &w1, m)
+            let mut s1 = s.clone();
+            s1.nf = w.note.nf(&s.pool, w1.idx);
+            ok(&s1, &w1, m)
         },
         Mutant::DropRoot,
     );
@@ -50,6 +52,17 @@ fn mutants() {
             ok(&s1, &w, m)
         },
         Mutant::DropNf,
+    );
+    both(
+        "nullifier at another index",
+        |m| {
+            let mut s1 = s.clone();
+            s1.nf = w.note.nf(&s.pool, 4);
+            let mut w1 = w.clone();
+            w1.raw.nf_idx = Some(4);
+            ok(&s1, &w1, m)
+        },
+        Mutant::DropIdx,
     );
     both(
         "amount off by one",
@@ -86,7 +99,7 @@ fn mutants() {
         |m| {
             let (mut s1, mut w1) = (si.clone(), wi.clone());
             w1.v += 1;
-            s1.cm = rel::leaf_of(w1.v, &s1.label, &w1.a, &w1.rho);
+            s1.cm = rel::leaf_of(&s1.pool, w1.v, &s1.label, &w1.a, &w1.rho);
             roundtrip(&s1, &w1, &p, m).is_ok()
         },
         Mutant::DropVRow,
@@ -97,7 +110,7 @@ fn mutants() {
         |m| {
             let (mut s1, mut w1) = (so.clone(), wo.clone());
             w1.w += 1;
-            s1.cw = rel::cw_of(w1.w, &w1.rho_w);
+            s1.cw = rel::cw_of(&s1.pool, w1.w, &w1.rho_w);
             roundtrip(&s1, &w1, &p, m).is_ok()
         },
         Mutant::DropVRow,
@@ -109,7 +122,13 @@ fn mutants() {
             let (mut s1, mut w1) = (sm.clone(), wm.clone());
             w1.w += 1;
             w1.change_v -= 1;
-            s1.change = rel::leaf_of(w1.change_v, &w1.note.label, &w1.change_a, &w1.change_rho);
+            s1.change = rel::leaf_of(
+                &s1.pool,
+                w1.change_v,
+                &w1.note.label,
+                &w1.change_a,
+                &w1.change_rho,
+            );
             roundtrip(&s1, &w1, &p, m).is_ok()
         },
         Mutant::DropVRow,

@@ -25,12 +25,14 @@ fn withdraw_negatives() {
         "positive control: proves and verifies"
     );
 
-    // wrong path bit
+    // wrong path bit (the statement names that index's nullifier, so only the root binds)
     let mut w1 = w.clone();
     w1.idx ^= 1 << 1;
-    assert!(s.build(&w1, ell, None).check().is_err());
+    let mut s1 = s.clone();
+    s1.nf = w.note.nf(&s.pool, w1.idx);
+    assert!(s1.build(&w1, ell, None).check().is_err());
     assert!(
-        roundtrip(&s, &w1, &p(), None).is_err(),
+        roundtrip(&s1, &w1, &p(), None).is_err(),
         "wrong path bit accepted"
     );
 
@@ -68,6 +70,20 @@ fn withdraw_negatives() {
     );
 }
 
+/// F-1: the nullifier binds the leaf index of the path: the same note's nullifier at another index is refused (else
+/// one note would give a nullifier per index)
+#[test]
+fn nullifier_at_another_index_refused() {
+    let (s, w) = fixture::withdraw(false, 0);
+    assert!(roundtrip(&s, &w, &p(), None).is_ok(), "positive control");
+    let mut s1 = s.clone();
+    s1.nf = w.note.nf(&s.pool, 4);
+    assert!(
+        roundtrip(&s1, &w, &p(), None).is_err(),
+        "the nullifier of index 4 accepted for the leaf at index 5"
+    );
+}
+
 /// the contract model's nullifier set: a valid proof spends once
 #[test]
 fn reused_nullifier_refused() {
@@ -101,7 +117,7 @@ fn note_in_wrong_opening() {
     assert!(roundtrip(&s, &w, &p(), None).is_ok(), "positive control");
     let (mut s1, mut w1) = (s.clone(), w.clone());
     w1.v += 1;
-    s1.cm = rel::leaf_of(w1.v, &s1.label, &w1.a, &w1.rho);
+    s1.cm = rel::leaf_of(&s1.pool, w1.v, &s1.label, &w1.a, &w1.rho);
     assert!(
         roundtrip(&s1, &w1, &p(), None).is_err(),
         "wrong sink opening accepted"
@@ -116,7 +132,7 @@ fn note_out_wrong_opening() {
     assert!(roundtrip(&s, &w, &p(), None).is_ok(), "positive control");
     let (mut s1, mut w1) = (s.clone(), w.clone());
     w1.w += 1;
-    s1.cw = rel::cw_of(w1.w, &w1.rho_w);
+    s1.cw = rel::cw_of(&s1.pool, w1.w, &w1.rho_w);
     assert!(
         roundtrip(&s1, &w1, &p(), None).is_err(),
         "wrong opening accepted"
@@ -132,7 +148,13 @@ fn merged_wrong_opening() {
     let (mut s1, mut w1) = (s.clone(), w.clone());
     w1.w += 1;
     w1.change_v -= 1;
-    s1.change = rel::leaf_of(w1.change_v, &w1.note.label, &w1.change_a, &w1.change_rho);
+    s1.change = rel::leaf_of(
+        &s1.pool,
+        w1.change_v,
+        &w1.note.label,
+        &w1.change_a,
+        &w1.change_rho,
+    );
     assert!(
         roundtrip(&s1, &w1, &p(), None).is_err(),
         "wrong opening accepted"

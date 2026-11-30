@@ -58,17 +58,28 @@ pub fn json() -> String {
             )
         })
         .collect();
-    let sp: Vec<String> = [(TAG_LEAF, 26), (TAG_NF, 16), (TAG_ADDR, 8), (TAG_CW, 10)]
-        .iter()
-        .map(|&(tag, n)| {
-            let m = expand(&[b"pool-kat-sponge".as_slice(), &[tag as u8]].concat(), n);
-            format!(
-                "    {{\"tag\": {tag}, \"input\": {}, \"output\": {}}}",
-                arr(&m),
-                arr(&sponge(tag, &m))
-            )
-        })
-        .collect();
+    // the domains as the relations use them: a pool's constant (leaf, c_w), with the leaf index 5 (nullifier), none
+    // (address)
+    let pool = crate::hash::pool_dom(&[0x76; 32], &[0x22; 20]);
+    let nf = crate::hash::nf_dom(&pool, 5);
+    let sp: Vec<String> = [
+        (TAG_LEAF, 26, pool),
+        (TAG_NF, 16, nf),
+        (TAG_ADDR, 8, crate::hash::NO_DOM),
+        (TAG_CW, 10, pool),
+    ]
+    .iter()
+    .map(|&(tag, n, dom)| {
+        let m = expand(&[b"pool-kat-sponge".as_slice(), &[tag as u8]].concat(), n);
+        format!(
+            "    {{\"tag\": {tag}, \"dom\": {}, \"capacity\": {}, \"input\": {}, \"output\": {}}}",
+            arr(&dom),
+            arr(&crate::hash::capacity(tag, n, &dom)),
+            arr(&m),
+            arr(&sponge(tag, &dom, &m))
+        )
+    })
+    .collect();
     let mut t = Tree::new();
     let mut leaves = vec![];
     let mut roots = vec![arr(&t.root)];

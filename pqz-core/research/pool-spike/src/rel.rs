@@ -13,7 +13,7 @@
 
 use crate::cs::{sum, B, V};
 use crate::hash::DEPTH;
-use crate::hash::{self, D8, TAG_ADDR, TAG_CW, TAG_LEAF, TAG_NF};
+use crate::hash::{self, Dom, D8, NO_DOM, TAG_ADDR, TAG_CW, TAG_LEAF, TAG_NF};
 use pqzh_ligero::fq::Fq;
 use pqzh_ligero::ring::{a_matrix, digits, Poly, DELTA, K};
 use pqzh_ligero::set::{BETA_2, BETA_E, BETA_S};
@@ -43,6 +43,15 @@ pub enum Mutant {
     DropLo,
     DropCtx,
     DropVRow,
+    /// the nullifier's index from a free witness slot, not the path bits
+    DropIdx,
+}
+
+/// cheating witness values the honest builder would not produce (negative tests and mutants only)
+#[derive(Clone, Default, Debug)]
+pub struct Raw {
+    /// the index a `DropIdx` builder puts into the nullifier
+    pub nf_idx: Option<u64>,
 }
 
 #[derive(Clone, Debug)]
@@ -58,23 +67,29 @@ pub fn limbs(x: u64) -> [Fq; 2] {
 }
 
 impl Note {
+    /// the owner's address H_addr(nk): no pool constant, so one static address serves every pool
     pub fn addr(&self) -> D8 {
-        hash::sponge(TAG_ADDR, &self.nk)
+        hash::sponge(TAG_ADDR, &NO_DOM, &self.nk)
     }
-    pub fn leaf(&self) -> D8 {
-        leaf_of(self.v, &self.label, &self.addr(), &self.rho)
+    pub fn leaf(&self, pool: &Dom) -> D8 {
+        leaf_of(pool, self.v, &self.label, &self.addr(), &self.rho)
     }
-    pub fn nf(&self) -> D8 {
-        hash::sponge(TAG_NF, &[self.nk, self.rho].concat())
+    /// the nullifier of the note at leaf `idx` of the pool's tree (F-1, E-4)
+    pub fn nf(&self, pool: &Dom, idx: u64) -> D8 {
+        hash::sponge(
+            TAG_NF,
+            &hash::nf_dom(pool, idx),
+            &[self.nk, self.rho].concat(),
+        )
     }
 }
 
-pub fn leaf_of(v: u64, label: &D8, a: &D8, rho: &D8) -> D8 {
-    hash::sponge(TAG_LEAF, &[&limbs(v)[..], label, a, rho].concat())
+pub fn leaf_of(pool: &Dom, v: u64, label: &D8, a: &D8, rho: &D8) -> D8 {
+    hash::sponge(TAG_LEAF, pool, &[&limbs(v)[..], label, a, rho].concat())
 }
 
-pub fn cw_of(w: u64, rho_w: &D8) -> D8 {
-    hash::sponge(TAG_CW, &[&limbs(w)[..], rho_w].concat())
+pub fn cw_of(pool: &Dom, w: u64, rho_w: &D8) -> D8 {
+    hash::sponge(TAG_CW, pool, &[&limbs(w)[..], rho_w].concat())
 }
 
 /// a ciphertext's public side: one u, one v per leg under its key
@@ -116,6 +131,8 @@ pub enum Amount {
 
 #[derive(Clone)]
 pub struct Withdraw {
+    /// the pool's constant (E-4), from the contract's state
+    pub pool: Dom,
     pub root: D8,
     pub asp_root: Option<D8>,
     pub nf: D8,
@@ -138,10 +155,12 @@ pub struct WithdrawWit {
     pub change_v: u64,
     pub change_a: D8,
     pub change_rho: D8,
+    pub raw: Raw,
 }
 
 #[derive(Clone)]
 pub struct NoteIn {
+    pub pool: Dom,
     pub ct: Ct,
     pub cm: D8,
     pub label: D8,
@@ -158,6 +177,7 @@ pub struct NoteInWit {
 
 #[derive(Clone)]
 pub struct NoteOut {
+    pub pool: Dom,
     pub cw: D8,
     pub ct: Ct,
     pub ctx: [u32; 8],
@@ -214,6 +234,7 @@ impl Rel for Withdraw {
     }
     fn bytes(&self, m: Option<Mutant>) -> Vec<u8> {
         let mut o = POOL_LABEL.to_vec();
+        put(&mut o, &self.pool);
         put(&mut o, &self.root);
         if let Some(a) = &self.asp_root {
             put(&mut o, a);
@@ -254,6 +275,7 @@ impl Rel for Withdraw {
             change_v: 0,
             change_a: z,
             change_rho: z,
+            raw: Raw::default(),
         }
     }
 }
@@ -269,6 +291,7 @@ impl Rel for NoteIn {
     }
     fn bytes(&self, m: Option<Mutant>) -> Vec<u8> {
         let mut o = POOL_LABEL.to_vec();
+        put(&mut o, &self.pool);
         put_ct(&mut o, &self.ct);
         put(&mut o, &self.cm);
         put(&mut o, &self.label);
@@ -300,6 +323,7 @@ impl Rel for NoteOut {
     }
     fn bytes(&self, m: Option<Mutant>) -> Vec<u8> {
         let mut o = POOL_LABEL.to_vec();
+        put(&mut o, &self.pool);
         put(&mut o, &self.cw);
         put_ct(&mut o, &self.ct);
         put_ctx(&mut o, &self.ctx, m);
@@ -390,6 +414,10 @@ pub fn konst8(x: &D8) -> Vec<V> {
     x.iter().map(|&c| V::konst(c)).collect()
 }
 
+fn konst6(x: &Dom) -> Vec<V> {
+    x.iter().map(|&c| V::konst(c)).collect()
+}
+
 // ---- relations ----
 
 pub fn withdraw(s: &Withdraw, w: &WithdrawWit, ell: usize, m: Option<Mutant>) -> B {
@@ -399,18 +427,27 @@ pub fn withdraw(s: &Withdraw, w: &WithdrawWit, ell: usize, m: Option<Mutant>) ->
     let rho = b.frees(&n.rho);
     let label = b.frees(&n.label);
     let v = [limb(&mut b, n.v & 0xffff_ffff), limb(&mut b, n.v >> 32)];
-    let a = b.sponge(TAG_ADDR, &nk);
-    let cm = b.sponge(TAG_LEAF, &[&v[..], &label, &a, &rho].concat());
-    let root = b.path(&cm, w.idx, &w.path);
+    let pool = konst6(&s.pool);
+    let a = b.sponge(TAG_ADDR, &konst6(&NO_DOM), &nk);
+    let cm = b.sponge(TAG_LEAF, &pool, &[&v[..], &label, &a, &rho].concat());
+    let (root, at) = b.path(&cm, w.idx, &w.path);
     if m != Some(Mutant::DropRoot) {
         b.eq_pub8(&root, &s.root);
     }
-    let nf = b.sponge(TAG_NF, &[&nk[..], &rho].concat());
+    // the nullifier's domain: the pool's constant, the leaf index (the committed path bits' form) added to word 0
+    let at = if m == Some(Mutant::DropIdx) {
+        b.free(Fq(w.raw.nf_idx.unwrap_or(w.idx)))
+    } else {
+        at
+    };
+    let mut nfd = pool.clone();
+    nfd[0] = nfd[0].add(&at);
+    let nf = b.sponge(TAG_NF, &nfd, &[&nk[..], &rho].concat());
     if m != Some(Mutant::DropNf) {
         b.eq_pub8(&nf, &s.nf);
     }
     if let Some(ar) = &s.asp_root {
-        let r = b.path(&label, w.asp_idx, &w.asp_path);
+        let (r, _) = b.path(&label, w.asp_idx, &w.asp_path);
         if m != Some(Mutant::DropAsp) {
             b.eq_pub8(&r, ar);
         }
@@ -420,7 +457,7 @@ pub fn withdraw(s: &Withdraw, w: &WithdrawWit, ell: usize, m: Option<Mutant>) ->
         Amount::Committed(c) => {
             let l = [limb(&mut b, w.w & 0xffff_ffff), limb(&mut b, w.w >> 32)];
             let rw = b.frees(&w.rho_w);
-            let h = b.sponge(TAG_CW, &[&l[..], &rw].concat());
+            let h = b.sponge(TAG_CW, &pool, &[&l[..], &rw].concat());
             b.eq_pub8(&h, c);
             l
         }
@@ -454,7 +491,7 @@ pub fn withdraw(s: &Withdraw, w: &WithdrawWit, ell: usize, m: Option<Mutant>) ->
     b.eq(&v[1], &wl[1].add(&c[1]).add(&k).addc(fl[1]));
     let a2 = b.frees(&w.change_a);
     let rho2 = b.frees(&w.change_rho);
-    let cm2 = b.sponge(TAG_LEAF, &[&c[..], &label, &a2, &rho2].concat());
+    let cm2 = b.sponge(TAG_LEAF, &pool, &[&c[..], &label, &a2, &rho2].concat());
     b.eq_pub8(&cm2, &s.change);
     b
 }
@@ -467,6 +504,7 @@ pub fn note_in(s: &NoteIn, w: &NoteInWit, ell: usize, m: Option<Mutant>) -> B {
     let rho = b.frees(&w.rho);
     let cm = b.sponge(
         TAG_LEAF,
+        &konst6(&s.pool),
         &[&[lo, hi][..], &konst8(&s.label), &a, &rho].concat(),
     );
     b.eq_pub8(&cm, &s.cm);
@@ -478,7 +516,7 @@ pub fn note_out(s: &NoteOut, w: &NoteOutWit, ell: usize, m: Option<Mutant>) -> B
     let (ds, lo, hi) = digit_limbs(&mut b, w.w);
     enc(&mut b, &s.ct, &w.ct, &ds, m);
     let rw = b.frees(&w.rho_w);
-    let h = b.sponge(TAG_CW, &[&[lo, hi][..], &rw].concat());
+    let h = b.sponge(TAG_CW, &konst6(&s.pool), &[&[lo, hi][..], &rw].concat());
     b.eq_pub8(&h, &s.cw);
     b
 }
@@ -495,6 +533,14 @@ pub mod fixture {
         expand(&[tag.as_bytes(), &i.to_be_bytes()].concat(), 8)
             .try_into()
             .unwrap()
+    }
+
+    /// the fixtures' pool (E-4: its constant from the chain and the token) and a second pool
+    pub fn pool_dom() -> Dom {
+        hash::pool_dom(&[0x76; 32], &[0x22; 20])
+    }
+    pub fn other_pool_dom() -> Dom {
+        hash::pool_dom(&[0x76; 32], &[0x23; 20])
     }
 
     pub fn note(i: u64, v: u64) -> Note {
@@ -520,7 +566,7 @@ pub mod fixture {
         let mut tree = Tree::new();
         let mut asp = Tree::new();
         for n in &notes {
-            tree.insert(n.leaf());
+            tree.insert(n.leaf(&pool_dom()));
             asp.insert(n.label);
         }
         Pool { tree, asp, notes }
@@ -560,7 +606,7 @@ pub mod fixture {
         let mut rng = Rng::new();
         let (amount, ct) = match mode {
             0 => (Amount::Public(w), None),
-            1 => (Amount::Committed(cw_of(w, &rho_w)), None),
+            1 => (Amount::Committed(cw_of(&pool_dom(), w, &rho_w)), None),
             _ => {
                 let pks = vec![keygen(&mut rng).pk, keygen(&mut rng).pk];
                 let (ct, cw) = encrypt_to(&mut rng, pks, w);
@@ -568,10 +614,11 @@ pub mod fixture {
             }
         };
         let s = Withdraw {
+            pool: pool_dom(),
             root: p.tree.root,
             asp_root: asp.then_some(p.asp.root),
-            nf: n.nf(),
-            change: leaf_of(change_v, &n.label, &change_a, &change_rho),
+            nf: n.nf(&pool_dom(), 5),
+            change: leaf_of(&pool_dom(), change_v, &n.label, &change_a, &change_rho),
             amount,
             fee,
             ctx: CTX,
@@ -588,6 +635,7 @@ pub mod fixture {
             change_a,
             change_rho,
             note: n,
+            raw: Raw::default(),
         };
         (s, wit)
     }
@@ -600,8 +648,9 @@ pub mod fixture {
         let (ct, cw) = encrypt_to(&mut rng, vec![pk], v);
         let (label, a, rho) = (d8("label-in", 0), d8("a-in", 0), d8("rho-in", 0));
         let s = NoteIn {
+            pool: pool_dom(),
             ct,
-            cm: leaf_of(v, &label, &a, &rho),
+            cm: leaf_of(&pool_dom(), v, &label, &a, &rho),
             label,
             ctx: CTX,
         };
@@ -617,7 +666,8 @@ pub mod fixture {
         let (ct, cw) = encrypt_to(&mut rng, pks, w);
         (
             NoteOut {
-                cw: cw_of(w, &rho_w),
+                pool: pool_dom(),
+                cw: cw_of(&pool_dom(), w, &rho_w),
                 ct,
                 ctx: CTX,
             },
