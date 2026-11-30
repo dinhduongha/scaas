@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The withdraw relation of grade Z-c (Zether note §4.3, PQZ note §4.1 / §4.3) in Jellyfish's TurboPlonk.
 //! Public inputs, in this order: `root, nf, changeLeaf, w, fee, ctx`. Witness: the note `(v, label, nk, rho)`, its path,
-//! the change note's `(rho2, owner2)`. Constraints: `a = hash2(OWNER, nk, 0)`, `cm = leaf(v, label, a, rho)` under `root`,
-//! `nf = hash2(NF, nk, index)` (`index` the leaf's position, packed from the path bits), `change = v - w - fee` with `w`, `fee`, `change` in `[0, 2^64)`,
-//! `changeLeaf = leaf(change, label, owner2, rho2)`; `ctx` (recipient, amount, relayer, fee) is bound as a public input.
+//! the change note's `rho2`. Constraints: `a = hash2(OWNER, nk, 0)`, `cm = leaf(v, label, a, rho)` under `root`,
+//! `nf = hash2(NF, nk, index)` (`index` the leaf's position, packed from the path bits), `change = v - w - fee` with
+//! `w`, `fee`, `change` in `[0, 2^64)`, `changeLeaf = leaf(change, label, a, rho2)` (the change note stays the
+//! spender's: the default of the ruling of 2026-11-30); `ctx` (recipient, amount, relayer, fee) is bound as a public
+//! input.
 
 use crate::poseidon::{
     hash2, is_full, params, R_F, R_P, T, TAG_LEAF, TAG_NF, TAG_NODE, TAG_OWNER, TAG_PAIR,
@@ -175,6 +177,14 @@ pub fn nullifier(nk: Fr, index: u64) -> Fr {
     hash2(TAG_NF, nk, Fr::from(index))
 }
 
+/// What a cheating prover would assign to a variable the relation must fix (E-1, E-2). The relation reads none of
+/// them: each negative test sets one and requires the circuit to refuse; a mutant that frees the variable reads it.
+#[derive(Clone, Default)]
+pub struct Cheat {
+    /// the change note's owner (E-2's default: the change note's owner is the spender's `a`)
+    pub owner2: Option<Fr>,
+}
+
 #[derive(Clone)]
 pub struct WithdrawWitness {
     pub v: u64,
@@ -182,7 +192,7 @@ pub struct WithdrawWitness {
     pub nk: Fr,
     pub rho: Fr,
     pub rho2: Fr,
-    pub owner2: Fr,
+    pub cheat: Cheat,
     pub path: [Fr; DEPTH],
     pub bits: [bool; DEPTH],
     pub root: Fr,
@@ -202,7 +212,7 @@ impl WithdrawWitness {
     }
 
     pub fn change_leaf(&self) -> Fr {
-        leaf(self.change(), self.label, self.owner2, self.rho2)
+        leaf(self.change(), self.label, owner(self.nk), self.rho2)
     }
 
     /// The public inputs in circuit order: `root, nf, changeLeaf, w, fee, ctx`.
@@ -237,7 +247,6 @@ pub fn constrain(wit: &WithdrawWitness, pi: [Fr; 6]) -> Result<PlonkCircuit<Fr>,
     let nk = c.create_variable(wit.nk)?;
     let rho = c.create_variable(wit.rho)?;
     let rho2 = c.create_variable(wit.rho2)?;
-    let owner2 = c.create_variable(wit.owner2)?;
 
     let ph = Poseidon::new(&mut c)?;
     let zero = c.zero();
@@ -268,7 +277,8 @@ pub fn constrain(wit: &WithdrawWitness, pi: [Fr; 6]) -> Result<PlonkCircuit<Fr>,
     c.enforce_in_range(w, RANGE_BITS)?;
     c.enforce_in_range(fee, RANGE_BITS)?;
     c.enforce_in_range(change, RANGE_BITS)?;
-    let cl = leaf_gadget(&mut c, &ph, change, label, owner2, rho2)?;
+    // the change note belongs to the spender (E-2 default): no in-pool transfer to another owner
+    let cl = leaf_gadget(&mut c, &ph, change, label, a, rho2)?;
     c.enforce_equal(cl, change_leaf)?;
     Ok(c)
 }

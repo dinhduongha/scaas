@@ -40,6 +40,19 @@ FX_RECIPIENT = "address(0x1111111111111111111111111111111111111111)"
 FX_RELAYER = "address(0x2222222222222222222222222222222222222222)"
 MUTANTS = [
     (
+        "circuit: the change note's owner free (in-pool transfer)",
+        [
+            (
+                C,
+                "    let cl = leaf_gadget(&mut c, &ph, change, label, a, rho2)?;\n",
+                "    let owner2 = c.create_variable(wit.cheat.owner2.unwrap_or(owner(wit.nk)))?;\n"
+                "    let cl = leaf_gadget(&mut c, &ph, change, label, owner2, rho2)?;\n",
+            )
+        ],
+        rs("change_note_for_another_owner_refused"),
+        "change_note_for_another_owner_refused",
+    ),
+    (
         "circuit: the nullifier from rho, not the position (native and circuit)",
         [
             (C, "    let nf_c = ph.hash2(&mut c, TAG_NF, nk, index)?;\n", "    let nf_c = ph.hash2(&mut c, TAG_NF, nk, rho)?;\n"),

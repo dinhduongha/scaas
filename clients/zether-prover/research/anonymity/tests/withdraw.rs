@@ -181,3 +181,20 @@ fn nullifier_bound_to_position() {
         .check_circuit_satisfiability(&pi)
         .is_err());
 }
+
+/// E-2, the default ruled 2026-11-30: a withdraw's change note belongs to the spender (`owner2 = a`), so a note
+/// never changes owner inside the pool and the depositor's ragequit (signature + opening + the same nullifier) is
+/// safe. A change note for another owner is refused.
+#[test]
+fn change_note_for_another_owner_refused() {
+    use zether_anonymity_spike::circuit::{leaf, owner};
+    let mut wit = example_witness();
+    let other = owner(Fr::from(0xbeefu64));
+    wit.cheat.owner2 = Some(other);
+    let mut pi = wit.public_inputs();
+    pi[2] = leaf(wit.change(), wit.label, other, wit.rho2);
+    assert!(constrain(&wit, pi)
+        .unwrap()
+        .check_circuit_satisfiability(&pi)
+        .is_err());
+}

@@ -35,7 +35,7 @@ pub fn example_witness() -> WithdrawWitness {
         nk,
         rho,
         rho2: Fr::from(0x5eed_0003u64),
-        owner2: owner(nk),
+        cheat: Default::default(),
         path,
         bits,
         root: t.root(),
