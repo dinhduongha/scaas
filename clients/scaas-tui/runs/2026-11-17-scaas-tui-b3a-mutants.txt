@@ -1,0 +1,4 @@
+# b3a mutants (name | outcome | commit | test | first failure line)
+the Matrix password drawn | killed | 7f900f8fb | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,dev-chain-profiles,test-hooks --test group two_ptys -- --ignored | panicked at tests/group.rs:48:5:
+the login typed never sent | killed | 7f900f8fb | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,dev-chain-profiles,test-hooks --test group two_ptys -- --ignored | panicked at tests/support/group.rs:192:9:
+2 mutants, 2 killed, 0 survived, 0 not loaded, 0 other failure
