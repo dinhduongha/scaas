@@ -111,6 +111,9 @@ The runs show the field on an empty database and on one whose head is block 0 on
 blocks, which these throwaway runs do not have; that branch is covered by the `IdCheckHead` unit test). Any failure logs `PQZ-REFUSE` and the node
 exits with code 120 instead of running without the precompiles. On Nethermind 2.x these checks are the init step
 `PqzStartupCheck` (after `InitializeBlockTree`, before `LoadGenesisBlock`): 2.x no longer calls a plugin's `Init`.
+The plugin loads the library from the bytes it hashed, through an anonymous file (`memfd_create` without `MFD_EXEC`,
+opened as `/proc/self/fd/<n>`; review F-10, S2-2): the node needs `/proc` mounted and `vm.memfd_noexec` below 2 in its
+pid namespace, else it stops with `PQZ-REFUSE` and the loader's error (fail closed).
 
 ```mermaid
 flowchart LR

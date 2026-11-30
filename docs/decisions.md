@@ -1025,6 +1025,20 @@ on the review-fix tree with that Dockerfile: the four values unchanged; the plug
 against each pinned file; evidence `pqz-core/nethermind/runs/2026-11-30-pins-review-fixes.txt`. (4) The plugin hashes and
 loads the same bytes (`PqzNative.Image`, loaded from a sealed memfd), never the path twice.
 
+Change (2026-11-30, controller calls on the wave-2 second-pass review S2-1 … S2-4, owner may override; status: BUILT on
+branch `pins-s2-fixes`, the library UNAUDITED): (1) `RUST_TOOLCHAIN_SHA256` leaves `lib/rustlib/components` out of the
+sysroot digest (the file lists rustup's install order, which varies with the download order): new value `11b2fb3f…`, one
+value over twelve fresh installs. (2) The plugin keeps each library's memfd open for the life of the process, so its
+`/proc/self/fd/<n>` name is never reused for another library, and `Image` / `LoadImage` take one lock. (3) The suite's
+library check compares with the set's `ExpectedLibrarySha256`; `PQZ_EXPECT_PINNED=1` (pins runs) requires it equal, and
+the suite rows record the loaded hash. (4) Rebuilt from commit `d0efc1d5e` with and without the build cache: the four
+library pins unchanged; evidence section 4 of `pqz-core/nethermind/runs/2026-11-30-pins-review-fixes.txt`.
+Review result (2026-11-30): the SelfTest library pins pass the wave-2 review (Fable areas S, S2, S3: no P0, P1 or P2
+open; the reviewer rebuilt all four pins byte for byte at `35a66dcfc` without the cache). Open P3 only: S3-1 (the
+`LibraryDirectory` setter outside the lock), S3-2 (`PQZ_EXPECT_PINNED` enforced in one test, not the fixture), S3-3 (the
+script's "from the build cache" line). The owner's condition (no PQZ image from these pins before the review passes) is
+met; a roll-out stays the owner's word; the library stays UNAUDITED.
+
 Change (owner: yes, 2026-11-29, on the 2026-11-28 Changes above, item (2) and the native replacement): **no audit round for
 `falcon-rs` 0.4.0.** Its `round3` is a re-export of the published 0.3.1 crate, unchanged, the tree unit 32 `vendor-falcon-rs`
 read (2026-11-26); the 0.4.0 wrapper, the `vendor.sh` `round3_path` step and the `ua-rs` glue of `141a2beec` (native now on
