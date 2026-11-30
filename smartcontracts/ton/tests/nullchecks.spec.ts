@@ -18,6 +18,40 @@ const key = (from: Address, ref: bigint) => u(beginCell().storeAddress(from).sto
 const bounced = (body: Cell) => beginCell().storeUint(0xffffffff, 32).storeSlice(body.beginParse()).endCell();
 
 describe("null checks of the Tolk port (Tact `!!` sites)", () => {
+  it("bounce readers (review T-6): a wallet restores a bounced transfer or burn, the master a bounced mint", async () => {
+    const w = await world();
+    const owner = await w.bc.treasury("owner");
+    await w.mint(w.token, owner.address, 10n);
+    const ow = await w.walletOf(w.token, owner.address);
+    const supply = async () => (await w.token.getGetJettonData()).totalSupply;
+    const balance = async () => (await ow.getGetWalletData()).balance;
+    const back = (from: Address, to: Address, body: Cell) =>
+      w.bc.sendMessage(
+        internal({ from, to, value: toNano("0.05"), bounce: false, bounced: true, body: bounced(body) }),
+      );
+    const transfer = encode("JettonTransferInternal", {
+      queryId: 1n,
+      amount: 3n,
+      sender: owner.address,
+      responseDestination: null,
+      forwardTonAmount: 0n,
+      forwardPayload: beginCell().storeBit(false).endCell().beginParse(),
+    });
+    await back(w.admin.address, ow.address, transfer);
+    expect(await balance()).toBe(13n);
+    const burn = encode("JettonBurnNotification", {
+      queryId: 2n,
+      amount: 4n,
+      sender: owner.address,
+      responseDestination: null,
+    });
+    await back(w.admin.address, ow.address, burn);
+    expect(await balance()).toBe(17n);
+    const s0 = await supply();
+    await back(ow.address, w.token.address, transfer);
+    expect(await supply()).toBe(s0 - 3n);
+  });
+
   it("NULL-C1 / NULL-R1: a config param that must exist and does not fails closed with 128", async () => {
     const w = await world();
     const act = w.bc.openContract(await ActFail.fromInit(0n));

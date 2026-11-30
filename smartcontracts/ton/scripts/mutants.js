@@ -49,13 +49,15 @@ for (const m of list) {
     } else {
       const j = spawnSync("npx", ["jest", m.spec, "-t", esc(m.test), "--silent"], { cwd: ROOT, env, encoding: "utf8" });
       const ran = /Tests:\s+.*\d+ (passed|failed)/.test(j.stderr);
-      result = !ran ? "NO-TEST-RAN" : j.status !== 0 ? "killed" : m.equivalent ? "survived (equivalent)" : "SURVIVED";
+      // killed by an assertion, or only by an error (a set-up that broke, a getter that threw): shown apart (review T-6)
+      const how = /expect\(/.test(j.stderr) ? "killed" : "killed (by an error, not an assertion)";
+      result = !ran ? "NO-TEST-RAN" : j.status !== 0 ? how : m.equivalent ? "survived (equivalent)" : "SURVIVED";
     }
   } finally {
     for (const f of touched) fs.writeFileSync(path.join(ROOT, f), files[f]);
     if (m.build) spawnSync("node", ["scripts/build.js"], { cwd: ROOT, encoding: "utf8" });
   }
-  if (!["killed", "survived (equivalent)"].includes(result)) failed++;
+  if (!result.startsWith("killed") && result !== "survived (equivalent)") failed++;
   rows.push(`${m.id} | ${m.file} | ${m.spec} › ${m.test} | ${result}`);
   console.log(rows[rows.length - 1]);
 }
