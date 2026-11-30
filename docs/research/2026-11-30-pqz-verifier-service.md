@@ -65,7 +65,7 @@ node. Place: **clear** (a header the store can index), **sealed** (inside the re
 | Field | Readers | Place | What it leaks to S | The verifier's check against chain state (never trusting the request) |
 |---|---|---|---|---|
 | format `v` | S, V, C | clear | nothing | equal to a version it implements |
-| `envelopeId` (random, 32 B) | S, V, C | clear | nothing by itself | none: a mailbox key; dedup happens on `requestId` after opening |
+| `envelopeId` (`keccak256` of the sealed bytes, the spec's C4; first proposed random) | S, V, C | clear | nothing by itself | none: a mailbox key; dedup happens on `requestId` after opening |
 | `recipient` (the verifier UA, or the `msig` member UA) and `recipientKeyVersion` | S, V | clear | which verifier (hence which tokens) gets work, when | a key version it holds in its own signed descriptor (§7 F-4); a member: its slot in `msigOf(verifier)`, enabled and accepted |
 | `expiresAt` (the request's expiry, unix s) | S, V | clear | timing | `now ≤ expiresAt ≤ now + request_max_secs` (local clock) |
 | `family` | V | both, or sealed | the chain family | equal to the process's family; only EVM has `OFFCHAIN` PQZ tokens (pq-zero-knowledge.md §9.6) |
@@ -78,13 +78,13 @@ node. Place: **clear** (a header the store can index), **sealed** (inside the re
 | `proofSystemId` | V | sealed | (if clear: PQZL vs PQZH, i.e. a normal debit vs a pool op) | the token's `proofSystemId()` (PQZL, `PQZL_SPLIT_ID` with the sealed opening) or the pool relation's PQZH id; statement word 32 |
 | `op` (class, entry, named arguments) | V | sealed | (if clear: an exit vs a transfer) | `opTag` (word 0); the token's own statement view, called with the named arguments at the request's block, rebuilds exactly the statement bytes |
 | `pqzVerifierEpoch` | V | sealed | — | `pqzVerifyConfig()` at the request's block; the token names this verifier (or its `msig`) and its shape is unchanged |
-| `subject` and `subjectSig` | V | sealed | (if clear: who pays, before inclusion) | `subject` equals the statement's `fromUA` (a disclosure: the leg's owner; a pool withdraw: see §8 Q1); `subjectSig` checked by an `eth_call` of `requireAuthorized(subject, purpose, digest, sig)` on the registry |
+| `subject` and its signature | V | sealed | (if clear: who pays, before inclusion) | `subject` equals the statement's `fromUA` (a disclosure: the owner of the disclosed kind; a pool withdraw: the relayer or the recipient, §8 Q1); the signature (a debit: the op's own `pqzAuth`, owner Q2; else a typed request) checked by an `eth_call` of `requireAuthorized(subject, purpose, digest, sig)` on the registry |
 | `verifierFee` | V | sealed | — | the token's current fee; the statement's `fee` word includes it (`FEE_WORD_MISMATCH`, [CTR-PQZ-36](../contracts/pq-zero-knowledge.md#CTR-PQZ-36)) |
 | `verdictValidUntil` | V | sealed | — | `now < verdictValidUntil ≤ now + valid_max_secs` (local clock); the verdict carries it |
 | `validUntilBlock` | V | inside the statement (word 416) | — | at or above the request's block |
 | `requestId = keccak256(abi.encode(token, statementHash, proofHash))` | V, C, N | sealed | (if clear: after inclusion anyone links the store row to the on-chain op, its timing and the client's network address) | recomputed from the bytes; never taken from the request |
 | sizes (the envelope's length) | S | clear by nature | PQZL vs PQZH, transfer vs burn, auditor on or off | the statement's length is one of the set's lengths; the proof at most `MAX_PROOF(id)`; the store sees padded buckets only (§7 F-6) |
-| `replyKey` (the client's one-time KEM key for the result) | V | sealed | — | none needed: the result is self-authenticating |
+| `replySecret` (one per recipient, symmetric; first proposed as a one-time KEM key `replyKey`) | V | sealed | — | none needed: the result is self-authenticating |
 
 **What each reader needs.** The store needs only `recipient` (so each verifier lists its own), `expiresAt` (so it can drop
 rows) and the envelope's length (it cannot avoid it). A verifier that serves several chains through one store also wants
@@ -159,7 +159,7 @@ Primary sources fetched on 2026-11-30 (URLs in §9); a claim not seen on a fetch
 - **OpenZeppelin Relayer** routes by `relayer_id`, authenticates by a bearer API key and signs with its own key [cited];
   Gelato's fields [unconfirmed, page not fetched].
 - **For us**: id = hash over the payload and its chain binding (our `requestId` with the verdict's domain); requests
-  authenticated by a requester key that holds nothing (our subject signature, VS-3 of the spec); reputation and per-entity
+  authenticated by a requester key that holds nothing (our request authentication, VS-3 of the spec); reputation and per-entity
   quotas as the model for the subject quota; sender-chosen minimal clear metadata (our clear header).
 
 ### 4.3 Prover and verifier markets, attestation networks
@@ -201,7 +201,7 @@ Primary sources fetched on 2026-11-30 (URLs in §9); a claim not seen on a fetch
 |---|---|---|
 | server rebuilds the digest from named fields (Safe) | yes | our verifier and client rebuild `PqzVerdict`; never a submitted hash |
 | id over payload + chain binding (4337, Succinct `domain`) | yes | `requestId` + the verdict's domain |
-| requester key that holds nothing (Flashbots) | yes | the subject signature admits a request, authorizes nothing |
+| requester key that holds nothing (Flashbots) | yes | the request's authentication admits it, authorizes nothing |
 | reputation and quotas per entity (ERC-7562) | yes | the subject quota |
 | one aggregator or one service per chain (EigenLayer, Safe) | partly | a liveness point; we add lists (ARCH-POS-15) and let anyone assemble |
 | relayer that holds an operator key (OZ Relayer) | no, as a verifier | fits only as a gas-only lane, which the node already is |
@@ -258,7 +258,9 @@ Table B: the public and permanent backends, mainnet and testnet.
 
 Per day, a single-key verifier, each request written once and read twice, each result written once and read once, rows
 kept one day; an `msig` verifier multiplies the request rows by the members asked and the result rows by the parts. Binary
-sizes (400 KB, 5 KB); the hex envelope multiplies the per-byte terms by up to 2.6. All [estimate] from the cited unit prices.
+sizes (400 KB, 5 KB); the hex envelope multiplies the per-byte terms by up to 2.6. All [estimate] from the cited unit prices. The
+client polls a result until it exists (spec VS-38), and a miss is billed like a hit on R2 and KV: at a 2 s poll over a proof
+check of several seconds the result-read term is several times the figure below; it does not change the ranking.
 
 | Backend | 1,000 / day | 100,000 / day | 10,000,000 / day | Arithmetic (per 30-day month) |
 |---|---|---|---|---|
@@ -318,7 +320,7 @@ One option, as the owner suggested: **requests by a deletable store or direct, r
 | T-1 | A request replayed to another chain, token or registry | The verdict binds the token and chain id in its domain, `chainUid` as the salt, `statementHash` (which binds op, chain, token, registry, parties, amounts, keys, `validUntilBlock`) and `proofHash`; a verifier on another chain refuses by its pinned values; a verdict made for one token fails `PqzVerdictMismatch(0)` on another. The request's own copy of the routing fields adds no binding the verdict lacks; it only lets the verifier refuse earlier. Shared-genesis chains are told apart by the chain id in the domain (NET-ALL-25). |
 | T-2 | A store edits a clear field to misroute a request (another verifier, another chain, an earlier expiry) | The clear header is the AEAD's associated data: an edited header does not open. A request sealed to verifier A cannot be opened by B. |
 | T-3 | A store hides or reorders rows by a clear field (one verifier, one chain, a size bucket) | It can; it cannot forge. Clients put the same envelope into several stores and the direct endpoints (ARCH-POS-15's list, failover), read their own row back to see it was kept, and fail over at a timeout. |
-| T-4 | Metadata linkage: the store links timing, size, recipient and the writer's network address to the op once it lands | The clear `requestId` would make this exact (anyone computes it from the landed calldata), so the row key is a random `envelopeId` and `requestId` is sealed; sizes are padded to buckets; the writer's network address is outside this design (a client may write through a relayer or the node). The verifier itself sees everything, as it does today. |
+| T-4 | Metadata linkage: the store links timing, size, recipient and the writer's network address to the op once it lands | The clear `requestId` would make this exact (anyone computes it from the landed calldata), so the row key is an `envelopeId` (the spec: `keccak256` of the sealed bytes) and `requestId` is sealed; sizes are padded to buckets; the writer's network address is outside this design (a client may write through a relayer or the node). The verifier itself sees everything, as it does today. |
 | T-5 | Harvest now, decrypt later from a public or permanent store | The seal is hybrid (ML-KEM-1024 + X25519). Most of a request becomes public anyway when its op lands (statement, proof); what stays private only by the seal is the subject's request signature, abandoned ops and above all **disclosure requests** (`verifyTransferAmount` is a view, never on chain). A permanent store keeps them as long as the hybrid KEM holds. |
 | T-6 | A flood of envelopes to a verifier's mailbox | Anyone can write a request row; the verifier's cost before any RPC is one decapsulation; after opening, the subject's signature is checked before the chain reads and the proof; quotas per subject and per store; `expiresAt` bounds the backlog. |
 | T-7 | A stored result replayed: an expired verdict, one at an old epoch, one for another request | The client rebuilds the verdict digest from its own request and checks the signature, the epoch against `pqzVerifyConfig()` and `validUntil` against its clock; the token checks all of it again. |
@@ -328,6 +330,10 @@ One option, as the owner suggested: **requests by a deletable store or direct, r
 | T-11 | A store's own functions sign or hold keys | The verifier's signing key never lives in the store or its functions (CTR-PQZ-81); prior art agrees: a hosted function's secrets are readable by the store's operator (Supabase's Edge Function secrets, §4.5). |
 
 ## 7. Findings the spec must carry
+
+Where the spec differs, the spec and its §12 answers (owner 2026-11-30) win: a debit's request is authenticated by the op's
+own `pqzAuth` (F-5 superseded), `envelopeId = keccak256(sealed)` (F-7), results are sealed under a symmetric reply secret
+per recipient (F-9), Cloudflare is specified first (§5.4), both encodings are accepted (§8 Q7).
 
 - **F-1, the verdict's `validUntil` must be fixed by the request for an `msig` verifier.** Every field of `PqzVerdict` is
   deterministic except `validUntil`, which the reference service picks (`now + valid_minutes`). Members that verify on their
@@ -350,7 +356,8 @@ One option, as the owner suggested: **requests by a deletable store or direct, r
   **signed descriptor**: the verifier UA (or each `msig` member) signs a typed record naming its KEM key, key version,
   chain, endpoints and stores, checked by a registry `eth_call`; it rotates with a new version and no chain write. An
   on-chain record is the alternative (§8 Q3).
-- **F-5, the subject's signature should bind the proof.** A signature that binds only the statement (the op's `pqzAuth`)
+- **F-5, the subject's signature should bind the proof** (superseded: owner Q2 reuses `pqzAuth`, which binds the proof from
+  round gas-8037's release; earlier releases take a failed-proof bound, spec VS-6). A signature that binds only the statement (the op's `pqzAuth`)
   lets whoever saw it (a relayer, a store reader of the direct path) send many requests with junk proofs under the
   subject's name and spend the subject's quota; a typed request that binds `requestId` (hence `proofHash`) cannot be
   reused that way. The node then needs the request signature in the job to fetch a verdict (§8 Q2).
@@ -358,17 +365,21 @@ One option, as the owner suggested: **requests by a deletable store or direct, r
   hide that from the store at a bandwidth cost of at most one bucket step.
 - **F-7, the store row key is not the request id.** The owner's request id (hash of token, `statementHash`, `proofHash`)
   is the verifier's and client's dedup key; as a clear store key it would link the row to the landed op for anyone (T-4).
-  A random `envelopeId` per envelope keeps the store's view to "a blob and its id" as CTR-PQZ-81 says.
+  An `envelopeId` per envelope (the spec: `keccak256` of the sealed bytes) keeps the store's view to "a blob and its id" as
+  CTR-PQZ-81 says.
 - **F-8, nothing in the store opens or signs.** Supabase Edge Functions receive the service-role key and the operator
   reads their secrets [cited, §4.5]; a store function that decrypted requests would need the verifier's KEM secret, and one
   that signed would need its signing key. The store only keeps and lists bytes.
-- **F-9, results need no store-side trust.** A result row carries the verdict sealed to the client's one-time key; the
+- **F-9, results need no store-side trust.** A result row carries the verdict sealed under the
+  client's reply secret for that writer (the spec's VS-12; first proposed as a one-time KEM key); the
   client checks the signature against the chain. Store-side write rules (each verifier writes only result rows naming
   itself) are a second guard against junk rows, never the guard.
 
 ## 8. Open questions for the owner
 
-Only those the rules do not answer; the spec's §12 carries the same list with its proposals.
+Only those the rules do not answer; the spec's §12 carries the same list with its proposals. **All eight are answered
+(owner 2026-11-30); the answers are in the spec's §12 and CTR-PQZ-81's Change** (Q2: the op's `pqzAuth`; Q4: Cloudflare
+first; Q6: permanent stores an option, never for a disclosure request; Q7: both encodings; Q8: results on Arweave).
 
 1. **Q1, the pool withdraw's request subject.** A withdraw has no UA authority (ARCH-POS-31); who signs its request? Proposal:
    the relayer the context word binds, else the recipient; never the note's owner (T-10).
