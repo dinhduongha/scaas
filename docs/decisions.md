@@ -1149,7 +1149,16 @@ The round `gas-8037` carries it out:
   rollovers, multi transfers and auditor operations, PqVault share boxes, Zether multi transfers; a split that is no
   longer needed becomes one transaction, with its rule changed on the figures. The PQZ hidden deposit stays two
   transactions (its calldata floor is regular gas).
-- **Checked first:** every contract path that reads `gasleft()` or forwards gas to a call, under EIP-8037's accounting.
+- **Checked first, before any figure is trusted:** every contract path that reads `gasleft()` (22 in `src/` on dev
+  `0db2bc1e0`: the 63/64 out-of-gas checks in `PqzCore` and `UAStore`, `UAStore`'s verify floor, `PQZ_DEBIT_MIN_GAS`)
+  and every call that forwards a fixed gas (11: `ERC1271_GAS`, `COMPLIANCE_REGISTRY_GAS`, the probe gases), against
+  EIP-8037's text (what `GAS` returns, where a callee's state gas is charged), each with a test on anvil 1.9.0 and the
+  local Nethermind copy at its worst case.
+- **A contract release inside the round, before reset 8b-6:** PqChat accepting `groupMode = 2`, the caps raised where
+  the new figures let one transaction carry more (wraps per call, Adds per commit, members at creation; a cap that lives
+  only in the SDK changes only there), a combined entry where an operation split in two now fits one and none exists
+  (one entry per operation), and any fix the `gasleft()` check finds; new releases in the factory's catalogue (nothing
+  deployed is upgraded), every forge directory, the set-sensitive tests at the four sets, the size gate, mutants.
 - **TreeKEM in one transaction where it fits, for every mode:** `groupMode` 0 (flat), 1 (TreeKEM, commits with their
   path) and 2 (TreeKEM, path-less commits); see the [CTR-CHAT-25](#ctr-chat-25--pqchatsession-carries-uint8-groupmode-fixed-at-creation-this-release-accepts-0-only)
   Change of 2026-11-30.
@@ -1161,7 +1170,8 @@ counted needs its split.
 that a chain refuses.
 **Source.** Owner 2026-11-30: the cap rule agreed; every contract measured again (old, regular, state, regular + state),
 PQZ tokens and TreeKEM first; TreeKEM in one transaction across the three modes if the figures allow; chains without
-Amsterdam not supported (the code-size limit); without a measured row the whole estimate stays the regular figure.
+Amsterdam not supported (the code-size limit); without a measured row the whole estimate stays the regular figure;
+the `gasleft()` and forwarded-gas check first, and the contract release before reset 8b-6.
 
 <a id="ARCH-POS-34"></a>
 ### ARCH-POS-34 — Language bindings support a floor version per language, chosen once
