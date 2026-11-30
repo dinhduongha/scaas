@@ -41,7 +41,7 @@ through the SDK, and no key reaches an app core ([CLI-PQC-03](pqchat-core.md#CLI
 
 **Chat over Matrix and PqChat** (owner 2026-11-27; BUILT for the Matrix rooms, UNAUDITED: plan T14 part B1, `tests/chat.rs`
 (the login with the password in a secret field, the room list with pending PqChat sessions first, a room's timeline and compose,
-the device verification by SAS, the recovery key in a secret field; their Synapse end-to-end run is part B3); BUILT for the PqChat
+the device verification by SAS, the recovery key in a secret field; their Synapse end-to-end run is part B3, whose multi-PTY harness is BUILT, UNAUDITED: part B3a, `tests/group.rs` over `tests/support/group.rs`, two instances signed in to one Synapse on one anvil, both byte streams scanned, gate `tui-group`); BUILT for the PqChat
 sessions of `groupMode` 0, UNAUDITED: part B2, `tests/sessions.rs` (found from state, previewed, accepted or declined, opened,
 written, created, rekeyed, a member removed, left, the wraps left sent), [decisions.md](../decisions.md) §42, the B2 calls; SPECIFIED for `groupMode` 1): the TUI chats over plain Matrix too, its list holding Matrix rooms and
 PqChat sessions as two row kinds that never mix ([CLI-PQC-19](../decisions.md#CLI-PQC-19)). Its Matrix client is the crate
