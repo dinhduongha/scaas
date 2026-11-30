@@ -1215,6 +1215,10 @@ trust in its verifier) turns out unacceptable to an issuer and needs a token-pro
   `CREATOR` case [estimate]) is accepted at `n2304-kmax4096`; the cases that do not fit at the other sets (the hidden
   ragequit on an opening token and the link at `n2560-kmax16384`, step 1 with a delivery on a PQZH value token) are
   restricted there, measured first.
+- **PQZ pool, a deferred payout's receiver (owner 2026-11-30, spec §18 Q8):** a payout that lands after the withdraw
+  (by the link or step B) rechecks the receiver at payout (CTR-AS-07, no exception); a refused receiver makes the payout
+  revert with nothing consumed, and it lands once the receiver is allowed again or frozen. An issuer that never acts
+  holds the payout (accepted).
 - **Zether pool, an unreadable delivery record (owner 2026-11-30):** no on-chain repair: a resent opening reaches the
   payee off chain and stays in its wallet's vault, outside seed-only recovery (a stated limit); under `CREATOR` the payer
   may ragequit and deposit again. No `mtxPoolRedeliver`, signed or open.
