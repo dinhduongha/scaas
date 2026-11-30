@@ -1030,7 +1030,7 @@ dependencies = [
  "ecdsa 0.17.0",
  "elliptic-curve 0.14.3",
  "primeorder 0.14.0",
- "sha2 0.11.2",
+ "sha2 0.11.1",
  "signature 3.0.0",
  "wnaf",
 ]
@@ -1123,7 +1123,7 @@ dependencies = [
  "elliptic-curve 0.14.3",
  "primefield",
  "primeorder 0.14.0",
- "sha2 0.11.2",
+ "sha2 0.11.1",
 ]
 
 [[package]]
@@ -1391,7 +1391,7 @@ dependencies = [
  "scaas-relayfee",
  "scaas-token",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.1",
 ]
 
 [[package]]
@@ -1402,7 +1402,7 @@ dependencies = [
  "cw-storage-plus",
  "scaas-metaop",
  "serde",
- "sha2 0.11.2",
+ "sha2 0.11.1",
 ]
 
 [[package]]
@@ -1413,7 +1413,7 @@ dependencies = [
  "cw-storage-plus",
  "scaas-metaop",
  "serde",
- "sha2 0.11.2",
+ "sha2 0.11.1",
 ]
 
 [[package]]
@@ -1423,7 +1423,7 @@ dependencies = [
  "cosmwasm-std",
  "ripemd",
  "serde",
- "sha2 0.11.2",
+ "sha2 0.11.1",
  "sha3",
 ]
 
@@ -1455,7 +1455,7 @@ dependencies = [
  "cw-storage-plus",
  "scaas-metaop",
  "serde",
- "sha2 0.11.2",
+ "sha2 0.11.1",
 ]
 
 [[package]]
@@ -1650,9 +1650,9 @@ dependencies = [
 
 [[package]]
 name = "sha2"
-version = "0.11.2"
+version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5b0e5c7d67bc53f435386b2130fdc900488c5703770f6d8a4633060e34288a27"
+checksum = "47d7069beb7d6ac7b9acd1039986e73443f24234f41074da099d6f994ac9ad19"
 dependencies = [
  "cfg-if",
  "cpufeatures 0.3.1",
