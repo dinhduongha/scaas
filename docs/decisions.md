@@ -1181,6 +1181,10 @@ trust in its verifier) turns out unacceptable to an issuer and needs a token-pro
   commitment), step 2's proof binds the sink credit to exactly that leaf, so nobody else consumes the credit, anyone may
   send step 2, and it fits 2^24 on every chain (without the ML-DSA precompile too); the pool bodies and the hash in linked
   external libraries, the state in the token.
+- **Zether pool spec answers (owner 2026-11-30):** the state in the token, the pool bodies and Poseidon in linked
+  external libraries; the hidden-amount withdraw ships in the same release as the hidden deposit; the regulated Zether
+  kinds are 10 / 11 (the "12 / 13" above names the PQZ ids); the shared payment KEM record is defined once, in the Zether
+  pool spec (ZAP-54), and the PQZ pool spec takes its family 2.
 - **No software Zether verify on EVM:** every EVM target has EIP-2537 ([NET-EVM-06](networks/evm.md#NET-EVM-06), Change 2026-11-30), so
   the research item above for an EVM software path is dropped; Zether and its pool run wherever EIP-2537 is.
 
