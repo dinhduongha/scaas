@@ -1189,6 +1189,12 @@ The round `gas-8037` carries it out:
   therefore never takes the slot, as an incomplete child today ("The slot", CTR-CHAT): the group is not blocked (another
   child completes and wins), anyone may finish it with the pieces under the signed hash, and the unfinished pages' gas
   falls on whoever sent them.
+- **`groupMode` 2 defined (owner 2026-11-30):** mode 2 is mode 1 plus path-less Adds. In mode 1 every commit carries its
+  path; in mode 2 an Add may be path-less (cheaper, no healing until the next path commit, bounded by
+  `pathRefreshBound` and the path-less key chain of R9 / C23), while a Remove, a refresh and a leave carry their path as
+  in mode 1 (a Remove must replace the keys the removed member knew; healing is a path commit). The mode is fixed at
+  creation in the signed record, shown by clients ("adds members without refreshing keys"); a path-less Add to a mode 1
+  session is refused by name.
 **Status.** SPECIFIED; the round is PLANNED (branch `gas-8037`).
 **Why.** The SDK held whole estimates to 2^24 where only regular gas is capped (the user-profiles W8 e2e on anvil 1.9.0:
 a UA registration of 5.998 M regular + 15.23 M state refused), and every figure pinned before EIP-8037's state gas was
