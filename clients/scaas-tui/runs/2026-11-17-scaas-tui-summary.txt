@@ -1,7 +1,5 @@
 tui-e2e | 08f1aaba4 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries); not run: step 4 (confidential shield and transfer): no Zether or PQZ token in the pay fixture; the SDK's Zether fixture quotes by an app gas figure the TUI does not offer
 tui-e2e-vault | 08f1aaba4 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
-docs | 9b172eef8 | 0 | -
-mutants-check | 9b172eef8 | 0 | -
 tui-clippy | 9b172eef8 | 0 | -
 tui-deny | 9b172eef8 | 0 | -
 tui-test | 9b172eef8 | 0 | 342 passed, 0 failed, 0 ignored (42 binaries)
@@ -11,3 +9,7 @@ tui-vault | 9b172eef8 | 0 | 192 passed, 0 failed, 0 ignored (22 binaries)
 tui-chat | 9b172eef8 | 0 | 211 passed, 0 failed, 0 ignored (25 binaries)
 tui-features | 9b172eef8 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
 sdk-test | 9b172eef8 | 0 | 528 passed, 0 failed, 18 ignored (42 binaries)
+docs | 6dac90da2 | 0 | -
+mutants-check | 6dac90da2 | 0 | -
+tui-group | 6dac90da2 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
+tui-tree-chain | 6dac90da2 | 101 | 0 passed, 1 failed, 0 ignored (1 binaries)
