@@ -49,6 +49,11 @@ P2_SKIP = 4
 # the pool spec's tags (PQP-11): sponge 1-6, 8 (1, 2 also in the spike's earlier forms); tagged compressions 7, 9-12
 SPONGE_TAGS = {1, 2, 3, 4, 5, 6, 8}
 TCOMPRESS_TAGS = [7, 9, 10, 11, 12]
+# Codex RR-18: the sponge cases as (tag, input length): PQP-11's uses (leaf 19, CREATOR nullifier 8, address 8, amount
+# commitment 10, association leaf 8, label 1, H_8 8) and the spike's earlier leaf (26) and LINEAGE nullifier (16)
+SPONGE_CASES = sorted([(1, 19), (2, 8), (3, 8), (4, 10), (5, 8), (6, 1), (8, 8), (1, 26), (2, 16)])
+# the tree rows: the empty root and the roots after 1..5 inserts
+TREE_LEAVES = 5
 
 
 def set_toml(name):
@@ -535,6 +540,8 @@ def kat_check(hp):
         bad.append(f"{path}: sponge tags {sorted({r['tag'] for r in kat['sponge']})}, want {sorted(SPONGE_TAGS)}")
     if sorted(r["tag"] for r in kat.get("tcompress", [])) != TCOMPRESS_TAGS:
         bad.append(f"{path}: tagged compression tags, want {TCOMPRESS_TAGS}")
+    if sorted((r["tag"], len(r["input"])) for r in kat["sponge"]) != SPONGE_CASES:
+        bad.append(f"{path}: sponge (tag, length) cases, want {SPONGE_CASES}")
     # Codex ALL-25: every tree row recomputed (roots[0] the empty root, roots[k + 1] after leaves[0..k])
     node = lambda l, r: [(x + l[i]) % Q for i, x in enumerate(perm(l + r)[:8])]
     zeros = [[0] * 8]
@@ -548,7 +555,7 @@ def kat_check(hp):
         return level[0] if level else zeros[32]
 
     tree = kat["tree"]
-    if tree["depth"] != 32 or len(tree["roots"]) != len(tree["leaves"]) + 1:
+    if tree["depth"] != 32 or len(tree["leaves"]) != TREE_LEAVES or len(tree["roots"]) != TREE_LEAVES + 1:
         bad.append(f"{path}: tree shape")
     for k, want in enumerate(tree["roots"]):
         if root(tree["leaves"][:k]) != want:
