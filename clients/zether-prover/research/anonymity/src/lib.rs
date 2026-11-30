@@ -3,6 +3,7 @@
 //! (grade Z-c) in Jellyfish's TurboPlonk with KZG. Research only. UNAUDITED.
 
 pub mod circuit;
+pub mod forged;
 pub mod poseidon;
 mod poseidon_consts;
 pub mod soliditygen;

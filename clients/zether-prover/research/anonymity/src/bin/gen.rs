@@ -2,7 +2,8 @@
 //! Writes PoseidonBls.sol, PoolWithdrawVk.sol and fixtures.json into the forge harness directory (argument, default
 //! smartcontracts/evm/test/research/zether-anonymity from the repository root) and prints the circuit's figures.
 
-use ark_bls12_381::{Bls12_381, Fr};
+use ark_bls12_381::{Bls12_381, Fq, Fr, G1Affine};
+use ark_ff::One;
 use ark_serialize::CanonicalSerialize;
 use jf_plonk::proof_system::{PlonkKzgSnark, UniversalSNARK};
 use jf_relation::{Arithmetization, Circuit, PlonkCircuit};
@@ -11,7 +12,8 @@ use std::path::PathBuf;
 use zether_anonymity_spike::circuit::{
     build, constrain, ctx, leaf, owner, Poseidon, WithdrawWitness,
 };
-use zether_anonymity_spike::soliditygen::{fr_hex, poseidon_sol, proof_bytes, vk_sol};
+use zether_anonymity_spike::forged::{plus_r, PlusR, NULLIFIER, PERM_NEXT};
+use zether_anonymity_spike::soliditygen::{fr_hex, g1_128, poseidon_sol, proof_bytes, vk_sol};
 use zether_anonymity_spike::spike::{example_witness, prover_rng, setup};
 use zether_anonymity_spike::transcript::PoolTranscript;
 
@@ -74,6 +76,35 @@ fn main() {
             "proof": format!("0x{}", hex::encode(proof_bytes(&proof))),
         });
     }
+    // F-1 / A-7: forged fixtures, the positive witness proved by a cheating transcript (src/forged.rs)
+    let pi = pos.public_inputs();
+    let ci = build(&pos).unwrap();
+    let alias = Snark::prove::<_, _, PlusR<NULLIFIER>>(&mut rng, &ci, &pk, None).unwrap();
+    Snark::verify::<PlusR<NULLIFIER>>(&vk, &pi, &alias, None).unwrap();
+    assert!(Snark::verify::<PoolTranscript>(&vk, &pi, &alias, None).is_err());
+    fx["aliasNullifier"] = json!({
+        "nullifierPlusR": format!("0x{}", hex::encode(plus_r(&pi[1]))),
+        "proof": format!("0x{}", hex::encode(proof_bytes(&alias))),
+    });
+    let alias = Snark::prove::<_, _, PlusR<PERM_NEXT>>(&mut rng, &ci, &pk, None).unwrap();
+    Snark::verify::<PlusR<PERM_NEXT>>(&vk, &pi, &alias, None).unwrap();
+    assert!(Snark::verify::<PoolTranscript>(&vk, &pi, &alias, None).is_err());
+    let mut b = proof_bytes(&alias);
+    b[1952..].copy_from_slice(&plus_r(&alias.poly_evals.perm_next_eval));
+    fx["aliasPermNext"] = json!({ "proof": format!("0x{}", hex::encode(b)) });
+    // A-7: a point on the curve outside the order-r subgroup (EIP-2537's G1MSM must refuse it)
+    let mut x = Fq::one();
+    let p = loop {
+        if let Some(p) = G1Affine::get_point_from_x_unchecked(x, false) {
+            if !p.is_in_correct_subgroup_assuming_on_curve() {
+                break p;
+            }
+        }
+        x += Fq::one();
+    };
+    assert!(p.is_on_curve());
+    fx["notInSubgroup"] = json!(format!("0x{}", hex::encode(g1_128(&p))));
+
     let (nk, rho, label) = (pos.nk, pos.rho, pos.label);
     let leaves: Vec<String> = (0..5u64)
         .map(|i| {

@@ -164,19 +164,39 @@ contract ZetherPoolSpikeTest is Test {
         _withdraw(_w("positive"));
     }
 
-    /// `permNext + r` encodes the same residue: refused, not reduced.
+    /// F-1: a cheating prover's proof whose transcript absorbed the nullifier as `nf + r` (fixture `aliasNullifier`,
+    /// `src/forged.rs`), sent with that value after the honest withdraw of the same note. Without the verifier's
+    /// `< r` check on the public inputs it verifies (the challenges hash the raw bytes, PI(zeta) reduces) and
+    /// `spent[nf + r]` is a fresh slot: a double spend. The check is a soundness guard.
+    function test_rejectsNullifierAliasPlusR() public {
+        W memory x = _w("positive");
+        _withdraw(x);
+        x.nf = vm.parseJsonUint(fx, ".aliasNullifier.nullifierPlusR");
+        assertEq(x.nf, _w("positive").nf + R);
+        x.proof = vm.parseJsonBytes(fx, ".aliasNullifier.proof");
+        _expectBad(x);
+    }
+
+    /// `permNext + r` absorbed and sent by a cheating prover (fixture `aliasPermNext`): a second encoding of a valid
+    /// proof, refused, not reduced (canonical form).
     function test_rejectsScalarNotBelowR() public {
         W memory x = _w("positive");
-        uint256 off = 1984 - 32;
-        uint256 e;
-        bytes memory p = x.proof;
-        assembly ("memory-safe") {
-            e := mload(add(add(p, 32), off))
-        }
-        e += R;
-        assembly ("memory-safe") {
-            mstore(add(add(p, 32), off), e)
-        }
+        x.proof = vm.parseJsonBytes(fx, ".aliasPermNext.proof");
+        _expectBad(x);
+    }
+
+    /// A-7: the nullifier slot: another nullifier with a known root and an honest proof.
+    function test_rejectsNullifierChanged() public {
+        W memory x = _w("positive");
+        x.nf += 1;
+        _expectBad(x);
+    }
+
+    /// A-7: the root slot: a proof for root A sent under another known root B.
+    function test_rejectsOtherKnownRoot() public {
+        W memory x = _w("positive");
+        x.root = pool.roots(4);
+        assertTrue(pool.knownRoot(x.root) && x.root != _w("positive").root);
         _expectBad(x);
     }
 
@@ -194,6 +214,18 @@ contract ZetherPoolSpikeTest is Test {
     function test_rejectsPointOffCurve() public {
         W memory x = _w("positive");
         x.proof[127] = bytes1(uint8(x.proof[127]) ^ 1);
+        vm.expectRevert(bytes("PLONK_PRECOMPILE"));
+        _withdraw(x);
+    }
+
+    /// A-7: a point on the curve outside the order-r subgroup (fixture `notInSubgroup`) as the first wire commitment:
+    /// the EIP-2537 G1MSM refuses it.
+    function test_rejectsPointNotInSubgroup() public {
+        W memory x = _w("positive");
+        bytes memory q = vm.parseJsonBytes(fx, ".notInSubgroup");
+        for (uint256 i; i < 128; ++i) {
+            x.proof[i] = q[i];
+        }
         vm.expectRevert(bytes("PLONK_PRECOMPILE"));
         _withdraw(x);
     }

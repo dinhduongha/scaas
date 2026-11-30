@@ -201,6 +201,12 @@ MUTANTS = [
         "test_rejectsSecondProofOfSpentNote",
     ),
     (
+        "pool: a window of 29 roots",
+        [(P, "ROOTS = 30;", "ROOTS = 29;")],
+        sol("test_acceptsRootAtWindowEdge"),
+        "test_acceptsRootAtWindowEdge",
+    ),
+    (
         "pool: the nullifier not stored",
         [(P, "        spent[nullifier] = true;\n", "")],
         sol("test_rejectsReusedNullifier"),
@@ -235,6 +241,36 @@ MUTANTS = [
         [(V, "            mulmod(mulmod(w01, w23, R), e[4], R)\n", "            mulmod(w01, w23, R)\n")],
         sol("test_positiveControl"),
         "test_positiveControl",
+    ),
+    (
+        "verifier: public inputs >= r accepted (F-1)",
+        [(V, "            if (pi[i] >= R) return false;\n", "")],
+        sol("test_rejectsNullifierAliasPlusR"),
+        "test_rejectsNullifierAliasPlusR",
+    ),
+    (
+        "verifier: evaluations >= r accepted",
+        [(V, "            if (st.e[i] >= R) return false;\n", "")],
+        sol("test_rejectsScalarNotBelowR"),
+        "test_rejectsScalarNotBelowR",
+    ),
+    (
+        "verifier: one public input (nf) dropped from PI(zeta)",
+        [
+            (
+                V,
+                "            st.pi = addmod(st.pi, mulmod(li, pi[i], R), R);\n",
+                "            if (i != 1) st.pi = addmod(st.pi, mulmod(li, pi[i], R), R);\n",
+            )
+        ],
+        sol("test_positiveControl"),
+        "test_positiveControl",
+    ),
+    (
+        "verifier: the pairing result read as <= 1",
+        [(V, "        return uint256(bytes32(r)) == 1;\n", "        return uint256(bytes32(r)) <= 1;\n")],
+        sol("test_rejectsSwappedOpenings"),
+        "test_rejectsSwappedOpenings",
     ),
     (
         "verifier: the proof length unchecked",
