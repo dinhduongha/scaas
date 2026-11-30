@@ -30,15 +30,21 @@ public static unsafe partial class PqzNative
 
     private static (string Path, byte[] Bytes)? _image;
 
+    /// <summary>Guards <see cref="Image"/> and <see cref="LoadImage"/> (review S2-2; re-entrant).</summary>
+    private static readonly System.Threading.Lock Loading = new();
+
     /// <summary>The library's bytes, read once from <see cref="LibraryPath"/> (again only if the path changes): what
     /// <see cref="SelfTest.LibrarySha256"/> hashes and what <see cref="LoadImage"/> loads.</summary>
     public static byte[] Image
     {
         get
         {
-            string p = LibraryPath;
-            if (_image is not { } i || i.Path != p) _image = i = (p, File.ReadAllBytes(p));
-            return i.Bytes;
+            lock (Loading)
+            {
+                string p = LibraryPath;
+                if (_image is not { } i || i.Path != p) _image = i = (p, File.ReadAllBytes(p));
+                return i.Bytes;
+            }
         }
     }
 
@@ -46,16 +52,22 @@ public static unsafe partial class PqzNative
 
     /// <summary>Loads <see cref="Image"/> itself: its bytes go into a sealed anonymous file (<c>memfd_create</c>, then
     /// write, shrink and grow sealed) and the loader opens that, so a file replaced after the hash is never what runs.
-    /// Once per <see cref="LibraryPath"/>: the resolver and a caller that needs an export (the test harness's hooks) get
-    /// the same handle, one copy of the library's state.</summary>
+    /// Once per <see cref="LibraryPath"/>, under a lock: the resolver and a caller that needs an export (the test
+    /// harness's hooks) get the same handle, one copy of the library's state.</summary>
     public static IntPtr LoadImage()
     {
-        if (_loaded is { } l && l.Path == LibraryPath) return l.Handle;
-        IntPtr h = LoadBytes(Image);
-        _loaded = (LibraryPath, h);
-        return h;
+        lock (Loading)
+        {
+            if (_loaded is { } l && l.Path == LibraryPath) return l.Handle;
+            IntPtr h = LoadBytes(Image);
+            _loaded = (LibraryPath, h);
+            return h;
+        }
     }
 
+    /// <summary>The memfd stays open for the life of the process (review S2-2): the loader knows the library by the name
+    /// <c>/proc/self/fd/&lt;n&gt;</c> and returns a loaded object of that name without opening the file, so a closed
+    /// <c>n</c> reused by the next memfd would hand a later load the earlier library. One descriptor per load.</summary>
     private static IntPtr LoadBytes(byte[] b)
     {
         int fd = memfd_create("libpqz_ffi.so", MfdCloexec | MfdAllowSealing);
@@ -73,9 +85,10 @@ public static unsafe partial class PqzNative
                 throw new InvalidOperationException($"memfd seals: errno {Marshal.GetLastPInvokeError()}");
             return NativeLibrary.Load($"/proc/self/fd/{fd}");
         }
-        finally
+        catch
         {
             close(fd);
+            throw;
         }
     }
 
