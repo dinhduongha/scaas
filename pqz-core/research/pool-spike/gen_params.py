@@ -13,8 +13,8 @@ It derives, deterministically and with stdlib only:
      of q - 1, as pqz-stmt's LOG2Q), 8-byte big-endian words masked to that many bits, accepted below q;
   3. the external matrix: Cauchy M[i][j] = 1 / (x_i + y_j), x, y from SHAKE256(LABEL || "/me" || be32(try)), all 32
      distinct and every x_i + y_j != 0 (so MDS by construction); the internal diagonal mu from SHAKE256(LABEL || "/mu" ||
-     be32(try)). Each matrix M must have, for every i in 1..2t, an irreducible characteristic polynomial of M^i of
-     degree t (so the minimal polynomial is irreducible of degree t: Poseidon2's `check_minpoly_condition`; no
+     be32(try)). Each matrix M must have, for every i in 1..max(2t, R_P), an irreducible characteristic polynomial of
+     M^i of degree t (so the minimal polynomial is irreducible of degree t: Poseidon2's `check_minpoly_condition`; no
      invariant subspace of any M^i); a failed try is resampled with the next counter.
 
 Writes per set src/params/<set>.rs and, under smartcontracts/evm/test/research/pool/, Poseidon2Q<TAG>.sol (the library)
@@ -220,16 +220,16 @@ def irreducible(f):
     return y == x
 
 
-def minpoly_ok(m):
+def minpoly_ok(m, upto):
     p = m
-    for i in range(1, 2 * T + 1):
+    for i in range(1, upto + 1):
         if not irreducible(charpoly(p)):
             return False, i
         p = matmul(p, m)
     return True, 0
 
 
-def cauchy(tries):
+def cauchy(tries, upto):
     for k in range(tries):
         g = stream(b"/me" + k.to_bytes(4, "big"))
         xs = [next(g) for _ in range(2 * T)]
@@ -237,19 +237,19 @@ def cauchy(tries):
         if len(set(xs)) != 2 * T or any((a + b) % Q == 0 for a in x for b in y):
             continue
         m = [[pow((a + b) % Q, Q - 2, Q) for b in y] for a in x]
-        ok, i = minpoly_ok(m)
+        ok, i = minpoly_ok(m, upto)
         print(f"  M_E try {k}: {'ok' if ok else f'M^{i} fails the minimal-polynomial condition'}")
         if ok:
             return m, k
     raise RuntimeError("no external matrix")
 
 
-def internal(tries):
+def internal(tries, upto):
     for k in range(tries):
         g = stream(b"/mu" + k.to_bytes(4, "big"))
         mu = [next(g) for _ in range(T)]
         m = [[(1 + (mu[i] if i == j else 0)) % Q for j in range(T)] for i in range(T)]
-        ok, i = minpoly_ok(m)
+        ok, i = minpoly_ok(m, upto)
         print(f"  M_I try {k}: {'ok' if ok else f'M^{i} fails the minimal-polynomial condition'}")
         if ok:
             return mu, k
@@ -448,8 +448,11 @@ def derive():
     g = stream(b"/rc")
     rcf = [[next(g) for _ in range(T)] for _ in range(rf)]
     rcp = [next(g) for _ in range(rp)]
-    me, _ = cauchy(64)
-    mu, _ = internal(64)
+    # F-8: the invariant-subspace check covers M^i for every i up to the partial rounds (and at least 2t)
+    upto = max(2 * T, rp)
+    assert upto >= rp, f"the subspace check covers M^1..M^{upto} only, R_P = {rp}"
+    me, _ = cauchy(64, upto)
+    mu, _ = internal(64, upto)
     zeros = [[0] * 8]
     for _ in range(32):
         z = zeros[-1]
