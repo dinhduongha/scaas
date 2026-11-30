@@ -273,6 +273,12 @@ MUTANTS = [
         "test_rejectsSwappedOpenings",
     ),
     (
+        "verifier: precompile calls forward all the gas left (A-2)",
+        [(V, "            ok := staticcall(gasCap, addr,", "            ok := staticcall(gas(), addr,")],
+        sol("test_malformedProofGasBounded"),
+        "test_malformedProofGasBounded",
+    ),
+    (
         "verifier: the proof length unchecked",
         [(V, "        if (proof.length != PROOF_BYTES) return false;\n", "")],
         sol("test_rejectsShortProof"),

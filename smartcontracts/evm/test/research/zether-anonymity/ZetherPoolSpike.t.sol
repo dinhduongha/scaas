@@ -230,6 +230,19 @@ contract ZetherPoolSpikeTest is Test {
         _withdraw(x);
     }
 
+    /// A-2: a malformed proof costs a bounded amount: each precompile call forwards its own price with a margin, not
+    /// all the gas left (a failing EIP-2537 call consumes what it was given). 30 M given, at most 2 M used.
+    function test_malformedProofGasBounded() public {
+        W memory x = _w("positive");
+        x.proof[127] = bytes1(uint8(x.proof[127]) ^ 1);
+        uint256 g = gasleft();
+        vm.expectRevert(bytes("PLONK_PRECOMPILE"));
+        pool.withdraw{gas: 30_000_000}(x.root, x.nf, x.changeLeaf, x.recipient, x.w, x.relayer, x.fee, x.proof);
+        uint256 used = g - gasleft();
+        console2.log("withdraw with an off-curve proof point, 30 M given: gas used", used);
+        assertLt(used, 2_000_000);
+    }
+
     function test_rejectsShortProof() public {
         W memory x = _w("positive");
         bytes memory p = x.proof;

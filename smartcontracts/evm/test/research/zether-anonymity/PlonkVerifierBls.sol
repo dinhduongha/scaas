@@ -20,6 +20,15 @@ library PlonkVerifierBls {
     uint256 private constant P_SHIFT = 1536;
     uint256 private constant P_EVALS = 1664;
     uint256 private constant MSM_POINTS = 32;
+    // Gas forwarded to each precompile (A-2): its price with a margin, so a refused input (a failing EIP-2537 call
+    // consumes all it was given) costs a bounded amount, not the caller's whole gas. Twice the price without
+    // EIP-2537's MSM discount (12,000 per G1 point), twice the pairing price (37,700 + 32,600 per pair), and modexp
+    // (EIP-7883, a 32-byte modulus and exponent: about 4,100) bounded at 10,000. A chain pricing above these bounds
+    // refuses every proof: the spec fixes them per chain from its prices.
+    uint256 private constant GAS_MSM_32 = 2 * 32 * 12_000;
+    uint256 private constant GAS_MSM_2 = 2 * 2 * 12_000;
+    uint256 private constant GAS_PAIRING_2 = 2 * (37_700 + 2 * 32_600);
+    uint256 private constant GAS_MODEXP = 10_000;
 
     struct Ch {
         uint256 beta;
@@ -149,7 +158,7 @@ library PlonkVerifierBls {
                 mstore(p, mod(sub(R, mload(p)), R))
             }
         }
-        return _call(0x0c, m, 128);
+        return _call(0x0c, m, 128, GAS_MSM_32);
     }
 
     /// Selectors in key order q_lc[4], q_mul[2], q_hash[4], q_o, q_c, q_ecc.
@@ -234,12 +243,12 @@ library PlonkVerifierBls {
         bytes memory m = new bytes(2 * 160);
         _ptCd(m, 0, proof, P_OPEN, 1);
         _ptCd(m, 1, proof, P_SHIFT, c.u);
-        return _call(0x0c, m, 128);
+        return _call(0x0c, m, 128, GAS_MSM_2);
     }
 
     /// `e(A, [tau]_2) e(-B, [1]_2) == 1`.
     function _pairing(bytes memory a, bytes memory negB) private view returns (bool) {
-        bytes memory r = _call(0x0f, abi.encodePacked(a, VK.BETA_H, negB, VK.H), 32);
+        bytes memory r = _call(0x0f, abi.encodePacked(a, VK.BETA_H, negB, VK.H), 32, GAS_PAIRING_2);
         return uint256(bytes32(r)) == 1;
     }
 
@@ -259,8 +268,9 @@ library PlonkVerifierBls {
             acc = mulmod(acc, d[i], R);
         }
         require(acc != 0, "PLONK_ZERO_DENOMINATOR");
-        uint256 inv =
-            uint256(bytes32(_call(0x05, abi.encodePacked(uint256(32), uint256(32), uint256(32), acc, R - 2, R), 32)));
+        uint256 inv = uint256(
+            bytes32(_call(0x05, abi.encodePacked(uint256(32), uint256(32), uint256(32), acc, R - 2, R), 32, GAS_MODEXP))
+        );
         for (uint256 i = 6; i > 0; --i) {
             uint256 di = d[i - 1];
             d[i - 1] = mulmod(inv, pre[i - 1], R);
@@ -269,11 +279,15 @@ library PlonkVerifierBls {
     }
 
     /// A precompile call that must succeed with exactly `outLen` bytes (a chain without it answers "success, empty").
-    function _call(uint256 addr, bytes memory input, uint256 outLen) private view returns (bytes memory out) {
+    function _call(uint256 addr, bytes memory input, uint256 outLen, uint256 gasCap)
+        private
+        view
+        returns (bytes memory out)
+    {
         bool ok;
         out = new bytes(outLen);
         assembly ("memory-safe") {
-            ok := staticcall(gas(), addr, add(input, 32), mload(input), add(out, 32), outLen)
+            ok := staticcall(gasCap, addr, add(input, 32), mload(input), add(out, 32), outLen)
             ok := and(ok, eq(returndatasize(), outLen))
         }
         require(ok, "PLONK_PRECOMPILE");
