@@ -1209,9 +1209,9 @@ trust in its verifier) turns out unacceptable to an issuer and needs a token-pro
 - **PQZ pool spec, after its fix round and Fable's re-review (owner 2026-11-30):** the association insert of a hidden
   deposit stays at step 1 where step 1 fits 2^24 (chains with the ML-DSA precompile); where it does not, the insert
   moves to step 2, and a `CHAIN_DERIVED` token on such a chain takes the Poseidon2-matrix hash variant (step 2 ≈ 14.8 M
-  [estimate]); still two transactions, the association index stays `depositNo`. With the auditor link on, a withdraw
-  is two transactions and the payout is released only by the link transaction, so the link cannot be skipped
-  (measured first). The merged hidden withdraw's headroom on the real calldata (≈ 0.92 M down to ≈ 0.32 M in the worst
+  [estimate]); still two transactions, the association index stays `depositNo`. With the auditor link on, the payout
+  is released only by the link transaction, so the link cannot be skipped (measured first): a public withdraw is two
+  transactions, a hidden withdraw three (step A, the link, step B; the link inside step B would be ≈ 18 M, over 2^24). The merged hidden withdraw's headroom on the real calldata (≈ 0.92 M down to ≈ 0.32 M in the worst
   `CREATOR` case [estimate]) is accepted at `n2304-kmax4096`; the cases that do not fit at the other sets (the hidden
   ragequit on an opening token and the link at `n2560-kmax16384`, step 1 with a delivery on a PQZH value token) are
   restricted there, measured first.
