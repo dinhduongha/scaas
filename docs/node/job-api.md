@@ -595,35 +595,57 @@ simulation.** Status: **SPECIFIED**.
   [NODE-GEN-08](README.md#NODE-GEN-08)). (1) **Only the settlement changes it.** While journaled the job stays
   `signed` / `broadcast`, keeps its claim and its dependency rows, is never leased, takes no waiting reason, and a
   cancel or an attachment is answered by (4); a receipt at the head, its block reorged out, a bound or a verdict
-  passing change none of this. (2) **Every path goes through one step.** A receipt, the consumption read before a bump
-  or a resend, cold start, a bound or a verdict passing and a replacement deferred for work units (below) only decide
-  whether the job's operation transaction can still serve it; a cancel changes nothing ((4)). It cannot when it is gone from the mempool at
-  cold start ([NODE-LANE-04](submit-lanes.md#NODE-LANE-04)), when the job's consumption read finds its record written
-  (its wire row's read, whatever the lane's `meta` holds: step 2, step B and a link are `call` jobs with none,
-  [NODE-LANE-09](submit-lanes.md#NODE-LANE-09)), when one of its bounds has passed, or when its verdict expired or its
-  epoch passed and no renewal replaces it (a step 2's, which only its depositor authorizes,
-  [NODE-JOB-34](#NODE-JOB-34)); then nothing but the gap-filler is sent at that nonce. A read that fails decides
-  nothing that round (no bump, no resend, no gap-filler). The job changes state in one transaction, the settlement's,
-  by the hash of the final receipt: (a) one of its operation hashes (the original or a replacement): as any job's
-  receipt, `mined`, or on a revert the consumption read at that block, then `consumed` or `reverted`; (b) its
-  gap-filler, or a hash the node never journaled (only after `lane accept-nonce`,
-  [NODE-RUN-03](runbooks.md#NODE-RUN-03)): the consumption read at that final block, then the first that holds:
-  `consumed` when the record is there; `dead` when a bound ends it there (above: the block bound with
-  `POOL_REPROVE`, the time bound "expired before submit") or other final evidence holds ([NODE-JOB-31](#NODE-JOB-31));
-  `queued` under the first of [NODE-JOB-31](#NODE-JOB-31)'s reasons that holds at that block; `queued` under none,
-  leased as any job. A continuation's claim is released in that transaction when the job leaves the journal, a first
-  spend's when it is terminal. (3) **Every hash is kept.** Each hash that can settle the nonce (the original, each
-  replacement, each gap-filler) is stored with its kind before it is sent and kept until the settlement (`pool_nonce_tx`,
+  passing, a deny-list entry ([NODE-OPS-14](ops.md#NODE-OPS-14)) and its parent's or pair's failure change none of
+  this: [NODE-JOB-32](#NODE-JOB-32)'s `POOL_PARENT_FAILED` reads the child's state under the group's row lock and
+  leaves a journaled child, released by its own records, to its settlement. (2) **Every path goes through one step.**
+  A receipt, a stuck round before a bump or a resend, cold start, a bound or a verdict passing and a replacement
+  deferred for work units (below) only decide whether the job's operation transaction can still serve it; a cancel
+  changes nothing ((4)). Each stuck round first makes the job's consumption read (its wire row's, whatever the lane's
+  `meta` holds: step 2, step B and a link are `call` jobs with none, [NODE-LANE-09](submit-lanes.md#NODE-LANE-09)); a
+  read that fails decides nothing that round (no bump, no resend, no gap-filler, an existing gap-filler's bump
+  included). The operation cannot serve when it is gone from the mempool at cold start
+  ([NODE-LANE-04](submit-lanes.md#NODE-LANE-04)), when that read finds its record written, when one of its bounds has
+  passed, when its verdict expired or its epoch passed and no renewal replaces it (a step 2's, which only its
+  depositor authorizes, [NODE-JOB-34](#NODE-JOB-34)), or when its replacement, its work units reserved (below), fails
+  the job's simulation (below; `UnknownAspRoot` included) or the gas fit ([NODE-JOB-34](#NODE-JOB-34)) before it is
+  sent. Then nothing but the gap-filler is sent at that nonce, for good: the decision is the gap-filler's row in
+  `pool_nonce_tx` ((3)), written when the decision is made, also while the fee cap keeps that gap-filler unsent (it is
+  sent once the cap allows), and read before any replacement, after a restart or a reorg too. **The winner** is the
+  transaction at the lane's nonce in a final block, with its receipt (hash, status, block hash): found through the
+  kept hashes ((3)) or, when none has a receipt while the lane's count at a final block is past the nonce (a restored
+  store whose backup predates the winning replacement, [RB-08](runbooks.md#rb-08-restore); `lane accept-nonce` adopts
+  only nonces past `journal_max`, [NODE-RUN-03](runbooks.md#NODE-RUN-03)), through the lane's address and nonce: the
+  first final block whose count passes it and its transaction from the lane at that nonce. That read, and every read
+  the settlement makes at that block below, is agreed as the indexer agrees events
+  ([NODE-IDX-01](indexer-feeds.md#NODE-IDX-01)): at least `finality_quorum` endpoints return the same complete answer
+  at the same final block hash ([ARCH-POS-15](../decisions.md#ARCH-POS-15)'s per-node agreement over the whole read),
+  another winning hash or status a disagreement; a disagreement or a failed read settles nothing that round, the
+  journal, rows and claim kept. The job changes state in one transaction, the settlement's, by the winner: (a) one of
+  its operation hashes (the original or a replacement): `mined`; on a revert the consumption read at that block, then
+  `consumed`, else `dead` with `POOL_REPROVE` when [NODE-JOB-31](#NODE-JOB-31)'s final evidence holds there (an
+  original past its block bound included), else `reverted`, the reverted receipt and its cost kept either way; (b) its
+  gap-filler or any other winner (a hash it never journaled, after a restore): the consumption read at that final
+  block, then the first that holds: `consumed` when the record is there; `dead` when a bound ends it there (above: the
+  block bound with `POOL_REPROVE`, the time bound "expired before submit") or other final evidence holds there
+  ([NODE-JOB-31](#NODE-JOB-31)); `queued` under the first of [NODE-JOB-31](#NODE-JOB-31)'s reasons that holds at the
+  canonical head when the settlement is written (the verifier, clock and work budget then current, not those at the
+  winner's block); `queued` under none, leased as any job. A winner that is neither the job's operation nor a 0-value
+  self-send of the lane is also foreign use of the lane key ([RB-04](runbooks.md#rb-04-foreign-nonce)). A
+  continuation's claim is released in that transaction when the job leaves the journal, a first spend's when it is
+  terminal. (3) **Every hash is kept.** Each hash that can settle the nonce (the original, each replacement, each
+  gap-filler) is stored with its kind before it is sent and kept until the settlement (`pool_nonce_tx`,
   [NODE-STO-11](store.md#NODE-STO-11)), so a restart, however late, asks each one for its receipt and finds the winner.
   (4) <a id="pool-answers"></a>**Answers by state.** A cancel and an attachment are answered by the job's state at the
   request, read under the job row's lock (a group's rows' lock for a group, [NODE-JOB-32](#NODE-JOB-32)); a pool job is
-  never on the mesh, so never published. The identical-attachment column comes first:
+  never on the mesh, so never published. An attachment is answered in one order in every state: fields equal to one
+  this job accepted `200`, the current snapshot, no dispatch; else, while an accepted one is usable
+  ([NODE-JOB-36](#NODE-JOB-36)), `409 IDEMPOTENCY_MISMATCH`; else the last column:
 
-  | State at the request | Cancel ([NODE-JOB-07](#NODE-JOB-07)) | Attachment with a `payload_hash` this job accepted | Any other attachment ([NODE-JOB-35](#NODE-JOB-35)) |
-  |---|---|---|---|
-  | `queued`, `leased` | `cancelled`; until its group's parent is journaled, with every other job of the group, all or none: a member `signed` / `broadcast` makes it `409 TOO_LATE`, nothing changed, and a terminal member is left as it is; a link whose dependency row marks its parent journaled `409 TOO_LATE` | `200`, the current snapshot, no dispatch | `409 IDEMPOTENCY_MISMATCH` while an accepted one is usable ([NODE-JOB-36](#NODE-JOB-36)); else the route's checks: accepted only under `POOL_REQUEST_AUTH`, `422 REQUEST_AUTH_REFUSED` with `QUORUM_UNFIT` under `POOL_QUORUM_UNFIT`, `NOT_WAITING` otherwise |
-  | journaled (`signed`, `broadcast`) | `409 TOO_LATE {state}`, nothing changed | as above | `409 IDEMPOTENCY_MISMATCH` while an accepted one is usable, else `422 REQUEST_AUTH_REFUSED` (`NOT_WAITING`) |
-  | terminal | `409 TOO_LATE {state}` | as above | `422 REQUEST_AUTH_REFUSED` (`NOT_WAITING`) |
+  | State at the request | Cancel ([NODE-JOB-07](#NODE-JOB-07)) | Any other attachment ([NODE-JOB-35](#NODE-JOB-35)) |
+  |---|---|---|
+  | `queued`, `leased` | `cancelled`; until its group's parent is journaled, with every other job of the group, all or none: a member `signed` / `broadcast` makes it `409 TOO_LATE`, nothing changed, and a terminal member is left as it is; a link whose dependency row marks its parent journaled `409 TOO_LATE` | the route's checks: accepted only under `POOL_REQUEST_AUTH`, `422 REQUEST_AUTH_REFUSED` with `QUORUM_UNFIT` under `POOL_QUORUM_UNFIT`, `NOT_WAITING` otherwise |
+  | journaled (`signed`, `broadcast`) | `409 TOO_LATE {state}`, nothing changed | `422 REQUEST_AUTH_REFUSED` (`NOT_WAITING`) |
+  | terminal | `409 TOO_LATE {state}` | `422 REQUEST_AUTH_REFUSED` (`NOT_WAITING`) |
 
   Pins: a step 2 gap-filled at cold start, before its gap-filler is final: still `signed`, a cancel `409 TOO_LATE`,
   its `valid_until` passing ends it only at the settlement, a fresh proof's step 2 of the same credit skipped (also
@@ -643,7 +665,25 @@ simulation.** Status: **SPECIFIED**.
   accepted and the step 2 completed; that step 2 broadcast with its verdict expired, its nonce unsettled: no renewal,
   the gap-filler sent, a new attachment `422 REQUEST_AUTH_REFUSED` (`NOT_WAITING`), the attachment it accepted before
   its journal, posted again (its response lost), `200` with the current snapshot and no dispatch; the original final
-  first, where its verdict held: `mined`, no attachment taken.
+  first, where its verdict held: `mined`, no attachment taken; a queued local step A whose compatible step A landed
+  through another sender, its step B released and `broadcast`, then a deny-list entry for the pool's call target: the
+  step A `dead`, the step B still `broadcast` with its claim, then its original final: `mined`; a stuck step 2 at the
+  fee cap that observes another sender's completion: the gap-filler's row written, nothing sent; then a restart, the
+  completion reorged out, the credit pending, the cap raised: the gap-filler sent, zero operation bumps; the final
+  block's hash agreed by the quorum while the endpoints differ on the hash at the nonce (the first one the operation's
+  success, another the gap-filler): nothing settled, journal and claim kept, settled once they agree; a backup taken
+  just after the original's journal at `n` (`journal_max = n`), a replacement at `n` signed after it and winning, the
+  backup restored with the pending count `n + 1`: the winner found by the lane's address and nonce, settled by (b)
+  (`consumed`), an incomplete read keeping the row and claim; a step 2 operation past its `validUntilBlock`, the
+  gap-filler sent, the credit pending at the final block: the original winning reverted, `dead` with `POOL_REPROVE`,
+  its receipt and cost kept; the gap-filler winning, the same `dead`; a journaled withdraw with a current verdict whose
+  association root is evicted: the replacement's simulation refused, zero operation replacements, the gap-filler sent,
+  at settlement `queued` under `POOL_ROOT_STALE`; the consumption read failing on the round that would bump an existing
+  gap-filler: no send that round; a gap-filler included at `H` while the quorum fits and the verifier changed to an
+  unfit quorum before `H` is final: `queued` under `POOL_QUORUM_UNFIT`, no `POOL_REQUEST_AUTH` event, also after a
+  restart past both; a step 2 settled `mined` with its accepted request unexpired and its verifier and epoch current:
+  that attachment again `200`, a different one `409 IDEMPOTENCY_MISMATCH`, a different one once the accepted one is no
+  longer usable `422 REQUEST_AUTH_REFUSED` (`NOT_WAITING`).
 - **Admission after acceptance.** At lease and at release (reads at the pinned block, never an HTTP answer): a first
   spend needs its nullifier unspent, a link its link record present and not landed, a step B its step-A record
   unconsumed and, with the link, the link landed, a step 2 its credit unconsumed. A record already written is the job's
@@ -776,7 +816,7 @@ prerequisite records are canonical; a fee-deferred parent is sent only after its
   step-A record and, on a link token, the landed link; for a link its pending link record `poolLink(nf)`, present and
   not linked, whose fields its statement reads; with the same chain, token and nullifier. Until then the child waits
   under `POOL_PARENT_PENDING` ([NODE-JOB-31](#NODE-JOB-31)). A parent that fails (`reverted`, `dead`) releases nothing: the child is `dead` with
-  `POOL_PARENT_FAILED` and the pair is reported failed; so is a child whose prerequisite can no longer arrive, read at a
+  `POOL_PARENT_FAILED` (a journaled child only at its settlement, [NODE-JOB-30](#pool-settlement)) and the pair is reported failed; so is a child whose prerequisite can no longer arrive, read at a
   final block: its nullifier's first spend landed without the record it needs (a ragequit or an unlinked withdraw
   writes no link record, a withdraw no step-A record). If the state at release no longer matches the child's proof (an
   auditor key rotated or replaced, the recipient's key rotated), [NODE-JOB-31](#NODE-JOB-31)'s `POOL_REPROVE` rule

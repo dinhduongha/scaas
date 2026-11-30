@@ -411,7 +411,8 @@ CREATE TABLE pool_spend_claim (chain_key TEXT NOT NULL, token TEXT NOT NULL,
   job_uid BIGINT NOT NULL, PRIMARY KEY (chain_key, token, class, claim_key));
 -- every hash a journaled pool job's nonce can settle by (NODE-JOB-30 "Settlement" (3)): the original, each replacement,
 -- each gap-filler; written before that hash is sent (no row, no send), in the journal transaction for the original;
--- deleted in the settlement transaction, never by feed retention
+-- a gap-filler's row is also the decision that only gap-fillers follow at that nonce, written when it is made, even
+-- while the fee cap keeps it unsent; deleted in the settlement transaction, never by feed retention
 CREATE TABLE pool_nonce_tx (chain_key TEXT NOT NULL, lane_label TEXT NOT NULL, outer_nonce BIGINT NOT NULL,
   tx_hash TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('operation', 'gap_filler')), job_uid BIGINT NOT NULL,
   PRIMARY KEY (chain_key, lane_label, outer_nonce, tx_hash));

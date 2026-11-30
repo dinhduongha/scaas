@@ -1872,8 +1872,9 @@ verdict over it is held (a single key's, or parts reaching the threshold) whose 
 When it stops being usable, the job returns to `POOL_REQUEST_AUTH` with its proof retained and accepts new fields at
 once, except a step 2 still journaled (`signed` / `broadcast`): it returns only at its nonce's settlement and answers an
 attachment meanwhile by the node's table of answers by state
-([NODE-JOB-30](../../node/job-api.md#pool-settlement)), and the submitter acts on the `POOL_REQUEST_AUTH` job event
-that follows: (a) at `expiresAt` with no verdict held, the node stops dispatching that request (VS-4 refuses work on it) but
+([NODE-JOB-30](../../node/job-api.md#pool-answers)), and the submitter attaches only on a `POOL_REQUEST_AUTH` job
+event, which that settlement writes only when it takes that wait (a successful original ends `mined`). It stops being
+usable: (a) at `expiresAt` with no verdict held, the node stops dispatching that request (VS-4 refuses work on it) but
 keeps its verified parts and still fetches delayed results by id (VS-21, within VS-23's retention) for the same
 verdict digest while that digest's `validUntil` and epoch are current, assembling them (VS-52) with any later part over
 it; the first usable verdict, over the old digest or a replacement's, is used (no signature binds when the node
@@ -2331,8 +2332,10 @@ sequenceDiagram
     authority by request class: step 1 and a ragequit by their unexpired `pqzAuth` / `poolAuth`, a `poolNoteOut` by
     either authorized subject (the node's bound lane key included), a step 2 only by the depositor's signer on the
     wallet side (never a subject key on the node, NODE-GEN-01), held `waiting` (`POOL_REQUEST_AUTH`) with its proof
-    until that request is attached (item 51), and returned there with the proof kept, a replacement accepted at once,
-    when the attached request stops being usable: at its `expiresAt` with no verdict held (dispatch stopped, its verified
+    until that request is attached (item 51), and returned there with the proof kept, a replacement accepted at once
+    (a step 2 still journaled: only at its nonce's settlement, answered meanwhile by NODE-JOB-30's table of answers,
+    its submitter attaching only on a `POOL_REQUEST_AUTH` job event; Codex node review R6-10), when the attached
+    request stops being usable: at its `expiresAt` with no verdict held (dispatch stopped, its verified
     parts kept and delayed results for the same digest still collected while that digest is current), when a held
     verdict expires or its epoch passes, or when the token's verifier or epoch changes (old-epoch results discarded;
     `POOL_QUORUM_UNFIT` first when the new quorum does not fit) (Codex R2-10, R3-8, R4-7, R5-3, R6-2, R7-4, R7-5;

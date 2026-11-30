@@ -668,14 +668,17 @@ if not stuck (elapsed < stuck_after_secs): continue
 count = chain.nonce_at(lane, latest)        ; on RPC error: no bump this round, continue   (fail closed)
 if count > n:                                         # outer nonce used by a tx we no longer track
     remove; if meta: classify; continue
-    # a pool job: tracked until the block that used n is final, then settled by its kept hashes (pool_nonce_tx)
+    # a pool job: tracked until the block that used n is final, then settled by NODE-JOB-30's winner
+    # (its kept hashes, else the lane's address and nonce), read under the finality quorum
 if s.work is a pool job:                             # by its NODE-JOB-30 wire row, whatever meta holds
-    if n carries its gap-filler: bump the gap-filler, its hash stored first; continue
-    serve = its consumption read, bounds, verdict   ; on RPC error: no bump, no gap-filler this round, continue
-    if not serve:                                     # step 2, step B, a link: meta None, read here all the same
-        store the gap-filler's hash (pool_nonce_tx), replace at n with it; no report   # settlement classifies
-        keep tracking every hash of n; continue
-    bump the operation, its hash stored first (a renewed verdict where its class renews, NODE-JOB-34); continue
+    serve = its consumption read, bounds, verdict   ; on RPC error: nothing this round (no gap-filler bump), continue
+    if serve and n has no gap-filler row (pool_nonce_tx):   # the decision survives restart, reorg and the fee cap
+        reserve the replacement's work units (short: deferred, keep tracking); renew its verdict where its class
+        renews (NODE-JOB-34); simulate it, check its gas fit   ; on RPC error: nothing this round, continue
+        if both pass: bump the operation, its hash stored first; continue
+    # cannot serve (a refused simulation or gas fit included), or decided before: only gap-fillers from here
+    store the gap-filler's hash (pool_nonce_tx) first, also when the fee cap keeps it unsent; replace at n with it
+    once the cap allows; no report; keep tracking every hash of n; continue          # settlement classifies
 if s.work.meta is Some(m):
     v = metaNonce(m.from, m.batch)          ; on RPC error: no bump this round, continue   (fail closed)
     if v > m.nonce:                                   # consumed — before EVERY bump
