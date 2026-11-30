@@ -1195,6 +1195,9 @@ The round `gas-8037` carries it out:
   in mode 1 (a Remove must replace the keys the removed member knew; healing is a path commit). The mode is fixed at
   creation in the signed record, shown by clients ("adds members without refreshing keys"); a path-less Add to a mode 1
   session is refused by name.
+- **512 sessions with ML-DSA-87 authors (owner 2026-11-30):** the worst Adds commit (a reached tree, 32 admins replaced,
+  4,124 B of info) is 17.03 M regular at 20 changes, over 2^24; the contract keeps 20 for 512, and the SDK splits such a
+  commit into commits of at most 16 Adds (the 2a rule: Adds over the per-transaction cap are split by the SDK).
 **Status.** SPECIFIED; the round is PLANNED (branch `gas-8037`).
 **Why.** The SDK held whole estimates to 2^24 where only regular gas is capped (the user-profiles W8 e2e on anvil 1.9.0:
 a UA registration of 5.998 M regular + 15.23 M state refused), and every figure pinned before EIP-8037's state gas was
