@@ -1184,7 +1184,8 @@ trust in its verifier) turns out unacceptable to an issuer and needs a token-pro
 - **Zether pool spec answers (owner 2026-11-30):** the state in the token, the pool bodies and Poseidon in linked
   external libraries; the hidden-amount withdraw ships in the same release as the hidden deposit; the regulated Zether
   kinds are 10 / 11 (the "12 / 13" above names the PQZ ids); the shared payment KEM record is defined once, in the Zether
-  pool spec (ZAP-54), and the PQZ pool spec takes its family 2.
+  pool spec (ZAP-54), and the PQZ pool spec takes its family 2. Accepted risk: a forged Zether pool withdraw proof (a setup or
+  soundness failure) can drain the token's `SHIELD_POOL` up to `totalShielded`; no on-chain bound or rate limit.
 - **No software Zether verify on EVM:** every EVM target has EIP-2537 ([NET-EVM-06](networks/evm.md#NET-EVM-06), Change 2026-11-30), so
   the research item above for an EVM software path is dropped; Zether and its pool run wherever EIP-2537 is.
 
