@@ -281,3 +281,68 @@ fn inflation_bindings() {
         assert_eq!(why(&s, &w), Some(want), "{name}");
     }
 }
+
+/// E-1: a note whose label is 0^8 (the empty and the excluded leaf value) does not prove membership at an empty slot
+/// of the association tree: the leaf is H_asp(label)
+#[test]
+fn zero_label_is_no_member() {
+    let (s, mut w) = fixture::withdraw(true, 0);
+    assert!(roundtrip(&s, &w, &p(), None).is_ok(), "positive control");
+    let mut pool = fixture::pool();
+    w.note.label = [Fq::ZERO; 8];
+    let i = pool.tree.insert(w.note.leaf(&s.pool));
+    let mut s1 = s.clone();
+    s1.root = pool.tree.root;
+    s1.nf = w.note.nf(&s.pool, i as u64);
+    s1.change = rel::leaf_of(
+        &s.pool,
+        w.change_v,
+        &w.note.label,
+        &w.change_a,
+        &w.change_rho,
+    );
+    w.idx = i as u64;
+    w.path = pool.tree.path(i);
+    w.asp_idx = 6;
+    w.asp_path = pool.asp.path(6);
+    assert_eq!(
+        why(&s1, &w),
+        Some(Why::LinearSum),
+        "the zero label at an empty slot"
+    );
+}
+
+/// E-2: an exclusion voids the association roots before it: the excluded note's proof against the earlier root still
+/// verifies (no relation can stop it), and the contract's window refuses that root
+#[test]
+fn exclusion_voids_older_association_roots() {
+    let pool = fixture::pool();
+    let (s, w) = fixture::withdraw(true, 0);
+    let mut win = rel::AspRoots::default();
+    win.push(pool.asp.root);
+    assert!(
+        win.accepts(&s.asp_root.unwrap()),
+        "positive control: the current root"
+    );
+    let pf = prove(&s, &w, &p(), None);
+    // the issuer excludes note 5's label: its leaf zeroed
+    let mut asp = pool_spike::hash::Tree::new();
+    for (i, n) in pool.notes.iter().enumerate() {
+        asp.insert(if i == 5 {
+            [Fq::ZERO; 8]
+        } else {
+            rel::asp_leaf(&s.pool, &n.label)
+        });
+    }
+    win.exclude(asp.root);
+    assert_eq!(
+        verify(&s, &pf, &p(), None),
+        Ok(()),
+        "the proof against the earlier root verifies"
+    );
+    assert!(
+        !win.accepts(&s.asp_root.unwrap()),
+        "a root from before the exclusion accepted"
+    );
+    assert!(win.accepts(&asp.root));
+}

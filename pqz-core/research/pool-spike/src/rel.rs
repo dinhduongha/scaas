@@ -61,6 +61,8 @@ pub enum Mutant {
     DropBit,
     /// the path selection's copy of each bit unbound from the bit (A-4: a path-select constraint dropped)
     DropSel,
+    /// the association leaf the raw label, not H_asp(label) (E-1)
+    DropAspLeaf,
 }
 
 /// The pool's ragequit mode, a token-creation option (E-3, owner 2026-11-30).
@@ -148,6 +150,44 @@ pub fn leaf_of(pool: &Dom, v: u64, label: &D8, a: &D8, rho: &D8) -> D8 {
 /// the leaf of the value's limbs as field values (a cheat's non-canonical limbs)
 pub fn leaf_limbs(pool: &Dom, v: [Fq; 2], label: &D8, a: &D8, rho: &D8) -> D8 {
     hash::sponge(TAG_LEAF, pool, &[&v[..], label, a, rho].concat())
+}
+
+/// E-1: the label of the pool's deposit number `n`, derived by the contract (unique; a hash output, so never the
+/// empty leaf 0^8 but with negligible probability)
+pub fn label_of(pool: &Dom, n: u64) -> D8 {
+    hash::sponge(hash::TAG_LABEL, pool, &[Fq(n)])
+}
+
+/// E-1: the association tree's leaf of a label: a tagged hash, so the empty and the excluded value 0^8 is no label's
+/// leaf
+pub fn asp_leaf(pool: &Dom, label: &D8) -> D8 {
+    hash::sponge(hash::TAG_ASP, pool, label)
+}
+
+/// E-2, the contract's association-root window (a model of the state rule the relation relies on): the last `WINDOW`
+/// roots are accepted, and an exclusion voids every root before it (in-flight proofs against them are retried)
+#[derive(Default)]
+pub struct AspRoots {
+    roots: std::collections::VecDeque<D8>,
+}
+
+impl AspRoots {
+    pub const WINDOW: usize = 30;
+    /// an admission's new root
+    pub fn push(&mut self, r: D8) {
+        if self.roots.len() == Self::WINDOW {
+            self.roots.pop_front();
+        }
+        self.roots.push_back(r);
+    }
+    /// an exclusion's new root: the window restarts from it (every older root void, an exclusion epoch)
+    pub fn exclude(&mut self, r: D8) {
+        self.roots.clear();
+        self.roots.push_back(r);
+    }
+    pub fn accepts(&self, r: &D8) -> bool {
+        self.roots.contains(r)
+    }
 }
 
 pub fn cw_of(pool: &Dom, w: u64, rho_w: &D8) -> D8 {
@@ -414,6 +454,9 @@ impl Rel for NoteOut {
 pub struct Ragequit {
     pub pool: Dom,
     pub mode: Mode,
+    /// the depositor UA (bytes32): the signer, a PQ signing UA (CTR-PQZ-12, owner 2026-11-30), and the payout's
+    /// account; the contract checks that the label is this UA's deposit and verifies its signature
+    pub depositor: [u8; 32],
     pub idx: u64,
     pub cm: D8,
     pub label: D8,
@@ -445,6 +488,7 @@ impl Rel for Ragequit {
     fn bytes(&self, m: Option<Mutant>) -> Vec<u8> {
         let mut o = POOL_LABEL.to_vec();
         put(&mut o, &self.pool);
+        o.extend_from_slice(&self.depositor);
         o.extend_from_slice(&self.idx.to_be_bytes());
         put(&mut o, &self.cm);
         put(&mut o, &self.label);
@@ -602,7 +646,15 @@ pub fn withdraw(s: &Withdraw, w: &WithdrawWit, ell: usize, m: Option<Mutant>) ->
         b.eq_pub8(&nf, &s.nf);
     }
     if let Some(ar) = &s.asp_root {
-        let (r, _) = b.path(&label, w.asp_idx, &w.asp_path);
+        let (r, _) = {
+            // E-1: the association leaf is H_asp(label), never the raw label
+            let leaf = if m == Some(Mutant::DropAspLeaf) {
+                label.clone()
+            } else {
+                b.sponge(hash::TAG_ASP, &pool, &label)
+            };
+            b.path(&leaf, w.asp_idx, &w.asp_path)
+        };
         if m != Some(Mutant::DropAsp) {
             b.eq_pub8(&r, ar);
         }
@@ -759,7 +811,7 @@ pub mod fixture {
     pub fn note(i: u64, v: u64) -> Note {
         Note {
             v,
-            label: d8("label", i),
+            label: label_of(&pool_dom(), i),
             nk: d8("nk", i),
             rho: d8("rho", i),
         }
@@ -780,7 +832,7 @@ pub mod fixture {
         let mut asp = Tree::new();
         for n in &notes {
             tree.insert(n.leaf(&pool_dom()));
-            asp.insert(n.label);
+            asp.insert(asp_leaf(&pool_dom(), &n.label));
         }
         Pool { tree, asp, notes }
     }
@@ -888,6 +940,7 @@ pub mod fixture {
             Ragequit {
                 pool: pool_dom(),
                 mode,
+                depositor: [0x44; 32],
                 idx: i as u64,
                 cm: p.tree.leaves[i],
                 label: n.label,
@@ -914,7 +967,7 @@ pub mod fixture {
         let v = 987_654_321_987u64;
         let pk = uniform_pk(&mut rng);
         let (ct, cw) = encrypt_to(&mut rng, vec![pk], v);
-        let (label, a, rho) = (d8("label-in", 0), d8("a-in", 0), d8("rho-in", 0));
+        let (label, a, rho) = (label_of(&pool_dom(), 6), d8("a-in", 0), d8("rho-in", 0));
         let s = NoteIn {
             pool: pool_dom(),
             ct,

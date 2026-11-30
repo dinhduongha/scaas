@@ -103,3 +103,15 @@ fn a_note_is_paid_out_once() {
         );
     }
 }
+
+/// CTR-PQZ-12 (owner 2026-11-30): the depositor UA (the signer, a PQ signing UA) is a public input: a proof made for
+/// one depositor does not verify for another
+#[test]
+fn depositor_is_bound() {
+    let (s, w) = fixture::ragequit(3, false, Mode::Lineage);
+    let pf = prove(&s, &w, &p(), None);
+    assert_eq!(verify(&s, &pf, &p(), None), Ok(()), "positive control");
+    let mut s1 = s.clone();
+    s1.depositor[0] ^= 1;
+    assert_eq!(verify(&s1, &pf, &p(), None), Err(Why::Pow));
+}

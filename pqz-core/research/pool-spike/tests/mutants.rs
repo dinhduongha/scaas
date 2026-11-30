@@ -102,6 +102,31 @@ fn mutants() {
         both(name, |m| ok(&sc, &wc, m), mu);
     }
     both(
+        "the zero label at an empty association slot",
+        |m| {
+            let (s0, mut w1) = fixture::withdraw(true, 0);
+            let mut pool = fixture::pool();
+            w1.note.label = [Fq::ZERO; 8];
+            let i = pool.tree.insert(w1.note.leaf(&s0.pool));
+            let mut s1 = s0.clone();
+            s1.root = pool.tree.root;
+            s1.nf = w1.note.nf(&s0.pool, i as u64);
+            s1.change = rel::leaf_of(
+                &s0.pool,
+                w1.change_v,
+                &w1.note.label,
+                &w1.change_a,
+                &w1.change_rho,
+            );
+            w1.idx = i as u64;
+            w1.path = pool.tree.path(i);
+            w1.asp_idx = 6;
+            w1.asp_path = pool.asp.path(6);
+            ok(&s1, &w1, m)
+        },
+        Mutant::DropAspLeaf,
+    );
+    both(
         "amount off by one",
         |m| {
             let mut s1 = s.clone();

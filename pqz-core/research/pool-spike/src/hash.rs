@@ -13,6 +13,10 @@ pub const TAG_LEAF: u64 = 1;
 pub const TAG_NF: u64 = 2;
 pub const TAG_ADDR: u64 = 3;
 pub const TAG_CW: u64 = 4;
+/// the association tree's leaf H_asp(label) (E-1)
+pub const TAG_ASP: u64 = 5;
+/// the label the contract derives from its deposit counter (E-1)
+pub const TAG_LABEL: u64 = 6;
 pub const DEPTH: usize = 32;
 
 /// the six domain words of a sponge's capacity (after the tag and the input length)
