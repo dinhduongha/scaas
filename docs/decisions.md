@@ -1173,6 +1173,13 @@ The round `gas-8037` carries it out:
   today's bounds and gas, its extra read measured); the record's typehash and the vectors change, every client reads the
   session's size. The round measures both sizes (regular, state, total; 2^24 and the 60 M / 200 M blocks) and sets
   `TREE_CHANGES_MAX` per size where 1024 needs a lower one; the change lands in the round's contract release.
+- **After tasks 1–2 (owner 2026-11-30):** (1) `TokenCall`'s 500,000 bound caps the call's regular gas only: under
+  EIP-8037 a callee draws state gas from the transaction's reservoir, which no call can cap (measured: a hostile token
+  under the cap drew 3,035,520 state gas); the bound is re-stated so, the total exposure stays bounded by the gas limit
+  the sender sets, and the node sets a state-gas allowance per DEX settlement job (a node guarantee, in the node's
+  spec); the settlement still fails closed (`MatchFailed`); the DEX stays open to any token. (2) A 1024-leaf session
+  refuses ML-DSA-87 authors (its commits miss 2^24 regular whatever `TREE_CHANGES_MAX` is: the tree check alone ≈ 17.8 M
+  with ML-DSA-87); ML-DSA-65 fits every row; a 512 session keeps ML-DSA-87.
 **Status.** SPECIFIED; the round is PLANNED (branch `gas-8037`).
 **Why.** The SDK held whole estimates to 2^24 where only regular gas is capped (the user-profiles W8 e2e on anvil 1.9.0:
 a UA registration of 5.998 M regular + 15.23 M state refused), and every figure pinned before EIP-8037's state gas was
