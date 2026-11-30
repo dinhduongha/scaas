@@ -111,7 +111,8 @@ MUTANTS = [
     ),
     (
         "EXTRA (l): a refused self-relay keeps its nonce",
-        [(SU, "    if detail == InFlight::SimRefused {\n        give_back_nonce(sdk, &row);\n", "    if false {\n")],
+        # only the give-back removed: the block's EXTRA (i) line stays, so the nonce assertion is the one that fails
+        [(SU, "        give_back_nonce(sdk, &row);\n", "")],
         lib("sim_refused_is_written_and_followed"),
     ),
     (
