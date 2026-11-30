@@ -9,3 +9,21 @@ mutants z2c-rs (circuit) | 1f5eb8ed7 | 0 | 4 mutants, 4 killed
 mutants z2c-sol (pool, verifier) | 90babf768 | 0 | 7 mutants, 7 killed
 format.sh --check sol toml py; rustfmt --check of the crate | 378df487a | 0 | ok
 docs_check check / paths / test_docs_check | c8d99d051 + Z5 | 0 | 0 errors / 0 paths / ok
+# fix round of the spike review (2026-11-30; full output in the git-ignored -fix-*.log beside this file)
+cargo test (crate) | be015aada | 0 | 23 passed (1 lib KAT, 22 tests/withdraw.rs)
+cargo clippy --all-targets -D warnings, without / with --features fixed-seed | 4b8d5b221 | 0 | 0 warnings
+cargo deny --locked --offline check (cargo-deny 0.20.2) | be015aada | 0 | advisories, bans, licenses, sources ok
+deps_current.py (ARCH-POS-30) | be015aada | 0 | 497 rows: 0 fail, 67 held (6 ark-* rows of this crate), 0 expired; without the ark-* row: 6 fail
+bin/gen --features fixed-seed into a temp dir, cmp with the committed files | 4b8d5b221 | 0 | 3 of 3 byte-identical
+bin/gen figures | 4b8d5b221 | 0 | gates 8185 (hash2 195), domain 8192, srs_size 8194 (8195 G1 powers), 2 G2 powers, 6 inputs; proof 1984 B wire / 977 B compressed
+forge test test/research/zether-anonymity (forge 1.9.0 6056c584, isolate) | be015aada | 0 | 31 passed
+forge gas: verify, its own transaction | be015aada | 0 | 487432 regular
+forge gas: hash2 tx / chain(0) / chain(32) | be015aada | 0 | 84978 / 17304 / 2231207 regular: 32 permutations 2213903
+forge gas: insert at index 5 / ring full / first insert | be015aada | 0 | 2713983 + 195840 / 2689693 + 97920 / 2738273 + 3427200 (regular + state)
+forge gas: withdraw (pool part), ring filling / ring full | be015aada | 0 | 3215260 + 293760 / 3176735 + 195840 (regular + state)
+forge gas: withdraw with an off-curve proof point, 30 M given | be015aada | 0 | 911929 used (29584335 before A-2)
+runtime size (forge artifacts, deployedBytecode) | be015aada | 0 | ZetherPoolSpike 45313 B, PoseidonHarness 33006 B, VerifierHarness 11232 B
+mutants fix-rs-1 / -2 / -3 (circuit, transcript, prover) | a44c0218b | 1 / 1 / 0 | 5 / 5 / 6 run: 15 killed; -2's transcript row equivalent (survived), replaced by -3's (killed)
+mutants fix-sol-1 / -2 / -3 (pool, verifier) | be015aada | 0 | 6 / 6 / 6 run: 18 killed
+format: rustfmt --check of the crate, forge fmt --check, format.sh --check py toml | 4b8d5b221 | 0 | ok
+docs_check check / paths / test_docs_check | note commit | 0 | 0 errors / 0 paths / ok

@@ -140,13 +140,17 @@ MUTANTS = [
         rs("nullifier_bound_to_position"),
         "nullifier_bound_to_position",
     ),
+    # the first form, `domain_size as u32` into h[8..12], is equivalent (the same bytes as the u64 below 2^32;
+    # fix-rs-2 record): this one is the 32-bit layout, 4 + 4 + 4 bytes
     (
-        "transcript: domain_size at the 32-bit width",
+        "transcript: the header at the 32-bit layout (4 + 4 + 4 bytes)",
         [
             (
                 TR,
-                "    h[4..12].copy_from_slice(&domain_size.to_be_bytes());\n",
-                "    h[8..12].copy_from_slice(&(domain_size as u32).to_be_bytes());\n",
+                "    h[4..12].copy_from_slice(&domain_size.to_be_bytes());\n"
+                "    h[12..20].copy_from_slice(&num_inputs.to_be_bytes());\n",
+                "    h[4..8].copy_from_slice(&(domain_size as u32).to_be_bytes());\n"
+                "    h[8..12].copy_from_slice(&(num_inputs as u32).to_be_bytes());\n",
             )
         ],
         rs("pool_transcript_pins_widths_and_equals_jellyfish"),

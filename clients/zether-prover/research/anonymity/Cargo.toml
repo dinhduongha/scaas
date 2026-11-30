@@ -18,7 +18,9 @@ license = "LicenseRef-Vegan-Community-1.0"
 # their siblings by tag, and a `rev` source here would be a second copy of jf-relation / jf-pcs whose types do not
 # unify with jf-plonk's (controller call, A-9).
 # `test-srs`: the seeded universal_setup_for_testing of every proof here; a product prover must not carry the feature.
-jf-plonk = { git = "https://github.com/EspressoSystems/jellyfish", tag = "jf-plonk-v0.8.0", version = "0.8.0", features = ["test-srs"] }
+jf-plonk = { git = "https://github.com/EspressoSystems/jellyfish", tag = "jf-plonk-v0.8.0", version = "0.8.0", features = [
+  "test-srs",
+] }
 # jf-pcs: named only for its `Commitment` type (src/transcript.rs); the tag jf-plonk 0.8.0 itself pins, so one copy
 jf-pcs = { git = "https://github.com/EspressoSystems/jellyfish", tag = "jf-pcs-v0.3.0", version = "0.2.0" }
 jf-relation = { git = "https://github.com/EspressoSystems/jellyfish", tag = "jf-relation-v0.5.0", version = "0.5.0" }
