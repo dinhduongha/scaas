@@ -1,0 +1,20 @@
+PQZ anonymity spike, review fix round: the gates on the final tree f4a235640 (full outputs local: runs/fix-tests-<set>.log,
+runs/fix-forge.log, git-ignored). Mutant records: tests/mutants.rs (21) and tests/sis.rs (1), each "kills <negative test>":
+the cheat refused without the mutant and verifying under it.
+
+step | commit | rc | counts
+gen_params.py --check (3 sets x 2 variants: Rust constants, Solidity library and test, the vectors evaluated by the generator) | f4a235640 | 0 | 18 files byte-identical, 6 vector files, 0 rows differ
+pool_kat check (3 sets x 2 variants) | f4a235640 | 0 | 6 byte-identical
+cargo test, n2304-kmax4096 (the default set) | f4a235640 | 0 | hash 7, lig 2, mutants 1, neg 14, ragequit 3, recover 1, shape 4, sis 1 passed; 22 mutant records killed
+cargo test, n2048-kmax1024 | f4a235640 | 0 | the same counts; 22 killed
+cargo test, n2560-kmax16384 | f4a235640 | 0 | the same counts; 22 killed
+cargo test, n2304-kmax4096 + matrix-p2 (hash, neg, shape) | d9d06630c | 0 | 7, 14, 4 passed
+cargo clippy --all-targets -D warnings (n2304-kmax4096) | f4a235640 | 0 | clean
+scripts/format.sh --check rust py sol | f4a235640 | 0 | ok (kat.rs reformatted in the notes commit, format only)
+forge test test/research/pool/* (Foundry 1.9.0) | d9d06630c (Solidity unchanged since) | 0 | 30 passed (6 suites: 3 sets x 2 variants, 5 each)
+pool_calib --dry (n2304-kmax4096) | c367ac061 | 0 | every relation verifies; the timed run NOT done (controller schedules it)
+pool_measure (3 sets; the variant at the default set; --sis) | 602969076 | 0 | runs/2026-11-30-fix-measure.txt, fix-sis.txt (the slack fix after it moves no figure)
+
+Mutant records (one change each): DropRoot (wrong path bit; wrong sibling), DropNf, DropIdx, DropOwner, DropCarry, DropRange,
+DropHi, DropBit, DropSel, DropAspLeaf, DropLo, DropCtx, DropAsp, ragequit DropNf / DropLeaf / DropVRow, DropBig, DropVRow
+(R_NOTE_IN, R_NOTE_OUT, merged), SIS DropRoot.

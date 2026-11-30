@@ -1231,13 +1231,33 @@ trust in its verifier) turns out unacceptable to an issuer and needs a token-pro
   FN-DSA depositors; neither `PAUSE` nor `FREEZE` is required on a PQZ pool token (as for Zether: without `FREEZE` no
   exclusion, without `PAUSE` an exclusion can be delayed); the step-1 commitment is hiding, `c = H(β ‖ p)`, the label
   coming from state at step 2.
+- **PQZ pool spec, after its fix round and Fable's re-review (owner 2026-11-30):** the association insert of a hidden
+  deposit stays at step 1 where step 1 fits 2^24 (chains with the ML-DSA precompile); where it does not, the insert
+  moves to step 2, and a `CHAIN_DERIVED` token on such a chain takes the Poseidon2-matrix hash variant (step 2 ≈ 14.8 M
+  [estimate]); still two transactions, the association index stays `depositNo`. With the auditor link on, the payout
+  is released only by the link transaction, so the link cannot be skipped (measured first): a public withdraw is two
+  transactions, a hidden withdraw three (step A, the link, step B; the link inside step B would be ≈ 18 M, over 2^24). The merged hidden withdraw's headroom on the real calldata (≈ 0.92 M down to ≈ 0.32 M in the worst
+  `CREATOR` case [estimate]) is accepted at `n2304-kmax4096`; the cases that do not fit at the other sets (the hidden
+  ragequit on an opening token and the link at `n2560-kmax16384`, step 1 with a delivery on a PQZH value token) are
+  restricted there, measured first.
+- **PQZ pool, a deferred payout's receiver (owner 2026-11-30, spec §18 Q8):** a payout that lands after the withdraw
+  (by the link or step B) rechecks the receiver at payout (CTR-AS-07, no exception); a refused receiver makes the payout
+  revert with nothing consumed, and it lands once the receiver is allowed again or frozen. An issuer that never acts
+  holds the payout (accepted).
+- **PQZ pool, a verifier quorum raised after the first spend (owner 2026-11-30, spec §18 Q9):** a stated limit: an
+  issuer may raise the verifier quorum (`pqzSetVerifier`) while a step B or a link is pending; a continuation that then
+  no longer fits 2^24 waits until the issuer sets a quorum that fits; no counter, no refusal of the verifier change.
+- **PQZ pool, an unreadable delivery record (owner 2026-11-30):** the same rule as the Zether pool below, one rule for
+  the shared payment KEM record: no on-chain repair or resend; `mtxPoolDeliver` is dropped from the PQZ spec (it
+  replaces the earlier on-chain resend for PQZ); a resent opening reaches the payee off chain, is validated against the
+  scanned pages and kept in its wallet's vault, outside seed-only recovery.
 - **Zether pool, an unreadable delivery record (owner 2026-11-30):** no on-chain repair: a resent opening reaches the
   payee off chain and stays in its wallet's vault, outside seed-only recovery (a stated limit); under `CREATOR` the payer
   may ragequit and deposit again. No `mtxPoolRedeliver`, signed or open.
 - **No software Zether verify on EVM:** every EVM target has EIP-2537 ([NET-EVM-06](networks/evm.md#NET-EVM-06), Change 2026-11-30), so
   the research item above for an EVM software path is dropped; Zether and its pool run wherever EIP-2537 is.
 
-**Source.** The Change: owner answers, 2026-11-30, to the questions of the PQZ spike (its hash study `research/2026-11-30-pqz-pool-hash.md`, on branch `pqz-anonymity` until it merges) and the Zether spike ([research/2026-11-28-zether-anonymity.md](research/2026-11-28-zether-anonymity.md), its §11 on branch `zether-anonymity`).
+**Source.** The Change: owner answers, 2026-11-30, to the questions of the PQZ spike ([research/2026-11-30-pqz-pool-hash.md](research/2026-11-30-pqz-pool-hash.md)) and the Zether spike ([research/2026-11-28-zether-anonymity.md](research/2026-11-28-zether-anonymity.md) §11).
 
 <a id="ARCH-POS-32"></a>
 ### ARCH-POS-32 — A round's end-of-round full matrix runs on CI by manual dispatch; the machine runs only what CI lacks
