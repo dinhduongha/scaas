@@ -1031,7 +1031,10 @@ NOT_FOUND` as `GET /v1/jobs/{uid}`. Body, named fields only (an unknown field `B
   **retained** statement, proof and class, the deposit record's depositor as `subject`, against every signer the node
   will ask. A failure is `422 REQUEST_AUTH_REFUSED` with `reason` one of `NOT_WAITING`, `QUORUM_UNFIT`, and, for VS-73's
   checks in their order, `VERIFIER_NOT_CURRENT`, `TIME_NOT_MINUTE`, `TIME_ORDER`, `TIME_BEYOND_SIGNER_LIMIT`,
-  `SIGNATURE_INVALID`, and leaves the job as it was. The node never signs, edits or relaxes the request.
+  `SIGNATURE_INVALID` (a conclusive refusal only), and leaves the job as it was. A check that cannot conclude (an RPC
+  failure, a registry answer `UAVerifyGas`, which the service's action table makes `RPC_UNAVAILABLE`) is `503
+  RPC_UNAVAILABLE`, the job unchanged and the same attachment accepted when posted again (Codex review R2-13 of the
+  verifier-service spec). The node never signs, edits or relaxes the request.
 - **Idempotency** on `(uid, payload_hash)`, the hash [NODE-JOB-04](#NODE-JOB-04) computes over the parsed body, decided
   under the job row's lock (`FOR UPDATE`), so two concurrent calls are ordered: fields equal to any attachment this job
   accepted (its hash kept for the job's retention, [NODE-STO-11](store.md#NODE-STO-11)) return `200` with the current

@@ -421,8 +421,9 @@ would carry (CTR-PQZ-23, -34, -40) and `POOL_DEPOSIT_TAG = keccak256("SCAAS-PQZ-
 `pqzAuth` (whose typed `PqzAuth` digest carries the header words verbatim) and the proof's transcript both bind the
 commitment and the delivery, with no new statement word: each class's layout, `proofSystemId` and vectors stay;
 the token, `pqz_kat.py`, the clients and the verifier compute the folded word (the statement view
-`poolDepositHiddenStatement(t, commitment, delivery, binding)`, PQP-61, `binding` the call's binding word as op 1's
-`transferSingleStatement(t, binding)` takes it, `PqzCore._bindMode`: the direct-mode word or the envelope's). The op-1 checks the sink replaces (review A-13):
+`poolDepositHiddenStatement(t, commitment, delivery, binding)`, PQP-61, `binding` the raw input op 1's
+`transferSingleStatement(t, binding)` takes: zero for a direct call, the envelope's binding otherwise, which the view
+folds itself, `PqzCore._bindMode`; verifier-service review R2-12). The op-1 checks the sink replaces (review A-13):
 registration and `PqzhHolderKind` of the receiver, the receiver's key version, CTR-AS-07's receiver check on kinds
 12 / 13 (the depositor's admission takes its place), the pending slot and its `Credited` event. Then, in order after
 op 1's own checks:
@@ -1077,16 +1078,11 @@ CTR-PQZ-12 holder) — a change the verifier-service spec takes up (review A-2 (
 `poolAuth` over `PqzPoolRagequitAuth`, binding `proofHash` (C14, C15); `poolNoteOut` covers PQP-26, PQP-27, both steps
 of PQP-28 and the link transaction (PQP-29), its `requestSig` by the context word's `relayer` or the recipient, never the
 note's owner; for step B and the link, whose structs name no recipient, the recipient is read from the step-A or
-nullifier record at the pinned block (Codex ALL-16). The struct names above are the ones VS-72 refers to. A request
-signature binds the verifier, its epoch, `verdictValidUntil` and `expiresAt` (VS-3's `PqzVerifyRequest`), so a renewed
-verdict of a class authenticated by `requestSig` needs a fresh request signature, **by class** (PQP-94; Codex R4-7,
-R5-3): a step 2 (`poolNoteIn`) from the depositor's signer, on the wallet side (the depositor's wallet or SDK, or a
-wallet process of an operator that also runs a node, never the node holding a subject key,
-[NODE-GEN-01](../../node/README.md#NODE-GEN-01)), attached to the waiting job through the node's job API (PQP-94); a
-`poolNoteOut` from **either** authorized subject, the context word's `relayer` (for the node, the lane key bound there,
-VS-71) or the recipient, whoever signed the first request; step 1 (`transfer`) and a ragequit (`poolRagequit`) need no
-new request signature because a verdict expired: their `pqzAuth` / `poolAuth` over the proof is the operation's
-authorization and stays usable until its own expiry, after which the operation is signed again as any expired one.
+nullifier record at the pinned block (Codex ALL-16). The struct names above are the ones VS-72 refers to. Who signs a renewed request, by
+class, is the verifier service's VS-73 (the reference, ARCH-POS-35; Codex R4-7, R5-3); the pool's consequence: a step 2's
+renewal comes only from the depositor's signer on the wallet side, never from a node key
+([NODE-GEN-01](../../node/README.md#NODE-GEN-01)), and reaches the waiting job through the submitter handoff and the
+node's job API (PQP-94).
 
 <a id="PQP-64"></a>**PQP-64 — Key classes and the payout's randomness** ([CTR-PQZ-37](../../contracts/pq-zero-knowledge.md#CTR-PQZ-37)).
 A hidden payout's **parent seed** is `seed_out = HKDF(poolSeed, label ‖ chainUid ‖ token ‖ nf ‖ salt ‖ recipient ‖
