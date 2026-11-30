@@ -402,14 +402,17 @@ step-1 bound above `2^64` stored, read back equal and compared with the head cor
 ```sql
 -- one live claim per pool operation (NODE-JOB-30): a first spend's inserted in the job's insert transaction, after the
 -- idempotency lookup; a link's, step B's or step 2's in its journal transaction (leased -> signed); deleted in the
--- transaction that makes the job terminal
+-- transaction that makes the job terminal, a continuation's also in the one that records each nonce it journaled
+-- settled while it is back in queued
 CREATE TABLE pool_spend_claim (chain_key TEXT NOT NULL, token TEXT NOT NULL,
   class TEXT NOT NULL CHECK (class IN ('first_spend', 'link', 'step_b', 'step_2')),
   claim_key BLOB NOT NULL,               -- the nullifier; for step_2 the depositNo, 32 B big-endian
   job_uid BIGINT NOT NULL, PRIMARY KEY (chain_key, token, class, claim_key));
 -- dependent pool jobs (NODE-JOB-32): one parent per child; written in the insert transaction of the group, deleted
--- with the child's final state
+-- with the child's final state, never with the parent's row
 CREATE TABLE pool_job_dep (chain_key TEXT NOT NULL, child_uid BIGINT NOT NULL, parent_uid BIGINT NOT NULL,
+  parent_journaled INTEGER NOT NULL DEFAULT 0,  -- 1 from the parent's leased -> signed: a fee-deferred parent's link
+                                                -- is then not cancellable and not ended by its valid_until
   PRIMARY KEY (chain_key, child_uid));
 -- attached request authorizations of a step 2 (NODE-JOB-35, NODE-JOB-36): seq 0 the first, + 1 per replacement
 CREATE TABLE pool_request_auth (job_uid BIGINT NOT NULL, seq INTEGER NOT NULL,

@@ -217,21 +217,24 @@ Further events, same object, same filters (decoders for a new kind ship before t
 - <a id="pqz-pool-rows"></a>PQZ pool (SPECIFIED, the node's pool round; [NODE-JOB-30](job-api.md#NODE-JOB-30)): the events of
   the pool spec's PQP-42 as rows, `PoolDeposited` (`deposit_no`, `leaf_index`, `leaf`) among them, delivered only when
   final ([NODE-GEN-08](README.md#NODE-GEN-08)); the pool's views served from state, never from logs alone, by
-  `GET /v1/pool/{chain_key}/{token}/{view}?from=&count=&block_hash=` (scope `read`, a token of the namespace's subset;
+  `GET /v1/pool/{chain_key}/{token}/{view}?from=&count=&block_hash=&read_id=` (scope `read`, a token of the namespace's subset;
   `view` one of PQP-42's ordered pages `poolLeaves`, `poolDeposits`, `poolCompletions`, `poolSpends`, `poolDeliveries`,
   `count ≤ 100`, or a root view `poolRoots`, `poolAssocRoots`, `poolAspRoots`, without `from` / `count`): the node calls
   the view at the block named by `block_hash` (EIP-1898; absent, the head it pins) under its RPC policy
   ([ARCH-POS-15](../decisions.md#ARCH-POS-15) in full: failover by default, never mixing nodes; the strict-majority
   option asks a majority to agree; every page feeds a decapsulation, an acceptance or a recovery, PQP-92, so a
-  discovered node only under that option with at least three nodes) and answers `{block_number, block_hash, items}`. A client reading several pages passes
-  the first answer's `block_hash` to the next calls; a hash no longer canonical is `409 BLOCK_NOT_CANONICAL` and the client
-  starts again. One logical read has one source (PQP-92: one node per read, restarted on failover): the node binds a
-  `block_hash` it answered to the upstream, or the agreeing set, that answered it, in memory while that block is in its
-  head window, and serves later pages at that hash only from it; a page whose binding is gone or whose source fails is
-  `409 READ_SOURCE_LOST` and the client starts again. The keyed views (`poolNullifier`, `poolStepA`, `poolLink`,
+  discovered node only under that option with at least three nodes) and answers `{block_number, block_hash, read_id,
+  items}`. One logical read has one source (PQP-92: one node per read, restarted on failover): a call without `read_id`
+  opens a read at its `block_hash` or the head, bound in memory to the upstream, or the agreeing set, that answered it,
+  under a fresh random 128-bit `read_id` the node never issues again; a client reading several pages passes that
+  `read_id` (and no `block_hash`) to the next calls, served only from that source at that block. A `read_id` the node
+  does not hold (a restart, or its block out of the head window) or whose source fails is `409 READ_SOURCE_LOST`, its
+  block no longer canonical `409 BLOCK_NOT_CANONICAL`; either way the client starts again. The keyed views (`poolNullifier`, `poolStepA`, `poolLink`,
   `poolDeposit`) are not served (PQP-92). Pins: a three-page `poolSpends` read across a branch change, the third call
   refused `409`, never answered from the new branch; the first page's upstream lost with the block hash unchanged: the
-  next page `409 READ_SOURCE_LOST`, never answered by another upstream;
+  next page `409 READ_SOURCE_LOST`, never answered by another upstream; a first reader's page one, a node restart, a
+  second reader's page one at the same unchanged head from another upstream: the first reader's next page with its
+  `read_id` `409 READ_SOURCE_LOST`, never served by the second reader's source;
 - regulated kinds 8–13 (BUILT on EVM, ua-mtx-merge T35, `indexer.rs`; regulated-kinds spec §7, M-08): `AccountFrozen`,
   `AccountUnfrozen`, `ForcedTransfer`, `Paused`, `Unpaused`, `OrderRecorded`, `OrderRevoked`, `OperatorTransfer` and the
   governance events `RelaxProposed`, `FeatureDisabled`, `RoleRevoked`, ids as `bytes32` hex but `from` / `to` in the address
