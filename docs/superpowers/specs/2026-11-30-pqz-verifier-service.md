@@ -550,6 +550,6 @@ Only those the rules do not answer:
 | Q1 | Who signs a pool withdraw's request, which has no UA authority? | the relayer the withdraw's context word binds, else its recipient; never the note's owner |
 | Q2 | The subject's request signature (C1) is a second signature beside `pqzAuth`; for an `msig` subject a second round of members. Accept it, or take the op's own `pqzAuth` as the request signature for debits? | C1 as written (it binds the proof); the SDK asks both signatures in one member round |
 | Q3 | The request key in an off-chain descriptor (C3), or in an on-chain record (a registry change)? | the descriptor |
-| Q4 | Which store adapters to specify in detail first? | `http` (self-hosted or the node's), then `postgrest` (Supabase), then results on `arweave`; others later (research §5.4) |
+| Q4 | Which store adapters to specify in detail first? | **Answered (owner 2026-11-30): Cloudflare first** (the `http` adapter served by a Worker implementing VS-36, with KV / R2 / a Durable Object as the table above says); the others later (research §5.4) |
 | Q5 | Member rotation of an `msig` verifier freezes the token until a transfer through the notice (VS-54). Accept, or a later contract change (the shape without accepted flags, or rotation within an `msig` id)? | accept and document now |
 | Q6 | May a client put a request into a permanent store at all (VS-39, VS-62)? | not by default; a deployment may allow it for every class but `disclose` |

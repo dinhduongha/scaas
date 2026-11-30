@@ -8013,6 +8013,9 @@ expires with its `validUntil` / `validUntilBlock`; the request id is the hash of
 a repeat returns the stored result; a client takes a list of verifier endpoints and stores and fails over (as
 ARCH-POS-15). The store is a mailbox for requests and results, not a ledger (the 2026-11-25 ruling that no ledger
 service is built stands).
+**Change (owner 2026-11-30).** The first store adapter specified in detail is Cloudflare: the spec's `http` adapter
+served by a Worker (VS-36) over KV, R2 or a Durable Object; the verifier's signing key never in the Worker; the other
+backends follow later.
 **Status.** SPECIFIED as a direction; the spec (API of both transports, formats, the store adapter, the `msig` assembly)
 is PLANNED on branch `verifier-service`, with a Fable review. `scaas-pqz-verifier` today verifies and signs (BUILT); the
 service, store and `msig` assembly are not built.
