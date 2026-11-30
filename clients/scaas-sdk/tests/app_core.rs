@@ -657,14 +657,15 @@ fn word32(n: u64) -> Vec<u8> {
 }
 
 async fn on_fake(factory: Option<&str>, class: scaas_rpc::Class) -> (Arc<Sdk>, String, Fake) {
-    on_fake_gas(factory, class, Default::default()).await
+    on_fake_gas(factory, class, Default::default(), None).await
 }
 
-/// [`on_fake`] with the chain profile's measured gas rows `gas`.
+/// [`on_fake`] with the chain profile's measured gas rows `gas` and its per-transaction cap `tx_gas_cap`.
 async fn on_fake_gas(
     factory: Option<&str>,
     class: scaas_rpc::Class,
     gas: scaas_sdk::GasRows,
+    tx_gas_cap: Option<u64>,
 ) -> (Arc<Sdk>, String, Fake) {
     let chain = fake();
     let url = serve(chain.clone()).await;
@@ -674,6 +675,7 @@ async fn on_fake_gas(
     p.rpc[0].class = class;
     p.factory = factory.map(Into::into);
     p.gas = gas;
+    p.tx_gas_cap = tx_gas_cap;
     let s = Sdk::open(SdkConfig {
         chain_profiles: vec![p],
         store: MemoryStore::new(),
@@ -1269,8 +1271,15 @@ async fn prepare_app_call_builds_named_calldata() {
     let call = |contract: &str, args: serde_json::Value| {
         let (a, p, contract) = (a.clone(), payer.clone(), contract.to_string());
         async move {
-            a.prepare_app_call("local".into(), contract, entry.into(), args.to_string(), p)
-                .await
+            a.prepare_app_call(
+                "local".into(),
+                contract,
+                entry.into(),
+                args.to_string(),
+                p,
+                None,
+            )
+            .await
         }
     };
     let got = call(APP_CONTRACT, args.clone()).await.unwrap();
@@ -1391,7 +1400,7 @@ async fn quote_app_call_reads_the_gas_rows_before_the_signature() {
         base: vec![base("putNote", 500_000), tx],
         verify: vec![verify],
     };
-    let (s, seed, chain) = on_fake_gas(Some(FACTORY), scaas_rpc::Class::Named, rows).await;
+    let (s, seed, chain) = on_fake_gas(Some(FACTORY), scaas_rpc::Class::Named, rows, None).await;
     let mut d = desc(Some(APP_ID), &["scaas/quote/v1/"]);
     d.class = Some(7);
     let a = AppCore::new(s.clone(), d).unwrap();
@@ -1495,6 +1504,126 @@ async fn quote_app_call_reads_the_gas_rows_before_the_signature() {
             "{name}"
         );
     }
+}
+
+/// Controller call 2026-11-30 (owner: no; the EIP-8037 gas ruling's rule for an operation with rows, as a registry write's
+/// quote): `prepare_app_call` reads the rows `quote_app_call` reads (`(entry, "app", signer kind, not fresh)`, the signer's
+/// verify row, the transaction row): the gas limit the larger of the estimate and the rows' figure, the regular bound the
+/// rows'. A call whose estimate (20 M, regular + state) is above the 2^24 cap is prepared with the rows' regular bound; the
+/// estimate below the rows' figure gives the figure; without the entry's row the estimate stays whole (`GasAboveTxCap`).
+#[tokio::test(flavor = "multi_thread")]
+async fn prepare_app_call_takes_the_rows_regular_bound() {
+    let base = |entry: &str, gas: u64, regular: Option<u64>| scaas_sdk::GasBase {
+        entry: entry.into(),
+        kind: "app".into(),
+        fresh: false,
+        gas,
+        per_byte: None,
+        save: None,
+        fee_extra: None,
+        ua_extra: None,
+        per_item: None,
+        regular,
+    };
+    let tx = scaas_sdk::GasBase {
+        entry: "transaction".into(),
+        kind: "evm".into(),
+        per_byte: Some(scaas_sdk::GasPerByte {
+            input: "calldata".into(),
+            gas: 64,
+        }),
+        ..base("transaction", 21_000, None)
+    };
+    let verify = scaas_sdk::GasVerify {
+        signer: 0x0132,
+        gas: 300_000,
+        sig_bytes: 1000,
+        margin: 0,
+        per_item: None,
+        line: Default::default(),
+    };
+    let rows = scaas_sdk::GasRows {
+        base: vec![base("putNote", 9_000_000, Some(100_000)), tx],
+        verify: vec![verify],
+    };
+    let (s, seed, chain) =
+        on_fake_gas(Some(FACTORY), scaas_rpc::Class::Named, rows, Some(1 << 24)).await;
+    let mut d = desc(Some(APP_ID), &["scaas/rows/v1/"]);
+    d.class = Some(7);
+    let a = AppCore::new(s.clone(), d).unwrap();
+    let mut c = [0u8; 32];
+    c[12..].copy_from_slice(&alloy::hex::decode(&APP_CONTRACT[2..]).unwrap());
+    let info = format!(
+        "{}{}{}{}{}{}{}",
+        hexs(&c),
+        w(9),
+        w(7),
+        w(1),
+        w(1),
+        w(1),
+        w(1)
+    );
+    answer(&chain, FACTORY, "infoOf(address)", &c, info);
+    let payer = KeyRef::Native {
+        seed: seed.clone(),
+        network: "evm".into(),
+        index: 0,
+    };
+    let entry = |name: &str| {
+        json!({"type": "function", "name": name, "stateMutability": "nonpayable", "outputs": [], "inputs": [
+            {"name": "id", "type": "bytes32"},
+            {"name": "sig", "type": "tuple", "components": [{"name": "keyData", "type": "bytes"},
+                {"name": "signature", "type": "bytes"}, {"name": "members", "type": "tuple[]", "components": [
+                    {"name": "index", "type": "uint16"},
+                    {"name": "members", "type": "tuple[]", "components": [{"name": "index", "type": "uint16"},
+                        {"name": "sig", "type": "bytes"}]},
+                    {"name": "sig", "type": "bytes"}]}]}]})
+        .to_string()
+    };
+    let args = json!({"id": format!("0x{}", "11".repeat(32)),
+        "sig": {"keyData": "0x", "signature": "0x", "members": []}})
+    .to_string();
+    let signer = KeyRef::Ua {
+        seed: seed.clone(),
+        kind: 0x0132,
+        account: 0,
+        index: 0,
+    };
+    let prep_by = |name: &str, k: Option<KeyRef>| {
+        let (a, e, args, p) = (a.clone(), entry(name), args.clone(), payer.clone());
+        async move {
+            a.prepare_app_call("local".into(), APP_CONTRACT.into(), e, args, p, k)
+                .await
+        }
+    };
+    let prep = |name: &str| prep_by(name, Some(signer.clone()));
+    let calldata: u64 = 4 + 32 * 8;
+    let fixed = 21_000 + calldata * 64;
+    // the rows' figure and regular bound: base (or its regular) + verify (with its signature bytes) + the transaction row
+    let fig = |b: u64| {
+        let g = b + 300_000 + 1000 * 64 + fixed;
+        g + g / 2
+    };
+    chain.lock().unwrap().gas = 20_000_000;
+    let q = prep("putNote").await.unwrap().quote.quote;
+    assert_eq!(
+        q.gas_limit, 20_000_000,
+        "the estimate, above the rows' figure"
+    );
+    assert_eq!(q.regular_gas, fig(100_000), "the rows' regular bound");
+    assert!(q.regular_gas < 1 << 24 && q.gas_limit > 1 << 24);
+    chain.lock().unwrap().gas = 1_000_000;
+    let q = prep("putNote").await.unwrap().quote.quote;
+    assert_eq!(
+        q.gas_limit,
+        fig(9_000_000),
+        "the rows' figure, above the estimate"
+    );
+    // the twin without the entry's row: the estimate whole, above the cap
+    chain.lock().unwrap().gas = 20_000_000;
+    assert_eq!(code(prep("putOther").await), "GasAboveTxCap");
+    // and without the signer (a record another key signed): the estimate, whole
+    assert_eq!(code(prep_by("putNote", None).await), "GasAboveTxCap");
 }
 
 /// Controller call 2026-11-22 (CLI-SDK-33): one handle given twice in one call is `Argument`, before any lock is taken (it

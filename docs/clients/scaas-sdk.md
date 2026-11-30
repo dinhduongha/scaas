@@ -474,7 +474,13 @@ counted, [CLI-PQV-17](../decisions.md#CLI-PQV-17) (7)):
 the gas tables alone, never a simulation: the base row `(entry's name, "app", not fresh)` and the signer kind's verify row (its
 `sig_bytes` at the calldata price), the transaction row with the unsigned calldata, in the lookup order chain → module →
 reference, with the margin; `AppQuote.quote` none (unquoted) without the rows. It is no transaction: the signed record's call
-is still `prepare_app_call`'s, whose simulation follows the signature. `AppCore::seal` wipes the plaintext it is given.
+is still `prepare_app_call(chain, contract, entry, args, payer, signer)`'s, whose simulation follows the signature; with
+`signer` (the record's key, where the caller holds it) and the same rows its gas limit is the larger of the estimate and the
+rows' figure and its regular bound the rows' (controller call 2026-11-30, owner: no; the registry write's rule under the EIP-8037
+gas ruling; BUILT, `tests/app_core.rs` `prepare_app_call_takes_the_rows_regular_bound`), else the estimate, whole. The
+reference table's `app` rows: `createSession` of a flat session, `members` counted, measured at 2 to 64 members
+(`smartcontracts/evm/test/pqchat/PqChatSdkGas.t.sol`; above 64 `GasCountUnknown`); `storeMessage` has none (its 1,538 gas a byte
+is above the table's per-byte bound of 1,000), and every other PqChat entry comes with round `gas-8037`. `AppCore::seal` wipes the plaintext it is given.
 `pqvault-core` and `pqchat-core` BUILT, UNAUDITED ([CLI-PQC-21](pqchat-core.md#CLI-PQC-21)).
 A signed record's call of the app's own contract may go relayed (owner 2026-11-27, [CLI-PQC-18](../decisions.md#CLI-PQC-18) F3;
 BUILT, UNAUDITED): `AppCore::relay_app_call(chain, kind, contract, entry, args)` checks `entry` and `args` as `prepare_app_call`

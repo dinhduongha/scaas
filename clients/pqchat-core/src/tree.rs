@@ -126,6 +126,7 @@ impl Then for TreeCreate {
                 "IPqChat.createSession",
                 args,
                 &self.payer,
+                None,
             )
             .await
         {
@@ -955,7 +956,14 @@ impl PqChat {
             .ok_or(PqChatError::TreeCreationIncomplete)?;
         Ok(Some(
             self.net
-                .prepare(&s.chain, &s.home, "IPqChat.createSession", args, payer)
+                .prepare(
+                    &s.chain,
+                    &s.home,
+                    "IPqChat.createSession",
+                    args,
+                    payer,
+                    None,
+                )
                 .await?,
         ))
     }
@@ -1711,7 +1719,11 @@ impl PqChat {
         };
         let whole = plan.txs.len() == 1 && !landed.record;
         let (item, args) = piece_args(c, &tx, whole)?;
-        match self.net.prepare(&s.chain, &s.home, item, args, payer).await {
+        match self
+            .net
+            .prepare(&s.chain, &s.home, item, args, payer, None)
+            .await
+        {
             Ok(call) => Ok(Some(call)),
             Err(e) if lost_slot(&e) => Err(PqChatError::TreeStale),
             Err(e) => Err(e),

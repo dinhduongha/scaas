@@ -164,12 +164,15 @@ impl Net for Rec {
         item: &'static str,
         args: Value,
         payer: &KeyRef,
+        signer: Option<&KeyRef>,
     ) -> Result<AppCall, PqChatError> {
         self.prepared
             .lock()
             .unwrap()
             .push((contract.to_ascii_lowercase(), item));
-        self.inner.prepare(chain, contract, item, args, payer).await
+        self.inner
+            .prepare(chain, contract, item, args, payer, signer)
+            .await
     }
     async fn submit(&self, call: AppCall) -> Result<String, PqChatError> {
         self.inner.submit(call).await

@@ -659,6 +659,7 @@ impl Net for HomeNet {
         item: &'static str,
         _: Value,
         _: &KeyRef,
+        _: Option<&KeyRef>,
     ) -> Result<AppCall, PqChatError> {
         *self.writes.lock().unwrap() += 1;
         self.prepared.lock().unwrap().push(item.to_string());

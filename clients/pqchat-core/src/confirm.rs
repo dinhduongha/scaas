@@ -123,7 +123,7 @@ impl PqChat {
             )),
             Path::Payer(p) => Ok(Sent::Call(Box::new(
                 self.net
-                    .prepare(&w.at.chain, &w.at.instance, w.item, w.args.clone(), p)
+                    .prepare(&w.at.chain, &w.at.instance, w.item, w.args.clone(), p, None)
                     .await?,
             ))),
         }
@@ -136,7 +136,14 @@ impl PqChat {
         payer: &KeyRef,
     ) -> Result<AppCall, PqChatError> {
         self.net
-            .prepare(&w.at.chain, &w.at.instance, w.item, w.args.clone(), payer)
+            .prepare(
+                &w.at.chain,
+                &w.at.instance,
+                w.item,
+                w.args.clone(),
+                payer,
+                None,
+            )
             .await
     }
 }

@@ -1861,8 +1861,11 @@ impl pqchat_core::net::Net for NoCode {
         item: &'static str,
         args: Value,
         payer: &KeyRef,
+        signer: Option<&KeyRef>,
     ) -> Result<scaas_sdk::app_core::AppCall, PqChatError> {
-        self.0.prepare(chain, contract, item, args, payer).await
+        self.0
+            .prepare(chain, contract, item, args, payer, signer)
+            .await
     }
     async fn submit(&self, call: scaas_sdk::app_core::AppCall) -> Result<String, PqChatError> {
         self.0.submit(call).await

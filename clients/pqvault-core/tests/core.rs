@@ -75,6 +75,7 @@ impl Net for Recorder {
         _: &str,
         _: Value,
         _: KeyRef,
+        _: Option<KeyRef>,
     ) -> Result<AppCall, SdkError> {
         self.0.lock().unwrap().push("call".into());
         Err(SdkError::Argument)

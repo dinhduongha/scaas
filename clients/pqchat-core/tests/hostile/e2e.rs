@@ -113,7 +113,7 @@ pub async fn session_at(
     let a = json!({"s": s, "wraps": wraps.iter().map(wrap_json).collect::<Vec<_>>(), "sig": sig_json(&signed.sig)});
     w.net
         .inner
-        .prepare(CHAIN, at, "IPqChat.createSession", a, &w.l.payer)
+        .prepare(CHAIN, at, "IPqChat.createSession", a, &w.l.payer, None)
         .await
         .unwrap()
 }
@@ -199,7 +199,7 @@ pub async fn session_info_spaced(
     let a = json!({"s": s, "wraps": wraps.iter().map(wrap_json).collect::<Vec<_>>(), "sig": sig_json(&signed.sig)});
     w.net
         .inner
-        .prepare(CHAIN, home, "IPqChat.createSession", a, &w.l.payer)
+        .prepare(CHAIN, home, "IPqChat.createSession", a, &w.l.payer, None)
         .await
         .unwrap()
 }

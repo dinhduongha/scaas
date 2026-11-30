@@ -214,6 +214,8 @@ pub struct EpochWrite {
     pub(crate) wraps: Vec<PqWrap>,
     pub(crate) at: At,
     pub(crate) payer: KeyRef,
+    /// the key that signs the record (its gas rows in the SDK's quote of the call)
+    pub(crate) signer: KeyRef,
     pub(crate) item: &'static str,
     pub(crate) name: &'static str,
     pub(crate) record: Value,
@@ -258,6 +260,7 @@ impl Then for EpochWrite {
                 &self.at.chain,
                 &self.at.instance,
                 &self.payer,
+                Some(&self.signer),
                 wraps.len(),
                 self.item,
                 |n| {
@@ -615,6 +618,7 @@ impl PqChat {
                 instance: home.clone(),
             },
             payer: r.payer,
+            signer: r.me.key.clone(),
             item: "IPqChat.createSession",
             name: "s",
             record: s,
@@ -756,6 +760,7 @@ impl PqChat {
                 instance: s.home.clone(),
             },
             payer: r.payer,
+            signer: r.me.key.clone(),
             item: "IPqChat.rekey",
             name: "e",
             record: e,
@@ -835,6 +840,7 @@ impl PqChat {
                 &s.chain,
                 &s.home,
                 payer,
+                None,
                 wraps.len() - first,
                 "IPqChat.addWraps",
                 |n| {
@@ -851,11 +857,13 @@ impl PqChat {
     /// transaction that does not fit (`GasAboveTxCap`: regular gas above the chain profile's cap or the whole above the block's
     /// limit; `Revert`: the simulation out of gas, which the SDK's endpoint layer gives as a revert without data) bounds it from
     /// above, an accepted one from below; when not even one wrap fits, that refusal. No limit of ours assumed (UA-7 P11).
+    #[allow(clippy::too_many_arguments)]
     pub(crate) async fn fit<F: Fn(usize) -> Value>(
         &self,
         chain: &str,
         home: &str,
         payer: &KeyRef,
+        signer: Option<&KeyRef>,
         n: usize,
         item: &'static str,
         args: F,
@@ -864,7 +872,11 @@ impl PqChat {
         let (mut best, mut refused) = (None, None);
         let mut take = n;
         loop {
-            match self.net.prepare(chain, home, item, args(take), payer).await {
+            match self
+                .net
+                .prepare(chain, home, item, args(take), payer, signer)
+                .await
+            {
                 Ok(c) => {
                     lo = take;
                     best = Some((c, take));

@@ -18,7 +18,16 @@ V = "verify_0x0108_delta"
 TX = {"gas": 21_000, "per_byte": 64, "source": "t"}
 
 
-def table(m, kinds=("token", "zether"), entries=("mtxPay",), native=None, per_item=None, full=False, fresh_only=False):
+def table(
+    m,
+    kinds=("token", "zether"),
+    entries=("mtxPay",),
+    native=None,
+    per_item=None,
+    full=False,
+    fresh_only=False,
+    used_only=False,
+):
     inputs = {
         "per_item": per_item or {},
         "measurements": "m.json",
@@ -32,7 +41,14 @@ def table(m, kinds=("token", "zether"), entries=("mtxPay",), native=None, per_it
         "verify": [],
         "margin": {},
         "stand_in": {},
-        "base": [{"kinds": list(kinds), "entries": list(entries), **({"fresh_only": True} if fresh_only else {})}],
+        "base": [
+            {
+                "kinds": list(kinds),
+                "entries": list(entries),
+                **({"fresh_only": True} if fresh_only else {}),
+                **({"used_only": True} if used_only else {}),
+            }
+        ],
         "transaction": TX,
     }
     m = dict(m, verify_native_sig_bytes=96)
@@ -192,6 +208,14 @@ def main():
     assert refused(
         lambda: table(f, kinds=("kem",), entries=("register",), native={"kinds": [], "entries": ["register"]})
     )
+    # a used-only group (an app's calls, no lane): its not-fresh rows alone; the control (no option) refuses the missing fresh
+    u = {"app_createSession_used_flat": 3_000, "app_createSession_used_flat_regular": 70}
+    nat = {"kinds": ["app"], "entries": []}
+    t = table(u, kinds=("app",), entries=("createSession",), native=nat, used_only=True)
+    assert (
+        list(t) == [("app", "createSession", False)] and t[("app", "createSession", False)]["regular"]["gas"] == 1_000
+    ), t
+    assert refused(lambda: table(u, kinds=("app",), entries=("createSession",), native=nat))
     print("[test_generate] ok")
 
 

@@ -115,6 +115,7 @@ impl Net for Seam {
         _: &str,
         args: Value,
         payer: KeyRef,
+        _: Option<KeyRef>,
     ) -> Result<AppCall, SdkError> {
         if std::mem::take(&mut *self.fail_call.lock().unwrap()) {
             return Err(SdkError::Argument);

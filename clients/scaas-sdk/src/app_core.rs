@@ -1920,7 +1920,11 @@ impl AppCore {
     /// as its `UASig` fields `keyData`, `signature`, `members`; a tuple as an object of its components' names), paid by `payer` (a native EVM key; fee 0 allowed by the contract: anyone
     /// submits a signed record), quoted and reviewed (the entry, the contract, each argument). `AppDomainRefused` for a
     /// contract an app may not call (`refuse_contract`: a SCaaS contract of the chain profile, a factory instance of another
-    /// class); `Argument` for an entry that does not parse or arguments that are not its names and types.
+    /// class); `Argument` for an entry that does not parse or arguments that are not its names and types. `signer` is the key
+    /// that signed the record, where the caller holds it (controller call 2026-11-30, owner: no; the EIP-8037 gas ruling):
+    /// where the gas rows have the call's figure ([`Self::quote_app_call`]'s rows), the gas limit is the larger of the
+    /// estimate and the rows' figure and the regular bound the rows' (as a registry write's quote); without them, or without
+    /// `signer` (a record another key signed), the estimate, whole (`GasCountUnknown` as `quote_app_call`'s).
     pub async fn prepare_app_call(
         self: &Arc<Self>,
         chain: String,
@@ -1928,24 +1932,70 @@ impl AppCore {
         entry: String,
         args: String,
         payer: KeyRef,
+        signer: Option<KeyRef>,
     ) -> Result<AppCall, SdkError> {
-        let (_, _, data, review) = call_review(&entry, &args, &contract)?;
+        let (f, o, data, review) = call_review(&entry, &args, &contract)?;
         let (chain_profile, _, pool) = crate::op::evm(&self.sdk, &chain)?;
         self.refuse_contract(&chain_profile, &pool, &contract)
             .await?;
-        let quote = self
-            .sdk
-            .wallet()
-            .prepare_native_send(crate::wallet::NativeSend {
+        let rows = match &signer {
+            Some(k) => self.app_figure(&chain_profile, &f.name, &o, &data, k)?,
+            None => None,
+        };
+        let quote = crate::wallet::native_evm::native_quote(
+            self.sdk.clone(),
+            crate::wallet::NativeSend {
                 key: payer,
                 chain,
                 to: contract,
                 value: "0".into(),
                 data: Some(hex(&data)),
                 tx_type: None,
-            })
-            .await?;
+            },
+            rows,
+        )
+        .await?;
         Ok(AppCall { review, quote })
+    }
+
+    /// The gas rows' figure of a call of `entry` with the arguments `o` and calldata `data`, its record signed by `signer`
+    /// (CLI-SDK-36): the base row `(entry, "app", not fresh)` and the signer's verify row, the transaction row, in the lookup
+    /// order chain → module → reference, with the margin; `None` without the rows or for a signer whose verify gas this entry
+    /// does not read (an `msig`, a group, a stored key).
+    fn app_figure(
+        &self,
+        chain_profile: &crate::ChainProfile,
+        entry: &str,
+        o: &serde_json::Map<String, serde_json::Value>,
+        data: &[u8],
+        signer: &KeyRef,
+    ) -> Result<Option<crate::op::gas::Figure>, SdkError> {
+        let kind = match signer {
+            KeyRef::Ua { kind, .. } => *kind,
+            KeyRef::Native { .. } | KeyRef::Imported { .. } => crate::op::gas::NATIVE_EVM,
+            // an `msig`'s, a group's or a stored key's verify gas is not read here: no row answers it (unquoted)
+            _ => u16::MAX,
+        };
+        let len = data.len();
+        let counted = |path: &str| arg_count(o, path);
+        let op = crate::op::gas::OpGas {
+            len: &|i| (i == "calldata").then_some(len as u64),
+            count: &counted,
+            saves: false,
+            fee: false,
+            attached: None,
+            holder: false,
+            registry: chain_profile.registry.as_deref(),
+        };
+        crate::op::gas::quoted(
+            &chain_profile.gas,
+            &chain_profile.gas_opt_in,
+            &self.sdk.gas_tables,
+            None,
+            (entry, "app", kind, false),
+            len,
+            &op,
+        )
     }
 
     /// The quote of a call of the app's own contract before its record is signed (CLI-SDK-36): `entry`, `args` and `payer` as
@@ -1973,35 +2023,7 @@ impl AppCore {
             .await?;
         // the payer checked before anything is reviewed, rows or none (review A-2): `prepare_app_call` takes the same
         crate::op::quote::payer_address(&self.sdk, &payer)?;
-        let kind = match &signer {
-            KeyRef::Ua { kind, .. } => *kind,
-            KeyRef::Native { .. } | KeyRef::Imported { .. } => crate::op::gas::NATIVE_EVM,
-            // an `msig`'s, a group's or a stored key's verify gas is not read here: no row answers it (unquoted)
-            _ => u16::MAX,
-        };
-        // the rows read before any await: `OpGas` is not `Send`
-        let fig = {
-            let len = data.len();
-            let counted = |path: &str| arg_count(&o, path);
-            let op = crate::op::gas::OpGas {
-                len: &|i| (i == "calldata").then_some(len as u64),
-                count: &counted,
-                saves: false,
-                fee: false,
-                attached: None,
-                holder: false,
-                registry: chain_profile.registry.as_deref(),
-            };
-            crate::op::gas::quoted(
-                &chain_profile.gas,
-                &chain_profile.gas_opt_in,
-                &self.sdk.gas_tables,
-                None,
-                (&f.name, "app", kind, false),
-                len,
-                &op,
-            )?
-        };
+        let fig = self.app_figure(&chain_profile, &f.name, &o, &data, &signer)?;
         let quote = match fig {
             Some(fig) => Some(
                 crate::op::quote::self_relay(

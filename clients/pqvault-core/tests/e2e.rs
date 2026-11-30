@@ -515,9 +515,10 @@ impl Net for Seam {
         s: &str,
         a: Value,
         p: KeyRef,
+        k: Option<KeyRef>,
     ) -> Result<AppCall, SdkError> {
         self.calls.lock().unwrap().push("call".into());
-        self.inner.call(c, ct, s, a, p).await
+        self.inner.call(c, ct, s, a, p, k).await
     }
     async fn quote(
         &self,

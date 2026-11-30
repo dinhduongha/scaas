@@ -75,6 +75,7 @@ impl Net for Accepting {
         _: &str,
         _: Value,
         _: KeyRef,
+        _: Option<KeyRef>,
     ) -> Result<AppCall, SdkError> {
         Err(SdkError::Argument)
     }

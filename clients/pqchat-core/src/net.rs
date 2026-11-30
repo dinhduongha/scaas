@@ -200,7 +200,9 @@ pub trait Net: Send + Sync {
     ) -> Result<Value, PqChatError> {
         self.read(chain, contract, item, args).await
     }
-    /// The write `item` of `contract` on `chain`, paid by `payer`: quoted and reviewed (the SDK's operation model, W1).
+    /// The write `item` of `contract` on `chain`, paid by `payer`: quoted and reviewed (the SDK's operation model, W1);
+    /// `signer` the key that signed its record where the crate holds it (the SDK's gas rows then bound its regular gas:
+    /// `prepare_app_call`, controller call 2026-11-30, owner: no).
     async fn prepare(
         &self,
         chain: &str,
@@ -208,6 +210,7 @@ pub trait Net: Send + Sync {
         item: &'static str,
         args: Value,
         payer: &KeyRef,
+        signer: Option<&KeyRef>,
     ) -> Result<AppCall, PqChatError>;
     /// Sends exactly a prepared write; the SDK operation's id.
     async fn submit(&self, call: AppCall) -> Result<String, PqChatError>;
@@ -318,6 +321,7 @@ impl Net for SdkNet {
         item: &'static str,
         args: Value,
         payer: &KeyRef,
+        signer: Option<&KeyRef>,
     ) -> Result<AppCall, PqChatError> {
         if !WRITES.contains(&item) {
             return Err(PqChatError::Internal);
@@ -330,6 +334,7 @@ impl Net for SdkNet {
                 abi(item)?.into(),
                 args.to_string(),
                 payer.clone(),
+                signer.cloned(),
             )
             .await?)
     }
@@ -474,8 +479,11 @@ impl Net for AgreedNet {
         item: &'static str,
         args: Value,
         payer: &KeyRef,
+        signer: Option<&KeyRef>,
     ) -> Result<AppCall, PqChatError> {
-        self.0.prepare(chain, contract, item, args, payer).await
+        self.0
+            .prepare(chain, contract, item, args, payer, signer)
+            .await
     }
 
     async fn submit(&self, call: AppCall) -> Result<String, PqChatError> {

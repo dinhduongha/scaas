@@ -31,7 +31,7 @@ count of 0 (the line's intercept, fitted by the forge harness); where the harnes
 count (`<kind>_<entry>_overshoot_<variant>`: owner rulings P1, P2; proposal P4) an assumption states the worst. A base row's
 `regular` (EIP-8037, controller call, owner auto-run 2026-11-19) and a counted row's `per_item.regular` come from the
 measurement's `_regular` split (`regular`). A base group `fresh_only` (the registry writes: the registry's first write of
-its kind, the lane the SDK quotes) gets its `fresh` rows only. Prints its run time.
+its kind, the lane the SDK quotes) gets its `fresh` rows only, a group `used_only` (an app's calls, no lane) its not-fresh rows only. Prints its run time.
 """
 
 import argparse
@@ -272,8 +272,10 @@ def table(inputs, m):
     for group in inputs["base"]:
         for kind in group["kinds"]:
             for entry in group["entries"]:
-                # a group `fresh_only` (the registry writes, controller call 2026-11-19): only the lane the SDK quotes
-                for fresh in (True,) if group.get("fresh_only") else (True, False):
+                # a group `fresh_only` (the registry writes, controller call 2026-11-19): only the lane the SDK quotes; a group
+                # `used_only` (an app's calls, controller call 2026-11-30: no lane, the SDK quotes them not fresh) the other
+                lanes = (True,) if group.get("fresh_only") else (False,) if group.get("used_only") else (True, False)
+                for fresh in lanes:
                     keys = variants(m, f"{kind}_{entry}_{'fresh' if fresh else 'used'}_")
                     if not keys:
                         raise SystemExit(f"no measurement for {kind} {entry} {'fresh' if fresh else 'used'}")

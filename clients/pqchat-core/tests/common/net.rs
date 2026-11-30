@@ -207,6 +207,7 @@ impl Net for FakeNet {
         item: &'static str,
         args: Value,
         payer: &KeyRef,
+        _signer: Option<&KeyRef>,
     ) -> Result<AppCall, PqChatError> {
         let n = args["wraps"].as_array().map_or(0, Vec::len);
         self.writes
@@ -316,8 +317,11 @@ impl Net for Counting {
         item: &'static str,
         args: Value,
         payer: &KeyRef,
+        signer: Option<&KeyRef>,
     ) -> Result<AppCall, PqChatError> {
-        self.inner.prepare(chain, contract, item, args, payer).await
+        self.inner
+            .prepare(chain, contract, item, args, payer, signer)
+            .await
     }
     async fn submit(&self, call: AppCall) -> Result<String, PqChatError> {
         self.inner.submit(call).await
