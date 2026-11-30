@@ -1169,6 +1169,11 @@ trust in its verifier) turns out unacceptable to an issuer and needs a token-pro
   (the proof of `nk`), and its recipient is any UA or address. The signature itself is checked on the UA's path
   ([CTR-UA-23](contracts/accounts.md#CTR-UA-23)): the ML-DSA precompile where the chain has it (the SCaaS testnet's
   `MldsaVerifier`), else the pure-Solidity verifier with its cache.
+- **The payment KEM key, both pools (owner 2026-11-30):** its own record space in the UA registry (a registry release),
+  one key per family: the record carries `family` (`zether-pool`, `pqz-pool`), each family's key with its own version
+  and rotation, derived from the seed on its own path, the delivery record's KDF labelled with the family; the hybrid
+  ML-KEM-1024 + X25519 runs only in clients (the contracts store the key and the ciphertexts, no precompile and no
+  verifier); a delivery record the recipient cannot open is the payer's to resend (the note stays in the pool).
 - **No software Zether verify on EVM:** every EVM target has EIP-2537 ([NET-EVM-06](networks/evm.md#NET-EVM-06), Change 2026-11-30), so
   the research item above for an EVM software path is dropped; Zether and its pool run wherever EIP-2537 is.
 
