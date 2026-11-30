@@ -1223,7 +1223,7 @@ Added by the second fix round (2026-11-30, spec review R-1 … R-10 and the owne
 
 24. The opening PoK (ZAP-67) also on the auditor link's `link.cCp`, on both withdraws, beside the hidden-amount
     entries the owner named: the link's commitment rests on the same CP column, so no CP commitment's soundness waits
-    on the written argument.
+    on the written argument. **Approved by the owner 2026-11-30.**
 25. A pool credit's `keyEpoch` stored with `R_w`; on-chain `ZetherDisclosure` does not cover a pool credit in this spec
     (off-chain opening from state only; ZAP-13, spec review R-4).
 26. `poolAssocLabels` returns `(label, excluded)` per position and `assocLabels[i]` keeps the excluded label, rather
@@ -1232,7 +1232,7 @@ Added by the second fix round (2026-11-30, spec review R-1 … R-10 and the owne
     `poolSeed` derives `a_k`; the request-log quarantine dropped (ZAP-53, ZAP-56; spec review R-6).
 28. `PAUSE` required locked (in `lockedFeatures`) on a pool token of kinds 10 / 11, so it cannot be cleared later;
     `poolExclude` does not itself check `PAUSE` (the owner's "exclusion after a pause" read as the issuer's order,
-    ZAP-2, ZAP-25).
+    ZAP-2, ZAP-25). **Approved by the owner 2026-11-30: `poolExclude` does not check `PAUSE`.**
 
 ## 17. Open questions for the owner
 
