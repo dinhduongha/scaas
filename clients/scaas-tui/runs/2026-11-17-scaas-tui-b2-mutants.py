@@ -29,8 +29,8 @@ MUTANTS = [
        "                            doc.push(Line::from(format!(\"{lead}{l}\")));\n")],
      T + "session_found_previewed_accepted_opened"),
     ("a session's creation sent although within_review() is false",
-     [("clients/scaas-tui/src/topics.rs", "                return Ok(if k.within_review(&call) {\n",
-       "                return Ok(if true || k.within_review(&call) {\n")],
+     [("clients/scaas-tui/src/topics.rs", "                let next = if k.within_review(&call) {\n",
+       "                let next = if true || k.within_review(&call) {\n")],
      T + "session_created_reviewed_signed_on_confirm"),
 ]
 
