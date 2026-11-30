@@ -570,7 +570,8 @@ simulation.** Status: **SPECIFIED**.
   [NODE-JOB-34](#NODE-JOB-34)'s gas fit.
 - **Admission: one claim per operation.** A claim `(chain_key, token, class, key)` in `pool_spend_claim`
   ([NODE-STO-11](store.md#NODE-STO-11)) is held by one live job, in any lane or namespace, survives restarts and is
-  released in the transaction that makes its job terminal (a continuation's also earlier, below). Class `first_spend`, keyed by the nullifier, for a withdraw,
+  released in the transaction that makes its job terminal (a continuation's also when its job returns to `queued`,
+  below). Class `first_spend`, keyed by the nullifier, for a withdraw,
   a merged hidden withdraw, a step A and a ragequit (one class: only one first spend of a note lands; a `CREATOR`
   withdraw raced by its creator's ragequit is refused), is inserted at intake, store only, no RPC ([§6](#intake)), in
   step 8's transaction after the idempotency lookup (a stored submission with the same key and hash is answered first,
@@ -580,18 +581,22 @@ simulation.** Status: **SPECIFIED**.
   (an unverified job that arrives first never blocks a valid one, and a fresh proof's step 2 may wait beside an older
   one of the same credit, [NODE-JOB-31](#NODE-JOB-31)). Their claim is inserted in the job's journal transaction
   (`leased → signed`), after its release ([NODE-JOB-32](#NODE-JOB-32)) and its simulation passed, so only a job whose
-  prerequisite is canonical and whose proof verified holds it. It protects a transaction that can land, so it is held
-  only while one the job journaled still can: a job back in `queued` after its journal (cold start's gap-fill,
-  [NODE-LANE-04](submit-lanes.md#NODE-LANE-04)) releases it in the transaction that records each nonce it journaled
-  settled (a final receipt or gap-filler, the evidence `signed → dead` waits for, [NODE-JOB-31](#NODE-JOB-31)), and claims
-  again at its next journal. The lease skips a job whose claim another live job holds
+  prerequisite is canonical and whose proof verified holds it. It protects a transaction that can land: **while a
+  transaction it journaled can land, a pool job stays `signed` / `broadcast`**, so it is not cancellable
+  (`409 TOO_LATE`), ended by a bound only once its nonce is settled (`signed → dead`, [§12](#12-job-states)) and never
+  leased; cold start's gap-fill returns it to `queued` only in the transaction that records its gap-filler final
+  ([NODE-LANE-04](submit-lanes.md#NODE-LANE-04)), and a replacement waiting for work units keeps it there (below). A
+  continuation's claim is released when its job leaves those states, terminal or back to `queued`, and taken again at
+  its next journal. The lease skips a job whose claim another live job holds
   (no attempt counted, as it skips a digest in flight, [NODE-JOB-06](#NODE-JOB-06)); a claim lost to a concurrent journal
   returns the job `leased → queued` (in flight on another path, [§12](#12-job-states)). Pins: a junk standalone link
   accepted first and a valid one second: both accepted, the junk one refused at its simulation, the valid one sent; two
   valid links of one nullifier: one sent, the other `consumed`; step 2s of deposit number 0 on two pool tokens of one
   chain in flight together; two step 2s of one credit: one in flight at a time, also across a restart; a step 2
-  gap-filled at cold start and back waiting for its depositor: a fresh proof's step 2 of the same credit skipped while
-  the original transaction can still land (a restart then keeps the claim), leased and sent once the gap-filler is final.
+  gap-filled at cold start, before its gap-filler is final: still `signed`, a cancel `409 TOO_LATE`, its `valid_until`
+  passing ends it only once the gap-filler is final, a fresh proof's step 2 of the same credit skipped (also across a
+  restart); after: `queued` with its claim released, a cancel cancels it, its `valid_until` passing ends it `dead`, the
+  fresh one leased and sent.
 - **Admission after acceptance.** At lease and at release (reads at the pinned block, never an HTTP answer): a first
   spend needs its nullifier unspent, a link its link record present and not landed, a step B its step-A record
   unconsumed and, with the link, the link landed, a step 2 its credit unconsumed. A record already written is the job's
@@ -603,16 +608,24 @@ simulation.** Status: **SPECIFIED**.
   `pqz-offchain` check before a `poolNoteOut` request signature, [NODE-JOB-34](#NODE-JOB-34)), retries included, takes
   one unit. Units come from one counter per namespace in the store's owner process
   ([NODE-STO-04](store.md#NODE-STO-04)), so no two lanes spend the same unit, and are reserved before the work starts:
-  a lease reserves, in its CAS, the most its run can take, counted from the job at lease (its simulation; for a
-  fee-deferred parent the op-14 check and one per key check (2) names; a `poolNoteOut` check where no usable verdict
-  is held, the parent's own included), and returns what it did not use when it ends; work that starts outside a lease
-  (a verdict renewed for a replacement at a journaled nonce) reserves its units the same way first. A job whose
-  namespace has fewer units left in the minute than that is not leased (outside a lease: the work waits, the journaled
-  transaction stays as sent): it waits under `POOL_WORK_BUDGET` ([NODE-JOB-31](#NODE-JOB-31)), no attempt counted, and
-  resumes in a minute with enough. Pins: a namespace past its budget, and one with one unit left, each with a
-  fee-deferred pair queued: no op-14 check and no simulation until the next minute, `attempt_count` unchanged; then
-  the checks and the simulation in one run; an `OFFCHAIN` fee-deferred parent needing its own verdict, with two units
-  left: not leased; a warm registration cache: its unused units returned.
+  a lease reserves, in its CAS, the most its run can take, counted from the job at lease (its simulation; a
+  fee-deferred parent's op-14 check; one per key that check (2) names at each checkpoint the run reaches, the parent's
+  projected link or a link's own verdict fetch, [NODE-JOB-33](#NODE-JOB-33); a `poolNoteOut` check where no usable
+  verdict is held), and returns what it did not use when it ends, to the minute it was reserved in: a unit returned
+  after that minute has ended is dropped. Work that starts outside a lease (a verdict renewed for a replacement at a
+  journaled nonce, its key checks included) reserves its units the same way first. A job whose namespace has fewer
+  units left in the minute than its lease needs is not leased: it waits `queued` under `POOL_WORK_BUDGET`
+  ([NODE-JOB-31](#NODE-JOB-31)), no attempt counted, and resumes in a minute with enough. A replacement short of its
+  units is deferred, not the job: the job stays `signed` / `broadcast` with its journaled transaction tracked as sent
+  (above), under no waiting reason, and the replacement runs in a minute with enough. Pins: a namespace past its
+  budget, and one with one unit left, each with a fee-deferred pair queued: no op-14 check and no simulation until the
+  next minute, `attempt_count` unchanged; then the checks and the simulation in one run; an `OFFCHAIN` fee-deferred
+  parent needing its own verdict, with two units left: not leased; an `OFFCHAIN` link released after a restart, its
+  registration cache cold and no verdict held: with two units left not leased, with three leased and run; a warm
+  registration cache: its unused units returned; a run reserving at the end of a minute and returning a unit after
+  another lane spent the next minute's six: nothing credited, that lane's next job not leased; a replacement deferred
+  for units: the original's receipt arriving meanwhile ends the job by it, and with no receipt the replacement sent
+  after the refill.
 - **Simulation.** Every pool job is simulated before any send and a reverting one refused by name: `UnknownRoot` /
   `UnknownAspRoot` is `POOL_ROOT_STALE`, a proof-bound input ([NODE-JOB-31](#NODE-JOB-31)); another pool error under its
   contract name. A queued withdraw of a lane is ordered before that lane's newer inserts.
@@ -688,8 +701,8 @@ final evidence that its proof is unusable, and is `consumed` by its own record.*
   `consumed` and the deposit reconciled at `n.leaf`; not completed, the job's proof refused over the final credit,
   `dead` with `POOL_REPROVE`.
 
-<a id="NODE-JOB-32"></a>**NODE-JOB-32** — **Dependent pool jobs are accepted with their parent and released after its
-canonical receipt; a fee-deferred parent is sent only after its child is checked.** Status: **SPECIFIED**.
+<a id="NODE-JOB-32"></a>**NODE-JOB-32** — **Dependent pool jobs are accepted with their parent and released once their
+prerequisite records are canonical; a fee-deferred parent is sent only after its child is checked.** Status: **SPECIFIED**.
 
 - **Pairs.** One chain `step A → link → step B`: a link depends on its withdraw or step A; a step B on its step A, or on
   a link token on the link. Each child names one parent, by the parent's origin, in its payload's field `after: {scope, producer,
@@ -708,12 +721,12 @@ canonical receipt; a fee-deferred parent is sent only after its child is checked
   outstanding step-A record, PQP-91; a link whose parent landed through another sender) is submitted without `after`
   and released by the check below.
 - **Release.** The child's simulation, its `OFFCHAIN` verdict fetch (at a pinned block that contains the parent's
-  record) and its broadcast run only once its prerequisites are canonical: its parent's canonical receipt, or, for a
-  parent `consumed` (landed through another sender) and for a child alone, its exact prerequisite records read at a
-  canonical block, the ones its admission reads ([NODE-JOB-30](#NODE-JOB-30)): for a step B the step-A record and, on a
-  link token, the landed link; for a link its pending link record `poolLink(nf)`, present and not linked, whose fields
-  its statement reads; with the same chain, token and nullifier. Until then the child waits under `POOL_PARENT_PENDING`
-  ([NODE-JOB-31](#NODE-JOB-31)). A parent that fails (`reverted`, `dead`) releases nothing: the child is `dead` with
+  record) and its broadcast run only once its prerequisites are canonical: its exact prerequisite records read at a
+  canonical block, the ones its admission reads ([NODE-JOB-30](#NODE-JOB-30)), whatever its parent's job row says
+  (mined, `consumed` through another sender, purged with its events, or none for a child alone): for a step B the
+  step-A record and, on a link token, the landed link; for a link its pending link record `poolLink(nf)`, present and
+  not linked, whose fields its statement reads; with the same chain, token and nullifier. Until then the child waits
+  under `POOL_PARENT_PENDING` ([NODE-JOB-31](#NODE-JOB-31)). A parent that fails (`reverted`, `dead`) releases nothing: the child is `dead` with
   `POOL_PARENT_FAILED` and the pair is reported failed; so is a child whose prerequisite can no longer arrive, read at a
   final block: its nullifier's first spend landed without the record it needs (a ragequit or an unlinked withdraw
   writes no link record, a withdraw no step-A record). If the state at release no longer matches the child's proof (an
@@ -735,7 +748,9 @@ canonical receipt; a fee-deferred parent is sent only after its child is checked
   journaled and the link's cancel `TOO_LATE`; a cancel of a queued parent cancels its child; a pair with an ample block
   margin whose link's time bound passes between the parent's journal and its receipt: the link released and sent; the
   same time bound passing before the journal: zero parent sends; a link waiting under `POOL_QUORUM_UNFIT` past its time
-  bound while its mined parent's row is purged, then a node restart and a fitting quorum: the link sent.
+  bound while its mined parent's row and job events are purged, then a node restart and a fitting quorum: the link
+  released by its pending `poolLink(nf)` record, matching, and sent; the same with that record absent at the canonical
+  block read: the link waits under `POOL_PARENT_PENDING`, zero sends.
 - **A fee-deferred parent** (a linked withdraw or linked step A, which pays this node only through its link) is
   broadcast only after these checks of its link, at one pinned block: (1) the link proof verified locally
   (`pqz-offchain`'s op 14) against the statement the parent would create: `π`, the parent's `linkCommit` from its named
@@ -1672,7 +1687,7 @@ stateDiagram-v2
 | `leased` | `signed` (`outer_nonce`, `tx_hash`, signer; `lane.journal_max` bumped) | **journal, before send** |
 | `leased`, `signed`, `broadcast` | `consumed` | consumption classification ([NODE-LANE-09](submit-lanes.md#NODE-LANE-09)) |
 | `queued` (a pool job waiting under a `POOL_*` reason) | `consumed` | its record read at each new block, no lease, no attempt counted ([NODE-JOB-31](#NODE-JOB-31); SPECIFIED) |
-| `signed`, `broadcast` | `broadcast`, `mined`, `reverted`, `queued` (gap-filled at cold start), `dead` | submit / follow |
+| `signed`, `broadcast` | `broadcast`, `mined`, `reverted`, `queued` (gap-filled at cold start; a pool job once its gap-filler is final, [NODE-JOB-30](#NODE-JOB-30)), `dead` | submit / follow |
 | `mined` | `reverted` | late receipt |
 | `consumed` | (late `mined`/`reverted`/`consumed` = no-op, not stored) | `LATE_NOOP` |
 

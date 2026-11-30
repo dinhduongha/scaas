@@ -234,7 +234,7 @@ later transaction of the lane, and a journal without gap filling leaves a perman
   `eth_getTransactionCount` at block tag `pending`). Every
   journaled nonce in `[pending, journal_max]` = `[getTransactionCount(pending), journal_max]` whose tx is no longer in the mempool (`eth_getTransactionByHash` of the
   job that journaled it returns null) is gap-filled and its job returns to `queued` (the subject nonce prevents double
-  execution; a pool continuation keeps its claim until that gap-filler is final, [NODE-JOB-30](job-api.md#NODE-JOB-30)). Jobs `nonce_leased` without a tx hash ⇒ `queued`; jobs `signed`/`broadcast` with a hash ⇒ ask receipt /
+  execution; a pool job returns only in the transaction that records that gap-filler final, [NODE-JOB-30](job-api.md#NODE-JOB-30)). Jobs `nonce_leased` without a tx hash ⇒ `queued`; jobs `signed`/`broadcast` with a hash ⇒ ask receipt /
   mempool and keep tracking — **never re-signed** (no double submission of one meta-tx, no wasted gas).
 - **Inputs** (SPECIFIED): from the store; `journal_max` = monotonic `lane.journal_max`, bumped in the same transaction
   as `leased → signed` (and on every legacy `signed` report in the transitional binary); never an aggregate over

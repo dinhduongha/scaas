@@ -402,8 +402,8 @@ step-1 bound above `2^64` stored, read back equal and compared with the head cor
 ```sql
 -- one live claim per pool operation (NODE-JOB-30): a first spend's inserted in the job's insert transaction, after the
 -- idempotency lookup; a link's, step B's or step 2's in its journal transaction (leased -> signed); deleted in the
--- transaction that makes the job terminal, a continuation's also in the one that records each nonce it journaled
--- settled while it is back in queued
+-- transaction that makes the job terminal, a continuation's also in the one that returns it to queued (for a pool
+-- job only once its journaled nonce is settled)
 CREATE TABLE pool_spend_claim (chain_key TEXT NOT NULL, token TEXT NOT NULL,
   class TEXT NOT NULL CHECK (class IN ('first_spend', 'link', 'step_b', 'step_2')),
   claim_key BLOB NOT NULL,               -- the nullifier; for step_2 the depositNo, 32 B big-endian
