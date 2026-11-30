@@ -1,0 +1,6 @@
+# b2c mutants (name | outcome | commit | test | first failure line)
+the compromise warning not drawn | killed | f83b9ff7f | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat --test chat tree_compromise_warning_drawn | panicked at tests/chat.rs:969:9:
+a tree row offered a groupMode 0 rekey | killed | f83b9ff7f | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat --test chat tree_rows_offer_tree_actions_only | panicked at tests/chat.rs:873:5:
+an accepted tree row opened without its state | killed | f83b9ff7f | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat --test chat tree_compromise_warning_drawn | panicked at tests/chat.rs:990:5:
+the tree Add's key read at version 0 | killed | f83b9ff7f | ../../scripts/capped cargo test --locked --offline -j2 --test reads tree_add_reads_version_and_key | panicked at tests/reads.rs:161:5:
+4 mutants, 4 killed, 0 survived, 0 not loaded, 0 other failure
