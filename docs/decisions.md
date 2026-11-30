@@ -1192,7 +1192,7 @@ trust in its verifier) turns out unacceptable to an issuer and needs a token-pro
   mean or force them on a token): without `FREEZE` the token has no exclusion (only its holder calls `poolExclude`);
   without `PAUSE` an exclusion can be delayed by deposits that keep its association path stale, a stated limit of such
   a token; `poolExclude` checks neither bit's state (exclusion runs after a pause, no batch exclusion); the hidden-amount entries carry an explicit Σ proof
-  of knowledge of the commitment's opening (≈ 0.05 M gas [estimate]) from the start, so their soundness does not wait on a
+  of knowledge of the commitment's opening (≈ 0.06 M gas [estimate], one 5-point MSM) from the start, so their soundness does not wait on a
   written commit-and-prove argument (owner 2026-11-30).
 - **The pool hash's review (owner 2026-11-30):** the "review before a spec" of the algebraic hash over `F_q` (both
   external-matrix variants) is the AI review: Fable's review of the cryptanalysis study (the spike review, area F) and a
