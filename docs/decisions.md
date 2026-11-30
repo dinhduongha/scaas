@@ -1121,6 +1121,16 @@ trust in its verifier) turns out unacceptable to an issuer and needs a token-pro
   cryptanalysis review before a spec; the Cauchy MDS variant is the default.
 - **PQZ hidden withdraw at the default set `n2304-kmax4096`:** one transaction (the merged circuit, 15.79 M regular gas
   [computed from measured bytes], 0.99 M under 2^24); the ≈ 1 M headroom asked above is met at that figure.
+- **After the review fix round (owner 2026-11-30):** the merged hidden withdraw at `n2304-kmax4096` measured 16.00 M
+  (0.77 M under 2^24) in the crate's row forms (verifier dense work 4.4× `R_REG`) against 15.79 M (0.99 M) in the
+  spike's first layout (10.5×); every layout (the first, the crate's, the crate's without the padded last rows by a
+  column count that divides 2,304, and others the spike finds) is measured in bytes and gas, and the one calibration of
+  verify per relation, run when the heavy streams have finished, picks the layout; the one-transaction ruling above
+  stands if the picked layout keeps ≈ 1 M headroom at the calibrated price. At `n2560-kmax16384` step B's 0.46 M and the
+  hidden-payout ragequit's 0.14 M headroom are accepted. Ragequit limits: in the option, a note may be passed on once
+  only (a note made by an in-pool transfer keeps its owner), so every note stays ragequittable by its depositor; in the
+  default, a deposit made for another owner has no ragequit (a stated limit). CI gains the spike's stdlib generator
+  check (`gen_params.py --check`).
 - **Other sets** (customer chains only, owner 2026-11-14): at `n2560-kmax16384` the hidden withdraw is two transactions
   (the merged circuit is 18.03 M, over 2^24), and step B's 0.88 M headroom (15.89 M) is accepted; `n2816-kmax65536` has
   no pool (no PQZH, and `x^3` is no permutation of its field): a PQZ token at that set cannot take the property.
