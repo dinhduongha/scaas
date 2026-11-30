@@ -129,8 +129,9 @@ async def over(text):
 
 
 class MemKeychain(s.ProfileKeychain):
-    """An app's keychain in memory (review F-1); `fail` makes every call raise, a foreign exception the store reads as
-    `VaultIo`, never as "no item"."""
+    """An app's keychain in memory (review F-1); `fail` makes a read raise (writes still work, so a read error the store took
+    for "no item" would rewrite the marker and the anchor and open: the mutant the row kills), a foreign exception the store
+    reads as `VaultIo`."""
 
     def __init__(self):
         self.items = {}
@@ -142,13 +143,9 @@ class MemKeychain(s.ProfileKeychain):
         return self.items.get(name)
 
     def put(self, name, data):
-        if self.fail:
-            raise RuntimeError("keychain down")
         self.items[name] = bytes(data)
 
     def remove(self, name):
-        if self.fail:
-            raise RuntimeError("keychain down")
         self.items.pop(name, None)
 
 

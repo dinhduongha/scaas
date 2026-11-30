@@ -53,7 +53,8 @@ void main() {
   });
 }
 
-/// An app's keychain in memory (review F-1); `explode` throws from every call.
+/// An app's keychain in memory (review F-1); `explode` throws from a read (writes still work, so a read error taken for "no
+/// item" would rewrite the marker and the anchor and open: the mutant the test kills).
 class MemKeychain implements ProfileKeychain {
   final items = <String, Uint8List>{};
   bool explode = false;
@@ -66,13 +67,11 @@ class MemKeychain implements ProfileKeychain {
 
   @override
   Future<void> put(String name, Uint8List bytes) async {
-    if (explode) throw StateError('keychain down');
     items[name] = bytes;
   }
 
   @override
   Future<void> remove(String name) async {
-    if (explode) throw StateError('keychain down');
     items.remove(name);
   }
 }
