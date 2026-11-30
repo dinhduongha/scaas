@@ -1186,6 +1186,11 @@ trust in its verifier) turns out unacceptable to an issuer and needs a token-pro
   kinds are 10 / 11 (the "12 / 13" above names the PQZ ids); the shared payment KEM record is defined once, in the Zether
   pool spec (ZAP-54), and the PQZ pool spec takes its family 2. Accepted risk: a forged Zether pool withdraw proof (a setup or
   soundness failure) can drain the token's `SHIELD_POOL` up to `totalShielded`; no on-chain bound or rate limit.
+  Under `PAUSE` a pool's ragequit stays open, its payout skipping the receiver check (a CTR-GOV-17 addition: as unwrap,
+  ragequit is never paused, ARCH-POS-31's "ragequit always available"); a pool token of the regulated kinds 10 / 11 must
+  carry `PAUSE` (exclusion runs after a pause, no batch exclusion); the hidden-amount entries carry an explicit Σ proof
+  of knowledge of the commitment's opening (≈ 0.05 M gas [estimate]) from the start, so their soundness does not wait on a
+  written commit-and-prove argument (owner 2026-11-30).
 - **No software Zether verify on EVM:** every EVM target has EIP-2537 ([NET-EVM-06](networks/evm.md#NET-EVM-06), Change 2026-11-30), so
   the research item above for an EVM software path is dropped; Zether and its pool run wherever EIP-2537 is.
 
