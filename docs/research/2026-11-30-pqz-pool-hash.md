@@ -380,9 +380,11 @@ the bit length of `q − 1`, `pqz-stmt`'s `LOG2Q`: `Q42`, `Q46`, `Q50`):
 - **Cross-checks** (review A-6: now committed): `gen_params.py --check` evaluates every permutation, compression,
   sponge and tagged-compression row and every tree root of each set's vectors (both variants) with the generator's own
   Python permutation and refuses any difference; it also requires the exact tag sets, the sponge rows' `(tag, input
-  length)` cases and exactly five tree leaves with six roots (Codex ALL-25, RR-18), so a dropped or swapped row is
-  refused, not skipped; forge reads the same rows, and the Solidity's empty root and five tree roots equal the Rust
-  tree's.
+  length)` cases and exactly five tree leaves with six roots (Codex ALL-25, RR-18), so a dropped or swapped **sponge
+  case, tagged-compression use, tree leaf or tree root** is refused, not skipped. The plain permutation and ordinary
+  compression rows are each recomputed but not counted: dropping one of them leaves the check green (Codex R2-11,
+  zero differences with one such row removed); their coverage rests on the rows the uses above evaluate through the
+  same permutation. Forge reads the same rows, and the Solidity's empty root and five tree roots equal the Rust tree's.
 
 ## 6. Measured costs
 
