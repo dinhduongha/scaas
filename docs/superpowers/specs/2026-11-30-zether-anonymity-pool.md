@@ -681,7 +681,7 @@ sequenceDiagram
 ## 16. Controller calls (owner: no)
 
 1. `ZetherPoolConfig` as a field of `ConfidentialConfig`, the creation checks and the 8-denomination bound (ZAP-1, ZAP-2).
-2. `CHAIN_DERIVED` only on kinds 10 / 11, and only it there; the ruling's "12 / 13" read as Zether's 10 / 11 (ZAP-2, ZAP-44).
+2. `CHAIN_DERIVED` only on kinds 10 / 11, and only it there; the ruling's "12 / 13" read as Zether's 10 / 11 (ZAP-2, ZAP-44). **Confirmed by the owner 2026-11-30.**
 3. Pool signatures under a new purpose `zether-pool`; the public depositor any SIGNING UA or `msig` (§5, ZAP-17).
 4. The label from the depositor's own counter, so concurrent hidden deposits do not race (ZAP-24).
 5. `poolId` in the `LINEAGE` nullifier too (ZAP-28).
