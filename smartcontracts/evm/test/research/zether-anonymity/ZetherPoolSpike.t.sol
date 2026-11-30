@@ -6,16 +6,24 @@ import {PoseidonBls} from "./PoseidonBls.sol";
 import {PlonkVerifierBls} from "./PlonkVerifierBls.sol";
 import {ZetherPoolSpike} from "./ZetherPoolSpike.sol";
 
-/// One Poseidon compression, for its own gas figure.
+/// Poseidon compressions, for their own gas figures. `payable`, not `pure`: a static call is not its own transaction
+/// under `isolate = true` (A-3), so it would report frame gas without intrinsic or calldata gas.
 contract PoseidonHarness {
-    function hash2(uint256 tag, uint256 x, uint256 y) external pure returns (uint256) {
+    function hash2(uint256 tag, uint256 x, uint256 y) external payable returns (uint256) {
         return PoseidonBls.hash2(tag, x, y);
+    }
+
+    /// `n` chained compressions: `n = 32` minus `n = 0` is the hashing part of an insert.
+    function chain(uint256 n) external payable returns (uint256 x) {
+        for (uint256 i; i < n; ++i) {
+            x = PoseidonBls.hash2(5, x, i);
+        }
     }
 }
 
-/// The verifier alone, for its own gas figure.
+/// The verifier alone, for its own gas figure (`payable`, not `view`: its own transaction, as above).
 contract VerifierHarness {
-    function verify(uint256[6] calldata pi, bytes calldata proof) external view returns (bool) {
+    function verify(uint256[6] calldata pi, bytes calldata proof) external payable returns (bool) {
         return PlonkVerifierBls.verify(pi, proof);
     }
 }
@@ -23,7 +31,7 @@ contract VerifierHarness {
 /// RESEARCH ONLY (Zether anonymity spike, plan docs/superpowers/plans/2026-11-30-zether-anonymity-spike.md, Z2c): the
 /// withdraw of grade Z-c against the proofs of `clients/zether-prover/research/anonymity` (`fixtures.json`, an INSECURE
 /// test SRS). The positive control first; each negative changes one thing. Gas is logged, not pinned (`isolate = true`:
-/// `vm.lastCallGas` is the call's own transaction, regular gas and EIP-8037 state gas apart).
+/// `vm.lastCallGas` is a state-changing call's own transaction, regular gas and EIP-8037 state gas apart).
 contract ZetherPoolSpikeTest is Test {
     uint256 internal constant R = PoseidonBls.R;
     string internal fx;
@@ -295,6 +303,17 @@ contract ZetherPoolSpikeTest is Test {
         PoseidonHarness h = new PoseidonHarness();
         h.hash2(5, 1, 2);
         _log("hash2 (tx: intrinsic + calldata + one permutation)");
+        h.chain(0);
+        _log("chain(0) (tx: intrinsic + calldata + loop exit)");
+        h.chain(32);
+        _log("chain(32) (tx: 32 chained permutations)");
+    }
+
+    /// A-4: the first insert into a fresh pool creates every frontier slot.
+    function test_gas_firstInsert() public {
+        ZetherPoolSpike fresh = new ZetherPoolSpike();
+        fresh.deposit(12345);
+        _log("first insert into a fresh pool (index 0)");
     }
 
     function test_gas_insert() public {
