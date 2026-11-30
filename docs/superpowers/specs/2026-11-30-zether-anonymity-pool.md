@@ -1126,3 +1126,5 @@ Added by the spec review's fix round (2026-11-30):
     credit lands in an ordinary account, so separating them needs either public amounts at the pool boundary or a
     second balance class per Zether account (pool-origin value that cannot be unshielded beyond a pool-held backing):
     a change to every Zether entry and to fungibility, the largest cost of the three.
+  **Answered (owner 2026-11-30): (a), no rate limit.** The blast radius of a forged withdraw proof (a setup or soundness
+  failure) is the token's `totalShielded`, an accepted risk stated in ZAP-51 and T15; no on-chain bound.
