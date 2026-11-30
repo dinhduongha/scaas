@@ -254,7 +254,8 @@ CREATE INDEX job_event_ns ON job_event (namespace, seq);
 
 -- the outer transaction (NODE-LANE-12) and adapter journals (NODE-LANE-19)
 CREATE TABLE outer_tx (chain_key TEXT NOT NULL, lane_label TEXT NOT NULL, outer_nonce BIGINT NOT NULL,
-  tx_hash TEXT NOT NULL,                                 -- latest sent; replacements update it (each logged in job_event)
+  tx_hash TEXT NOT NULL,                                 -- latest sent; replacements update it (each logged in job_event;
+                                                         -- a pool job's every hash also kept in pool_nonce_tx, NODE-STO-11)
   state TEXT NOT NULL CHECK (state IN ('signed', 'broadcast', 'mined', 'reverted', 'dropped')),  -- dropped: nonce
                                                          -- gap-filled or never landed, items requeued by plan()
   items INTEGER NOT NULL,                                -- 1, or the batch size; items = job rows journaled with this triple
@@ -402,12 +403,18 @@ step-1 bound above `2^64` stored, read back equal and compared with the head cor
 ```sql
 -- one live claim per pool operation (NODE-JOB-30): a first spend's inserted in the job's insert transaction, after the
 -- idempotency lookup; a link's, step B's or step 2's in its journal transaction (leased -> signed); deleted in the
--- transaction that makes the job terminal, a continuation's also in the one that returns it to queued (for a pool
--- job only once its journaled nonce is settled)
+-- transaction that makes the job terminal, a continuation's also in the one that returns it to queued; for a
+-- journaled job that transaction is its nonce's settlement (NODE-JOB-30 "Settlement")
 CREATE TABLE pool_spend_claim (chain_key TEXT NOT NULL, token TEXT NOT NULL,
   class TEXT NOT NULL CHECK (class IN ('first_spend', 'link', 'step_b', 'step_2')),
   claim_key BLOB NOT NULL,               -- the nullifier; for step_2 the depositNo, 32 B big-endian
   job_uid BIGINT NOT NULL, PRIMARY KEY (chain_key, token, class, claim_key));
+-- every hash a journaled pool job's nonce can settle by (NODE-JOB-30 "Settlement" (3)): the original, each replacement,
+-- each gap-filler; written before that hash is sent (no row, no send), in the journal transaction for the original;
+-- deleted in the settlement transaction, never by feed retention
+CREATE TABLE pool_nonce_tx (chain_key TEXT NOT NULL, lane_label TEXT NOT NULL, outer_nonce BIGINT NOT NULL,
+  tx_hash TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('operation', 'gap_filler')), job_uid BIGINT NOT NULL,
+  PRIMARY KEY (chain_key, lane_label, outer_nonce, tx_hash));
 -- dependent pool jobs (NODE-JOB-32): one parent per child; written in the insert transaction of the group, deleted
 -- with the child's final state, never with the parent's row
 CREATE TABLE pool_job_dep (chain_key TEXT NOT NULL, child_uid BIGINT NOT NULL, parent_uid BIGINT NOT NULL,

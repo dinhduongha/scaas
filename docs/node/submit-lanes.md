@@ -234,7 +234,8 @@ later transaction of the lane, and a journal without gap filling leaves a perman
   `eth_getTransactionCount` at block tag `pending`). Every
   journaled nonce in `[pending, journal_max]` = `[getTransactionCount(pending), journal_max]` whose tx is no longer in the mempool (`eth_getTransactionByHash` of the
   job that journaled it returns null) is gap-filled and its job returns to `queued` (the subject nonce prevents double
-  execution; a pool job returns only in the transaction that records that gap-filler final, [NODE-JOB-30](job-api.md#NODE-JOB-30)). Jobs `nonce_leased` without a tx hash ⇒ `queued`; jobs `signed`/`broadcast` with a hash ⇒ ask receipt /
+  execution; a pool job changes state only at its nonce's settlement, every hash it journaled asked for its receipt,
+  [NODE-JOB-30](job-api.md#pool-settlement)). Jobs `nonce_leased` without a tx hash ⇒ `queued`; jobs `signed`/`broadcast` with a hash ⇒ ask receipt /
   mempool and keep tracking — **never re-signed** (no double submission of one meta-tx, no wasted gas).
 - **Inputs** (SPECIFIED): from the store; `journal_max` = monotonic `lane.journal_max`, bumped in the same transaction
   as `leased → signed` (and on every legacy `signed` report in the transitional binary); never an aggregate over
@@ -269,6 +270,7 @@ loop every poll_ms:
           → journal 'signed' (tx_hash, nonce)       # journal first
           → eth_sendRawTransaction → 'broadcast'        # legacy: relay_report(chain_state = signed|broadcast|…)
   track in-flight: receipt present → status 0: consumption check, then 'reverted' or 'consumed'; status 1: 'mined'
+                   (a pool job: only once that receipt is final, NODE-JOB-30 settlement; until then no bump)
                    older than stuck_after_secs → consumption re-check (eth_call metaNonce), then replace at the same nonce, maxFee ×1.25,
                    repeated up to max_fee_cap; NEVER abandon a nonce: a job that must be dropped (meta-tx
                    expired) is replaced by a 0-value self-send to the lane at that nonce (gap-filler)
@@ -547,8 +549,9 @@ existing ATA.
 <a id="consumption-check"></a><a id="NODE-LANE-09"></a>**NODE-LANE-09** — **Consumption is checked before every bump
 and every resend, and after every reverted receipt/status.** If the subject nonce moved past the intent's nonce, never
 bump or resend the meta-tx; report `consumed` instead of `reverted`/`dead`; on EVM free the outer nonce with a
-gap-filler ([NODE-LANE-04](#NODE-LANE-04)). A pool job is reported only in the transaction that settles that nonce,
-classified by the winning receipt ([NODE-JOB-30](job-api.md#NODE-JOB-30)). A failed consumption read **fails closed**: no bump this round, retry next
+gap-filler ([NODE-LANE-04](#NODE-LANE-04)). A pool job's read is its wire row's, chosen by that row before any bump
+decision whatever `meta` holds, and the job changes state only at its nonce's settlement
+([NODE-JOB-30](job-api.md#pool-settlement)). A failed consumption read **fails closed**: no bump this round, retry next
 round. The job state `consumed` (legacy client: `chain_state = 'consumed'`) is non-terminal for the client's business: a job is never `dead`/`failed` because
 someone else landed it; the client marks it final from the event feed (landed elsewhere), or the expiry rule makes it
 `dead` when superseded. One per-chain in-flight digest set prevents our node from holding two live outer txs for one
@@ -660,14 +663,23 @@ outer nonce `n` whose newest hash has no receipt:
 ```
 if any receipt among s.hashes:                       # an EARLIER hash of ours mined
     settle from that receipt (reverted ⇒ consumption check above); remove; continue
+    # a pool job: only once that receipt is final; settled by NODE-JOB-30 (a), (b); a reorg resumes tracking
 if not stuck (elapsed < stuck_after_secs): continue
 count = chain.nonce_at(lane, latest)        ; on RPC error: no bump this round, continue   (fail closed)
 if count > n:                                         # outer nonce used by a tx we no longer track
     remove; if meta: classify; continue
+    # a pool job: tracked until the block that used n is final, then settled by its kept hashes (pool_nonce_tx)
+if s.work is a pool job:                             # by its NODE-JOB-30 wire row, whatever meta holds
+    if n carries its gap-filler: bump the gap-filler, its hash stored first; continue
+    serve = its consumption read, bounds, verdict   ; on RPC error: no bump, no gap-filler this round, continue
+    if not serve:                                     # step 2, step B, a link: meta None, read here all the same
+        store the gap-filler's hash (pool_nonce_tx), replace at n with it; no report   # settlement classifies
+        keep tracking every hash of n; continue
+    bump the operation, its hash stored first (a renewed verdict where its class renews, NODE-JOB-34); continue
 if s.work.meta is Some(m):
     v = metaNonce(m.from, m.batch)          ; on RPC error: no bump this round, continue   (fail closed)
     if v > m.nonce:                                   # consumed — before EVERY bump
-        classify; report consumed                    # a pool job: at settlement of n (NODE-JOB-30)
+        classify; report consumed
         replace at n with the gap-filler (self-send, 21 000 gas) at bumped fees   # never the meta-tx again
         keep tracking n until the gap-filler mines; continue
 existing logic: live ⇒ bump the meta-tx; expired ⇒ gap-filler + dead
