@@ -8,8 +8,8 @@ G3: lowered when the signature is shorter than counted | killed | ../../scripts/
 G3: the verify row's sig_bytes not counted | killed | e2d9383a5 dirty | ../../scripts/capped cargo test --locked --offline -j2 --lib signed_gas_is_recomputed_from_the_signature | panicked at src/op/tests.rs:2586:9:
 G3: an app's figure read as counting sig_bytes | killed | ../../scripts/capped cargo test --locked --offline -j2 --lib signed_gas_counts_the_real_signature
 G3: the transaction signed with the old quote | killed | ../../scripts/capped cargo test --locked --offline -j2 --lib signed_gas_is_recomputed_from_the_signature
-G3: max_gas not checked by name | killed | ../../scripts/capped cargo test --locked --offline -j2 --lib signed_gas_is_recomputed_from_the_signature
-G3: max_gas off by one | killed | ../../scripts/capped cargo test --locked --offline -j2 --lib signed_gas_is_recomputed_from_the_signature
+G3: max_gas not checked by name | killed | c1e468aac | ../../scripts/capped cargo test --locked --offline -j2 --lib signed_gas_is_recomputed_from_the_signature | panicked at src/op/tests.rs:2853:13:
+G3: max_gas off by one | killed | c1e468aac | ../../scripts/capped cargo test --locked --offline -j2 --lib signed_gas_is_recomputed_from_the_signature | panicked at src/op/tests.rs:2861:17:
 G3: not put back on refusal | killed | ../../scripts/capped cargo test --locked --offline -j2 --lib signed_gas_is_recomputed_from_the_signature
 G3 ua-rs: the builder's cap removed | killed | ../../scripts/capped cargo test --locked --offline -j2 --features vectors --test wallet_webauthn sign_json_refusals
 G3 ua-rs: the cap off by one | killed | ../../scripts/capped cargo test --locked --offline -j2 --features vectors --test wallet_webauthn sign_json_accepted_rows

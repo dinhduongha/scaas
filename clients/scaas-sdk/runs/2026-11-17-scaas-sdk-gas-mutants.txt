@@ -13,7 +13,7 @@ the base part read as the verify part's (verify source for both) | killed | ../.
 the app's figure ignored | killed | ../../scripts/capped cargo test --locked --offline -j2 --lib quote_names_its_gas_source_in_order
 the app's figure added to a part found | killed | ../../scripts/capped cargo test --locked --offline -j2 --lib gas_parts_are_looked_up_independently
 the app's figure before the tables | killed | ../../scripts/capped cargo test --locked --offline -j2 --lib gas_lookup_order_and_opt_in
-an app figure above max_gas accepted | killed | ../../scripts/capped cargo test --locked --offline -j2 --lib quote_names_its_gas_source_in_order
+an app figure above max_gas accepted | killed | c1e468aac | ../../scripts/capped cargo test --locked --offline -j2 --lib gateway_quote_carries_gas_or_reports_it_unquoted | panicked at src/op/tests.rs:1741:5:
 the gateway quote drops the gas | killed | ../../scripts/capped cargo test --locked --offline -j2 --lib gateway_quote_carries_gas_or_reports_it_unquoted
 a relayed quote without a figure refused | killed | ../../scripts/capped cargo test --locked --offline -j2 --lib gateway_quote_carries_gas_or_reports_it_unquoted
 a self-relay without a figure estimated | killed | ../../scripts/capped cargo test --locked --offline -j2 --lib an_operation_without_a_gas_row_is_gas_unquoted

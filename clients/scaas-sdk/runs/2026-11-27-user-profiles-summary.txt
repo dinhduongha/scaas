@@ -524,3 +524,20 @@ W8 | pqc-e2e e2e_run, anvil 1.8.5 with forge / cast 1.9.0 (diagnostic) | 0f2a3f2
 W8 | mutants w8 (runner check, then one row per call) | 0f2a3f2f8 | 0 | 3/3 killed
 W8 | pqchat-core e2e mutant rows 6, 7 | 0f2a3f2f8 | 2 | not run: the runner puts ~/.foundry/bin (anvil 1.9.0) first, its e2e_run baseline red (GasAboveTxCap), nothing written
 W8 | fmt (format.sh --check, every part, pinned tools first in PATH); docs (check; paths; test_docs_check); rename gate | 0f2a3f2f8 + docs | 0 | 37 parts ok; 0 errors (8 old budgets); 0; ok; 0 hits
+GAS | red (the default Limits, before the change: --lib default_limits_hold_the_whole_to_the_block_only, pq_registration*) | f1946f0d9 + tests | 101 | 5 failed for the stated reason: FeeAboveCap (tests.rs:748; register_tests 418, 473, 610; 532 left FeeAboveCap right GasAboveTxCap)
+GAS | sdk lib (default features, the new tests incl. limits_lower_the_regular_and_the_total_cap, pq_registration_held_to_the_app_limits) | 135e86801 | 0 | 164 passed
+GAS | sdk-test (--features F) | 135e86801 | 0 | 531 passed, 0 failed, 18 ignored (42 binaries)
+GAS | sdk-up (user-profile,test-hooks: --test user_profile, --lib user_profile, --test config; clippy) | 135e86801 | 0 | 70 passed; clean (profile_sdk_config_limits_lowered_by_the_settings_only new)
+GAS | sdk-clippy (--all-targets: F,vectors; default) | 135e86801 | 0 | clean
+GAS | sdk-uniffi; ffi | 135e86801 | 0 | 21 passed, clippy clean; 1 passed, clippy x3 clean
+GAS | bindings regenerated once (gen.sh: dart; cpp cs; python kotlin swift java go with the deps-bump uniffi 0.31.2 CLI first on PATH: the main checkout's tools/uniffi holds 0.31.0) | 135e86801 | 0 | Limits.max_gas optional, max_regular_gas, ProfileSdkConfig.limits, FRB ProfileHandle::sdk(limits)
+GAS | bind-<lang> (python, cpp, cs, kotlin, swift, java, go, dart, js) | 135e86801 | 0 | 6 + 2; ctest 1/1 + 3; 5; PASS; PASS; PASS; ok + 2; +15; 6
+GAS | bind-gen (gen.sh --check, every part, run directly: gates.sh's TOOLS prepend puts uniffi-bindgen 0.31.0 first, not the pin) | 135e86801 | 0 | no drift, no test-only entry
+GAS | features; cli; pqc | 135e86801 | 0 | 5 + manifests clean; 95 passed, 1 ignored, clippy clean; 195 passed, 9 ignored, clippy x2 clean
+GAS | fmt (format.sh --check, every part); docs (check; test_docs_check; paths); rename gate | 135e86801 | 0 | 37 parts ok; 0 errors (8 old budgets); ok; 0; 0 hits
+GAS | mutants gas (runs/2026-11-30-user-profiles-gas-mutants.py, one row per call) | c1e468aac | 0 | 7/7 killed
+GAS | mutants re-anchored by the change (gas 1, gasG 2, gasR 2, m8 4, t10 1, w6 1), one row per call | c1e468aac | 0 | 11/11 killed
+W8E | pqc-e2e-p, anvil 1.9.0 (pinned), after the gas commit | 135e86801 | 101 | registrations pass ("2 UAs registered"); red at the fixture's positive control: tests/common/chain.rs:133 "a transaction above 2^24 gas landed" (1.9.0 caps the regular gas, not the limit)
+W8E | pqc-e2e (--features vectors --test e2e --ignored), anvil 1.9.0 | c1e468aac | 0 | 2 passed (e2e_matrix_conformance, e2e_run, 437 s); control: a 30 M loop stopped at 16777216 gas
+W8E | pqc-e2e-p, anvil 1.9.0 | c1e468aac | 101 | red at tests/e2e.rs:1560 GasAboveTxCap: createSession by prepare_app_call, no measured row: the whole estimate 21,350,264 (and 18,621,211) held as regular [measured, a debug print removed after]
+W8E | pqc-e2e-p, fixture tx_gas_cap None (diagnostic only, not kept) | c1e468aac | 0 | 2 passed (anvil holds the regular gas to 2^24 itself)

@@ -1,0 +1,9 @@
+# gas mutants (name | outcome | commit | test | first failure line)
+the total cap not held (check_cost) | killed | c1e468aac | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --lib -- limits_lower_the_regular_and_the_total_cap | panicked at src/op/tests.rs:787:17:
+the regular cap ignores Limits::max_regular_gas | killed | c1e468aac | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --lib -- limits_lower_the_regular_and_the_total_cap | panicked at src/op/tests.rs:787:17:
+the regular cap ignores the chain's cap under a higher Limits::max_regular_gas | killed | c1e468aac | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --lib -- limits_lower_the_regular_and_the_total_cap | panicked at src/op/tests.rs:804:5:
+the default total cap back at 2^24 | killed | c1e468aac | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --lib -- default_limits_hold_the_whole_to_the_block_only | panicked at src/op/tests.rs:748:61:
+a registration step's regular cap ignores Limits::max_regular_gas | killed | c1e468aac | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --lib -- pq_registration_held_to_the_app_limits | panicked at src/account/register_tests.rs:441:13:
+a registration step's total cap ignores Limits::max_gas | killed | c1e468aac | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --lib -- pq_registration_held_to_the_app_limits | panicked at src/account/register_tests.rs:441:13:
+ProfileSdkConfig::limits ignored | killed | c1e468aac | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --features user-profile,test-hooks --test user_profile -- profile_sdk_config_limits_lowered_by_the_settings_only | panicked at tests/user_profile.rs:2832:9:
+7 mutants, 7 killed, 0 survived, 0 not loaded, 0 other failure
