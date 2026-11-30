@@ -348,6 +348,17 @@ pub enum Cmd {
         /// the chain's (chain id, chain uid), as its chain profile pins them
         pair: (u64, String),
     },
+    /// plan B2: a rekey, removal or leave of the session built for its review (`Msg::Prepared`; nothing signed), or the
+    /// next `addWraps` of an epoch this process confirmed (`Msg::Prepared`: the payer's call)
+    #[cfg(feature = "pqchat")]
+    ChatExit {
+        seed: String,
+        s: crate::vm::chat::Session,
+        key: KeyRef,
+        ua: String,
+        exit: crate::topics::Exit,
+        payer: KeyRef,
+    },
 }
 
 impl Cmd {
@@ -442,6 +453,8 @@ impl Cmd {
             Cmd::ChatSend { .. } => "pqchat send",
             #[cfg(feature = "pqchat")]
             Cmd::ChatCreate { .. } => "pqchat prepare-create-session",
+            #[cfg(feature = "pqchat")]
+            Cmd::ChatExit { exit, .. } => exit.name(),
         }
     }
 

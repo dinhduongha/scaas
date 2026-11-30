@@ -113,6 +113,7 @@ struct D {
     r: Runner,
     rx: tokio::sync::mpsc::UnboundedReceiver<Msg>,
     w: World,
+    topics: Arc<scaas_tui::topics::Topics>,
     ms: u64,
     t0: Instant,
     _data: tempfile::TempDir,
@@ -134,10 +135,10 @@ impl D {
         )
         .await
         .unwrap();
-        let topics = scaas_tui::topics::Topics { pq: w.pq.clone() };
+        let topics = Arc::new(scaas_tui::topics::Topics::with(w.pq.clone()));
         let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
         let r = Runner::new(w.sdk.clone(), tx)
-            .with_topics(Arc::new(topics))
+            .with_topics(topics.clone())
             .with_matrix(m);
         let mut app = App::new(vec![], LOOK, Keymap::Basic);
         app.alt_confirmed = true;
@@ -151,6 +152,7 @@ impl D {
             r,
             rx,
             w,
+            topics,
             ms: 0,
             t0: Instant::now(),
             _data: data,
@@ -284,6 +286,38 @@ impl D {
             });
         }
         all
+    }
+
+    /// The operations list's entries here (`o`), the list closed again.
+    async fn offered(&mut self) -> Vec<Op> {
+        self.key(KeyCode::Char('o')).await;
+        let ops = match &self.app.dialog {
+            Some(Dialog::Ops { ops, .. }) => ops.clone(),
+            d => panic!("no operations list: {d:?}"),
+        };
+        self.app.dialog = None;
+        ops
+    }
+
+    /// The open review read to its end (the gate needs it), then `Ctrl-Y`.
+    async fn confirm(&mut self) -> Vec<Cmd> {
+        let mut f = self.frame(120, 60);
+        for _ in 0..40 {
+            if f.contains("Ctrl-Y") {
+                break;
+            }
+            self.ms += 10;
+            self.key(KeyCode::PageDown).await;
+            f = self.frame(120, 60);
+        }
+        self.ms += 600;
+        self.input(&[ctrl_y()]).await
+    }
+
+    /// The payer picked on the open form's focused payer field, then Enter.
+    async fn pay_enter(&mut self) -> Vec<Cmd> {
+        self.key(KeyCode::Right).await;
+        self.key(KeyCode::Enter).await
     }
 
     fn writes(&self) -> usize {
@@ -510,5 +544,186 @@ fn session_declined_not_listed() {
         assert!(d.rows().is_empty(), "{:?}", d.rows());
         assert_eq!((d.writes(), d.signs()), (writes, signs));
         assert!(d.frame(100, 30).contains("declined on this device"));
+    });
+}
+
+/// alice's session with bob, accepted and opened on bob's device.
+async fn bobs_open_session() -> (D, Signed) {
+    let w = ready().await;
+    let (alice, bob) = (w.alice.clone(), w.bob.clone());
+    let s = signed(
+        &w,
+        &alice,
+        None,
+        1,
+        &[&alice, &bob],
+        &[&alice],
+        info(vec![chain_entry(HOME)], &[]),
+    )
+    .await;
+    discoverable(&w, &s, &[&bob.ua]);
+    let hint = w.app.pqchat_hint(s.k.clone()).unwrap();
+    w.net.answer(
+        HOME,
+        "IPqChat.storedRange",
+        json!({"hint": hex(&hint), "offset": "0", "limit": "16"}),
+        json!({ "0": [] }),
+    );
+    // the session's slot after its epoch 0 is free (a rekey's parent)
+    common::sdk::child(&w.net, HOME, &s.e.id, pqchat_core::model::ZERO32);
+    let mut d = D::new(w).await;
+    d.open_chat().await;
+    (d, s)
+}
+
+/// Plan B2, groupMode 0: an accepted session's changes are its own actions (a pending one offers none of them): a removal
+/// by bob, who is no admin, is refused by name with nothing built or signed; a plain rekey and a leave are built for
+/// their review with nothing signed, the leave signed once on its confirm. The control of the refusal: the same form
+/// path built the rekey and the leave.
+#[test]
+fn session_exits_reviewed_signed_on_confirm() {
+    run(async {
+        let (mut d, s) = bobs_open_session().await;
+        let exits = [
+            ChatOp::SessionRekey,
+            ChatOp::SessionRemove,
+            ChatOp::SessionLeave,
+            ChatOp::SessionWraps,
+        ];
+        let pending = d.offered().await;
+        assert!(
+            exits.iter().all(|x| !pending.contains(&Op::Chat(*x))),
+            "a pending session offers no change: {pending:?}"
+        );
+        d.op(ChatOp::SessionAccept).await;
+        d.submit(&["yes"]).await;
+        d.key(KeyCode::Enter).await;
+        let open = d.offered().await;
+        assert!(
+            exits.iter().all(|x| open.contains(&Op::Chat(*x))),
+            "an accepted session offers its changes: {open:?}"
+        );
+        let signs = d.signs();
+        // bob is no admin: his removal of alice refused by name, nothing built or signed
+        d.op(ChatOp::SessionRemove).await;
+        let alice = d.w.alice.ua.clone();
+        d.typed(&alice).await;
+        d.key(KeyCode::Tab).await;
+        let c = d.pay_enter().await;
+        assert!(
+            names(&c).contains(&"pqchat prepare-remove"),
+            "{:?}",
+            names(&c)
+        );
+        assert!(
+            matches!(&d.app.dialog, Some(Dialog::Form(_))),
+            "{:?}",
+            d.app.dialog
+        );
+        assert!(d.frame(120, 40).contains("NotAdmin"));
+        assert_eq!(d.signs(), signs);
+        d.app.dialog = None;
+        // a plain rekey by a member: built for its review, nothing signed
+        d.op(ChatOp::SessionRekey).await;
+        let c = d.pay_enter().await;
+        assert!(
+            names(&c).contains(&"pqchat prepare-rekey"),
+            "{:?}",
+            names(&c)
+        );
+        assert!(
+            matches!(&d.app.dialog, Some(Dialog::Review { .. })),
+            "{:?}",
+            d.app.dialog
+        );
+        assert!(d.frame(120, 60).contains(&s.e.id[..18]), "the parent named");
+        assert_eq!(d.signs(), signs, "a rekey built: nothing signed");
+        d.app.dialog = None;
+        // bob's leave: built, nothing signed; signed once on the confirm
+        d.op(ChatOp::SessionLeave).await;
+        let c = d.pay_enter().await;
+        assert!(
+            names(&c).contains(&"pqchat prepare-leave"),
+            "{:?}",
+            names(&c)
+        );
+        assert!(
+            matches!(&d.app.dialog, Some(Dialog::Review { .. })),
+            "{:?}",
+            d.app.dialog
+        );
+        assert_eq!(d.signs(), signs, "a leave built: nothing signed");
+        let c = d.confirm().await;
+        assert!(names(&c).contains(&"pqchat confirm"), "{:?}", names(&c));
+        assert_eq!(d.signs(), signs + 1, "signed once, on the confirm");
+    });
+}
+
+/// Plan B2: a creation whose wraps do not all fit its first write (the quote takes one of two) keeps its epoch; the session's
+/// `wraps left` then builds the next `addWraps` (from the second wrap) as the payer's call for its review, and once every
+/// wrap went it is refused by name (`NoWrapsLeft`), nothing built.
+#[test]
+fn session_wraps_left_after_creation() {
+    run(async {
+        let w = ready().await;
+        let carol = w.carol.ua.clone();
+        let i = json!({"addr": HOME, "creatorId": hex(&[0; 32]), "contractClass": "3", "kind": "0",
+            "version": "1", "createdBlock": "1", "createdAt": "1"});
+        w.net.answer(
+            FACTORY,
+            "IOpenFactory.contractsPage",
+            json!({"contractClass": "3", "from": "0", "n": "64"}),
+            json!({"page": [i], "total": "1"}),
+        );
+        *w.net.wrap_cap.lock().unwrap() = Some(1);
+        let mut d = D::new(w).await;
+        d.app
+            .chat_chains
+            .insert(CHAIN.into(), (31337, hex(&[7; 32])));
+        d.open_chat().await;
+        d.op(ChatOp::SessionCreate).await;
+        d.submit(&[&carol, "ours", "plan B2"]).await;
+        d.pay_enter().await;
+        let c = d.confirm().await;
+        assert!(names(&c).contains(&"pqchat confirm"), "{:?}", names(&c));
+        let sid = {
+            let b = d.topics.built.lock().unwrap();
+            let (sid, b) = b.iter().next().expect("the epoch kept: a wrap left");
+            assert_eq!((b.sent, b.wraps.len()), (1, 2));
+            sid.clone()
+        };
+        d.app.dialog = None;
+        // the session open in the view (it lands first: the fake answers the call)
+        if let View::Chat(c) = &mut d.app.accounts.view {
+            c.pane = Some(scaas_tui::vm::chat::Pane {
+                s: scaas_tui::vm::chat::Session {
+                    session: sid,
+                    from: String::new(),
+                    chain: CHAIN.into(),
+                    home: HOME.into(),
+                    accepted: true,
+                },
+                preview: None,
+                messages: None,
+                note: None,
+            });
+        }
+        d.op(ChatOp::SessionWraps).await;
+        let c = d.pay_enter().await;
+        assert!(names(&c).contains(&"pqchat next-wraps"), "{:?}", names(&c));
+        assert!(
+            matches!(&d.app.dialog, Some(Dialog::Review { .. })),
+            "{:?}",
+            d.app.dialog
+        );
+        let a = d.w.net.writes_of("IPqChat.addWraps");
+        assert_eq!(a.len(), 1, "one addWraps prepared");
+        assert_eq!(a[0]["first"], json!("1"));
+        assert!(d.topics.built.lock().unwrap().is_empty(), "every wrap went");
+        d.app.dialog = None;
+        d.op(ChatOp::SessionWraps).await;
+        d.pay_enter().await;
+        assert!(d.frame(120, 40).contains("NoWrapsLeft"));
+        assert_eq!(d.w.net.writes_of("IPqChat.addWraps").len(), 1);
     });
 }

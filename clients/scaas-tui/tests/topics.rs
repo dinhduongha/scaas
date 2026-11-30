@@ -477,7 +477,7 @@ async fn world() -> World {
         sdk,
         seed,
         seam,
-        chat: Arc::new(Chat { pq }),
+        chat: Arc::new(Chat::with(pq)),
         me,
     }
 }

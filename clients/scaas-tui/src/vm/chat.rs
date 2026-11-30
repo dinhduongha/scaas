@@ -135,6 +135,16 @@ pub enum ChatOp {
     SessionCompose,
     /// a new session of `groupMode` 0 at the chain's newest PqChat instance (reviewed, signed on the confirm)
     SessionCreate,
+    /// a plain rekey of the open session: a fresh epoch key, the same members, admins and info (reviewed, signed on the
+    /// confirm; the payer's `rekey` with the wraps that fit)
+    SessionRekey,
+    /// an admin's removal of members (UAs) from the session (reviewed, signed on the confirm)
+    SessionRemove,
+    /// the account's leave of the session (reviewed, signed on the confirm)
+    SessionLeave,
+    /// the next `addWraps` of a creation or rekey this process confirmed, once its earlier writes landed (reviewed as the
+    /// payer's call, sent on the confirm)
+    SessionWraps,
 }
 
 impl ChatOp {
@@ -155,6 +165,10 @@ impl ChatOp {
             ChatOp::SessionDecline => "PqChat: decline this session",
             ChatOp::SessionCompose => "PqChat: write a message to this session",
             ChatOp::SessionCreate => "PqChat: create a session (groupMode 0)",
+            ChatOp::SessionRekey => "PqChat: rekey this session (a fresh key, the same members)",
+            ChatOp::SessionRemove => "PqChat: remove members from this session (admin)",
+            ChatOp::SessionLeave => "PqChat: leave this session",
+            ChatOp::SessionWraps => "PqChat: send the wraps left of this session's new epoch",
         }
     }
 
@@ -167,6 +181,10 @@ impl ChatOp {
                 | ChatOp::SessionAccept
                 | ChatOp::SessionDecline
                 | ChatOp::SessionCompose
+                | ChatOp::SessionRekey
+                | ChatOp::SessionRemove
+                | ChatOp::SessionLeave
+                | ChatOp::SessionWraps
         )
     }
 
@@ -189,17 +207,30 @@ impl ChatOp {
                 (TOPIC, false),
                 (crate::vm::send::PAYER, false),
             ],
+            ChatOp::SessionRemove => vec![(MEMBERS, false), (crate::vm::send::PAYER, false)],
+            ChatOp::SessionRekey | ChatOp::SessionLeave | ChatOp::SessionWraps => {
+                vec![(crate::vm::send::PAYER, false)]
+            }
             _ => vec![],
         }
     }
 }
+
+/// An accepted session's actions (a pending one is previewed, accepted or declined first).
+pub const ACCEPTED_OPS: [ChatOp; 5] = [
+    ChatOp::SessionCompose,
+    ChatOp::SessionRekey,
+    ChatOp::SessionRemove,
+    ChatOp::SessionLeave,
+    ChatOp::SessionWraps,
+];
 
 /// The actions a row offers by its kind (G1: the kinds never mix).
 pub fn offers(row: &Row) -> Vec<ChatOp> {
     match row {
         Row::Matrix(r) if r.invited => vec![ChatOp::AcceptInvite],
         Row::Matrix(_) => vec![ChatOp::Compose],
-        Row::PqChat(s) if s.accepted => vec![ChatOp::SessionCompose],
+        Row::PqChat(s) if s.accepted => ACCEPTED_OPS.to_vec(),
         Row::PqChat(_) => vec![
             ChatOp::SessionPreview,
             ChatOp::SessionAccept,
@@ -360,7 +391,7 @@ impl Chat {
             Client::Open { .. } => {
                 let mut v = match (&self.room, &self.pane, self.row()) {
                     (Some(_), _, _) => vec![ChatOp::Compose],
-                    (None, Some(p), _) if p.s.accepted => vec![ChatOp::SessionCompose],
+                    (None, Some(p), _) if p.s.accepted => ACCEPTED_OPS.to_vec(),
                     (None, Some(p), _) => offers(&Row::PqChat(p.s.clone())),
                     (None, None, Some(r)) => offers(r),
                     (None, None, None) => vec![],

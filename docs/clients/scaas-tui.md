@@ -43,7 +43,7 @@ through the SDK, and no key reaches an app core ([CLI-PQC-03](pqchat-core.md#CLI
 (the login with the password in a secret field, the room list with pending PqChat sessions first, a room's timeline and compose,
 the device verification by SAS, the recovery key in a secret field; their Synapse end-to-end run is part B3); BUILT for the PqChat
 sessions of `groupMode` 0, UNAUDITED: part B2, `tests/sessions.rs` (found from state, previewed, accepted or declined, opened,
-written, created), [decisions.md](../decisions.md) §42, the B2 calls; SPECIFIED for `groupMode` 1): the TUI chats over plain Matrix too, its list holding Matrix rooms and
+written, created, rekeyed, a member removed, left, the wraps left sent), [decisions.md](../decisions.md) §42, the B2 calls; SPECIFIED for `groupMode` 1): the TUI chats over plain Matrix too, its list holding Matrix rooms and
 PqChat sessions as two row kinds that never mix ([CLI-PQC-19](../decisions.md#CLI-PQC-19)). Its Matrix client is the crate
 `scaas-matrix` of this repository ([scaas-matrix.md](scaas-matrix.md), [CLI-PQC-20](../decisions.md#CLI-PQC-20)), under the feature `pqchat` (one Matrix stack, [decisions.md](../decisions.md) §42, the B1 calls (g)), with Matrix end-to-end encryption, device
 verification and recovery, every secret in a secret field; it replaces the spec's dependency on scaas-app's `app-matrix`. Each user

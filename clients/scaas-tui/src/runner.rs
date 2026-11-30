@@ -70,7 +70,11 @@ pub const PAID_PATH: &str = "your payer's own transaction (you chose it); p: rel
 /// A session's creation's review row (plan B2): `createSession` is the payer's own transaction.
 #[cfg(feature = "pqchat")]
 pub const SESSION_PATH: &str =
-    "your payer's own transaction: createSession with the wraps that fit";
+    "your payer's own transaction: the epoch's record with the wraps that fit (the rest by its wraps left, once it landed)";
+
+/// A session's removal or leave's review row (plan B2): the payer's own transaction.
+#[cfg(feature = "pqchat")]
+pub const EXIT_PATH: &str = "your payer's own transaction";
 
 /// A vault write kept for its review: its chain and entry, its quote from the gas rows (`None`: unquoted), what it means
 /// (shown again on a second review), and its unsigned record, taken by the one confirm.
@@ -427,6 +431,7 @@ fn keep_topic(
     let (mut fields, quote, paid) = match &w {
         Write::Topic(t) => (t.review().to_vec(), t.quote().cloned(), PAID_PATH),
         Write::Session(t) => (t.review().to_vec(), t.quote().cloned(), SESSION_PATH),
+        Write::Exit(t) => (t.review().to_vec(), t.quote().cloned(), EXIT_PATH),
     };
     fields.extend(extra.iter().cloned());
     if relayed {
@@ -1291,6 +1296,51 @@ impl Runner {
                                 let w = crate::topics::Write::Session(Box::new(w));
                                 let entry = "IPqChat.createSession";
                                 keep_topic(&prepared, w, extra, chain, key, entry, false)
+                            }),
+                        None => Err("AppLabelRefused"),
+                    },
+                    seed,
+                },
+                // plan B2: a rekey, removal or leave kept for its review as a topic write (signed by `pqchat confirm`), the
+                // next wraps as the payer's call (sent by `op submit`)
+                #[cfg(feature = "pqchat")]
+                Cmd::ChatExit {
+                    seed,
+                    s,
+                    key,
+                    ua,
+                    exit,
+                    payer,
+                } => Msg::Prepared {
+                    r: match &topics {
+                        Some(t) => t
+                            .exit(&sref(&s), &me(key.clone(), ua), &exit, payer)
+                            .await
+                            .map(|x| {
+                                use crate::topics::{Change, Write};
+                                let home = vec![app_row("home", &s.home, Source::Derived)];
+                                let (chain, item) = (s.chain.clone(), exit.item());
+                                match x {
+                                    Change::Epoch(w) => keep_topic(
+                                        &prepared,
+                                        Write::Session(w),
+                                        home,
+                                        chain,
+                                        key,
+                                        item,
+                                        false,
+                                    ),
+                                    Change::Record(w) => keep_topic(
+                                        &prepared,
+                                        Write::Exit(w),
+                                        home,
+                                        chain,
+                                        key,
+                                        item,
+                                        false,
+                                    ),
+                                    Change::Call(call) => keep_app(&prepared, *call, home),
+                                }
                             }),
                         None => Err("AppLabelRefused"),
                     },

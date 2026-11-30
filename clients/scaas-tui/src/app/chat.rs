@@ -10,6 +10,7 @@
 use super::{App, Cmd, Msg};
 use crate::input::secret::Field as Input;
 use crate::input::Action;
+use crate::topics::Exit;
 use crate::vm::accounts::View;
 use crate::vm::chat::{
     Chat, ChatOp, Client, Pane, Room, Row, Sas, Session, ACCEPTED, DECLINED, RECOVERED, SENT, TEXT,
@@ -624,11 +625,7 @@ fn chat_cmd(
             }
         }
         ChatOp::SessionCreate => {
-            let members: Vec<String> = field(f, MEMBERS)
-                .split(',')
-                .map(|m| m.trim().to_string())
-                .filter(|m| !m.is_empty())
-                .collect();
+            let members = list(field(f, MEMBERS));
             if members.is_empty() {
                 return Err(send::EMPTY);
             }
@@ -645,6 +642,40 @@ fn chat_cmd(
                 topic: field(f, TOPIC).trim().to_string(),
             }
         }
+        // plan B2: an accepted session's rekey, removal, leave or next wraps, each built for its review
+        ChatOp::SessionRekey
+        | ChatOp::SessionRemove
+        | ChatOp::SessionLeave
+        | ChatOp::SessionWraps => {
+            let exit = match op {
+                ChatOp::SessionRekey => Exit::Rekey,
+                ChatOp::SessionLeave => Exit::Leave,
+                ChatOp::SessionWraps => Exit::Wraps,
+                _ => {
+                    let m = list(field(f, MEMBERS));
+                    if m.is_empty() {
+                        return Err(send::EMPTY);
+                    }
+                    Exit::Remove(m)
+                }
+            };
+            Cmd::ChatExit {
+                s: session.filter(|s| s.accepted).ok_or(send::EMPTY)?,
+                payer: form_payer(f)?,
+                seed,
+                key,
+                ua,
+                exit,
+            }
+        }
         _ => return Err(send::EMPTY),
     })
+}
+
+/// A comma-separated list of UAs, each trimmed, the empty ones dropped.
+fn list(s: &str) -> Vec<String> {
+    s.split(',')
+        .map(|m| m.trim().to_string())
+        .filter(|m| !m.is_empty())
+        .collect()
 }

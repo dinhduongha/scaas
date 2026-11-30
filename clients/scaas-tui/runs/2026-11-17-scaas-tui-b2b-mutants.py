@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+"""scaas-tui plan T14 part B2, second slice (the changes of a groupMode 0 session), one mutant per new check (the SDK plan's
+runner form: clients/scaas-sdk/runs/mutants_lib.py). A pending session offered a leave; a removal built without the members
+typed; a creation's epoch with a wrap left not kept; an epoch kept after its last wrap went. Modes `run` and `check`."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scaas-sdk" / "runs"))
+import mutants_lib as L  # noqa: E402
+
+L.OUT = Path(__file__).parent
+L.PREFIX = "2026-11-17-scaas-tui-"
+L.RUNS = "clients/scaas-tui/runs"
+L.NOT_CODE = [":!clients/scaas-tui/runs/*-mutants.txt", ":!clients/scaas-tui/runs/2026-11-17-scaas-tui-summary.txt"]
+T = "cd clients/scaas-tui && ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,test-hooks --test sessions "
+MUTANTS = [
+    ("a pending session offered a leave",
+     [("clients/scaas-tui/src/vm/chat.rs", "            ChatOp::SessionDecline,\n        ],\n",
+       "            ChatOp::SessionDecline,\n            ChatOp::SessionLeave,\n        ],\n")],
+     T + "session_exits_reviewed_signed_on_confirm"),
+    ("a removal built without the members typed",
+     [("clients/scaas-tui/src/topics.rs", "                pq.remove(s, &ep.epoch, me, nonce()?, m, &payer)\n",
+       "                pq.remove(s, &ep.epoch, me, nonce()?, &m[..0], &payer)\n")],
+     T + "session_exits_reviewed_signed_on_confirm"),
+    ("a creation's epoch with a wrap left not kept",
+     [("clients/scaas-tui/src/topics.rs", "                if k.out.sent < k.out.wraps.len() {\n",
+       "                if false && k.out.sent < k.out.wraps.len() {\n")],
+     T + "session_wraps_left_after_creation"),
+    ("an epoch kept after its last wrap went",
+     [("clients/scaas-tui/src/topics.rs", "            if b.sent < b.wraps.len() {\n",
+       "            if true || b.sent < b.wraps.len() {\n")],
+     T + "session_wraps_left_after_creation"),
+]
+
+if __name__ == "__main__":
+    L.main("b2b", MUTANTS)

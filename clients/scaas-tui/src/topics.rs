@@ -12,8 +12,9 @@ use crate::vm::chat::{Preview, Said};
 use crate::vm::topics::{Answer, Read, Score, PAGE};
 use pqchat_core::confirm::{Path, Sent};
 use pqchat_core::content::Content;
+use pqchat_core::model::ZERO32;
 use pqchat_core::reads::SessionRef;
-use pqchat_core::session::{CreateSession, Info, Me, SessionWrite, StoreEntry};
+use pqchat_core::session::{Built, CreateSession, Info, Me, Rekey, SessionWrite, StoreEntry};
 use pqchat_core::stores::{Delivery, SendOpts};
 use pqchat_core::topics::{At, TopicWrite, Vote};
 use pqchat_core::{ChainConf, MemoryStore, PqChat, PqChatConfig, PqChatError};
@@ -22,7 +23,7 @@ use scaas_sdk::op::KeyRef;
 use scaas_sdk::op::{ReviewField, Source};
 use scaas_sdk::pqchat_records::PqEntryRef;
 use scaas_sdk::{ChainProfile, Family, Sdk};
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError};
 
 type R<T> = Result<T, &'static str>;
 
@@ -122,6 +123,10 @@ pub fn conf(chain_profiles: &[ChainProfile]) -> PqChatConfig {
 /// found from contract state again, pending again (CLI-PQC-09).
 pub struct Topics {
     pub pq: Arc<PqChat>,
+    /// plan B2: each session's newest epoch this process signed whose wraps did not all fit its first write, by session id;
+    /// its `addWraps` go by [`Topics::exit`] (`Exit::Wraps`) once that write landed. In memory: a restart drops it (the
+    /// members left out are named by the next rekey). It holds no secret but the epoch's key handle.
+    pub built: std::sync::Mutex<std::collections::HashMap<String, Built>>,
 }
 
 fn c(e: PqChatError) -> &'static str {
@@ -147,7 +152,15 @@ fn nonce() -> R<u64> {
 impl Topics {
     pub fn new(sdk: &Arc<Sdk>, conf: PqChatConfig) -> R<Topics> {
         let pq = PqChat::new(sdk.clone(), Arc::new(MemoryStore::new()), conf).map_err(c)?;
-        Ok(Topics { pq })
+        Ok(Topics::with(pq))
+    }
+
+    /// Over an existing `PqChat`.
+    pub fn with(pq: Arc<PqChat>) -> Topics {
+        Topics {
+            pq,
+            built: Default::default(),
+        }
     }
 
     /// One read, answered as the view model takes it.
@@ -254,15 +267,22 @@ impl Topics {
     /// session's creation (plan B2) is the payer's `createSession` with the wraps that fit, under the same rule.
     pub async fn confirm(&self, w: Write) -> R<Next> {
         let w = match w {
-            Write::Topic(w) => *w,
+            Write::Topic(w) | Write::Exit(w) => *w,
             Write::Session(w) => {
                 let k = self.pq.confirm(*w).await.map_err(c)?;
                 let call = Box::new(k.out.call.clone());
-                return Ok(if k.within_review(&call) {
+                let next = if k.within_review(&call) {
                     Next::Send(call)
                 } else {
                     Next::Second(call, Box::new(reviewed(k.reviewed)))
-                });
+                };
+                let mut built = self.built.lock().unwrap_or_else(PoisonError::into_inner);
+                if k.out.sent < k.out.wraps.len() {
+                    built.insert(k.out.session_id.clone(), k.out);
+                } else {
+                    built.remove(&k.out.session_id);
+                }
+                return Ok(next);
             }
         };
         let k = self.pq.confirm(w).await.map_err(c)?;
@@ -406,6 +426,79 @@ impl Topics {
     }
 }
 
+impl Topics {
+    /// An accepted session's change built for its review (plan B2; nothing signed): its latest epoch opened again for `me`
+    /// (the head an exit names, the parent a rekey follows), then `pqchat-core`'s rekey (the epoch's members, admins and
+    /// info: a plain rekey), removal or leave, paid by `payer`. `Exit::Wraps`: the next `addWraps` of the epoch kept from
+    /// this process's confirm, the payer's call (`NoWrapsLeft` when none is kept or every wrap went).
+    pub async fn exit(&self, s: &SessionRef, me: &Me, x: &Exit, payer: KeyRef) -> R<Change> {
+        if *x == Exit::Wraps {
+            let mut b = self
+                .built
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .remove(&s.session_id)
+                .ok_or("NoWrapsLeft")?;
+            let r = self.pq.next_wraps(s, &mut b, &payer).await;
+            if b.sent < b.wraps.len() {
+                self.built
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .insert(s.session_id.clone(), b);
+            }
+            return Ok(Change::Call(Box::new(r.map_err(c)?.ok_or("NoWrapsLeft")?)));
+        }
+        let ep = self.pq.open_session(s, me).await.map_err(c)?.epoch;
+        let pq = &self.pq;
+        Ok(match x {
+            Exit::Rekey => {
+                let info: Info = pq
+                    .info(&ep)
+                    .map_err(c)?
+                    .with(|b| serde_json::from_slice(b))
+                    .map_err(|_| "Internal")?;
+                // a seat's member by its seat, a direct one by its UA (the parent's lists as they are: a plain rekey)
+                let mut members: Vec<String> = ep
+                    .epoch
+                    .members
+                    .iter()
+                    .map(|m| if m.via == ZERO32 { &m.ua } else { &m.via }.clone())
+                    .collect();
+                members.sort();
+                members.dedup();
+                let r = Rekey {
+                    me: me.clone(),
+                    nonce: nonce()?,
+                    members,
+                    admins: ep.epoch.admins.clone(),
+                    info,
+                    payer,
+                };
+                Change::Epoch(Box::new(pq.rekey(s, &ep, r).await.map_err(c)?))
+            }
+            Exit::Remove(m) => Change::Record(Box::new(
+                pq.remove(s, &ep.epoch, me, nonce()?, m, &payer)
+                    .await
+                    .map_err(c)?,
+            )),
+            Exit::Leave => Change::Record(Box::new(
+                pq.leave(s, &ep.epoch, me, nonce()?, &payer)
+                    .await
+                    .map_err(c)?,
+            )),
+            Exit::Wraps => return Err("Internal"),
+        })
+    }
+}
+
+/// What [`Topics::exit`] built: a new epoch (`rekey`), a removal's or leave's record (each for its review, nothing signed),
+/// or an `addWraps` call (the payer's).
+pub enum Change {
+    Epoch(Box<SessionWrite>),
+    Record(Box<pqchat_core::session::ExitWrite>),
+    Call(Box<AppCall>),
+}
+
 /// A reviewed quote, or none (relayed, unquoted).
 fn reviewed(q: Option<AppQuote>) -> AppQuote {
     q.unwrap_or(AppQuote {
@@ -414,10 +507,44 @@ fn reviewed(q: Option<AppQuote>) -> AppQuote {
     })
 }
 
-/// A `pqchat-core` write kept for its review: a topic write (CLI-PQC-21) or a session's creation (plan B2).
+/// A change of an accepted session of `groupMode` 0 (plan B2): a plain rekey (the same members, admins and info), an admin's
+/// removal of `members`, the account's leave, or the next `addWraps` of an epoch this process confirmed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Exit {
+    Rekey,
+    Remove(Vec<String>),
+    Leave,
+    Wraps,
+}
+
+impl Exit {
+    pub fn name(&self) -> &'static str {
+        match self {
+            Exit::Rekey => "pqchat prepare-rekey",
+            Exit::Remove(_) => "pqchat prepare-remove",
+            Exit::Leave => "pqchat prepare-leave",
+            Exit::Wraps => "pqchat next-wraps",
+        }
+    }
+
+    /// The home's entry it calls.
+    pub fn item(&self) -> &'static str {
+        match self {
+            Exit::Rekey => "IPqChat.rekey",
+            Exit::Remove(_) => "IPqChat.remove",
+            Exit::Leave => "IPqChat.leave",
+            Exit::Wraps => "IPqChat.addWraps",
+        }
+    }
+}
+
+/// A `pqchat-core` write kept for its review: a topic write (CLI-PQC-21), a session's creation or rekey, or its removal or
+/// leave (plan B2).
 pub enum Write {
     Topic(Box<TopicWrite>),
     Session(Box<SessionWrite>),
+    /// a session's removal or leave (plan B2): the payer's own call, as a topic write on that path
+    Exit(Box<pqchat_core::session::ExitWrite>),
 }
 
 /// What a message's send did: the stores that took it, the first refusal's code.
