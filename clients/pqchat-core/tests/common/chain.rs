@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The chain tests' local chain (gate `pqc-chain`, plan T5–T10). anvil 1.8.5's `--enable-tx-gas-limit` holds a transaction's
-//! whole gas limit to 2^24 (EIP-7825 as Osaka has it), and the contracts' deploy and the ML-DSA registrations ask more (their
-//! state gas, EIP-8037): so the deploy (`script/Deploy.s.sol` with `DEPLOY_PQCHAT`: the registry, the factory, a `PqChat`
+//! The chain tests' local chain (gate `pqc-chain`, plan T5–T10). anvil 1.9.0's `--enable-tx-gas-limit` holds a transaction's
+//! regular gas to 2^24 (EIP-7825 under EIP-8037; anvil 1.8.5 held the whole gas limit), and the contracts' deploy and the
+//! ML-DSA registrations ask more gas in all (their state gas, EIP-8037): so the deploy (`script/Deploy.s.sol` with `DEPLOY_PQCHAT`: the registry, the factory, a `PqChat`
 //! release and one listed instance) and the UAs' registrations through the SDK run first on an anvil without the flag, whose
 //! state is dumped on exit; the chain every test then writes to is an `anvil --enable-tx-gas-limit` loaded from that state
-//! (the same genesis: one fixed timestamp), its positive control first (a transaction above 2^24 gas refused). Every write of
+//! (the same genesis: one fixed timestamp), its positive control first (a loop sent with 30 M gas stops at 2^24). Every write of
 //! the crate runs there, and the harness sends nothing above 2^24 gas (the second line). Local only; each anvil is stopped
 //! on drop and its state file removed.
 #![allow(
@@ -115,26 +115,6 @@ async fn start(port: u16, flags: &[&str]) -> (Anvil, String) {
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
     panic!("anvil on {port} never answered");
-}
-
-/// The positive control of the chain's cap: a transaction of 2^24 + 1 gas refused.
-fn positive_control(rpc: &str) {
-    let over = (TX_CAP + 1).to_string();
-    let o = cast_out(&[
-        "send",
-        "--rpc-url",
-        rpc,
-        "--private-key",
-        DEPLOYER,
-        "--gas-limit",
-        &over,
-        DEPLOYER_ADDRESS,
-    ]);
-    assert!(
-        !o.status.success(),
-        "a transaction above 2^24 gas landed: the chain does not enforce EIP-7825"
-    );
-    println!("[chain] anvil {rpc}: a transaction of 2^24 + 1 gas refused (positive control)");
 }
 
 /// The contracts' own deploy with `DEPLOY_PQCHAT`: the book (`deployments/<name>.json`, removed after reading).
@@ -564,10 +544,10 @@ pub async fn land(l: &Local, call: scaas_sdk::app_core::AppCall) -> u64 {
     gas
 }
 
-/// The positive control on a node of Amsterdam (EIP-7825 under EIP-8037, the SDK's M20 run): the cap is on the regular gas,
-/// not on the gas limit, so initcode that loops for ever (JUMPDEST PUSH1 0 JUMP) sent with a 30 M limit stops at 2^24
-/// (status 0, gasUsed 2^24), where anvil's `--enable-tx-gas-limit` refuses the limit itself.
-fn node_positive_control(rpc: &str) {
+/// The positive control of the chain's cap under Amsterdam (EIP-7825 under EIP-8037, the SDK's M20 run; anvil 1.9.0's
+/// `--enable-tx-gas-limit` and a node alike): the cap is on the regular gas, not on the gas limit, so initcode that loops for
+/// ever (JUMPDEST PUSH1 0 JUMP) sent with a 30 M limit stops at 2^24 (status 0, gasUsed 2^24).
+fn positive_control(rpc: &str) {
     let out = cast_out(&[
         "send",
         "--rpc-url",
@@ -593,7 +573,7 @@ fn node_positive_control(rpc: &str) {
         used <= TX_CAP,
         "the loop used {used} gas: the node does not cap the regular gas at 2^24"
     );
-    println!("[chain] node {rpc}: a 30 M loop stopped at {used} gas (positive control)");
+    println!("[chain] {rpc}: a 30 M loop stopped at {used} gas (positive control)");
 }
 
 /// [`local_with_extra`] on the node of `PQCHAT_CHAIN_RPC`: the contracts already deployed by the runner (its book), the
@@ -641,7 +621,7 @@ async fn on_node(
         ]);
     }
     println!("[chain] node {rpc}: registry {registry}, factory {factory}, PqChat {home}");
-    node_positive_control(&rpc);
+    positive_control(&rpc);
     let more = create_instances(&rpc, &factory, instances);
     let (sdk, seed) = sdk_at(
         &rpc,
