@@ -31,7 +31,10 @@ allow = [
 ]
 confidence-threshold = 0.9
 
-# espresso-systems-common 0.4.0 (git, under jf-plonk) names no licence in its manifest: cargo-deny reads its LICENSE (MIT).
+# `private.ignore` skips the licence check of this crate itself (a workspace crate, publish = false, the repository's
+# LicenseRef licence), as clients/ua-rs/deny.toml; it does not cover dependencies. espresso-systems-common 0.4.0 (git,
+# under jf-plonk) names no licence expression, only `license-file = "LICENSE"`: cargo-deny reads that file as MIT and
+# checks it (its `no-license-field` warning).
 [licenses.private]
 ignore = true
 
