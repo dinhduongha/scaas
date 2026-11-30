@@ -1130,6 +1130,13 @@ trust in its verifier) turns out unacceptable to an issuer and needs a token-pro
   without a per-transaction cap and with blocks large enough for the withdraw, off elsewhere. A spike measures the SIS
   relation in Ligero to replace the estimate. A precompile for the algebraic permutation (a depth-32 insert is
   ≈ 5.3–5.6 M gas in Solidity [measured]) stays a later research item.
+- **Ragequit, both pools (PQZ and Zether), a token-creation option with two values.** Default: a withdraw's change or
+  new note keeps the spender as its owner (no in-pool transfer of a note to another owner), so every note stays in its
+  depositor's line and the depositor's ragequit (its UA's signature and the note's opening) spends the note's own
+  nullifier. Option: the depositor may also ragequit a note it created for another owner, with its signature and the
+  note's opening and without the owner's `nk`; then the nullifier is derived from a per-note secret its creator holds
+  (with the leaf index and a per-pool constant), so a ragequit and a withdraw of one note publish the same nullifier
+  and only the first is paid; a note its owner passed on again is not ragequittable by the original depositor (open).
 - **No software Zether verify on EVM:** every EVM target has EIP-2537 ([NET-EVM-06](networks/evm.md#NET-EVM-06), Change 2026-11-30), so
   the research item above for an EVM software path is dropped; Zether and its pool run wherever EIP-2537 is.
 
