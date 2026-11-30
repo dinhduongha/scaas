@@ -1206,6 +1206,9 @@ trust in its verifier) turns out unacceptable to an issuer and needs a token-pro
   FN-DSA depositors; neither `PAUSE` nor `FREEZE` is required on a PQZ pool token (as for Zether: without `FREEZE` no
   exclusion, without `PAUSE` an exclusion can be delayed); the step-1 commitment is hiding, `c = H(β ‖ p)`, the label
   coming from state at step 2.
+- **Zether pool, an unreadable delivery record (owner 2026-11-30):** no on-chain repair: a resent opening reaches the
+  payee off chain and stays in its wallet's vault, outside seed-only recovery (a stated limit); under `CREATOR` the payer
+  may ragequit and deposit again. No `mtxPoolRedeliver`, signed or open.
 - **No software Zether verify on EVM:** every EVM target has EIP-2537 ([NET-EVM-06](networks/evm.md#NET-EVM-06), Change 2026-11-30), so
   the research item above for an EVM software path is dropped; Zether and its pool run wherever EIP-2537 is.
 

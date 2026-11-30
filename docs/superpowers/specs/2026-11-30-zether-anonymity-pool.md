@@ -1207,9 +1207,9 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   with a zero nonce (the key is single-use: one fresh encapsulation per record) and AAD `u8(family) ‖ chainUid ‖ token ‖
   leaf`. The sealed plaintext and the record layout are each pool's own (ZAP-55 here).
 - A delivery record the recipient cannot open is the payer's to resend (the note stays in the pool), and the wallet says
-  so. How a resent record reaches state for the original leaf, so that a seed-only restore finds it, is open for the
-  owner (§17 Q5, Codex ALL-10); until it is answered, a resent opening reaches the payee off chain only and the payee's
-  wallet keeps it in its vault, outside seed-only recovery (a stated limit).
+  so. There is no on-chain repair (owner 2026-11-30, §17 Q5): a resent opening reaches the payee off chain only and
+  the payee's wallet keeps it in its vault, outside seed-only recovery (a stated limit); under `CREATOR` the payer may
+  instead ragequit and deposit again.
 
 **ZAP-55 — Delivery records.** A payment request (off chain; a QR payload kind is PLANNED) carries `(chainUid, token,
 recipient UA, family 1, payment KEM version, kemPkHash, k, a_k)` (ZAP-54). `a_k` derives from the chain word and the
@@ -1535,7 +1535,7 @@ Added by the Codex review's fix round (2026-11-30, Codex ALL-1 … ALL-19):
     a change to every Zether entry and to fungibility, the largest cost of the three.
   **Answered (owner 2026-11-30): (a), no rate limit.** The blast radius of a forged withdraw proof (a setup or soundness
   failure) is the token's `totalShielded`, an accepted risk stated in ZAP-51 and T15; no on-chain bound.
-- **Q5 — Repairing a delivery record** (Codex ALL-10; open). ARCH-POS-31's Change rules that an unreadable delivery
+- **Q5 — Repairing a delivery record** (Codex ALL-10; **answered 2026-11-30: (c)**, no on-chain repair). ARCH-POS-31's Change rules that an unreadable delivery
   record is the payer's to resend and the note stays in the pool, but names no path for the resent record into state:
   deliveries attach only to new leaves, so a fresh install rescans the original unreadable record, and repeating the
   deposit makes a second note. Every option below adds an entry point the rulings do not cover. Options and their costs:
