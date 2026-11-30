@@ -71,3 +71,30 @@ fn verifier_circuit_is_the_statements() {
         }
     }
 }
+
+/// A-1: the encryption's short vectors r and e1 are big groups in the crate's layout (`pqzh/ligero/src/cs.rs` `Big`):
+/// their range bit rows and square rows carry no own combination vector, only the shared `beta` / `ones` forms
+#[test]
+fn encryption_ranges_in_the_beta_form() {
+    use pqzh_ligero::fq::{Fq, F4};
+    let p = Params::proven();
+    for (name, b) in [
+        ("R_NOTE_OUT", {
+            let (s, w) = fixture::note_out();
+            s.build(&w, p.ell, None)
+        }),
+        ("merged", {
+            let (s, w) = fixture::withdraw(false, 2);
+            s.build(&w, p.ell, None)
+        }),
+    ] {
+        let c = b.comb(F4([Fq(3), Fq(5), Fq(7), Fq(11)]));
+        let cheap = (0..b.m())
+            .filter(|&r| c.own[r].is_none() && (c.beta[r] != F4::ZERO || c.ones[r] != F4::ZERO))
+            .count();
+        assert!(
+            cheap >= 10,
+            "{name}: {cheap} rows in the beta / ones form only"
+        );
+    }
+}

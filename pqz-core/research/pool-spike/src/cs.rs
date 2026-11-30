@@ -117,6 +117,30 @@ pub struct Ring {
     pub rhs: Vec<Fq>,
 }
 
+/// a big group (the crate's `cs::Big`, A-1): n values in nr = ceil(n / l) value rows, their squares in nr rows and
+/// `bits` bit rows per value row; x + off = sum_j 2^j b_j in every column (the combination's shared `beta` form: no own
+/// vector) and sum x^2 + slack = B^2 over the square rows (`ones`); padding columns hold 0
+pub struct Big {
+    pub base: usize,
+    pub nr: usize,
+    pub bits: usize,
+    pub off: i64,
+    pub b2: i64,
+    pub slack: usize,
+}
+
+impl Big {
+    fn vrow(&self, r: usize) -> usize {
+        self.base + r
+    }
+    fn srow(&self, r: usize) -> usize {
+        self.base + self.nr + r
+    }
+    fn brow(&self, j: usize, r: usize) -> usize {
+        self.base + (2 + j) * self.nr + r
+    }
+}
+
 pub struct B {
     pub ell: usize,
     pub vals: Vec<Vec<Fq>>,
@@ -124,6 +148,9 @@ pub struct B {
     pub triples: Vec<(usize, usize, usize)>,
     pub lin: Vec<(Vec<(usize, Fq)>, Fq)>,
     pub rings: Vec<Ring>,
+    pub bigs: Vec<Big>,
+    /// false only under the mutant `DropBig`: the big groups' range rows left out of the combination
+    pub big_range: bool,
 }
 
 impl B {
@@ -135,6 +162,8 @@ impl B {
             triples: vec![],
             lin: vec![],
             rings: vec![],
+            bigs: vec![],
+            big_range: true,
         }
     }
     pub fn m(&self) -> usize {
@@ -248,6 +277,51 @@ impl B {
         vs
     }
 
+    /// a short vector as a big group (A-1): its values' slots
+    pub fn big(&mut self, xs: &[i64], bound: usize) -> Vec<V> {
+        let (bits, off) = range_of(bound);
+        let ell = self.ell;
+        let nr = xs.len().div_ceil(ell);
+        let base = self.vals.len();
+        let g = Big {
+            base,
+            nr,
+            bits,
+            off,
+            b2: (bound * bound) as i64,
+            slack: 0,
+        };
+        for _ in 0..nr * (2 + bits) {
+            self.vals.push(vec![Fq::ZERO; ell]);
+        }
+        for r in 0..nr {
+            self.triples.push((g.vrow(r), g.vrow(r), g.srow(r)));
+            for j in 0..bits {
+                self.triples
+                    .push((g.brow(j, r), g.brow(j, r), g.brow(j, r)));
+            }
+            for c in 0..ell {
+                let x = Fq::from_i64(xs.get(r * ell + c).copied().unwrap_or(0));
+                self.vals[g.vrow(r)][c] = x;
+                self.vals[g.srow(r)][c] = x * x;
+                let u = (x + Fq::from_i64(off)).0;
+                for j in 0..bits {
+                    self.vals[g.brow(j, r)][c] = Fq((u >> j) & 1);
+                }
+            }
+        }
+        let l2: i64 = xs.iter().map(|x| x * x).sum();
+        let slack = self.free(Fq::from_i64(g.b2 - l2));
+        self.range(&slack, blen(g.b2 as usize), 0);
+        self.bigs.push(Big {
+            slack: slack.t[0].0,
+            ..g
+        });
+        (0..xs.len())
+            .map(|i| V::slot(g.vrow(i / ell) * ell + i % ell, Fq::from_i64(xs[i])))
+            .collect()
+    }
+
     // ---- the pool hash ----
 
     pub fn permute(&mut self, s: &[V]) -> Vec<V> {
@@ -334,6 +408,11 @@ impl B {
                 .iter()
                 .map(|r| (r.mat.len() * r.kk) as u64)
                 .sum::<u64>()
+            + self
+                .bigs
+                .iter()
+                .map(|g| (g.nr * self.ell + 1) as u64)
+                .sum::<u64>()
     }
     /// the circuit for the Ligero copy (rows, triples, this builder's combination)
     pub fn circuit(&self) -> crate::lig::Circuit<'_> {
@@ -379,6 +458,22 @@ impl B {
                         return Err(format!("ring block {i} output ({o}, {k})"));
                     }
                 }
+            }
+        }
+        for (i, g) in self.bigs.iter().enumerate() {
+            let mut l2 = self.val(g.slack);
+            for r in 0..g.nr {
+                for c in 0..self.ell {
+                    let bits = (0..g.bits)
+                        .fold(Fq::ZERO, |a, j| a + Fq(1 << j) * self.vals[g.brow(j, r)][c]);
+                    if self.big_range && self.vals[g.vrow(r)][c] + Fq::from_i64(g.off) != bits {
+                        return Err(format!("big group {i} range ({r}, {c})"));
+                    }
+                    l2 += self.vals[g.srow(r)][c];
+                }
+            }
+            if l2 != Fq::from_i64(g.b2) {
+                return Err(format!("big group {i} norm"));
             }
         }
         Ok(())
@@ -430,6 +525,38 @@ impl B {
                 }
             }
         }
+        // big groups: x - sum_j 2^j b_j = -off in every column (weight l rho^c, l = rho^n, ell exponents per row), then
+        // sum x^2 + slack = B^2 (one exponent): the crate's order and forms
+        let (mut beta, mut ones) = (vec![F4::ZERO; m], vec![F4::ZERO; m]);
+        if !self.bigs.is_empty() {
+            let mut sum_beta = F4::ZERO;
+            let mut pw = F4::ONE;
+            for _ in 0..ell {
+                sum_beta += pw;
+                pw = pw * rho;
+            }
+            let rho_l = pw;
+            for g in &self.bigs {
+                for r in 0..g.nr {
+                    if self.big_range {
+                        beta[g.vrow(r)] += w;
+                        for j in 0..g.bits {
+                            beta[g.brow(j, r)] -= w * Fq(1 << j);
+                        }
+                        rhs -= w * sum_beta * Fq::from_i64(g.off);
+                    }
+                    w = w * rho_l;
+                    n += ell as u64;
+                }
+                for r in 0..g.nr {
+                    ones[g.srow(r)] += w;
+                }
+                acc[g.slack].add(&w, Fq::ONE);
+                rhs += w * Fq::from_i64(g.b2);
+                w = w * rho;
+                n += 1;
+            }
+        }
         for (s, a) in acc.iter().enumerate() {
             let v = a.get();
             if v != F4::ZERO {
@@ -438,8 +565,8 @@ impl B {
         }
         Comb {
             own,
-            beta: vec![F4::ZERO; m],
-            ones: vec![F4::ZERO; m],
+            beta,
+            ones,
             rhs,
             nweights: n,
         }

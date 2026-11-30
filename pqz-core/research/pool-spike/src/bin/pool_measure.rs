@@ -2,26 +2,37 @@
 //! R1 measurements: per pool relation the rows, the proof bytes (proved and verified), the bound, the soundness, the
 //! calldata and the regular gas of the note's section 6 formula; then (f) the smallest Ligero preset for R_NOTE_IN and
 //! R_NOTE_OUT that keeps the crate preset's soundness for the same relation. No timing.
+//! A-1: per relation also the verifier's dense work (rows with an own combination vector, and t x own x l, the
+//! per-column products of the linear test, against the crate's R_REG and R_TX), the tolerance (floor - standard side:
+//! how far the precompile price may rise before the standard side binds) and the precompile price up to which the
+//! row fits with the headroom. The precompile price is the R_REG row, an [estimate] for the pool's circuits until
+//! the calibration (`pool_calib`).
 use pool_spike::cs::B;
 use pool_spike::lig;
-use pool_spike::rel::{fixture, Rel};
+use pool_spike::rel::{fixture, Mode, Rel};
 use pool_spike::run::roundtrip;
 use pqzh_ligero::fft::smooth;
+use pqzh_ligero::fq::{Fq, F4};
 use pqzh_ligero::ligero::factor;
 use pqzh_ligero::Params;
 
-/// [cited] the R_REG PQZH precompile row (docs/contracts/pq-zero-knowledge.md section 9.3)
+/// [cited] the R_REG PQZH precompile row (docs/contracts/pq-zero-knowledge.md section 9.3), assumed for every pool op:
+/// an [estimate] for these circuits (A-1) until the calibration
 const PRECOMPILE: u64 = 3_322_000;
-/// [measured] the worst depth-32 insert of the set's forge run (argument `--insert <gas>`; default n2048-kmax1024's
-/// 5,350,617 of runs/2026-11-30-h1-forge.txt), plus 100,000 for the nullifier and the rest [estimate]
+/// [measured] the worst depth-32 insert of the set's forge run (argument `--insert <gas>`, required: the shared
+/// harness's figure at every set, A-5), plus 100,000 for the nullifier and the rest [estimate]
 fn insert_gas() -> u64 {
     let a: Vec<String> = std::env::args().collect();
-    let g = a
+    let i = a
         .iter()
         .position(|x| x == "--insert")
-        .map_or(5_350_617, |i| a[i + 1].parse().expect("--insert <gas>"));
-    g + 100_000
+        .expect("--insert <the set's worst measured insert>");
+    a[i + 1].parse::<u64>().expect("--insert <gas>") + 100_000
 }
+/// [estimate] a ragequit: the nullifier written and the payout (a public transfer, or the hidden credit written)
+const RQ_PUBLIC: u64 = 100_000;
+/// [estimate] calldata beyond the proof of a ragequit: the depositor UA's ML-DSA-65 signature, 8 words, offsets
+const RQ_FIELDS: usize = 3_309 + 4 + 8 * 32 + 64;
 /// [estimate] step B / R_NOTE_OUT without an insert: c_w consumed, the credit written (its state gas apart)
 const NO_INSERT: u64 = 200_000;
 /// [estimate] calldata beyond the proof: a withdraw's typed struct (15 words, digests of 336 bits in 2 words) + selector
@@ -49,14 +60,55 @@ fn gas(calldata: usize, exec: u64) -> u64 {
     (15_000 + 16 * cd + PRECOMPILE + exec).max(15_000 + 64 * cd)
 }
 
+/// rows with an own vector in the combination, and t x own x l (the verifier's per-column dense products)
+fn dense(c: &pqzh_ligero::cs::Comb, p: &Params) -> (usize, usize) {
+    let own = c.own.iter().filter(|x| x.is_some()).count();
+    (own, p.t * own * p.ell)
+}
+
+fn rho() -> F4 {
+    F4([Fq(3), Fq(5), Fq(7), Fq(11)])
+}
+
+/// the crate's R_REG and R_TX: rows, own rows, t x own x l (the reference of A-1)
+fn reference(p: &Params) -> usize {
+    use pqzh_ligero::{client, cs, Form, OP_REGISTER, OP_TRANSFER};
+    let st = client::setup();
+    let mut reg = 0;
+    for (f, op, name) in [
+        (Form::Register, OP_REGISTER, "R_REG"),
+        (Form::Transfer, OP_TRANSFER, "R_TX"),
+    ] {
+        let (stmt, _) = st.rel(f);
+        let lay = cs::Layout::new(f, p.ell);
+        let c = cs::comb(&lay, &cs::parse(op, stmt).unwrap(), rho())
+            .ok()
+            .unwrap();
+        let (own, prod) = dense(&c, p);
+        if f == Form::Register {
+            reg = prod;
+        }
+        println!(
+            "reference {name} (crate) | rows {} | own rows {own} | t own l {prod}",
+            lay.m
+        );
+    }
+    reg
+}
+
 fn row<R: Rel>(name: &str, s: &R, w: &R::W, extra: usize, exec: u64, p: &Params) -> usize {
     let b = s.build(w, p.ell, None);
     assert_eq!(b.check(), Ok(()), "{name}");
     let len = roundtrip(s, w, p, None).unwrap_or_else(|w| panic!("{name}: {w:?}"));
     let cd = len + extra;
     let g = gas(cd, exec);
+    let (own, prod) = dense(&b.comb(rho()), p);
+    let nnz: usize = b.lin.iter().map(|l| l.0.len()).sum();
+    let std = 15_000 + 16 * cd as u64 + PRECOMPILE + exec;
+    let floor = 15_000 + 64 * cd as u64;
+    let limit = (CAP - HEADROOM).saturating_sub(std - PRECOMPILE);
     println!(
-        "{name} | {} | {} | {len} | {} | {:.2} | {cd} | {g} | {}",
+        "{name} | {} | {} | {len} | {} | {:.2} | {cd} | {g} | {} | {own} | {prod} | {:.2} | {nnz} | {} | {}",
         b.m(),
         b.triples.len(),
         lig::max_len(b.m(), p),
@@ -67,9 +119,16 @@ fn row<R: Rel>(name: &str, s: &R, w: &R::W, extra: usize, exec: u64, p: &Params)
             "edge (< 1 M headroom)"
         } else {
             "no"
-        }
+        },
+        prod as f64 / REG.with(|r| *r.borrow()) as f64,
+        floor as i64 - std as i64,
+        if floor + HEADROOM <= CAP { limit.to_string() } else { "floor over the cap".into() }
     );
     len
+}
+
+thread_local! {
+    static REG: std::cell::RefCell<usize> = const { std::cell::RefCell::new(1) };
 }
 
 /// smooth divisors of the domain bound
@@ -137,10 +196,14 @@ fn main() {
         pool_spike::params::SET
     );
     println!(
-        "preset n {} k {} t {} l {}; precompile {PRECOMPILE}; cap 2^24 with {HEADROOM} headroom",
+        "preset n {} k {} t {} l {}; precompile {PRECOMPILE} [estimate: the R_REG row]; cap 2^24 with {HEADROOM} headroom",
         p.n, p.k, p.t, p.ell
     );
-    println!("relation | rows m | triples | proof bytes | bound | soundness bits | calldata | regular gas | fits");
+    REG.with(|r| *r.borrow_mut() = reference(&p));
+    println!(
+        "relation | rows m | triples | proof bytes | bound | soundness bits | calldata | regular gas | fits | own rows | \
+         t own l | / R_REG | sparse terms | tolerance (floor - standard) | precompile price that still fits with headroom"
+    );
     let (s, w) = fixture::withdraw(false, 0);
     row(
         "(a) withdraw, public amount, ALL",
@@ -188,6 +251,55 @@ fn main() {
         insert,
         &p,
     );
+    for hidden in [false, true] {
+        let (s, w) = fixture::ragequit(3, hidden, Mode::Lineage);
+        row(
+            if hidden {
+                "(g) ragequit, hidden payout (Lineage)"
+            } else {
+                "(g) ragequit, public payout (Lineage)"
+            },
+            &s,
+            &w,
+            RQ_FIELDS + if hidden { CT_OUT } else { 0 },
+            if hidden { NO_INSERT } else { RQ_PUBLIC },
+            &p,
+        );
+    }
+    // the option Creator (E-3): the nullifier H_nf(rho), no owner constraint
+    let (s, w) = fixture::withdraw(false, 0);
+    row(
+        "(a) Creator",
+        &fixture::as_creator(s, &w),
+        &w,
+        W_FIELDS,
+        insert,
+        &p,
+    );
+    let (s, w) = fixture::withdraw(false, 2);
+    row(
+        "(e) Creator",
+        &fixture::as_creator(s, &w),
+        &w,
+        W_FIELDS + CT_OUT,
+        insert,
+        &p,
+    );
+    for hidden in [false, true] {
+        let (s, w) = fixture::ragequit(3, hidden, Mode::Creator);
+        row(
+            if hidden {
+                "(g) ragequit, hidden payout (Creator)"
+            } else {
+                "(g) ragequit, public payout (Creator)"
+            },
+            &s,
+            &w,
+            RQ_FIELDS + if hidden { CT_OUT } else { 0 },
+            if hidden { NO_INSERT } else { RQ_PUBLIC },
+            &p,
+        );
+    }
     // (e) the merged deposit: the set's op 1 (PQZL, measured, `op1()`: not floor-bound, so its execution beyond the
     // standard calldata is its regular gas - 15,000 - 16 x its calldata, its PQZL precompile included) and step 2 in one
     // transaction, one intrinsic

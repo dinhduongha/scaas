@@ -49,6 +49,8 @@ pub enum Mutant {
     DropLeaf,
     /// `Lineage`: the change note's owner a free witness, not the spender's address
     DropOwner,
+    /// the big groups' range rows (beta form) left out
+    DropBig,
 }
 
 /// The pool's ragequit mode, a token-creation option (E-3, owner 2026-11-30).
@@ -486,8 +488,10 @@ fn digit_limbs(b: &mut B, x: u64) -> (Vec<V>, V, V) {
 /// u = A^T r + e1, v_x = pk_x^T r + e2_x + Delta d (k < 16) for every leg x, with the norms of r, e1, e2_x
 fn enc(b: &mut B, ct: &Ct, w: &CtWit, ds: &[V], m: Option<Mutant>) {
     use crate::cs::Ring;
-    let r = b.short(&w.r, BETA_S);
-    let e1 = b.short(&w.e1, BETA_E);
+    // r and e1 (N values each) as big groups, e2 (16 per leg) as small values: the crate's layout (A-1)
+    b.big_range = m != Some(Mutant::DropBig);
+    let r = b.big(&w.r, BETA_S);
+    let e1 = b.big(&w.e1, BETA_E);
     let x: Vec<usize> = r.iter().map(|v| v.t[0].0).collect();
     let a = a_matrix();
     let rhs = |ps: &[Poly], kk: usize| {
@@ -745,6 +749,14 @@ pub mod fixture {
         (0..K)
             .map(|_| std::array::from_fn(|_| pqzh_ligero::ring::centre(rng.next() % q)))
             .collect()
+    }
+
+    /// the encryption of x to the keys with the given randomness
+    pub fn encrypt_with(pks: Vec<Vec<Poly>>, x: u64, w: &CtWit) -> Ct {
+        let refs: Vec<&Vec<Poly>> = pks.iter().collect();
+        let msgs = vec![digits(x); pks.len()];
+        let (u, vs) = encrypt(&refs, &msgs, &polys(&w.r), &polys(&w.e1), &w.e2);
+        Ct { pks, u, vs }
     }
 
     /// an honest encryption of x to the keys (one shared r, e1)

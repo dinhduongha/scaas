@@ -213,3 +213,40 @@ fn circuit_hash_is_the_reference() {
     b.vals[c][0] += Fq::ONE;
     assert!(b.check().is_err());
 }
+
+/// A-1: the big groups' range in the beta form binds: R_NOTE_OUT with e1 = (x, 0, ..., 0), x a field value far above
+/// the bound whose square mod q is at most B^2, so the l2 norm holds and the ciphertext is recomputed with it: only
+/// the range can refuse it
+#[test]
+fn big_group_out_of_range_refused() {
+    let (s, w) = fixture::note_out();
+    let b = pqzh_ligero::set::BETA_E as u128;
+    let q = pqzh_ligero::fq::Q as u128;
+    let x = (1u128..)
+        .find_map(|k| {
+            let x = ((k * q) as f64).sqrt() as u128 + 1;
+            (x * x)
+                .checked_sub(k * q)
+                .filter(|&d| d <= b * b)
+                .map(|_| x)
+        })
+        .unwrap();
+    let with = |e0: i64| {
+        let (mut s1, mut w1) = (s.clone(), w.clone());
+        w1.ct.e1 = vec![0; w.ct.e1.len()];
+        w1.ct.e1[0] = e0;
+        s1.ct = fixture::encrypt_with(s.ct.pks.clone(), w.w, &w1.ct);
+        (s1, w1)
+    };
+    let (s0, w0) = with(pqzh_ligero::set::BETA_E as i64);
+    assert!(
+        roundtrip(&s0, &w0, &p(), None).is_ok(),
+        "positive control: e1[0] at its bound"
+    );
+    let (s1, w1) = with(x as i64);
+    assert!(x > b && (x * x) % q <= b * b, "x = {x}: the norm holds");
+    assert!(
+        roundtrip(&s1, &w1, &p(), None).is_err(),
+        "e1[0] = {x} (above its bound, small square mod q) accepted"
+    );
+}

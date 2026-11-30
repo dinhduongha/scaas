@@ -134,6 +134,28 @@ fn mutants() {
         },
         Mutant::DropVRow,
     );
+    let (so0, wo0) = fixture::note_out();
+    both(
+        "big group out of range (e1[0] above its bound, small square mod q)",
+        |m| {
+            let (b, q) = (pqzh_ligero::set::BETA_E as u128, pqzh_ligero::fq::Q as u128);
+            let x = (1u128..)
+                .find_map(|k| {
+                    let x = ((k * q) as f64).sqrt() as u128 + 1;
+                    (x * x)
+                        .checked_sub(k * q)
+                        .filter(|&d| d <= b * b)
+                        .map(|_| x)
+                })
+                .unwrap();
+            let (mut s1, mut w1) = (so0.clone(), wo0.clone());
+            w1.ct.e1 = vec![0; wo0.ct.e1.len()];
+            w1.ct.e1[0] = x as i64;
+            s1.ct = fixture::encrypt_with(so0.ct.pks.clone(), wo0.w, &w1.ct);
+            roundtrip(&s1, &w1, &p, m).is_ok()
+        },
+        Mutant::DropBig,
+    );
     let (si, wi) = fixture::note_in();
     both(
         "R_NOTE_IN wrong sink opening",
