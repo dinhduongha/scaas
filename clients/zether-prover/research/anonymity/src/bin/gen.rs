@@ -116,6 +116,8 @@ fn main() {
         })
         .collect();
     fx["leaves"] = json!(leaves);
+    // A-14: the file most likely copied into a client test says what its proofs are
+    fx["srs"] = json!("INSECURE: a seeded test SRS (universal_setup_for_testing), no ceremony; the prover's blinding seed is fixed (feature fixed-seed), so these proofs are not zero knowledge. Test fixtures only.");
     fx["poseidonKat"] = json!([
         "0x28ce19420fc246a05553ad1e8c98f5c9d67166be2c18e9e4cb4b4e317dd2a78a",
         "0x51f3e312c95343a896cfd8945ea82ba956c1118ce9b9859b6ea56637b4b1ddc4"

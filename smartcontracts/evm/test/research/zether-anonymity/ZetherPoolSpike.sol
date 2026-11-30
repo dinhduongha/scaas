@@ -26,6 +26,7 @@ contract ZetherPoolSpike {
     error NullifierSpent();
     error NotAField();
     error BadProof();
+    error TreeFull();
 
     event Withdrawn(uint256 indexed nullifier, address recipient, uint64 w, address relayer, uint64 fee);
 
@@ -78,6 +79,7 @@ contract ZetherPoolSpike {
 
     function _insert(uint256 leaf) internal {
         uint256 idx = nextIndex;
+        if (idx >> DEPTH != 0) revert TreeFull();
         leaves[idx] = leaf;
         nextIndex = idx + 1;
         uint256 cur = leaf;

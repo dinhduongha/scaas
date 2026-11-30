@@ -37,5 +37,6 @@
     "relayer": "0x2222222222222222222222222222222222222222",
     "root": "0x09e49ced78a0bb3683637352e1192de9582db09ab4d69ca5477ef3628cc95a0b",
     "w": 600
-  }
+  },
+  "srs": "INSECURE: a seeded test SRS (universal_setup_for_testing), no ceremony; the prover's blinding seed is fixed (feature fixed-seed), so these proofs are not zero knowledge. Test fixtures only."
 }

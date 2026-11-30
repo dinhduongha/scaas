@@ -207,6 +207,12 @@ MUTANTS = [
         "test_acceptsRootAtWindowEdge",
     ),
     (
+        "pool: no tree-full check (A-13)",
+        [(P, "        if (idx >> DEPTH != 0) revert TreeFull();\n", "")],
+        sol("test_rejectsInsertIntoFullTree"),
+        "test_rejectsInsertIntoFullTree",
+    ),
+    (
         "pool: the nullifier not stored",
         [(P, "        spent[nullifier] = true;\n", "")],
         sol("test_rejectsReusedNullifier"),
@@ -277,6 +283,12 @@ MUTANTS = [
         [(V, "            ok := staticcall(gasCap, addr,", "            ok := staticcall(gas(), addr,")],
         sol("test_malformedProofGasBounded"),
         "test_malformedProofGasBounded",
+    ),
+    (
+        "verifier: a short precompile answer read as zeros (A-10)",
+        [(V, "        if (n != outLen) revert PrecompileMissing();\n", "")],
+        sol("test_missingPrecompileNamed"),
+        "test_missingPrecompileNamed",
     ),
     (
         "verifier: the proof length unchecked",

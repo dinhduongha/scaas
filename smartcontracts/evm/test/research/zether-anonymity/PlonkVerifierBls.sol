@@ -30,6 +30,12 @@ library PlonkVerifierBls {
     uint256 private constant GAS_PAIRING_2 = 2 * (37_700 + 2 * 32_600);
     uint256 private constant GAS_MODEXP = 10_000;
 
+    /// A refused proof: a bad length, a scalar `>= r`, a point a precompile refuses, a zero denominator, a failed
+    /// pairing (the pool maps `false` to the same selector).
+    error BadProof();
+    /// A precompile answered "success, empty": the chain does not have it.
+    error PrecompileMissing();
+
     struct Ch {
         uint256 beta;
         uint256 gamma;
@@ -267,7 +273,7 @@ library PlonkVerifierBls {
             pre[i] = acc;
             acc = mulmod(acc, d[i], R);
         }
-        require(acc != 0, "PLONK_ZERO_DENOMINATOR");
+        if (acc == 0) revert BadProof();
         uint256 inv = uint256(
             bytes32(_call(0x05, abi.encodePacked(uint256(32), uint256(32), uint256(32), acc, R - 2, R), 32, GAS_MODEXP))
         );
@@ -278,19 +284,22 @@ library PlonkVerifierBls {
         }
     }
 
-    /// A precompile call that must succeed with exactly `outLen` bytes (a chain without it answers "success, empty").
+    /// A precompile call that must succeed with exactly `outLen` bytes: a failure is a refused input (`BadProof`), a
+    /// short answer a missing precompile (a chain without it answers "success, empty": `PrecompileMissing`).
     function _call(uint256 addr, bytes memory input, uint256 outLen, uint256 gasCap)
         private
         view
         returns (bytes memory out)
     {
         bool ok;
+        uint256 n;
         out = new bytes(outLen);
         assembly ("memory-safe") {
             ok := staticcall(gasCap, addr, add(input, 32), mload(input), add(out, 32), outLen)
-            ok := and(ok, eq(returndatasize(), outLen))
+            n := returndatasize()
         }
-        require(ok, "PLONK_PRECOMPILE");
+        if (!ok) revert BadProof();
+        if (n != outLen) revert PrecompileMissing();
     }
 
     function _ptCd(bytes memory m, uint256 k, bytes calldata proof, uint256 off, uint256 s) private pure {

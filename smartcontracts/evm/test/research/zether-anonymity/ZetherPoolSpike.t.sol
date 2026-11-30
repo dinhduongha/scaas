@@ -210,12 +210,28 @@ contract ZetherPoolSpikeTest is Test {
         _expectBad(x);
     }
 
-    /// A point off the curve: the EIP-2537 G1MSM refuses it.
+    /// A point off the curve: the EIP-2537 G1MSM refuses it; the refusal is `BadProof` like every other (A-10).
     function test_rejectsPointOffCurve() public {
         W memory x = _w("positive");
         x.proof[127] = bytes1(uint8(x.proof[127]) ^ 1);
-        vm.expectRevert(bytes("PLONK_PRECOMPILE"));
+        _expectBad(x);
+    }
+
+    /// A-10: a chain without the precompile answers "success, empty": named apart from a refused proof, never read as
+    /// zeros (with G1MSM's two results read as the identity the pairing check would pass).
+    function test_missingPrecompileNamed() public {
+        vm.mockCall(address(0x0c), bytes(""), bytes(""));
+        W memory x = _w("positive");
+        vm.expectRevert(PlonkVerifierBls.PrecompileMissing.selector);
         _withdraw(x);
+    }
+
+    /// A-13: the tree is full at 2^32 leaves: refused, not wrapped onto index 0.
+    function test_rejectsInsertIntoFullTree() public {
+        vm.store(address(pool), bytes32(uint256(95)), bytes32(uint256(1) << 32));
+        assertEq(pool.nextIndex(), uint256(1) << 32);
+        vm.expectRevert(ZetherPoolSpike.TreeFull.selector);
+        pool.deposit(7);
     }
 
     /// A-7: a point on the curve outside the order-r subgroup (fixture `notInSubgroup`) as the first wire commitment:
@@ -226,8 +242,7 @@ contract ZetherPoolSpikeTest is Test {
         for (uint256 i; i < 128; ++i) {
             x.proof[i] = q[i];
         }
-        vm.expectRevert(bytes("PLONK_PRECOMPILE"));
-        _withdraw(x);
+        _expectBad(x);
     }
 
     /// A-2: a malformed proof costs a bounded amount: each precompile call forwards its own price with a margin, not
@@ -236,7 +251,7 @@ contract ZetherPoolSpikeTest is Test {
         W memory x = _w("positive");
         x.proof[127] = bytes1(uint8(x.proof[127]) ^ 1);
         uint256 g = gasleft();
-        vm.expectRevert(bytes("PLONK_PRECOMPILE"));
+        vm.expectRevert(ZetherPoolSpike.BadProof.selector);
         pool.withdraw{gas: 30_000_000}(x.root, x.nf, x.changeLeaf, x.recipient, x.w, x.relayer, x.fee, x.proof);
         uint256 used = g - gasleft();
         console2.log("withdraw with an off-curve proof point, 30 M given: gas used", used);
