@@ -4,7 +4,7 @@
 //! R_NOTE_OUT that keeps the crate preset's soundness for the same relation. No timing.
 use pool_spike::cs::B;
 use pool_spike::lig;
-use pool_spike::rel::{self, fixture};
+use pool_spike::rel::{fixture, Rel};
 use pool_spike::run::roundtrip;
 use pqzh_ligero::fft::smooth;
 use pqzh_ligero::ligero::factor;
@@ -22,8 +22,6 @@ fn insert_gas() -> u64 {
         .map_or(5_350_617, |i| a[i + 1].parse().expect("--insert <gas>"));
     g + 100_000
 }
-/// [estimate] a proven insert: the frontier read (64 cold slots) and the root write instead of hashing
-const PROVEN_INSERT: u64 = 64 * 2_100 + 100_000;
 /// [estimate] step B / R_NOTE_OUT without an insert: c_w consumed, the credit written (its state gas apart)
 const NO_INSERT: u64 = 200_000;
 /// [estimate] calldata beyond the proof: a withdraw's typed struct (15 words, digests of 336 bits in 2 words) + selector
@@ -51,9 +49,10 @@ fn gas(calldata: usize, exec: u64) -> u64 {
     (15_000 + 16 * cd + PRECOMPILE + exec).max(15_000 + 64 * cd)
 }
 
-fn row(name: &str, b: &B, op: u8, stmt: &[u8], extra: usize, exec: u64, p: &Params) -> usize {
+fn row<R: Rel>(name: &str, s: &R, w: &R::W, extra: usize, exec: u64, p: &Params) -> usize {
+    let b = s.build(w, p.ell, None);
     assert_eq!(b.check(), Ok(()), "{name}");
-    let len = roundtrip(b, op, stmt, p).unwrap_or_else(|w| panic!("{name}: {w:?}"));
+    let len = roundtrip(s, w, p, None).unwrap_or_else(|w| panic!("{name}: {w:?}"));
     let cd = len + extra;
     let g = gas(cd, exec);
     println!(
@@ -80,7 +79,8 @@ fn smooth_sizes() -> Vec<usize> {
     v
 }
 
-fn search(name: &str, build: &dyn Fn(usize) -> B, op: u8, stmt: &[u8], extra: usize, exec: u64) {
+fn search<R: Rel>(name: &str, s: &R, w: &R::W, extra: usize, exec: u64) {
+    let build = |ell: usize| -> B { s.build(w, ell, None) };
     let pre = Params::proven();
     let b0 = build(pre.ell);
     let target = lig::soundness_bits(b0.m(), b0.nweights(), &pre);
@@ -121,9 +121,8 @@ fn search(name: &str, build: &dyn Fn(usize) -> B, op: u8, stmt: &[u8], extra: us
     );
     row(
         &format!("(f) {name} at n {} k {} t {}", p.n, p.k, p.t),
-        &build(p.ell),
-        op,
-        stmt,
+        s,
+        w,
         extra,
         exec,
         &p,
@@ -145,29 +144,17 @@ fn main() {
     let (s, w) = fixture::withdraw(false, 0);
     row(
         "(a) withdraw, public amount, ALL",
-        &rel::withdraw(&s, &w, p.ell, None),
-        s.op(),
-        &s.bytes(None),
+        &s,
+        &w,
         W_FIELDS,
         insert,
-        &p,
-    );
-    let (s, w) = fixture::withdraw_insert();
-    row(
-        "(a) + proven insert",
-        &rel::withdraw(&s, &w, p.ell, None),
-        s.op(),
-        &s.bytes(None),
-        W_FIELDS,
-        PROVEN_INSERT,
         &p,
     );
     let (s, w) = fixture::withdraw(true, 0);
     row(
         "(b) withdraw + association tree",
-        &rel::withdraw(&s, &w, p.ell, None),
-        s.op(),
-        &s.bytes(None),
+        &s,
+        &w,
         W_FIELDS,
         insert,
         &p,
@@ -175,29 +162,19 @@ fn main() {
     let (s, w) = fixture::withdraw(false, 1);
     let la = row(
         "(a') hidden withdraw step A (c_w)",
-        &rel::withdraw(&s, &w, p.ell, None),
-        s.op(),
-        &s.bytes(None),
+        &s,
+        &w,
         W_FIELDS,
         insert,
         &p,
     );
     let (si, wi) = fixture::note_in();
-    let li = row(
-        "(c) R_NOTE_IN",
-        &rel::note_in(&si, &wi, p.ell, None),
-        rel::NoteIn::OP,
-        &si.bytes(None),
-        NOTE_IN_FIELDS,
-        insert,
-        &p,
-    );
+    let li = row("(c) R_NOTE_IN", &si, &wi, NOTE_IN_FIELDS, insert, &p);
     let (so, wo) = fixture::note_out();
     let lo = row(
         "(d) R_NOTE_OUT (step B)",
-        &rel::note_out(&so, &wo, p.ell, None),
-        rel::NoteOut::OP,
-        &so.bytes(None),
+        &so,
+        &wo,
         CT_OUT + 4 + 4 * 32 + 64,
         NO_INSERT,
         &p,
@@ -205,9 +182,8 @@ fn main() {
     let (s, w) = fixture::withdraw(false, 2);
     row(
         "(e) merged hidden withdraw (A + B, one circuit)",
-        &rel::withdraw(&s, &w, p.ell, None),
-        s.op(),
-        &s.bytes(None),
+        &s,
+        &w,
         W_FIELDS + CT_OUT,
         insert,
         &p,
@@ -230,22 +206,6 @@ fn main() {
     if !std::env::args().any(|a| a == "--search") {
         return;
     }
-    let ell_in = |e: usize| rel::note_in(&si, &wi, e, None);
-    search(
-        "R_NOTE_IN",
-        &ell_in,
-        rel::NoteIn::OP,
-        &si.bytes(None),
-        NOTE_IN_FIELDS,
-        insert,
-    );
-    let ell_out = |e: usize| rel::note_out(&so, &wo, e, None);
-    search(
-        "R_NOTE_OUT",
-        &ell_out,
-        rel::NoteOut::OP,
-        &so.bytes(None),
-        CT_OUT + 196,
-        NO_INSERT,
-    );
+    search("R_NOTE_IN", &si, &wi, NOTE_IN_FIELDS, insert);
+    search("R_NOTE_OUT", &so, &wo, CT_OUT + 196, NO_INSERT);
 }

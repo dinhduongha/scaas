@@ -12,10 +12,27 @@
 //! encryption rows are PQZ's (the crate's `R_DS` / `R_TX` legs: norms 36 / 164 / 64 at n2048-kmax1024).
 
 use crate::cs::{sum, B, V};
+use crate::hash::DEPTH;
 use crate::hash::{self, D8, TAG_ADDR, TAG_CW, TAG_LEAF, TAG_NF};
 use pqzh_ligero::fq::Fq;
 use pqzh_ligero::ring::{a_matrix, digits, Poly, DELTA, K};
 use pqzh_ligero::set::{BETA_2, BETA_E, BETA_S};
+
+/// The pool's transcript label: the first bytes of every pool statement (F-4). The copy seeds the crate's transcript
+/// (`Tr::new`, label `SCAAS-PQZH-LIGERO-V1`), so the pool's own label leads the statement bytes; a product defines its
+/// own transcript seed and `proofSystemId`.
+pub const POOL_LABEL: &[u8] = b"SCAAS-POOL-LIGERO-SPIKE-V0";
+
+/// One relation (F-2, F-4): its op (one per circuit, a fixed statement layout per op), the statement bytes, the circuit
+/// for a witness, and a witness of the statement's shape (any values) from which the verifier builds its circuit, so
+/// that the circuit follows the statement only.
+pub trait Rel {
+    type W;
+    fn op(&self) -> u8;
+    fn bytes(&self, m: Option<Mutant>) -> Vec<u8>;
+    fn build(&self, w: &Self::W, ell: usize, m: Option<Mutant>) -> B;
+    fn dummy(&self) -> Self::W;
+}
 
 /// A deliberately broken builder (mutation testing): each drops one binding the negative tests rely on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -76,6 +93,18 @@ pub struct CtWit {
     pub e2: Vec<Vec<i64>>,
 }
 
+impl CtWit {
+    /// zeros of the shape of `c` (the verifier's circuit)
+    pub fn zero(c: &Ct) -> CtWit {
+        let n = pqzh_ligero::ring::N;
+        CtWit {
+            r: vec![0; n],
+            e1: vec![0; n],
+            e2: vec![vec![0; 16]; c.pks.len()],
+        }
+    }
+}
+
 #[derive(Clone)]
 pub enum Amount {
     Public(u64),
@@ -88,9 +117,6 @@ pub enum Amount {
 #[derive(Clone)]
 pub struct Withdraw {
     pub root: D8,
-    /// the change leaf's insertion proven in the circuit: the next index, the stored frontier (filled subtrees) and the
-    /// new root (the contract then writes the root without hashing)
-    pub insert: Option<(u64, Vec<D8>, D8)>,
     pub asp_root: Option<D8>,
     pub nf: D8,
     pub change: D8,
@@ -165,6 +191,8 @@ fn put_ct(out: &mut Vec<u8>, c: &Ct) {
     put_polys(out, &c.u, 64);
     put_polys(out, &c.vs, 16);
 }
+/// the context word (recipient, amount, relayer, fee, chain, token, pool: the contract's typed digest) is bound by the
+/// transcript: it is in the statement bytes, and no circuit row needs it (F-4)
 fn put_ctx(out: &mut Vec<u8>, ctx: &[u32; 8], m: Option<Mutant>) {
     if m != Some(Mutant::DropCtx) {
         ctx.iter()
@@ -172,28 +200,26 @@ fn put_ctx(out: &mut Vec<u8>, ctx: &[u32; 8], m: Option<Mutant>) {
     }
 }
 
-impl Withdraw {
-    pub fn op(&self) -> u8 {
+impl Rel for Withdraw {
+    type W = WithdrawWit;
+    fn op(&self) -> u8 {
         match (&self.amount, self.asp_root.is_some()) {
             (Amount::Public(_), false) => 0xa1,
             (Amount::Public(_), true) => 0xa2,
-            (Amount::Committed(_), _) => 0xa5,
-            (Amount::Encrypted(_), _) => 0xa6,
+            (Amount::Committed(_), false) => 0xa5,
+            (Amount::Committed(_), true) => 0xa7,
+            (Amount::Encrypted(_), false) => 0xa6,
+            (Amount::Encrypted(_), true) => 0xa8,
         }
     }
-    pub fn bytes(&self, m: Option<Mutant>) -> Vec<u8> {
-        let mut o = vec![];
+    fn bytes(&self, m: Option<Mutant>) -> Vec<u8> {
+        let mut o = POOL_LABEL.to_vec();
         put(&mut o, &self.root);
         if let Some(a) = &self.asp_root {
             put(&mut o, a);
         }
         put(&mut o, &self.nf);
         put(&mut o, &self.change);
-        if let Some((i, f, r)) = &self.insert {
-            o.extend_from_slice(&i.to_be_bytes());
-            f.iter().for_each(|d| put(&mut o, d));
-            put(&mut o, r);
-        }
         match &self.amount {
             Amount::Public(w) => o.extend_from_slice(&w.to_be_bytes()),
             Amount::Committed(c) => put(&mut o, c),
@@ -203,41 +229,95 @@ impl Withdraw {
         put_ctx(&mut o, &self.ctx, m);
         o
     }
+    fn build(&self, w: &WithdrawWit, ell: usize, m: Option<Mutant>) -> B {
+        withdraw(self, w, ell, m)
+    }
+    fn dummy(&self) -> WithdrawWit {
+        let z = [Fq::ZERO; 8];
+        WithdrawWit {
+            note: Note {
+                v: 0,
+                label: z,
+                nk: z,
+                rho: z,
+            },
+            idx: 0,
+            path: vec![z; DEPTH],
+            asp_idx: 0,
+            asp_path: vec![z; DEPTH],
+            w: 0,
+            rho_w: z,
+            ct: match &self.amount {
+                Amount::Encrypted(c) => Some(CtWit::zero(c)),
+                _ => None,
+            },
+            change_v: 0,
+            change_a: z,
+            change_rho: z,
+        }
+    }
 }
 
 impl NoteIn {
     pub const OP: u8 = 0xa3;
-    pub fn bytes(&self, m: Option<Mutant>) -> Vec<u8> {
-        let mut o = vec![];
+}
+
+impl Rel for NoteIn {
+    type W = NoteInWit;
+    fn op(&self) -> u8 {
+        Self::OP
+    }
+    fn bytes(&self, m: Option<Mutant>) -> Vec<u8> {
+        let mut o = POOL_LABEL.to_vec();
         put_ct(&mut o, &self.ct);
         put(&mut o, &self.cm);
         put(&mut o, &self.label);
         put_ctx(&mut o, &self.ctx, m);
         o
     }
+    fn build(&self, w: &NoteInWit, ell: usize, m: Option<Mutant>) -> B {
+        note_in(self, w, ell, m)
+    }
+    fn dummy(&self) -> NoteInWit {
+        let z = [Fq::ZERO; 8];
+        NoteInWit {
+            v: 0,
+            a: z,
+            rho: z,
+            ct: CtWit::zero(&self.ct),
+        }
+    }
 }
 
 impl NoteOut {
     pub const OP: u8 = 0xa4;
-    pub fn bytes(&self, m: Option<Mutant>) -> Vec<u8> {
-        let mut o = vec![];
+}
+
+impl Rel for NoteOut {
+    type W = NoteOutWit;
+    fn op(&self) -> u8 {
+        Self::OP
+    }
+    fn bytes(&self, m: Option<Mutant>) -> Vec<u8> {
+        let mut o = POOL_LABEL.to_vec();
         put(&mut o, &self.cw);
         put_ct(&mut o, &self.ct);
         put_ctx(&mut o, &self.ctx, m);
         o
     }
-}
-
-// ---- gadgets ----
-
-fn ctx_bind(b: &mut B, ctx: &[u32; 8], m: Option<Mutant>) {
-    let s = b.frees(&ctx.map(|x| Fq(x as u64)));
-    if m != Some(Mutant::DropCtx) {
-        for (x, &c) in s.iter().zip(ctx) {
-            b.eq_pub(x, Fq(c as u64));
+    fn build(&self, w: &NoteOutWit, ell: usize, m: Option<Mutant>) -> B {
+        note_out(self, w, ell, m)
+    }
+    fn dummy(&self) -> NoteOutWit {
+        NoteOutWit {
+            w: 0,
+            rho_w: [Fq::ZERO; 8],
+            ct: CtWit::zero(&self.ct),
         }
     }
 }
+
+// ---- gadgets ----
 
 /// a value < 2^32 in a free slot with its 32 range bits
 fn limb(b: &mut B, x: u64) -> V {
@@ -306,7 +386,7 @@ fn enc(b: &mut B, ct: &Ct, w: &CtWit, ds: &[V], m: Option<Mutant>) {
     }
 }
 
-fn konst8(x: &D8) -> Vec<V> {
+pub fn konst8(x: &D8) -> Vec<V> {
     x.iter().map(|&c| V::konst(c)).collect()
 }
 
@@ -376,20 +456,6 @@ pub fn withdraw(s: &Withdraw, w: &WithdrawWit, ell: usize, m: Option<Mutant>) ->
     let rho2 = b.frees(&w.change_rho);
     let cm2 = b.sponge(TAG_LEAF, &[&c[..], &label, &a2, &rho2].concat());
     b.eq_pub8(&cm2, &s.change);
-    if let Some((idx, filled, new_root)) = &s.insert {
-        // the frontier insert of hash::Tree with public bits: no selection products
-        let zeros = hash::zeros();
-        let mut cur = cm2;
-        for i in 0..hash::DEPTH {
-            cur = if (idx >> i) & 1 == 0 {
-                b.compress(&cur, &konst8(&zeros[i]))
-            } else {
-                b.compress(&konst8(&filled[i]), &cur)
-            };
-        }
-        b.eq_pub8(&cur, new_root);
-    }
-    ctx_bind(&mut b, &s.ctx, m);
     b
 }
 
@@ -404,7 +470,6 @@ pub fn note_in(s: &NoteIn, w: &NoteInWit, ell: usize, m: Option<Mutant>) -> B {
         &[&[lo, hi][..], &konst8(&s.label), &a, &rho].concat(),
     );
     b.eq_pub8(&cm, &s.cm);
-    ctx_bind(&mut b, &s.ctx, m);
     b
 }
 
@@ -415,7 +480,6 @@ pub fn note_out(s: &NoteOut, w: &NoteOutWit, ell: usize, m: Option<Mutant>) -> B
     let rw = b.frees(&w.rho_w);
     let h = b.sponge(TAG_CW, &[&[lo, hi][..], &rw].concat());
     b.eq_pub8(&h, &s.cw);
-    ctx_bind(&mut b, &s.ctx, m);
     b
 }
 
@@ -505,7 +569,6 @@ pub mod fixture {
         };
         let s = Withdraw {
             root: p.tree.root,
-            insert: None,
             asp_root: asp.then_some(p.asp.root),
             nf: n.nf(),
             change: leaf_of(change_v, &n.label, &change_a, &change_rho),
@@ -527,16 +590,6 @@ pub mod fixture {
             note: n,
         };
         (s, wit)
-    }
-
-    /// (a) with the change leaf's insertion proven: the frontier after 6 inserts and the root after the 7th
-    pub fn withdraw_insert() -> (Withdraw, WithdrawWit) {
-        let (mut s, w) = withdraw(false, 0);
-        let mut t = pool().tree;
-        let filled = t.frontier();
-        let idx = t.insert(s.change) as u64;
-        s.insert = Some((idx, filled, t.root));
-        (s, w)
     }
 
     /// (c): a step-1 credit of v to the uniform pk_pool, and the new leaf

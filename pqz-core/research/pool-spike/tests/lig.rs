@@ -62,12 +62,11 @@ fn copy_proves_crate_layout() {
 #[cfg(not(feature = "fixed-seed"))]
 #[test]
 fn prover_seed_is_fresh() {
-    use pool_spike::rel::{self, fixture};
+    use pool_spike::rel::fixture;
     let p = Params::proven();
     let (s, w) = fixture::note_out();
-    let b = rel::note_out(&s, &w, p.ell, None);
-    let a = pool_spike::run::prove(&b, rel::NoteOut::OP, &s.bytes(None), &p);
-    let c = pool_spike::run::prove(&b, rel::NoteOut::OP, &s.bytes(None), &p);
+    let a = pool_spike::run::prove(&s, &w, &p, None);
+    let c = pool_spike::run::prove(&s, &w, &p, None);
     assert_ne!(
         a, c,
         "two proofs of one statement are identical: the prover seed is fixed"

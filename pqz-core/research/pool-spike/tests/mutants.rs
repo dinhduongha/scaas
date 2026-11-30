@@ -22,16 +22,14 @@ fn both(name: &str, run: impl Fn(Option<Mutant>) -> bool, m: Mutant) {
 #[test]
 fn mutants() {
     let p = Params::proven();
-    let ell = p.ell;
     let (s, w) = fixture::withdraw(false, 0);
-    let ok =
-        |b: &pool_spike::cs::B, s: &rel::Withdraw, m| roundtrip(b, s.op(), &s.bytes(m), &p).is_ok();
+    let ok = |s: &rel::Withdraw, w: &rel::WithdrawWit, m| roundtrip(s, w, &p, m).is_ok();
     both(
         "wrong path bit",
         |m| {
             let mut w1 = w.clone();
             w1.idx ^= 2;
-            ok(&rel::withdraw(&s, &w1, ell, m), &s, m)
+            ok(&s, &w1, m)
         },
         Mutant::DropRoot,
     );
@@ -40,7 +38,7 @@ fn mutants() {
         |m| {
             let mut w1 = w.clone();
             w1.path[7][3] += Fq::ONE;
-            ok(&rel::withdraw(&s, &w1, ell, m), &s, m)
+            ok(&s, &w1, m)
         },
         Mutant::DropRoot,
     );
@@ -49,7 +47,7 @@ fn mutants() {
         |m| {
             let mut s1 = s.clone();
             s1.nf = fixture::d8("other-nf", 0);
-            ok(&rel::withdraw(&s1, &w, ell, m), &s1, m)
+            ok(&s1, &w, m)
         },
         Mutant::DropNf,
     );
@@ -58,24 +56,17 @@ fn mutants() {
         |m| {
             let mut s1 = s.clone();
             s1.amount = Amount::Public(w.w + 1);
-            ok(&rel::withdraw(&s1, &w, ell, m), &s1, m)
+            ok(&s1, &w, m)
         },
         Mutant::DropLo,
     );
     both(
         "context word changed",
         |m| {
-            let pf = prove(&rel::withdraw(&s, &w, ell, m), s.op(), &s.bytes(m), &p);
+            let pf = prove(&s, &w, &p, m);
             let mut s1 = s.clone();
             s1.ctx[0] ^= 1;
-            verify(
-                &rel::withdraw(&s1, &w, ell, m),
-                s1.op(),
-                &s1.bytes(m),
-                &pf,
-                &p,
-            )
-            .is_ok()
+            verify(&s1, &pf, &p, m).is_ok()
         },
         Mutant::DropCtx,
     );
@@ -85,7 +76,7 @@ fn mutants() {
         |m| {
             let mut w1 = wa.clone();
             w1.asp_path[2][0] += Fq::ONE;
-            ok(&rel::withdraw(&sa, &w1, ell, m), &sa, m)
+            ok(&sa, &w1, m)
         },
         Mutant::DropAsp,
     );
@@ -96,13 +87,7 @@ fn mutants() {
             let (mut s1, mut w1) = (si.clone(), wi.clone());
             w1.v += 1;
             s1.cm = rel::leaf_of(w1.v, &s1.label, &w1.a, &w1.rho);
-            roundtrip(
-                &rel::note_in(&s1, &w1, ell, m),
-                rel::NoteIn::OP,
-                &s1.bytes(m),
-                &p,
-            )
-            .is_ok()
+            roundtrip(&s1, &w1, &p, m).is_ok()
         },
         Mutant::DropVRow,
     );
@@ -113,13 +98,7 @@ fn mutants() {
             let (mut s1, mut w1) = (so.clone(), wo.clone());
             w1.w += 1;
             s1.cw = rel::cw_of(w1.w, &w1.rho_w);
-            roundtrip(
-                &rel::note_out(&s1, &w1, ell, m),
-                rel::NoteOut::OP,
-                &s1.bytes(m),
-                &p,
-            )
-            .is_ok()
+            roundtrip(&s1, &w1, &p, m).is_ok()
         },
         Mutant::DropVRow,
     );
@@ -131,7 +110,7 @@ fn mutants() {
             w1.w += 1;
             w1.change_v -= 1;
             s1.change = rel::leaf_of(w1.change_v, &w1.note.label, &w1.change_a, &w1.change_rho);
-            roundtrip(&rel::withdraw(&s1, &w1, ell, m), s1.op(), &s1.bytes(m), &p).is_ok()
+            roundtrip(&s1, &w1, &p, m).is_ok()
         },
         Mutant::DropVRow,
     );

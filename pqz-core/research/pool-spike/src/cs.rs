@@ -300,6 +300,11 @@ impl B {
     }
     /// the root of `leaf` along `path` with the index bits `idx` (bit i = 1: the current node is the right input)
     pub fn path(&mut self, leaf: &[V], idx: u64, path: &[D8]) -> Vec<V> {
+        assert_eq!(
+            path.len(),
+            crate::hash::DEPTH,
+            "a path of 32 siblings (F-2: the depth is the relation's)"
+        );
         let mut cur = leaf.to_vec();
         for (i, sib) in path.iter().enumerate() {
             let b = self.bit(Fq((idx >> i) & 1));

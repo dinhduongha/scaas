@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Prove and verify a built circuit at given Ligero parameters (tests and `pool_measure`).
-use crate::cs::B;
 use crate::lig::{self, Why};
+use crate::rel::{Mutant, Rel};
 use pqzh_ligero::Params;
 
 /// the prover seed: 32 fresh bytes from the operating system (F-5: a fixed or public seed lets anyone recompute the
@@ -18,18 +18,22 @@ pub fn seed() -> [u8; 32] {
     s
 }
 
-/// the proof for `b`'s witness (no honest-prover check: a cheating witness reaches the proof system)
-pub fn prove(b: &B, op: u8, stmt: &[u8], p: &Params) -> Vec<u8> {
-    lig::prove(&b.circuit(), &b.vals, op, stmt, p, seed())
+/// the proof for the witness `w` (no honest-prover check: a cheating witness reaches the proof system)
+pub fn prove<R: Rel>(s: &R, w: &R::W, p: &Params, m: Option<Mutant>) -> Vec<u8> {
+    let b = s.build(w, p.ell, m);
+    let c = b.circuit();
+    lig::prove(&c, &b.vals, s.op(), &s.bytes(m), p, seed())
 }
 
-/// the verifier's verdict with the circuit `b` built from the statement it checks
-pub fn verify(b: &B, op: u8, stmt: &[u8], proof: &[u8], p: &Params) -> Result<(), Why> {
-    lig::verify(&b.circuit(), op, stmt, proof, p)
+/// the verifier's verdict: its circuit is built from the statement alone (`Rel::dummy`, F-2)
+pub fn verify<R: Rel>(s: &R, proof: &[u8], p: &Params, m: Option<Mutant>) -> Result<(), Why> {
+    let b = s.build(&s.dummy(), p.ell, m);
+    let c = b.circuit();
+    lig::verify(&c, s.op(), &s.bytes(m), proof, p)
 }
 
 /// prove and verify the same claimed statement
-pub fn roundtrip(b: &B, op: u8, stmt: &[u8], p: &Params) -> Result<usize, Why> {
-    let pf = prove(b, op, stmt, p);
-    verify(b, op, stmt, &pf, p).map(|_| pf.len())
+pub fn roundtrip<R: Rel>(s: &R, w: &R::W, p: &Params, m: Option<Mutant>) -> Result<usize, Why> {
+    let pf = prove(s, w, p, m);
+    verify(s, &pf, p, m).map(|_| pf.len())
 }
