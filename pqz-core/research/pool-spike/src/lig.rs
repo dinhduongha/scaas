@@ -6,8 +6,9 @@
 //! (`cs::Layout`, `cs::comb`), which the pool relations do not have; the protocol (commitment of m rows and 12 blinding
 //! rows, the proximity, linear and quadratic tests, grinding, t column openings, the proof grammar) is unchanged. What
 //! differs, all outside the protocol: the circuit is an argument (rows m, triples, the combination for a challenge), the
-//! prover's randomness is keccak256 in counter mode over a seed (the crate's is SHAKE256 hedged with the witness), and
-//! the cheat hooks and the out-of-memory paths are left out. `tests/lig.rs` checks the copy against the crate both ways.
+//! prover's randomness is keccak256 in counter mode over a seed (the crate's is SHAKE256 hedged with the witness; the
+//! seed must be fresh and secret, `run::seed`, or the proof is not zero knowledge), and the cheat hooks and the
+//! out-of-memory paths are left out. `tests/lig.rs` checks the copy against the crate both ways.
 
 use pqzh_ligero::cs::Comb;
 use pqzh_ligero::fft::{Domain, GEN};

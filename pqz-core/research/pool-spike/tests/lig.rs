@@ -55,3 +55,21 @@ fn copy_proves_crate_layout() {
         "{crate_total}"
     );
 }
+
+/// F-5: the prover's masks and salts come from fresh randomness, so two proofs of one statement differ (a fixed seed
+/// would let anyone recompute the masks and read the witness from the opened columns); feature `fixed-seed` only for
+/// reproducible measurement runs
+#[cfg(not(feature = "fixed-seed"))]
+#[test]
+fn prover_seed_is_fresh() {
+    use pool_spike::rel::{self, fixture};
+    let p = Params::proven();
+    let (s, w) = fixture::note_out();
+    let b = rel::note_out(&s, &w, p.ell, None);
+    let a = pool_spike::run::prove(&b, rel::NoteOut::OP, &s.bytes(None), &p);
+    let c = pool_spike::run::prove(&b, rel::NoteOut::OP, &s.bytes(None), &p);
+    assert_ne!(
+        a, c,
+        "two proofs of one statement are identical: the prover seed is fixed"
+    );
+}

@@ -16,6 +16,8 @@ pqz-stmt = { path = "../../stmt" }
 [features]
 set-n2304-kmax4096 = ["pqzh-ligero/set-n2304-kmax4096", "pqz-stmt/set-n2304-kmax4096"]
 set-n2560-kmax16384 = ["pqzh-ligero/set-n2560-kmax16384", "pqz-stmt/set-n2560-kmax16384"]
+# the prover seed fixed (src/run.rs `seed`): reproducible measurement runs only, never zero knowledge
+fixed-seed = []
 
 [profile.release]
 debug = 1

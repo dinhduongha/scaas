@@ -20,7 +20,7 @@ The crate depends on `pqzh-ligero` (path) and changes nothing in it. The paramet
 | `src/lig.rs` | pqzh's Ligero prove / verify, copied and generic over the circuit (source and differences in its header) |
 | `src/cs.rs` | the constraint builder: row groups and triples, linear forms, ring rows, ranges, norms, the hash gadget |
 | `src/rel.rs` | the relations (a) public withdraw, (b) + association tree, (a') step A, (c) `R_NOTE_IN`, (d) `R_NOTE_OUT`, (e) merged hidden withdraw; the proven-insert variant; fixtures; mutants |
-| `src/run.rs`, `src/bin/pool_measure.rs` | prove / verify helpers; rows, proof bytes, gas per relation and the (f) preset search |
+| `src/run.rs`, `src/bin/pool_measure.rs` | prove / verify helpers (the prover seed is fresh OS randomness; feature `fixed-seed` fixes it for reproducible measurement runs only, and such proofs are not zero knowledge); rows, proof bytes, gas per relation and the (f) preset search |
 | `tests/lig.rs`, `tests/neg.rs`, `tests/mutants.rs` | the copy against the crate; negative tests with positive controls; the mutant records |
 | `runs/` | committed summaries per step |
 
