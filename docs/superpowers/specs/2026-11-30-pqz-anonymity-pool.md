@@ -885,19 +885,28 @@ Only what the rulings do not answer:
   goes from 15.78 M (0.996 M under 2^24) to ≈ 15.87 M (≈ 0.90 M under) [estimate]. Accept ≈ 0.90 M; or derive `p` by the
   one-permutation compression `C(a, ρ)` with a domain word in `ρ` (≈ 0.99 M kept), which the external hash review would
   have to cover; or drop the precommitment and hash the leaf in a small proof at the public deposit (against ruling 13)?
-  Proposed: accept ≈ 0.90 M, the calibration deciding the layout as already ruled.
+  Proposed: accept ≈ 0.90 M, the calibration deciding the layout as already ruled. **Answered (owner 2026-11-30):
+  accepted.**
 - **Q2 — The auditor link's cost.** As a separate encryption group (C8) it adds ≈ 2.5 M [estimate]: the public withdraw
   still fits (≈ 14.6 M); the merged hidden withdraw (≈ 18.4 M) does not, so with the link the hidden withdraw is two
   transactions at every set. The other form is one more leg to the auditor key under the payout's shared randomness (≈ +1
   row), which raises CTR-PQZ-04's bound from 32 to 48 hints on the auditor's key with the recipient colluding and needs
-  that assumption reviewed. Proposed: the separate group (two transactions with the link).
+  that assumption reviewed. Proposed: the separate group (two transactions with the link). **Answered (owner 2026-11-30):
+  the separate group; with the link the hidden withdraw is two transactions.**
 - **Q3 — A `PRECOMPILE` chain without the ML-DSA precompile.** The depositor's signature in Solidity (≈ 5.8 M cached
   [measured]) takes step 2's standard side to ≈ 18 M, over 2^24, and a hidden ragequit near it [estimate]; the SCaaS
   testnet has both precompiles and an `OFFCHAIN` token fits (≈ 14.8 M). Under ARCH-POS-18 a kind is not disabled without
   your word: accept that the pool's step 2 needs the ML-DSA precompile on `PRECOMPILE` chains (or an `FN-DSA` /
-  `ML-DSA-44` depositor), or ask for a split of step 2's signature check (another transaction)?
+  `ML-DSA-44` depositor), or ask for a split of step 2's signature check (another transaction)? **Answered (owner
+  2026-11-30), replacing ARCH-POS-31's "step 2 needs the depositor UA's signature": the depositor commits the new leaf at
+  step 1 (the op-1 entry's `pqzAuth` binds the leaf commitment), so step 2 carries no signature: its proof binds the
+  sink credit to exactly that committed leaf, nobody else can consume the credit, anyone (a relayer) may send step 2, and
+  step 2 fits 2^24 on every chain; seed recovery is unchanged (the commitment is derived from the seed). The spec's step-2
+  rules are rewritten in its review fix round; a hidden-payout ragequit near 2^24 without the ML-DSA precompile is
+  measured there.**
 - **Q4 — Where the code lives.** The Solidity hash of the spike is ≈ 129 KB of source per set and variant (its bytecode
   not measured), and the PQZ tokens are near their size line. Proposed: state in the token (PQP-4), the pool bodies and
-  the hash in linked external libraries, as the Zether pool's Q1 was answered; a split is yours to approve.
+  the hash in linked external libraries, as the Zether pool's Q1 was answered; a split is yours to approve. **Answered
+  (owner 2026-11-30): approved.**
 </content>
 </invoke>

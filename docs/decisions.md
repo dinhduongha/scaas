@@ -1174,6 +1174,13 @@ trust in its verifier) turns out unacceptable to an issuer and needs a token-pro
   and rotation, derived from the seed on its own path, the delivery record's KDF labelled with the family; the hybrid
   ML-KEM-1024 + X25519 runs only in clients (the contracts store the key and the ciphertexts, no precompile and no
   verifier); a delivery record the recipient cannot open is the payer's to resend (the note stays in the pool).
+- **PQZ pool spec answers (owner 2026-11-30):** the leaf precommitment `p = H(a ‖ ρ)` accepted (merged hidden withdraw
+  ≈ 15.87 M, ≈ 0.90 M under 2^24 [estimate], the calibration deciding); the auditor link a separate encryption group (with
+  the link the hidden withdraw is two transactions); **the hidden deposit's step 2 carries no signature**, replacing "step 2
+  needs the depositor UA's signature" above: the depositor commits the new leaf at step 1 (its `pqzAuth` binds the
+  commitment), step 2's proof binds the sink credit to exactly that leaf, so nobody else consumes the credit, anyone may
+  send step 2, and it fits 2^24 on every chain (without the ML-DSA precompile too); the pool bodies and the hash in linked
+  external libraries, the state in the token.
 - **No software Zether verify on EVM:** every EVM target has EIP-2537 ([NET-EVM-06](networks/evm.md#NET-EVM-06), Change 2026-11-30), so
   the research item above for an EVM software path is dropped; Zether and its pool run wherever EIP-2537 is.
 
