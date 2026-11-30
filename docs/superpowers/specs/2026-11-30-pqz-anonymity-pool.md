@@ -1775,7 +1775,7 @@ Only what the rulings do not answer:
   payout lands (the pending obligation is public in the spend pages); cost none. **(c)** recheck and send a refused
   payout elsewhere: no party to send it to (the withdrawer is anonymous; a ragequit pays the label's depositor, who may
   not be the owner), so not offered.
-- **Q9 — A verifier change after the first spend** (Codex RR-13; `OFFCHAIN` two-step and linked withdraws). The SDK
+- **Q9 — A verifier change after the first spend** (Codex RR-13; `OFFCHAIN` two-step and linked withdraws; **answered 2026-11-30: (a)**, a stated limit: the obligation waits until the issuer sets a quorum that fits). The SDK
   refuses a spend whose step B or link would not fit under the quorum configured before the first spend (§10,
   controller call 41). `pqzSetVerifier` can still raise the quorum while a step A or a linked withdraw waits; if the new
   verdict shape pushes the continuation over 2^24, it cannot land until a fitting quorum is configured again (nothing

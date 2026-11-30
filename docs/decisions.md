@@ -1219,6 +1219,9 @@ trust in its verifier) turns out unacceptable to an issuer and needs a token-pro
   (by the link or step B) rechecks the receiver at payout (CTR-AS-07, no exception); a refused receiver makes the payout
   revert with nothing consumed, and it lands once the receiver is allowed again or frozen. An issuer that never acts
   holds the payout (accepted).
+- **PQZ pool, a verifier quorum raised after the first spend (owner 2026-11-30, spec §18 Q9):** a stated limit: an
+  issuer may raise the verifier quorum (`pqzSetVerifier`) while a step B or a link is pending; a continuation that then
+  no longer fits 2^24 waits until the issuer sets a quorum that fits; no counter, no refusal of the verifier change.
 - **PQZ pool, an unreadable delivery record (owner 2026-11-30):** the same rule as the Zether pool below, one rule for
   the shared payment KEM record: no on-chain repair or resend; `mtxPoolDeliver` is dropped from the PQZ spec (it
   replaces the earlier on-chain resend for PQZ); a resent opening reaches the payee off chain, is validated against the
