@@ -50,8 +50,11 @@ pub struct Ctx {
     /// the account row's id text (drawn on the form)
     pub account: String,
     pub chain: String,
-    /// the seed's native EVM accounts that may pay a self-relay: (address, key)
+    /// the seed's native EVM accounts that may pay a self-relay: (address, key); its EVM imports open in this session join
+    /// them once read ([`imported`], owner 2026-11-30)
     pub payers: Vec<(String, KeyRef)>,
+    /// the seed's key-locked EVM imports not open in this session, by index: listed, never chosen, until unlocked
+    pub locked: Vec<u32>,
     pub path: SubmitPath,
     /// the payer picker (CLI-TUI-13): each payer's native balance on `chain` as read (wei, or the code of a failed read;
     /// absent while it is read)
@@ -333,6 +336,7 @@ pub fn form(kind: Kind, row: &AccountInfo, chain: &str, rows: &[AccountInfo]) ->
         balances: BTreeMap::new(),
         asked: false,
         picked: false,
+        locked: vec![],
         max_cost: None,
     };
     Some(Form::with_op(kind, &row.seed, fields, ctx))
@@ -383,6 +387,37 @@ pub fn payer_balance(f: &mut Form, id: &str, chain: &str, r: Result<String, &'st
     if let Some(a) = first.cloned() {
         set(f, PAYER, &a);
     }
+}
+
+/// The seed's imports read for the open form `f` of `seed` (owner 2026-11-30, CLI-TUI-13): each EVM import open in this
+/// session joins the payers (after the derived ones, by its address), each key-locked one not open is listed by its index
+/// and never chosen; another network's are not payers. The addresses whose balances are now to be read.
+pub fn imported(f: &mut Form, seed: &str, rows: &[scaas_sdk::vault::ImportedRow]) -> Vec<String> {
+    if f.seed.as_deref() != Some(seed) {
+        return vec![];
+    }
+    let Some(c) = f.op.as_deref_mut() else {
+        return vec![];
+    };
+    let mut new = vec![];
+    for r in rows.iter().filter(|r| r.network == "evm") {
+        match (&r.address, r.locked) {
+            (Some(a), false) if !c.payers.iter().any(|(x, _)| x.eq_ignore_ascii_case(a)) => {
+                c.payers.push((
+                    a.clone(),
+                    KeyRef::Imported {
+                        seed: seed.into(),
+                        network: r.network.clone(),
+                        index: r.index,
+                    },
+                ));
+                new.push(a.clone());
+            }
+            (_, true) if !c.locked.contains(&r.index) => c.locked.push(r.index),
+            _ => {}
+        }
+    }
+    new
 }
 
 /// `←` (`by` -1) or `→` (+1) on the payer field: the previous or next payer, the user's choice from then on.

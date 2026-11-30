@@ -609,6 +609,14 @@ whose API version or feature bits differ from what it was generated against, or 
 `the_opening_runs_the_load_check`). `ua-rs`'s existing wrappers stay as they
 are for clients that use the signer without the SDK ([the wallet surface](ua-libraries.md#the-wallet-surface-of-ua-rs-built)).
 
+**Rust-only calls** (BUILT; the list of `clients/scaas-sdk/tests/binding.rs`'s `rust_only`, each kept out of the UniFFI surface
+and, where it says so, out of the FRB Dart surface by `frb_hint!(ignore)`): `Sdk::open`, `spawn`, `poll` and `close`,
+`Wallet::native_sign`, `Vault::lock` and `lock_all`; until the bindings' wave-2 regeneration (user-profiles plan W7):
+`Vault::import_key_locked`, `unlock_key`, `lock_key`, `lock_key_separately`, `Op::follow_imported`, `Op::resend_imported`, and
+`Vault::imported_keys` (owner 2026-11-30, [CLI-TUI-13](scaas-tui.md#CLI-TUI-13); FRB-ignored too, UNAUDITED): a seed's
+imported keys as rows, each its network, index, `locked` (key-locked and not open in this session) and its address while
+open, no secret; the seed unlocked (`WalletLocked`); test `imported_keys_lists_the_locked_and_the_open`.
+
 **In the browser** (owner 2026-11-27; PLANNED): scaas-app's web build and extension sign only through the SDK, a native EOA signs a
 dApp's typed EIP-712 data only (never `eth_sign` or `personal_sign`), the provider sits in the top frame only, bridge mode to the
 native app comes before a wasm key host, Firefox and Safari re-open from a session key in `storage.session`, and the passkey

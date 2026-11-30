@@ -713,6 +713,10 @@ impl Runner {
                     id,
                     chain,
                 },
+                Cmd::WalletImported { seed } => Msg::ImportedKeys {
+                    r: v.imported_keys(seed.clone()).await.map_err(&mut code),
+                    seed,
+                },
                 Cmd::WalletPrepareTransfer { seed, req } => Msg::Prepared {
                     r: keep(&prepared, w.prepare_transfer(*req).await.map_err(&mut code)),
                     seed,

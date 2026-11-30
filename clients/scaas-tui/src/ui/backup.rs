@@ -132,8 +132,16 @@ fn payer_lines(form: &Form, look: Look) -> Vec<Line<'static>> {
             let a = crate::ui::text::inert_value(a);
             Line::from(format!("    {mark} {}  {s}", a.text(look.ascii)))
         })
+        .chain(
+            c.locked
+                .iter()
+                .map(|n| Line::from(format!("      evm import {n}  {LOCKED}"))),
+        )
         .collect()
 }
+
+/// A key-locked import's line under the payer field (owner 2026-11-30): listed, not choosable.
+pub const LOCKED: &str = "key-locked: unlock it to pay";
 
 /// The operations an account row offers (plan T7), the chosen one marked; the list scrolls to keep it on screen.
 fn ops_list(f: &mut Frame, area: Rect, ops: &[Op], sel: usize, look: Look) -> Range<usize> {

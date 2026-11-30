@@ -997,6 +997,54 @@ async fn kl_unlock_key_opens_and_lock_key_drops() {
 }
 
 #[cfg(feature = "evm")]
+/// Owner 2026-11-30 (CLI-TUI-13, the payer list's imported keys): `imported_keys` lists the seed's imports by network and
+/// index, each with its key-locked flag and its address while open, and no secret: the key-locked import 0, dropped by
+/// `lock_key`, is `locked` with no address; the plain import 1 is open with its address. The positive control: import 0
+/// after `unlock_key` is listed open with the address its key prints. A locked seed: `WalletLocked`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn imported_keys_lists_the_locked_and_the_open() {
+    let (s, id) = key_lock_session(MemoryStore::new(), None).await;
+    let v = s.vault();
+    let addr = |n: u32| {
+        s.open_seed(&id)
+            .unwrap()
+            .wallet
+            .imported_key(scaas_ua::wallet::Network::Evm, n)
+            .unwrap()
+            .address()
+    };
+    let (a0, a1) = (addr(0), addr(1));
+    assert!(a1.is_some() && a0 != a1);
+    v.lock_key(id.clone(), imported(0)).await.unwrap();
+    let row = |index, locked, address| ImportedRow {
+        network: "evm".into(),
+        index,
+        locked,
+        address,
+    };
+    assert_eq!(
+        v.imported_keys(id.clone()).await.unwrap(),
+        vec![row(0, true, None), row(1, false, a1.clone())]
+    );
+    v.unlock_key(
+        id.clone(),
+        imported(0),
+        Unlock::Passphrase(secret(KEY_PASS)),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        v.imported_keys(id.clone()).await.unwrap(),
+        vec![row(0, false, a0), row(1, false, a1)]
+    );
+    v.lock(id.clone()).await;
+    assert_eq!(
+        v.imported_keys(id.clone()).await.unwrap_err().code(),
+        "WalletLocked"
+    );
+}
+
+#[cfg(feature = "evm")]
 /// §17 "key lock": `unlock_key` refuses `Unlock::Passkey` and `Unlock::Platform` (`Argument`, nothing asked), on a seed
 /// with either unlock; the key stays locked. The positive twin: its passphrase opens it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

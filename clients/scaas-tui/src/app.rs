@@ -120,6 +120,10 @@ pub enum Cmd {
         id: String,
         chain: String,
     },
+    /// the seed's imported keys (owner 2026-11-30: the payer picker's imports; no secret)
+    WalletImported {
+        seed: String,
+    },
     /// plan T5: the request as the form read it, for `seed`'s form
     WalletPrepareTransfer {
         seed: String,
@@ -384,6 +388,7 @@ impl Cmd {
             Cmd::AccountMarks { .. } => "account marks",
             Cmd::WalletTokens { .. } => "wallet tokens",
             Cmd::WalletBalances { .. } => "wallet balances",
+            Cmd::WalletImported { .. } => "vault imported-keys",
             Cmd::WalletPrepareTransfer { .. } => "wallet prepare-transfer",
             Cmd::WalletPreparePay { .. } => "wallet prepare-pay",
             Cmd::OpQuote { .. } => "op quote",
@@ -506,6 +511,11 @@ pub enum Msg {
         id: String,
         chain: String,
         r: R<Balances>,
+    },
+    /// the seed's imported keys (the payer picker's)
+    ImportedKeys {
+        seed: String,
+        r: R<Vec<scaas_sdk::vault::ImportedRow>>,
     },
     /// a send or pay form's prepared value (what `Prepared` shows; the Runner keeps the object by its id)
     Prepared {
@@ -706,6 +716,7 @@ impl Msg {
             Msg::Accounts { r, .. } => e(r),
             Msg::Tokens { r, .. } => e(r),
             Msg::Balances { r, .. } => e(r),
+            Msg::ImportedKeys { r, .. } => e(r),
             Msg::Prepared { r, .. } => e(r),
             Msg::Quoted { r, .. } => e(r),
             Msg::Writes { r, .. } => e(r),
@@ -775,6 +786,7 @@ impl Msg {
             Msg::Accounts { .. } => "Accounts",
             Msg::Tokens { .. } => "Tokens",
             Msg::Balances { .. } => "Balances",
+            Msg::ImportedKeys { .. } => "ImportedKeys",
             Msg::Prepared { .. } => "Prepared",
             Msg::Quoted { .. } => "Quoted",
             Msg::Writes { .. } => "Writes",
@@ -1228,9 +1240,10 @@ impl App {
         let Some(Dialog::Form(f)) = &mut self.dialog else {
             return vec![];
         };
-        if !send::picks(f) {
+        if !f.fields.iter().any(|x| x.name == send::PAYER) {
             return vec![];
         }
+        let seed = f.seed.clone();
         let Some(c) = f.op.as_deref_mut().filter(|c| !c.asked) else {
             return vec![];
         };
@@ -1241,6 +1254,7 @@ impl App {
                 id: a.clone(),
                 chain: c.chain.clone(),
             })
+            .chain(seed.map(|seed| Cmd::WalletImported { seed }))
             .collect()
     }
 
@@ -2506,6 +2520,22 @@ impl App {
                 }
                 vec![]
             }
+            // the payer picker's imports (owner 2026-11-30): the open ones join the payers, their balances read; a refusal
+            // leaves the derived payers as they are
+            Msg::ImportedKeys { seed, r: Ok(rows) } => match &mut self.dialog {
+                Some(Dialog::Form(f)) => {
+                    let chain = f.op.as_ref().map(|c| c.chain.clone()).unwrap_or_default();
+                    send::imported(f, &seed, &rows)
+                        .into_iter()
+                        .map(|id| Cmd::WalletBalances {
+                            id,
+                            chain: chain.clone(),
+                        })
+                        .collect()
+                }
+                _ => vec![],
+            },
+            Msg::ImportedKeys { .. } => vec![],
             Msg::Generated(r) if waiting(Kind::Generate) => match r {
                 Ok(info) => {
                     let mut out = self.close();

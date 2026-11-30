@@ -21,7 +21,7 @@ pub(crate) use seeds::uuid4;
 pub(crate) use seeds::OpenSeed;
 pub use seeds::{
     ConfirmRemove, ConfirmRemoveUnbacked, DeriveChild, Generate, ImportKey, ImportWords,
-    ImportedKey, NewSeed, Remove, SeedBackup, SeedInfo, Vault,
+    ImportedKey, ImportedRow, NewSeed, Remove, SeedBackup, SeedInfo, Vault,
 };
 
 pub use keystore::{AccountRow, Keystore, SeedEntry};

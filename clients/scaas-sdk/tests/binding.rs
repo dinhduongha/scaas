@@ -96,6 +96,9 @@ fn exported_async() -> BTreeSet<(String, String)> {
         ("Op", "follow_imported"),
         // user-profiles review B-2: a followed import's self-relay under its confirm, bound at W7's one regeneration
         ("Op", "resend_imported"),
+        // owner 2026-11-30 (CLI-TUI-13): a seed's imports as rows for the payer list, FRB-ignored too, bound at W7's one
+        // regeneration
+        ("Vault", "imported_keys"),
     ];
     exported(true)
         .into_iter()

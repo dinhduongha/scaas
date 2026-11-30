@@ -1691,6 +1691,62 @@ fn payer_picker_default() {
     assert_eq!(payer_field(&t), PAYER, "picked: kept");
 }
 
+/// The payer picker's imported keys (owner 2026-11-30, CLI-TUI-13): the form asks for the seed's imports once; an EVM import
+/// open in this session joins the payers after the derived ones (its balance read, `→` reaches it); a key-locked one is
+/// listed by its index and never chosen; another network's import is no payer. The control: the derived payers as before.
+#[test]
+fn payer_imported_keys() {
+    use scaas_sdk::vault::ImportedRow;
+    const IMPORTED: &str = "0x00000000000000000000000000000000000000c3";
+    let mut t = payers();
+    let c = t.press(KeyCode::Char('p'));
+    assert!(
+        c.iter()
+            .any(|c| matches!(c, Cmd::WalletImported { seed } if seed == "s1")),
+        "{c:?}"
+    );
+    let row = |network: &str, index, locked, address: Option<&str>| ImportedRow {
+        network: network.into(),
+        index,
+        locked,
+        address: address.map(String::from),
+    };
+    let c = t.app.msg(Msg::ImportedKeys {
+        seed: "s1".into(),
+        r: Ok(vec![
+            row("evm", 0, true, None),
+            row("evm", 1, false, Some(IMPORTED)),
+            row("solana", 2, false, Some("So1ana")),
+        ]),
+    });
+    let asked: Vec<&str> = c
+        .iter()
+        .filter_map(|c| match c {
+            Cmd::WalletBalances { id, chain } if chain == CHAIN => Some(id.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(asked, vec![IMPORTED], "{c:?}");
+    balance(&mut t, IMPORTED, Ok("9"));
+    let text = form_text(&mut t);
+    assert!(text.contains(&format!("{IMPORTED}9wei")), "{text}");
+    assert!(text.contains("evmimport0key-locked"), "{text}");
+    assert!(!text.contains("So1ana"), "{text}");
+    for _ in 0..12 {
+        t.press(KeyCode::Tab);
+    }
+    let mut seen = vec![];
+    for _ in 0..4 {
+        t.press(KeyCode::Right);
+        seen.push(payer_field(&t));
+    }
+    assert_eq!(
+        seen,
+        vec![PAYER, PAYER2, IMPORTED, PAYER],
+        "the locked one never chosen"
+    );
+}
+
 /// At 80 x 24 the pay form on its payer field keeps the field and the picker's list in view: the view counts the rows a long
 /// value wraps to (the `to` field here), so the last payer's line is drawn, not cut at the box.
 #[test]
