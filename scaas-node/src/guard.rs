@@ -797,6 +797,10 @@ pub const MAX_TX_GAS: u64 = 1 << 24;
 /// EIP-8037 `TX_MAX_TOTAL_GAS_LIMIT`: the largest gas limit (regular + state) a transaction may carry (Nethermind 2.2.0
 /// `Eip8037Constants`, PR #13627).
 pub const MAX_TX_TOTAL_GAS: u64 = u32::MAX as u64;
+/// ARCH-POS-33 (owner 2026-11-30), NODE-DEX-83: the state gas one DEX settlement job (`mtxSettle`) may take beyond the 2^24
+/// regular gas under Amsterdam: its gas limit is at most `MAX_TX_GAS + DEX_SETTLE_STATE_GAS`, so EIP-8037's reservoir, which
+/// `TokenCall`'s 500,000 cannot cap, holds at most this much for an outside token to draw.
+pub const DEX_SETTLE_STATE_GAS: u64 = 1 << 24;
 
 /// The EIP-7976 calldata floor of a call to another account, which counts as regular gas: 12,000 (EIP-2780) + 3,000
 /// (cold recipient, EIP-8038) + 64 per calldata byte. Measured on the SCaaS testnet: a 220,415 B transaction paid exactly
@@ -2447,7 +2451,13 @@ pub async fn gas_capped(
     let max_cfg = max;
     let max = total_cap(max, block);
     let g = if w.meta.is_none() && w.data.get(..4) == Some(&SEL_MTX_SETTLE[..]) {
-        settle_gas(chain, w.to, &w.data, est, max).await?
+        // NODE-DEX-83: the reservoir an outside token can draw from is the gas limit above 2^24
+        let cap = if block.amsterdam {
+            max.min(MAX_TX_GAS + DEX_SETTLE_STATE_GAS)
+        } else {
+            max
+        };
+        settle_gas(chain, w.to, &w.data, est, cap).await?
     } else if w.meta.is_none()
         && w.data.get(..4) == Some(&crate::abi::IUARegistry::cacheExpandedKeyCall::SELECTOR[..])
     {

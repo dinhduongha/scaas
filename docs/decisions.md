@@ -2289,6 +2289,20 @@ It said: book accepts only own-relayer orders.
 It said: dEX chains run one lane only.
 **Source.** [history/specs/2026-10-03-dex-design.md](history/specs/2026-10-03-dex-design.md) line 414; [history/specs/2026-10-03-dex-design.md](history/specs/2026-10-03-dex-design.md) line 16.
 
+### NODE-DEX-83 — A DEX settlement job's gas limit is at most 2^24 + a state-gas allowance of 2^24
+- old: — · status: current · owner: yes · date: 2026-11-30 · normative: node/dex-venue.md#NODE-DEX-83 · superseded-by: —
+
+**Rule.** (Summary; normative [dex-venue.md](node/dex-venue.md#NODE-DEX-83).) Under Amsterdam `mtxSettle`'s gas limit never
+goes past `MAX_TX_GAS + DEX_SETTLE_STATE_GAS` (2^24 + 2^24), whatever `max_gas_per_tx` and the block allow; a settlement
+that settles only above it is refused, nothing sent. The rule is the owner's ([ARCH-POS-33](#ARCH-POS-33) (1)); the value
+2^24 is a controller call (the owner may override).
+**Status.** BUILT in round `gas-8037` (`guard::gas_capped`, its test in `submit::tests`), UNAUDITED.
+**Why.** `TokenCall` caps an outside-token call's regular gas only; EIP-8037's reservoir (the gas limit above 2^24) is
+what a hostile token draws state gas from, so the node bounds the reservoir per job.
+**Cost if wrong.** A settlement needing more than about 171 new slots of state fails where it would have fit the block; or,
+with no bound, a hostile token costs the relayer up to a whole block's gas per job.
+**Source.** Owner 2026-11-30 (ARCH-POS-33, after tasks 1-2): the node sets a state-gas allowance per DEX settlement job.
+
 ## 11. Node — Mesh
 
 ### NODE-MESH-01 — Pull bus for admitted peers

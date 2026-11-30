@@ -5736,7 +5736,7 @@ pub(crate) mod tests {
                 block_gas: Some(guard::MAX_TX_GAS),
                 ..ok()
             },
-            vec![call_job(9, dex, settle)],
+            vec![call_job(9, dex, settle.clone())],
             move |c| {
                 cfg(c);
                 c.max_gas_per_tx = 1 << 25;
@@ -5748,6 +5748,31 @@ pub(crate) mod tests {
             ("dead", 0),
             "{r:?}"
         );
+        // ARCH-POS-33 (owner 2026-11-30): a settlement job draws at most `DEX_SETTLE_STATE_GAS` of state gas beyond the
+        // 2^24 regular, whatever max_gas_per_tx and the block allow: a settlement that settles only above it is refused,
+        // nothing sent (a hostile token's reservoir draw, TokenCall); one that settles at it is sent within it
+        let allowed = guard::MAX_TX_GAS + guard::DEX_SETTLE_STATE_GAS;
+        for (from, want) in [(allowed + 1, "dead"), (allowed, "broadcast")] {
+            let (r, rpc) = outcomes(
+                Evm {
+                    settle_from: from,
+                    block_gas: Some(200_000_000),
+                    ..ok()
+                },
+                vec![call_job(9, dex, settle.clone())],
+                move |c| {
+                    cfg(c);
+                    c.max_gas_per_tx = 200_000_000;
+                },
+            )
+            .await;
+            assert_eq!(r.last().unwrap().0, want, "{from}: {r:?}");
+            assert!(
+                rpc.lock().unwrap().gas.iter().all(|g| *g <= allowed),
+                "{from}: {:?}",
+                rpc.lock().unwrap().gas
+            );
+        }
         // the 1271 floor follows the signer, not the target
         let (_, rpc) = outcomes(
             Evm {

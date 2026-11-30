@@ -311,7 +311,7 @@ store column `chain.max_inflight` stays PLANNED.
 <a id="simulation"></a><a id="NODE-LANE-23"></a>**NODE-LANE-23** — **Simulation before signing is mandatory**, on the
 node's own RPC endpoints (no third-party simulation service). EVM: `eth_estimateGas` from the lane address at
 `pending` (gas limit = estimate + 20 %; a contract signer's meta-tx at least 21 000 + 400 k·64/63 + 5 000 for its
-ERC-1271 check; `mtxSettle` raised ×1.5 until an `eth_call` at that gas settles every settlement); non-EVM: `ChainAdapter::build` = build + family simulation (Soroban
+ERC-1271 check; `mtxSettle` raised ×1.5 until an `eth_call` at that gas settles every settlement, never past 2^24 + its state-gas allowance, [NODE-DEX-83](dex-venue.md#NODE-DEX-83)); non-EVM: `ChainAdapter::build` = build + family simulation (Soroban
 `simulateTransaction`, Sui dry-run/dev-inspect (`sui_dryRun`), Cosmos `tx/simulate`, Aptos simulate, GRAM emulation, Solana
 `simulateTransaction`, NEAR the entry's `*_check` view (no write simulation; gas pinned per job), Algorand algod `simulate`
 (a discovery run, then the exact group); per-family details in [networks/](../networks/README.md)). Simulation narrows but cannot rule out
