@@ -1194,6 +1194,10 @@ trust in its verifier) turns out unacceptable to an issuer and needs a token-pro
   a token; `poolExclude` checks neither bit's state (exclusion runs after a pause, no batch exclusion); the hidden-amount entries carry an explicit Σ proof
   of knowledge of the commitment's opening (≈ 0.05 M gas [estimate]) from the start, so their soundness does not wait on a
   written commit-and-prove argument (owner 2026-11-30).
+- **The pool hash's review (owner 2026-11-30):** the "review before a spec" of the algebraic hash over `F_q` (both
+  external-matrix variants) is the AI review: Fable's review of the cryptanalysis study (the spike review, area F) and a
+  Codex review of the same study, its parameters, generator and implementations; an external cryptanalysis review is a
+  gate before 22776 only (with the other production gates), not before the spec or a testnet build.
 - **No software Zether verify on EVM:** every EVM target has EIP-2537 ([NET-EVM-06](networks/evm.md#NET-EVM-06), Change 2026-11-30), so
   the research item above for an EVM software path is dropped; Zether and its pool run wherever EIP-2537 is.
 
