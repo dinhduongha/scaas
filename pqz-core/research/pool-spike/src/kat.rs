@@ -9,8 +9,9 @@ use pqzh_ligero::fq::{Fq, Q};
 /// the build's set's file, relative to this crate
 pub fn path() -> String {
     format!(
-        "../../../smartcontracts/evm/test/research/pool/poseidon2q-kat-{}.json",
-        crate::params::SET
+        "../../../smartcontracts/evm/test/research/pool/poseidon2q-kat-{}{}.json",
+        crate::params::SET,
+        if crate::params::VARIANT == "p2" { "-p2" } else { "" }
     )
 }
 

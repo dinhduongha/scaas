@@ -5,6 +5,7 @@
 #![allow(clippy::unreadable_literal)]
 
 pub const SET: &str = "n2560-kmax16384";
+pub const VARIANT: &str = "mds";
 pub const Q: u64 = 1125899864532089;
 pub const RF: usize = 10;
 pub const RP: usize = 38;

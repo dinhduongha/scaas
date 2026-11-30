@@ -16,6 +16,8 @@ pqz-stmt = { path = "../../stmt" }
 [features]
 set-n2304-kmax4096 = ["pqzh-ligero/set-n2304-kmax4096", "pqz-stmt/set-n2304-kmax4096"]
 set-n2560-kmax16384 = ["pqzh-ligero/set-n2560-kmax16384", "pqz-stmt/set-n2560-kmax16384"]
+# the hash's Poseidon2-matrix variant (circ(2 M4, M4, M4, M4), full rounds added; gen_params.py), else the MDS default
+matrix-p2 = []
 # the prover seed fixed (src/run.rs `seed`): reproducible measurement runs only, never zero knowledge
 fixed-seed = []
 

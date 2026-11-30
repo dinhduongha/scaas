@@ -8,12 +8,37 @@ pub mod cs;
 pub mod hash;
 pub mod kat;
 pub mod lig;
-/// the hash constants of the build's set (gen_params.py, one file per set)
-#[cfg_attr(feature = "set-n2304-kmax4096", path = "params/n2304-kmax4096.rs")]
-#[cfg_attr(feature = "set-n2560-kmax16384", path = "params/n2560-kmax16384.rs")]
+/// the hash constants of the build's set and variant (gen_params.py, one file per set and variant; feature
+/// `matrix-p2`: the Poseidon2-matrix variant, else the MDS default)
 #[cfg_attr(
-    not(any(feature = "set-n2304-kmax4096", feature = "set-n2560-kmax16384")),
+    all(feature = "set-n2304-kmax4096", not(feature = "matrix-p2")),
+    path = "params/n2304-kmax4096.rs"
+)]
+#[cfg_attr(
+    all(feature = "set-n2560-kmax16384", not(feature = "matrix-p2")),
+    path = "params/n2560-kmax16384.rs"
+)]
+#[cfg_attr(
+    all(
+        not(any(feature = "set-n2304-kmax4096", feature = "set-n2560-kmax16384")),
+        not(feature = "matrix-p2")
+    ),
     path = "params/n2048-kmax1024.rs"
+)]
+#[cfg_attr(
+    all(feature = "set-n2304-kmax4096", feature = "matrix-p2"),
+    path = "params/n2304-kmax4096-p2.rs"
+)]
+#[cfg_attr(
+    all(feature = "set-n2560-kmax16384", feature = "matrix-p2"),
+    path = "params/n2560-kmax16384-p2.rs"
+)]
+#[cfg_attr(
+    all(
+        not(any(feature = "set-n2304-kmax4096", feature = "set-n2560-kmax16384")),
+        feature = "matrix-p2"
+    ),
+    path = "params/n2048-kmax1024-p2.rs"
 )]
 pub mod params;
 pub mod rel;
