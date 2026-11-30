@@ -743,9 +743,11 @@ where the precompile verified the proof. **On an `OFFCHAIN` token** (Codex ALL-3
 not a proof, admitted the ciphertext, and the auditor's key stays under ARCH-POS-13 on every such token but an own-key
 token without the opening (its Change); so, one rule for every `OFFCHAIN` token, the auditor's tool applies its PQZ key to a link
 ciphertext **only after it has verified an op-14 proof itself** (`pqz-offchain`, the verifier's own code): the statement
-rebuilt from state at the link's block (`π`, the link record's `linkCommit`, the record's epoch auditor key at the
-recorded version, the stored ciphertext; read under ARCH-POS-15's rule for reads that feed a decryption), the proof and
-the `ctx` struct taken from the link transaction's calldata. For reading, the source of the proof needs no trust:
+rebuilt from **current canonical state** (Codex R3-6), whose inputs are immutable once the link lands: `π`, the settled
+link record's `linkCommit`, `auditorEpoch` and recorded key version, the epoch auditor's key at that version (registry
+key records are never deleted, CTR-UA-42 / CTR-UA-43) and the ciphertext at the record's pointer; read under
+ARCH-POS-15's rule for reads that feed a decryption; the proof and the `ctx` struct taken from the link transaction's
+calldata. For reading, the source of the proof needs no trust:
 any proof that verifies against those state inputs shows the stored ciphertext well formed, with any `ctx`. A link
 whose proof the tool has not verified stays **unread**: nothing is decrypted and the key is never touched; the tool
 tells three cases apart and reports each as what it is (Codex RR-17): **history unavailable** (no node it reads serves
@@ -759,8 +761,9 @@ each link as it lands (its incremental scan, PQP-92) and **keeps the verified ev
 the proof bytes (≈ 200 KB), the exact `ctx` struct `PqzPoolLinkOpen` it verified with (op 14's statement absorbs
 `ctx`, whose `relayer`, `feeRecipient` and `validUntilBlock` no record keeps) and a canonical locator (chain, block
 number and hash, transaction hash, the call's position in that transaction, the link record's nullifier key), all
-exported with the tool's state; a restored tool rebuilds the statement from state at the located block with the
-exported `ctx` and re-verifies with no history read. A later or replacement reader needs that export or a node that
+exported with the tool's state; a restored tool rebuilds the statement from current canonical state as above with the
+exported proof and `ctx` and re-verifies with no history read, neither a transaction body nor historical state (Codex
+R3-6); the locator serves misconduct attribution only. A later or replacement reader needs that export or a node that
 serves the link transactions' history; with neither, the links stay unread (controller call 44). **Misconduct** is
 reported only when the verified-invalid proof's statement hash and proof hash equal the ones the landed verdict
 carries (PQP-61) for the call at the located position; a **local verifier fault** (a resource limit, a verifier build
@@ -809,8 +812,9 @@ unreadable delivery record, one rule with the Zether pool's ZAP-54 / its Q5 for 
 earlier `mtxPoolDeliver` is dropped: no entry, selector, node row or gas row. A record the recipient cannot open stays
 in state as it is; the payer resends the opening off chain (the sealed content of PQP-81, by any channel) **to the
 note's custodian** (Codex R2-4): encapsulated to the `pqz-pool` payment KEM version the original payment request named
-(whose key PQP-90 tied to the seed that holds `nk_k`), or to a replacement transport key that the same custodian
-authenticated (signed under that version's custody attestation, PQP-90), **never to the UA's latest version as such**:
+(whose key PQP-90 tied to the seed that holds `nk_k`) and to no other key, **never to the UA's latest version as
+such** (Codex R3-3: no signed payload binds a replacement transport key to the original request, so none is
+accepted):
 on a group UA another member may have published a later version, and that member could read the opening (a sink
 `seedLeg` included) without being able to rebuild or spend the leaf. The payee's wallet validates the resend against
 the original leaf and its scanned pages and keeps it in its vault, outside seed-only recovery (a stated limit;
@@ -1044,7 +1048,10 @@ VS-18's step 12 compares the wire `verifierFee` with the token's configured debi
 following the same split. These are changes the verifier-service spec takes up (branch `verifier-service`, not edited
 here; its mirror: VS-3's op map, VS-18's steps 7, 11 and 12 dispatched by entry, VS-25's fee word, VS-72's
 `poolNoteIn` authentication of PQP-63); a service request through its verdict is pinned per pool class, on a token
-with a positive configured op-1 verifier fee (§15). It decrypts nothing and holds no
+with a positive configured op-1 verifier fee (§15). For a `webauthn-p256` member of its verifier it publishes the
+longest assertion it signs a pool verdict with and never exceeds it (the bound §10 prices; Codex R3-7), also a change
+the verifier-service spec takes up.
+It decrypts nothing and holds no
 secret of the pool (there is none).
 
 <a id="PQP-63"></a>**PQP-63 — The request classes** (verifier-service VS-3, VS-72): `transfer` covers step 1 (its entry
@@ -1168,9 +1175,11 @@ transactions (PQP-28).
 
   On `mtx*` the fee UA's signature and its framing are absent (≈ 3,392 B, ≈ 0.217 M at the floor, the difference of
   the historical rows), so a deposit for another owner there is ≈ 0.12 M under with the auditor [estimate]; an `msig`
-  depositor adds its assembled `UASig` (below; a 2-of-2 `mldsa65` holder ≈ 0.24 M above one signature [measured, the
-  burn rows of that plan]), over on every populated row. Proof lengths vary per build, so these rows are examples,
-  not the rule: **the SDK prices the actual assembled step-1 transaction** (its proof bytes, relay path, auditor leg,
+  depositor adds its assembled `UASig` (below): a 2-of-2 `mldsa65` holder ≈ 0.24 M above one signature [measured, the
+  burn rows of that plan], over on every populated row; a one-signature quorum adds only its member framing and
+  version word (≈ 0.02 M [estimate]); every other holder by its actual assembled transaction (Codex R3-9). Proof
+  lengths vary per build, so these rows are examples, not the rule: **the SDK prices the actual assembled step-1
+  transaction** (its proof bytes, relay path, auditor leg,
   the depositor's assembled authorization, the empty or populated delivery) against 2^24 and the block before sending,
   and the owner's Q7 restriction applies **only where that transaction does not fit**: there the SDK refuses a hidden
   deposit for another owner by name, with zero sends, and the payer deposits to itself and pays by a withdraw. Every
@@ -1180,33 +1189,70 @@ transactions (PQP-28).
 - **Blocks:** a hidden withdraw or hidden ragequit is ≈ 37 M of regular + state gas, ≈ 40–45 M on an opening token with
   a delivery, as an op 1 is ≈ 30.6 M today; a chain whose block is below that cannot take them (the SDK refuses by name,
   ARCH-POS-33's limits).
-- **Continuations priced before the first spend** (Codex RR-13, R2-1, R2-7; controller call 41): the SDK evaluates
-  every mandatory continuation (step 2 after step 1; step B after step A; the link after a linked withdraw or step A)
-  with the **actual authorization shape** against 2^24 and the block, and refuses **before the first irreversible
-  step** when one does not fit, with zero sends. **Step 2 before step 1** (R2-1): a funded step 1 is debited at once,
-  and its `R_NOTE_IN` must reach `status = 2` before the note can be withdrawn or ragequit, so the SDK prices step 2
-  for the token's actual set, `hashMatrix`, verification path and verifier, and the tree writes step 2 will make (the
-  note insert, the first-insert frontier when the view shows an empty tree, and where `poolAssocStep() = 2` the full
-  66-slot association path), before it sends step 1; with a fixed verifier a retry of the same shape cannot help.
-  The pin: a fitting step 1 whose step 2 does not fit is refused with zero sends. Example [computed, Codex R2-1]: at
-  `n2560-kmax16384` the recorded L3 `R_NOTE_IN` proof is 230,686 B (`runs/2026-11-30-layouts.txt`), so with a
-  ten-signature `mldsa65` verifier quorum the proof and raw signatures alone give a floor of 16,896,664, over 2^24,
-  while a PQZL step 1 fits. **The authorization shape** (R2-7) is the assembled `UASig` of the eligible signing set,
-  by the registry's own accounting (`UARegistryRegLib._authBytes`, CTR-UA-44): the enabled slots that can sign,
-  the largest number of them a minimal quorum of their weights can need (`_quorum` over the lightest weights to the
-  threshold), each slot priced with its framing (192 B head plus the signature rounded up to 32 B: a flat `mldsa65`
-  member 3,520 B, 225,280 at the floor; a nested `msig` slot its own largest list), plus the signing `msig`'s version
-  tag word (CTR-UA-74); so a threshold of 3 over two enabled members of weight 3 prices one signature, never three.
-  Beside calldata it prices the profile's signature-verification execution (the ML-DSA precompile or, without it,
-  the Solidity verifier, ≈ 5.81 M per `mldsa65` signature on the cached key [measured, CTR-UA-23]) on the standard
-  side. Pins: a weighted quorum and a versioned `msig`. The ragequits, which are exits rather than continuations, are
-  priced with the depositor's key class and the quorum when chosen. Routes known unfit [estimate, ≈ 0.21 M per
-  `mldsa65` verdict signature at the floor; the build prices the assembled `UASig` as above]: at
-  `n2560-kmax16384` step B on an opening `OFFCHAIN` token is ≈ 16.47 M with one `mldsa65` verdict signature, ≈ 16.68 M
-  with two and ≈ 16.89 M with three (over), so such a token's hidden withdraw is refused there from three signatures
-  (a public withdraw instead: the owner's Q7 restriction); the link there is ≈ 16.05 M plus ≈ 0.21 M per signature
-  (≈ 16.68 M at three, over from four); at the design set step B on an opening token is ≈ 14.48 M plus 0.21 M per
-  signature (over from eleven) and the link ≈ 14.3 M (over from twelve). A verifier change after the first spend
+- **Continuations priced before the first spend** (Codex RR-13, R2-1, R2-7, R3-1, R3-7; controller calls 41, 49):
+  the SDK evaluates every mandatory continuation (step 2 after step 1; step B after step A; the link after a linked
+  withdraw or step A) with its **proof budget** and the **authorization shape** below against 2^24 and the block, and
+  refuses **before the first irreversible step** when one does not fit, with zero sends. **Step 2 before step 1**
+  (R2-1): a funded step 1 is debited at once, and its `R_NOTE_IN` must reach `status = 2` before the note can be
+  withdrawn or ragequit, so the SDK prices step 2 for the token's actual set, `hashMatrix`, verification path and
+  verifier, and the tree writes step 2 will make (the note insert, the first-insert frontier when the view shows an
+  empty tree, and where `poolAssocStep() = 2` the full 66-slot association path), before it sends step 1. **The proof
+  budget** (R3-1): a Ligero proof's length varies per build with the transcript's query indices, and the SDK learns
+  `depositNo` and proves step 2 only after the debit, so no measured proof decides admission: every continuation is
+  priced at the **verifier's maximum proof length** for its final relation at the token's set and `hashMatrix`, the
+  bound the verifier itself enforces (`1 ≤ len(proof) ≤ max_proof_len(rel)`, the `pqzh_ligero` verifier's first
+  check, `= max_len_exact`, from the relation's row count and the set's preset; the spike's `lig::max_len`), generated
+  per `(relation, set, matrix)` into the vectors (§15); no proof the verifier accepts is longer, and the prover's
+  output never is (its first attempt meets that limit by construction), so no retry policy is needed. Spike figures for
+  `R_NOTE_IN`, L3, Cauchy matrix: 193,362 B at `n2048-kmax1024`, 206,248 B at `n2304-kmax4096`, 234,238 B at
+  `n2560-kmax16384` (measured proofs 189,970 / 203,080 / 230,686 B) [computed, `lig::max_len` at the rows of
+  `runs/2026-11-30-layouts.txt`]; the Poseidon2 matrix and the final relations take their own generated bounds. At
+  those bounds, with the full step-2 ABI and a versioned flat `msig` verifier of `mldsa65` members (3,520 B each, 774 B
+  of struct, verdict and framing beside the proof and the members [computed, Codex R3-1]), the calldata floor admits
+  at most **7** verdict signatures at `n2560-kmax16384` (7: 16,632,728; 8: 16,858,008, 80,792 over, while a measured
+  230,686 B proof with 8 would give 16,630,680, under), **15** at `n2304-kmax4096` (16: 16,868,888) and **19** at
+  `n2048-kmax1024` (20: 16,945,304) [computed]; the signature-verification execution is checked apart (below) and
+  binds first without the ML-DSA precompile. These counts are this fixture's and this ABI's, not a universal cutoff;
+  the build regenerates them. **The configuration consequence** (stated; Q9 (a) covers a verifier change after
+  commitment, this is before it): where the token's current verifier puts step 2 over at the budget, the SDK refuses
+  **every** hidden deposit, a self-deposit included (it has a step 2 too), with zero sends; with public denominations
+  off (the default) the token then has no SDK deposit route into its pool until the issuer sets a fitting verifier, and
+  with a fixed verifier (`pqzVerifierFixed`) never. **Deposit availability** is shown before any funding is approved:
+  the SDK computes it from the token's set, matrix, verification path and current verifier, and the wallet shows it in
+  the token's pool view and on the deposit screen (available; or unavailable, with the continuation that does not fit
+  and the largest fitting quorum of that verifier kind), so an issuer sees it before it chooses or changes a verifier.
+  Pins: at `n2560-kmax16384` with the full step-2 ABI, 7 `mldsa65` verdict signatures admitted and 8 refused before
+  step 1 with zero sends even when the measured proof would fit, the displayed availability equal to the SDK's
+  decision; a fitting step 1 whose step 2 does not fit refused with zero sends.
+  **The authorization shape** (R2-7, R3-7) is priced as the encoded `UASig` it can be, never as a registry budget.
+  `UARegistryRegLib._authBytes` (CTR-UA-44) is the registry's aggregate **budget**: it pairs sorted weights with sorted
+  sizes and prices every classical and native signature at a 1,024 B allowance, so used as the encoding it refuses
+  fitting verdicts (a versioned flat 26-of-26 EOA verdict on the measured step-2 proof is 16,851,864 at the floor by the
+  budget and 15,307,672 by its actual ABI [computed, Codex R3-7]). Before the first irreversible step the SDK prices
+  the **worst supported shape** of the token's current verifier (CTR-PQZ-28's kinds, one level: a nested `msig` is not
+  an accepted verifier, so none is priced): `c` members, `c` the number of the lightest enabled weights that reach the
+  threshold (`_quorum`'s count: no minimal quorum, nor one that stops at the threshold, has more), the `c` largest
+  encoded member entries, each its 192 B head plus its signature rounded up to 32 B at the kind's length (`mldsa65`
+  3,309 B → 3,520 B, 225,280 at the floor; `mldsa44` 2,420 B → 2,624 B; a native or `secp256k1` signature
+  65 B → 288 B; `p256` 64 B → 256 B; `webauthn-p256` at its **assertion bound**), plus the signing `msig`'s version
+  tag word (CTR-UA-74); so
+  a threshold of 3 over two enabled members of weight 3 prices one signature, never three. A WebAuthn assertion is
+  variable (`authenticatorData`, `clientDataJSON`), so its bound is the one the token's verifier service publishes for
+  that member and never exceeds when it signs a pool verdict (PQP-62), else the registry's 1,024 B allowance; the node
+  and the SDK enforce it by not broadcasting a pool continuation whose verdict is longer (PQP-94). Beside calldata the
+  SDK prices the shape's signature-verification execution (the ML-DSA precompile or, without it, the Solidity verifier,
+  ≈ 5.81 M per `mldsa65` signature on the cached key [measured, CTR-UA-23]) on the standard side; and before every
+  broadcast the node and the SDK check the **final encoded transaction** with the verdict it carries against 2^24 and
+  the block (PQP-94). Pins: a weighted quorum, a versioned `msig`, a flat 26-of-26 EOA verdict priced by its ABI (not
+  `_authBytes`), and a `webauthn-p256` member at its bound and one byte over. The ragequits, which are exits rather
+  than continuations, are priced with the depositor's key class and the quorum when chosen. Routes known unfit
+  [estimate, ≈ 0.21 M per `mldsa65` verdict signature at the floor; the build prices the budget and the shape as
+  above]: at `n2560-kmax16384` step B on an opening `OFFCHAIN` token is ≈ 16.47 M with one `mldsa65` verdict
+  signature, ≈ 16.68 M with two and ≈ 16.89 M with three (over), so such a token's hidden withdraw is refused there
+  from three signatures (a public withdraw instead: the owner's Q7 restriction); the link there is ≈ 16.05 M plus
+  ≈ 0.21 M per signature (≈ 16.68 M at three, over from four); at the design set step B on an opening token is
+  ≈ 14.48 M plus 0.21 M per signature (over from eleven) and the link ≈ 14.3 M (over from twelve); these rows use
+  measured proofs and move to the generated bounds in the build. A verifier change after the first spend
   (`pqzSetVerifier` raising the quorum) can push a committed step 2, step B or link over: **§18 Q9 = (a), a stated
   limit**: the obligation stays in state and waits until the issuer sets a quorum that fits (PQP-28, PQP-94).
 - **First inserts** (Codex ALL-23): a tree's first insert creates its frontier, 32 levels of two slots, ≈ 6.27 M of state
@@ -1361,11 +1407,14 @@ deposit **for another owner**, the payee, by its own `nk`, Codex R2-4) and who c
 threshold; that member's wallet alone holds the openings; under `LINEAGE` a deposit for another owner shows **no
 ragequit**, PQP-32's limit, and under `CREATOR` the depositor's ragequit of the line).
 
-<a id="PQP-91"></a>**PQP-91 — The hidden deposit as one operation.** The SDK prices step 2 first (§10's continuations,
-Codex R2-1: a step 2 that would not fit refuses the operation with zero sends), then sends step 1, waits for its
+<a id="PQP-91"></a>**PQP-91 — The hidden deposit as one operation.** The SDK prices step 2 first (§10's continuations at
+the verifier's maximum proof length, Codex R2-1, R3-1: a step 2 that would not fit refuses the operation with zero
+sends, and the wallet has shown the token's deposit availability before funding), then sends step 1, waits for its
 receipt, reads `depositNo` from `poolDepositAt(ua, i)`, proves step 2 and sends it (itself or through any relayer;
 step 2 is unsigned); a failure of step 2 is retried with no deadline (on `OFFCHAIN` a quorum raised over the cap after
-step 1 is waited out without broadcasts, §18 Q9 = (a), PQP-94). **Recovery from the seed and state alone** (ruling 2; review A-18), by
+step 1 is waited out without broadcasts, §18 Q9 = (a), PQP-94; an expired verdict is renewed over the same proof,
+which is re-proved only when the step-2 struct expired or a proof-bound input changed, Codex R3-8). **Recovery from
+the seed and state alone** (ruling 2; review A-18), by
 PQP-92's reads only (ordered whole pages and reads keyed by the wallet's own UA, Codex ALL-7): for each own deposit
 (`poolDepositAt(ua, i)`, keyed by its own UA; its record from the `poolDeposits` pages) still `status = 1`, take its `sendCounter`, key version and salt,
 re-derive `(r, e1, e2)` from `seed_enc` (CTR-PQZ-19, CTR-PQZ-23; on an opening token from its `seed_leg`), recover the
@@ -1420,17 +1469,42 @@ number, label, leaf or change index of its own notes (`poolNullifier`, `poolDepo
 page chosen around its own position; matching is local. **The bytes behind the pages too** (Codex RR-7): a reader
 fetches the bytes of **every** pointer of every page it scans (a step-1 credit's op blob, a hidden payout's blob, a
 link ciphertext, a delivery record), in position order, whether or not it matches, never only the blobs of its own
-matches, and caches each pointer's immutable bytes by pointer, so a reread of a page fetches none of them again
-(Codex R2-9). **Which keys** (Codex R2-5): not only the version but the UA is chosen by the pages, never by a match:
-for every page it scans, the reader fetches the whole PQZ key-version list of **every UA the page names publicly as a
-hidden-payout recipient** (a ragequit's depositor included), and of every auditor epoch's UA, and the key bytes of every
-`(ua, version)` those blobs record, in position order on the same schedule as the page, matched or not, cached by
-`(ua, version)` (keys are immutable per version); so the key reads are a function of the pages alone, and two wallets
-with different matches over the same pages make the same reads. A **destination absent from the scanned history** (a
-proposed recipient of a hidden withdraw) is never looked up during a build: its PQZ key and version come with the
-payment request the wallet already authenticated (as its `kemPkHash`, PQP-92 above), and the first read keyed by it
-is the job's submission, when the recipient becomes public in `ctx` anyway; a stale or wrong key there is a refusal
-(`StaleKeyVersion`, a failed statement), nothing spent; a cancelled build reads nothing keyed by it. A wallet never
+matches, and caches each pointer's bytes (Codex R2-9; the cache rule below). **Which keys** (Codex R2-5, R3-4):
+not only the version but the UA is chosen by the pages, never by a match: for every page it scans, the reader fetches
+the whole PQZ key-version list of **every UA the page names publicly as a hidden-payout recipient** (a ragequit's
+depositor included), and of every auditor epoch's UA, and the key bytes of every `(ua, version)` those blobs record,
+in position order on the same schedule as the page, matched or not; and, for every **pending** obligation the pages
+show (a step-A record not consumed, a link record not landed), the **current** key record of the recipient it names
+and of its epoch auditor at the token's scope (the version list, then the current version's key bytes and, on an
+opening scope, its opening KEM key), at every incremental read while the obligation pends, matched or not, so a
+restored spender re-proves a step B or a link after a rotation with no read keyed by its own match; so the key reads
+are a function of the pages alone, and two wallets with different matches over the same pages make the same reads. A
+**destination absent from the scanned history** (a proposed recipient of a hidden withdraw) is never looked up during
+a build: its payment request carries a **payout-key bundle** (Codex R3-4): the key class and scope the token reads
+(`registry`, [CTR-UA-42](../../contracts/accounts.md#CTR-UA-42), on a `PRECOMPILE` token; the `offchain-shared` or
+`offchain-token` scope of [CTR-UA-43](../../contracts/accounts.md#CTR-UA-43) on an `OFFCHAIN` one), the record's
+`version`, the key bytes `pqzKey` and, on an opening scope, the opening KEM key `openKem` (1,601 B), with
+`pqzKeyHash = keccak256(pqzKey)` and `openKemHash = keccak256(openKem)` as that record signs them. The recipient's
+wallet issues its current version only, rebuilt from its own seed (as `kemPkHash`, PQP-90); the payer checks the chain
+word, the token and the scope against the token it pays, the key length against the set and both hashes against the
+bytes, and builds with them: no read keyed by the destination until the job's submission, when the recipient becomes
+public in `ctx` anyway; a cancelled build reads nothing keyed by it. The bundle's integrity is the request's (whoever
+can change it can change the recipient UA it names); the chain binds it at landing: the statement takes the
+recipient's current key at the scope from state (a stale or wrong `pqzKey` fails it, `StaleKeyVersion` on step B), the
+`OFFCHAIN` verifier checks the key on its scoped record (PQP-62), and a wrong `openKem` under the right key makes only
+the recipient's own opening unreadable (CTR-PQZ-40's contract checks lengths only), the issuing wallet's own fault.
+**A stale bundle** (the recipient rotated after issuing) costs nothing on the merged form (the node's simulation
+refuses; nothing is spent), but on the **two-step** form step A spends the nullifier and commits the recipient before
+step B reads its key, so it leaves a **recoverable pending payout**: the step-A record stays with no deadline, and the
+spending wallet re-proves step B at the recipient's current version, which the pending-obligation reads above supply
+(PQP-28's rotation path), never lost. **The cache** (Codex R3-5): every cached pointer's bytes and every cached key
+record is an observation at a block, keyed by the chain and, for a key, by `(registry, scope, ua, version)` (one
+`(ua, version)` names different keys at different scopes and registry generations), and carries the canonical
+checkpoint it was learned under; when a checkpoint is discarded as no longer canonical (below), every entry learned
+after the checkpoint the reader resumes from is dropped and fetched again on the replay (SSTORE2 writes by `CREATE`,
+so a replacement branch can put other bytes at the same pointer, and a key version first published on an orphaned
+branch can be another key on the canonical one); entries learned at or below a canonical checkpoint are kept, so a
+reread of a canonical page fetches none of them again. A wallet never
 calls a statement view (PQP-61) with its own note values (the SDK builds statements locally with the Rust builder;
 the views serve relayers, verifiers and tests). Cost [estimate]: ≈ 14–19 KB per hidden deposit or hidden payout blob
 without openings (§10's state figures at ≈ 1,530 gas per byte) and **≈ 30 KB on an opening token** (the design set's
@@ -1474,8 +1548,8 @@ label check is kept apart, not shown as money, with its exit (Codex ALL-12); a r
 is dropped silently (≈ one hybrid decapsulation per record and version; 10^6 records ≈ 30–60 s of one core, then incremental
 [estimate, research note §7.3]). The payer's SDK checks after landing that the record opens to the request's key (it
 encapsulated itself) and **shows** a record the recipient reports unopenable; the resend is off chain, to the
-request's custody version or a key its custodian authenticated, never the UA's latest version as such (ruling 8,
-PQP-39: no on-chain repair; Codex R2-4). **Importing a replacement opening** (the Zether pool's ZAP-54 rule taken over): the opening is
+request's custody version only, never the UA's latest version as such (ruling 8, PQP-39: no on-chain repair; Codex
+R2-4, R3-3). **Importing a replacement opening** (the Zether pool's ZAP-54 rule taken over): the opening is
 off-chain input, so the payee's wallet accepts it only against its locally scanned canonical pages: it rebuilds the
 leaf with `a_k` of the sealed `k` and the UA and KEM version the request was issued under, requires it to equal
 `leaves[leafIndex]` of this pool at the position named (for a hidden deposit still in the sink, first `C_11(C_7(a_k,
@@ -1523,20 +1597,38 @@ child's proof (an auditor key rotated or replaced, the recipient's key rotated),
 (a linked withdraw or linked step A, which pays this node only through its link; Codex R2-3, controller call 45) the
 node verifies the supplied link proof locally (`pqz-offchain`'s op 14) against the statement the parent would create:
 `π`, the parent's `linkCommit` from its named fields, the current key of the auditor of the epoch the parent will
-record, the link's ciphertext and the link's `ctx`; and checks the link's binding to it: its `relayer` this node's lane
-key and its `feeRecipient` this node's, `feeL` and the parent's `fee` at or above its quote, the parent's `fee`
-recipient its own; a mismatch refuses the pair with zero parent sends. The canonical simulation, the `OFFCHAIN`
-verdict and the broadcast of the link stay after the parent's receipt as above. Pins: an initially mismatched link
-with zero parent sends; a valid pair followed by an auditor rotation that returns `POOL_REPROVE`. **A continuation
+record, the link's ciphertext and the link's `ctx`; then checks the child **against the parent record the parent
+would write** (Codex R3-2: a proof binds `validUntilBlock` through `ctx`, but verifying it does not evaluate the
+deadline, so a valid proof can already be unusable): the link struct's `nullifier`, `chainUid` and `token` equal the
+parent's; `linkHash` recomputed as `keccak256(abi.encode(link))` from the supplied ciphertext, whose lengths are
+checked (`BadPayload()`'s rule); a **usable deadline**, the link's `validUntilBlock` at least the parent's
+`validUntilBlock` plus the node's published release margin (the blocks it needs for the child's simulation, verdict
+and inclusion), so the child is live wherever the parent lands; and the child's encoded transaction, with the
+verdict shape of the token's current verifier priced as §10's, within 2^24 and the block under the current limits;
+then the link's binding to this node: its `relayer` this node's lane key and its `feeRecipient` this node's, `feeL`
+and the parent's `fee` at or above its quote, the parent's `fee` recipient its own. Any failure refuses the pair with
+zero parent sends. The canonical simulation, the `OFFCHAIN` verdict and the broadcast of the link stay after the
+parent's receipt as above. Pins: an initially mismatched link with zero parent sends; a live parent with an otherwise
+valid link already expired, and one expiring inside the margin, each with zero parent sends; a valid pair followed by
+an auditor rotation that returns `POOL_REPROVE`. **A continuation
 over the cap under the current quorum** (§18 Q9 = (a); Codex R2-10): the durable obligation is the record in state
 (the step-1 credit, the step-A record, the link record), which has no deadline; a job is one attempt, bounded by its
-`validUntilBlock` and its verdict's expiry, and may expire. While the assembled verdict of the token's current
-verifier quorum would put a step 2, a step B or a link over 2^24 (§10), the node neither requests a verdict nor
-broadcasts: it keeps the job `waiting` with the reason named (`POOL_QUORUM_UNFIT`), rechecks the verifier
-configuration at each new block it reads, and resumes when a fitting quorum is set; a job that expired meanwhile is
-returned as `POOL_REPROVE` (a fresh `ctx`), never `dead` while its obligation stands. The SDK does the same for its own
-submissions. Pin: a quorum raised after step A, zero broadcasts and verdict requests while over the cap, completion
-after a fitting quorum returns. **Admission and deduplication are per
+struct's `validUntilBlock`, and may expire. Its verdict is not part of the proof: the verdict's `validUntil` and
+`pqzVerifierEpoch` are the verifier's own, so an expired or old-epoch verdict over a still-valid statement and proof
+is renewed, as a PQZ debit's verdict is ([NODE-JOB-22](../../node/job-api.md#NODE-JOB-22)'s deadline rule; Codex
+R3-8). While the token's current verifier would put a step 2, a step B or a link over 2^24 (§10's worst shape before a
+verdict is fetched; the actual encoded bytes once one is held), the node neither requests a verdict nor broadcasts: it
+keeps the job `waiting` with the reason named (`POOL_QUORUM_UNFIT`), rechecks the verifier configuration at each new
+block it reads, and resumes when a fitting quorum is set. On resumption it requests a fresh verdict from the current
+verifier over the same statement and proof and sends; it returns the job as `POOL_REPROVE` (a fresh `ctx`) only when
+the pool struct's `validUntilBlock` has passed or a proof-bound input changed (a key version the statement reads, a
+root that left its window, the parent record), never `dead` while its obligation stands. Before every broadcast of a
+pool job the node checks the final encoded transaction, verdict included, against 2^24 and the block, and does not
+broadcast one whose verdict is longer than its priced shape (a WebAuthn assertion over its bound, §10): it requests
+another verdict or keeps waiting. The SDK does the same for its own submissions. Pins: a quorum raised after step A,
+zero broadcasts and verdict requests while over the cap, completion after a fitting quorum returns; the same with the
+verdict expired during the wait and the struct still live: a renewed verdict over the same proof, no `POOL_REPROVE`;
+with the struct expired: `POOL_REPROVE`. **Admission and deduplication are per
 operation** (Codex ALL-10: a link and a step B
 continue a nullifier that is already spent): a first spend (withdraw, merged, step A, ragequit) needs its nullifier
 unspent and not pending in the node's lanes (so a `CREATOR` withdraw raced by its creator's ragequit is dropped, review
@@ -1675,16 +1767,34 @@ recovery rebuilding the same leg seed (R2-2); a fee-deferred parent with a misma
 parent sends, and a valid pair followed by an auditor rotation returning `POOL_REPROVE` (R2-3); a group request by
 member A, A's delivery unreadable, member B publishing a later KEM version, then the resend to A's version: A opens,
 rebuilds and spends, B's key is not used, and the approval display names the payee as spender with no `LINEAGE`
-ragequit (R2-4); two wallets with different matches over the same pages, through a restore and a cancelled build, with
-equal complete RPC traces, key-version and key reads included (R2-5); an auditor restore from its export with every
-history read refused, the link re-verified and read; a local verifier fault reported as such, key untouched, no
+ragequit (R2-4); two wallets with different matches over the same pages, from the same checkpoint and the same initial
+cache, through a restore and a cancelled build: their common page-driven traces (every read not keyed by the reader's
+own UA, key-version and key reads included) equal, and each wallet's own-UA reads asserted apart against PQP-92's
+permitted list (R2-5, R3-10); an auditor restore from its export with every history read refused, the link
+re-verified and read; a local verifier fault reported as such, key untouched, no
 misconduct report (R2-6); a weighted quorum (threshold 3, two members of weight 3: one signature priced) and a
 versioned `msig` priced for step B and the link (R2-7); the step-1 rows of §10 recomputed from the build's fixture
 with the actual proof, the populated `ua*` rows refused by name for another owner, the creator memo at step 1 on every
 admitted one (R2-8); several successive completions while an early credit stays pending, the reader advancing by the
 completion log with no reread from 0, and the requests counted (R2-9); a quorum raised after step A: zero broadcasts and
 verdict requests while over the cap, the job `waiting` with `POOL_QUORUM_UNFIT`, completion after a fitting quorum
-returns (R2-10). Each positive row has its negative; mutants per ARCH-POS-23.
+returns (R2-10). **From Codex's third re-review** (`R3-n`): the generated maximum proof length per relation, set and
+matrix pinned beside the verifier's own bound; at `n2560-kmax16384` with the full step-2 ABI, 7 `mldsa65` verdict
+signatures admitted and 8 refused before step 1 with zero sends although the measured proof would fit, and the shown
+deposit availability equal to the SDK's decision (R3-1); a live fee-deferred parent with an otherwise valid link
+already expired, and one expiring inside the node's margin, each with zero parent sends (R3-2); a resend only to the
+request's custody version, a resend to any other key of the UA refused by the payer's SDK (R3-3); a cancelled
+first-time hidden payout to a destination known only from its payout-key bundle with no read keyed by it, a bundle
+whose hash, scope or chain word does not match refused, a stale bundle on the merged form refused with nothing spent
+and on the two-step form left as a pending step B that the spender, restored from seed after the rotation, completes
+at the current version obtained by the common pending-obligation reads, the trace equal (R3-4); a replacement branch
+that reuses a delivery pointer with different bytes and republishes a key version with another key: after the
+rollback the reader reads the canonical bytes and finds the canonical payment (R3-5); an auditor restore against a
+node serving current state only, with every transaction body and every historical state read refused, the link
+re-verified and read (R3-6); a flat 26-of-26 EOA verdict priced by its ABI rather than `_authBytes`, and a
+`webauthn-p256` verifier member at its published assertion bound and one byte over (not broadcast) (R3-7); a verdict
+expiring during a `POOL_QUORUM_UNFIT` wait renewed over the same proof, `POOL_REPROVE` only with the struct expired
+(R3-8). Each positive row has its negative; mutants per ARCH-POS-23.
 
 ## 16. Flows
 
@@ -1820,25 +1930,42 @@ sequenceDiagram
 40. The payout's parent seed `seed_out` over both keys and both versions, rather than a fresh step-B salt kept for
     recovery, its leg seed derived by op 1's `leg_seed` through the guarded `seal_leg` (Codex RR-9, R2-2; PQP-64).
 41. Every mandatory continuation priced with the actual authorization shape before the first irreversible step, the
-    SDK refusing there with zero sends: step 2 before step 1 too, the authorization the assembled `UASig` of the
-    eligible signing set by the registry's own accounting plus its verification execution, and §18 Q9 (a)'s wait
-    applied to a pending step 2 as to step B and the link (Codex RR-13, R2-1, R2-7, R2-10; §10, PQP-91).
+    SDK refusing there with zero sends: step 2 before step 1 too, the authorization the worst supported encoded
+    `UASig` of the current verifier at each member kind's length (the registry's `_authBytes` a budget only, never the
+    encoding; a WebAuthn assertion at the service's published bound) plus its verification execution, the final
+    encoded bytes checked before every broadcast, and §18 Q9 (a)'s wait applied to a pending step 2 as to step B and
+    the link (Codex RR-13, R2-1, R2-7, R2-10, R3-7; §10, PQP-62, PQP-91, PQP-94).
 42. Ruling 16 applied to fee recipients at payment: a refused or frozen fee recipient makes the paying entry wait
     (Codex RR-1; §6).
 43. The full stored-node path (66 slots) budgeted for every association insert where `poolAssocStep() = 2`, with no
     path read (Codex RR-16; §10).
 44. The auditor's tool keeps and exports the verified link proofs' bytes with their exact `ctx` and a canonical
-    locator, so a restored tool re-verifies without history; misconduct only on a match with the landed verdict's
-    hashes, a local verifier fault never reported as a rejection (Codex RR-17, R2-6; PQP-36).
-45. The node verifies a fee-deferred parent's link proof locally, with its lane and fee binding, before broadcasting
-    the parent (Codex R2-3; PQP-94).
-46. An off-chain resend addressed to the original request's custody version or a key its custodian authenticated, not
-    the UA's latest version; the group approval names the payee as spender of a deposit for another owner and its
-    `LINEAGE` ragequit limit (Codex R2-4; PQP-39, PQP-90).
+    locator, so a restored tool re-verifies without history, the statement from current canonical state (the settled
+    link's immutable inputs), the locator for misconduct attribution only; misconduct only on a match with the landed
+    verdict's hashes, a local verifier fault never reported as a rejection (Codex RR-17, R2-6, R3-6; PQP-36).
+45. The node verifies a fee-deferred parent's link proof locally, checks the link against the projected parent record
+    (nullifier, chain, token, recomputed `linkHash`, a deadline at least the parent's plus the node's release margin,
+    the child's encoded fit) and its lane and fee binding, before broadcasting the parent (Codex R2-3, R3-2; PQP-94).
+46. An off-chain resend addressed to the original request's custody version only (Codex R3-3: the replacement
+    transport key is withdrawn, no signed payload bound it), not the UA's latest version; the group approval names
+    the payee as spender of a deposit for another owner and its `LINEAGE` ragequit limit (Codex R2-4; PQP-39, PQP-90).
 47. Key reads chosen by the scanned pages (every hidden-payout recipient's and auditor's version list and recorded
-    keys), a new destination's key from the authenticated payment request (Codex R2-5; PQP-92).
+    keys, and the current keys of every pending obligation's recipient and auditor), a new destination's key from the
+    payout-key bundle of its payment request (key class, scope, version, `pqzKey`, `openKem` as CTR-UA-43 signs
+    them), whose integrity is the request's and which the chain binds at landing; a stale bundle on the two-step form
+    a recoverable pending step B (Codex R2-5, R3-4; PQP-92).
 48. A continuation over the cap under the current quorum held `waiting` (`POOL_QUORUM_UNFIT`) with no verdict request or
-    broadcast, the expiring job apart from the durable obligation (Codex R2-10; PQP-94).
+    broadcast, the expiring job apart from the durable obligation; on resumption an expired or old-epoch verdict is
+    renewed over the same proof, `POOL_REPROVE` only for an expired struct or a changed proof-bound input (Codex R2-10,
+    R3-8; PQP-94).
+49. Every continuation priced at the verifier's maximum proof length of its relation, set and matrix (`max_len`,
+    generated into the vectors) rather than a measured proof or a prover limit with retries; the consequence stated
+    (a verifier whose quorum puts step 2 over leaves the token without SDK hidden deposits, self-deposits included,
+    and with public denominations off without any SDK deposit route) and the deposit availability shown before
+    funding (Codex R3-1; §10, PQP-91).
+50. Wallet caches of pointer bytes and key records bound to the chain and the canonical checkpoint they were learned
+    under, keys identified by `(registry, scope, ua, version)`, entries after a discarded checkpoint dropped (Codex
+    R3-5; PQP-92).
 
 ## 18. Open questions for the owner
 
@@ -1889,7 +2016,8 @@ Only what the rulings do not answer:
   below the ≈ 1 M headroom: restricted if the measurement does not fit); on a PQZH value token at `n2048-kmax1024` a step
   1 for another owner with its delivery where the actual transaction does not fit (Codex RR-14, R2-8, from the current
   op-1 ABI: on the `ua*` call with an `mldsa65` fee UA, ≈ 46 k over without the auditor and ≈ 101 k over with it, at the
-  pinned proof sizes; ≈ 0.12 M under on `mtx*` with a single-key depositor, over with an `msig` one [computed / estimate,
+  pinned proof sizes; ≈ 0.12 M under on `mtx*` with a single-key depositor, over with a 2-of-2 `mldsa65` holder,
+  any other holder by its actual assembled transaction, Codex R3-9 [computed / estimate,
   §10's rows]): restricted there, the SDK pricing the assembled transaction and refusing that deposit by name; the earlier reading "the delivery after step 2" is withdrawn, since it left the creator memo, the
   depositor's only seed-recoverable copy of the payee's address, out of state between the steps (Codex ALL-2).
 - **Q8 — A deferred payout to a recipient denied after its withdraw** (Codex ALL-15; kinds 12 / 13). **Answered
