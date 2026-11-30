@@ -694,9 +694,12 @@ sequenceDiagram
 - **Q1 — Where the code lives.** The spike's pool is 45,313 B, of which Poseidon ≈ 33 KB [measured]; the Zether kinds are
   17.8–31.2 KB today, under the 60 M form line of ≈ 35 KB. Proposed: state in the token (ZAP-4), the bodies in a linked
   external library and Poseidon in a second one with one call per tree update (ARCH-POS-29's preferred split); the other
-  option is a separate pool contract beside the token. A split is the owner's to approve.
+  option is a separate pool contract beside the token. A split is the owner's to approve. **Answered (owner 2026-11-30):
+  as proposed: state in the token, the bodies and Poseidon in linked external libraries.**
 - **Q2 — The hidden-amount withdraw** (a Σ link from a commitment to `w` to a fresh ElGamal credit and its auditor copy,
   ≈ 3.4 M [estimate]): ruling 2 names hidden deposits; build the hidden withdraw in the same release, or after?
+  **Answered (owner 2026-11-30): in the same release.**
 - **Q3 — The payment KEM key's form.** "A separate payment KEM key version": its own registry record space (proposed,
   ZAP-54, a registry release), or a dedicated version in the CTR-UA-32 record space named in the payment request (no
-  registry change, but the chat client must never pick that version)?
+  registry change, but the chat client must never pick that version)? **Answered (owner 2026-11-30): its own registry
+  record space (ZAP-54, a registry release); shared by the PQZ pool.**
