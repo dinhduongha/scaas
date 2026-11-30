@@ -995,7 +995,8 @@ both share, [ARCH-POS-35](../decisions.md#ARCH-POS-35)); this rule states what t
   lane's `max_gas_per_tx` and the block's limits (regular + state, EIP-8037).
 - **Over the gas fit.** While the token's current verifier would put a step 2, a step B or a link over the gas fit (the
   pool spec's §10 worst shape before a verdict is held; before an attachment only when no request size could fit,
-  after it over the members the actual request reaches, [VS-34](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-34)'s transport fit; the
+  counting the slots of parts held for a still-usable digest, after it over the members the actual request reaches
+  with those parts, [VS-34](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-34)'s transport fit; the
   actual encoded bytes once one is), the node neither requests a verdict nor broadcasts: the job waits under
   `POOL_QUORUM_UNFIT`, the verifier configuration is reread at each new block, and the job resumes when a fitting quorum
   is set (a step 2 then to `POOL_REQUEST_AUTH` unless a usable authorization is held, [NODE-JOB-36](#NODE-JOB-36)).
