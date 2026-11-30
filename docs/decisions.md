@@ -1198,6 +1198,14 @@ trust in its verifier) turns out unacceptable to an issuer and needs a token-pro
   external-matrix variants) is the AI review: Fable's review of the cryptanalysis study (the spike review, area F) and a
   Codex review of the same study, its parameters, generator and implementations; an external cryptanalysis review is a
   gate before 22776 only (with the other production gates), not before the spec or a testnet build.
+- **PQZ pool spec review answers (owner 2026-11-30):** the two inputs that absorbed two sponge blocks (`H_7(a ‖ ρ)` and
+  the `LINEAGE` nullifier `H_2(nk ‖ ρ)`) use the one-permutation compression with its own domain tag, raising their
+  generic quantum preimage level to the one-block level (≈ 183 bits at `n2304-kmax4096`, Codex F-1) and saving a
+  permutation each; the label and the association leaf of a hidden deposit are inserted at step 2 (step 1 then fits 2^24
+  without the ML-DSA precompile), provided the spec shows no race reopened, else such chains take only ML-DSA-44 /
+  FN-DSA depositors; neither `PAUSE` nor `FREEZE` is required on a PQZ pool token (as for Zether: without `FREEZE` no
+  exclusion, without `PAUSE` an exclusion can be delayed); the step-1 commitment is hiding, `c = H(β ‖ p)`, the label
+  coming from state at step 2.
 - **No software Zether verify on EVM:** every EVM target has EIP-2537 ([NET-EVM-06](networks/evm.md#NET-EVM-06), Change 2026-11-30), so
   the research item above for an EVM software path is dropped; Zether and its pool run wherever EIP-2537 is.
 
