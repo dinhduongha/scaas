@@ -1,0 +1,43 @@
+# gas-8037 T2 (ARCH-POS-33): the measurement table, regular / state / regular + state, per chain profile. Table:
+# clients/scaas-sdk/gas/gas-8037-table.json (clients/scaas-sdk/gas/gas8037_table.py; per row its misfit profiles). Logs
+# git-ignored: runs/2026-11-30-gas8037-{measure-sdk,pqz-<set>,tree512,tree-1024c20,tree-1024c16,tree-c1024s512,pqvault,proofhash}.log.
+# Nothing moved: sdk_gas.json, reference.json and every forge pin unchanged (plan task 4). Foundry 1.9.0, isolate = true,
+# forge's default regime (no EIP-7825 budget: gasleft() deltas include state gas, lastCallGas/lastFrameGas keep it apart).
+step | commit | rc | counts
+SDK gas suites test/gas/* at n2304-kmax4096 (pins checked: measured == sdk_gas.json, regular and state keys included) | 376f515c3 | 0 | 26 suites, 67 passed, 0 failed
+PQZ PqzStatePinGasTest at n2304-kmax4096 (work tree) | 376f515c3 | 0 | 37 passed, 1 skipped; 39 regular/state/total lines
+PQZ at n2048-kmax1024 (at-set.sh lane) | 376f515c3 | 0 | 38 passed; 39 lines
+PQZ at n2560-kmax16384 (lane) | 376f515c3 | 0 | 37 passed, 1 skipped; 39 lines
+PQZ at n2816-kmax65536 (lane) | 376f515c3 | 0 | 35 passed, 3 skipped; 39 lines
+TreeKEM PqChatTreeGasTest at 512 (work tree, pins checked) | 376f515c3 | 0 | 6 passed
+TreeKEM lane 1024 leaves / sessions 1024 / 20 changes (runs/2026-11-30-gas8037-tree1024.sh, GAS_MEASURE) | 376f515c3 | 1 | 11 passed, 1 failed: test_completionAtTheBound past its reach step (the fixture's removal schedule is depth-9 specific); its rows before that measured
+TreeKEM lane 1024 / 1024 / 16 changes | 376f515c3 | 1 | 7 passed, 5 failed (the fixtures assume 20 changes): no per-change slope at 1024
+TreeKEM lane 1024 / sessions 512 / 20 changes (a 512 session under a 1024-sized build) | 376f515c3 | 0 | 10 passed; 120 rows, 25 differ from today's, by at most +152 regular, state equal
+PqVault PqVaultGas.t.sol (work tree) | 376f515c3 | 0 | 8 passed; 22 rows
+proofHash keccak (Gas8037ProofHash.t.sol) over the 76 proof lengths of the four sets' pqz-gas vectors | 376f515c3 | 0 | 1 passed (in-place figure = 30 + 6 a word + 25, asserted)
+table | 376f515c3 | 0 | 2,394 rows (sdk 1,715 keys, reference 320, pqz 156, tree 181, pqvault 22), 106 proof-hash rows; self-check ok
+# headline rows [measured] (regular / state / total; regular of a signed row includes its verify cap)
+SDK reference table: 320 rows, none over 2^24 regular; 15 with regular <= 2^24 < total (held to 2^24 as a whole before); the largest total pqz-pop register (ML-DSA-87 + PQZ key with its proof, one transaction) 3,084,427 / 75,932,370 / 79,016,797: over a 60 M block, under 100 M (half of the SCaaS testnet's 200 M)
+BLS group registration n=64: 7,730,423 / 20,596,860 / 28,327,283 (fits; the 45-member limit came from counting the raise as regular)
+Zether mtxConfidentialTransfer n=16: 15,420,840 / 36,720,000 / 52,140,840 (regular 1.36 M under 2^24; fits 60 M); Compact n=16 13,180,997 / 35,852,490 / 49,033,487
+PQZ op 7 M=8 relayed full tx: n2048 8,936,344 / 70,707,420 / 79,643,764; n2304 8,276,888 / 65,921,580 / 74,198,468; n2560 7,355,288 / 54,281,340 / 61,636,628 (over 60 M, under 200 M); M=4 n2304 8,536,845 / 43,497,900 / 52,034,745
+PQZ ROLL_MAX relayed full tx (regular, the 0.75 x 2^24 rule's figure): n2048 9,910,732; n2304 10,368,558; state 195,840
+TreeKEM 512 worst head, last live leaf, ML-DSA-87: 16,151,068 / 24,372,900 / 40,523,968 (equals WORST87_REGULAR; 626,148 under 2^24)
+TreeKEM 1024 worst head, last live leaf: ML-DSA-87 17,653,688 / 24,372,900 / 42,026,588 (over 2^24 by 876,472); ML-DSA-65 14,693,947 (fits)
+TreeKEM 1024 spec bound, last live leaf ML-DSA-87: 17,280,493 (over 2^24); commit of the last live leaf at its bounds ML-DSA-87 14,268,615 (fits)
+TreeKEM 1024 20 Adds on the reached tree, ML-DSA-87: 21,007,112 / 15,902,820 (over 2^24; 512: 16,579,628, fits)
+TreeKEM 1024 plain commit record, tree check on a cold tree of 1024, ML-DSA-65: 14,874,486 / 8,118,180 (512: 10,548,053); with ML-DSA-87 17,784,486 [derived: + 8,860,000 - 5,950,000]: over 2^24 at no change at all
+TreeKEM 1024 the list of a cold commit, 1,023 targets: 4,215,704 / 56,727,810 / 60,943,514 (over a 60 M block); the node keys, depth 10: 1,494,047 / 24,778,350; the closing treeRemove, 1,024 positions, ML-DSA-87: 11,747,240 / 8,656,740 (fits); completion of a plain commit, cold tree of 1024: 9,067,600 / 4,077,450; a treeLeaves page of 64: 1,619,361 / 0 (16 pages at 1024: 25,909,858 regular in all)
+TreeKEM session record (one transaction, ML-DSA-65): 64 keys 7,749,857 / 20,162,340; 512 keys about 23.5 M regular (over 2^24, as today: a large session grows by Adds); 1024 keys 75,486,529 / 213,156,540
+TreeKEM 512 session under a 1024-sized build: +146 to +152 regular on the signed rows, state equal; design A's per-session size read not in it [estimate: + 100 warm, + 2,100 cold if it is not in a slot the call reads already]
+proofHash keccak per PQZ debit (copied from calldata and hashed / hashed in place): PQZL <= 45,986 / 16,027 (proofs <= 85,172 B); PQZH n2048 254,533 / 52,513, n2304 278,830 / 55,603, n2560 292,327 / 57,265 (proofs 279,756 to 305,120 B); n2816 has no PQZH; OFFCHAIN already hashes the proof (keccak256(proof) in _offchain): 0 extra there if reused
+# findings (by the figures; rules change only in plan task 5)
+1. The PQ registration split is no longer needed on the SCaaS testnet and Sepolia: the one-transaction form is 3.08 M regular, 79.0 M total (under half the 200 M block); on a 60 M block it still splits.
+2. BLS groups of 64 fit one transaction everywhere (28.3 M total, 7.7 M regular) once the SDK caps regular only.
+3. Zether multi transfers to 16 legs fit one transaction (15.4 M regular, 52.1 M total; under 60 M).
+4. PQZ multi transfers: op 7 M=8 fits one transaction on the SCaaS testnet (8.9 M regular, up to 79.6 M total) but not on a 60 M block; M=4 fits 60 M. PQZ rollover: ROLL_MAX's rule is already regular (about 10.4 M); its state gas is small (195,840), so ROLL_MAX is regular-bound, not changed by EIP-8037.
+5. PQZ auditor operations (mtxSetAuditorUA / Key) are under 1 M total: no split involved.
+6. TreeKEM at 512: every row of the harness fits 2^24 regular except the session record above about 300 keys (a 512 session grows by Adds); the worst head's last live leaf with ML-DSA-87 keeps 626 k of room. Session creation with every wrap: 11 keys + wraps 50.6 M total in one transaction, 15 genesis wraps 50.7 M: wraps per call bounded by the 60 M block, not by 2^24 (regular 3.6 M / 4.0 M).
+7. TreeKEM at 1024 (20 changes): an ML-DSA-87 signer does not fit 2^24 regular on three rows (the last live leaf on the worst head 17.65 M, at the spec's bound 17.28 M, 20 Adds on the reached tree 21.0 M) and the plain commit's tree check on a cold tree of 1024 is about 17.8 M with ML-DSA-87 at no change [derived]; ML-DSA-65 fits each. TREE_CHANGES_MAX at 1024 for the last-live-leaf rows, at the 512 harness's slope of 192,111 regular a change (its pins at 32 and 20 changes): 15 [estimate]; the cold-tree check does not depend on the change count, so a lower TREE_CHANGES_MAX does not make an ML-DSA-87 commit on a cold 1024 tree fit.
+8. PqVault share boxes (test/pqvault/PqVaultGas.t.sol, signatures mocked: a real signer adds its verify, ML-DSA-65 about 5.8 M): rekeyVault 1 -> 2 members (share) with both wraps 400,830 / 9,943,470 / 10,344,300; one more wrap about 2.87 M state and 0.13 M regular (addVaultWraps 1 wrap 144,280 / 2,865,690): the wraps per transaction are bounded by the block (about 19 on 60 M, about 65 on 200 M), never by 2^24.
+9. Every non-SDK forge gas pin measured by gasleft() deltas (130 sites, 49 files) is a total (regular + state) in forge's default regime; those held to 2^24 hold the total. Their split is taken when task 4 rewrites each pin.
