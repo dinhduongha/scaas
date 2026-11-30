@@ -45,6 +45,23 @@ impl Gate<Fr> for PoseidonRoundGate {
     }
 }
 
+/// A gate on five zero wires with `q_hash[3] = q_ecc = 1` (A-12): the relation uses neither selector, so without it
+/// both commitments are the identity and the verifier's `w3^5` and `w0 w1 w2 w3 w4` terms meet no live point.
+#[derive(Clone)]
+struct SelectorExerciseGate;
+
+impl Gate<Fr> for SelectorExerciseGate {
+    fn name(&self) -> &'static str {
+        "SelectorExercise"
+    }
+    fn q_hash(&self) -> [Fr; GATE_WIDTH] {
+        [Fr::zero(), Fr::zero(), Fr::zero(), Fr::from(1u64)]
+    }
+    fn q_ecc(&self) -> Fr {
+        Fr::from(1u64)
+    }
+}
+
 /// The Poseidon gadget: one constant variable `tag + rc[0]` per domain tag, made once per circuit.
 pub struct Poseidon {
     tags: Vec<Variable>,
@@ -304,6 +321,7 @@ pub fn constrain(wit: &WithdrawWitness, pi: [Fr; 6]) -> Result<PlonkCircuit<Fr>,
     // the change note belongs to the spender (E-2 default): no in-pool transfer to another owner
     let cl = leaf_gadget(&mut c, &ph, change, label, a, rho2)?;
     c.enforce_equal(cl, change_leaf)?;
+    c.insert_gate(&[zero; GATE_WIDTH + 1], Box::new(SelectorExerciseGate))?;
     Ok(c)
 }
 

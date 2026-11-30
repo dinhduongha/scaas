@@ -95,6 +95,8 @@ pub fn vk_sol(vk: &VerifyingKey<Bls12_381>) -> String {
         (vk.selector_comms.len(), vk.sigma_comms.len(), vk.k.len()),
         (13, 5, 5)
     );
+    // A-12: a selector at the identity would leave its verifier term untested by every proof
+    assert!(vk.selector_comms.iter().all(|c| !c.0.is_zero()));
     let mut prefix = header(
         Fr::MODULUS_BIT_SIZE,
         vk.domain_size as u64,

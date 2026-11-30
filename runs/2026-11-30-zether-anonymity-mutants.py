@@ -4,7 +4,8 @@ guard of the withdraw circuit, the pool harness and the verifier, each killed by
 on scripts/mutant_guard.py via runs/mutants_lib.py (ARCH-POS-23). `forge` is the pinned Foundry 1.9.0 first in PATH.
 ZANON_PART=rs|sol python3 runs/2026-11-30-zether-anonymity-mutants.py check | run [name...]
 (one part per call keeps each run under ten minutes; each part writes its own -mutants.txt). The Z2c records are
-`-z2c-{rs,sol}-mutants.txt`; the review's fix round writes `-fix-{rs,sol}-mutants.txt`."""
+`-z2c-{rs,sol}-mutants.txt`; the review's fix round writes `-fix-{rs,sol}-mutants.txt` (ZANON_TASK names another
+record, for a run split into batches)."""
 
 import os
 import sys
@@ -224,6 +225,18 @@ MUTANTS = [
         "test_rejectsSwappedOpenings",
     ),
     (
+        "verifier: q_hash[3]'s term w3 instead of w3^5",
+        [(V, "            _pow5(e[3]),\n", "            e[3],\n")],
+        sol("test_positiveControl"),
+        "test_positiveControl",
+    ),
+    (
+        "verifier: q_ecc's term without w4",
+        [(V, "            mulmod(mulmod(w01, w23, R), e[4], R)\n", "            mulmod(w01, w23, R)\n")],
+        sol("test_positiveControl"),
+        "test_positiveControl",
+    ),
+    (
         "verifier: the proof length unchecked",
         [(V, "        if (proof.length != PROOF_BYTES) return false;\n", "")],
         sol("test_rejectsShortProof"),
@@ -234,7 +247,7 @@ MUTANTS = [
 if __name__ == "__main__":
     part = os.environ.get("ZANON_PART", "rs")
     main(
-        f"fix-{part}",
+        os.environ.get("ZANON_TASK", f"fix-{part}"),
         [m for m in MUTANTS if m[1][0][0].endswith(".rs") == (part == "rs")],
         prefix="2026-11-30-zether-anonymity",
     )

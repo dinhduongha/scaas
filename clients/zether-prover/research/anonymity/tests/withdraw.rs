@@ -294,3 +294,19 @@ fn amount_out_of_range_refused() {
     pi[2] = leaf(Fr::zero(), wit.label, owner(wit.nk), wit.rho2);
     assert!(refused(&wit, pi));
 }
+
+/// A-12: every selector commitment of the key is a non-identity point, so every selector term of the Solidity
+/// verifier (`q_hash[3]`'s `w3^5`, `q_ecc`'s `w0 w1 w2 w3 w4` included) multiplies a live point in every proof.
+#[test]
+fn every_selector_commitment_is_live() {
+    use ark_ec::AffineRepr;
+    let wit = example_witness();
+    let (_, vk) = setup(&build(&wit).unwrap());
+    let dead: Vec<usize> = (0..vk.selector_comms.len())
+        .filter(|&i| vk.selector_comms[i].0.is_zero())
+        .collect();
+    assert!(
+        dead.is_empty(),
+        "selector commitments at the identity: {dead:?}"
+    );
+}
