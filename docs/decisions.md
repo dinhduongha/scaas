@@ -1206,6 +1206,13 @@ trust in its verifier) turns out unacceptable to an issuer and needs a token-pro
   FN-DSA depositors; neither `PAUSE` nor `FREEZE` is required on a PQZ pool token (as for Zether: without `FREEZE` no
   exclusion, without `PAUSE` an exclusion can be delayed); the step-1 commitment is hiding, `c = H(β ‖ p)`, the label
   coming from state at step 2.
+- **PQZ pool spec, after its fix round (owner 2026-11-30):** the association insert of a hidden deposit stays at step 1
+  where step 1 fits 2^24 (chains with the ML-DSA precompile); where it does not, a third unsigned transaction
+  `mtxPoolAdmit` (≈ 5.6 M [estimate], anyone may send it) inserts it; the auditor link travels in a transaction of its
+  own where the link plus an association proof would sit at the cap (measured first); the merged hidden withdraw's
+  headroom on the real calldata (≈ 0.92 M down to ≈ 0.32 M in the worst `CREATOR` case [estimate]) is accepted at
+  `n2304-kmax4096`, and the cases that do not fit at the other sets (the hidden ragequit on an opening token at
+  `n2560-kmax16384`, step 1 with a delivery on a PQZH value token) are restricted there, measured first.
 - **No software Zether verify on EVM:** every EVM target has EIP-2537 ([NET-EVM-06](networks/evm.md#NET-EVM-06), Change 2026-11-30), so
   the research item above for an EVM software path is dropped; Zether and its pool run wherever EIP-2537 is.
 
