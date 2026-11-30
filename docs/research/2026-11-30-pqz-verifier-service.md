@@ -357,7 +357,7 @@ per recipient (F-9), Cloudflare is specified first (§5.4), both encodings are a
   chain, endpoints and stores, checked by a registry `eth_call`; it rotates with a new version and no chain write. An
   on-chain record is the alternative (§8 Q3).
 - **F-5, the subject's signature should bind the proof** (superseded: owner Q2 reuses `pqzAuth`, which binds the proof from
-  round gas-8037's release; earlier releases take a failed-proof bound, spec VS-6). A signature that binds only the statement (the op's `pqzAuth`)
+  round gas-8037's release, the only release ever deployed (owner Q9), so no failed-proof bound remains, spec VS-6). A signature that binds only the statement (the op's `pqzAuth`)
   lets whoever saw it (a relayer, a store reader of the direct path) send many requests with junk proofs under the
   subject's name and spend the subject's quota; a typed request that binds `requestId` (hence `proofHash`) cannot be
   reused that way. The node then needs the request signature in the job to fetch a verdict (§8 Q2).
@@ -379,7 +379,9 @@ per recipient (F-9), Cloudflare is specified first (§5.4), both encodings are a
 
 Only those the rules do not answer; the spec's §12 carries the same list with its proposals. **All eight are answered
 (owner 2026-11-30); the answers are in the spec's §12 and CTR-PQZ-81's Change** (Q2: the op's `pqzAuth`; Q4: Cloudflare
-first; Q6: permanent stores an option, never for a disclosure request; Q7: both encodings; Q8: results on Arweave).
+first; Q6: permanent stores an option, never for a disclosure request; Q7: both encodings; Q8: results on Arweave). The
+spec's own Q9 and Q10 are answered too (owner 2026-11-30): no release without `PqzAuth.proofHash` is ever deployed, so the
+failed-proof bound is removed; an oversized disclosure request is refused by name, with no unsealed fallback.
 
 1. **Q1, the pool withdraw's request subject.** A withdraw has no UA authority (ARCH-POS-31); who signs its request? Proposal:
    the relayer the context word binds, else the recipient; never the note's owner (T-10).

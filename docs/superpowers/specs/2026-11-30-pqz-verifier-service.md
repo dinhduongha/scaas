@@ -9,10 +9,11 @@ Background, field list, prior art, store backends and costs: the research note
 build round gives them `CTR-PQZ-*` / `CLI-*` / `NODE-*` ids and `decisions.md` entries. **No contract change from this spec:**
 `PqzVerdict`, its typehash, the token's `_check` and the registry are untouched; the new signed records are checked off chain
 through views that exist today. It relies on one change made by another round: `PqzAuth` gains `proofHash` in round
-`gas-8037`'s contract release (ARCH-POS-33 on branch `gas-8037`, owner 2026-11-30); a release without it keeps today's
-`PqzAuth` and the bound of VS-6. **Scope: EVM**, the only family with `OFFCHAIN` PQZ tokens; a family that gets one takes the
-same formats in its own round. Owner 2026-11-30: spec only; no build plan here. The review of 2026-11-30 (Fable, areas A, E
-and F) is applied; its controller calls are C7 to C14.
+`gas-8037`'s contract release (ARCH-POS-33 on branch `gas-8037`, owner 2026-11-30); every PQZ token is deployed from that
+release at the SCaaS testnet reset, and no release without `proofHash` is ever deployed (owner Q9), so this spec serves no
+other form. **Scope: EVM**, the only family with `OFFCHAIN` PQZ tokens; a family that gets one takes the same formats in its
+own round. Owner 2026-11-30: spec only; no build plan here. The review of 2026-11-30 (Fable, areas A, E and F) and its
+re-review (Fable R) are applied; their controller calls are C7 to C17.
 
 **Contents**
 
@@ -38,7 +39,8 @@ backend mandatory; Cloudflare the first adapter specified in detail; results als
 requests as an option, never a disclosure request, and a public testnet store that resets or prunes does not count as
 permanent; a store or transport withholds or delays, never forges; each result signed by its verifier and checked by the
 client; `msig` parts assembled by anyone; the signing key never in the store; requests encrypted to each verifier's KEM key;
-a debit's request authenticated by the operation's own `pqzAuth`, which gains `proofHash` in round gas-8037's release, a pool
+a debit's request authenticated by the operation's own `pqzAuth`, which gains `proofHash` in round gas-8037's release, the
+only release ever deployed (Q9), so every request's authentication binds its proof; a pool
 withdraw's request signed by the relayer its context word binds or by the recipient, never the note's owner; the request key
 in a signed off-chain descriptor; requests size-bounded, rate-limited, expiring; request id = hash of (token,
 `statementHash`, `proofHash`); a mailbox, not a ledger, as the 2026-11-25 correction says);
@@ -61,13 +63,16 @@ and rebuilds the verdict). The owner's answers to §12's questions are rulings.
 | C5 | Results go to the store under an unlinkable `resultId`, encrypted with a symmetric key from a secret the request carries, **one secret per recipient** (VS-12) | a result is small and may sit in a public store; nothing in it links to the request row or the op; one shared secret would let one `msig` member read, forge refusals for and block the others (review F-2) |
 | C6 | `POST /v1/pqz-verdict` (BUILT) stays until the node's fetch moves to `POST /v1/pqz-verify`, then goes to `legacy/` | the node's PQZ job already carries `pqzAuth`, so the move needs no new job field for a debit (VS-71) |
 | C7 | The binary encoding is the Solidity ABI encoding of one typed struct per object (VS-7) | every reader already has an ABI codec (contracts, `ua-rs`, alloy, clientkeys); canonical by re-encoding |
-| C8 | The failed-proof bound of VS-6: 4 failed checks per (token, `statementHash`) per hour, admission in arrival order | the owner's ruling gives no number; the residual is §12 Q9 |
+| C8 | **Withdrawn by the owner's Q9 answer (2026-11-30).** It was a failed-proof bound (`PROOF_LIMIT`) for releases without `PqzAuth.proofHash`; none is deployed, so every request's authentication binds its proof and only the ordinary rate limits stay (VS-6) | Q9 |
 | C9 | A `disclose` request is always sealed, on the direct transport too, and its result comes back sealed (VS-20) | its content is never on chain; TLS alone would leave it to whatever terminates TLS (review E-7) |
 | C10 | The Cloudflare adapter is the `http` mailbox of VS-42 in a Worker over one R2 bucket (VS-43); KV and D1 hold no rows | R2 lists what it holds at once; KV is eventually consistent for up to 60 s across regions [cited, research §5.1] against a 2 s poll |
 | C11 | `verdictValidUntil = "0"` is dropped: the client always chooses | one rule for the kept key, the client's rebuild and `msig` members (review A-19, F-11) |
 | C12 | No `descriptor` row kind in a store: descriptors come from endpoints, release data and chain profiles (VS-16) | the row had no format, id or reader (review A-20) |
-| C13 | Numbers of this round: JSON depth 5; 4 kept verdicts per `requestId`, both expiries multiples of 60; descriptor windows of at most 30 days; a 900 s rotation grace; 8 endpoints and 8 stores per descriptor; result buckets 16 KiB and 64 KiB; 32 rows and 32 MiB fetched per poll per store | each from the bound it serves (VS-5, VS-15, VS-34, VS-38) |
+| C13 | Numbers of this round: JSON depth 5; 4 kept verdicts per `requestId`, both expiries multiples of 60; descriptor windows of at most 30 days; a 900 s rotation grace; 8 endpoints and 8 stores per descriptor; result buckets 16 KiB and 64 KiB; 32 rows and 32 MiB fetched per poll per store, at most 8 listing pages per poll | each from the bound it serves (VS-5, VS-15, VS-34, VS-38) |
 | C14 | A pool deposit's or ragequit's request is authenticated by that entry's own depositor signature, as a debit's by `pqzAuth` | Q2's rule for an operation that carries its own UA signature; the pool's spec names the struct (VS-72) |
+| C15 | That depositor struct carries `proofHash = keccak256(proof)`, as `PqzAuth` does from gas-8037's release: a requirement of this spec on the pool's spec (VS-72) | Q9: every request's authentication binds its proof, and no failed-proof bound remains to fall back on |
+| C16 | A verifier member that re-sends a request it received to the other members and assembles k parts is stated, and accepted as information (VS-62); the reply secrets keep other things from a member (VS-12) | its effect is only the op the holder signed (T27, VS-64); re-review R-1 found the first round's "a member cannot" (E-16's reject) wrong |
+| C17 | The subject quota of a `poolNoteOut` request is charged after the proof check passed (VS-24), not per (relayer, recipient) | one rule for both withdraw subjects; a junk proof then charges no one, and its cost stays under the rate, queue and concurrency bounds (re-review R-6) |
 
 ## 1. Model and flows
 
@@ -170,7 +175,7 @@ direct transport. It does not depend on the encoding (VS-7).
 | `op.class` | Field | `subject` (else `SUBJECT_MISMATCH`) | Checked by `eth_call` at the pinned block (a revert is `SUBJECT_SIG_INVALID`) |
 |---|---|---|---|
 | `transfer`, `burn`, `refresh`, `unwrap` | `pqzAuth` | the statement's `fromUA` (word 160) | `requireAuthorized(subject, PURPOSE_ZETHER_AUTH, authDigest, pqzAuth)` on the token's registry, as the token checks it on chain (`PqzCore._auth`) |
-| `poolNoteIn`, `poolRagequit` | `poolAuth` | the depositor UA of the pool's statement | the entry's own typed struct and purpose, from the pool's spec (VS-72, C14) |
+| `poolNoteIn`, `poolRagequit` | `poolAuth` | the depositor UA of the pool's statement | the entry's own typed struct and purpose, from the pool's spec, which binds `proofHash` (VS-72, C14, C15) |
 | `poolNoteOut` | `requestSig` | the `relayer` of the withdraw's context word (its address as a native id) or its `recipient`; never the note's owner | `requireAuthorized(subject, PURPOSE_PQZ_VERIFY_REQUEST, requestDigest, requestSig)` |
 | `disclose` | `requestSig` | the owner of the disclosed kind: `SENDER_S` the entry's sender, `RECEIVER_X` the leg's receiver, `AUDITOR` `auditorUAOf(entryRef)` ([CTR-PQZ-43](../../contracts/pq-zero-knowledge.md#CTR-PQZ-43)), read at the pinned block as today's service reads the leg owner | the same |
 
@@ -179,15 +184,19 @@ token, salt `chainUid`), purpose `PURPOSE_ZETHER_AUTH`, built by the verifier fr
 the request: `hashStruct` = the typehash, the op byte, the 20 statement header words verbatim (`opTag`, `psid`, `chainId`,
 `token`, `registry`, `from`, `to`, `beneficiary`, `fee`, `amount`, `recipient`, `sendCounter`, `p`, `validUntilBlock`,
 `auditorOn`, `shieldIn`, `chainUid`, `binding`, `salt`, `memoHash`) and `bodyHash = keccak256(statement[640:])`
-(`PqzCore.authDigest`). It binds the whole statement, hence the op, the parties, the amounts, the fee word, the chain, the
-token, `sendCounter` and `validUntilBlock`. **From round gas-8037's release** the struct also carries `proofHash =
-keccak256(proof)` (ARCH-POS-33): the one signature then binds the proof, and a request with another proof fails
-authentication. The verifier knows which form a release takes from its configuration (`[releases]`, `pqz_auth = 1` today's
-typehash, `2` gas-8037's; VS-19), never from the request; both typehashes are pinned and both have vectors (VS-80).
+(`PqzCore.authDigest`), with `proofHash = keccak256(proof)` (below). The **op byte** is not a statement word: it is the
+first byte of the token's buffer `u8(op) ‖ be32(len) ‖ statement ‖ proof` (`PqzCore._buffer`), and the verifier takes it
+from `op.entry` by the token's own map: 1 for `mtxConfidentialTransferSingle[Compact]`, 7 for
+`mtxConfidentialTransfer[Compact]`, 2 for `mtxUnshield` (a burn, a refresh) and `mtxUnshieldUnwrap`; an entry outside the
+map is `OP_NOT_SERVED`. It binds the whole statement, hence the op, the parties, the amounts, the fee word, the chain, the
+token, `sendCounter` and `validUntilBlock`, and, through `proofHash` (ARCH-POS-33, gas-8037's release, the only release
+ever deployed, owner Q9), the proof: a request with another proof fails authentication at step 10 and costs no proof
+check. Its type string is the one gas-8037's release pins (as every typehash, `*TypehashIsPinned`); the field's position
+is fixed there, not here, and its vector row is written in that round (VS-80).
 **`pqzAuth` does not bind** `verifier`, `pqzVerifierEpoch`, `verdictValidUntil`, `expiresAt`, `replySecret` or any routing
-field: whoever holds (statement, proof, `pqzAuth`) can ask any verifier for any `verdictValidUntil`. That is harmless by
-VS-64 (a verdict lets only the op the holder signed land) and bounded by VS-11's 4 kept verdicts per `requestId`, the
-subject quota (VS-24) and, under `pqz_auth = 1`, VS-6.
+field: whoever holds (statement, proof, `pqzAuth`) can ask any verifier, or any `msig` member, for any
+`verdictValidUntil`, under reply secrets of its own (VS-12, VS-62). That is harmless by VS-64 (a verdict lets only the op
+the holder signed land) and bounded by VS-11's kept verdicts per `requestId` and the rate limits of VS-24.
 
 **`PqzVerifyRequest`** (a pool withdraw, a disclosure: no operation signature exists). Typed EIP-712 in the token's own
 domain, as the verdict:
@@ -227,27 +236,55 @@ holder: binary ≈ 2 · 83,072 + 327,680 + 3,309 + 4,096 = 501,229 B (the 512 Ki
 3,309) + 8,192 = 1,002,458 B (the 1 MiB bucket); with a holder of 16 ML-DSA-65 members (`G` ≈ 55,296 B) JSON is ≈ 1,106,432 B
 and only the binary form fits [estimate, the pool's statements not yet specified]. The client seals JSON when it fits the
 largest bucket, else the binary form, else (a debit or a pool class) it sends the request unsealed on the direct transport
-only; a `disclose` request that fits in neither is refused by the client, `REQUEST_TOO_LARGE_FOR_SEAL` (§12 Q10).
+only; a `disclose` request that fits in neither is refused by the client by name, `REQUEST_TOO_LARGE_FOR_SEAL`, with no
+unsealed fallback (owner Q10).
 
-<a id="VS-6"></a>**VS-6 — The failed-proof bound (owner Q2; releases with `pqz_auth = 1`, and pool classes whose operation
-signature does not bind the proof).** There a proof is under no signature, so whoever saw the request (a forwarder, another
-`msig` member) can send the same statement and `pqzAuth` with junk proofs. Per (token, `statementHash`) a verifier counts
-the proof checks that answered `VERDICT_ZERO` for an authenticated request, in a fixed window of 3,600 s
-(`failed_proofs_max`, default 4). Once the count is reached, a proof of that statement not yet admitted is refused
-`PROOF_LIMIT` (retryable, never kept) until the window ends. **It never blocks the honest request:** proofs are admitted in
-arrival order and every proof admitted before the count was reached is checked; a `requestId` already checked is answered by
-VS-11 and counted once; and the SDK sends the request to every verifier (or member) itself before it hands the op or the
-request to anyone else, so only a party that received the same request can make junk proofs of it. What stays open is
-§12 Q9. On a release with `pqz_auth = 2` the bound does not apply: a junk proof fails authentication and costs no proof check.
+**Every registered disclosure subject fits a seal (owner Q10).** An `msig` registers only where its minimal authorizing set
+fits the registry's `verifyBudget` ([accounts.md](../../contracts/accounts.md#CTR-UA-37) registration step 4: Σ of the `c`
+largest member caps + `c` · `MSIG_MEMBER_GAS` 45,000 + `MSIG_ACCEPTED_GAS` 3,500, every signature of both levels counted)
+and, with its signatures' calldata at the EIP-7976 floor of 64 gas a byte, one transaction of `txGasCap`
+([CTR-UA-60](../../contracts/accounts.md#CTR-UA-60)'s hard bound); the registry fails a part after the threshold, so an
+authorizing `UASig` carries at most `c` leaf signatures. With `verifyBudget ≤ 12,000,000` (`min(12 M, 0.7 ×` the chain's
+cap`)`, CTR-UA-23) that is at most ⌊11,996,500 / 45,000⌋ = 266 leaves, and for the densest signing kind per gas (`mldsa44`
+on a precompile: 2,420 + 141 B against ≈ 20,000 + 45,000 gas, a provisional cap) `G ≤ 184 · 2,561 = 471,224 B`; the
+calldata floor bounds every kind at once, `G ≤ (txGasCap − 21,000 − 350,000) / 64` = 256,347 B at EIP-7825's 2^24. A
+disclosure request is then at most `STMT_DISCLOSE` (45,472 B at `n2816-kmax65536`, the largest set) + `MAX_PROOF` (98,304 B,
+PQZL) + 471,224 + 4,096 = 619,096 B in ABI, inside the seal's 1,048,512 B, and fits in JSON too wherever `G ≤ 376,384 B`
+(every 2^24 chain) [estimate: 141 B of framing per leaf; a disclosure's `op.args` inside the 4 KiB]. The one signature with
+no length of its kind, a native ERC-1271 member's, is bounded by the calldata floor alone: it stays inside the seal's room
+(900,640 B in ABI) while `txGasCap ≤ 58,011,960`; on a chain with a larger cap such a subject meets the refusal above (§12
+Q10). **Later extension, not specified now:** a chunked seal (STREAM-style chunks, each sealed with its index, the chunk
+count and the digest of the whole plaintext in its associated data) for requests beyond one seal.
+
+<a id="VS-6"></a>**VS-6 — Every request's authentication binds its proof; no failed-proof bound (owner Q9).** No release
+without `PqzAuth.proofHash` is ever deployed, so each authenticating signature binds the proof: `pqzAuth` through its
+`proofHash`, `poolAuth` through the pool struct's `proofHash` (C15), `requestSig` through `requestId` (VS-2). A request
+carrying a proof other than the one signed fails authentication at step 10 (`SUBJECT_SIG_INVALID`) at the cost of one
+`eth_call` and no proof check, and only the subject can make a new `requestId` of its statement. There is no per-statement
+count of failed proofs and no `PROOF_LIMIT`; the ordinary rate limits of VS-24 stay.
 
 <a id="VS-7"></a>**VS-7 — The binary encoding (owner Q7, C7).** The same named fields as the JSON form, as the Solidity ABI
-encoding (`abi.encode`) of one typed struct per object, the fields in VS-1's order (VS-10's for a result): numbers as
-`uint8` / `uint32` / `uint64` / `uint256` by their JSON type, `chainId` `uint256`, addresses `address`, hashes `bytes32`,
-strings `string`, byte fields `bytes`, a `UASig` as `IUARegistry.UASig`; an absent optional field as its zero value (empty
-`bytes`, zero `bytes32`), the class fixing which is present (VS-1). `op.args` is the entry's own argument struct
-(`IPqzToken.sol`, named by `op.entry`) ABI-encoded as the entry's calldata carries it, inside the struct as `bytes`. A reader
-decodes strictly: lengths and counts bounded (VS-5) before any allocation, and the bytes re-encoded must equal the input (one
-canonical encoding; else `BAD_ENCODING`). Content types: `application/json` and `application/x-scaas-pqzv-abi`; inside a seal
+encoding (`abi.encode`) of one typed struct per object, with these type strings (a store row in ABI is the tuple of its
+fields in the order VS-32 and VS-34 show, `kind` a `string`, the header numbers with VS-32's AAD types, `sealed` `bytes`):
+
+```text
+PqzVerifyRequestWire(uint8 v,string family,uint256 chainId,bytes32 chainUid,address registry,address token,address release,string set,bytes32 setDigest,bytes32 proofSystemId,bytes32 verifier,uint32 pqzVerifierEpoch,Op op,bytes statement,bytes proof,uint64 verifierFee,uint64 verdictValidUntil,uint64 expiresAt,bytes32 subject,UASig pqzAuth,UASig poolAuth,UASig requestSig,bytes32 replySecret)
+Op(string class,string entry,bytes args,bytes32 binding,uint256 amount,bytes32 recipient,Unwrap unwrap)
+Unwrap(address underlying,bytes32 recipient,uint256 amount,uint256 minOut)
+PqzVerifyResultWire(uint8 v,bytes32 requestId,bytes32 writer,uint64 verdictValidUntil,uint8 outcome,PqzVerdict pqzVerdict,UASig pqzVerdictSig,MemberSig part,Refusal refusal)
+PqzVerdict(address token,uint256 chainId,bytes32 proofSystemId,bytes32 statementHash,bytes32 proofHash,uint32 pqzVerifierEpoch,uint64 validUntil)
+Refusal(string error,string code,string detail,bool retryable)
+```
+
+`UASig`, `MemberSig` and `InnerSig` are `IUARegistry`'s (`UASig(bytes keyData,bytes signature,MemberSig[] members)`,
+`MemberSig(uint16 index,InnerSig[] members,bytes sig)`, `InnerSig(uint16 index,bytes sig)`), `PqzVerdict` is
+`IPqzToken.PqzVerdict`, `Unwrap` is today's `op.unwrap`, and `outcome` is 1 `verdict`, 2 `part`, 3 `refusal`. Nested
+structs are nested tuples, never flattened. `op.args` is the entry's own argument struct (`IPqzToken.sol`, named by
+`op.entry`) ABI-encoded as the entry's calldata carries it, inside `Op` as `bytes`. **Absent fields:** a field the class (or
+the outcome) does not name is absent in JSON and its zero value in ABI (empty `bytes` and `string`, zero words, an empty
+`UASig`); a non-zero value in such a slot is `BAD_REQUEST`. `replySecret` is non-zero in a sealed request and zero in an
+unsealed one (else `BAD_REQUEST`). A reader decodes strictly: lengths and counts bounded (VS-5) before any allocation, and
+the bytes re-encoded must equal the input (one canonical encoding; else `BAD_ENCODING`). Content types: `application/json` and `application/x-scaas-pqzv-abi`; inside a seal
 the encoding is the header's `enc` (1 JSON, 2 ABI), bound as associated data (VS-32), and the plaintext is length-prefixed
 (VS-33), so no reader guesses. Every endpoint and store adapter takes both; a result is answered in the request's encoding,
 or the one `Accept` asks for. `requestId` and every signed digest are over raw bytes and hashes, never over an encoding; the
@@ -282,14 +319,21 @@ or an endpoint; an unsigned refusal is a hint only (VS-53).
 <a id="VS-11"></a>**VS-11 — Which results are kept, and how a repeat is answered.** A verifier keeps a verdict per
 `(requestId, verdictValidUntil)` and returns it to a repeat of the pair, verifying nothing again, only while `now <
 validUntil` (an expired request is refused at step 4 before any lookup). A request with the same `requestId` and another
-`verdictValidUntil` reruns the chain checks and signs anew (re-signing is harmless, §9.5); at most 4 verdicts are kept per `requestId`, the oldest dropped first; the
-proof check's answer may be reused, because `pqz-offchain(proofSystemId, statement, proof)` is a pure function of the bytes.
+`verdictValidUntil` reruns the chain checks and signs anew (re-signing is harmless, §9.5); at most 4 verdicts are kept per
+`requestId`: the one dropped for a fifth is the oldest among the pairs not asked for (`GET` or `POST`) in the last 60 s, and
+when all four were, the fifth is answered and not kept, so a holder asking other `verdictValidUntil` values cannot push out
+a pair its client is polling. The proof check's answer may be reused, because `pqz-offchain(proofSystemId, statement,
+proof)` is a pure function of the bytes.
 **Refusals are kept only after authentication:** `VERDICT_ZERO` (a function of `(token, statement, proof)` and the served
 configuration, reached after every check) is kept per `requestId`, `retryable: false`; a refusal of steps 11 to 14 (chain
 state: `EPOCH_MISMATCH`, `FEE_WORD_MISMATCH`, `STATEMENT_*`, `KEY_*`; load: `RPC_UNAVAILABLE`, `BUSY`) is kept per
 `(requestId, verdictValidUntil)` until `expiresAt`, `retryable: true`, so that a later fetch answers it, and a new `POST`
-checks again. A refusal before authentication (steps 3 to 10) is answered and never kept: it would follow from fields outside
-`requestId` that anyone holding the statement and proof could set.
+checks again; the verdict that check signs replaces the kept refusal of its pair (a `GET` then answers the verdict), so a
+refusal planted with a wrong `pqzVerifierEpoch` or `verifierFee` (both outside `pqzAuth`) lasts only until the honest
+request is sent again. A refusal before authentication (steps 3 to 10) is answered and never kept: it would follow from
+fields outside `requestId` that anyone holding the statement and proof could set. A repeat of a pair that arrives sealed
+under another `replySecret` is answered under that secret, in its own result row (its own `resultId`, VS-12), within the
+store bounds of VS-36 and VS-38.
 
 <a id="VS-12"></a>**VS-12 — The reply secret, one per recipient (C5).** A sealed request carries `replySecret`. The client
 draws `replyMaster`, 32 bytes from its OS RNG, fresh per request, and keeps it; for each recipient `w` (the verifier, or each
@@ -304,8 +348,12 @@ sealed         = nonce (12 B, OS RNG at every seal) ‖ AES-256-GCM-SIV(resultKe
 
 with `pt` the result in the request's encoding, length-prefixed and padded (VS-34). `w` is the 32-byte UA. AES-256-GCM-SIV
 with a random nonce (as `ua-rs` `appkey.rs` already uses) tolerates a writer that writes twice. Only the client and `w` know
-`replySecret(w)`: no member can derive another's `resultId` or `resultKey`, read its part or write under its id. The store
-sees `resultId(w)`, which links to nothing it holds. The request objects sealed to two members differ in `replySecret` only.
+`replySecret(w)`: no member can derive another's `resultId` or `resultKey`, read the part another member wrote for this
+client, write a forged refusal under its id, or block its row. The store sees `resultId(w)`, which links to nothing it
+holds. The request objects sealed to two members differ in `replySecret` only. **What the secrets do not give:** they do
+not keep the request from a member. Neither `pqzAuth` nor `PqzVerifyRequest` binds a reply secret, a requester or a
+recipient, so a member that opens its copy holds the whole request and may send it again, under a `replyMaster` of its
+own, to the other members, and get its own parts from them (VS-62 says what it can then land).
 
 ## 4. The verifier's descriptor and request key
 
@@ -333,13 +381,17 @@ by the bounded `UASig` decoder.
 endpoint, release data or a chain profile's service list ([NET-ALL-24](../../decisions.md#net-all-24--chain-profile-carries-chain_uid-and-the-dex-list)
 Change); not a store row (C12). Each is self-authenticating; a client never trusts one for its channel. The token names the
 verifier on chain; the descriptor only says how to reach it. A client reads descriptors from at least two channels where it
-has them and keeps, per (chain, verifier, signer), the highest `keyVersion` it has seen whose signature verifies: it never
-goes back to a lower one while that one is known, and it uses it only while its window holds `now`. Two validly signed
-descriptors of one signer with the same `keyVersion` and different content: that signer is refused `DESCRIPTOR_CONFLICT`
-until a higher version is seen. **Revocation** is a higher version: a leaked request key is replaced by publishing the next
-version, and the verifier opens envelopes sealed to a superseded version only for `rotation_grace_secs` (default 900, at
-least `request_max_secs` plus a poll) after it published the next, then skips them unread (VS-18 step 1). A client served
-only the old version keeps sealing to it until its `validUntil` at most, and those envelopes are not opened after the grace.
+has them and stores, per (chain, verifier, signer), every version it has seen whose signature verifies. **The version in
+use** is the highest whose `validFrom ≤ now < validUntil`; a higher version whose `validFrom` is still ahead is stored, not
+used, and supersedes nothing until its `validFrom`, so a signer rotates without a gap by publishing the next version ahead
+of time. Once a version is in use the client never goes back to a lower one, even if the higher one is later not served
+again. Two validly signed descriptors of one signer with the same `keyVersion` and different **typed digests** (a re-signed,
+byte-different signature over the same record is no conflict): that signer is refused `DESCRIPTOR_CONFLICT` until a higher
+version is in use. **Revocation** is a higher version: a leaked request key is replaced by publishing the next version with
+`validFrom` now, and the verifier opens envelopes sealed to a superseded version only for `rotation_grace_secs` (default
+900, at least `request_max_secs` plus a poll), counted from the newer version's `validFrom`, or from its publication when
+that is later; then it skips them unread (VS-18 step 1). A client served only the old version keeps sealing to it until its
+`validUntil` at most, and those envelopes are not opened after the grace.
 
 <a id="VS-17"></a>**VS-17 — The request key is the verifier's own.** A KEM key used for nothing else: never a CTR-UA-32 chat
 key, never an opening KEM key, never a holder's key, never the verdict signing key or derived from it. Either drawn fresh by
@@ -360,26 +412,26 @@ failure answers its code:
 
 | # | Check | Refusal |
 |---|---|---|
-| 1 | (store only) the header names this signer and a key version it holds and has not superseded past the grace (VS-16), length within the bound, `expiresAt` in range and a multiple of 60 | skipped, unread |
-| 2 | (store only) open under the header as AAD; the sealed `chainId`, `chainUid`, `expiresAt` and encoding equal the header's | dropped, nothing written (VS-35) |
+| 1 | (every sealed row, from a store or on the direct transport) the header names this signer and a key version it holds and has not superseded past the grace (VS-16), length within the bound, `expiresAt` in range and a multiple of 60 | store: skipped, unread; direct: `ENVELOPE_REJECTED` |
+| 2 | (every sealed row) open under the header as AAD; the plaintext's length is a bucket (VS-33); the sealed `chainId`, `chainUid`, `expiresAt` and encoding equal the header's | store: dropped, nothing written (VS-35); direct: `ENVELOPE_REJECTED` |
 | 3 | length, depth, named fields, encoding (VS-5, VS-7) | `BODY_TOO_LARGE`, `JSON_TOO_DEEP`, `BAD_REQUEST`, `BAD_ENCODING` |
 | 4 | `expiresAt`, `verdictValidUntil` against the local clock (VS-4) | `REQUEST_EXPIRED`, `REQUEST_TOO_LONG`, `VALID_UNTIL_RANGE` |
 | 5 | `family`, `chainId`, `chainUid`, `registry` equal a served row (VS-19) | `FAMILY_NOT_SERVED`, `CHAIN_MISMATCH`, `FOREIGN_CHAIN_UID`, `FOREIGN_REGISTRY` |
 | 6 | `release` listed with `set`; `set`, `proofSystemId`, `op.class` served | `UNKNOWN_RELEASE`, `SET_MISMATCH`, `PROOF_SYSTEM`, `OP_NOT_SERVED` |
-| 7 | statement length, word 32 = `proofSystemId`, proof length (no RPC) | `STATEMENT_LENGTH`, `STATEMENT_PROOF_SYSTEM`, `PROOF_TOO_LARGE` |
+| 7 | statement length, word 32 = `proofSystemId`, words 64, 96, 128 and 512 = `chainId`, `token`, `registry`, `chainUid` (so step 10's domain is built from checked values), proof length (no RPC) | `STATEMENT_LENGTH`, `STATEMENT_PROOF_SYSTEM`, `STATEMENT_HEADER`, `PROOF_TOO_LARGE` |
 | 8 | the field VS-3 names for the class is the one present; `subject` is the class's party where the statement says it (word 160 for a debit) | `BAD_REQUEST`, `SUBJECT_MISMATCH` |
-| 9 | the subject's quota, read and not charged (VS-24); where VS-6 applies, the failed-proof bound | `SUBJECT_THROTTLED`, `PROOF_LIMIT` |
-| 10 | **pin one block** (ARCH-POS-15, `rpc_policy`); every later read is at it; the authentication of VS-3 at that block (for a disclosure and a withdraw, the subject read there first) | `SUBJECT_MISMATCH`, `SUBJECT_SIG_INVALID` |
-| 11 | freshness: the statement's `validUntilBlock` (word 416) at or above the pinned block; a debit's `sendCounter` (word 352) not below its account's (`pqzAccount`); then the subject quota is charged, once per new `requestId` | `STATEMENT_EXPIRED`, `STATEMENT_STALE` |
+| 9 | the subject's quota, read and not charged: a pre-filter only (VS-24) | `SUBJECT_THROTTLED` |
+| 10 | **pin one block** (ARCH-POS-15, `rpc_policy`); every later read is at it; the authentication of VS-3 at that block (for a disclosure and a withdraw, the subject read there first; for `pqzAuth` the op byte from `op.entry`) | `SUBJECT_MISMATCH`, `SUBJECT_SIG_INVALID` |
+| 11 | freshness: the statement's `validUntilBlock` (word 416) at or above the pinned block; a debit's `sendCounter` (word 352) not below its account's (`pqzAccount`); then the subject quota is checked and charged in one atomic step, once per new `requestId` (a `poolNoteOut` request: after step 15 instead, VS-24) | `STATEMENT_EXPIRED`, `STATEMENT_STALE`, `SUBJECT_THROTTLED` |
 | 12 | the token is a proxy of `release` whose `ChainEnv` names the pinned registry and `chainUid`; `pqzSet()` = `setDigest`; `OFFCHAIN`; names `verifier` (this one, or the `msig` of which this signer is the member); the epoch; the fee | `NOT_A_TOKEN`, `RELEASE_MISMATCH`, `SET_MISMATCH`, `NOT_OFFCHAIN`, `NOT_THIS_VERIFIER`, `EPOCH_MISMATCH`, `FEE_WORD_MISMATCH` |
 | 13 | the token's statement view on `op` rebuilds `statement` exactly | `STATEMENT_VIEW_REVERTED`, `STATEMENT_MISMATCH` |
 | 14 | every key the statement names passes CTR-PQZ-30 on its scoped record | today's `KEY_*`, `POP_*` codes |
-| 15 | `pqz-offchain` answers `…01` | `VERDICT_ZERO` (counted by VS-6) |
+| 15 | `pqz-offchain` answers `…01` | `VERDICT_ZERO` |
 
 Then it signs (§3, §8). The codes in today's service keep their meaning; new: `FAMILY_NOT_SERVED`, `SET_MISMATCH`,
 `RELEASE_MISMATCH`, `OP_NOT_SERVED`, `PROOF_TOO_LARGE`, `BAD_ENCODING`, `REQUEST_EXPIRED`, `REQUEST_TOO_LONG`,
-`VALID_UNTIL_RANGE`, `SUBJECT_MISMATCH`, `SUBJECT_SIG_INVALID`, `SUBJECT_THROTTLED`, `PROOF_LIMIT`,
-`STATEMENT_EXPIRED`, `STATEMENT_STALE`, `UNKNOWN_REQUEST` (VS-21). A disclosure statement has no `validUntilBlock` or
+`VALID_UNTIL_RANGE`, `SUBJECT_MISMATCH`, `SUBJECT_SIG_INVALID`, `SUBJECT_THROTTLED`, `STATEMENT_HEADER`,
+`STATEMENT_EXPIRED`, `STATEMENT_STALE`, `UNKNOWN_REQUEST` (VS-21), `ENVELOPE_REJECTED` (VS-35). A disclosure statement has no `validUntilBlock` or
 `sendCounter`: step 11 checks nothing there but charges the quota. Every signed digest is built from the verifier's pinned
 values and the chain's answers, never from the request (today's Fable C-1 rule).
 
@@ -397,12 +449,11 @@ ops = ["transfer", "burn", "refresh", "unwrap", "disclose"]   # pool classes whe
 request_max_secs = 600
 valid_max_secs = 3600
 subject_per_minute = 30
-failed_proofs_max = 4              # VS-6, per (token, statementHash) per hour
 rotation_grace_secs = 900          # VS-16
 request_key_root_file = "…"        # VS-17, a path; never the secret itself
 forwarders = []                    # VS-71: addresses of forwarding nodes with their own rate
 [releases]
-"0x…" = { set = "n2304-kmax4096", pqz_auth = 1 }   # 1: today's PqzAuth; 2: gas-8037's, with proofHash
+"0x…" = { set = "n2304-kmax4096" }   # gas-8037's release or later: PqzAuth with proofHash (VS-3)
 [[stores]]                         # VS-31; none: direct only
 kind = "http"
 url = "https://mailbox.example.org"
@@ -419,7 +470,7 @@ served). The signer's descriptor (VS-15) is the public face of this configuratio
 
 | Route | Body / answer |
 |---|---|
-| `POST /v1/pqz-verify` | the request (VS-1, unsealed, without `replySecret`; JSON or ABI by `Content-Type`) → `200` the result (VS-10) when it is ready within `sync_wait_ms` (default 2,000), else `202 {requestId, status: "pending"}`; or a sealed request row (VS-32) → `200` its sealed result row (VS-34), or `202 {status: "pending"}` with no id in clear |
+| `POST /v1/pqz-verify` | the request (VS-1, unsealed, without `replySecret`; JSON or ABI by `Content-Type`) → `200` the result (VS-10) when it is ready within `sync_wait_ms` (default 2,000), else `202 {requestId, status: "pending"}`; or a sealed request row (VS-32) → `200` its sealed result row (VS-34), `202 {status: "pending"}` with no id in clear, or `400 ENVELOPE_REJECTED` (steps 1-2, VS-35) |
 | `GET /v1/pqz-verify/{requestId}` | query `verdictValidUntil` (required); → `200` the verdict, `202 pending`, the kept refusal object (VS-11) with its status, or `404 UNKNOWN_REQUEST` |
 | `GET /v1/pqz-verify/sealed/{resultId}` | → `200` the sealed result row(s) of a sealed request, `202 pending`, or `404 UNKNOWN_REQUEST` |
 | `GET /v1/descriptor` | the signer's current descriptors (VS-15) |
@@ -429,7 +480,7 @@ served). The signer's descriptor (VS-15) is the public face of this configuratio
 
 A refusal of a decoded request is the refusal result object (VS-10) as the body, its HTTP status mirroring its code; an error
 before a request exists (`BODY_TOO_LARGE` 413, `BODY_TIMEOUT` 408, `JSON_TOO_DEEP`, `BAD_REQUEST`, `BAD_ENCODING` 400,
-`RATE_LIMITED` 429) is NODE-GW-06's body alone. Statuses as today: `RATE_LIMITED`, `SUBJECT_THROTTLED`, `PROOF_LIMIT` 429; `BUSY`, `RPC_UNAVAILABLE`, `RPC_NO_MAJORITY`, `VERIFIER_FAULT` 503; every other refusal 422. **A
+`RATE_LIMITED` 429, `ENVELOPE_REJECTED` 400) is NODE-GW-06's body alone. Statuses as today: `RATE_LIMITED`, `SUBJECT_THROTTLED` 429; `BUSY`, `RPC_UNAVAILABLE`, `RPC_NO_MAJORITY`, `VERIFIER_FAULT` 503; every other refusal 422. **A
 `disclose` request is always sent sealed** (C9), on this transport too, and its result comes back only sealed under its
 `replySecret`: its amount is never on chain, and a verdict's `statementHash` would let whoever terminates TLS test guessed
 amounts. A debit or pool request may be sent either way.
@@ -450,15 +501,20 @@ deleted. The service's own store is the operator's choice (memory or a local dat
 operator's audit record, kept for the operator's period.
 
 <a id="VS-24"></a>**VS-24 — Bounds.** Today's bounds stay: the body read within `BODY_TIMEOUT` before a queue place, the
-per-address rate, a bounded queue (`BUSY`), bounded verification concurrency. Added: the expiry window, VS-6 and the
-**subject quota** (`subject_per_minute`): read before the authentication, so a subject over its quota costs no
-`eth_call`; charged only after the authentication passed and the statement is fresh (step 11), once per new `requestId`
-(another `verdictValidUntil` of a known `requestId` reruns the chain reads only, at most 60 times an hour, VS-4). A party
-that received the request can therefore charge the subject's quota only with new proofs: at most `failed_proofs_max` an
-hour under VS-6, and never under `pqz_auth = 2`, where a new proof fails authentication.
-Nobody but the subject's own valid signature over a live statement moves its counter: neither a junk signature naming it
-nor a replay of a landed op (stale at step 11). A rate on an unauthenticated route is a guard against floods, never an
-authorization.
+per-address rate, a bounded queue (`BUSY`), bounded verification concurrency. Added: the expiry window and the **subject
+quota** (`subject_per_minute`): read before the authentication (step 9), so a subject over its quota costs no `eth_call`;
+**checked and charged in one atomic step** (a counter increment that refuses above the quota, `SUBJECT_THROTTLED`) only
+after the authentication passed and the statement is fresh (step 11), once per new `requestId`. Requests in flight are
+counted from that step, so a burst of concurrent requests of one subject passes its quota by none; step 9's read is a
+cheap pre-filter, never the bound. Another `verdictValidUntil` of a known `requestId` reruns the chain reads only, at most
+60 times an hour (VS-4). Since every authentication binds the proof (VS-6), a party that received the request cannot make
+a new `requestId` of it, so nobody but the subject's own valid signature over a live statement and its proof moves its
+counter: neither a junk signature naming it nor a replay of a landed op (stale at step 11). **A withdraw's subject signs for
+others** (VS-71: a relayer signs the request of whichever client gives it a withdraw), so for `poolNoteOut` the quota is
+charged after step 15 passed, not at step 11: a junk proof then charges no one, and a request that passed is answered
+even when the charge brings the counter over the quota (the overrun is at most the verification concurrency); its cost is
+bounded by the per-address rate, `forwarders`' rate (VS-71), the queue and the concurrency cap (C17). A rate on an
+unauthenticated route is a guard against floods, never an authorization.
 
 <a id="VS-25"></a>**VS-25 — The verifier fee's place.** The fee is paid on chain by the token from the statement's fee word
 (CTR-PQZ-36), never by this service: no request carries a payment, no endpoint charges. The request's `verifierFee` exists
@@ -485,10 +541,20 @@ none; an adapter is named by its protocol (`http`, `postgrest`, `arweave`, …) 
 adapter's named fields (URLs, `retention`, and the names of environment variables or files holding credentials, never a
 secret in the file). Per recipient a client puts the envelope into the stores both its own list and the recipient's
 descriptor name (matched by `kind` and `url`), the first `store_fanout` reachable of them (default 2); none in common: the
-direct transport, else `NO_COMMON_STORE`. It fails over at `store_timeout_ms`. A writer answers into the store the request
-row came from, and also into every `arweave` store its descriptor lists; the client reads a writer's results from the stores
-it wrote that writer's envelope to and from that writer's `arweave` stores. A verifier polls every store in its list. A
-store's answer is never mixed into another's: rows are bytes, checked by their reader.
+direct transport, else `NO_COMMON_STORE`. It fails over at `store_timeout_ms`. **Where a writer answers:**
+
+| Result | The request row's own store | The `arweave` stores its descriptor lists |
+|---|---|---|
+| a verdict or a part (after step 15) of a debit or pool request | yes | yes |
+| a verdict or a part of a `disclose` request | yes (always deletable, VS-39) | **never**: its `statementHash` would let a later holder of a leaked `replySecret` or `replyMaster` test guessed amounts for ever (owner: a disclosure never in a permanent store) |
+| a refusal after the authentication (steps 11 to 15) | yes, where that store is deletable | never |
+| a refusal before the authentication (steps 3 to 10) | **never, in no store** | never |
+
+A refusal before the authentication follows from fields anyone can set, so writing it would let a flooder buy permanent or
+paid rows with junk envelopes; the client of such a request sees no result, as for an envelope that does not open (VS-35),
+and fails over to the direct transport, where it is answered. The client reads a writer's results from the stores it wrote
+that writer's envelope to and, except for a `disclose` request, from that writer's `arweave` stores. A verifier polls every
+store in its list. A store's answer is never mixed into another's: rows are bytes, checked by their reader.
 
 <a id="VS-32"></a>**VS-32 — The request row.** A clear header and a sealed body:
 
@@ -512,7 +578,8 @@ aad = keccak256(abi.encode(bytes32 keccak256("scaas/pqz-verify-request-header/v1
 equals the sealed one and is a multiple of 60 (VS-4), so it tells a reader the minute, not the client's clock.
 
 <a id="VS-33"></a>**VS-33 — Padding.** `pt = be32(len(body)) ‖ body ‖ 0x00…` up to the next bucket of {256 KiB, 512 KiB,
-1 MiB − 64}; the opener reads `len`, refuses a `len` beyond the bucket or non-zero padding (dropped as VS-35), and decodes
+1 MiB − 64}; the opener drops (as VS-35) a plaintext whose length is not one of the buckets, a `len` beyond the bucket
+and non-zero padding, and decodes
 exactly `len` bytes, whatever the encoding and its last byte. A PQZL request falls in the 256 KiB or 512 KiB bucket, a PQZH
 one in the 512 KiB (binary) or 1 MiB (JSON) bucket [estimate, VS-5]; the bucket and `enc` tell the store the encoding and
 roughly the proof system. A client may pad every request to the largest bucket to hide them, at a bandwidth cost.
@@ -533,7 +600,10 @@ them, and the reader trusts only what opens and verifies (the writer is bound in
 
 <a id="VS-35"></a>**VS-35 — An envelope that does not open is dropped.** No refusal is written for it (there is no reply
 secret to write under) and nothing about it is signalled: ARCH-POS-13's Change on the KEM holds (the sender already knows
-whether its envelope is well formed). An envelope that opens and fails a later check gets a refusal result (VS-10).
+whether its envelope is well formed). On the direct transport a sealed row that fails step 1 or 2 is answered
+`400 ENVELOPE_REJECTED`, NODE-GW-06's body, the same answer for every cause, which the Change of 2026-11-13 allows for the
+same reason. An envelope that opens and fails a later check gets a refusal result (VS-10), written to a store only as
+VS-31's table says (never before the authentication).
 
 <a id="VS-36"></a>**VS-36 — The adapter interface.** Every backend implements, over its own protocol:
 
@@ -541,7 +611,7 @@ whether its envelope is well formed). An envelope that opens and fails a later c
 put(row) -> Ok(id) | Refused(code)          request: id = envelopeId; result: id = resultId; the store keeps exactly the bytes
 get(kind, id) -> [row]                      a request: 0 or 1 row; a result id: at most 4 rows (a writer's retries)
 list(recipient, page?) -> (headers, page?)  every unexpired request header addressed to recipient, at most 256 per page;
-                                            `page` continues one listing only; each poll starts a new listing
+                                            `page` continues one listing only; a poll reads at most poll_pages_max pages (VS-38)
 remove(kind, id) -> Ok | NotSupported       a store that cannot delete answers NotSupported; expiry is then its own
 retention() -> deletable | permanent        declared by the adapter's configuration before any put (VS-39)
 ```
@@ -571,8 +641,14 @@ the store's operator and never in a verifier or a client.
 <a id="VS-38"></a>**VS-38 — Polling, notification, the cost of a flood.** A verifier lists `list(recipient)` every `poll_ms`
 (default 2,000) per store and keeps every `envelopeId` it has fetched until that row's `expiresAt` (at most
 `request_max_secs` + 60 s of rows: a small set), skipping those. Per poll and per store it fetches at most `poll_rows_max`
-bodies (default 32) and `poll_bytes_max` bytes (default 32 MiB), chosen at random among the unseen headers of the listing,
-not in the store's order, so a flood ahead of an honest row only lowers its chance per poll. Requests that came through a
+bodies (default 32) and `poll_bytes_max` bytes (default 32 MiB), chosen at random among the unseen headers of the pages it
+read, not in the store's order, so a flood ahead of an honest row only lowers its chance per poll. **Listing cost:** a poll
+reads at most `poll_pages_max` pages (default 8, 2,048 headers), continuing the previous poll's listing where its page
+token is still valid and starting again from the first page when the listing ends or the token expired, so every page is
+reached over successive polls and a flood of N junk rows costs a verifier at most 8 page reads per poll and store, with an
+honest row reached within ⌈N / 2,048⌉ polls. The Arweave adapter lists only items of the blocks that can still hold an
+unexpired request row (a block-height floor at `now − request_max_secs` less one block interval), never the whole history
+of the recipient tag. Requests that came through a
 store draw on a chain-read budget of their own (`store_reads_per_minute`, default 120 requests reaching step 10), apart from
 the direct path's. A client polls `get(result, resultId(w))` every `poll_ms` until a valid verdict or part, or
 `verdictValidUntil`. A backend's push (a realtime feed, a WebSocket, a Durable Object) may wake a poller early; it is a hint,
@@ -583,11 +659,12 @@ after it (a scheduled delete, a TTL, a lifecycle rule), and a reader ignores a r
 returns; the recipient and the writer also call `remove` on what they have used, where supported. Every store entry of a
 configuration declares `retention`, before any put: `deletable` or `permanent`. Defaults by adapter: `http`, `postgrest`
 deletable; `arweave` and `evm-chain` on a mainnet permanent; a public testnet store that resets or prunes (the ar.io
-sandbox, a testnet chain) deletable (owner 2026-11-30). A store known only from a descriptor counts as permanent unless the
-client's own configuration lists it as deletable. A permanent store keeps sealed rows for ever: allowed for the rows a
+sandbox, a testnet chain) deletable (owner 2026-11-30). A client puts only into stores its own list names (VS-31), so a
+store known only from a descriptor is never written by it. A permanent store keeps sealed rows for ever: allowed for the rows a
 deployment and a client accept that for (owner Q6), **never for a `disclose` request**: the SDK refuses such a put before
 sealing (`DISCLOSE_PERMANENT_STORE`), and an adapter whose `retention()` is permanent refuses a row its caller marks as a
-disclosure.
+disclosure. **A disclosure's result** follows its request: it is written only to the request row's own (deletable) store or
+returned on the direct transport, never to a permanent store, and the client reads none there (VS-31).
 
 <a id="VS-40"></a>**VS-40 — Backends.** The research note §5 compares them by every criterion. This spec fixes what each
 must satisfy when used:
@@ -698,8 +775,9 @@ the token for ever (owner Q5: kept). Operators plan member changes as verifier t
 members.
 
 <a id="VS-55"></a>**VS-55 — A store carries the parts.** Each member writes its own result row under its own
-`resultId(member)`, sealed under its own `replySecret(member)` (VS-12), so no member reads another's part, writes under its
-id, or needs to be online with another. A client that dies may restart from its request and `replyMaster`, which the SDK
+`resultId(member)`, sealed under its own `replySecret(member)` (VS-12), so no member reads the part another wrote for this
+client, writes under its id, or needs to be online with another. This does not keep k parts from a member: one that
+re-sends the request it opened to the others gets parts of its own (VS-12, VS-62). A client that dies may restart from its request and `replyMaster`, which the SDK
 keeps until the op lands or `expiresAt` passes.
 
 ## 9. Security
@@ -722,10 +800,15 @@ direct transport, to which clients fail over.
 
 <a id="VS-62"></a>**9.3 Privacy.** The verifier learns the public statement and proof (the parties, the token, the op)
 before inclusion, as today, plus the request's signature (for a debit the op's `pqzAuth`) and the client's network address on
-the direct path. **With `pqzAuth` it holds everything needed to land the op itself** once it has a verdict (a single-key
-verifier at once; an `msig` member only with k parts, which VS-12 keeps from it), at a time of its choice until
-`validUntilBlock` or the account's next debit: the effect is the op the holder signed (T27), so this is information, not a
-break. A client abandons an op only by making it unlandable: a later debit of the same account (its `sendCounter` moves) or
+the direct path. **With `pqzAuth` it holds everything needed to land the op itself** once it has a verdict: a single-key
+verifier at once; an `msig` member too, because it can send the request it opened to the other members under reply
+secrets of its own and assemble k parts (VS-12; C16, accepted as information). It can land the op itself where the
+request carries all the call needs: a debit sent in the direct form (`binding` the direct-mode word, `PqzCore._bindMode`),
+whose entry (`mtxConfidentialTransfer[Single][Compact]`, `mtxUnshield`, `mtxUnshieldUnwrap`) takes `op.args`, the proof,
+`pqzAuth` and the verdict from any caller; a relayed debit (`binding` the envelope's) also needs the envelope's signature,
+which no request carries, so there it can only hand the verdict to a relayer of the client's; a disclosure lands nothing (a
+view); a pool class as the pool's spec says. It does so at a time of its choice until `validUntilBlock` or the account's
+next debit: the effect is the op the holder signed (T27), so this is information, not a break. A client abandons an op only by making it unlandable: a later debit of the same account (its `sendCounter` moves) or
 `validUntilBlock` passing. **A disclosure** also teaches its amount to the verifier and to the RPC nodes on which it calls
 the token's `disclosureStatement` view (step 13; all of them under `strict_majority`): an operator that serves `disclose`
 lists only nodes it trusts with amounts. The store learns VS-41. **ARCH-POS-13 holds:** the verifier holds no PQZ or Zether
@@ -754,7 +837,7 @@ refuse or delay (the trust model of spec 3f §2, unchanged).
 ## 10. Clients, the node, the pool
 
 <a id="VS-70"></a>**10.1 Clients.** The SDK builds the request from the op it is preparing (the statement, the proof, the op's
-`pqzAuth`, the token's config read through `scaas-rpc`), sends it to the verifiers before it hands the op to anyone (VS-6),
+`pqzAuth`, the token's config read through `scaas-rpc`), sends it to the verifiers before it hands the op to anyone,
 keeps `replyMaster` and the request until the op lands or expires, picks endpoints and stores from descriptors and its
 configuration (VS-16, VS-26, VS-31, VS-39), checks results and assembles parts. `ua-rs`, the one signer, signs nothing new for
 a debit (its `pqzAuth` is the op's, after the proof under gas-8037's release); it signs `PqzVerifyRequest` for a withdraw and
@@ -773,7 +856,8 @@ checked at every dial, with no redirects followed; the SDK too refuses a non-HTT
 same. Neither signs a verdict. **One request signature is allowed:** for a pool withdraw whose context word names its
 address as `relayer`, the key of that address (for the node: the lane key it named there) signs that request's
 `PqzVerifyRequest` under `PURPOSE_PQZ_VERIFY_REQUEST` (owner Q1): typed, off chain, it authorizes nothing and gives the key no
-contract role.
+contract role. Before it signs, a node runs `pqz-offchain` on the withdraw's proof (its own check, so it never signs a junk
+proof a client handed it; the verifier still charges that subject's quota only after the proof check, VS-24).
 
 <a id="VS-72"></a>**10.3 The pool's PQZH relations.** On an `OFFCHAIN` pool token (ARCH-POS-31) the verifier serves the pool's
 PQZH relations under the op classes `poolNoteIn` (the hidden deposit's step 2, authenticated by its depositor signature,
@@ -781,7 +865,7 @@ PQZH relations under the op classes `poolNoteIn` (the hidden deposit's step 2, a
 depositor signature, `poolAuth`); `transfer` covers the deposit's step 1 (op 1 to the sink, `pqzAuth`). For `poolNoteOut` the
 verifier rebuilds the context word from `op.args` (the `PoolWithdraw` fields), compares it with the statement's, and takes
 `relayer` and `recipient` from it (VS-3). Their statement views, lengths, ids and the depositor signature's typed struct come
-from the pool's spec, which states whether that struct binds the proof (if not, VS-6 applies); this spec reserves the class
+from the pool's spec, whose depositor struct binds `proofHash` (C15, VS-6); this spec reserves the class
 names and applies every rule above. A request is never signed by the note's owner, whose identity the pool hides.
 
 ## 11. Vectors
@@ -792,13 +876,16 @@ clientkeys, `scaas-pqz-verifier`, the node and the Cloudflare Worker (headers, `
 
 - `requestId` from the `pqz/statement_*.json` rows and their proofs; the same request in JSON and ABI giving the same
   `requestId`, digests and verdict; an ABI form that does not re-encode to itself (`BAD_ENCODING`);
-- the `PqzAuth` digest of a statement in both forms (`pqz_auth = 1`, and 2 with `proofHash`), typehashes pinned like
-  `PqzVerdictTypehashIsPinned`; a `PqzVerifyRequest` digest for a withdraw and for a disclosure;
+- the `PqzAuth` digest of a statement with `proofHash`, in gas-8037's form (its row written in that round, VS-3), and the
+  op byte of each entry; a `PqzVerifyRequest` digest for a withdraw and for a disclosure, typehash pinned like
+  `PqzVerdictTypehashIsPinned`;
 - `PqzVerifierDescriptor` digests (one endpoint, two stores; a member row); a descriptor over each bound refused;
 - the request header AAD with its types; a sealed envelope with fixed randomness, its `envelopeId`, and an edited header that
   fails to open;
 - `replySecret`, `resultId` and `resultKey` for two members from one `replyMaster`; a result seal with a fixed nonce;
-- the framing and padding of both buckets' edges, a body whose last byte is `0x00`, a `len` past the bucket;
+- the framing and padding of both buckets' edges, a body whose last byte is `0x00`, a `len` past the bucket, a plaintext
+  whose length is no bucket; a non-zero value in a slot the class does not name (`BAD_REQUEST`);
+- descriptor selection: a higher version whose `validFrom` is ahead stored and not used, then used from its `validFrom`;
 - an `msig` assembly row (three parts out of order, threshold two, the expected `members` list) at version 0 and at version 1
   (the tag `0x0000000000000001`); a part after the threshold dropped; a part at a slot not accepted dropped; parts for two
   `verdictValidUntil` that never combine;
@@ -811,12 +898,12 @@ Only those the rules do not answer:
 | # | Question | Proposal |
 |---|---|---|
 | Q1 | Who signs a pool withdraw's request, which has no UA authority? | **Answered (owner 2026-11-30): as proposed**: the relayer the withdraw's context word binds, or the recipient; never the note's owner (VS-3, VS-71) |
-| Q2 | The subject's request signature (C1) is a second signature beside `pqzAuth`; for an `msig` subject a second round of members. Accept it, or take the op's own `pqzAuth` as the request signature for debits? | **Answered (owner 2026-11-30, replaces C1): reuse the operation's `pqzAuth`** (no second signature; convenient for users and `msig` subjects): the verifier authenticates a debit's request by the `PqzAuth` signature over the statement, as the token will on chain; the proof is not under it, so a statement takes a bounded number of failed proofs and a failure never blocks that statement's honest request; a request with no `pqzAuth` (a pool withdraw) is signed as Q1 says; `PqzAuth` gains `proofHash` in round gas-8037's contract release (owner 2026-11-30), so from that release the one signature binds the proof and the failed-proof bound is only for tokens of earlier releases (VS-3, VS-6) |
+| Q2 | The subject's request signature (C1) is a second signature beside `pqzAuth`; for an `msig` subject a second round of members. Accept it, or take the op's own `pqzAuth` as the request signature for debits? | **Answered (owner 2026-11-30, replaces C1): reuse the operation's `pqzAuth`** (no second signature; convenient for users and `msig` subjects): the verifier authenticates a debit's request by the `PqzAuth` signature over the statement, as the token will on chain; the proof is not under it, so a statement takes a bounded number of failed proofs and a failure never blocks that statement's honest request; a request with no `pqzAuth` (a pool withdraw) is signed as Q1 says; `PqzAuth` gains `proofHash` in round gas-8037's contract release (owner 2026-11-30), so from that release the one signature binds the proof and the failed-proof bound is only for tokens of earlier releases (VS-3, VS-6). **Amended by Q9 (owner 2026-11-30):** no earlier release is ever deployed, so no failed-proof bound remains |
 | Q3 | The request key in an off-chain descriptor (C3), or in an on-chain record (a registry change)? | **Answered (owner 2026-11-30): as proposed**: the request key in the signed off-chain descriptor (C3); no registry change |
 | Q4 | Which store adapters to specify in detail first? | **Answered (owner 2026-11-30): Cloudflare first** (the `http` adapter served by a Worker, VS-42, VS-43); the others later (research §5.4) |
 | Q5 | Member rotation of an `msig` verifier freezes the token until a transfer through the notice (VS-54). Accept, or a later contract change (the shape without accepted flags, or rotation within an `msig` id)? | **Answered (owner 2026-11-30): keep today's behaviour**: a member change refuses `PqzVerifierChanged()` until the verifier is re-assigned through the notice period (a safety check: the signer set cannot change without the owner and the holders' notice); documented, no contract change |
 | Q7 (research note) | Keep hex in the request envelope? | **Answered (owner 2026-11-30): both encodings accepted**: JSON with hex for the byte fields, and a binary encoding of the same named fields; every endpoint and store adapter takes both; a client may use either (VS-7) |
 | Q8 (research note) | Results on Arweave, given the cost? | **Answered (owner 2026-11-30): yes**, the decentralised path for results (small, public anyway) (VS-44) |
 | Q6 | May a client put a request into a permanent store at all (VS-39, VS-62)? | **Answered (owner 2026-11-30): yes**: a permanent store (Arweave) may hold requests as well as results, an option per deployment and client; the request stays sealed to its verifiers, and its permanence (harvest-now-decrypt-later against the hybrid KEM) is an accepted cost of that option; **except a disclosure request** (disclose-sender / -receiver / -auditor), whose content is never on chain: it never goes to a permanent store (owner 2026-11-30); a public testnet store (one that resets or prunes) does not count as permanent (owner 2026-11-30) (VS-39) |
-| Q9 | On a release without `PqzAuth.proofHash`, VS-6 cannot fully keep "never blocking": a party that received the same request (a hostile `msig` member, a forwarder the client chose) can post 4 junk proofs of that statement to another member before that member reads the client's envelope (a store poll is 2 s), and the honest proof is then `PROOF_LIMIT` for up to an hour; the client's only way out is a new op (a new statement, a new `pqzAuth`). From gas-8037's release on the case cannot arise. | Accept for releases before gas-8037 (every chain is test-only today); the alternative, serving those releases on the BUILT `/v1/pqz-verdict` only, drops the store transport for them |
-| Q10 | A `disclose` request must be sealed (C9) and a seal holds at most 1 MiB. A subject whose signature object exceeds ≈ 915,000 B in ABI (≈ 190 ML-DSA-87 leaf signatures, ≈ 260 ML-DSA-65, only a two-level `msig` subject; the decoder admits 256) cannot send one [estimate, VS-5]. | Refuse by name (`REQUEST_TOO_LARGE_FOR_SEAL`), no unsealed fallback |
+| Q9 | On a release without `PqzAuth.proofHash`, VS-6 could not fully keep "never blocking": a party that received the same request could post junk proofs of that statement to another member, and the honest proof was then `PROOF_LIMIT` for up to an hour. | **Answered (owner 2026-11-30): no release without `PqzAuth.proofHash` will ever be deployed**: every PQZ token is deployed from round gas-8037's release at the SCaaS testnet reset. The earlier-release path (`pqz_auth`'s old form, the failed-proof bound `PROOF_LIMIT`, `failed_proofs_max`) is removed; every request's authentication binds its proof (`pqzAuth` with `proofHash`, `poolAuth` with the pool struct's `proofHash`, or `PqzVerifyRequest`), and the ordinary rate limits stay (VS-6, VS-24) |
+| Q10 | A `disclose` request must be sealed (C9) and a seal holds at most 1 MiB. A subject whose signature object exceeds ≈ 915,000 B in ABI (≈ 190 ML-DSA-87 leaf signatures, ≈ 260 ML-DSA-65, only a two-level `msig` subject; the decoder admits 256) cannot send one [estimate, VS-5]. | **Answered (owner 2026-11-30): refused by name** (`REQUEST_TOO_LARGE_FOR_SEAL`), no unsealed fallback; every registered subject fits, because an `msig` registers only within the registry's `verifyBudget`, which bounds an authorizing `UASig` far below the seal (the bound in VS-5: at most 471,224 B, a disclosure request at most 619,096 B in ABI). A chunked seal (STREAM-style chunks with index, count and whole-plaintext digest in the associated data) is a later extension, not specified now. **Left for the owner, with numbers:** a native ERC-1271 member's signature has no length of its kind and is bounded only by CTR-UA-60's calldata floor, which keeps it inside the seal while `txGasCap ≤ 58,011,960`; on a chain with a larger cap such a subject meets the refusal |

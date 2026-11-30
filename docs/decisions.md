@@ -8024,7 +8024,7 @@ chain: it never goes to a permanent store; a public testnet store (one that rese
 permanent. A pool withdraw's request is signed by the relayer its
 context word binds or by the recipient, never by the note's owner; a debit's request is authenticated by the operation's own
 `pqzAuth` (no second signature), which gains `proofHash` in round gas-8037's contract release (the gas-8037 ruling of 2026-11-30, on branch `gas-8037`) so it
-binds the proof; on earlier releases a bounded number of failed proofs per statement, never blocking the honest request; each verifier's request key is in its signed off-chain descriptor (no registry change).
+binds the proof; no release without `proofHash` is ever deployed (every PQZ token is deployed from that release at the SCaaS testnet reset, owner 2026-11-30, the spec's Q9), so every request's authentication binds its proof and only the ordinary rate limits stay, with no failed-proof bound; each verifier's request key is in its signed off-chain descriptor (no registry change). A disclosure request too large for one seal is refused by name, with no unsealed fallback; every registered subject fits, an `msig` registering only within the registry's `verifyBudget` (owner 2026-11-30, the spec's Q10; the bound in its VS-5); a chunked seal is a later extension.
 **Status.** SPECIFIED as a direction; the spec (API of both transports, formats, the store adapter, the `msig` assembly)
 is PLANNED on branch `verifier-service`, with a Fable review. `scaas-pqz-verifier` today verifies and signs (BUILT); the
 service, store and `msig` assembly are not built.
