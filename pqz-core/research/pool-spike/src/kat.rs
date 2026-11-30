@@ -11,7 +11,11 @@ pub fn path() -> String {
     format!(
         "../../../smartcontracts/evm/test/research/pool/poseidon2q-kat-{}{}.json",
         crate::params::SET,
-        if crate::params::VARIANT == "p2" { "-p2" } else { "" }
+        if crate::params::VARIANT == "p2" {
+            "-p2"
+        } else {
+            ""
+        }
     )
 }
 

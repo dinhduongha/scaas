@@ -13,36 +13,50 @@ Tags: **[measured]** this repository measured it (file named), **[cited]** publi
 **[computed]** a formula over stated inputs, **[estimate]** a figure from stated assumptions.
 
 Code: `pqz-core/research/pool-spike/` (generator `gen_params.py`, reference `src/hash.rs`, vectors writer `pool_kat`),
-Solidity `smartcontracts/evm/test/research/pool/` (`Poseidon2Q.sol` generated, `PoolHashGas.t.sol`, the vectors
-`poseidon2q-kat.json`). Runs: `pqz-core/research/pool-spike/runs/2026-11-30-h1-*.txt`.
+Solidity `smartcontracts/evm/test/research/pool/` (per set and variant the generated `Poseidon2Q<TAG>[P2].sol` and
+`PoolHash<TAG>[P2].t.sol` on the shared `PoolHashBase.sol`, the vectors `poseidon2q-kat-<set>[-p2].json`). Runs:
+`pqz-core/research/pool-spike/runs/2026-11-30-fix-*.txt` (the review fix round, current), `2026-11-30-h1-*.txt` and
+`r3-*.txt` (earlier, kept as the record).
+
+**Review fix round (2026-11-30, after the Fable review of the spike, areas F, A, E):** the figures below are the fix
+round's unless marked as the record. Changes that move them: the Solidity permutation refuses words `≥ q` (+506 gas,
+§6); the sponge's capacity carries an IV and domain words (§3.2); the generator checks the internal layer's powers up to
+`R_P` (§5) and cross-checks the vectors itself; the Poseidon2-matrix variant is generated beside the default (§4.5);
+the SIS path is measured in Ligero (§7). All code is research code, UNAUDITED.
 
 ## 1. Result
 
-1. **Proposal**: a permutation `P` on `F_q^16`, `q = 2^42 − 215`, S-box `x^3`, **`R_F = 10` full rounds and `R_P = 32`
-   partial rounds** (192 S-boxes), an **MDS (Cauchy) external layer** and Poseidon2's internal layer `J + diag(μ)`;
+1. **Proposal (the default)**: a permutation `P` on `F_q^16`, `q = 2^42 − 215`, S-box `x^3`, **`R_F = 10` full rounds
+   and `R_P = 32` partial rounds** (192 S-boxes), an **MDS (Cauchy) external layer** and Poseidon2's internal layer
+   `J + diag(μ)`;
    tree nodes by Poseidon2's compression mode `C(l, r) = first 8 of P(l ‖ r) + (l ‖ r)`, other hashes by a sponge of rate
    8 and capacity 8 (336 bits). The round numbers are the Poseidon2 reference inequalities' minimum at 128 bits,
    `(R_F, R_P) = (6, 25)` [computed], plus an explicit margin of 4 full rounds and 25 % partial rounds (§4).
-2. **One deviation from "Poseidon2-type"**: the external (full-round) matrix is MDS instead of Poseidon2's
-   `circ(2M_4, M_4, M_4, M_4)`. Round skipping that exploits that non-MDS layer skips about `t / 4` full rounds at
-   `t = 16` (Merz, Rodríguez García, ePrint 2026/306), the reason the Ethereum Foundation's Poseidon Initiative moved
-   its 2026 programme to Poseidon1 with an MDS matrix [cited, §4.3]. In the circuit a linear layer costs nothing, so the
-   deviation costs only Solidity gas. **Controller call**, for the owner and the review.
-3. **Measured** (`n2048-kmax1024`; every PQZH set in §4.4 and §6): the Rust reference, one vector generator (`pool_kat`) and the Solidity agree on every row (12
-   permutations including all-zero, all `q − 1` and unit vectors, 4 compressions, a sponge per tag, the depth-32 tree
-   roots after 0–5 inserts); a mutated round constant in the Solidity turns both vector tests red. Forge (Amsterdam,
-   `isolate = true`): **134,240 gas per permutation**, 138,362 per compression, **5.29–5.35 M gas per depth-32 insert**
-   into a storage tree (frontier + 30 roots) [measured, `runs/2026-11-30-h1-forge.txt`]; at the default set
-   `n2304-kmax4096` (rounds (10, 35)) 137,641 per permutation and 5.47–5.53 M per insert [measured, R3]. That is 2–4× the note's
-   estimate of 35–60 k: the 11 dense 16 × 16 products of the MDS layer are about half of it (§6).
+2. **Two external layers, a token-creation option** (owner 2026-11-30, ARCH-POS-31 Change): the default's MDS matrix
+   instead of Poseidon2's `circ(2M_4, M_4, M_4, M_4)`, and that Poseidon2 matrix with full rounds added (§4.5). Round
+   skipping through the non-MDS layer skips about `t / 4` full rounds at `t = 16` (Merz, Rodríguez García, ePrint
+   2026/306), the reason the Ethereum Foundation's Poseidon Initiative moved its 2026 programme to Poseidon1 with an MDS
+   matrix [cited, §4.3]. The variant is `(14, R_P)`: cheaper in Solidity (89,490 against 138,147 gas per permutation at
+   the default set [measured]), dearer in the circuit (259 against 195 S-boxes), and the circuit side is what the
+   withdraws pay (§6).
+3. **Measured** (every PQZH set and both variants, §6): the Rust reference, the generator's own Python permutation
+   (`gen_params.py --check`) and the Solidity agree on every vector row (12 permutations including all-zero, all
+   `q − 1` and unit vectors, 4 compressions, a sponge per tag with its domain, the depth-32 tree roots after 0–5
+   inserts); a mutated constant in the Solidity turns the vector tests red, and words `≥ q` are refused. Forge
+   (Amsterdam, `isolate = true`) at the default set `n2304-kmax4096`, rounds (10, 35): **138,147 gas per permutation**,
+   142,423 per compression, **5.48–5.55 M gas per depth-32 insert** into a storage tree (frontier + 30 roots)
+   [measured, `runs/2026-11-30-fix-forge.txt`]; the variant (14, 35): 89,490 and 3.93–3.99 M. That is 2–4× the
+   note's estimate of 35–60 k: the 11 dense 16 × 16 products of the MDS layer are about half of the default's (§6).
 4. **Circuit**: 576 committed slots per permutation in Ligero (input, square and cube of each of the 192 S-boxes; the
    other state words stay linear forms) at `n2048-kmax1024`, 585 at `n2304-kmax4096`, 594 at `n2560-kmax16384`
-   [computed]; the measured relations (R1, R3) are in the anonymity note §6 and §9, one table per set: a public depth-32
-   withdraw is 38 rows, 186,968 B, 12.02 M regular gas at the default set `n2304-kmax4096` (170,998 B / 11.53 M at
-   `n2048-kmax1024`), the insert's execution binding.
-5. **SIS hash (H2)**, sized in §7 [estimate]: ring rank 1 already gives BKZ block size 774, but a tree level costs
-   ≈ 13,440 Ligero slots, ≈ 22× the algebraic hash, so a depth-32 withdraw path alone is ≈ 594 KB of proof, over the
-   2^24 calldata ceiling (only ≈ 8 levels fit). It helps only the contract side, as a precompile.
+   [computed]; the measured relations are in the anonymity note §6 and §9, one table per set: a public depth-32
+   withdraw is 38 rows, 186,264 B, 11.97 M regular gas at the default set `n2304-kmax4096`, where its two sides are
+   balanced (the standard side above the calldata floor by 516 gas); the floor binds at `n2560-kmax16384`, the insert's
+   execution at `n2048-kmax1024` (A-2, the anonymity note §6).
+5. **SIS hash (H2)**, sized in §7 and its path **measured** in Ligero (§7.1): ring rank 1 already gives BKZ block size
+   774 [estimate], but a tree level costs 5 slots per input bit position, so a depth-32 path alone is 569 rows,
+   **569,064 B of proof, 36.47 M regular gas** at `n2304-kmax4096` [measured bytes, computed gas], over 2^24; the deepest
+   tree that fits is 6 levels with the 1 M headroom, 7 within 2^24. It helps only the contract side, as a precompile.
 6. **Open**: an external review (requested, §8), quantum algebraic attacks (unstudied in the literature). The hash is per
    set (§4.4): generated and measured at the three PQZH sets; `n2816-kmax65536` has no PQZH and no permutation `x^3`.
 
@@ -53,8 +67,8 @@ Solidity `smartcontracts/evm/test/research/pool/` (`Poseidon2Q.sol` generated, `
 | Field | the set's `F_q` (§4.4; one hash per PQZH set); the analysis of §4.1 is written at `q = 2^42 − 215` (`n2048-kmax1024`), prime, `q − 1 = 2^3 · 19 · 43 · 431 · 1,561,243` | the Ligero field, so the hash is native to the proof (note §5) |
 | S-box | `x ↦ x^3`, a permutation since `gcd(3, q − 1) = 1` (checked by the generator and `tests/hash.rs`) | ARCH-POS-31 |
 | Width, rate, capacity | `t = 16`; sponge rate 8, capacity 8; digests of 8 elements (336 bits) | note §5; kept (§3.3) |
-| Rounds | `R_F = 10`, `R_P = 32` | this study, §4 |
-| External layer | 16 × 16 Cauchy matrix, MDS by construction | this study, §3.1 |
+| Rounds | `R_F = 10`, `R_P = 32` (variant: `R_F = 14`) | this study, §4 |
+| External layer | 16 × 16 Cauchy matrix, MDS by construction (variant: Poseidon2's `circ(2M_4, M_4, M_4, M_4)`, §4.5) | this study, §3.1; owner 2026-11-30 |
 | Internal layer | `J + diag(μ)` (Poseidon2) | Poseidon2 |
 | Constants | SHAKE256 of the label `SCAAS-POOL-HASH-Q42-T16-X3-V0` | this study, §5 |
 
@@ -75,11 +89,24 @@ that no `M_I^i` has an invariant subspace (§5), which the generator checks.
 
 - **Tree node**: `C(l, r) = first 8 words of P(l ‖ r) + (l ‖ r)` (Poseidon2's compression mode, the truncated
   permutation with feed-forward; ePrint 2023/323 §2). Empty leaf `0^8`, empty subtree roots `z_(h+1) = C(z_h, z_h)`.
-- **Sponge** `H_tag(m)` for fixed-length inputs: state 0; word 8 = tag, word 9 = `len(m)`; absorb 8 words by addition,
-  permute; output the first 8 words. Tags 1 = leaf, 2 = nullifier, 3 = address, 4 = commitment `c_w`. The length in
-  the capacity removes any need for padding; the tag separates the uses; neither appears in the compression.
-- Uses (working design of the spike, not a spec): `a = H_3(nk)` (1 permutation), `nf = H_2(nk ‖ ρ)` (2), leaf
-  `cm = H_1(v_lo, v_hi, label, a, ρ)` (26 words, 4), `c_w = H_4(w_lo, w_hi, ρ_w)` (10 words, 2), a tree level (1).
+- **Sponge** `H_tag(m)` for fixed-length inputs: state 0 except the capacity, word 8 = tag, word 9 = `len(m)`, words
+  10–15 = `IV + dom` (the generator's six-word IV from `SHAKE256(L ‖ "/iv")`, plus six domain words); absorb 8 words
+  by addition, permute; output the first 8 words. Tags 1 = leaf, 2 = nullifier, 3 = address, 4 = commitment `c_w`,
+  5 = association leaf, 6 = label. The length in the capacity removes any need for padding; the tag separates the uses.
+- **Domain words** (review E-4, F-1): `dom` is the pool's constant `π` (six words the contract derives once from its
+  chain and token) for the leaf, `c_w`, the label and the association leaf; the nullifier's is `π` with the leaf index
+  added to its word 0; the address `H_3(nk)` has `dom = 0`, so one static address serves every pool. The index in the
+  capacity is a full-state first block: generically a collision still needs a collision of the capacity after the
+  first permutation, so no slot, row or permutation is spent on it (in the circuit the capacity words are constants or
+  the linear form `Σ 2^i b_i` of the committed path bits).
+- **Compression and sponge** (review F-6): a one-block sponge is `H_tag(m) = C(m, cap) − m` with `cap` the full
+  capacity above, so a tree node equals a sponge output only if its right child is that capacity, a fixed
+  pseudo-random digest (the IV makes it so; before the review round it was `(tag, len, 0^6)`): finding such a node is a
+  preimage problem, and the fixed depth rules out a leaf read as a node. A test checks that `C(m, (tag, len, 0^6)) − m`
+  is no sponge output.
+- Uses (working design of the spike, not a spec): `a = H_3(nk)` (1 permutation), `nf = H_2(nk ‖ ρ)` with the pool and
+  the index (2; the ragequit option `Creator`: `H_2(ρ)`, 1), leaf `cm = H_1(v_lo, v_hi, label, a, ρ)` (26 words, 4),
+  `c_w = H_4(w_lo, w_hi, ρ_w)` (10 words, 2), the association leaf `H_5(label)` (1), a tree level (1).
 
 ### 3.3 Width and capacity
 
@@ -140,12 +167,19 @@ BLS12-381 by interpolation; the 2026 programme targets Poseidon1 over KoalaBear 
 
 ### 4.3 The margin and the external layer
 
-- **External layer MDS.** The slides' argument (informal, after Merz and Rodríguez García): a trail skipping `m`
-  rounds of an SPN with branch number `b` needs `b ≤ …`; an MDS layer (`b = t + 1`) rules out a 4-round skip, a 3-round
-  skip "is still open" and none is known. Poseidon2's `circ(2M_4, M_4, M_4, M_4)` is not MDS, and the attack skips
-  about `t / 4` full rounds through it. Replacing it removes the attack's lever at no circuit cost.
+- **External layer MDS.** An informal argument [cited, informal, unpublished]: a trail skipping `m` rounds of an SPN
+  with branch number `b` needs `b ≤ …`; an MDS layer (`b = t + 1`) rules out a 4-round skip, and a 3-round skip "is
+  still open"; none is known. It is stated on D. Khovratovich's Poseidon Initiative 2026 slides, which say they were
+  generated by an AI assistant from prompts; Rodríguez García's own deck calls the MDS argument "informal (and
+  incomplete!)". It is not a theorem of Merz and Rodríguez García (review F-7: the earlier wording credited it to
+  them). Poseidon2's `circ(2M_4, M_4, M_4, M_4)` is not MDS, and the published attack skips about `t / 4` full rounds
+  through it. Replacing it removes the attack's lever at no circuit cost.
 - **`R_F = 6 + 4 = 10`.** The standard 2 extra full rounds, plus 2 so that an open 3-round skip under MDS leaves 7 ≥ 6
-  effective full rounds (the statistical bound).
+  effective full rounds (the statistical bound). These 2 rounds are this note's own margin argument, resting on the
+  informal argument above, for the external review.
+- **Neither family's record transfers by itself** (review F-7): the default (a Cauchy external layer with Poseidon2's
+  internal layer) is neither Poseidon1 nor Poseidon2, so the bounty records of either apply only as evidence, not as
+  the instance's own (§8.1).
 - **`R_P = ⌈1.25 · 25⌉ = 32`.** The reference adds 7.5 %. The binding bound at this `q` is interpolation, which the
   Graeffe papers made 2^13 cheaper in practice, and the CICO records of 2025–26 (2026/150, 2026/1692) move faster on
   partial rounds than on full ones; 25 % is this study's judgment, to be checked by the review.
@@ -170,6 +204,34 @@ round per ≈ 1.6 bits). `n2816-kmax65536` is reported, not forced: it has no PQ
 withdraw proof exists there, and `x^3` is not a permutation of its field (a pool there would need `α = 5` or `7` and a
 study of its own).
 
+### 4.5 The Poseidon2-matrix variant (owner 2026-11-30: a token-creation option)
+
+Poseidon2's own external layer `circ(2M_4, M_4, M_4, M_4)` (`M_4 = [[5,7,1,3],[4,6,1,1],[1,3,5,7],[1,1,4,6]]`, ePrint
+2023/323 §5.1), the default's internal layer, constants and IV from its own label `SCAAS-POOL-HASH-Q<bits>-T16-X3-P2-V0`.
+
+- **`R_F = 10 + 4 = 14`.** The published round skipping through this non-MDS layer removes about `t / 4 = 4` full rounds
+  at `t = 16` (ePrint 2026/306) [cited]; the variant adds those 4 to the default's 10, so after the published skip it
+  keeps the default's 10 effective full rounds and with them the default's whole margin (the statistical 6, the
+  reference's +2, and the +2 against a further open skip). A skip longer than the published one would eat into that
+  margin as an open 3-round skip would under MDS; §8.1 asks the review for both.
+- **`R_P` as the default**: the skip acts on full rounds through the external layer; the partial rounds and the
+  internal layer are the default's, and so is the argument for them (the interpolation bound, +25 %).
+- **Checks** (`gen_params.py`): `M_4` is MDS mod `q` (every square minor nonzero), the external layer is invertible mod
+  `q`, and the internal layer passes the default's invariant-subspace check for every power up to `max(2t, R_P)`. The
+  external layer is not MDS (that is the attack's lever, which the added rounds cover) and needs no subspace check: every
+  word passes an S-box in a full round.
+
+| Set | Variant rounds | S-boxes | Permutation, Solidity | Depth-32 insert, Solidity |
+|---|---|---|---|---|
+| **`n2304-kmax4096`** | (14, 35) | 259 | 89,490 | 3,926,547–3,988,468 |
+| `n2560-kmax16384` | (14, 38) | 262 | 92,862 | 4,034,535–4,096,444 |
+| `n2048-kmax1024` | (14, 32) | 256 | 86,118 | 3,818,619–3,880,516 |
+
+[measured, `runs/2026-11-30-fix-forge.txt`] In the circuit each S-box is 3 slots, so the variant costs 64 more S-boxes
+(192 slots) per permutation; at the default set the relations grow by 9 rows ((a)) to 12 rows ((b)), and the floor
+binds, so its withdraws are dearer (the anonymity note §6: (a) 12.37 M against 11.97 M, (e) 16.46 M against 16.00 M);
+its cheaper insert gains on the standard side only.
+
 ## 5. Constants and matrices (deterministic)
 
 `gen_params.py` (stdlib only) derives everything from the set's label `L = SCAAS-POOL-HASH-Q<bits>-T16-X3-V0` (`bits` =
@@ -183,7 +245,8 @@ the bit length of `q − 1`, `pqz-stmt`'s `LOG2Q`: `Q42`, `Q46`, `Q50`):
   12 (`n2560`).
 - **`μ`**: try `k = 0, 1, …`: 16 elements of `SHAKE256(L ‖ "/mu" ‖ be32(k))`; accept if the condition holds. Accepted at
   `k = 20` (`n2048`), 27 (`n2304`), 6 (`n2560`).
-- **Condition** (Poseidon2's `check_minpoly_condition`, applied to both matrices): for every `i = 1 … 2t`, the
+- **Condition** (Poseidon2's `check_minpoly_condition`, applied to both matrices): for every `i = 1 … max(2t, R_P)`
+  (review F-8: before, `2t = 32`, below `R_P` = 35 and 38; the accepted matrices do not change), the
   characteristic polynomial of `M^i` (Faddeev–LeVerrier) is irreducible of degree 16 over `F_q` (Rabin's test:
   `x^(q^16) ≡ x mod f` and `gcd(x^(q^8) − x, f) = 1`). Then the minimal polynomial is that polynomial, and no `M^i` has
   a nontrivial invariant subspace, which rules out the infinitely long subspace trails of Grassi, Rechberger,
@@ -192,44 +255,42 @@ the bit length of `q − 1`, `pqz-stmt`'s `LOG2Q`: `Q42`, `Q46`, `Q50`):
 - **Controls** run on every generation: Rabin's test rejects products of factors of degrees 8 + 8 and 3 + 13; the
   characteristic polynomial annihilates its matrix (Cayley–Hamilton). `gen_params.py --check` regenerates every set's
   outputs (Rust constants, Solidity library, forge test) and requires them byte-identical.
-- **Cross-checks**: the generator's own Python permutation (used only for the empty-subtree roots it embeds in the
-  Solidity) equals the Rust reference on all 12 vector rows, and the Solidity's empty root and five tree roots equal the
-  Rust tree's.
+- **IV**: six elements of `SHAKE256(L ‖ "/iv")` (§3.2).
+- **Cross-checks** (review A-6: now committed): `gen_params.py --check` evaluates every permutation, compression and
+  sponge row of each set's vectors (both variants) with the generator's own Python permutation and refuses any
+  difference; forge reads the same rows, and the Solidity's empty root and five tree roots equal the Rust tree's.
 
 ## 6. Measured costs
 
-**Per set** (R3; Foundry 1.9.0; the shared harness `PoolHashBase.sol` bound per set by the generated `PoolHash<TAG>.t.sol`)
-[measured, `runs/2026-11-30-r3-forge.txt`]:
+**Per set and variant** (the review fix round; Foundry 1.9.0; one harness at every set, the shared `PoolHashBase.sol`
+bound per set by the generated `PoolHash<TAG>[P2].t.sol`; every permutation refuses words `≥ q`, which adds 506 gas
+per permutation against R3) [measured, `runs/2026-11-30-fix-forge.txt`]:
 
-| Set | Rounds | Permutation | Compression | Depth-32 insert (1st; 2nd–8th) | Circuit slots per permutation |
+| Set | Variant, rounds | Permutation | Compression | Depth-32 insert (1st; 2nd–8th) | Circuit slots per permutation |
 |---|---|---|---|---|---|
-| **`n2304-kmax4096`** (default) | (10, 35) | **137,641** | 141,917 | 5,529,300; 5,467,379–5,508,834 | 585 [computed] |
-| `n2560-kmax16384` | (10, 38) | 141,013 | 145,289 | 5,637,276; 5,575,367–5,616,822 | 594 [computed] |
-| `n2048-kmax1024` | (10, 32) | 134,269 | 138,545 | 5,421,348; 5,359,451–5,400,906 | 576 [computed] |
+| **`n2304-kmax4096`** (default) | MDS (10, 35) | **138,147** | 142,423 | 5,545,492; 5,483,571–5,525,026 | 585 [computed] |
+| **`n2304-kmax4096`** | P2 (14, 35) | 89,490 | 93,766 | 3,988,468; 3,926,547–3,968,002 | 777 [computed] |
+| `n2560-kmax16384` | MDS (10, 38) | 141,519 | 145,795 | 5,653,468; 5,591,559–5,633,014 | 594 [computed] |
+| `n2560-kmax16384` | P2 (14, 38) | 92,862 | 97,138 | 4,096,444; 4,034,535–4,075,990 | 786 [computed] |
+| `n2048-kmax1024` | MDS (10, 32) | 134,775 | 139,051 | 5,437,540; 5,375,643–5,417,098 | 576 [computed] |
+| `n2048-kmax1024` | P2 (14, 32) | 86,118 | 90,394 | 3,880,516; 3,818,619–3,860,074 | 768 [computed] |
 
-The shared harness adds a virtual call per hash and generic digest packing: at `n2048` it measures 29 gas more per
-permutation and ≈ 70 k more per insert than H1's direct harness, whose figures below stay the H1 measurement. The cost
-grows with the partial rounds only (the dense external layer is the same 11 products at every set).
+The cost grows with the partial rounds only for a given variant (the external layer is the same at every set). The
+first measurement (H1, `runs/2026-11-30-h1-forge.txt`, 134,240 / 5.29–5.35 M at `n2048-kmax1024`) used a direct
+harness that is no longer in the tree (review A-5); every figure in these notes is the shared harness's.
 
-**`n2048-kmax1024`, H1** (the first measurement, direct harness):
-
-| Item | Figure | Tag |
-|---|---|---|
-| Permutation, Solidity (generated Yul, constants as immediates, one `mod` per accumulated row) | 134,240 gas (10 in one call: 1,341,599) | [measured] `runs/2026-11-30-h1-forge.txt` |
-| Compression, Solidity | 138,362 gas | [measured] |
-| Depth-32 insert into a storage tree (frontier of 32 digests in 2 slots each, a ring of the last 30 roots), whole isolated call | 5,350,617 (first), 5,289,427–5,330,400 (2nd–8th) | [measured] |
-| Of which the 32 compressions | ≈ 4.43 M | [computed] 32 × 138,362 |
-| Circuit slots per permutation (Ligero) | 576 (192 × input, square, cube) | [computed]; R1 measures the relations |
-
-Where the Solidity gas goes [estimate from the code's shape]: 11 products by the dense `M_E` (256 multiply-adds each)
-≈ half, the 32 partial rounds (16 multiply-adds and a sum each) ≈ a sixth, the cubes and constants the rest. Levers, none
-built: (a) Poseidon2's external matrix would cut the full-round products ≈ 4× but reopens the round skipping of §4.2;
-(b) a hash precompile op (the same permutation natively: microseconds) would make the insert a few hundred thousand
-gas; (c) **a proof-checked insert**: the withdraw circuit proves the new root from the stored frontier (+32
-permutations) and the contract writes the root without hashing, against ≈ 5.3 M of execution. Measured in R1
-(`runs/2026-11-30-r1-measure.txt`): +27 rows, 190,280 B against 170,998 B, 12.23 M regular against 11.53 M for the
-plain insert [measured bytes, computed gas]: the calldata floor it adds outweighs the execution it saves, so (c) is not
-a gain at this hash cost.
+Where the default's Solidity gas goes [estimate from the code's shape]: 11 products by the dense `M_E` (256
+multiply-adds each) ≈ half, the partial rounds (16 multiply-adds and a sum each) ≈ a sixth, the cubes and constants the
+rest; the variant's structured layer replaces the first part (35 % less per permutation, measured). Levers:
+(a) the Poseidon2-matrix variant: built (§4.5), a token-creation option; (b) a hash precompile op (the same permutation
+natively: microseconds) would make the insert a few hundred thousand gas; its gain on a withdraw is small where the
+calldata floor binds (review A-2): at the default set the public withdraw's two sides are within 516 gas, so a free
+insert lowers it to the floor, ≈ nothing; at `n2560-kmax16384` the floor binds already; at `n2048-kmax1024` it saves
+≈ 0.59 M; its real gain is the public deposit and every other insert (≈ 5.5 M each); (c) a proof-checked insert (the
+withdraw proves the new root from the stored frontier, the contract writes it without hashing): **unsound as
+written and dropped** (review F-9): the relation output only the new root, and nothing bound the new frontier node the
+contract must store at the lowest zero bit of the index; it also cost more than the plain insert (R1: +27 rows,
+12.23 M against 11.53 M at `n2048-kmax1024` [the record]). Taking it up again needs that node bound.
 
 ## 7. The SIS (Ajtai) hash, the second choice: sizing (H2)
 
@@ -256,6 +317,26 @@ additions each, at 1–2 additions per ns scalar (no NTT: `q − 1` has only `2^
 check left out) and one path-select product per bit position (bit replica, difference, product): 5 slots per bit
 position, `42 N` positions; proof = 144.7 KB fixed + 726 B per row of 695 slots (note §6) [measured inputs].
 
+### 7.1 The path measured in Ligero (the review fix round)
+
+The ARCH-POS-31 Change asks a spike to measure the SIS relation in Ligero. `pool-spike/src/sis.rs` builds the path at
+`n = 1` at the default set `n2304-kmax4096` (64 coefficients of 46 bits, `A` of 92 ring elements): per level the path
+bit, the sibling's bits and the current node's bits (the previous output's decomposition) as boolean slots, one
+selection product per bit position, and the ring row `A x = y` (5 slots per bit position, as the model); the
+decomposition is not proven canonical, as in the model, so the figures are a lower bound for a full check. Proved
+and verified [measured bytes, computed gas; `runs/2026-11-30-fix-sis.txt`; execution: H2's scalar 123,519 gas per
+node, an estimate]:
+
+| Depth | Rows | Proof | Regular gas | Fits 2^24 with 1 M headroom |
+|---|---|---|---|---|
+| 32 | 569 | **569,064 B** | **36.47 M** | no |
+| 6 (the largest with the headroom) | 109 | 237,256 B | 15.24 M | yes |
+| 7 (the largest within 2^24, by its bound 252,328 B) | 125 | — | 16.20 M | no headroom |
+
+It replaces the estimate of ≈ 594 KB / ≈ 38 M / ≈ 8 levels (H2 at `n2048-kmax1024`): the measured path is a little
+smaller per level than the model's rows, and the deepest tree that fits is 6 levels with the headroom. The path alone:
+a withdraw adds its leaf, nullifier and conservation rows.
+
 **Reading.**
 
 1. `n = 1` is ample: block size 774 against the repository's 450 target for PQZ's lattice instances; larger `n` buys
@@ -263,21 +344,26 @@ position, `42 N` positions; proof = 144.7 KB fixed + 726 B per row of 695 slots 
 2. **The circuit is the obstacle, not the contract.** Even at `n = 1` a tree level costs ≈ 13,440 Ligero slots
    against ≈ 610 for the algebraic hash (576 for the permutation, the rest the selection), ≈ 22×: a depth-32 withdraw
    path is ≈ 594 KB of proof, over the 261,909 B calldata ceiling of 2^24 under EIP-7976. At `n = 1` only a tree of
-   about 8 levels fits the ceiling with nothing else in the proof. Ligero's linear cost per bit is why: the SIS hash is
+   about 8 levels fits the ceiling with nothing else in the proof [estimate; measured since, §7.1: 6 levels with the
+   headroom, 7 within 2^24]. Ligero's linear cost per bit is why: the SIS hash is
    linear over `F_q` but its input must be committed bit by bit.
 3. **The contract side gains little**: a vectorised precompile at ≈ 11 k gas per node would make the insert ≈ 0.35 M
    against 5.3 M for the Solidity algebraic hash (§6); a precompile for the algebraic permutation itself (≈ 3,500
    field products, a few µs, ≈ 1–2 k gas per node [estimate]) gains the same and keeps the circuit small.
 4. So the SIS row of ARCH-POS-31 does not give a pool that fits 2^24 on its own; it would need a different proof
-   system for membership (a lattice-native one, the note's §6 says LNP22 does not fit either) or a tree of depth ≤ 8.
+   system for membership (a lattice-native one, the note's §6 says LNP22 does not fit either) or a tree of depth ≤ 6
+   (§7.1).
    This is a finding for the owner, not a decision.
 
 ## 8. Open points
 
-1. **External review (requested).** Before any spec, an external cryptanalysis review of this instance: the round
-   numbers and margin of §4, the MDS change of §4.3, the compression and sponge modes of §3.2 (2025/954 and 2026/306
-   show that mode-level attacks can be cheaper than CICO), and the constants' generation of §5. The repository's own
-   review (Fable, per ARCH-POS-14) comes first; neither replaces the other.
+1. **External review (requested).** Before any spec, an external cryptanalysis review of both variants: the round
+   numbers and margins of §4 and §4.5, the MDS change of §4.3 and its informal basis (the 2 extra full rounds rest on an
+   unpublished, informal argument, F-7), that the default is neither Poseidon1 nor Poseidon2 so neither family's
+   bounty record is its own, the compression and sponge modes and their domain words of §3.2 (2025/954 and 2026/306
+   show that mode-level attacks can be cheaper than CICO; the index in the nullifier's capacity), and the constants'
+   generation of §5. The repository's own review (Fable, per ARCH-POS-14) came first (2026-11-30, its findings fixed
+   in the fix round); neither replaces the other.
 2. **Quantum algebraic attacks**: Grover-accelerated algebraic or hybrid attacks on arithmetization-oriented hashes are
    "largely unexplored" (Poseidon Initiative 2026 slides) [cited]; the generic quantum bounds of §3.3 hold, the
    algebraic margin against a quantum adversary is not argued here.
@@ -285,7 +371,8 @@ position, `42 N` positions; proof = 144.7 KB fixed + 726 B per row of 695 slots 
    Graz, Poseidon Initiative grant list) should be run at `(q, t, α) = (2^42 − 215, 16, 3)`.
 4. **The field per set** (§4.4): one hash per `q`, generated for the three PQZH sets; `n2816-kmax65536` would need another
    S-box and its own study, and has no PQZH anyway.
-5. **Gas**: 134 k per permutation is above the note's estimate; the levers of §6 are open, (c) changes the relation.
+5. **Gas**: 138 k per permutation (the default) is above the note's estimate; the variant is the built lever (§4.5),
+   the hash precompile the other (§6); the proof-checked insert is dropped.
 
 ## 9. Sources
 
