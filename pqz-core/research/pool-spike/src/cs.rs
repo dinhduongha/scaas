@@ -281,8 +281,10 @@ impl B {
             sq.push(z);
         }
         let b2 = (bound * bound) as i64;
-        let l2: i64 = xs.iter().map(|x| x * x).sum();
-        let slack = self.free(Fq::from_i64(b2 - l2));
+        let l2 = xs
+            .iter()
+            .fold(Fq::ZERO, |a, &x| a + Fq::from_i64(x) * Fq::from_i64(x));
+        let slack = self.free(Fq::from_i64(b2) - l2);
         self.range(&slack, blen(b2 as usize), 0);
         let s = sum(&sq).add(&slack);
         self.eq_pub(&s, Fq(b2 as u64));
@@ -322,8 +324,11 @@ impl B {
                 }
             }
         }
-        let l2: i64 = xs.iter().map(|x| x * x).sum();
-        let slack = self.free(Fq::from_i64(g.b2 - l2));
+        // the slack in the field (a cheat's value may square past i64)
+        let l2 = xs
+            .iter()
+            .fold(Fq::ZERO, |a, &x| a + Fq::from_i64(x) * Fq::from_i64(x));
+        let slack = self.free(Fq::from_i64(g.b2) - l2);
         self.range(&slack, blen(g.b2 as usize), 0);
         self.bigs.push(Big {
             slack: slack.t[0].0,

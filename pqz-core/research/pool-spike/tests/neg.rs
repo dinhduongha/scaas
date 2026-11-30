@@ -229,7 +229,7 @@ fn big_group_out_of_range_refused() {
     let q = pqzh_ligero::fq::Q as u128;
     let x = (1u128..)
         .find_map(|k| {
-            let x = ((k * q) as f64).sqrt() as u128 + 1;
+            let x = (k * q).isqrt() + 1;
             (x * x)
                 .checked_sub(k * q)
                 .filter(|&d| d <= b * b)

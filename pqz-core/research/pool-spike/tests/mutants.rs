@@ -192,7 +192,7 @@ fn mutants() {
             let (b, q) = (pqzh_ligero::set::BETA_E as u128, pqzh_ligero::fq::Q as u128);
             let x = (1u128..)
                 .find_map(|k| {
-                    let x = ((k * q) as f64).sqrt() as u128 + 1;
+                    let x = (k * q).isqrt() + 1;
                     (x * x)
                         .checked_sub(k * q)
                         .filter(|&d| d <= b * b)
