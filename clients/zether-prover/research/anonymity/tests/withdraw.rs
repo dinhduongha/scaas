@@ -146,3 +146,38 @@ fn pool_transcript_pins_widths_and_equals_jellyfish() {
     let q = Snark::prove::<_, _, SolidityTranscript>(&mut prover_rng(), &c, &pk, None).unwrap();
     Snark::verify::<PoolTranscript>(&vk, &pi, &q, None).unwrap();
 }
+
+/// F-2 (faerie gold): two leaves with one opening `(v, label, a, rho)` at positions 2 and 3. The nullifier carries the
+/// position, so the two notes have two nullifiers and the circuit for the note at 3 refuses the nullifier of the one
+/// at 2 (without the position, spending one would make the other unspendable).
+#[test]
+fn nullifier_bound_to_position() {
+    use zether_anonymity_spike::circuit::{leaf, owner};
+    use zether_anonymity_spike::tree::Tree;
+    let mut w2 = example_witness();
+    let note = leaf(Fr::from(w2.v), w2.label, owner(w2.nk), w2.rho);
+    let mut t = Tree::new();
+    for i in 0..5u64 {
+        t.insert(if i == 2 || i == 3 {
+            note
+        } else {
+            Fr::from(100 + i)
+        });
+    }
+    (w2.path, w2.bits) = t.path(2);
+    w2.root = t.root();
+    let mut w3 = w2.clone();
+    (w3.path, w3.bits) = t.path(3);
+    let (nf2, nf3) = (w2.public_inputs()[1], w3.public_inputs()[1]);
+    assert_ne!(nf2, nf3, "two notes with one opening share a nullifier");
+    build(&w3)
+        .unwrap()
+        .check_circuit_satisfiability(&w3.public_inputs())
+        .unwrap();
+    let mut pi = w3.public_inputs();
+    pi[1] = nf2;
+    assert!(constrain(&w3, pi)
+        .unwrap()
+        .check_circuit_satisfiability(&pi)
+        .is_err());
+}

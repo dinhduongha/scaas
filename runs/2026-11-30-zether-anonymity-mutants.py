@@ -40,6 +40,15 @@ FX_RECIPIENT = "address(0x1111111111111111111111111111111111111111)"
 FX_RELAYER = "address(0x2222222222222222222222222222222222222222)"
 MUTANTS = [
     (
+        "circuit: the nullifier from rho, not the position (native and circuit)",
+        [
+            (C, "    let nf_c = ph.hash2(&mut c, TAG_NF, nk, index)?;\n", "    let nf_c = ph.hash2(&mut c, TAG_NF, nk, rho)?;\n"),
+            (C, "            nullifier(self.nk, self.index()),\n", "            hash2(TAG_NF, self.nk, self.rho),\n"),
+        ],
+        rs("nullifier_bound_to_position"),
+        "nullifier_bound_to_position",
+    ),
+    (
         "transcript: domain_size at the 32-bit width",
         [
             (

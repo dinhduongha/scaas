@@ -2,7 +2,7 @@
 //! The withdraw relation of grade Z-c (Zether note §4.3, PQZ note §4.1 / §4.3) in Jellyfish's TurboPlonk.
 //! Public inputs, in this order: `root, nf, changeLeaf, w, fee, ctx`. Witness: the note `(v, label, nk, rho)`, its path,
 //! the change note's `(rho2, owner2)`. Constraints: `a = hash2(OWNER, nk, 0)`, `cm = leaf(v, label, a, rho)` under `root`,
-//! `nf = hash2(NF, nk, rho)`, `change = v - w - fee` with `w`, `fee`, `change` in `[0, 2^64)`,
+//! `nf = hash2(NF, nk, index)` (`index` the leaf's position, packed from the path bits), `change = v - w - fee` with `w`, `fee`, `change` in `[0, 2^64)`,
 //! `changeLeaf = leaf(change, label, owner2, rho2)`; `ctx` (recipient, amount, relayer, fee) is bound as a public input.
 
 use crate::poseidon::{
@@ -132,6 +132,31 @@ fn leaf_gadget(
     h.hash2(c, TAG_LEAF, l, r)
 }
 
+/// `sum_h 2^h bits[h]`: one gate for the first four bits, then one per three (11 gates for 32 bits).
+fn pack_bits(c: &mut PlonkCircuit<Fr>, bits: &[Variable]) -> Result<Variable, CircuitError> {
+    let pow = |h: usize| Fr::from(1u64 << h);
+    let mut acc = c.lc(
+        &[bits[0], bits[1], bits[2], bits[3]],
+        &[pow(0), pow(1), pow(2), pow(3)],
+    )?;
+    let zero = c.zero();
+    for h in (4..bits.len()).step_by(3) {
+        let w = |k: usize| bits.get(h + k).copied().unwrap_or(zero);
+        let q = |k: usize| {
+            if h + k < bits.len() {
+                pow(h + k)
+            } else {
+                Fr::zero()
+            }
+        };
+        acc = c.lc(
+            &[acc, w(0), w(1), w(2)],
+            &[Fr::from(1u64), q(0), q(1), q(2)],
+        )?;
+    }
+    Ok(acc)
+}
+
 /// The native leaf: `hash2(LEAF, hash2(PAIR, v, label), hash2(PAIR, owner, rho))`.
 pub fn leaf(v: Fr, label: Fr, owner: Fr, rho: Fr) -> Fr {
     hash2(
@@ -145,8 +170,9 @@ pub fn owner(nk: Fr) -> Fr {
     hash2(TAG_OWNER, nk, Fr::zero())
 }
 
-pub fn nullifier(nk: Fr, rho: Fr) -> Fr {
-    hash2(TAG_NF, nk, rho)
+/// The nullifier binds the note's position (F-2): two leaves with one opening have two nullifiers.
+pub fn nullifier(nk: Fr, index: u64) -> Fr {
+    hash2(TAG_NF, nk, Fr::from(index))
 }
 
 #[derive(Clone)]
@@ -166,6 +192,11 @@ pub struct WithdrawWitness {
 }
 
 impl WithdrawWitness {
+    /// The leaf's position: the path bits, bit `h` = level `h`.
+    pub fn index(&self) -> u64 {
+        (0..DEPTH).map(|h| (self.bits[h] as u64) << h).sum()
+    }
+
     pub fn change(&self) -> Fr {
         Fr::from(self.v) - Fr::from(self.w) - Fr::from(self.fee)
     }
@@ -178,7 +209,7 @@ impl WithdrawWitness {
     pub fn public_inputs(&self) -> [Fr; 6] {
         [
             self.root,
-            nullifier(self.nk, self.rho),
+            nullifier(self.nk, self.index()),
             self.change_leaf(),
             Fr::from(self.w),
             Fr::from(self.fee),
@@ -213,9 +244,11 @@ pub fn constrain(wit: &WithdrawWitness, pi: [Fr; 6]) -> Result<PlonkCircuit<Fr>,
     let a = ph.hash2(&mut c, TAG_OWNER, nk, zero)?;
     let mut cur = leaf_gadget(&mut c, &ph, v, label, a, rho)?;
     let minus_one = -Fr::from(1u64);
+    let mut bits = Vec::with_capacity(DEPTH);
     for h in 0..DEPTH {
         let sib = c.create_variable(wit.path[h])?;
         let b: BoolVar = c.create_boolean_variable(wit.bits[h])?;
+        bits.push(b.into());
         let left = c.conditional_select(b, cur, sib)?;
         // right = cur + sib - left, one gate
         let right = c.lc(
@@ -226,7 +259,8 @@ pub fn constrain(wit: &WithdrawWitness, pi: [Fr; 6]) -> Result<PlonkCircuit<Fr>,
     }
     c.enforce_equal(cur, root)?;
 
-    let nf_c = ph.hash2(&mut c, TAG_NF, nk, rho)?;
+    let index = pack_bits(&mut c, &bits)?;
+    let nf_c = ph.hash2(&mut c, TAG_NF, nk, index)?;
     c.enforce_equal(nf_c, nf)?;
 
     let spent = c.add(w, fee)?;
