@@ -340,6 +340,20 @@ class Smoke(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(next(x for x in await ps.list() if x.id == work.id).protected)
         await sdk.vault().generate(s.Generate(label="Main", vault_passphrase=secret(PASS)))
         self.assertEqual(len(await sdk.vault().seeds()), 1, "control: the Sdk answers before the lock")
+        # review D-3: the key-lock calls bound with W7 run through the generated lowering: an imported key under its own
+        # passphrase (`ImportKey.key_passphrase`), locked, a wrong passphrase refused by code, the right one unlocks it
+        seed_id = (await sdk.vault().seeds())[0].id
+        kp = "a key passphrase 11"
+        raw = bytearray(bytes.fromhex("4c0883a69102937d6231471b5dbb6204fe5129617082792ae468d01a3f362318"))
+        k = s.secret_new(len(raw))
+        copy.write(s.secret_id(k), raw)
+        key = await sdk.vault().import_key(
+            s.ImportKey(seed=seed_id, network="evm", secret=k, vault_passphrase=secret(PASS), key_passphrase=secret(kp))
+        )
+        await sdk.vault().lock_key(seed_id, key)
+        wrong = await failure(sdk.vault().unlock_key(seed_id, key, s.Unlock.PASSPHRASE(secret("not the one 11"))))
+        self.assertNotEqual(wrong, "Ok")
+        await sdk.vault().unlock_key(seed_id, key, s.Unlock.PASSPHRASE(secret(kp)))
         self.assertEqual(await sdk.vault().lock_all(), [], "control: a call of the Sdk alone, before the lock")
         await p.lock()
         # the Sdk itself closed (a call that reads no store), not only the user profile's store

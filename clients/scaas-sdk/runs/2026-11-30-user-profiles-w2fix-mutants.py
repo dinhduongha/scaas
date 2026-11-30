@@ -140,7 +140,16 @@ RESEAL = (
     "cd clients/scaas-profile && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 "
     "--features test-hooks --test reseal -- platform_key_left_by_a_reseal_is_removed_at_open"
 )
+PQC_E2E = (
+    "cd clients/pqchat-core && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 "
+    "--features vectors,user-profile --test e2e -- --ignored --test-threads 1 e2e_two_instances_two_profiles"
+)
 MUTANTS += [
+    (
+        "C-3: the own chain's counter not advanced (a counter reused)",
+        [("clients/pqchat-core/src/chain_state.rs", "                Ok(n + 1)\n", "                Ok(n)\n")],
+        PQC_E2E,
+    ),
     (
         "EXTRA (i): the refusal's reason not kept",
         [

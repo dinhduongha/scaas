@@ -3330,7 +3330,9 @@ fn every_signing_command_asks_first() {
                     let entry = json!({"type": "function", "name": "ping", "stateMutability": "nonpayable", "outputs": [],
                         "inputs": [{"name": "x", "type": "uint64"}]});
                     Run::One(s(&["--unlock", &seed, "--passphrase-fd", "0", "app-core", "prepare-app-call", "--chain", "local",
-                        "--contract", APP_CONTRACT, "--entry", &entry.to_string(), "--args", "{\"x\":1}", "--payer", &nk]))
+                        "--contract", APP_CONTRACT, "--entry", &entry.to_string(), "--args", "{\"x\":1}", "--payer", &nk,
+                        // review D-7: the record's signer, which selects the gas rows of the call
+                        "--signer", &ua]))
                 }
                 "app-core pqchat-seal-message" => Run::Session(vec![app_key("k")], json!(["app-core", "pqchat-seal-message", "--account", sg, "--k", "k",
                     "--pos", "k", "--header", zero::<scaas_sdk::pqchat_keys::PqMessageHeader>().to_string(), "--content-json", "{}"])),
