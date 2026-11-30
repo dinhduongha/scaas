@@ -1146,8 +1146,13 @@ trust in its verifier) turns out unacceptable to an issuer and needs a token-pro
   belong to the spec: (1) the precompile gains the new relations through `pqz-ffi` / `stmt` (new relation ids, vectors,
   a full gate, an audit round; on 22776 only after the production gates; each relation's price from the one calibration
   after the builder optimisation); (2) `OFFCHAIN` is PQZL-only today: for the pool, `scaas-pqz-verifier` verifies the
-  new PQZH relations and an `OFFCHAIN` pool token admits them. The depositor UA's own signature (an ML-DSA kind included)
-  is the UA's verification path, not PQZ's.
+  new PQZH relations and an `OFFCHAIN` pool token admits them.
+- **Who signs in the PQZ pool:** every pool action a UA signs (the public deposit, the hidden deposit, the ragequit, in
+  either ragequit value) needs a PQ signing UA, the holders of [CTR-PQZ-12](contracts/pq-zero-knowledge.md#CTR-PQZ-12)
+  (otherwise `UAPqzHolder`), so no classical key moves value into or out of the pool; a withdraw carries no UA signature
+  (the proof of `nk`), and its recipient is any UA or address. The signature itself is checked on the UA's path
+  ([CTR-UA-23](contracts/accounts.md#CTR-UA-23)): the ML-DSA precompile where the chain has it (the SCaaS testnet's
+  `MldsaVerifier`), else the pure-Solidity verifier with its cache.
 - **No software Zether verify on EVM:** every EVM target has EIP-2537 ([NET-EVM-06](networks/evm.md#NET-EVM-06), Change 2026-11-30), so
   the research item above for an EVM software path is dropped; Zether and its pool run wherever EIP-2537 is.
 
