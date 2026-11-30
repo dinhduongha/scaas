@@ -277,7 +277,9 @@ pub fn profile_of(
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
-        gas_opt_in: vec![],
+        // the SDK's reference table, as the SCaaS chain profiles opt in to it (ARCH-POS-33): its rows split regular from
+        // state gas, so a UA registration's regular gas (about 6 M) is held to the cap, not its whole estimate (about 21 M)
+        gas_opt_in: vec!["reference".into()],
         dexes: vec![],
         wrappers: vec![],
         tokens: vec![],

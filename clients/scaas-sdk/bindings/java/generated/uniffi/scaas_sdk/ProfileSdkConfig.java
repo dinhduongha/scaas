@@ -1,18 +1,21 @@
 package uniffi.scaas_sdk;
 
 /**
- * What `UserProfile::sdk` takes: the chain profiles, the passkey RP ID, the module gas tables; the runtime is the `Sdk`'s
- * own and the clock the device's (as `BindingConfig`).
+ * What `UserProfile::sdk` takes: the chain profiles, the passkey RP ID, the module gas tables, the limits (`None` the
+ * profiles'; the profile's settings only lower them); the runtime is the `Sdk`'s own and the clock the device's (as
+ * `BindingConfig`).
  */
 public class ProfileSdkConfig {
     private java.util.List<ChainProfile> chainProfiles;
     private java.lang.String rpId;
     private java.util.List<GasTable> gasTables;
+    private Limits limits;
 
     public ProfileSdkConfig(
         java.util.List<ChainProfile> chainProfiles, 
         java.lang.String rpId, 
-        java.util.List<GasTable> gasTables
+        java.util.List<GasTable> gasTables, 
+        Limits limits
     ) {
         
         this.chainProfiles = chainProfiles;
@@ -20,6 +23,8 @@ public class ProfileSdkConfig {
         this.rpId = rpId;
         
         this.gasTables = gasTables;
+        
+        this.limits = limits;
     }
     
     public java.util.List<ChainProfile> chainProfiles() {
@@ -33,6 +38,10 @@ public class ProfileSdkConfig {
     public java.util.List<GasTable> gasTables() {
         return this.gasTables;
     }
+    
+    public Limits limits() {
+        return this.limits;
+    }
     public void setChainProfiles(java.util.List<ChainProfile> chainProfiles) {
         this.chainProfiles = chainProfiles;
     }
@@ -41,6 +50,9 @@ public class ProfileSdkConfig {
     }
     public void setGasTables(java.util.List<GasTable> gasTables) {
         this.gasTables = gasTables;
+    }
+    public void setLimits(Limits limits) {
+        this.limits = limits;
     }
 
     
@@ -55,7 +67,9 @@ public class ProfileSdkConfig {
               
               java.util.Objects.equals(rpId, t.rpId) && 
               
-              java.util.Objects.equals(gasTables, t.gasTables)
+              java.util.Objects.equals(gasTables, t.gasTables) && 
+              
+              java.util.Objects.equals(limits, t.limits)
               
             );
         };
@@ -67,6 +81,7 @@ public class ProfileSdkConfig {
         result = 31 * result + java.util.Objects.hashCode(chainProfiles);
         result = 31 * result + java.util.Objects.hashCode(rpId);
         result = 31 * result + java.util.Objects.hashCode(gasTables);
+        result = 31 * result + java.util.Objects.hashCode(limits);
         return result;
     }
 

@@ -18502,7 +18502,12 @@ func (_ FfiDestroyerKeyPolicy) Destroy(value KeyPolicy) {
 type Limits struct {
 	// decimal wei
 	MaxFeePerGas string
-	MaxGas       uint64
+	// the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-33): `None` the chain's block gas
+	// limit (half of it where a rule names half the block: a registry write's step, a group registration); a value lowers it
+	MaxGas *uint64
+	// the cap of a transaction's regular gas (ARCH-POS-33): `None` the chain profile's `tx_gas_cap` (none where it names
+	// none); a value lowers it
+	MaxRegularGas *uint64
 	// decimal wei
 	MaxCost     string
 	WatchPollMs uint64
@@ -18525,7 +18530,8 @@ type Limits struct {
 
 func (r *Limits) Destroy() {
 	FfiDestroyerString{}.Destroy(r.MaxFeePerGas)
-	FfiDestroyerUint64{}.Destroy(r.MaxGas)
+	FfiDestroyerOptionalUint64{}.Destroy(r.MaxGas)
+	FfiDestroyerOptionalUint64{}.Destroy(r.MaxRegularGas)
 	FfiDestroyerString{}.Destroy(r.MaxCost)
 	FfiDestroyerUint64{}.Destroy(r.WatchPollMs)
 	FfiDestroyerUint32{}.Destroy(r.MaxWatch)
@@ -18547,7 +18553,8 @@ func (c FfiConverterLimits) Lift(rb RustBufferI) Limits {
 func (c FfiConverterLimits) Read(reader io.Reader) Limits {
 	return Limits{
 		FfiConverterStringINSTANCE.Read(reader),
-		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterOptionalUint64INSTANCE.Read(reader),
+		FfiConverterOptionalUint64INSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterUint64INSTANCE.Read(reader),
 		FfiConverterUint32INSTANCE.Read(reader),
@@ -18569,7 +18576,8 @@ func (c FfiConverterLimits) LowerExternal(value Limits) ExternalCRustBuffer {
 
 func (c FfiConverterLimits) Write(writer io.Writer, value Limits) {
 	FfiConverterStringINSTANCE.Write(writer, value.MaxFeePerGas)
-	FfiConverterUint64INSTANCE.Write(writer, value.MaxGas)
+	FfiConverterOptionalUint64INSTANCE.Write(writer, value.MaxGas)
+	FfiConverterOptionalUint64INSTANCE.Write(writer, value.MaxRegularGas)
 	FfiConverterStringINSTANCE.Write(writer, value.MaxCost)
 	FfiConverterUint64INSTANCE.Write(writer, value.WatchPollMs)
 	FfiConverterUint32INSTANCE.Write(writer, value.MaxWatch)
@@ -21195,18 +21203,21 @@ func (_ FfiDestroyerPqzWrapShield) Destroy(value PqzWrapShield) {
 	value.Destroy()
 }
 
-// What `UserProfile::sdk` takes: the chain profiles, the passkey RP ID, the module gas tables; the runtime is the `Sdk`'s
-// own and the clock the device's (as `BindingConfig`).
+// What `UserProfile::sdk` takes: the chain profiles, the passkey RP ID, the module gas tables, the limits (`None` the
+// profiles'; the profile's settings only lower them); the runtime is the `Sdk`'s own and the clock the device's (as
+// `BindingConfig`).
 type ProfileSdkConfig struct {
 	ChainProfiles []ChainProfile
 	RpId          *string
 	GasTables     []GasTable
+	Limits        *Limits
 }
 
 func (r *ProfileSdkConfig) Destroy() {
 	FfiDestroyerSequenceChainProfile{}.Destroy(r.ChainProfiles)
 	FfiDestroyerOptionalString{}.Destroy(r.RpId)
 	FfiDestroyerSequenceGasTable{}.Destroy(r.GasTables)
+	FfiDestroyerOptionalLimits{}.Destroy(r.Limits)
 }
 
 type FfiConverterProfileSdkConfig struct{}
@@ -21222,6 +21233,7 @@ func (c FfiConverterProfileSdkConfig) Read(reader io.Reader) ProfileSdkConfig {
 		FfiConverterSequenceChainProfileINSTANCE.Read(reader),
 		FfiConverterOptionalStringINSTANCE.Read(reader),
 		FfiConverterSequenceGasTableINSTANCE.Read(reader),
+		FfiConverterOptionalLimitsINSTANCE.Read(reader),
 	}
 }
 
@@ -21237,6 +21249,7 @@ func (c FfiConverterProfileSdkConfig) Write(writer io.Writer, value ProfileSdkCo
 	FfiConverterSequenceChainProfileINSTANCE.Write(writer, value.ChainProfiles)
 	FfiConverterOptionalStringINSTANCE.Write(writer, value.RpId)
 	FfiConverterSequenceGasTableINSTANCE.Write(writer, value.GasTables)
+	FfiConverterOptionalLimitsINSTANCE.Write(writer, value.Limits)
 }
 
 type FfiDestroyerProfileSdkConfig struct{}
@@ -22886,9 +22899,10 @@ type SubmitQuote struct {
 	Payer *string
 	// the self-relay transaction's gas limit (`gas`); 0 on the gateway path, where the holder sends no transaction
 	GasLimit uint64
-	// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; controller call, owner auto-run 2026-11-19): the part
-	// held to the chain profile's `tx_gas_cap` (EIP-7825 caps the regular gas only), the whole `gas_limit` where the split is not
-	// known (a native send's estimate, an app's figure); 0 on the gateway path
+	// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-33): the part held to the regular cap
+	// (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
+	// `gas_limit` where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
+	// as the base; 0 on the gateway path
 	RegularGas uint64
 	// what the operation costs in gas, with the margin, on every path (owner 2026-11-19): on a relayed path for the user and
 	// the app only, to choose the token fee; it is not sent to the gateway. `None`: unquoted (no figure anywhere)
@@ -37124,6 +37138,47 @@ type FfiDestroyerOptionalKeyPolicy struct{}
 func (_ FfiDestroyerOptionalKeyPolicy) Destroy(value *KeyPolicy) {
 	if value != nil {
 		FfiDestroyerKeyPolicy{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalLimits struct{}
+
+var FfiConverterOptionalLimitsINSTANCE = FfiConverterOptionalLimits{}
+
+func (c FfiConverterOptionalLimits) Lift(rb RustBufferI) *Limits {
+	return LiftFromRustBuffer[*Limits](c, rb)
+}
+
+func (_ FfiConverterOptionalLimits) Read(reader io.Reader) *Limits {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterLimitsINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalLimits) Lower(value *Limits) C.RustBuffer {
+	return LowerIntoRustBuffer[*Limits](c, value)
+}
+
+func (c FfiConverterOptionalLimits) LowerExternal(value *Limits) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*Limits](c, value))
+}
+
+func (_ FfiConverterOptionalLimits) Write(writer io.Writer, value *Limits) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterLimitsINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalLimits struct{}
+
+func (_ FfiDestroyerOptionalLimits) Destroy(value *Limits) {
+	if value != nil {
+		FfiDestroyerLimits{}.Destroy(*value)
 	}
 }
 

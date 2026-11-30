@@ -9,7 +9,16 @@ public class Limits {
      * decimal wei
      */
     private java.lang.String maxFeePerGas;
-    private long maxGas;
+    /**
+     * the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-33): `None` the chain's block gas
+     * limit (half of it where a rule names half the block: a registry write's step, a group registration); a value lowers it
+     */
+    private java.lang.Long maxGas;
+    /**
+     * the cap of a transaction's regular gas (ARCH-POS-33): `None` the chain profile's `tx_gas_cap` (none where it names
+     * none); a value lowers it
+     */
+    private java.lang.Long maxRegularGas;
     /**
      * decimal wei
      */
@@ -43,7 +52,8 @@ public class Limits {
 
     public Limits(
         java.lang.String maxFeePerGas, 
-        long maxGas, 
+        java.lang.Long maxGas, 
+        java.lang.Long maxRegularGas, 
         java.lang.String maxCost, 
         long watchPollMs, 
         int maxWatch, 
@@ -57,6 +67,8 @@ public class Limits {
         this.maxFeePerGas = maxFeePerGas;
         
         this.maxGas = maxGas;
+        
+        this.maxRegularGas = maxRegularGas;
         
         this.maxCost = maxCost;
         
@@ -79,8 +91,12 @@ public class Limits {
         return this.maxFeePerGas;
     }
     
-    public long maxGas() {
+    public java.lang.Long maxGas() {
         return this.maxGas;
+    }
+    
+    public java.lang.Long maxRegularGas() {
+        return this.maxRegularGas;
     }
     
     public java.lang.String maxCost() {
@@ -117,8 +133,11 @@ public class Limits {
     public void setMaxFeePerGas(java.lang.String maxFeePerGas) {
         this.maxFeePerGas = maxFeePerGas;
     }
-    public void setMaxGas(long maxGas) {
+    public void setMaxGas(java.lang.Long maxGas) {
         this.maxGas = maxGas;
+    }
+    public void setMaxRegularGas(java.lang.Long maxRegularGas) {
+        this.maxRegularGas = maxRegularGas;
     }
     public void setMaxCost(java.lang.String maxCost) {
         this.maxCost = maxCost;
@@ -155,7 +174,9 @@ public class Limits {
             return (
               java.util.Objects.equals(maxFeePerGas, t.maxFeePerGas) && 
               
-              maxGas == t.maxGas && 
+              java.util.Objects.equals(maxGas, t.maxGas) && 
+              
+              java.util.Objects.equals(maxRegularGas, t.maxRegularGas) && 
               
               java.util.Objects.equals(maxCost, t.maxCost) && 
               
@@ -181,7 +202,8 @@ public class Limits {
     public int hashCode() {
         int result = 17;
         result = 31 * result + java.util.Objects.hashCode(maxFeePerGas);
-        result = 31 * result + java.lang.Long.hashCode(maxGas);
+        result = 31 * result + java.util.Objects.hashCode(maxGas);
+        result = 31 * result + java.util.Objects.hashCode(maxRegularGas);
         result = 31 * result + java.util.Objects.hashCode(maxCost);
         result = 31 * result + java.lang.Long.hashCode(watchPollMs);
         result = 31 * result + java.lang.Integer.hashCode(maxWatch);

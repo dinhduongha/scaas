@@ -9,7 +9,8 @@ public enum FfiConverterTypeProfileSdkConfig implements FfiConverterRustBuffer<P
     return new ProfileSdkConfig(
       FfiConverterSequenceTypeChainProfile.INSTANCE.read(buf),
       FfiConverterOptionalString.INSTANCE.read(buf),
-      FfiConverterSequenceTypeGasTable.INSTANCE.read(buf)
+      FfiConverterSequenceTypeGasTable.INSTANCE.read(buf),
+      FfiConverterOptionalTypeLimits.INSTANCE.read(buf)
     );
   }
 
@@ -18,7 +19,8 @@ public enum FfiConverterTypeProfileSdkConfig implements FfiConverterRustBuffer<P
       return (
             FfiConverterSequenceTypeChainProfile.INSTANCE.allocationSize(value.chainProfiles()) +
             FfiConverterOptionalString.INSTANCE.allocationSize(value.rpId()) +
-            FfiConverterSequenceTypeGasTable.INSTANCE.allocationSize(value.gasTables())
+            FfiConverterSequenceTypeGasTable.INSTANCE.allocationSize(value.gasTables()) +
+            FfiConverterOptionalTypeLimits.INSTANCE.allocationSize(value.limits())
       );
   }
 
@@ -27,6 +29,7 @@ public enum FfiConverterTypeProfileSdkConfig implements FfiConverterRustBuffer<P
       FfiConverterSequenceTypeChainProfile.INSTANCE.write(value.chainProfiles(), buf);
       FfiConverterOptionalString.INSTANCE.write(value.rpId(), buf);
       FfiConverterSequenceTypeGasTable.INSTANCE.write(value.gasTables(), buf);
+      FfiConverterOptionalTypeLimits.INSTANCE.write(value.limits(), buf);
   }
 }
 

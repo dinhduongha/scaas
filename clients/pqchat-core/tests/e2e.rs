@@ -1223,6 +1223,7 @@ async fn instance(
             runtime: scaas_sdk::RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
             clock: None,
             gas_tables: vec![],
+            limits: None,
         })
         .await?;
     let seeds = sdk.vault().seeds().await?;

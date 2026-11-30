@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Submission paths and the quote (spec §13.3, CLI-SDK-09): the user reviews the payer, gas limit, maximum fee per gas and
 //! maximum cost beside the operation's own fee; above the chain profile's caps (from the SDK's configuration, never the answering
-//! endpoint) `FeeAboveCap`; a gas limit above the chain's per-transaction cap or block limit `GasAboveTxCap`; a payer that is an
-//! EIP-7702 designator `PayerDelegated`.
+//! endpoint) `FeeAboveCap`, the cost of the whole gas limit (regular + state); a regular gas above the regular cap or a gas limit
+//! above the total cap ([`above_caps`], ARCH-POS-33) `GasAboveTxCap`; a payer that is an EIP-7702 designator `PayerDelegated`.
 use super::gas::{Figure, GasFrom, GasSources};
 use super::prepared::{envelope, Prepared};
 use super::{evm, key, sim, KeyRef, Op};
@@ -48,9 +48,10 @@ pub struct SubmitQuote {
     pub payer: Option<String>,
     /// the self-relay transaction's gas limit (`gas`); 0 on the gateway path, where the holder sends no transaction
     pub gas_limit: u64,
-    /// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; controller call, owner auto-run 2026-11-19): the part
-    /// held to the chain profile's `tx_gas_cap` (EIP-7825 caps the regular gas only), the whole `gas_limit` where the split is not
-    /// known (a native send's estimate, an app's figure); 0 on the gateway path
+    /// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-33): the part held to the regular cap
+    /// (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
+    /// `gas_limit` where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
+    /// as the base; 0 on the gateway path
     pub regular_gas: u64,
     /// what the operation costs in gas, with the margin, on every path (owner 2026-11-19): on a relayed path for the user and
     /// the app only, to choose the token fee; it is not sent to the gateway. `None`: unquoted (no figure anywhere)
@@ -81,7 +82,8 @@ fn cap(s: &str) -> Result<U256, SdkError> {
     U256::from_str_radix(s, 10).map_err(|_| SdkError::Argument)
 }
 
-/// The caps of the SDK's configuration over a self-relay's numbers (`FeeAboveCap`).
+/// The caps of the SDK's configuration over a self-relay's numbers: the cost of the whole gas limit `gas` (regular + state) and the
+/// fee (`FeeAboveCap`), `gas` within `Limits::max_gas` (`GasAboveTxCap`).
 pub(crate) fn check_caps(sdk: &Sdk, gas: u64, max_fee: u128) -> Result<U256, SdkError> {
     check_cost(sdk, gas, max_fee, U256::ZERO)
 }
@@ -93,8 +95,10 @@ pub(crate) fn check_cost(sdk: &Sdk, gas: u64, max_fee: u128, l1: U256) -> Result
         .checked_mul(U256::from(max_fee))
         .and_then(|c| c.checked_add(l1))
         .ok_or(SdkError::FeeAboveCap)?;
-    if gas > l.max_gas || U256::from(max_fee) > cap(&l.max_fee_per_gas)? || cost > cap(&l.max_cost)?
-    {
+    if l.max_gas.is_some_and(|m| gas > m) {
+        return Err(SdkError::GasAboveTxCap);
+    }
+    if U256::from(max_fee) > cap(&l.max_fee_per_gas)? || cost > cap(&l.max_cost)? {
         return Err(SdkError::FeeAboveCap);
     }
     Ok(cost)
@@ -197,7 +201,13 @@ pub(crate) async fn with_l1(
             let l1 = l1_gas(&pool, to, data).await?;
             q.gas_limit = own.saturating_add(super::gas::with_margin(l1));
             let block = pool.block_gas().await.map_err(sim)?;
-            above_caps(&chain_profile, q.regular_gas, q.gas_limit, block.limit)?;
+            above_caps(
+                &sdk.limits,
+                &chain_profile,
+                q.regular_gas,
+                q.gas_limit,
+                block.limit,
+            )?;
         }
         Some(crate::L1Fee::Linea) => {
             let from: Address = q
@@ -291,7 +301,7 @@ pub(crate) async fn self_relay(
         Figure::whole(g, GasSources::both(GasFrom::Estimate))
     };
     let block = pool.block_gas().await.map_err(sim)?;
-    above_caps(&chain_profile, regular, gas, block.limit)?;
+    above_caps(&sdk.limits, &chain_profile, regular, gas, block.limit)?;
     let fees = pool.fees(Purpose::Plain).await?;
     let cost = check_caps(sdk, gas, fees.max_fee_per_gas)?;
     // the endpoints' nonce (under `strict_majority` the agreed committed one), never below what this session signed since
@@ -326,19 +336,32 @@ pub(crate) async fn self_relay(
     Ok(q)
 }
 
-/// EIP-8037 under EIP-7825 (controller call, owner auto-run 2026-11-19): a transaction's regular gas `regular` above the
-/// chain profile's per-transaction cap, or its gas limit `gas` (regular + state) above the chain's block gas limit `block`, is
-/// `GasAboveTxCap`. A gas limit above the cap is otherwise accepted: under EIP-8037 the cap holds the regular gas only.
+/// EIP-8037 under EIP-7825 (ARCH-POS-33): a transaction's regular gas `regular` above the regular cap ([`regular_cap`]), or its
+/// gas limit `gas` (regular + state) above the chain's block gas limit `block`, is `GasAboveTxCap`; [`check_cost`] holds it to
+/// `Limits::max_gas` on every path. Nothing else is held to the per-transaction cap.
 pub(crate) fn above_caps(
+    limits: &crate::Limits,
     chain_profile: &crate::ChainProfile,
     regular: u64,
     gas: u64,
     block: u64,
 ) -> Result<(), SdkError> {
-    if chain_profile.tx_gas_cap.is_some_and(|c| regular > c) || gas > block {
+    if regular_cap(limits, chain_profile).is_some_and(|c| regular > c) || gas > block {
         return Err(SdkError::GasAboveTxCap);
     }
     Ok(())
+}
+
+/// The regular cap (ARCH-POS-33): the lower of `Limits::max_regular_gas` and the chain profile's `tx_gas_cap`; `None` where
+/// neither names one.
+pub(crate) fn regular_cap(
+    limits: &crate::Limits,
+    chain_profile: &crate::ChainProfile,
+) -> Option<u64> {
+    match (limits.max_regular_gas, chain_profile.tx_gas_cap) {
+        (Some(a), Some(b)) => Some(a.min(b)),
+        (a, b) => a.or(b),
+    }
 }
 
 /// The signer kind of `p`'s quote: a UA key's kind, else the native EVM key (the reference signer).
@@ -420,8 +443,8 @@ pub(crate) fn figure(
 /// A self-relay quote `q` of an operation on `chain` by a signer of kind `signer`, whose unsigned calldata is `unsigned` bytes,
 /// once signed into the calldata `signed` to `to` (owner 2026-11-19, G3 at `submit`, Q5 at a gateway operation's self-relay
 /// `resend`, from the row's stored signed calldata): its gas recomputed from the real signature's length, never below `q`'s
-/// (`q` itself when nothing grew); above `Limits::max_gas` `SignedGasAboveCap`, above the chain profile's per-transaction cap or the
-/// chain's block gas limit `GasAboveTxCap` (PR A review, finding 3: as `self_relay` checks it), a cost above the caps
+/// (`q` itself when nothing grew); above `Limits::max_gas` `SignedGasAboveCap`, above the regular or the total cap ([`above_caps`])
+/// `GasAboveTxCap` (PR A review, finding 3: as `self_relay` checks it), a cost above the caps
 /// `FeeAboveCap`. `own`: the operation's own figure where the caller recomputed it (a gateway row's `resend`, PR A review
 /// finding 2): the larger of it and `q`'s is the base, so a quote of another entry, kind or lane state never lowers it.
 #[allow(clippy::too_many_arguments)]
@@ -472,7 +495,7 @@ pub(crate) async fn signed_quote(
     .ok_or(SdkError::GasUnquoted)?
     .per_byte;
     let gas = super::gas::signed_gas(base, counted, signed, per_byte);
-    if gas > sdk.limits.max_gas {
+    if sdk.limits.max_gas.is_some_and(|m| gas > m) {
         return Err(SdkError::SignedGasAboveCap);
     }
     // the signature's growth is calldata: regular gas
@@ -480,7 +503,7 @@ pub(crate) async fn signed_quote(
     // the caps held whether or not anything grew (M17)
     let (_, _, pool) = evm(sdk, chain)?;
     let block = pool.block_gas().await.map_err(sim)?;
-    above_caps(&c.chain_profile, regular, gas, block.limit)?;
+    above_caps(&sdk.limits, &c.chain_profile, regular, gas, block.limit)?;
     // an L1 data fee is of the signed calldata (plan T38): read again even when the gas did not move
     if gas == q.gas_limit && regular == q.regular_gas && c.chain_profile.l1_fee.is_none() {
         return Ok(q.clone());
@@ -515,15 +538,15 @@ impl Op {
     /// when the tables lack its base or its verify row (owner 2026-11-19); the quote names it `App` for both. For
     /// `mtxExecute` (owner 2026-11-19, ruling 5) the figure is instead its inner call's, added to the wallet's rows (never a
     /// total; without the rows the operation is unquoted, and `quote` without a figure leaves it unquoted: a self-relay is
-    /// `GasUnquoted`, a relayed quote reports `gas: None`). A figure above `Limits::max_gas` is `FeeAboveCap`.
+    /// `GasUnquoted`, a relayed quote reports `gas: None`). A figure above `Limits::max_gas` is `GasAboveTxCap`.
     pub async fn quote_with_gas(
         &self,
         prepared: Arc<Prepared>,
         path: SubmitPath,
         gas: u64,
     ) -> Result<SubmitQuote, SdkError> {
-        if gas > self.sdk.limits.max_gas {
-            return Err(SdkError::FeeAboveCap);
+        if self.sdk.limits.max_gas.is_some_and(|m| gas > m) {
+            return Err(SdkError::GasAboveTxCap);
         }
         self.quote_inner(prepared, path, Some(gas)).await
     }

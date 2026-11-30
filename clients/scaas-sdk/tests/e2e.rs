@@ -2062,7 +2062,7 @@ async fn e2e_bls_multi_group_limit_on_a_node() {
         disabled_kinds: vec![],
         family_params: None,
     };
-    // the app raises `max_gas` for this run: the default 2^24 holds the whole gas limit
+    // the app's total cap for this run (ARCH-POS-33: the default is the block gas limit)
     let sdk = Sdk::open(SdkConfig {
         chain_profiles: vec![chain_profile],
         store: MemoryStore::new(),
@@ -2070,7 +2070,7 @@ async fn e2e_bls_multi_group_limit_on_a_node() {
         rp_id: None,
         runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
         limits: Limits {
-            max_gas: 1 << 27,
+            max_gas: Some(1 << 27),
             ..Limits::default()
         },
         clock: None,
@@ -2230,7 +2230,7 @@ async fn e2e_pqz_debit_on_a_node() {
                 rp_id: None,
                 runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
                 limits: Limits {
-                    max_gas: 1 << 27,
+                    max_gas: Some(1 << 27),
                     ..Limits::default()
                 },
                 clock: None,

@@ -1858,6 +1858,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   L1Fee? dco_decode_opt_box_autoadd_l_1_fee(dynamic raw);
 
   @protected
+  Limits? dco_decode_opt_box_autoadd_limits(dynamic raw);
+
+  @protected
   MigratedSeeds? dco_decode_opt_box_autoadd_migrated_seeds(dynamic raw);
 
   @protected
@@ -4267,6 +4270,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   L1Fee? sse_decode_opt_box_autoadd_l_1_fee(SseDeserializer deserializer);
+
+  @protected
+  Limits? sse_decode_opt_box_autoadd_limits(SseDeserializer deserializer);
 
   @protected
   MigratedSeeds? sse_decode_opt_box_autoadd_migrated_seeds(
@@ -7300,6 +7306,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_opt_box_autoadd_l_1_fee(
     L1Fee? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_limits(
+    Limits? self,
     SseSerializer serializer,
   );
 

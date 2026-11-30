@@ -1231,6 +1231,7 @@ abstract class ScaasSdkApi extends BaseApi {
     required List<ChainProfile> chainProfiles,
     String? rpId,
     required List<GasTable> gasTables,
+    Limits? limits,
   });
 
   Future<void> crateApiUserProfileProfileHandleSetPassphrase({
@@ -10837,6 +10838,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     required List<ChainProfile> chainProfiles,
     String? rpId,
     required List<GasTable> gasTables,
+    Limits? limits,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -10849,6 +10851,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           sse_encode_list_chain_profile(chainProfiles, serializer);
           sse_encode_opt_String(rpId, serializer);
           sse_encode_list_gas_table(gasTables, serializer);
+          sse_encode_opt_box_autoadd_limits(limits, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -10863,7 +10866,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
               sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
         ),
         constMeta: kCrateApiUserProfileProfileHandleSdkConstMeta,
-        argValues: [that, chainProfiles, rpId, gasTables],
+        argValues: [that, chainProfiles, rpId, gasTables, limits],
         apiImpl: this,
       ),
     );
@@ -10872,7 +10875,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   TaskConstMeta get kCrateApiUserProfileProfileHandleSdkConstMeta =>
       const TaskConstMeta(
         debugName: "ProfileHandle_sdk",
-        argNames: ["that", "chainProfiles", "rpId", "gasTables"],
+        argNames: ["that", "chainProfiles", "rpId", "gasTables", "limits"],
       );
 
   @override
@@ -20878,19 +20881,20 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   Limits dco_decode_limits(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 10)
-      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
+    if (arr.length != 11)
+      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
     return Limits(
       maxFeePerGas: dco_decode_String(arr[0]),
-      maxGas: dco_decode_u_64(arr[1]),
-      maxCost: dco_decode_String(arr[2]),
-      watchPollMs: dco_decode_u_64(arr[3]),
-      maxWatch: dco_decode_u_32(arr[4]),
-      maxConcurrentHeavy: dco_decode_u_32(arr[5]),
-      maxValidSecs: dco_decode_u_64(arr[6]),
-      eventQueue: dco_decode_u_32(arr[7]),
-      stateRetentionSecs: dco_decode_u_64(arr[8]),
-      maxNativeCost: dco_decode_list_native_cap(arr[9]),
+      maxGas: dco_decode_opt_box_autoadd_u_64(arr[1]),
+      maxRegularGas: dco_decode_opt_box_autoadd_u_64(arr[2]),
+      maxCost: dco_decode_String(arr[3]),
+      watchPollMs: dco_decode_u_64(arr[4]),
+      maxWatch: dco_decode_u_32(arr[5]),
+      maxConcurrentHeavy: dco_decode_u_32(arr[6]),
+      maxValidSecs: dco_decode_u_64(arr[7]),
+      eventQueue: dco_decode_u_32(arr[8]),
+      stateRetentionSecs: dco_decode_u_64(arr[9]),
+      maxNativeCost: dco_decode_list_native_cap(arr[10]),
     );
   }
 
@@ -21654,6 +21658,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   L1Fee? dco_decode_opt_box_autoadd_l_1_fee(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_l_1_fee(raw);
+  }
+
+  @protected
+  Limits? dco_decode_opt_box_autoadd_limits(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_limits(raw);
   }
 
   @protected
@@ -28183,7 +28193,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   Limits sse_decode_limits(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_maxFeePerGas = sse_decode_String(deserializer);
-    var var_maxGas = sse_decode_u_64(deserializer);
+    var var_maxGas = sse_decode_opt_box_autoadd_u_64(deserializer);
+    var var_maxRegularGas = sse_decode_opt_box_autoadd_u_64(deserializer);
     var var_maxCost = sse_decode_String(deserializer);
     var var_watchPollMs = sse_decode_u_64(deserializer);
     var var_maxWatch = sse_decode_u_32(deserializer);
@@ -28195,6 +28206,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     return Limits(
       maxFeePerGas: var_maxFeePerGas,
       maxGas: var_maxGas,
+      maxRegularGas: var_maxRegularGas,
       maxCost: var_maxCost,
       watchPollMs: var_watchPollMs,
       maxWatch: var_maxWatch,
@@ -29328,6 +29340,17 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_l_1_fee(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  Limits? sse_decode_opt_box_autoadd_limits(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_limits(deserializer));
     } else {
       return null;
     }
@@ -36793,7 +36816,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   void sse_encode_limits(Limits self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.maxFeePerGas, serializer);
-    sse_encode_u_64(self.maxGas, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.maxGas, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.maxRegularGas, serializer);
     sse_encode_String(self.maxCost, serializer);
     sse_encode_u_64(self.watchPollMs, serializer);
     sse_encode_u_32(self.maxWatch, serializer);
@@ -37809,6 +37833,19 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_l_1_fee(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_limits(
+    Limits? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_limits(self, serializer);
     }
   }
 
@@ -42038,7 +42075,7 @@ class OpImpl extends RustOpaque implements Op {
   /// when the tables lack its base or its verify row (owner 2026-11-19); the quote names it `App` for both. For
   /// `mtxExecute` (owner 2026-11-19, ruling 5) the figure is instead its inner call's, added to the wallet's rows (never a
   /// total; without the rows the operation is unquoted, and `quote` without a figure leaves it unquoted: a self-relay is
-  /// `GasUnquoted`, a relayed quote reports `gas: None`). A figure above `Limits::max_gas` is `FeeAboveCap`.
+  /// `GasUnquoted`, a relayed quote reports `gas: None`). A figure above `Limits::max_gas` is `GasAboveTxCap`.
   Future<SubmitQuote> quoteWithGas({
     required ArcPrepared prepared,
     required SubmitPath path,
@@ -42054,7 +42091,7 @@ class OpImpl extends RustOpaque implements Op {
   /// ([`Op::quote_register_bls_multi`]): the PoP aggregated from every member's part (`RegistrationPopInvalid` for a bad or
   /// missing one; [`Op::bls_multi_pop_part_ok`] names it), the calldata simulated from the payer (a revert sends nothing),
   /// its gas the quote's or, where more, the simulation's with the margin (G3's rule: above `Limits::max_gas`
-  /// `SignedGasAboveCap`, above the chain's per-transaction cap `GasAboveTxCap`, a cost above the caps `FeeAboveCap`), then
+  /// `SignedGasAboveCap`, above the regular or the total cap `GasAboveTxCap`, a cost above the caps `FeeAboveCap`), then
   /// sent; returns the transaction's id. A registration is not an operation row: it holds no lane, and a repeat lands
   /// the identical record or reverts (CTR-UA-07). `SubmitPathNone` for another path; the quote's caps as [`Op::submit`].
   Future<String> registerBlsMulti({
@@ -42337,17 +42374,20 @@ class ProfileHandleImpl extends RustOpaque implements ProfileHandle {
     passphrase: passphrase,
   );
 
-  /// The profile's `Sdk` (a second call the same one; `ProfileLocked` after lock): its chain profiles, passkey RP ID and
-  /// module gas tables; its own runtime, the device's clock.
+  /// The profile's `Sdk` (a second call the same one; `ProfileLocked` after lock): its chain profiles, passkey RP ID,
+  /// module gas tables and limits (`None` the profiles'; the profile's settings only lower them); its own runtime, the
+  /// device's clock.
   Future<SdkHandle> sdk({
     required List<ChainProfile> chainProfiles,
     String? rpId,
     required List<GasTable> gasTables,
+    Limits? limits,
   }) => ScaasSdk.instance.api.crateApiUserProfileProfileHandleSdk(
     that: this,
     chainProfiles: chainProfiles,
     rpId: rpId,
     gasTables: gasTables,
+    limits: limits,
   );
 
   Future<void> setPassphrase({

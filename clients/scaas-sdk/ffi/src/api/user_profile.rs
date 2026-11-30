@@ -404,13 +404,15 @@ impl ProfilesHandle {
 }
 
 impl ProfileHandle {
-    /// The profile's `Sdk` (a second call the same one; `ProfileLocked` after lock): its chain profiles, passkey RP ID and
-    /// module gas tables; its own runtime, the device's clock.
+    /// The profile's `Sdk` (a second call the same one; `ProfileLocked` after lock): its chain profiles, passkey RP ID,
+    /// module gas tables and limits (`None` the profiles'; the profile's settings only lower them); its own runtime, the
+    /// device's clock.
     pub async fn sdk(
         &self,
         chain_profiles: Vec<ChainProfile>,
         rp_id: Option<String>,
         gas_tables: Vec<GasTable>,
+        limits: Option<Limits>,
     ) -> Result<SdkHandle, SdkError> {
         let m = self.m.clone();
         let c = ProfileSdkConfig {
@@ -419,6 +421,7 @@ impl ProfileHandle {
             runtime: RuntimeChoice::Own,
             clock: None,
             gas_tables,
+            limits,
         };
         Ok(SdkHandle(self.rt.run(async move { m.sdk(c).await }).await?))
     }

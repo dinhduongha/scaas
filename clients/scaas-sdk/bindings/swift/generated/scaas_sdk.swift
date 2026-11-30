@@ -13503,7 +13503,16 @@ public struct Limits: Equatable, Hashable {
      * decimal wei
      */
     public var maxFeePerGas: String
-    public var maxGas: UInt64
+    /**
+     * the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-33): `None` the chain's block gas
+     * limit (half of it where a rule names half the block: a registry write's step, a group registration); a value lowers it
+     */
+    public var maxGas: UInt64?
+    /**
+     * the cap of a transaction's regular gas (ARCH-POS-33): `None` the chain profile's `tx_gas_cap` (none where it names
+     * none); a value lowers it
+     */
+    public var maxRegularGas: UInt64?
     /**
      * decimal wei
      */
@@ -13540,7 +13549,15 @@ public struct Limits: Equatable, Hashable {
     public init(
         /**
          * decimal wei
-         */maxFeePerGas: String, maxGas: UInt64, 
+         */maxFeePerGas: String, 
+        /**
+         * the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-33): `None` the chain's block gas
+         * limit (half of it where a rule names half the block: a registry write's step, a group registration); a value lowers it
+         */maxGas: UInt64?, 
+        /**
+         * the cap of a transaction's regular gas (ARCH-POS-33): `None` the chain profile's `tx_gas_cap` (none where it names
+         * none); a value lowers it
+         */maxRegularGas: UInt64?, 
         /**
          * decimal wei
          */maxCost: String, watchPollMs: UInt64, 
@@ -13565,6 +13582,7 @@ public struct Limits: Equatable, Hashable {
          */maxNativeCost: [NativeCap]) {
         self.maxFeePerGas = maxFeePerGas
         self.maxGas = maxGas
+        self.maxRegularGas = maxRegularGas
         self.maxCost = maxCost
         self.watchPollMs = watchPollMs
         self.maxWatch = maxWatch
@@ -13592,7 +13610,8 @@ public struct FfiConverterTypeLimits: FfiConverterRustBuffer {
         return
             try Limits(
                 maxFeePerGas: FfiConverterString.read(from: &buf), 
-                maxGas: FfiConverterUInt64.read(from: &buf), 
+                maxGas: FfiConverterOptionUInt64.read(from: &buf), 
+                maxRegularGas: FfiConverterOptionUInt64.read(from: &buf), 
                 maxCost: FfiConverterString.read(from: &buf), 
                 watchPollMs: FfiConverterUInt64.read(from: &buf), 
                 maxWatch: FfiConverterUInt32.read(from: &buf), 
@@ -13606,7 +13625,8 @@ public struct FfiConverterTypeLimits: FfiConverterRustBuffer {
 
     public static func write(_ value: Limits, into buf: inout [UInt8]) {
         FfiConverterString.write(value.maxFeePerGas, into: &buf)
-        FfiConverterUInt64.write(value.maxGas, into: &buf)
+        FfiConverterOptionUInt64.write(value.maxGas, into: &buf)
+        FfiConverterOptionUInt64.write(value.maxRegularGas, into: &buf)
         FfiConverterString.write(value.maxCost, into: &buf)
         FfiConverterUInt64.write(value.watchPollMs, into: &buf)
         FfiConverterUInt32.write(value.maxWatch, into: &buf)
@@ -16978,20 +16998,23 @@ public func FfiConverterTypePqzWrapShield_lower(_ value: PqzWrapShield) -> RustB
 
 
 /**
- * What `UserProfile::sdk` takes: the chain profiles, the passkey RP ID, the module gas tables; the runtime is the `Sdk`'s
- * own and the clock the device's (as `BindingConfig`).
+ * What `UserProfile::sdk` takes: the chain profiles, the passkey RP ID, the module gas tables, the limits (`None` the
+ * profiles'; the profile's settings only lower them); the runtime is the `Sdk`'s own and the clock the device's (as
+ * `BindingConfig`).
  */
 public struct ProfileSdkConfig: Equatable, Hashable {
     public var chainProfiles: [ChainProfile]
     public var rpId: String?
     public var gasTables: [GasTable]
+    public var limits: Limits?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(chainProfiles: [ChainProfile], rpId: String?, gasTables: [GasTable]) {
+    public init(chainProfiles: [ChainProfile], rpId: String?, gasTables: [GasTable], limits: Limits?) {
         self.chainProfiles = chainProfiles
         self.rpId = rpId
         self.gasTables = gasTables
+        self.limits = limits
     }
 
     
@@ -17012,7 +17035,8 @@ public struct FfiConverterTypeProfileSdkConfig: FfiConverterRustBuffer {
             try ProfileSdkConfig(
                 chainProfiles: FfiConverterSequenceTypeChainProfile.read(from: &buf), 
                 rpId: FfiConverterOptionString.read(from: &buf), 
-                gasTables: FfiConverterSequenceTypeGasTable.read(from: &buf)
+                gasTables: FfiConverterSequenceTypeGasTable.read(from: &buf), 
+                limits: FfiConverterOptionTypeLimits.read(from: &buf)
         )
     }
 
@@ -17020,6 +17044,7 @@ public struct FfiConverterTypeProfileSdkConfig: FfiConverterRustBuffer {
         FfiConverterSequenceTypeChainProfile.write(value.chainProfiles, into: &buf)
         FfiConverterOptionString.write(value.rpId, into: &buf)
         FfiConverterSequenceTypeGasTable.write(value.gasTables, into: &buf)
+        FfiConverterOptionTypeLimits.write(value.limits, into: &buf)
     }
 }
 
@@ -19173,9 +19198,10 @@ public struct SubmitQuote: Equatable, Hashable {
      */
     public var gasLimit: UInt64
     /**
-     * the bound of `gas_limit`'s regular part, with the margin (EIP-8037; controller call, owner auto-run 2026-11-19): the part
-     * held to the chain profile's `tx_gas_cap` (EIP-7825 caps the regular gas only), the whole `gas_limit` where the split is not
-     * known (a native send's estimate, an app's figure); 0 on the gateway path
+     * the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-33): the part held to the regular cap
+     * (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
+     * `gas_limit` where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
+     * as the base; 0 on the gateway path
      */
     public var regularGas: UInt64
     /**
@@ -19221,9 +19247,10 @@ public struct SubmitQuote: Equatable, Hashable {
          * the self-relay transaction's gas limit (`gas`); 0 on the gateway path, where the holder sends no transaction
          */gasLimit: UInt64, 
         /**
-         * the bound of `gas_limit`'s regular part, with the margin (EIP-8037; controller call, owner auto-run 2026-11-19): the part
-         * held to the chain profile's `tx_gas_cap` (EIP-7825 caps the regular gas only), the whole `gas_limit` where the split is not
-         * known (a native send's estimate, an app's figure); 0 on the gateway path
+         * the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-33): the part held to the regular cap
+         * (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
+         * `gas_limit` where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
+         * as the base; 0 on the gateway path
          */regularGas: UInt64, 
         /**
          * what the operation costs in gas, with the margin, on every path (owner 2026-11-19): on a relayed path for the user and
@@ -33082,6 +33109,30 @@ fileprivate struct FfiConverterOptionTypeKeyPolicy: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeKeyPolicy.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeLimits: FfiConverterRustBuffer {
+    typealias SwiftType = Limits?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeLimits.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeLimits.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }

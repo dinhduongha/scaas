@@ -105,7 +105,7 @@ abstract class Op implements RustOpaqueInterface {
   /// when the tables lack its base or its verify row (owner 2026-11-19); the quote names it `App` for both. For
   /// `mtxExecute` (owner 2026-11-19, ruling 5) the figure is instead its inner call's, added to the wallet's rows (never a
   /// total; without the rows the operation is unquoted, and `quote` without a figure leaves it unquoted: a self-relay is
-  /// `GasUnquoted`, a relayed quote reports `gas: None`). A figure above `Limits::max_gas` is `FeeAboveCap`.
+  /// `GasUnquoted`, a relayed quote reports `gas: None`). A figure above `Limits::max_gas` is `GasAboveTxCap`.
   Future<SubmitQuote> quoteWithGas({
     required ArcPrepared prepared,
     required SubmitPath path,
@@ -116,7 +116,7 @@ abstract class Op implements RustOpaqueInterface {
   /// ([`Op::quote_register_bls_multi`]): the PoP aggregated from every member's part (`RegistrationPopInvalid` for a bad or
   /// missing one; [`Op::bls_multi_pop_part_ok`] names it), the calldata simulated from the payer (a revert sends nothing),
   /// its gas the quote's or, where more, the simulation's with the margin (G3's rule: above `Limits::max_gas`
-  /// `SignedGasAboveCap`, above the chain's per-transaction cap `GasAboveTxCap`, a cost above the caps `FeeAboveCap`), then
+  /// `SignedGasAboveCap`, above the regular or the total cap `GasAboveTxCap`, a cost above the caps `FeeAboveCap`), then
   /// sent; returns the transaction's id. A registration is not an operation row: it holds no lane, and a repeat lands
   /// the identical record or reverts (CTR-UA-07). `SubmitPathNone` for another path; the quote's caps as [`Op::submit`].
   Future<String> registerBlsMulti({
@@ -447,9 +447,10 @@ class SubmitQuote {
   /// the self-relay transaction's gas limit (`gas`); 0 on the gateway path, where the holder sends no transaction
   final BigInt gasLimit;
 
-  /// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; controller call, owner auto-run 2026-11-19): the part
-  /// held to the chain profile's `tx_gas_cap` (EIP-7825 caps the regular gas only), the whole `gas_limit` where the split is not
-  /// known (a native send's estimate, an app's figure); 0 on the gateway path
+  /// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-33): the part held to the regular cap
+  /// (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
+  /// `gas_limit` where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
+  /// as the base; 0 on the gateway path
   final BigInt regularGas;
 
   /// what the operation costs in gas, with the margin, on every path (owner 2026-11-19): on a relayed path for the user and

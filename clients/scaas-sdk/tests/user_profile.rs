@@ -278,6 +278,7 @@ fn sdk_config(chain_profiles: Vec<ChainProfile>) -> ProfileSdkConfig {
         runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
         clock: None,
         gas_tables: vec![],
+        limits: None,
     }
 }
 
@@ -2683,7 +2684,7 @@ async fn e7_settings_applied_at_sdk() {
     // a credential reference of a chain profile this `Sdk` does not hold selects nothing; held, it must be readable
     up.set_settings(s.clone(), Some(sec(PASS))).await.unwrap();
     let sdk = up.sdk(sdk_config(vec![])).await.unwrap();
-    assert_eq!(sdk.limits().max_gas, 1000);
+    assert_eq!(sdk.limits().max_gas, Some(1000));
     let id = ups.list().await.unwrap()[0].id.clone();
     up.lock().await;
     let up = ups
@@ -2794,10 +2795,46 @@ async fn h1_unprotected_settings_apply_only_what_strengthens() {
     second.url = serve(real.clone()).await;
     two.rpc.push(second);
     let sdk = up.sdk(sdk_config(vec![two])).await.unwrap();
-    assert!(build > 1000);
+    assert!(build.is_none_or(|b| b > 1000));
     assert_eq!(
         sdk.limits().max_gas,
-        1000,
+        Some(1000),
         "the twin: a lowered cap applies"
     );
+}
+
+/// ARCH-POS-33: `ProfileSdkConfig::limits` replaces the profiles' limits for that `Sdk`, and the profile's settings still only
+/// lower them: a total cap of 500 under settings of 1000 stays 500 (the regular cap 7 kept); reopened with 5000, the
+/// settings' 1000. Control: `None` opens at the profiles' limits, lowered by the settings.
+#[cfg(feature = "evm")]
+#[tokio::test(flavor = "multi_thread")]
+async fn profile_sdk_config_limits_lowered_by_the_settings_only() {
+    use scaas_sdk::user_profile::ProfileSettings;
+    let (ups, up, _) = open_protected().await;
+    let mut s = ProfileSettings::default();
+    s.caps.max_gas = Some(1000);
+    up.set_settings(s, Some(sec(PASS))).await.unwrap();
+    let id = ups.list().await.unwrap()[0].id.clone();
+    let mut up = up;
+    for (given, want) in [
+        (Some((500, Some(7))), (Some(500), Some(7))),
+        (Some((5000, None)), (Some(1000), None)),
+        (None, (Some(1000), None)),
+    ] {
+        let mut c = sdk_config(vec![]);
+        c.limits = given.map(|(g, r)| scaas_sdk::Limits {
+            max_gas: Some(g),
+            max_regular_gas: r,
+            ..scaas_sdk::Limits::default()
+        });
+        let sdk = up.sdk(c).await.unwrap();
+        let l = sdk.limits();
+        assert_eq!((l.max_gas, l.max_regular_gas), want, "{given:?}");
+        drop(sdk);
+        up.lock().await;
+        up = ups
+            .open(id.clone(), Some(ProfileUnlock::Passphrase(sec(PASS))))
+            .await
+            .unwrap();
+    }
 }

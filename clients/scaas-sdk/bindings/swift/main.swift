@@ -264,7 +264,7 @@ func smoke() async throws {
     check(inUse == "ProfileInUse", "user user profiles: a second open \(inUse)")
     let unknown = await failure { _ = try await ps.open(id: "01890000-0000-7000-8000-000000000000", unlock: nil) }
     check(unknown == "ProfileUnknown", "user profiles: no such profile \(unknown)")
-    let psdk = try await p.sdk(config: ProfileSdkConfig(chainProfiles: [], rpId: nil, gasTables: []))
+    let psdk = try await p.sdk(config: ProfileSdkConfig(chainProfiles: [], rpId: nil, gasTables: [], limits: nil))
     check(try await psdk.vault().seeds().isEmpty, "user profiles: the user profile's Sdk answers")
     _ = try await p.lock()
     let locked = await failure { _ = try await psdk.vault().seeds() }

@@ -19417,7 +19417,17 @@ data class Limits (
      */
     var `maxFeePerGas`: kotlin.String
     , 
-    var `maxGas`: kotlin.ULong
+    /**
+     * the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-33): `None` the chain's block gas
+     * limit (half of it where a rule names half the block: a registry write's step, a group registration); a value lowers it
+     */
+    var `maxGas`: kotlin.ULong?
+    , 
+    /**
+     * the cap of a transaction's regular gas (ARCH-POS-33): `None` the chain profile's `tx_gas_cap` (none where it names
+     * none); a value lowers it
+     */
+    var `maxRegularGas`: kotlin.ULong?
     , 
     /**
      * decimal wei
@@ -19473,7 +19483,8 @@ public object FfiConverterTypeLimits: FfiConverterRustBuffer<Limits> {
     override fun read(buf: ByteBuffer): Limits {
         return Limits(
             FfiConverterString.read(buf),
-            FfiConverterULong.read(buf),
+            FfiConverterOptionalULong.read(buf),
+            FfiConverterOptionalULong.read(buf),
             FfiConverterString.read(buf),
             FfiConverterULong.read(buf),
             FfiConverterUInt.read(buf),
@@ -19487,7 +19498,8 @@ public object FfiConverterTypeLimits: FfiConverterRustBuffer<Limits> {
 
     override fun allocationSize(value: Limits) = (
             FfiConverterString.allocationSize(value.`maxFeePerGas`) +
-            FfiConverterULong.allocationSize(value.`maxGas`) +
+            FfiConverterOptionalULong.allocationSize(value.`maxGas`) +
+            FfiConverterOptionalULong.allocationSize(value.`maxRegularGas`) +
             FfiConverterString.allocationSize(value.`maxCost`) +
             FfiConverterULong.allocationSize(value.`watchPollMs`) +
             FfiConverterUInt.allocationSize(value.`maxWatch`) +
@@ -19500,7 +19512,8 @@ public object FfiConverterTypeLimits: FfiConverterRustBuffer<Limits> {
 
     override fun write(value: Limits, buf: ByteBuffer) {
             FfiConverterString.write(value.`maxFeePerGas`, buf)
-            FfiConverterULong.write(value.`maxGas`, buf)
+            FfiConverterOptionalULong.write(value.`maxGas`, buf)
+            FfiConverterOptionalULong.write(value.`maxRegularGas`, buf)
             FfiConverterString.write(value.`maxCost`, buf)
             FfiConverterULong.write(value.`watchPollMs`, buf)
             FfiConverterUInt.write(value.`maxWatch`, buf)
@@ -22208,8 +22221,9 @@ public object FfiConverterTypePqzWrapShield: FfiConverterRustBuffer<PqzWrapShiel
 
 
 /**
- * What `UserProfile::sdk` takes: the chain profiles, the passkey RP ID, the module gas tables; the runtime is the `Sdk`'s
- * own and the clock the device's (as `BindingConfig`).
+ * What `UserProfile::sdk` takes: the chain profiles, the passkey RP ID, the module gas tables, the limits (`None` the
+ * profiles'; the profile's settings only lower them); the runtime is the `Sdk`'s own and the clock the device's (as
+ * `BindingConfig`).
  */
 data class ProfileSdkConfig (
     var `chainProfiles`: List<ChainProfile>
@@ -22217,6 +22231,8 @@ data class ProfileSdkConfig (
     var `rpId`: kotlin.String?
     , 
     var `gasTables`: List<GasTable>
+    , 
+    var `limits`: Limits?
     
 ){
     
@@ -22236,19 +22252,22 @@ public object FfiConverterTypeProfileSdkConfig: FfiConverterRustBuffer<ProfileSd
             FfiConverterSequenceTypeChainProfile.read(buf),
             FfiConverterOptionalString.read(buf),
             FfiConverterSequenceTypeGasTable.read(buf),
+            FfiConverterOptionalTypeLimits.read(buf),
         )
     }
 
     override fun allocationSize(value: ProfileSdkConfig) = (
             FfiConverterSequenceTypeChainProfile.allocationSize(value.`chainProfiles`) +
             FfiConverterOptionalString.allocationSize(value.`rpId`) +
-            FfiConverterSequenceTypeGasTable.allocationSize(value.`gasTables`)
+            FfiConverterSequenceTypeGasTable.allocationSize(value.`gasTables`) +
+            FfiConverterOptionalTypeLimits.allocationSize(value.`limits`)
     )
 
     override fun write(value: ProfileSdkConfig, buf: ByteBuffer) {
             FfiConverterSequenceTypeChainProfile.write(value.`chainProfiles`, buf)
             FfiConverterOptionalString.write(value.`rpId`, buf)
             FfiConverterSequenceTypeGasTable.write(value.`gasTables`, buf)
+            FfiConverterOptionalTypeLimits.write(value.`limits`, buf)
     }
 }
 
@@ -23930,9 +23949,10 @@ data class SubmitQuote (
     var `gasLimit`: kotlin.ULong
     , 
     /**
-     * the bound of `gas_limit`'s regular part, with the margin (EIP-8037; controller call, owner auto-run 2026-11-19): the part
-     * held to the chain profile's `tx_gas_cap` (EIP-7825 caps the regular gas only), the whole `gas_limit` where the split is not
-     * known (a native send's estimate, an app's figure); 0 on the gateway path
+     * the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-33): the part held to the regular cap
+     * (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
+     * `gas_limit` where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
+     * as the base; 0 on the gateway path
      */
     var `regularGas`: kotlin.ULong
     , 
@@ -37060,6 +37080,38 @@ public object FfiConverterOptionalTypeKeyPolicy: FfiConverterRustBuffer<KeyPolic
         } else {
             buf.put(1)
             FfiConverterTypeKeyPolicy.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeLimits: FfiConverterRustBuffer<Limits?> {
+    override fun read(buf: ByteBuffer): Limits? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeLimits.read(buf)
+    }
+
+    override fun allocationSize(value: Limits?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeLimits.allocationSize(value)
+        }
+    }
+
+    override fun write(value: Limits?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeLimits.write(value, buf)
         }
     }
 }

@@ -8783,9 +8783,10 @@ class Limits:
     The SDK's caps and queues (spec §4). The fee caps are the app's to set for its chains; the defaults below are a floor
     against a runaway quote, never a value assumed of a chain.
 """
-    def __init__(self, *, max_fee_per_gas:str, max_gas:int, max_cost:str, watch_poll_ms:int, max_watch:int, max_concurrent_heavy:int, max_valid_secs:int, event_queue:int, state_retention_secs:int, max_native_cost:typing.List[NativeCap]):
+    def __init__(self, *, max_fee_per_gas:str, max_gas:typing.Optional[int], max_regular_gas:typing.Optional[int], max_cost:str, watch_poll_ms:int, max_watch:int, max_concurrent_heavy:int, max_valid_secs:int, event_queue:int, state_retention_secs:int, max_native_cost:typing.List[NativeCap]):
         self.max_fee_per_gas = max_fee_per_gas
         self.max_gas = max_gas
+        self.max_regular_gas = max_regular_gas
         self.max_cost = max_cost
         self.watch_poll_ms = watch_poll_ms
         self.max_watch = max_watch
@@ -8799,11 +8800,13 @@ class Limits:
 
     
     def __str__(self):
-        return "Limits(max_fee_per_gas={}, max_gas={}, max_cost={}, watch_poll_ms={}, max_watch={}, max_concurrent_heavy={}, max_valid_secs={}, event_queue={}, state_retention_secs={}, max_native_cost={})".format(self.max_fee_per_gas, self.max_gas, self.max_cost, self.watch_poll_ms, self.max_watch, self.max_concurrent_heavy, self.max_valid_secs, self.event_queue, self.state_retention_secs, self.max_native_cost)
+        return "Limits(max_fee_per_gas={}, max_gas={}, max_regular_gas={}, max_cost={}, watch_poll_ms={}, max_watch={}, max_concurrent_heavy={}, max_valid_secs={}, event_queue={}, state_retention_secs={}, max_native_cost={})".format(self.max_fee_per_gas, self.max_gas, self.max_regular_gas, self.max_cost, self.watch_poll_ms, self.max_watch, self.max_concurrent_heavy, self.max_valid_secs, self.event_queue, self.state_retention_secs, self.max_native_cost)
     def __eq__(self, other):
         if self.max_fee_per_gas != other.max_fee_per_gas:
             return False
         if self.max_gas != other.max_gas:
+            return False
+        if self.max_regular_gas != other.max_regular_gas:
             return False
         if self.max_cost != other.max_cost:
             return False
@@ -8828,7 +8831,8 @@ class _UniffiFfiConverterTypeLimits(_UniffiConverterRustBuffer):
     def read(buf):
         return Limits(
             max_fee_per_gas=_UniffiFfiConverterString.read(buf),
-            max_gas=_UniffiFfiConverterUInt64.read(buf),
+            max_gas=_UniffiFfiConverterOptionalUInt64.read(buf),
+            max_regular_gas=_UniffiFfiConverterOptionalUInt64.read(buf),
             max_cost=_UniffiFfiConverterString.read(buf),
             watch_poll_ms=_UniffiFfiConverterUInt64.read(buf),
             max_watch=_UniffiFfiConverterUInt32.read(buf),
@@ -8842,7 +8846,8 @@ class _UniffiFfiConverterTypeLimits(_UniffiConverterRustBuffer):
     @staticmethod
     def check_lower(value):
         _UniffiFfiConverterString.check_lower(value.max_fee_per_gas)
-        _UniffiFfiConverterUInt64.check_lower(value.max_gas)
+        _UniffiFfiConverterOptionalUInt64.check_lower(value.max_gas)
+        _UniffiFfiConverterOptionalUInt64.check_lower(value.max_regular_gas)
         _UniffiFfiConverterString.check_lower(value.max_cost)
         _UniffiFfiConverterUInt64.check_lower(value.watch_poll_ms)
         _UniffiFfiConverterUInt32.check_lower(value.max_watch)
@@ -8855,7 +8860,8 @@ class _UniffiFfiConverterTypeLimits(_UniffiConverterRustBuffer):
     @staticmethod
     def write(value, buf):
         _UniffiFfiConverterString.write(value.max_fee_per_gas, buf)
-        _UniffiFfiConverterUInt64.write(value.max_gas, buf)
+        _UniffiFfiConverterOptionalUInt64.write(value.max_gas, buf)
+        _UniffiFfiConverterOptionalUInt64.write(value.max_regular_gas, buf)
         _UniffiFfiConverterString.write(value.max_cost, buf)
         _UniffiFfiConverterUInt64.write(value.watch_poll_ms, buf)
         _UniffiFfiConverterUInt32.write(value.max_watch, buf)
@@ -17083,28 +17089,57 @@ class _UniffiFfiConverterTypePqzWrapShield(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.write(value.to_ua, buf)
         _UniffiFfiConverterTypeEnvelope.write(value.envelope, buf)
 
+class _UniffiFfiConverterOptionalTypeLimits(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypeLimits.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypeLimits.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypeLimits.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
 @dataclass
 class ProfileSdkConfig:
     """
-    What `UserProfile::sdk` takes: the chain profiles, the passkey RP ID, the module gas tables; the runtime is the `Sdk`'s
-    own and the clock the device's (as `BindingConfig`).
+    What `UserProfile::sdk` takes: the chain profiles, the passkey RP ID, the module gas tables, the limits (`None` the
+    profiles'; the profile's settings only lower them); the runtime is the `Sdk`'s own and the clock the device's (as
+    `BindingConfig`).
 """
-    def __init__(self, *, chain_profiles:typing.List[ChainProfile], rp_id:typing.Optional[str], gas_tables:typing.List[GasTable]):
+    def __init__(self, *, chain_profiles:typing.List[ChainProfile], rp_id:typing.Optional[str], gas_tables:typing.List[GasTable], limits:typing.Optional[Limits]):
         self.chain_profiles = chain_profiles
         self.rp_id = rp_id
         self.gas_tables = gas_tables
+        self.limits = limits
         
         
 
     
     def __str__(self):
-        return "ProfileSdkConfig(chain_profiles={}, rp_id={}, gas_tables={})".format(self.chain_profiles, self.rp_id, self.gas_tables)
+        return "ProfileSdkConfig(chain_profiles={}, rp_id={}, gas_tables={}, limits={})".format(self.chain_profiles, self.rp_id, self.gas_tables, self.limits)
     def __eq__(self, other):
         if self.chain_profiles != other.chain_profiles:
             return False
         if self.rp_id != other.rp_id:
             return False
         if self.gas_tables != other.gas_tables:
+            return False
+        if self.limits != other.limits:
             return False
         return True
 
@@ -17115,6 +17150,7 @@ class _UniffiFfiConverterTypeProfileSdkConfig(_UniffiConverterRustBuffer):
             chain_profiles=_UniffiFfiConverterSequenceTypeChainProfile.read(buf),
             rp_id=_UniffiFfiConverterOptionalString.read(buf),
             gas_tables=_UniffiFfiConverterSequenceTypeGasTable.read(buf),
+            limits=_UniffiFfiConverterOptionalTypeLimits.read(buf),
         )
 
     @staticmethod
@@ -17122,12 +17158,14 @@ class _UniffiFfiConverterTypeProfileSdkConfig(_UniffiConverterRustBuffer):
         _UniffiFfiConverterSequenceTypeChainProfile.check_lower(value.chain_profiles)
         _UniffiFfiConverterOptionalString.check_lower(value.rp_id)
         _UniffiFfiConverterSequenceTypeGasTable.check_lower(value.gas_tables)
+        _UniffiFfiConverterOptionalTypeLimits.check_lower(value.limits)
 
     @staticmethod
     def write(value, buf):
         _UniffiFfiConverterSequenceTypeChainProfile.write(value.chain_profiles, buf)
         _UniffiFfiConverterOptionalString.write(value.rp_id, buf)
         _UniffiFfiConverterSequenceTypeGasTable.write(value.gas_tables, buf)
+        _UniffiFfiConverterOptionalTypeLimits.write(value.limits, buf)
 
 class _UniffiFfiConverterMapStringTypeChainSettings(_UniffiConverterRustBuffer):
     @classmethod

@@ -5080,6 +5080,7 @@ uint64_t Wallet::_uniffi_internal_clone_handle() const {
 
 
 
+
 namespace uniffi {
 
 
@@ -8493,7 +8494,8 @@ RustBuffer FfiConverterTypeLimits::lower(const Limits &val) {
 Limits FfiConverterTypeLimits::read(RustStream &stream) {
     return {
         FfiConverterString::read(stream),
-        FfiConverterUInt64::read(stream),
+        FfiConverterOptionalUInt64::read(stream),
+        FfiConverterOptionalUInt64::read(stream),
         FfiConverterString::read(stream),
         FfiConverterUInt64::read(stream),
         FfiConverterUInt32::read(stream),
@@ -8507,7 +8509,8 @@ Limits FfiConverterTypeLimits::read(RustStream &stream) {
 
 void FfiConverterTypeLimits::write(RustStream &stream, const Limits &val) {
     FfiConverterString::write(stream, val.max_fee_per_gas);
-    FfiConverterUInt64::write(stream, val.max_gas);
+    FfiConverterOptionalUInt64::write(stream, val.max_gas);
+    FfiConverterOptionalUInt64::write(stream, val.max_regular_gas);
     FfiConverterString::write(stream, val.max_cost);
     FfiConverterUInt64::write(stream, val.watch_poll_ms);
     FfiConverterUInt32::write(stream, val.max_watch);
@@ -8522,7 +8525,8 @@ uint64_t FfiConverterTypeLimits::allocation_size(const Limits &val) {
     
     return 
         FfiConverterString::allocation_size(val.max_fee_per_gas) +
-        FfiConverterUInt64::allocation_size(val.max_gas) +
+        FfiConverterOptionalUInt64::allocation_size(val.max_gas) +
+        FfiConverterOptionalUInt64::allocation_size(val.max_regular_gas) +
         FfiConverterString::allocation_size(val.max_cost) +
         FfiConverterUInt64::allocation_size(val.watch_poll_ms) +
         FfiConverterUInt32::allocation_size(val.max_watch) +
@@ -10690,7 +10694,8 @@ ProfileSdkConfig FfiConverterTypeProfileSdkConfig::read(RustStream &stream) {
     return {
         FfiConverterSequenceTypeChainProfile::read(stream),
         FfiConverterOptionalString::read(stream),
-        FfiConverterSequenceTypeGasTable::read(stream)
+        FfiConverterSequenceTypeGasTable::read(stream),
+        FfiConverterOptionalTypeLimits::read(stream)
     };
 }
 
@@ -10698,6 +10703,7 @@ void FfiConverterTypeProfileSdkConfig::write(RustStream &stream, const ProfileSd
     FfiConverterSequenceTypeChainProfile::write(stream, val.chain_profiles);
     FfiConverterOptionalString::write(stream, val.rp_id);
     FfiConverterSequenceTypeGasTable::write(stream, val.gas_tables);
+    FfiConverterOptionalTypeLimits::write(stream, val.limits);
 }
 
 uint64_t FfiConverterTypeProfileSdkConfig::allocation_size(const ProfileSdkConfig &val) {
@@ -10705,7 +10711,8 @@ uint64_t FfiConverterTypeProfileSdkConfig::allocation_size(const ProfileSdkConfi
     return 
         FfiConverterSequenceTypeChainProfile::allocation_size(val.chain_profiles) +
         FfiConverterOptionalString::allocation_size(val.rp_id) +
-        FfiConverterSequenceTypeGasTable::allocation_size(val.gas_tables);
+        FfiConverterSequenceTypeGasTable::allocation_size(val.gas_tables) +
+        FfiConverterOptionalTypeLimits::allocation_size(val.limits);
     
 }
 
@@ -22485,6 +22492,53 @@ uint64_t FfiConverterOptionalTypeKeyPolicy::allocation_size(const std::optional<
 
     if (val) {
         ret += FfiConverterTypeKeyPolicy::allocation_size(val.value());
+    }
+
+    return ret;
+}
+
+std::optional<Limits> FfiConverterOptionalTypeLimits::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterOptionalTypeLimits::read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterOptionalTypeLimits::lower(const std::optional<Limits>& val) {
+    auto buf = rustbuffer_alloc(FfiConverterOptionalTypeLimits::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterOptionalTypeLimits::write(stream, val);
+
+    return buf;
+}
+
+std::optional<Limits> FfiConverterOptionalTypeLimits::read(RustStream &stream) {
+    char has_value;
+
+    stream.get(has_value);
+    if (has_value) {
+        return std::make_optional(FfiConverterTypeLimits::read(stream));
+    } else {
+        return std::nullopt;
+    }
+}
+
+void FfiConverterOptionalTypeLimits::write(RustStream &stream, const std::optional<Limits>& value) {
+    stream.put(static_cast<uint8_t>(!!value));
+
+    if (value) {
+        FfiConverterTypeLimits::write(stream, value.value());
+    }
+}
+
+uint64_t FfiConverterOptionalTypeLimits::allocation_size(const std::optional<Limits> &val) {
+    uint64_t ret = 1;
+
+    if (val) {
+        ret += FfiConverterTypeLimits::allocation_size(val.value());
     }
 
     return ret;

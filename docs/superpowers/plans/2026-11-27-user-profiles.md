@@ -909,6 +909,13 @@ write (`FeeAboveCap`). Both pass on anvil 1.8.5 (forge and cast 1.9.0): `pqc-e2e
 pqchat-core's e2e mutant rows 6 and 7 wait for it (their runner puts `~/.foundry/bin`, anvil 1.9.0, first; its baseline is
 red, nothing written). The fixture's gas configuration is the opt-in anvil tests' fallout, out of W8's scope.
 
+**Built (GAS, the SDK part of the owner's EIP-8037 gas ruling of 2026-11-30; its decisions entry on branch `gas-8037`):**
+`Limits` holds a regular cap (`max_regular_gas`, default the chain profile's `tx_gas_cap`) and a total cap (`max_gas`,
+default the block gas limit; half of it for a registry write's step), each a value only lowers; `GasAboveTxCap` for either,
+`FeeAboveCap` for the cost of the whole gas limit; `ProfileSdkConfig::limits` (the profile's settings still only lower);
+the pqchat-core fixture's chain profile opts in to the reference table; bindings regenerated once. Summary rows `GAS` and
+`W8E`; mutants gas (runs/2026-11-30-user-profiles-gas-mutants.py).
+
 ### Wave 2 review
 
 - [ ] Fable, skill `scaas-review` (docs/review.md §5: the 13 dimensions), on the tree after W8; report dir

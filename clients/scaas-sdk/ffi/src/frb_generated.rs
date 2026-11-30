@@ -12405,6 +12405,7 @@ fn wire__crate__api__user_profile__ProfileHandle_sdk_impl(
                 <Vec<scaas_sdk::config::ChainProfile>>::sse_decode(&mut deserializer);
             let api_rp_id = <Option<String>>::sse_decode(&mut deserializer);
             let api_gas_tables = <Vec<scaas_sdk::config::GasTable>>::sse_decode(&mut deserializer);
+            let api_limits = <Option<scaas_sdk::config::Limits>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, SdkError>(
@@ -12431,6 +12432,7 @@ fn wire__crate__api__user_profile__ProfileHandle_sdk_impl(
                             api_chain_profiles,
                             api_rp_id,
                             api_gas_tables,
+                            api_limits,
                         )
                         .await?;
                         std::result::Result::Ok(output_ok)
@@ -21173,7 +21175,8 @@ const _: fn() = || {
     {
         let Limits = None::<scaas_sdk::config::Limits>.unwrap();
         let _: String = Limits.max_fee_per_gas;
-        let _: u64 = Limits.max_gas;
+        let _: Option<u64> = Limits.max_gas;
+        let _: Option<u64> = Limits.max_regular_gas;
         let _: String = Limits.max_cost;
         let _: u64 = Limits.watch_poll_ms;
         let _: u32 = Limits.max_watch;
@@ -25578,7 +25581,8 @@ impl SseDecode for scaas_sdk::config::Limits {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_maxFeePerGas = <String>::sse_decode(deserializer);
-        let mut var_maxGas = <u64>::sse_decode(deserializer);
+        let mut var_maxGas = <Option<u64>>::sse_decode(deserializer);
+        let mut var_maxRegularGas = <Option<u64>>::sse_decode(deserializer);
         let mut var_maxCost = <String>::sse_decode(deserializer);
         let mut var_watchPollMs = <u64>::sse_decode(deserializer);
         let mut var_maxWatch = <u32>::sse_decode(deserializer);
@@ -25590,6 +25594,7 @@ impl SseDecode for scaas_sdk::config::Limits {
         return scaas_sdk::config::Limits {
             max_fee_per_gas: var_maxFeePerGas,
             max_gas: var_maxGas,
+            max_regular_gas: var_maxRegularGas,
             max_cost: var_maxCost,
             watch_poll_ms: var_watchPollMs,
             max_watch: var_maxWatch,
@@ -26756,6 +26761,17 @@ impl SseDecode for Option<scaas_sdk::config::L1Fee> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<scaas_sdk::config::L1Fee>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<scaas_sdk::config::Limits> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<scaas_sdk::config::Limits>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -34630,6 +34646,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::config::Limits> {
         [
             self.0.max_fee_per_gas.into_into_dart().into_dart(),
             self.0.max_gas.into_into_dart().into_dart(),
+            self.0.max_regular_gas.into_into_dart().into_dart(),
             self.0.max_cost.into_into_dart().into_dart(),
             self.0.watch_poll_ms.into_into_dart().into_dart(),
             self.0.max_watch.into_into_dart().into_dart(),
@@ -41096,7 +41113,8 @@ impl SseEncode for scaas_sdk::config::Limits {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.max_fee_per_gas, serializer);
-        <u64>::sse_encode(self.max_gas, serializer);
+        <Option<u64>>::sse_encode(self.max_gas, serializer);
+        <Option<u64>>::sse_encode(self.max_regular_gas, serializer);
         <String>::sse_encode(self.max_cost, serializer);
         <u64>::sse_encode(self.watch_poll_ms, serializer);
         <u32>::sse_encode(self.max_watch, serializer);
@@ -41977,6 +41995,16 @@ impl SseEncode for Option<scaas_sdk::config::L1Fee> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <scaas_sdk::config::L1Fee>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<scaas_sdk::config::Limits> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <scaas_sdk::config::Limits>::sse_encode(value, serializer);
         }
     }
 }

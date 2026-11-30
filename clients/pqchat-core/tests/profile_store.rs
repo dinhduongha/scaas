@@ -100,6 +100,7 @@ async fn chat(up: &UserProfile, store: Arc<dyn PqChatStore>) -> Arc<PqChat> {
             runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
             clock: None,
             gas_tables: vec![],
+            limits: None,
         })
         .await
         .unwrap();

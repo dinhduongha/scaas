@@ -294,7 +294,7 @@ public final class Smoke {
             check(inUse.equals("ProfileInUse"), "user user profiles: a second open " + inUse);
             String unknown = failure(() -> ps.open("01890000-0000-7000-8000-000000000000", null));
             check(unknown.equals("ProfileUnknown"), "user profiles: no such profile " + unknown);
-            Sdk psdk = p.sdk(new ProfileSdkConfig(List.of(), null, List.of())).get();
+            Sdk psdk = p.sdk(new ProfileSdkConfig(List.of(), null, List.of(), null)).get();
             check(psdk.vault().seeds().get().isEmpty(), "user profiles: the user profile's Sdk answers");
             p.lock().get();
             String locked = failure(() -> psdk.vault().seeds());

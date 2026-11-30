@@ -273,7 +273,7 @@ public class SmokeTests
             var p = await ps.Open(work.Id, null);
             Assert.Equal("ProfileInUse", await Failure(() => ps.Open(work.Id, null)));
             Assert.Equal("ProfileUnknown", await Failure(() => ps.Open("01890000-0000-7000-8000-000000000000", null)));
-            var sdk = await p.Sdk(new ProfileSdkConfig([], null, []));
+            var sdk = await p.Sdk(new ProfileSdkConfig([], null, [], null));
             Assert.Empty(await sdk.Vault().Seeds());
             await p.Lock();
             Assert.Equal("ProfileLocked", await Failure(() => sdk.Vault().Seeds()));

@@ -212,7 +212,7 @@ async fn platform_secret(
     Ok(out)
 }
 
-/// What [`UserProfile::sdk`] takes: the store, the authenticator and the limits are the profile's.
+/// What [`UserProfile::sdk`] takes: the store and the authenticator are the profile's.
 #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 pub struct ProfileSdkConfig {
     pub chain_profiles: Vec<ChainProfile>,
@@ -220,6 +220,9 @@ pub struct ProfileSdkConfig {
     pub runtime: RuntimeChoice,
     pub clock: Option<Clock>,
     pub gas_tables: Vec<GasTable>,
+    /// this `Sdk`'s limits (ARCH-POS-33); `None` the profiles' ([`ProfilesConfig::limits`]); either way the profile's settings
+    /// only lower them
+    pub limits: Option<Limits>,
 }
 
 /// A crate call on a blocking thread, its code the SDK's.
@@ -511,7 +514,10 @@ impl UserProfile {
         // review E-7: the profile's settings applied to the chain profiles and the limits; review H-1: an unprotected
         // profile's only where they strengthen; review B-8: a credential file's read on a blocking thread
         let open = self.open.clone();
-        let (mut chain_profiles, mut limits) = (config.chain_profiles, self.limits.clone());
+        let (mut chain_profiles, mut limits) = (
+            config.chain_profiles,
+            config.limits.unwrap_or_else(|| self.limits.clone()),
+        );
         let (chain_profiles, limits) = tokio::task::spawn_blocking(move || {
             let s = open.settings()?;
             apply::apply(

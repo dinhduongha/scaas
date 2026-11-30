@@ -318,7 +318,7 @@ int main(int argc, char **argv) {
         auto unknown =
             failure([&] { ps->open_blocking("01890000-0000-7000-8000-000000000000", std::nullopt, nullptr); });
         CHECK(unknown == "ProfileUnknown", "user profiles: no such profile %s", unknown.c_str());
-        auto psdk = p->sdk_blocking(s::ProfileSdkConfig{{}, std::nullopt, {}}, nullptr);
+        auto psdk = p->sdk_blocking(s::ProfileSdkConfig{{}, std::nullopt, {}, std::nullopt}, nullptr);
         CHECK(psdk->vault()->seeds_blocking(nullptr).empty(), "user profiles: the user profile's Sdk answers");
         p->lock_blocking(nullptr);
         auto locked = failure([&] { psdk->vault()->seeds_blocking(nullptr); });

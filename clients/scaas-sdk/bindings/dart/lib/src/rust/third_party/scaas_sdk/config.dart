@@ -595,7 +595,14 @@ enum L1Fee {
 class Limits {
   /// decimal wei
   final String maxFeePerGas;
-  final BigInt maxGas;
+
+  /// the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-33): `None` the chain's block gas
+  /// limit (half of it where a rule names half the block: a registry write's step, a group registration); a value lowers it
+  final BigInt? maxGas;
+
+  /// the cap of a transaction's regular gas (ARCH-POS-33): `None` the chain profile's `tx_gas_cap` (none where it names
+  /// none); a value lowers it
+  final BigInt? maxRegularGas;
 
   /// decimal wei
   final String maxCost;
@@ -623,7 +630,8 @@ class Limits {
 
   const Limits({
     required this.maxFeePerGas,
-    required this.maxGas,
+    this.maxGas,
+    this.maxRegularGas,
     required this.maxCost,
     required this.watchPollMs,
     required this.maxWatch,
@@ -641,6 +649,7 @@ class Limits {
   int get hashCode =>
       maxFeePerGas.hashCode ^
       maxGas.hashCode ^
+      maxRegularGas.hashCode ^
       maxCost.hashCode ^
       watchPollMs.hashCode ^
       maxWatch.hashCode ^
@@ -657,6 +666,7 @@ class Limits {
           runtimeType == other.runtimeType &&
           maxFeePerGas == other.maxFeePerGas &&
           maxGas == other.maxGas &&
+          maxRegularGas == other.maxRegularGas &&
           maxCost == other.maxCost &&
           watchPollMs == other.watchPollMs &&
           maxWatch == other.maxWatch &&

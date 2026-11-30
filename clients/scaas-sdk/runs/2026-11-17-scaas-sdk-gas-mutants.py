@@ -134,8 +134,10 @@ MUTANTS = [
     ),
     (
         "an app figure above max_gas accepted",
-        [(Q, "        if gas > self.sdk.limits.max_gas {", "        if false {")],
-        U + "quote_names_its_gas_source_in_order",
+        # the anchor moved (2026-11-30, the gas ruling's `Limits::max_gas: Option`); a self-relay's cost check holds the same
+        # cap, so the gateway path observes it
+        [(Q, "        if self.sdk.limits.max_gas.is_some_and(|m| gas > m) {", "        if false {")],
+        U + "gateway_quote_carries_gas_or_reports_it_unquoted",
     ),
     # the paths
     (

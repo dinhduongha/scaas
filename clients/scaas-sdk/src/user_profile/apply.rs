@@ -115,8 +115,9 @@ fn lower(limits: &mut Limits, c: &Caps) {
             limit.clone_from(v);
         }
     }
-    if let Some(g) = c.max_gas.filter(|g| *g < limits.max_gas) {
-        limits.max_gas = g;
+    // `None` is the block gas limit (ARCH-POS-33): a value is held to the block too, so it never raises
+    if let Some(g) = c.max_gas.filter(|g| limits.max_gas.is_none_or(|m| *g < m)) {
+        limits.max_gas = Some(g);
     }
 }
 
@@ -255,7 +256,11 @@ mod tests {
     /// does not hold change nothing. Control: empty settings change nothing.
     #[test]
     fn e7_settings_apply_to_chain_profiles() {
-        let build = Limits::default();
+        // an app's own total cap (ARCH-POS-33: the default `None` is the block gas limit, lowered by any value below)
+        let build = Limits {
+            max_gas: Some(1 << 24),
+            ..Limits::default()
+        };
         let (mut chains, mut l) = (vec![chain("c"), chain("other")], build.clone());
         apply(&ProfileSettings::default(), &mut chains, &mut l, true).unwrap();
         assert_eq!(labels(&chains[0].rpc), ["a"]);
@@ -308,11 +313,11 @@ mod tests {
         assert_eq!(labels(&chains[1].rpc), ["a"], "another chain profile");
         assert!(matches!(chains[1].rpc_policy, Policy::Failover));
         // the strictest of the build, the global and each chain profile's cap; a higher one changes nothing
-        assert_eq!(l.max_gas, 1000);
+        assert_eq!(l.max_gas, Some(1000));
         assert_eq!(l.max_cost, "5");
         assert_eq!(l.max_fee_per_gas, "7");
         let mut high = ProfileSettings::default();
-        high.caps.max_gas = Some(build.max_gas + 1);
+        high.caps.max_gas = Some((1 << 24) + 1);
         high.caps.max_fee_per_gas = Some(format!("{}0", build.max_fee_per_gas));
         let mut l = build.clone();
         apply(&high, &mut [chain("c")], &mut l, true).unwrap();
@@ -492,7 +497,7 @@ mod tests {
         }
         let (mut chains, mut l) = (vec![chain("c")], Limits::default());
         apply(&strong, &mut chains, &mut l, false).unwrap();
-        assert_eq!(l.max_gas, 1000);
+        assert_eq!(l.max_gas, Some(1000), "below the default's block gas limit");
         assert!(matches!(chains[0].rpc_policy, Policy::StrictMajority));
     }
 

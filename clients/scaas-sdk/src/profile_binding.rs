@@ -259,13 +259,15 @@ pub struct ProfilesConfig {
     pub kdf_max_kib: u32,
 }
 
-/// What `UserProfile::sdk` takes: the chain profiles, the passkey RP ID, the module gas tables; the runtime is the `Sdk`'s
-/// own and the clock the device's (as `BindingConfig`).
+/// What `UserProfile::sdk` takes: the chain profiles, the passkey RP ID, the module gas tables, the limits (`None` the
+/// profiles'; the profile's settings only lower them); the runtime is the `Sdk`'s own and the clock the device's (as
+/// `BindingConfig`).
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct ProfileSdkConfig {
     pub chain_profiles: Vec<ChainProfile>,
     pub rp_id: Option<String>,
     pub gas_tables: Vec<GasTable>,
+    pub limits: Option<Limits>,
 }
 
 impl From<ProfileSdkConfig> for crate::user_profile::ProfileSdkConfig {
@@ -276,6 +278,7 @@ impl From<ProfileSdkConfig> for crate::user_profile::ProfileSdkConfig {
             runtime: crate::RuntimeChoice::Own,
             clock: None,
             gas_tables: c.gas_tables,
+            limits: c.limits,
         }
     }
 }

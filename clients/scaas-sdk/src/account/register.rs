@@ -3,9 +3,9 @@
 //! PoP by `sign_ua` under `pop` v2, role Pop, CLI-UAL-17; the calldata by `entries::registry_call`), self-relayed by the
 //! user's payer while the gateway's `POST /v1/ua/register` is not served (§13.3). Owner 2026-11-20: a registration carrying a
 //! `pqzPop` is quoted in one transaction first; when its whole gas is above half the chain's block gas limit (read from the
-//! node), its regular gas above the per-transaction cap, its whole above `Limits::max_gas`, or its estimate fails, it goes in
+//! node), its regular gas above the regular cap, its whole above `Limits::max_gas`, or its estimate fails, it goes in
 //! two steps, the registration without `pqzPop`, then `storePqzPop` (F22's restart-safe flow); each step held to the same
-//! (`GasAboveTxCap`, `GasAboveBlockShare`, `FeeAboveCap`), nothing kept or sent otherwise, and [`RegistryWrite::registration_gas`]
+//! (`GasAboveTxCap`, `GasAboveBlockShare`; ARCH-POS-33), nothing kept or sent otherwise, and [`RegistryWrite::registration_gas`]
 //! states the transactions, each step's gas and the total. A KEM key in its hash-commit form is filled by `setKemKey(ua, 0, kem, UASig())`.
 //! An ML-DSA key on a registry that caches expanded keys (`cacheExpandedKey(kind, pk, 0)` simulates; with the precompile the
 //! registry refuses it) first gets each part `expandedKeyOf(ua)` shows missing (CTR-UA-23 MD-3; owner 2026-11-19, T1).
@@ -506,12 +506,13 @@ fn table_figure(
     )
 }
 
-/// What a registration step is held to (owner 2026-11-20): its regular gas to the chain profile's per-transaction cap, its whole to
-/// half the block gas limit (the node's latest block, the read the quote does) and to `Limits::max_gas`.
+/// What a registration step is held to (owner 2026-11-20, ARCH-POS-33): its regular gas to the regular cap (`Limits::max_regular_gas`,
+/// else the chain profile's per-transaction cap), its whole to half the block gas limit (the node's latest block, the read the
+/// quote does: `GasAboveBlockShare`) and to `Limits::max_gas` (`GasAboveTxCap`).
 struct Caps {
     tx: Option<u64>,
     half: u64,
-    max: u64,
+    max: Option<u64>,
 }
 
 impl Caps {
@@ -519,7 +520,7 @@ impl Caps {
         let (chain_profile, _, _) = evm(sdk, chain)?;
         let block = pool.block_gas().await.map_err(sim)?;
         Ok(Caps {
-            tx: chain_profile.tx_gas_cap,
+            tx: crate::op::quote::regular_cap(&sdk.limits, &chain_profile),
             half: block.limit / 2,
             max: sdk.limits.max_gas,
         })
@@ -534,8 +535,9 @@ impl Caps {
             return Some(SdkError::GasAboveBlockShare);
         }
         s.gas
-            .is_some_and(|g| g > self.max)
-            .then_some(SdkError::FeeAboveCap)
+            .zip(self.max)
+            .is_some_and(|(g, m)| g > m)
+            .then_some(SdkError::GasAboveTxCap)
     }
 }
 
@@ -671,7 +673,7 @@ pub(crate) async fn keep_with(
 /// `registration_args_json` gives them) and `kem_fill` (the `setKemKey` of a hash-committed KEM key): skipped when `ua` is
 /// registered already (its KEM fill added when the commit is unfilled, its `storePqzPop` when a split's second part never
 /// landed); in two steps when it carries a `pqzPop` and does not fit one transaction (module doc). `GasAboveTxCap`,
-/// `GasAboveBlockShare`, `FeeAboveCap`: a step that alone does not fit.
+/// `GasAboveBlockShare`: a step that alone does not fit.
 pub(crate) async fn writes(
     sdk: &Arc<Sdk>,
     chain: &str,

@@ -146,12 +146,14 @@ abstract class ProfileHandle implements RustOpaqueInterface {
     ArcSecretBytes? passphrase,
   });
 
-  /// The profile's `Sdk` (a second call the same one; `ProfileLocked` after lock): its chain profiles, passkey RP ID and
-  /// module gas tables; its own runtime, the device's clock.
+  /// The profile's `Sdk` (a second call the same one; `ProfileLocked` after lock): its chain profiles, passkey RP ID,
+  /// module gas tables and limits (`None` the profiles'; the profile's settings only lower them); its own runtime, the
+  /// device's clock.
   Future<SdkHandle> sdk({
     required List<ChainProfile> chainProfiles,
     String? rpId,
     required List<GasTable> gasTables,
+    Limits? limits,
   });
 
   Future<void> setPassphrase({

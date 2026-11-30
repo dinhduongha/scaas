@@ -1151,7 +1151,9 @@ fn set_settings_weakening_takes_the_open_passphrase() {
         ))[0]
             .clone()
     };
-    let build = limits()["max_gas"].as_u64().unwrap();
+    // the CLI's build names no total cap: the block gas limit (ARCH-POS-33); the lib's `apply` test holds a raise above a
+    // build's cap
+    assert!(limits()["max_gas"].is_null());
     let o = set(
         r#"{"chains":{"local":{"endpoints":[{"list":"rpc","label":"mine","url":"https://rpc.example"}]}},"caps":{"max_gas":1000}}"#,
     );
@@ -1184,9 +1186,13 @@ fn set_settings_weakening_takes_the_open_passphrase() {
     );
     let o = set(r#"{"caps":{"max_gs":1}}"#);
     assert!(err(&o).contains("unknown field `max_gs`"), "{}", err(&o));
-    let o = set(&format!(r#"{{"caps":{{"max_gas":{}}}}}"#, build + 1));
+    let o = set(r#"{"caps":{"max_gas":16777216}}"#);
     assert!(o.status.success(), "{}", err(&o));
-    assert_eq!(limits()["max_gas"], build);
+    assert_eq!(
+        limits()["max_gas"],
+        16777216,
+        "held to the block gas limit as well"
+    );
     // `--overlay` is withdrawn
     let o = run(
         &[

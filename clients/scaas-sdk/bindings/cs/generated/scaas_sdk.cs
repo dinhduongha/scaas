@@ -25208,6 +25208,14 @@ class FfiConverterTypeKeyPolicy: FfiConverterRustBuffer<KeyPolicy> {
 /// <param name="MaxFeePerGas">
 /// decimal wei
 /// </param>
+/// <param name="MaxGas">
+/// the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-33): `None` the chain's block gas
+/// limit (half of it where a rule names half the block: a registry write's step, a group registration); a value lowers it
+/// </param>
+/// <param name="MaxRegularGas">
+/// the cap of a transaction's regular gas (ARCH-POS-33): `None` the chain profile's `tx_gas_cap` (none where it names
+/// none); a value lowers it
+/// </param>
 /// <param name="MaxCost">
 /// decimal wei
 /// </param>
@@ -25235,7 +25243,16 @@ internal record Limits (
     /// decimal wei
     /// </summary>
     string MaxFeePerGas, 
-    ulong MaxGas, 
+    /// <summary>
+    /// the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-33): `None` the chain's block gas
+    /// limit (half of it where a rule names half the block: a registry write's step, a group registration); a value lowers it
+    /// </summary>
+    ulong? MaxGas, 
+    /// <summary>
+    /// the cap of a transaction's regular gas (ARCH-POS-33): `None` the chain profile's `tx_gas_cap` (none where it names
+    /// none); a value lowers it
+    /// </summary>
+    ulong? MaxRegularGas, 
     /// <summary>
     /// decimal wei
     /// </summary>
@@ -25275,7 +25292,8 @@ class FfiConverterTypeLimits: FfiConverterRustBuffer<Limits> {
     public override Limits Read(BigEndianStream stream) {
         return new Limits(
             MaxFeePerGas: FfiConverterString.INSTANCE.Read(stream),
-            MaxGas: FfiConverterUInt64.INSTANCE.Read(stream),
+            MaxGas: FfiConverterOptionalUInt64.INSTANCE.Read(stream),
+            MaxRegularGas: FfiConverterOptionalUInt64.INSTANCE.Read(stream),
             MaxCost: FfiConverterString.INSTANCE.Read(stream),
             WatchPollMs: FfiConverterUInt64.INSTANCE.Read(stream),
             MaxWatch: FfiConverterUInt32.INSTANCE.Read(stream),
@@ -25290,7 +25308,8 @@ class FfiConverterTypeLimits: FfiConverterRustBuffer<Limits> {
     public override int AllocationSize(Limits value) {
         return 0
             + FfiConverterString.INSTANCE.AllocationSize(value.MaxFeePerGas)
-            + FfiConverterUInt64.INSTANCE.AllocationSize(value.MaxGas)
+            + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.MaxGas)
+            + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.MaxRegularGas)
             + FfiConverterString.INSTANCE.AllocationSize(value.MaxCost)
             + FfiConverterUInt64.INSTANCE.AllocationSize(value.WatchPollMs)
             + FfiConverterUInt32.INSTANCE.AllocationSize(value.MaxWatch)
@@ -25303,7 +25322,8 @@ class FfiConverterTypeLimits: FfiConverterRustBuffer<Limits> {
 
     public override void Write(Limits value, BigEndianStream stream) {
             FfiConverterString.INSTANCE.Write(value.MaxFeePerGas, stream);
-            FfiConverterUInt64.INSTANCE.Write(value.MaxGas, stream);
+            FfiConverterOptionalUInt64.INSTANCE.Write(value.MaxGas, stream);
+            FfiConverterOptionalUInt64.INSTANCE.Write(value.MaxRegularGas, stream);
             FfiConverterString.INSTANCE.Write(value.MaxCost, stream);
             FfiConverterUInt64.INSTANCE.Write(value.WatchPollMs, stream);
             FfiConverterUInt32.INSTANCE.Write(value.MaxWatch, stream);
@@ -27639,13 +27659,15 @@ class FfiConverterTypePqzWrapShield: FfiConverterRustBuffer<PqzWrapShield> {
 
 
 /// <summary>
-/// What `UserProfile::sdk` takes: the chain profiles, the passkey RP ID, the module gas tables; the runtime is the `Sdk`'s
-/// own and the clock the device's (as `BindingConfig`).
+/// What `UserProfile::sdk` takes: the chain profiles, the passkey RP ID, the module gas tables, the limits (`None` the
+/// profiles'; the profile's settings only lower them); the runtime is the `Sdk`'s own and the clock the device's (as
+/// `BindingConfig`).
 /// </summary>
 internal record ProfileSdkConfig (
     ChainProfile[] ChainProfiles, 
     string? RpId, 
-    GasTable[] GasTables
+    GasTable[] GasTables, 
+    Limits? Limits
 ) {
 }
 
@@ -27656,7 +27678,8 @@ class FfiConverterTypeProfileSdkConfig: FfiConverterRustBuffer<ProfileSdkConfig>
         return new ProfileSdkConfig(
             ChainProfiles: FfiConverterSequenceTypeChainProfile.INSTANCE.Read(stream),
             RpId: FfiConverterOptionalString.INSTANCE.Read(stream),
-            GasTables: FfiConverterSequenceTypeGasTable.INSTANCE.Read(stream)
+            GasTables: FfiConverterSequenceTypeGasTable.INSTANCE.Read(stream),
+            Limits: FfiConverterOptionalTypeLimits.INSTANCE.Read(stream)
         );
     }
 
@@ -27664,13 +27687,15 @@ class FfiConverterTypeProfileSdkConfig: FfiConverterRustBuffer<ProfileSdkConfig>
         return 0
             + FfiConverterSequenceTypeChainProfile.INSTANCE.AllocationSize(value.ChainProfiles)
             + FfiConverterOptionalString.INSTANCE.AllocationSize(value.RpId)
-            + FfiConverterSequenceTypeGasTable.INSTANCE.AllocationSize(value.GasTables);
+            + FfiConverterSequenceTypeGasTable.INSTANCE.AllocationSize(value.GasTables)
+            + FfiConverterOptionalTypeLimits.INSTANCE.AllocationSize(value.Limits);
     }
 
     public override void Write(ProfileSdkConfig value, BigEndianStream stream) {
             FfiConverterSequenceTypeChainProfile.INSTANCE.Write(value.ChainProfiles, stream);
             FfiConverterOptionalString.INSTANCE.Write(value.RpId, stream);
             FfiConverterSequenceTypeGasTable.INSTANCE.Write(value.GasTables, stream);
+            FfiConverterOptionalTypeLimits.INSTANCE.Write(value.Limits, stream);
     }
 }
 
@@ -29134,9 +29159,10 @@ class FfiConverterTypeSubjectKeyArgs: FfiConverterRustBuffer<SubjectKeyArgs> {
 /// the self-relay transaction's gas limit (`gas`); 0 on the gateway path, where the holder sends no transaction
 /// </param>
 /// <param name="RegularGas">
-/// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; controller call, owner auto-run 2026-11-19): the part
-/// held to the chain profile's `tx_gas_cap` (EIP-7825 caps the regular gas only), the whole `gas_limit` where the split is not
-/// known (a native send's estimate, an app's figure); 0 on the gateway path
+/// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-33): the part held to the regular cap
+/// (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
+/// `gas_limit` where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
+/// as the base; 0 on the gateway path
 /// </param>
 /// <param name="Gas">
 /// what the operation costs in gas, with the margin, on every path (owner 2026-11-19): on a relayed path for the user and
@@ -29172,9 +29198,10 @@ internal record SubmitQuote (
     /// </summary>
     ulong GasLimit, 
     /// <summary>
-    /// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; controller call, owner auto-run 2026-11-19): the part
-    /// held to the chain profile's `tx_gas_cap` (EIP-7825 caps the regular gas only), the whole `gas_limit` where the split is not
-    /// known (a native send's estimate, an app's figure); 0 on the gateway path
+    /// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-33): the part held to the regular cap
+    /// (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
+    /// `gas_limit` where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
+    /// as the base; 0 on the gateway path
     /// </summary>
     ulong RegularGas, 
     /// <summary>
@@ -40938,6 +40965,37 @@ class FfiConverterOptionalTypeKeyPolicy: FfiConverterRustBuffer<KeyPolicy?> {
         } else {
             stream.WriteByte(1);
             FfiConverterTypeKeyPolicy.INSTANCE.Write((KeyPolicy)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypeLimits: FfiConverterRustBuffer<Limits?> {
+    public static FfiConverterOptionalTypeLimits INSTANCE = new FfiConverterOptionalTypeLimits();
+
+    public override Limits? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeLimits.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(Limits? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeLimits.INSTANCE.AllocationSize((Limits)value);
+        }
+    }
+
+    public override void Write(Limits? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeLimits.INSTANCE.Write((Limits)value, stream);
         }
     }
 }

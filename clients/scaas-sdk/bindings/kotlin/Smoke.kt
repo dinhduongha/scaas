@@ -231,7 +231,7 @@ suspend fun smoke(args: Array<String>) {
         check(inUse == "ProfileInUse") { "user user profiles: a second open $inUse" }
         val unknown = failure { ps.open("01890000-0000-7000-8000-000000000000", null) }
         check(unknown == "ProfileUnknown") { "user profiles: no such profile $unknown" }
-        val psdk = p.sdk(ProfileSdkConfig(listOf(), null, listOf()))
+        val psdk = p.sdk(ProfileSdkConfig(listOf(), null, listOf(), null))
         check(psdk.vault().seeds().isEmpty()) { "user profiles: the user profile's Sdk answers" }
         p.lock()
         val locked = failure { psdk.vault().seeds() }

@@ -204,10 +204,19 @@ before any post, a simulation that failed in transport, every gateway unreachabl
 `SimRefused`, every gateway refusing is `GivenUpByEveryNode`); `resume` sends EVM rows only (B-8); a row's path decides how it is
 sent, so a self-relayed row `resend` to the gateways is posted to them (B-5). Before
 `submit` a quote shows the payer, the gas limit, the maximum fee per gas and the maximum cost; the user confirms it; above the chain profile's
-caps it is `FeeAboveCap`, and the caps come from the SDK's configuration, never from the answering endpoint. A gas limit above the
-chain's per-transaction cap (its regular part: EIP-8037; the quote's `regular_gas`, from the rows' `regular` figures, else the
-whole) or the block limit is `GasAboveTxCap` (a registration carrying its PQZ key's proof goes in two steps when one does not fit, each
-step also held to half the block gas limit, `GasAboveBlockShare`; owner 2026-11-20); a payer that is an
+caps it is `FeeAboveCap` (the maximum cost is the whole gas limit, regular + EIP-8037 state gas, times the maximum fee per gas), and
+the caps come from the SDK's configuration, never from the answering endpoint. **Two gas caps** (owner 2026-11-30, the EIP-8037 gas ruling, its decisions entry on branch `gas-8037`;
+BUILT in the SDK, `src/op/tests.rs` `default_limits_hold_the_whole_to_the_block_only`, `limits_lower_the_regular_and_the_total_cap`,
+`src/account/register_tests.rs` `pq_registration_held_to_the_app_limits`): a transaction's regular gas above the regular cap
+(`Limits::max_regular_gas`, default `None`: the chain profile's `tx_gas_cap`, none where it names none; a value lowers it) or its
+gas limit (regular + state) above the total cap (`Limits::max_gas`, default `None`: the block gas limit; a value lowers it) is
+`GasAboveTxCap`; nothing else is held to the per-transaction cap. The quote's `regular_gas` comes from the rows' `regular` figures;
+without a measured row (a native send's estimate, the app's figure, a registry write without its row) the whole estimate is the
+regular figure, the safe side, and the quote's `gas_from` names the estimate or the app's figure as its base. A registration
+carrying its PQZ key's proof goes in two steps when one does not fit, each step also held to half the block gas limit (the total
+cap's default where a rule names half the block), `GasAboveBlockShare` (owner 2026-11-20). `ProfileSdkConfig::limits` sets an
+`Sdk`'s limits on a user profile (`None`: the user profiles'), and the user profile's settings only lower them
+(`tests/user_profile.rs` `profile_sdk_config_limits_lowered_by_the_settings_only`). A payer that is an
 EIP-7702 designator is `PayerDelegated`; the payer's address is linked on chain to the subject, and a holder without a native key has no
 self-relay path. The job API is server-side only, never in an end-user build ([NODE-ADM-06](../node/admin-auth.md#NODE-ADM-06)). With no
 gateway for the entry and no payer: `SubmitPathNone`. **Write ahead:** sign, write the operation with its signed body (public data) to
@@ -233,7 +242,7 @@ attached signature of unknown kind counts a group's `members` at the cap 64. Rul
 registration's regular gas only (EIP-8037; the row's `regular` and `per_item.regular`, controller call, owner auto-run
 2026-11-19): a group of 64 members quotes a gas limit above 2^24 (about 30 M, regular about 9.5 M: a registry write's fixed-cost
 row takes no margin, owner 2026-11-20; it was about 45 M with the margin), so it needs
-a block gas limit above that and an app `Limits::max_gas` above its default 2^24. Measured (merged-tree review M20,
+a block gas limit above that (an app's `Limits::max_gas`, where set, above it too). Measured (merged-tree review M20,
 2026-11-20, `clients/scaas-sdk/runs/2026-11-20-m20-nethermind-summary.txt`, before the margin was lowered): on a local Nethermind copy with Amsterdam
 (EIP-8037, EIP-7825 enforced) the SDK's 64-member registration, quoted 44,983,452 gas with a regular bound of 14,240,076,
 was included (`gasUsed` 28,600,373), and a call whose regular gas has no bound stopped at exactly 2^24 under a 30 M gas

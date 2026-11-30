@@ -299,8 +299,13 @@ struct Reg {
 }
 
 /// The portable row `name` unregistered on a fake chain of block gas limit `block`, whose chain rows are `rows`, under
-/// `tx_gas_cap` 2^24 and an SDK whose own gas cap is above any block here.
+/// `tx_gas_cap` 2^24 and the default `Limits` (ARCH-POS-33: the whole held to half the block, the regular to the cap).
 async fn reg_setup(name: &str, block: u64, rows: Vec<crate::GasBase>) -> Reg {
+    reg_setup_with(name, block, rows, Limits::default()).await
+}
+
+/// [`reg_setup`] under `limits`.
+async fn reg_setup_with(name: &str, block: u64, rows: Vec<crate::GasBase>, limits: Limits) -> Reg {
     let v: Value = serde_json::from_str(
         &std::fs::read_to_string(format!(
             "{}/../../smartcontracts/vectors/ua/portable.json",
@@ -373,10 +378,7 @@ async fn reg_setup(name: &str, block: u64, rows: Vec<crate::GasBase>) -> Reg {
         authenticator: None,
         rp_id: None,
         runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
-        limits: Limits {
-            max_gas: 1 << 30,
-            ..Limits::default()
-        },
+        limits,
         clock: None,
         gas_tables: vec![],
     })
@@ -408,6 +410,38 @@ async fn reg_setup(name: &str, block: u64, rows: Vec<crate::GasBase>) -> Reg {
 }
 
 const PQ: &str = "mldsa65/n2304-kmax4096";
+
+/// ARCH-POS-33: an app's lower `Limits::max_regular_gas` or `Limits::max_gas` holds a registration step as the chain's caps do:
+/// (a)'s one transaction (regular `r`, whole 90 M) goes in two steps under a regular cap of `r - 1` or a total cap of
+/// 90 M - 1; at `r` and 90 M it stays one (the control).
+#[tokio::test(flavor = "multi_thread")]
+async fn pq_registration_held_to_the_app_limits() {
+    let t = reg_setup(PQ, 200_000_000, reg_rows(300_000, 2_000_000)).await;
+    let one = writes(&t.sdk, "local", &t.payer, t.ua, &t.args, None)
+        .await
+        .unwrap();
+    let r = one[0].registration_gas().unwrap().steps[0]
+        .regular_gas
+        .unwrap();
+    for (d, n) in [(1, 2), (0, 1)] {
+        for l in [
+            Limits {
+                max_regular_gas: Some(r - d),
+                ..Limits::default()
+            },
+            Limits {
+                max_gas: Some(90_000_000 - d),
+                ..Limits::default()
+            },
+        ] {
+            let t = reg_setup_with(PQ, 200_000_000, reg_rows(300_000, 2_000_000), l.clone()).await;
+            let ws = writes(&t.sdk, "local", &t.payer, t.ua, &t.args, None)
+                .await
+                .unwrap();
+            assert_eq!(ws.len(), n, "{l:?}");
+        }
+    }
+}
 
 /// (a) An ML-DSA-65 registration with its PQZ key whose whole gas (the node's 90 M) is above 2^24 and whose regular gas (the
 /// table's) fits it, within half the block (200 M): one transaction, quoted at the estimate's whole and the table's regular,
