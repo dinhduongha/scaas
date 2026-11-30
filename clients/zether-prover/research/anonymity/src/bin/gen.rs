@@ -51,10 +51,10 @@ fn main() {
 
     let c = build(&pos).unwrap();
     let (pk, vk) = setup(&c);
-    assert!(
-        cfg!(feature = "fixed-seed"),
-        "bin/gen writes reproducible fixtures: run it with --features fixed-seed"
-    );
+    if !cfg!(feature = "fixed-seed") {
+        eprintln!("bin/gen writes reproducible fixtures: run it with --features fixed-seed");
+        std::process::exit(2);
+    }
     let mut rng = prover_rng();
     let mut fx = json!({});
     for (name, wit) in [("positive", &pos), ("full", &full)] {
