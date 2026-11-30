@@ -1759,7 +1759,7 @@ requester it serves (its own quote and rate limit, or the depositor's own submis
 controller call 38): a link depends on its withdraw or step A, a step B on its step A and, with the link, on the link.
 The node **accepts** a dependent job together with its parent and persists the pair (it survives a restart), but runs
 the child's simulation, its `OFFCHAIN` verdict fetch (at a pinned block that contains the parent's record) and its
-broadcast only **after the parent's canonical receipt**; until then the child is `waiting`, never `dead`; a parent that
+broadcast only **once its prerequisite records are canonical** (NODE-JOB-32; a canonical parent receipt implies them); until then the child is `waiting`, never `dead`; a parent that
 fails releases nothing and the pair is reported failed. If the state at the parent's receipt no longer matches the
 child's proof (an auditor key rotated or replaced, the recipient's key rotated), the child ends `dead` with
 `POOL_REPROVE`; the spending wallet re-proves it (PQP-91) and resubmits. **Before broadcasting a fee-deferred parent**
@@ -2267,7 +2267,7 @@ sequenceDiagram
 37. A `CREATOR` pass of a hidden-deposit line on an opening token seals the line's step-1 `seed_leg`, and the pass
     payee checks the line's sink credit before showing the change, learning the line's deposit amount (Codex RR-3;
     PQP-20, PQP-81, §13): no contract change, no new key; an owner row was not needed.
-38. Dependent node jobs accepted with their parent, persisted, released after the parent's canonical receipt, and
+38. Dependent node jobs accepted with their parent, persisted, released once their prerequisite records are canonical (NODE-JOB-32), and
     ended `dead` with `POOL_REPROVE` when the state moved (Codex RR-5; PQP-94; owner 2026-11-30 for the state).
 39. A completion log in state (`completedDeposit[i]`, written by every step 2), which every reader follows from its
     cursor, with the association root compared at every incremental read and a difference treated as an inconsistent
