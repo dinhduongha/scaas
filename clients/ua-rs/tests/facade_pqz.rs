@@ -1933,8 +1933,9 @@ fn pick_decoys() {
     );
 }
 
-/// Plan T16 part 3: `pqz_auth_message` of each debit statement row gives, typed in the token's domain, the row's `auth_digest`
-/// (`PqzCore.authDigest`, pqz-core `pqz-vectors`); a refused `op` and a statement shorter than its header are `Argument`.
+/// Plan T16 part 3: `pqz_auth_message` of each debit statement row and its `auth_proof` (the bytes `proofHash` binds,
+/// ARCH-POS-33) gives, typed in the token's domain, the row's `auth_digest` (`PqzCore.authDigest`, pqz-core `pqz-vectors`);
+/// another proof gives another digest; a refused `op` and a statement shorter than its header are `Argument`.
 #[test]
 fn pqz_auth_message_rows() {
     use scaas_ua::facade::pqz::pqz_auth_message;
@@ -1962,7 +1963,8 @@ fn pqz_auth_message_rows() {
                 r["stmt_keccak"]["pqzl"].as_str().unwrap(),
                 "{file}"
             );
-            let m = pqz_auth_message(op, &stmt).unwrap();
+            let proof = hex::decode(r["auth_proof"].as_str().unwrap()).unwrap();
+            let m = pqz_auth_message(op, &stmt, &proof).unwrap();
             let w = |i: usize| &stmt[i * 32..i * 32 + 32];
             let chain_id = u64::from_be_bytes(w(2)[24..].try_into().unwrap());
             let td = scaas_ua::wallet::scaas_typed_data(
@@ -1979,13 +1981,21 @@ fn pqz_auth_message_rows() {
                 r["auth_digest"]["pqzl"].as_str().unwrap(),
                 "{file}"
             );
+            let other = pqz_auth_message(op, &stmt, &proof[1..]).unwrap();
+            assert_ne!(
+                m["proofHash"], other["proofHash"],
+                "{file}: the proof is bound"
+            );
         }
     }
     let stmt = vec![0u8; 700];
-    assert!(pqz_auth_message(1, &stmt).is_ok(), "control");
-    assert_eq!(pqz_auth_message(3, &stmt).unwrap_err(), Error::Argument);
+    assert!(pqz_auth_message(1, &stmt, b"p").is_ok(), "control");
     assert_eq!(
-        pqz_auth_message(1, &stmt[..639]).unwrap_err(),
+        pqz_auth_message(3, &stmt, b"p").unwrap_err(),
+        Error::Argument
+    );
+    assert_eq!(
+        pqz_auth_message(1, &stmt[..639], b"p").unwrap_err(),
         Error::Argument
     );
 }

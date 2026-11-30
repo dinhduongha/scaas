@@ -1357,9 +1357,10 @@ def named_rows():
         )
     a = V["ops"]["PqzAuth"]
     m = a["message"]
-    head = b"".join(W(pyv(f["type"], m[f["name"]], a["types"])) for f in a["types"]["PqzAuth"][1:-1])
-    kec, K.kec = K.kec, lambda _: hb(m["bodyHash"])  # the row gives the body's hash, `K.auth_digest` hashes the body
-    got = K.auth_digest(m["op"], head)
+    head = b"".join(W(pyv(f["type"], m[f["name"]], a["types"])) for f in a["types"]["PqzAuth"][1:-2])
+    # the row gives the body's and the proof's hashes, `K.auth_digest` hashes the body (empty here) and the proof (b"p")
+    kec, K.kec = K.kec, lambda x: hb(m["proofHash"] if x == b"p" else m["bodyHash"])
+    got = K.auth_digest(m["op"], head, b"p")
     K.kec = kec
     check(
         len(head) == 640 and K.PQZ_AUTH_TYPEHASH == hb(a["typehash"]) and got == hb(a["domains"]["pqz"]["digest"]),
@@ -2655,7 +2656,7 @@ def transfer(pq, s, C, frm, to, ben, v, aud_on, what, binding=ZERO32, send=True,
         + bytes(K.digits(rest))
     )
     proof = pq.prove(1, stmt, wit)
-    auth = ua_sig(pq, frm, P_ZAUTH, K.auth_digest(1, stmt))
+    auth = ua_sig(pq, frm, P_ZAUTH, K.auth_digest(1, stmt, proof))
     hint = C.hint(frm)
     sv = verdict(tok, stmt, proof)  # also in `data` for mtxExecute (send=False): its inner call takes the verdict too
     data = cd(API["transferSingle"], [TRANSFER_T] + AUTH_T + [SV_T], pl, proof, auth, hint, sv)
@@ -2791,7 +2792,7 @@ def transfer_multi(pq, s, C, frm, legs, ben, aud_on, what, signed=None, at=None,
     t0 = time.time()
     proof = pq.prove(7, stmt, wit)
     tp = time.time() - t0
-    auth = ua_sig(pq, frm, P_ZAUTH, K.auth_digest(7, stmt))
+    auth = ua_sig(pq, frm, P_ZAUTH, K.auth_digest(7, stmt, proof))
     hint = C.hint(frm)
     sv = verdict(tok, stmt, proof)
     data = cd(API["transfer"], [MULTI_T] + AUTH_T + [SV_T], pl, proof, auth, hint, sv)
@@ -2858,7 +2859,7 @@ def burn(pq, s, C, frm, amount, recipient, what, unwrap=None, signed=None, at=No
     stmt = view(pl)
     wit = K.i8(frm.s) + K.i16(frm.e) + K.i8(r_) + K.i16(e1) + K.i16(e2[0]) + bytes(K.digits(rest))
     proof = pq.prove(2, stmt, wit)
-    auth = ua_sig(pq, frm, P_ZAUTH, K.auth_digest(2, stmt))
+    auth = ua_sig(pq, frm, P_ZAUTH, K.auth_digest(2, stmt, proof))
     hint = C.hint(frm)
     sv = verdict(tok, stmt, proof)
     log(

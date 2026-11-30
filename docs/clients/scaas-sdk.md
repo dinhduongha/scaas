@@ -311,7 +311,7 @@ code and `psid` first, a token of another set `PqzSetMismatch` with no account w
 the registry's proven key the handle's. A verdict comes from `ChainProfile.verifiers` under its own policy (T16-a), its signer checked
 against the verifier UA's registry record read at the same final block (T16-c). The six PQZ debits are BUILT (plan T16 part 3,
 `src/confidential/pqz_debit.rs`, UNAUDITED; spec §9.2): the recipients' and the auditor's keys as a second fixed word set, the
-envelope binding folded by the form, the facade's proof off the async workers, `PqzAuth` signed by the holder under `zether-auth`
+envelope binding folded by the form, the facade's proof off the async workers, `PqzAuth` over the statement and the proof (`proofHash`, ARCH-POS-33) signed by the holder under `zether-auth`
 and attached, relayed by a gateway (its job submission cap, NODE-GW-08) or self-relayed. The verdict path of an `OFFCHAIN`
 debit (asked, checked, attached) is SPECIFIED for a real holder: its tests run on a fake chain state whose scoped record holds
 the facade's registry key, and no real `OFFCHAIN` holder reaches it before P-T16-7 below (review 2026-11-20, F30). Under

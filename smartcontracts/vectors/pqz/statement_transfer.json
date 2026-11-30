@@ -1,6 +1,6 @@
 {
  "file": "statement_transfer.json",
- "description": "Statements (pq-zether.md 7.2, 7.7, 7.9; serialization v1, P6e plan D15 / R6) built from keygen seeds and Enc parameters: header / words (ints, or hex bytes left-padded to a 32-byte word: addresses 20 B, salt 16 B; opTag, proofSystemId and auditorOn follow from the form and id), objects (keys by KeyGen seed; T = Enc + Trivial(plus_trivial); out = u || v_j; a disclosure's u, v = leg of an Enc), stmt = the bytes under the PQZL id (the PQZH statement differs only in bytes 32..63), keccak256 per id and, on a debit (a register or disclosure statement authorises nothing), auth_digest = the EIP-712 digest of the typed PqzAuth(op, the 20 header words, bodyHash = keccak256(stmt[640..])) under the token's domain (name SCaaS PqzToken, version 1, the header's chainId, token, chainUid as salt); transfers: entryRef, the disclosure bundle R = salt || u || v_t || [v_a] || toUA.",
+ "description": "Statements (pq-zether.md 7.2, 7.7, 7.9; serialization v1, P6e plan D15 / R6) built from keygen seeds and Enc parameters: header / words (ints, or hex bytes left-padded to a 32-byte word: addresses 20 B, salt 16 B; opTag, proofSystemId and auditorOn follow from the form and id), objects (keys by KeyGen seed; T = Enc + Trivial(plus_trivial); out = u || v_j; a disclosure's u, v = leg of an Enc), stmt = the bytes under the PQZL id (the PQZH statement differs only in bytes 32..63), keccak256 per id and, on a debit (a register or disclosure statement authorises nothing), auth_digest = the EIP-712 digest of the typed PqzAuth(op, the 20 header words, bodyHash = keccak256(stmt[640..]), proofHash = keccak256(auth_proof), auth_proof a fixed string, not a proof) under the token's domain (name SCaaS PqzToken, version 1, the header's chainId, token, chainUid as salt); transfers: entryRef, the disclosure bundle R = salt || u || v_t || [v_a] || toUA.",
  "generator": "pqz-core/ffi src/bin/pqz-vectors.rs, P6e Task 11",
  "rows": [
   {
@@ -52,9 +52,10 @@
     "pqzh": "c0bf1ab1cef3c3fd0f43064d11873ef73f2c6bc0e3f1abd9c62bb69bcf0bd5f3"
    },
    "auth_digest": {
-    "pqzl": "10f12a01b939dc7b483355960391336b39f078d7a758061d5cbcc0943fbb9632",
-    "pqzh": "af4db8e5fcd0b156d99348ee1c7ec21289faa6d4792418d2fccb35a9e0b57d47"
+    "pqzl": "89e90401369460bd023523b2742fd86a98d75501570bfb7cb3866fb300614e1b",
+    "pqzh": "aefc36205d8cdc68ba1c3af9054eecff8a1b545f9b89de4f4d7f8193b2a7b68e"
    },
+   "auth_proof": "70717a2d766563746f72733a207468652070726f6f662062797465732050717a417574682e70726f6f66486173682062696e647320286e6f7420612070726f6f6629",
    "entry_ref": "7622577914877e788d47ac0474c2f005652f73201fb3fb809ea7c02eedb82720",
    "bundle_bytes": 16688,
    "bundle_keccak": "d4b99476d23f11908f4d83b4b770f1006758ff5a3b72ce54d9279f966769730c"
@@ -105,9 +106,10 @@
     "pqzh": "56a697c180fc848ec5b2659c6a481840f4b05e9d1100d4d9017585a0a6d45e6f"
    },
    "auth_digest": {
-    "pqzl": "121a8c8c2e23b59e0cf8cacc25c91637afc577ba22c52529cfae3bf76a2525ac",
-    "pqzh": "c54471013358a9067bb6c4b47287013768bf0327ac6d806d5b3d4064a28aa818"
+    "pqzl": "19b9913e55f293c9323f48aa6307cdbb7445d3d0ec478878af4da72970a1a955",
+    "pqzh": "3f75fe492aa8b47e5396e89a823f45858a4e691c53daa6519609f064bcc26025"
    },
+   "auth_proof": "70717a2d766563746f72733a207468652070726f6f662062797465732050717a417574682e70726f6f66486173682062696e647320286e6f7420612070726f6f6629",
    "entry_ref": "7622577914877e788d47ac0474c2f005652f73201fb3fb809ea7c02eedb82720",
    "bundle_bytes": 16560,
    "bundle_keccak": "be11a5b25a5285c76b3d4b86566328287513478727ac52996b4808e027a6145e"

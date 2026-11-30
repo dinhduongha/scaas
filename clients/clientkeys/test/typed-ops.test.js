@@ -80,7 +80,7 @@ const PLAN = {
   CancelDexOrder: "0xcc35e105…f433c6",
   ZetherRollOver: "0x52e2c8f8…71768b1e",
   ZetherSetRollOverMode: "0x5f5a4ffa…4d55e09d",
-  PqzAuth: "0x380b0de6…42644e6f",
+  PqzAuth: "0x9994af6d…cd2896b6",
   // the three-key model (CTR-PQZ-41): the holder's signed rollover, PqzCore.ROLL_OVER_TYPEHASH (PqzThreeKeys.t.sol's pin)
   PqzRollOver: "0x1517899d…625c41cb",
   // set-auditor (spec §5.2): the new auditor's consent, AuditorRules.AUDITOR_CONSENT_TYPEHASH (GovRouterTypehash.t.sol's pin)

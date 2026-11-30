@@ -207,11 +207,14 @@ contract PqzPackedRef {
         PqzCore._put(r, d + ls - 32, abi.encode(bytes32(payload[M_OUT + 32 * j:M_OUT + 32 * j + 32])));
     }
 
-    /// The typed `PqzAuth` digest of a bare statement, in its precompile buffer.
-    function digest(uint8 op, bytes calldata stmt, bytes32 domainSeparator) external pure returns (bytes32) {
-        return
-            PqzCore.authDigest(
-                bytes.concat(bytes1(op), bytes4(uint32(stmt.length)), stmt), stmt.length, domainSeparator
-            );
+    /// The typed `PqzAuth` digest of a bare statement, in its precompile buffer, and its proof.
+    function digest(uint8 op, bytes calldata stmt, bytes calldata proof, bytes32 domainSeparator)
+        external
+        pure
+        returns (bytes32)
+    {
+        return PqzCore.authDigest(
+            bytes.concat(bytes1(op), bytes4(uint32(stmt.length)), stmt), stmt.length, keccak256(proof), domainSeparator
+        );
     }
 }
