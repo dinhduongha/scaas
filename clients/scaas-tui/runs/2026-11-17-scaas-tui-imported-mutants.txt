@@ -1,0 +1,6 @@
+# imported mutants (name | outcome | commit | test | first failure line)
+a key-locked import not marked | killed | dfabd22ff | ../../scripts/capped cargo test --locked --offline -j2 --lib --features vault,account,wallet,evm imported_keys_lists_the_locked_and_the_open | panicked at src/vault/tests.rs:1025:5:
+the imports never asked | killed | dfabd22ff | ../../scripts/capped cargo test --locked --offline -j2 --test review payer_imported_keys | panicked at tests/review.rs:1703:5:
+another network's import made a payer | killed | dfabd22ff | ../../scripts/capped cargo test --locked --offline -j2 --test review payer_imported_keys | panicked at tests/review.rs:1729:5:
+the key-locked line not drawn | killed | 0248fa1d3 | ../../scripts/capped cargo test --locked --offline -j2 --test review payer_imported_keys | panicked at tests/review.rs:1733:5:
+4 mutants, 4 killed, 0 survived, 0 not loaded, 0 other failure
