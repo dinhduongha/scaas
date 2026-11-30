@@ -608,7 +608,9 @@ repeat gets `202 pending` and the work's result is published under that key; a r
 check's answer shared), and work under another key is never published as its answer, whichever finishes last. Two
 endpoints of one verifier share no state; a client that fails over may make a second endpoint verify again (harmless).
 
-<a id="VS-23"></a>**VS-23 — Storage and retention.** A pending request and a retryable refusal are kept until `expiresAt`; a
+<a id="VS-23"></a>**VS-23 — Storage and retention.** A pending request and a retryable refusal are kept until the latest
+`expiresAt` among the requests joined to its key (VS-22; R6-3), so a joined caller's `GET` answers `202` while the work
+runs and then its outcome; a
 verdict, a member's part and `VERDICT_ZERO` until `max(verdictValidUntil, expiresAt) + result_keep_secs` (default 86,400;
 D-V9), so a part signed before `expiresAt` and fetched after it is still served; then they are deleted (a result the token
 refuses for ever, of a lower epoch, may go first, VS-11). Work started
@@ -744,16 +746,18 @@ counts only where at least one path the client can use carries both ways in one 
 request in (every path takes both, VS-7): the request in the form it travels there (a clear direct `POST` within VS-5's
 body limit; a sealed one, on a store or a sealed direct `POST`, padded and sealed by VS-32 and VS-33, within VS-36 and
 the backend's own limits, e.g. a chain backend's transaction, VS-40; R3-7) and that framed result within 64 KiB.
-**Before the request exists** (the SDK before a deposit's step 1, the node before a step 2's attachment) its size is
-taken from above: the relation's `MAX_PROOF`, the statement length of its `(op, opTag)` at the set, `op.args` at the
-entry's largest form (the proof at the pool's generated `max_proof_len(relation, set, matrix)` where the pool
-gives one), the authorization at the largest of the subject's admissible signing lists (`UARegistry._msig`'s predicate,
-VS-52) with each member at its kind's longest encoded signature (VS-5: an `slhdsa128s` member 7,856 B); a member whose
-kind has no fixed length (a `webauthn-p256` member, a native ERC-1271 member, at any level) counts at the longest signature the
-signing wallet's own signer for it can produce (the SDK knows it for its own depositor's authenticator or contract), a
-bound the wallet then never exceeds when it signs the request (VS-73), and where no such bound is known (the node before an attachment, a signer it does not control) the
-request counts at the largest seal bucket, 1 MiB − 64 of plaintext (VS-33), so only a path carrying that bucket
-qualifies; in the chosen encoding with its framing (R4-1, R5-1); the actual bytes replace the bound once they exist (R3-8); the path one of the signer's endpoints, or a store both the signer's descriptor and the client's own list
+**Before the request exists** (the SDK before a deposit's step 1) its size is taken from above: the relation's
+`MAX_PROOF` (the pool's generated `max_proof_len(relation, set, matrix)` where the pool gives one), the statement length
+of its `(op, opTag)` at the set, `op.args` at the entry's largest form, the authorization at the largest of the
+subject's admissible signing lists (`UARegistry._msig`'s predicate, VS-52) with each member at its kind's longest
+encoded signature (VS-5: an `slhdsa128s` member 7,856 B), in the chosen encoding with its framing (R4-1). A member whose
+kind has no fixed length (a `webauthn-p256` member, a native ERC-1271 member, at any level) counts at the longest
+signature the wallet's own signer for it can produce, a bound the wallet then never exceeds when it signs (VS-73;
+R5-1); a signing list with a member the wallet cannot bound (a foreign ERC-1271 contract) is not counted, as pool §10
+leaves out a signer with no committed bound, and with no countable list the SDK refuses the deposit before step 1 with
+zero sends (R6-1). The node never sizes a request it does not hold: before an attachment its fit (NODE-JOB-34) counts
+the signers by the result and the gas only, and it sizes the request on the attachment's actual bytes (VS-73's carrier
+checks; R6-2). The actual bytes replace the bound once they exist (R3-8). The path is one of the signer's endpoints, or a store both the signer's descriptor and the client's own list
 name (VS-31; R1-15, R2-9); a signer with no such path is not counted. Pins: the pool's §10 boundary rows (a member at a 32,416 B bound counted in JSON and at 32,448 B
 only in ABI; a single-key `webauthn-p256` verifier at 32,288 B counted in JSON, at 32,320 B only in ABI; a 65,536 B
 bound counted in neither), each figure regenerated from this JSON form and each fixture verdict accepted by
@@ -1076,7 +1080,9 @@ limits of every signer it will ask (`expiresAt ≤ now + requestMaxSecs`, `verdi
 their descriptors); then the authentication VS-3 names for the class, with VS-3's subject (step 2's depositor read from
 the deposit record): a `requestSig` over the `PqzVerifyRequest` rebuilt from the statement, proof and class it holds,
 under `PURPOSE_PQZ_VERIFY_REQUEST`; a `pqzAuth` or `poolAuth` over the statement and proof as VS-3 checks it (an
-`eth_call` either way). These are steps 4, 10 and 12 run early, so a request every signer would refuse is not
+`eth_call` either way); and the request, at its actual bytes, fits a path to each signer it will ask (VS-34's request
+side), else that signer is not asked and, with too few left for the threshold, the request is refused (R6-2). These are
+steps 4, 10 and 12 run early, so a request every signer would refuse is not
 dispatched; the carrier never signs, edits or relaxes the request (R1-7).
 
 <a id="VS-74"></a>**10.5 A request's lifetime: delivery, usability, expiry, held results.** One rule for every client
@@ -1165,7 +1171,10 @@ clientkeys, `scaas-pqz-verifier`, the node and the Cloudflare Worker (headers, `
   before the reassignment finishing after an epoch-9 result was kept, that result fetched after `expiresAt`; the
   allowance exhausted and one more authenticated key: `BUSY` in its `POST`, no record kept, and the same through a
 deletable mailbox: no result row, the fresh seal after the reset answered (R5-4); two joined `POST`s of one key expiring
-at 12:01 and 12:04 ending in a slot `BUSY`, fetched at 12:02 (R5-2); 16 slots full, a higher epoch seen on a branch
+at 12:01 and 12:04 ending in a slot `BUSY`, fetched at 12:02 (R5-2), and the same with the work still running at 12:02:
+`202`, then the outcome (R6-3); a depositor whose only signing list holds an unboundable ERC-1271 member: zero step-1
+sends; the 1,024 B-bounded depositor's attachment accepted and dispatched by the node over the 256 KiB path, and an
+attachment over every path refused with zero dispatches (R6-1, R6-2); 16 slots full, a higher epoch seen on a branch
 later replaced, the original part fetched after `expiresAt` (R5-3); the slow fixtures through clear and sealed `POST`s
 with an identical repeat arriving while step 10 blocks (R5-5); a two-member `mldsa65` + `webauthn-p256` depositor at
 `n2304-kmax4096` whose bounded step-2 request crosses from the 256 KiB to the 512 KiB bucket only with a 32,288 B
