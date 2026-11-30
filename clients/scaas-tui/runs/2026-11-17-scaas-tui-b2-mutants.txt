@@ -1,6 +1,6 @@
 # b2 mutants (name | outcome | commit | test | first failure line)
-a pending session opened instead of previewed | killed | 2c58d1791 | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,test-hooks --test sessions session_found_previewed_accepted_opened | panicked at tests/sessions.rs:359:9:
+a pending session opened instead of previewed | killed | 6508fa149 | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,test-hooks --test sessions session_found_previewed_accepted_opened | panicked at tests/sessions.rs:393:9:
 a declined session still listed | killed | 2c58d1791 | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,test-hooks --test sessions session_declined_not_listed | panicked at tests/sessions.rs:506:9:
 a session's message drawn raw | killed | 2c58d1791 | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,test-hooks --test sessions session_found_previewed_accepted_opened | panicked at tests/sessions.rs:401:9:
-a session's creation sent although within_review() is false | killed | edc02ef1e | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,test-hooks --test sessions session_created_reviewed_signed_on_confirm | panicked at tests/sessions.rs:475:9:
+a session's creation sent although within_review() is false | killed | 6508fa149 | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,test-hooks --test sessions session_created_reviewed_signed_on_confirm | panicked at tests/sessions.rs:509:9:
 4 mutants, 4 killed, 0 survived, 0 not loaded, 0 other failure
