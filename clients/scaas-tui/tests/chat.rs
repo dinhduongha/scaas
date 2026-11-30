@@ -22,7 +22,7 @@ use scaas_tui::config::Keymap;
 use scaas_tui::input::Mode;
 use scaas_tui::ui::Look;
 use scaas_tui::vm::accounts::{Chain, View};
-use scaas_tui::vm::chat::{offers, ChatOp, Client, Row, Session};
+use scaas_tui::vm::chat::{offers, ChatOp, Client, Preview, Row, Session, Tree, Warn, TREE_OPS};
 use scaas_tui::vm::ops::Op;
 use scaas_tui::vm::seeds::Dialog;
 use std::time::{Duration, Instant};
@@ -847,4 +847,160 @@ fn runner_opens_and_closes_the_client() {
             "the profile directory's lock is free"
         );
     });
+}
+
+/// Plan B2c (G1 by mode): an accepted tree session offers its own actions only, never a `groupMode` 0 change (rekey, the
+/// record removal or leave, the wraps); an accepted `groupMode` 0 session never a tree one; a pending tree session is
+/// previewed, accepted or declined first; both creations are offered beside the rows.
+#[test]
+fn tree_rows_offer_tree_actions_only() {
+    let s = |accepted, tree| {
+        Row::PqChat(Session {
+            session: "0x7ee5".into(),
+            accepted,
+            tree,
+            ..Default::default()
+        })
+    };
+    let mode0 = [
+        ChatOp::SessionRekey,
+        ChatOp::SessionRemove,
+        ChatOp::SessionLeave,
+        ChatOp::SessionWraps,
+    ];
+    let tree = offers(&s(true, true));
+    assert_eq!(tree, TREE_OPS.to_vec());
+    assert!(tree.iter().all(|o| !mode0.contains(o)), "{tree:?}");
+    let flat = offers(&s(true, false));
+    assert!(flat.iter().all(|o| !TREE_OPS[1..].contains(o)), "{flat:?}");
+    assert_eq!(
+        offers(&s(false, true)),
+        vec![
+            ChatOp::SessionPreview,
+            ChatOp::SessionAccept,
+            ChatOp::SessionDecline
+        ]
+    );
+    let mut a = A::new();
+    a.rooms(
+        vec![Session {
+            session: "0x7ee5".into(),
+            accepted: true,
+            tree: true,
+            ..Default::default()
+        }],
+        vec![],
+    );
+    let ops = a.chat().ops();
+    assert!(
+        ops.contains(&ChatOp::TreeCreate) && ops.contains(&ChatOp::SessionCreate),
+        "{ops:?}"
+    );
+    assert!(ops.iter().all(|o| !mode0.contains(o)), "{ops:?}");
+}
+
+/// F-1 (pqchat-core.md "A compromise warning (owner)"): a tree session's preview draws each completed commit under the
+/// device's own key that its seed does not reproduce (what it added and removed, the admins, its leaves still in the tree),
+/// each epoch whose author did not hold it, what a refresh does not end, and the leaves under review; the control: none of
+/// it without a warning. Enter on an accepted tree row reads its state beside its timeline (the warning on open too).
+#[test]
+fn tree_compromise_warning_drawn() {
+    let tree = |warn: bool| Tree {
+        head: 3,
+        followed: true,
+        warnings: if warn {
+            vec![Warn {
+                epoch: 2,
+                adds: 2,
+                removes: 1,
+                admins_changed: true,
+                leaves_left: vec![4, 5],
+            }]
+        } else {
+            vec![]
+        },
+        suspects: if warn {
+            vec![Warn {
+                epoch: 3,
+                adds: 1,
+                leaves_left: vec![6],
+                ..Default::default()
+            }]
+        } else {
+            vec![]
+        },
+        review: if warn { vec![4, 5, 6] } else { vec![] },
+        ..Default::default()
+    };
+    let shown = |warn: bool| {
+        let mut a = A::new();
+        a.rooms(
+            vec![Session {
+                session: "0x7ee5".into(),
+                tree: true,
+                ..Default::default()
+            }],
+            vec![],
+        );
+        a.key(KeyCode::Enter);
+        a.msg(Msg::ChatPreview {
+            session: "0x7ee5".into(),
+            r: Ok(Preview {
+                creator: UA.into(),
+                members: vec![UA.into()],
+                admins: vec![UA.into()],
+                name: "tree".into(),
+                topic: "t".into(),
+                chain_stores: 1,
+                matrix: false,
+                tree: Some(tree(warn)),
+            }),
+        });
+        squeezed(&a.frame(120, 60))
+    };
+    let s = shown(true);
+    for want in [
+        "TreeKEM (groupMode 1): head epoch 3, followed",
+        "COMPROMISE WARNING, epoch 2: a commit under this device's own key that its seed does not reproduce: 2 leaves added, 1 removed, admins changed; its leaves still in the tree: 4, 5",
+        "WARNING, epoch 3: its author did not hold the epoch: 1 leaves added, 0 removed, admins unchanged; its leaves still in the tree: 6",
+        "A stolen UA signing key is not ended by a refresh: an admin removes the UA and the user returns as a new UA.",
+        "leaves under review: 4, 5, 6",
+    ] {
+        assert!(s.contains(&squeeze(want)), "missing {want:?}:\n{s}");
+    }
+    let quiet = shown(false);
+    assert!(quiet.contains(&squeeze("head epoch 3")), "{quiet}");
+    assert!(
+        !quiet.contains("WARNING") && !quiet.contains("stolen") && !quiet.contains("review:"),
+        "{quiet}"
+    );
+    // an accepted tree row: Enter reads its state and its timeline
+    let mut a = A::new();
+    a.rooms(
+        vec![Session {
+            session: "0x7ee5".into(),
+            accepted: true,
+            tree: true,
+            ..Default::default()
+        }],
+        vec![],
+    );
+    let c = a.key(KeyCode::Enter);
+    let names: Vec<&str> = c.iter().map(Cmd::name).collect();
+    assert_eq!(
+        names,
+        ["pqchat preview", "pqchat open-session"],
+        "{names:?}"
+    );
+}
+
+/// A frame's text with every space and border character removed (a wrapped line reads whole).
+fn squeezed(f: &str) -> String {
+    f.chars()
+        .filter(|c| !c.is_whitespace() && *c != '|' && *c != '│')
+        .collect()
+}
+
+fn squeeze(s: &str) -> String {
+    s.chars().filter(|c| !c.is_whitespace()).collect()
 }

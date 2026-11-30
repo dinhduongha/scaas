@@ -41,6 +41,9 @@ pub const NOT_SIGNED_IN: &str = "not signed in to Matrix: o, then Sign in";
 
 /// The compose form's chain-spend field of an acceptance (CLI-PQC-06: each chain store costs gas on every message).
 pub const CHAIN_SPEND: &str = "pay gas per message";
+/// A tree commit's form (plan B2c): the leaves under review acknowledged (the path-less delta §6.2, F-3: a commit over them
+/// is refused without it).
+pub const ACK: &str = "acknowledge the leaves under review";
 /// A session's create form: its members (UAs, comma separated), its name and topic (sealed in `sealedInfo`).
 pub const MEMBERS: &str = "members";
 pub const NAME: &str = "name";
@@ -61,6 +64,8 @@ pub struct Session {
     pub chain: String,
     pub home: String,
     pub accepted: bool,
+    /// a tree session (`groupMode` 1, plan B2c): its own actions, never a `groupMode` 0 one
+    pub tree: bool,
 }
 
 /// What a pending session's preview showed (`pqchat-core`'s `Preview`): its latest epoch opened on this device; the name
@@ -74,6 +79,36 @@ pub struct Preview {
     pub topic: String,
     pub chain_stores: usize,
     pub matrix: bool,
+    /// a tree session's state as this device replays it (plan B2c)
+    pub tree: Option<Tree>,
+}
+
+/// A tree session as this device replays it from contract state (plan B2c; `pqchat-core`'s `TreeState`): its head epoch,
+/// whether the device follows it, the compromise warnings (F-1) and the leaves under review.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Tree {
+    pub head: u64,
+    pub followed: bool,
+    pub closed: bool,
+    pub unconfirmed: bool,
+    pub pin_replaced: bool,
+    /// completed commits under this device's own `(ua, keyId)` that its seed does not reproduce (R10)
+    pub warnings: Vec<Warn>,
+    /// epochs whose author did not hold the epoch (C45)
+    pub suspects: Vec<Warn>,
+    /// the still-live leaves a warning or a suspect names (F-3)
+    pub review: Vec<u32>,
+}
+
+/// What one warned commit changed.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Warn {
+    pub epoch: u64,
+    pub adds: usize,
+    pub removes: usize,
+    pub admins_changed: bool,
+    /// its added leaves still in the tree at the head
+    pub leaves_left: Vec<u32>,
 }
 
 /// A message of an open session's timeline as drawn: its sender, time, and its text (`None`: a content kind the TUI does
@@ -145,6 +180,19 @@ pub enum ChatOp {
     /// the next `addWraps` of a creation or rekey this process confirmed, once its earlier writes landed (reviewed as the
     /// payer's call, sent on the confirm)
     SessionWraps,
+    // plan B2c: tree sessions (`groupMode` 1), every commit with its path
+    /// a new tree session at the chain's newest PqChat instance, created small in one transaction
+    TreeCreate,
+    /// a commit adding members (UAs) to the tree
+    TreeAdd,
+    /// a commit removing members (UAs) from the tree
+    TreeRemove,
+    /// a commit refreshing this device's own path (the key refresh)
+    TreeRefresh,
+    /// the account's `treeLeave` (an admin's next commit drops its leaf)
+    TreeLeave,
+    /// the next transaction of the commit this process signed
+    TreeNext,
 }
 
 impl ChatOp {
@@ -169,6 +217,12 @@ impl ChatOp {
             ChatOp::SessionRemove => "PqChat: remove members from this session (admin)",
             ChatOp::SessionLeave => "PqChat: leave this session",
             ChatOp::SessionWraps => "PqChat: send the wraps left of this session's new epoch",
+            ChatOp::TreeCreate => "PqChat: create a tree session (groupMode 1, TreeKEM)",
+            ChatOp::TreeAdd => "PqChat tree: add members (a commit with its path)",
+            ChatOp::TreeRemove => "PqChat tree: remove members (a commit with its path)",
+            ChatOp::TreeRefresh => "PqChat tree: refresh this device's key (a commit of its path)",
+            ChatOp::TreeLeave => "PqChat tree: leave this session",
+            ChatOp::TreeNext => "PqChat tree: send the next transaction of the commit",
         }
     }
 
@@ -185,6 +239,11 @@ impl ChatOp {
                 | ChatOp::SessionRemove
                 | ChatOp::SessionLeave
                 | ChatOp::SessionWraps
+                | ChatOp::TreeAdd
+                | ChatOp::TreeRemove
+                | ChatOp::TreeRefresh
+                | ChatOp::TreeLeave
+                | ChatOp::TreeNext
         )
     }
 
@@ -201,13 +260,20 @@ impl ChatOp {
             ChatOp::Compose => vec![(MESSAGE, false)],
             ChatOp::SessionAccept => vec![(CHAIN_SPEND, false)],
             ChatOp::SessionCompose => vec![(MESSAGE, false), (crate::vm::send::PAYER, false)],
-            ChatOp::SessionCreate => vec![
+            ChatOp::SessionCreate | ChatOp::TreeCreate => vec![
                 (MEMBERS, false),
                 (NAME, false),
                 (TOPIC, false),
                 (crate::vm::send::PAYER, false),
             ],
             ChatOp::SessionRemove => vec![(MEMBERS, false), (crate::vm::send::PAYER, false)],
+            ChatOp::TreeAdd | ChatOp::TreeRemove => vec![
+                (MEMBERS, false),
+                (ACK, false),
+                (crate::vm::send::PAYER, false),
+            ],
+            ChatOp::TreeRefresh => vec![(ACK, false), (crate::vm::send::PAYER, false)],
+            ChatOp::TreeLeave | ChatOp::TreeNext => vec![(crate::vm::send::PAYER, false)],
             ChatOp::SessionRekey | ChatOp::SessionLeave | ChatOp::SessionWraps => {
                 vec![(crate::vm::send::PAYER, false)]
             }
@@ -225,12 +291,31 @@ pub const ACCEPTED_OPS: [ChatOp; 5] = [
     ChatOp::SessionWraps,
 ];
 
+/// An accepted tree session's actions (plan B2c): never a `groupMode` 0 one.
+pub const TREE_OPS: [ChatOp; 6] = [
+    ChatOp::SessionCompose,
+    ChatOp::TreeAdd,
+    ChatOp::TreeRemove,
+    ChatOp::TreeRefresh,
+    ChatOp::TreeLeave,
+    ChatOp::TreeNext,
+];
+
+/// An accepted session's actions by its mode.
+fn accepted_ops(s: &Session) -> Vec<ChatOp> {
+    if s.tree {
+        TREE_OPS.to_vec()
+    } else {
+        ACCEPTED_OPS.to_vec()
+    }
+}
+
 /// The actions a row offers by its kind (G1: the kinds never mix).
 pub fn offers(row: &Row) -> Vec<ChatOp> {
     match row {
         Row::Matrix(r) if r.invited => vec![ChatOp::AcceptInvite],
         Row::Matrix(_) => vec![ChatOp::Compose],
-        Row::PqChat(s) if s.accepted => ACCEPTED_OPS.to_vec(),
+        Row::PqChat(s) if s.accepted => accepted_ops(s),
         Row::PqChat(_) => vec![
             ChatOp::SessionPreview,
             ChatOp::SessionAccept,
@@ -391,12 +476,12 @@ impl Chat {
             Client::Open { .. } => {
                 let mut v = match (&self.room, &self.pane, self.row()) {
                     (Some(_), _, _) => vec![ChatOp::Compose],
-                    (None, Some(p), _) if p.s.accepted => ACCEPTED_OPS.to_vec(),
+                    (None, Some(p), _) if p.s.accepted => accepted_ops(&p.s),
                     (None, Some(p), _) => offers(&Row::PqChat(p.s.clone())),
                     (None, None, Some(r)) => offers(r),
                     (None, None, None) => vec![],
                 };
-                v.extend([ChatOp::SessionCreate, ChatOp::Recover]);
+                v.extend([ChatOp::SessionCreate, ChatOp::TreeCreate, ChatOp::Recover]);
                 v
             }
             Client::SignedOut(_) => vec![ChatOp::Login],

@@ -8,7 +8,7 @@
 //! one (`Confirmed::within_review`), else after a second review. The only value the TUI picks is a record's nonce (P36): 8
 //! bytes of the OS generator. An error crosses as its code only. UNAUDITED.
 
-use crate::vm::chat::{Preview, Said};
+use crate::vm::chat::{Preview, Said, Tree, Warn};
 use crate::vm::topics::{Answer, Read, Score, PAGE};
 use pqchat_core::confirm::{Path, Sent};
 use pqchat_core::content::Content;
@@ -17,6 +17,7 @@ use pqchat_core::reads::SessionRef;
 use pqchat_core::session::{Built, CreateSession, Info, Me, Rekey, SessionWrite, StoreEntry};
 use pqchat_core::stores::{Delivery, SendOpts};
 use pqchat_core::topics::{At, TopicWrite, Vote};
+use pqchat_core::tree::{CreateTree, TreeBuilt, TreeCommit, TreeCreateWrite, TreeState, TreeWrite};
 use pqchat_core::{ChainConf, MemoryStore, PqChat, PqChatConfig, PqChatError};
 use scaas_sdk::app_core::{AppCall, AppQuote, AppRelay};
 use scaas_sdk::op::KeyRef;
@@ -94,6 +95,9 @@ impl std::fmt::Debug for TopicReq {
     }
 }
 
+/// The TreeKEM gas rows of the release (the SDK's `gas/pqchat-tree.json`), the data an app ships with `pqchat-core`.
+pub const TREE_GAS: &str = include_str!("../../scaas-sdk/gas/pqchat-tree.json");
+
 /// The chains `pqchat-core` serves: each EVM chain profile with a registry and a factory.
 pub fn conf(chain_profiles: &[ChainProfile]) -> PqChatConfig {
     PqChatConfig {
@@ -106,7 +110,8 @@ pub fn conf(chain_profiles: &[ChainProfile]) -> PqChatConfig {
                     chain_uid: p.chain_uid.clone(),
                     registry: p.registry.clone()?,
                     factory: p.factory.clone()?,
-                    tree_gas: None,
+                    // a tree commit split into the transactions that fit, by the release's rows (pqchat-core's ChainConf)
+                    tree_gas: Some(TREE_GAS.into()),
                     // no `chainstore` entry served: the topics keep nothing on a chain store
                     chainstore_code_hash: None,
                     chainstore_address: None,
@@ -127,6 +132,9 @@ pub struct Topics {
     /// its `addWraps` go by [`Topics::exit`] (`Exit::Wraps`) once that write landed. In memory: a restart drops it (the
     /// members left out are named by the next rekey). It holds no secret but the epoch's key handle.
     pub built: std::sync::Mutex<std::collections::HashMap<String, Built>>,
+    /// plan B2c: each tree session's commit this process signed whose transactions are not all sent, by session id (with its
+    /// session); each next one goes by [`Topics::exit`] (`Exit::Next`), its own review. In memory, as `built`.
+    pub commits: std::sync::Mutex<std::collections::HashMap<String, (SessionRef, TreeBuilt)>>,
 }
 
 fn c(e: PqChatError) -> &'static str {
@@ -160,6 +168,7 @@ impl Topics {
         Topics {
             pq,
             built: Default::default(),
+            commits: Default::default(),
         }
     }
 
@@ -268,6 +277,29 @@ impl Topics {
     pub async fn confirm(&self, w: Write) -> R<Next> {
         let w = match w {
             Write::Topic(w) | Write::Exit(w) => *w,
+            // plan B2c: a tree session's creation, as a session's (its one transaction within the review, else a second)
+            Write::Tree(w) => {
+                let k = self.pq.confirm(*w).await.map_err(c)?;
+                let call = Box::new(k.out.call.clone());
+                return Ok(if k.within_review(&call) {
+                    Next::Send(call)
+                } else {
+                    Next::Second(call, Box::new(reviewed(k.reviewed)))
+                });
+            }
+            // a tree commit: signed and kept; its first transaction comes for its own review (a commit's cost is its plan)
+            Write::Commit(w, s, payer) => {
+                let k = self.pq.confirm(*w).await.map_err(c)?;
+                let sid = s.session_id.clone();
+                self.commits
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .insert(sid.clone(), (*s, k.out));
+                return Ok(match self.next_tx(&sid, &payer).await {
+                    Ok(call) => Next::Second(Box::new(call), Box::new(reviewed(None))),
+                    Err(code) => Next::NotSent(code),
+                });
+            }
             Write::Session(w) => {
                 let k = self.pq.confirm(*w).await.map_err(c)?;
                 let call = Box::new(k.out.call.clone());
@@ -295,8 +327,12 @@ impl Topics {
     }
 
     /// The pending session `s`'s preview for `me` (`pqchat-core`'s `preview`: its latest epoch opened on this device, no
-    /// store read, no join, no write); its name and topic read from `sealedInfo`.
-    pub async fn preview(&self, s: &SessionRef, me: &Me) -> R<Preview> {
+    /// store read, no join, no write); its name and topic read from `sealedInfo`. A tree session (`tree`, plan B2c): its
+    /// state replayed from contract state instead.
+    pub async fn preview(&self, s: &SessionRef, me: &Me, tree: bool) -> R<Preview> {
+        if tree {
+            return self.tree_preview(s, me).await;
+        }
         let p = self.pq.preview(s, me).await.map_err(c)?;
         let info: Info = p
             .info
@@ -310,6 +346,7 @@ impl Topics {
             topic: info.topic,
             chain_stores: p.chain_stores,
             matrix: p.matrix,
+            tree: None,
         })
     }
 
@@ -325,11 +362,19 @@ impl Topics {
     }
 
     /// The accepted session `s` opened for `me` (its latest epoch in use, its chain stores and room read) and its timeline
-    /// in the crate's order; a text's body as text, another kind `None`.
-    pub async fn open(&self, s: &SessionRef, me: &Me) -> R<Vec<Said>> {
+    /// in the crate's order; a text's body as text, another kind `None`. A tree session (`tree`, plan B2c): opened at its
+    /// head as this device replays it.
+    pub async fn open(&self, s: &SessionRef, me: &Me, tree: bool) -> R<Vec<Said>> {
+        if tree {
+            return self.tree_open(s, me).await;
+        }
         self.pq.open_session(s, me).await.map_err(c)?;
-        Ok(self
-            .pq
+        Ok(self.said(s))
+    }
+
+    /// `s`'s timeline in the crate's order; a text's body as text, another kind `None`.
+    fn said(&self, s: &SessionRef) -> Vec<Said> {
+        self.pq
             .timeline(&s.session_id)
             .into_iter()
             .map(|m| Said {
@@ -347,7 +392,7 @@ impl Topics {
                 ts: m.ts,
                 edited: m.edited,
             })
-            .collect())
+            .collect()
     }
 
     /// A text sent by `me` to every store of `s`'s current epoch, its chain stores paid by `payer` (CLI-PQC-04: the send
@@ -379,9 +424,11 @@ impl Topics {
         Ok(Sent2 { sent, failed })
     }
 
-    /// A session of `groupMode` 0 built for its review (nothing signed): `me` its creator and admin, `members` beside it,
-    /// one `chain` store at the chain's newest PqChat instance (its home), its name and topic sealed in `sealedInfo`; the
-    /// creation paid by `payer`. Also the rows its review adds (the home).
+    /// A session of `groupMode` 0, or (`tree`, plan B2c) a tree session created small, built for its review (nothing
+    /// signed): `me` its creator and admin, `members` beside it, one `chain` store at the chain's newest PqChat instance
+    /// (its home), its name and topic sealed in `sealedInfo`; the creation paid by `payer`. Also the rows its review adds
+    /// (the home).
+    #[allow(clippy::too_many_arguments)]
     pub async fn create(
         &self,
         chain: &str,
@@ -390,7 +437,8 @@ impl Topics {
         members: Vec<String>,
         (name, topic): (String, String),
         payer: KeyRef,
-    ) -> R<(SessionWrite, Vec<ReviewField>)> {
+        tree: bool,
+    ) -> R<(Write, Vec<ReviewField>)> {
         let home = self
             .pq
             .instances(chain)
@@ -408,6 +456,26 @@ impl Topics {
             topic,
             matrix: Default::default(),
         };
+        let extra = vec![row("home", &home, Source::Derived)];
+        if tree {
+            // plan B2c: groupMode 1, created small in one transaction; more members come by commits of Adds
+            let w = self
+                .pq
+                .create_tree(CreateTree {
+                    me: me.clone(),
+                    chain: chain.into(),
+                    home,
+                    nonce: nonce()?,
+                    admins: vec![],
+                    members,
+                    info,
+                    payer,
+                    path_refresh_bound: None,
+                })
+                .await
+                .map_err(c)?;
+            return Ok((Write::Tree(Box::new(w)), extra));
+        }
         let w = self
             .pq
             .create(CreateSession {
@@ -422,7 +490,7 @@ impl Topics {
             })
             .await
             .map_err(c)?;
-        Ok((w, vec![row("home", &home, Source::Derived)]))
+        Ok((Write::Session(Box::new(w)), extra))
     }
 }
 
@@ -430,8 +498,20 @@ impl Topics {
     /// An accepted session's change built for its review (plan B2; nothing signed): its latest epoch opened again for `me`
     /// (the head an exit names, the parent a rekey follows), then `pqchat-core`'s rekey (the epoch's members, admins and
     /// info: a plain rekey), removal or leave, paid by `payer`. `Exit::Wraps`: the next `addWraps` of the epoch kept from
-    /// this process's confirm, the payer's call (`NoWrapsLeft` when none is kept or every wrap went).
-    pub async fn exit(&self, s: &SessionRef, me: &Me, x: &Exit, payer: KeyRef) -> R<Change> {
+    /// this process's confirm, the payer's call (`NoWrapsLeft` when none is kept or every wrap went). A tree session
+    /// (`tree`, plan B2c): its own changes only ([`Exit::Add`], [`Exit::Evict`], [`Exit::Refresh`], [`Exit::Leave`],
+    /// [`Exit::Next`]).
+    pub async fn exit(
+        &self,
+        s: &SessionRef,
+        me: &Me,
+        x: &Exit,
+        payer: KeyRef,
+        tree: bool,
+    ) -> R<Change> {
+        if tree {
+            return self.tree_exit(s, me, x, payer).await;
+        }
         if *x == Exit::Wraps {
             let mut b = self
                 .built
@@ -487,7 +567,235 @@ impl Topics {
                     .map_err(c)?,
             )),
             Exit::Wraps => return Err("Internal"),
+            // a tree session's changes only
+            Exit::Add(..) | Exit::Evict(..) | Exit::Refresh(_) | Exit::Next => {
+                return Err("Argument")
+            }
         })
+    }
+}
+
+/// A tree commit's rows for its review beside the record (plan B2c): its transactions and the gas each asks, whether a strict
+/// majority confirmed the head it builds on, the Adds left for the next commit.
+pub fn commit_rows(w: &TreeWrite) -> Vec<ReviewField> {
+    let f = w.facts();
+    let mut v = vec![row(
+        "transactions",
+        &f.plan.txs.len().to_string(),
+        Source::Derived,
+    )];
+    for (i, t) in f.plan.txs.iter().enumerate() {
+        let gas = format!("{}: {} gas asked", t.entry, t.gas.asked());
+        v.push(row(
+            &format!("transaction {}", i + 1),
+            &gas,
+            Source::Derived,
+        ));
+    }
+    let head = if f.head_confirmed {
+        "confirmed by a strict majority"
+    } else {
+        "not confirmed by a strict majority of 3 named endpoints"
+    };
+    v.push(row("head", head, Source::Derived));
+    if !f.adds_left.is_empty() {
+        let left = format!("{} (a next commit adds them)", f.adds_left.len());
+        v.push(row("adds left", &left, Source::Derived));
+    }
+    v
+}
+
+/// A tree session's `(ua, keyId)` per leaf at its head (`None`: blank).
+fn roster(st: &TreeState) -> R<&Vec<Option<(String, u64)>>> {
+    st.replay.rosters.get(&st.head).ok_or("EpochIncomplete")
+}
+
+fn leaf_of(roster: &[Option<(String, u64)>], ua: &str) -> Option<usize> {
+    roster
+        .iter()
+        .position(|x| x.as_ref().is_some_and(|(u, _)| u.eq_ignore_ascii_case(ua)))
+}
+
+/// What the view shows of a tree state: its head, the compromise warnings (F-1) and the leaves under review.
+pub fn tree_view(st: &TreeState) -> Tree {
+    let warn = |w: &scaas_sdk::pqchat_tree::PqTreeWarning| Warn {
+        epoch: w.epoch,
+        adds: w.adds.len(),
+        removes: w.removes.len(),
+        admins_changed: w.admins_changed,
+        leaves_left: w.leaves_left.clone(),
+    };
+    let r = &st.replay;
+    Tree {
+        head: st.head,
+        followed: r.epochs.last().is_some_and(|e| e.state == "followed"),
+        closed: st.closed,
+        unconfirmed: st.unconfirmed,
+        pin_replaced: st.pin_replaced,
+        warnings: r.warnings.iter().map(warn).collect(),
+        suspects: r.suspects.iter().map(warn).collect(),
+        review: r.review.clone(),
+    }
+}
+
+impl Topics {
+    /// `me`'s replay of the tree session `s` from contract state (spec §10; its KEM key at the version it holds now).
+    async fn tree_state(&self, s: &SessionRef, me: &Me) -> R<TreeState> {
+        let (key_id, _) = self.pq.kem_version(&s.chain, &me.ua).await.map_err(c)?;
+        self.pq.tree_state(s, me, key_id, None).await.map_err(c)
+    }
+
+    /// A tree session's preview: its head as `me` replays it, the members and admins there, its name and topic from the
+    /// info in force (none taken from a flagged one), the warnings. Nothing written, nothing sent.
+    async fn tree_preview(&self, s: &SessionRef, me: &Me) -> R<Preview> {
+        let st = self.tree_state(s, me).await?;
+        let r = &st.replay;
+        let info: Option<Info> = r
+            .epochs
+            .last()
+            .filter(|e| !e.flagged)
+            .and_then(|e| e.in_force.as_deref())
+            .and_then(|j| serde_json::from_str(j).ok());
+        Ok(Preview {
+            creator: r
+                .epochs
+                .first()
+                .map(|e| e.author.clone())
+                .unwrap_or_default(),
+            members: roster(&st)?
+                .iter()
+                .flatten()
+                .map(|(u, _)| u.clone())
+                .collect(),
+            admins: r.head_admins.clone(),
+            name: info.as_ref().map(|i| i.name.clone()).unwrap_or_default(),
+            topic: info.as_ref().map(|i| i.topic.clone()).unwrap_or_default(),
+            chain_stores: info.as_ref().map_or(0, |i| {
+                i.stores
+                    .iter()
+                    .filter(|x| matches!(x, StoreEntry::Chain { .. }))
+                    .count()
+            }),
+            matrix: info.is_some_and(|i| !i.matrix.is_empty()),
+            tree: Some(tree_view(&st)),
+        })
+    }
+
+    /// A tree session opened at its head for `me` (C22: an epoch not followed is refused by the crate, nothing sent): its
+    /// stores confirmed, each chain store of the info in force read, its timeline.
+    async fn tree_open(&self, s: &SessionRef, me: &Me) -> R<Vec<Said>> {
+        let st = self.tree_state(s, me).await?;
+        let head = st
+            .replay
+            .epochs
+            .last()
+            .ok_or("EpochIncomplete")?
+            .epoch_id
+            .clone();
+        let pq = &self.pq;
+        let ep = pq
+            .use_epoch(s, pq.tree_open(s, &st, &head).map_err(c)?)
+            .await
+            .map_err(c)?;
+        pq.confirm_stores(&ep).await.map_err(c)?;
+        let info: Info = pq
+            .info(&ep)
+            .map_err(c)?
+            .with(|b| serde_json::from_slice(b))
+            .map_err(|_| "Internal")?;
+        for x in info
+            .stores
+            .iter()
+            .filter(|x| matches!(x, StoreEntry::Chain { .. }))
+        {
+            pq.read_chain_store(&ep, x).await.map_err(c)?;
+        }
+        Ok(self.said(s))
+    }
+
+    /// A tree session's change built for its review (nothing signed): an Add, a removal or a key refresh is a commit on the
+    /// head `me` replays, with its path (groupMode 1: ARCH-POS-33 gives path-less commits a mode of their own, 2); a leave is
+    /// `treeLeave` naming the head; `Exit::Next` the next transaction of the commit this process signed.
+    async fn tree_exit(&self, s: &SessionRef, me: &Me, x: &Exit, payer: KeyRef) -> R<Change> {
+        let (adds, removes, ack) = match x {
+            Exit::Next => {
+                return Ok(Change::Call(Box::new(
+                    self.next_tx(&s.session_id, &payer).await?,
+                )))
+            }
+            Exit::Rekey | Exit::Wraps => return Err("Argument"),
+            Exit::Leave => {
+                let st = self.tree_state(s, me).await?;
+                let head = st
+                    .replay
+                    .epochs
+                    .last()
+                    .ok_or("EpochIncomplete")?
+                    .epoch_id
+                    .clone();
+                let w = self
+                    .pq
+                    .tree_leave(s, me, &head, nonce()?, &payer)
+                    .await
+                    .map_err(c)?;
+                return Ok(Change::Record(Box::new(w)));
+            }
+            Exit::Add(m, ack) => (m.as_slice(), &[][..], *ack),
+            Exit::Evict(m, ack) => (&[][..], m.as_slice(), *ack),
+            Exit::Remove(_) => return Err("Argument"),
+            Exit::Refresh(ack) => (&[][..], &[][..], *ack),
+        };
+        let (key_id, _) = self.pq.kem_version(&s.chain, &me.ua).await.map_err(c)?;
+        let st = self.pq.tree_state(s, me, key_id, None).await.map_err(c)?;
+        let r = roster(&st)?;
+        let leaf = leaf_of(r, &me.ua).ok_or("MembersInvalid")? as u32;
+        let mut add = vec![];
+        for (i, ua) in adds.iter().enumerate() {
+            let at = u32::try_from(r.len() + i).map_err(|_| "MembersInvalid")?;
+            add.push(self.pq.tree_add(&s.chain, ua, at).await.map_err(c)?);
+        }
+        let mut remove = vec![];
+        for ua in removes {
+            let i = leaf_of(r, ua).ok_or("MembersInvalid")?;
+            let (u, k) = r.get(i).cloned().flatten().ok_or("MembersInvalid")?;
+            remove.push(serde_json::json!({"leaf": i, "ua": u, "keyId": k}));
+        }
+        let commit = TreeCommit {
+            me: me.clone(),
+            key_id,
+            removes: remove,
+            adds: add,
+            admins: st.replay.head_admins.clone(),
+            info: None,
+            info_reviewed: false,
+            payer: payer.clone(),
+            // ARCH-POS-33: a groupMode 1 commit carries its path; an Adds-only change is never built path-less here
+            refresh: true,
+            review_acknowledged: ack,
+        };
+        let w = self.pq.tree_commit(s, &st, commit, leaf).await.map_err(c)?;
+        Ok(Change::Commit(Box::new(w), Box::new(s.clone()), payer))
+    }
+
+    /// The next transaction of the tree commit kept for `session` (C37), paid by `payer`: `CommitComplete` once the epoch is
+    /// complete (the commit then dropped); a refusal keeps the commit for another try, except `TreeVoid` (rebuild it).
+    async fn next_tx(&self, session: &str, payer: &KeyRef) -> R<AppCall> {
+        let kept = self
+            .commits
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(session)
+            .ok_or("CommitComplete")?;
+        let (s, b) = &kept;
+        let r = self.pq.tree_next(s, &b.signed, &b.plan, payer).await;
+        let keep = matches!(&r, Ok(Some(_))) || matches!(&r, Err(e) if e.code() != "TreeVoid");
+        if keep {
+            self.commits
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .insert(session.to_string(), kept);
+        }
+        r.map_err(c)?.ok_or("CommitComplete")
     }
 }
 
@@ -497,6 +805,8 @@ pub enum Change {
     Epoch(Box<SessionWrite>),
     Record(Box<pqchat_core::session::ExitWrite>),
     Call(Box<AppCall>),
+    /// plan B2c: a tree commit, its session and payer (its transactions go after the confirm)
+    Commit(Box<TreeWrite>, Box<SessionRef>, KeyRef),
 }
 
 /// A reviewed quote, or none (relayed, unquoted).
@@ -515,6 +825,12 @@ pub enum Exit {
     Remove(Vec<String>),
     Leave,
     Wraps,
+    /// plan B2c, a tree session: a commit of Adds (the UAs; whether the leaves under review were acknowledged), a removal
+    /// a commit of Removes (the same), a key refresh (the commit of the author's own path), the commit's next transaction
+    Add(Vec<String>, bool),
+    Evict(Vec<String>, bool),
+    Refresh(bool),
+    Next,
 }
 
 impl Exit {
@@ -524,6 +840,8 @@ impl Exit {
             Exit::Remove(_) => "pqchat prepare-remove",
             Exit::Leave => "pqchat prepare-leave",
             Exit::Wraps => "pqchat next-wraps",
+            Exit::Add(..) | Exit::Evict(..) | Exit::Refresh(_) => "pqchat prepare-tree-commit",
+            Exit::Next => "pqchat tree-next",
         }
     }
 
@@ -534,6 +852,15 @@ impl Exit {
             Exit::Remove(_) => "IPqChat.remove",
             Exit::Leave => "IPqChat.leave",
             Exit::Wraps => "IPqChat.addWraps",
+            Exit::Add(..) | Exit::Evict(..) | Exit::Refresh(_) | Exit::Next => "IPqChat.commit",
+        }
+    }
+
+    /// The entry it calls on a session of its mode (a tree session's leave is `treeLeave`).
+    pub fn item_of(&self, tree: bool) -> &'static str {
+        match (self, tree) {
+            (Exit::Leave, true) => "IPqChat.treeLeave",
+            _ => self.item(),
         }
     }
 }
@@ -545,6 +872,9 @@ pub enum Write {
     Session(Box<SessionWrite>),
     /// a session's removal or leave (plan B2): the payer's own call, as a topic write on that path
     Exit(Box<pqchat_core::session::ExitWrite>),
+    /// plan B2c: a tree session's creation; a tree commit with its session and payer
+    Tree(Box<TreeCreateWrite>),
+    Commit(Box<TreeWrite>, Box<SessionRef>, KeyRef),
 }
 
 /// What a message's send did: the stores that took it, the first refusal's code.

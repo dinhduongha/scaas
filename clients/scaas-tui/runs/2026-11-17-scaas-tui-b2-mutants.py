@@ -16,8 +16,8 @@ L.NOT_CODE = [":!clients/scaas-tui/runs/*-mutants.txt", ":!clients/scaas-tui/run
 T = "cd clients/scaas-tui && ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,test-hooks --test sessions "
 MUTANTS = [
     ("a pending session opened instead of previewed",
-     [("clients/scaas-tui/src/app/chat.rs", "                    vec![if x.accepted {\n",
-       "                    vec![if true || x.accepted {\n")],
+     [("clients/scaas-tui/src/app/chat.rs", "                        _ => vec![Cmd::ChatPreview { s: x, key, ua }],\n",
+       "                        _ => vec![Cmd::ChatOpen { s: x, key, ua }],\n")],
      T + "session_found_previewed_accepted_opened"),
     ("a declined session still listed",
      [("clients/scaas-tui/src/matrix.rs",

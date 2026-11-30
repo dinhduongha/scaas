@@ -11,7 +11,9 @@ use super::messages::said;
 use super::topics::utc;
 use super::Look;
 use crate::ui::text::inert_value;
-use crate::vm::chat::{Chat, Client, Pane, Room, Row, Sas, HEAD, NOT_SIGNED_IN};
+use crate::vm::chat::{
+    Chat, Client, Pane, Preview, Room, Row, Sas, Tree, Warn, HEAD, NOT_SIGNED_IN,
+};
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -137,6 +139,89 @@ fn room(doc: &mut Doc, r: &Room, look: Look, w: usize, bold: Style) {
     }
 }
 
+/// A tree session's state as this device replays it (plan B2c): its head and whether it is followed, then the compromise
+/// warnings (pqchat-core.md "A compromise warning (owner)", F-1): what each warned commit changed and the leaves it added
+/// still in the tree, with what a refresh does not end; the leaves under review.
+fn tree(doc: &mut Doc, t: &Tree, w: usize) {
+    let mut head = format!("  TreeKEM (groupMode 1): head epoch {}", t.head);
+    head.push_str(if t.followed {
+        ", followed"
+    } else {
+        ", not followed: nothing is sent"
+    });
+    if t.unconfirmed {
+        head.push_str(", not confirmed by a strict majority");
+    }
+    if t.closed {
+        head.push_str(", closed: no member left");
+    }
+    say(doc, &head, w);
+    if t.pin_replaced {
+        say(
+            doc,
+            "  the stored pin was replaced: a strict majority served another record at its number",
+            w,
+        );
+    }
+    let leaves = |l: &[u32]| {
+        if l.is_empty() {
+            "none".to_string()
+        } else {
+            l.iter().map(u32::to_string).collect::<Vec<_>>().join(", ")
+        }
+    };
+    let what = |x: &Warn| {
+        format!(
+            "{} leaves added, {} removed, admins {}; its leaves still in the tree: {}",
+            x.adds,
+            x.removes,
+            if x.admins_changed {
+                "changed"
+            } else {
+                "unchanged"
+            },
+            leaves(&x.leaves_left)
+        )
+    };
+    for x in &t.warnings {
+        let l = format!(
+            "  COMPROMISE WARNING, epoch {}: a commit under this device's own key that its seed does not reproduce: {}",
+            x.epoch,
+            what(x)
+        );
+        say(doc, &l, w);
+    }
+    for x in &t.suspects {
+        let l = format!(
+            "  WARNING, epoch {}: its author did not hold the epoch: {}",
+            x.epoch,
+            what(x)
+        );
+        say(doc, &l, w);
+    }
+    if !t.warnings.is_empty() || !t.suspects.is_empty() {
+        say(doc, &format!("  {STOLEN_KEY}"), w);
+    }
+    if !t.review.is_empty() {
+        let l = format!(
+            "  leaves under review: {} (a commit over them asks \"{}\": yes)",
+            leaves(&t.review),
+            crate::vm::chat::ACK
+        );
+        say(doc, &l, w);
+    }
+}
+
+/// `text` wrapped at `w` columns, the rest of a line indented.
+fn say(doc: &mut Doc, text: &str, w: usize) {
+    doc.extend(wrapped(vec![], 4, text, w));
+}
+
+/// The compromise warning's second case, always drawn with it (owner).
+pub const STOLEN_KEY: &str =
+    "A refresh keeps every leaf such a commit added. A stolen UA signing key is not ended by a \
+refresh: an admin removes the UA and the user returns as a new UA.";
+
 /// A PqChat session open (plan B2): a pending one's preview (creator, members, admins, name and topic as untrusted text, the
 /// chain stores a message writes), or an accepted one's timeline (time, sender, text; an edit marked; another kind named).
 fn pane(doc: &mut Doc, p: &Pane, look: Look, w: usize, bold: Style) {
@@ -170,10 +255,17 @@ fn pane(doc: &mut Doc, p: &Pane, look: Look, w: usize, bold: Style) {
                     v.chain_stores,
                     if v.matrix { "; a Matrix room" } else { "" }
                 )));
+                if let Some(t) = &v.tree {
+                    tree(doc, t, w);
+                }
                 doc.push(Line::from("  o: accept or decline"));
             }
         }
         return;
+    }
+    // plan B2c: an open tree session's state above its timeline (its compromise warning on open)
+    if let Some(Ok(Preview { tree: Some(t), .. })) = &p.preview {
+        tree(doc, t, w);
     }
     match &p.messages {
         None => doc.push(Line::from("  reading its messages...")),

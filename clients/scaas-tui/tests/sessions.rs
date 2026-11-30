@@ -702,6 +702,7 @@ fn session_wraps_left_after_creation() {
                     chain: CHAIN.into(),
                     home: HOME.into(),
                     accepted: true,
+                    tree: false,
                 },
                 preview: None,
                 messages: None,

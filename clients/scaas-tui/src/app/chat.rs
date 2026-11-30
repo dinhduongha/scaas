@@ -102,11 +102,19 @@ impl App {
                         messages: None,
                         note: None,
                     });
-                    vec![if x.accepted {
-                        Cmd::ChatOpen { s: x, key, ua }
-                    } else {
-                        Cmd::ChatPreview { s: x, key, ua }
-                    }]
+                    // plan B2c: an accepted tree session's state read beside its timeline (the compromise warning on open)
+                    match (x.accepted, x.tree) {
+                        (true, true) => vec![
+                            Cmd::ChatPreview {
+                                s: x.clone(),
+                                key: key.clone(),
+                                ua: ua.clone(),
+                            },
+                            Cmd::ChatOpen { s: x, key, ua },
+                        ],
+                        (true, false) => vec![Cmd::ChatOpen { s: x, key, ua }],
+                        _ => vec![Cmd::ChatPreview { s: x, key, ua }],
+                    }
                 }
                 (None, Some(Row::Matrix(m))) if !m.invited => {
                     c.room = Some(Room {
@@ -571,7 +579,7 @@ fn chat_cmd(
     chains: &std::collections::BTreeMap<String, (u64, String)>,
 ) -> Result<Cmd, &'static str> {
     use crate::vm::chat::{
-        CHAIN_SPEND, HOMESERVER, MEMBERS, MESSAGE, NAME, PASSWORD, RECOVERY_KEY, TOPIC, USER,
+        ACK, CHAIN_SPEND, HOMESERVER, MEMBERS, MESSAGE, NAME, PASSWORD, RECOVERY_KEY, TOPIC, USER,
     };
     Ok(match op {
         ChatOp::Login => {
@@ -624,7 +632,7 @@ fn chat_cmd(
                 text,
             }
         }
-        ChatOp::SessionCreate => {
+        ChatOp::SessionCreate | ChatOp::TreeCreate => {
             let members = list(field(f, MEMBERS));
             if members.is_empty() {
                 return Err(send::EMPTY);
@@ -640,6 +648,39 @@ fn chat_cmd(
                 members,
                 name: field(f, NAME).trim().to_string(),
                 topic: field(f, TOPIC).trim().to_string(),
+                tree: op == ChatOp::TreeCreate,
+            }
+        }
+        // plan B2c: a tree session's commit (Adds, Removes, a refresh), leave or next transaction, each for its review
+        ChatOp::TreeAdd
+        | ChatOp::TreeRemove
+        | ChatOp::TreeRefresh
+        | ChatOp::TreeLeave
+        | ChatOp::TreeNext => {
+            let members = || {
+                let m = list(field(f, MEMBERS));
+                if m.is_empty() {
+                    Err(send::EMPTY)
+                } else {
+                    Ok(m)
+                }
+            };
+            let exit = match op {
+                ChatOp::TreeAdd => Exit::Add(members()?, send::yes_no(f, ACK)?),
+                ChatOp::TreeRemove => Exit::Evict(members()?, send::yes_no(f, ACK)?),
+                ChatOp::TreeRefresh => Exit::Refresh(send::yes_no(f, ACK)?),
+                ChatOp::TreeLeave => Exit::Leave,
+                _ => Exit::Next,
+            };
+            Cmd::ChatExit {
+                s: session
+                    .filter(|s| s.accepted && s.tree)
+                    .ok_or(send::EMPTY)?,
+                payer: form_payer(f)?,
+                seed,
+                key,
+                ua,
+                exit,
             }
         }
         // plan B2: an accepted session's rekey, removal, leave or next wraps, each built for its review
@@ -660,7 +701,9 @@ fn chat_cmd(
                 }
             };
             Cmd::ChatExit {
-                s: session.filter(|s| s.accepted).ok_or(send::EMPTY)?,
+                s: session
+                    .filter(|s| s.accepted && !s.tree)
+                    .ok_or(send::EMPTY)?,
                 payer: form_payer(f)?,
                 seed,
                 key,

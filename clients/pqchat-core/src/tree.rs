@@ -2021,6 +2021,39 @@ impl PqChat {
     }
 }
 
+impl PqChat {
+    /// A tree Add of `ua` at `leaf` as a commit takes it (spec §8's `TreeAdd`, scaas-tui B2c): the KEM version it holds now
+    /// ([`PqChat::kem_version`], trusted) and that version's `kemHash` (spec §4) from the registry's `kemKeyAt`, direct
+    /// (`via` zero). A version with no key: `KemKeyMissing`, nothing built.
+    pub async fn tree_add(&self, chain: &str, ua: &str, leaf: u32) -> Result<Value, PqChatError> {
+        let ua = ua.to_ascii_lowercase();
+        let (v, _) = self.kem_version(chain, &ua).await?;
+        let reg = self.conf(chain)?.registry.clone();
+        let r = self
+            .net
+            .read(
+                chain,
+                &reg,
+                "IUARegistry.kemKeyAt",
+                json!({"ua": ua, "version": v.to_string()}),
+            )
+            .await?;
+        let name = format!("kemKeyAt({ua},{v})");
+        let mut reads = PqTreeReads::default();
+        reads.put_kem_key_at(&name, &r).map_err(sdk)?;
+        let pk = reads
+            .views
+            .get(&name)
+            .and_then(|x| x.get("kemPk"))
+            .and_then(Value::as_str)
+            .unwrap_or("0x");
+        let hash = pt::kem_hash(pk)
+            .filter(|_| pk.len() > 2)
+            .ok_or(PqChatError::KemKeyMissing)?;
+        Ok(json!({"leaf": leaf, "ua": ua, "keyId": v, "via": model::ZERO32, "kemHash": hash}))
+    }
+}
+
 /// Two `treeOf` answers of one state: equal whole (the head, the tree hash and `owed`, which an exit moves; D-18).
 fn same_head(a: &Value, b: &Value) -> bool {
     a == b

@@ -75,6 +75,9 @@ pub const SESSION_PATH: &str =
 /// A session's removal or leave's review row (plan B2): the payer's own transaction.
 #[cfg(feature = "pqchat")]
 pub const EXIT_PATH: &str = "your payer's own transaction";
+/// plan B2c: a tree commit's path: signed on the confirm, then each of its transactions its own review, sent by the payer
+pub const COMMIT_PATH: &str =
+    "signed on this confirm; then each of its transactions has its own review, your payer's own transaction";
 
 /// A vault write kept for its review: its chain and entry, its quote from the gas rows (`None`: unquoted), what it means
 /// (shown again on a second review), and its unsigned record, taken by the one confirm.
@@ -432,6 +435,8 @@ fn keep_topic(
         Write::Topic(t) => (t.review().to_vec(), t.quote().cloned(), PAID_PATH),
         Write::Session(t) => (t.review().to_vec(), t.quote().cloned(), SESSION_PATH),
         Write::Exit(t) => (t.review().to_vec(), t.quote().cloned(), EXIT_PATH),
+        Write::Tree(t) => (t.review().to_vec(), t.quote().cloned(), SESSION_PATH),
+        Write::Commit(t, ..) => (t.review().to_vec(), t.quote().cloned(), COMMIT_PATH),
     };
     fields.extend(extra.iter().cloned());
     if relayed {
@@ -1230,7 +1235,7 @@ impl Runner {
                 #[cfg(feature = "pqchat")]
                 Cmd::ChatPreview { s, key, ua } => Msg::ChatPreview {
                     r: match &topics {
-                        Some(t) => t.preview(&sref(&s), &me(key, ua)).await,
+                        Some(t) => t.preview(&sref(&s), &me(key, ua), s.tree).await,
                         None => Err("AppLabelRefused"),
                     },
                     session: s.session,
@@ -1254,7 +1259,7 @@ impl Runner {
                 #[cfg(feature = "pqchat")]
                 Cmd::ChatOpen { s, key, ua } => Msg::ChatTimeline {
                     r: match &topics {
-                        Some(t) => t.open(&sref(&s), &me(key, ua)).await,
+                        Some(t) => t.open(&sref(&s), &me(key, ua), s.tree).await,
                         None => Err("AppLabelRefused"),
                     },
                     session: s.session,
@@ -1284,6 +1289,7 @@ impl Runner {
                     topic,
                     payer,
                     pair,
+                    tree,
                 } => Msg::Prepared {
                     r: match &topics {
                         Some(t) => t
@@ -1294,10 +1300,10 @@ impl Runner {
                                 members,
                                 (name, topic),
                                 payer,
+                                tree,
                             )
                             .await
                             .map(|(w, extra)| {
-                                let w = crate::topics::Write::Session(Box::new(w));
                                 let entry = "IPqChat.createSession";
                                 keep_topic(&prepared, w, extra, chain, key, entry, false)
                             }),
@@ -1318,12 +1324,12 @@ impl Runner {
                 } => Msg::Prepared {
                     r: match &topics {
                         Some(t) => t
-                            .exit(&sref(&s), &me(key.clone(), ua), &exit, payer)
+                            .exit(&sref(&s), &me(key.clone(), ua), &exit, payer, s.tree)
                             .await
                             .map(|x| {
                                 use crate::topics::{Change, Write};
                                 let home = vec![app_row("home", &s.home, Source::Derived)];
-                                let (chain, item) = (s.chain.clone(), exit.item());
+                                let (chain, item) = (s.chain.clone(), exit.item_of(s.tree));
                                 match x {
                                     Change::Epoch(w) => keep_topic(
                                         &prepared,
@@ -1344,6 +1350,19 @@ impl Runner {
                                         false,
                                     ),
                                     Change::Call(call) => keep_app(&prepared, *call, home),
+                                    Change::Commit(w, sr, payer) => {
+                                        let mut extra = home;
+                                        extra.extend(crate::topics::commit_rows(&w));
+                                        keep_topic(
+                                            &prepared,
+                                            Write::Commit(w, sr, payer),
+                                            extra,
+                                            chain,
+                                            key,
+                                            item,
+                                            false,
+                                        )
+                                    }
                                 }
                             }),
                         None => Err("AppLabelRefused"),

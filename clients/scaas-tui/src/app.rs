@@ -338,7 +338,8 @@ pub enum Cmd {
         text: String,
         payer: KeyRef,
     },
-    /// a session of `groupMode` 0 built for its review (`Msg::Prepared`; nothing signed)
+    /// a session of `groupMode` 0, or (`tree`, plan B2c) a tree session, built for its review (`Msg::Prepared`; nothing
+    /// signed)
     #[cfg(feature = "pqchat")]
     ChatCreate {
         seed: String,
@@ -351,6 +352,7 @@ pub enum Cmd {
         payer: KeyRef,
         /// the chain's (chain id, chain uid), as its chain profile pins them
         pair: (u64, String),
+        tree: bool,
     },
     /// plan B2: a rekey, removal or leave of the session built for its review (`Msg::Prepared`; nothing signed), or the
     /// next `addWraps` of an epoch this process confirmed (`Msg::Prepared`: the payer's call)

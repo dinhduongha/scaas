@@ -265,6 +265,7 @@ impl Matrix {
                 chain: f.s.chain,
                 home: f.s.home,
                 accepted: f.consent == pqchat_core::consent::Consent::Accepted,
+                tree: f.tree,
             })
             .collect())
     }
