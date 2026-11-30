@@ -288,7 +288,7 @@ proved and verified, fixed prover seed]; gas [computed]; "fits" = within 2^24 wi
 and verify times not measured. `n2816-kmax65536` has no PQZH, so no pool proof runs there. The relations as built:
 the nullifier binds the leaf index and the pool's constant (no row: §5's capacity), the association leaf is
 `H(label)` (+1 permutation), the context word is bound by the transcript (no row), the encryption's `r` and `e1` are
-big groups in the crate's `beta` / `ones` forms (A-1), and the default ragequit mode `Lineage` (§4.4) constrains the
+big groups in the crate's `beta` / `ones` forms (A-1; layout L1, every layout below under "Layouts"), and the default ragequit mode `Lineage` (§4.4) constrains the
 change note's owner (no row).
 
 **`n2304-kmax4096`, the default set** (preset B: n 45,752, k 952, t 120, 127.40 bits; insert 5,545,492):
@@ -373,6 +373,145 @@ default set; (e) has none: its floor is already within 1 M of 2^24). **The calib
 `pool-spike/src/bin/pool_calib.rs`: `lig::verify` per relation and the crate's `R_REG` verify in one process, p50 / p99,
 price = 3,322,000 × the p99 ratio; written and checked untimed (`--dry`), **not run**: one run on a quiet host, when the
 controller schedules it.
+
+**Layouts, measured side by side** (ARCH-POS-31 Change 2026-11-30: every layout measured, the calibration picks one).
+The layout of the encryption's `r` and `e1` (N values each, the only big groups of the pool's circuits) is a build
+option of the one builder (`pool-spike/src/cs.rs` `Layout`; no copy of the relations): **L0** every value, square and
+range bit in the shared sparse row groups (the spike's first layout); **L1** big groups in the crate's `beta` / `ones`
+forms at the preset's `ℓ` (the table above; the last rows padded, N being no multiple of `ℓ`); **L2** L1 at the largest
+`ℓ` up to the preset's that divides N: 512 / 768 / 640 at `n2048-kmax1024` / `n2304-kmax4096` / `n2560-kmax16384`. The
+preset fixes `n`, `k`, `t`; `ℓ = k − t − 1` is the crate's choice, the most columns zero knowledge allows, and any
+smaller `ℓ` keeps the query term (soundness 127.23 / 127.40 / 127.55 bits in every layout, L2 included [computed]); a
+larger `ℓ` dividing N would need another preset and is not measured. **L3** (the one extra the numbers suggest) big groups
+of `⌊N / ℓ⌋` full rows at the preset's `ℓ`, the `N mod ℓ` remaining values sparse, one norm over both: no padding at the
+preset. Every layout passes the same test set at every set (35 tests, 23 mutant records killed, 12 runs; new: the norm
+over a group's last values and its mutant `DropRest`). Figures [measured rows and bytes, one proof per row (bytes vary by
+≈ 1 KB with the opened columns; equal rows have an equal bound); gas computed at the `R_REG` price, an estimate;
+`pool-spike/runs/2026-11-30-layouts.txt`]. Layouts that build the same circuit are merged into one row; the last
+column is the precompile price up to which the row keeps 1 M headroom, or, where the floor alone is within 1 M of 2^24,
+the price up to which the floor binds (the headroom stays 2^24 − floor up to it).
+
+`n2304-kmax4096`, the default set (`R_REG` / `R_TX` 797,760 / 1,595,520 products):
+
+| Relation | Layout | Rows | Own rows | `t·own·ℓ` | / `R_REG` | / `R_TX` | Proof | Floor | Standard [estimate] | Binds | Headroom | Precompile price for 1 M headroom |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| (a) public withdraw | L0 = L1 = L3 | 38 | 27 | 2,692,440 | 3.38 | 1.69 | 186,264 B | 11.97 M | 11.97 M | standard | 4.81 M | 7.13 M |
+| (a) public withdraw | L2 | 38 | 27 | 2,488,320 | 3.12 | 1.56 | 188,576 B | 12.12 M | 12.01 M | floor | 4.66 M | 7.09 M |
+| (b) + association tree | L0 = L1 = L3 | 59 | 41 | 4,088,520 | 5.12 | 2.56 | 201,960 B | 12.98 M | 12.22 M | floor | 3.80 M | 6.88 M |
+| (b) + association tree | L2 | 65 | 45 | 4,147,200 | 5.20 | 2.60 | 208,368 B | 13.39 M | 12.33 M | floor | 3.39 M | 6.77 M |
+| (a′) step A | L0 = L1 = L3 | 38 | 27 | 2,692,440 | 3.38 | 1.69 | 186,808 B | 12.01 M | 11.98 M | floor | 4.77 M | 7.12 M |
+| (a′) step A | L2 | 41 | 29 | 2,672,640 | 3.35 | 1.68 | 190,736 B | 12.26 M | 12.04 M | floor | 4.52 M | 7.06 M |
+| (c) `R_NOTE_IN` | L0 | 61 | 60 | 5,983,200 | 7.50 | 3.75 | 203,176 B | 13.25 M | 12.29 M | floor | 3.53 M | 6.81 M |
+| (c) `R_NOTE_IN` | L1 | 67 | 12 | 1,196,640 | 1.50 | 0.75 | 207,848 B | 13.55 M | 12.37 M | floor | 3.23 M | 6.73 M |
+| (c) `R_NOTE_IN` | L2 | 70 | 14 | 1,290,240 | 1.62 | 0.81 | 211,744 B | 13.80 M | 12.43 M | floor | 2.98 M | 6.67 M |
+| (c) `R_NOTE_IN` | L3 | 61 | 24 | 2,393,280 | 3.00 | 1.50 | 203,080 B | 13.24 M | 12.29 M | floor | 3.54 M | 6.81 M |
+| (d) `R_NOTE_OUT` | L0 | 61 | 60 | 5,983,200 | 7.50 | 3.75 | 202,504 B | 14.18 M | 7.08 M | floor | 2.59 M | 12.02 M |
+| (d) `R_NOTE_OUT` | L1 | 67 | 12 | 1,196,640 | 1.50 | 0.75 | 207,464 B | 14.50 M | 7.16 M | floor | 2.28 M | 11.94 M |
+| (d) `R_NOTE_OUT` | L2 | 67 | 12 | 1,105,920 | 1.39 | 0.69 | 209,200 B | 14.61 M | 7.19 M | floor | 2.16 M | 11.91 M |
+| (d) `R_NOTE_OUT` | L3 | 61 | 24 | 2,393,280 | 3.00 | 1.50 | 202,856 B | 14.21 M | 7.08 M | floor | 2.57 M | 12.01 M |
+| (e) merged hidden withdraw | L0 | 95 | 84 | 8,376,480 | 10.50 | 5.25 | 227,944 B | 15.83 M | 12.94 M | floor | 0.94 M | none (floor binds to 6.22 M) |
+| (e) merged hidden withdraw | L1 | 100 | 35 | 3,490,200 | 4.38 | 2.19 | 230,584 B | 16.00 M | 12.98 M | floor | 0.77 M | none (floor binds to 6.35 M) |
+| (e) merged hidden withdraw | L2 | 100 | 35 | 3,225,600 | 4.04 | 2.02 | 232,800 B | 16.15 M | 13.02 M | floor | 0.63 M | none (floor binds to 6.45 M) |
+| (e) merged hidden withdraw | L3 | 95 | 48 | 4,786,560 | 6.00 | 3.00 | 227,112 B | 15.78 M | 12.92 M | floor | 1.00 M | none (floor binds to 6.18 M) |
+| (g) ragequit, public | L0 = L1 = L3 | 7 | 5 | 498,600 | 0.62 | 0.31 | 165,064 B | 10.81 M | 6.14 M | floor | 5.97 M | 12.96 M |
+| (g) ragequit, public | L2 | 7 | 5 | 460,800 | 0.58 | 0.29 | 165,424 B | 10.83 M | 6.14 M | floor | 5.94 M | 12.96 M |
+| (g) ragequit, hidden | L0 | 64 | 62 | 6,182,640 | 7.75 | 3.88 | 205,080 B | 14.57 M | 7.18 M | floor | 2.21 M | 11.92 M |
+| (g) ragequit, hidden | L1 | 70 | 14 | 1,396,080 | 1.75 | 0.88 | 209,688 B | 14.86 M | 7.25 M | floor | 1.91 M | 11.85 M |
+| (g) ragequit, hidden | L2 | 70 | 14 | 1,290,240 | 1.62 | 0.81 | 211,040 B | 14.95 M | 7.27 M | floor | 1.83 M | 11.83 M |
+| (g) ragequit, hidden | L3 | 64 | 26 | 2,592,720 | 3.25 | 1.62 | 205,264 B | 14.58 M | 7.18 M | floor | 2.20 M | 11.92 M |
+| (e) in `Creator` | L0 | 92 | 82 | 8,177,040 | 10.25 | 5.12 | 225,752 B | 15.69 M | 12.90 M | floor | 1.08 M | 6.20 M |
+| (e) in `Creator` | L1 | 97 | 33 | 3,290,760 | 4.12 | 2.06 | 228,744 B | 15.89 M | 12.95 M | floor | 0.89 M | none (floor binds to 6.26 M) |
+| (e) in `Creator` | L2 | 100 | 35 | 3,225,600 | 4.04 | 2.02 | 232,096 B | 16.10 M | 13.00 M | floor | 0.68 M | none (floor binds to 6.42 M) |
+| (e) in `Creator` | L3 | 92 | 46 | 4,587,120 | 5.75 | 2.88 | 225,656 B | 15.69 M | 12.90 M | floor | 1.09 M | 6.20 M |
+
+`n2048-kmax1024` (`R_REG` / `R_TX` 672,760 / 1,429,615):
+
+| Relation | Layout | Rows | Own rows | `t·own·ℓ` | / `R_REG` | / `R_TX` | Proof | Floor | Standard [estimate] | Binds | Headroom | Precompile price for 1 M headroom |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| (a) public withdraw | L0 = L1 = L3 | 41 | 29 | 2,438,755 | 3.62 | 1.71 | 171,702 B | 11.04 M | 11.63 M | standard | 5.15 M | 7.47 M |
+| (a) public withdraw | L2 | 56 | 39 | 2,416,128 | 3.59 | 1.69 | 187,112 B | 12.03 M | 11.88 M | floor | 4.75 M | 7.22 M |
+| (b) + association tree | L0 = L1 = L3 | 68 | 47 | 3,952,465 | 5.88 | 2.76 | 191,208 B | 12.29 M | 11.94 M | floor | 4.49 M | 7.16 M |
+| (b) + association tree | L2 | 93 | 64 | 3,964,928 | 5.89 | 2.77 | 212,726 B | 13.66 M | 12.29 M | floor | 3.11 M | 6.81 M |
+| (a′) step A | L0 = L1 = L3 | 44 | 31 | 2,606,945 | 3.88 | 1.82 | 173,368 B | 11.15 M | 11.66 M | standard | 5.12 M | 7.44 M |
+| (a′) step A | L2 | 56 | 39 | 2,416,128 | 3.59 | 1.69 | 186,856 B | 12.01 M | 11.87 M | floor | 4.77 M | 7.23 M |
+| (c) `R_NOTE_IN` | L0 | 67 | 65 | 5,466,175 | 8.12 | 3.82 | 190,578 B | 12.44 M | 11.98 M | floor | 4.34 M | 7.12 M |
+| (c) `R_NOTE_IN` | L1 | 70 | 14 | 1,177,330 | 1.75 | 0.82 | 192,148 B | 12.54 M | 12.01 M | floor | 4.24 M | 7.09 M |
+| (c) `R_NOTE_IN` | L2 | 90 | 16 | 991,232 | 1.47 | 0.69 | 211,252 B | 13.76 M | 12.31 M | floor | 3.01 M | 6.79 M |
+| (c) `R_NOTE_IN` | L3 | 67 | 29 | 2,438,755 | 3.62 | 1.71 | 189,970 B | 12.40 M | 11.97 M | floor | 4.38 M | 7.13 M |
+| (d) `R_NOTE_OUT` | L0 | 64 | 63 | 5,297,985 | 7.88 | 3.71 | 187,984 B | 13.12 M | 6.81 M | floor | 3.65 M | 12.29 M |
+| (d) `R_NOTE_OUT` | L1 | 67 | 12 | 1,009,140 | 1.50 | 0.71 | 190,002 B | 13.25 M | 6.85 M | floor | 3.52 M | 12.25 M |
+| (d) `R_NOTE_OUT` | L2 | 87 | 14 | 867,328 | 1.29 | 0.61 | 209,362 B | 14.49 M | 7.16 M | floor | 2.29 M | 11.94 M |
+| (d) `R_NOTE_OUT` | L3 | 64 | 27 | 2,270,565 | 3.38 | 1.59 | 187,600 B | 13.10 M | 6.81 M | floor | 3.68 M | 12.29 M |
+| (e) merged hidden withdraw | L0 | 100 | 88 | 7,400,360 | 11.00 | 5.18 | 214,024 B | 14.81 M | 12.57 M | floor | 1.96 M | 6.53 M |
+| (e) merged hidden withdraw | L1 | 103 | 37 | 3,111,515 | 4.62 | 2.18 | 215,480 B | 14.91 M | 12.60 M | floor | 1.87 M | 6.50 M |
+| (e) merged hidden withdraw | L2 | 139 | 50 | 3,097,600 | 4.60 | 2.17 | 246,922 B | 16.92 M | 13.10 M | floor | -0.14 M | none (floor binds to 7.14 M) |
+| (e) merged hidden withdraw | L3 | 100 | 52 | 4,372,940 | 6.50 | 3.06 | 214,408 B | 14.84 M | 12.58 M | floor | 1.94 M | 6.52 M |
+| (g) ragequit, public | L0 = L1 = L3 | 7 | 5 | 420,475 | 0.62 | 0.29 | 147,146 B | 9.66 M | 5.85 M | floor | 7.11 M | 13.25 M |
+| (g) ragequit, public | L2 | 10 | 7 | 433,664 | 0.64 | 0.30 | 153,236 B | 10.05 M | 5.95 M | floor | 6.72 M | 13.15 M |
+| (g) ragequit, hidden | L0 | 67 | 65 | 5,466,175 | 8.12 | 3.82 | 190,034 B | 13.47 M | 6.90 M | floor | 3.30 M | 12.20 M |
+| (g) ragequit, hidden | L1 | 70 | 14 | 1,177,330 | 1.75 | 0.82 | 192,116 B | 13.61 M | 6.94 M | floor | 3.17 M | 12.16 M |
+| (g) ragequit, hidden | L2 | 93 | 18 | 1,115,136 | 1.66 | 0.78 | 213,302 B | 14.96 M | 7.27 M | floor | 1.81 M | 11.83 M |
+| (g) ragequit, hidden | L3 | 67 | 29 | 2,438,755 | 3.62 | 1.71 | 190,066 B | 13.48 M | 6.90 M | floor | 3.30 M | 12.20 M |
+| (e) in `Creator` | L0 | 100 | 88 | 7,400,360 | 11.00 | 5.18 | 212,520 B | 14.72 M | 12.55 M | floor | 2.06 M | 6.55 M |
+| (e) in `Creator` | L1 | 103 | 37 | 3,111,515 | 4.62 | 2.18 | 216,024 B | 14.94 M | 12.61 M | floor | 1.84 M | 6.49 M |
+| (e) in `Creator` | L2 | 136 | 48 | 2,973,696 | 4.42 | 2.08 | 244,744 B | 16.78 M | 13.07 M | floor | -0.00 M | none (floor binds to 7.04 M) |
+| (e) in `Creator` | L3 | 100 | 52 | 4,372,940 | 6.50 | 3.06 | 213,928 B | 14.81 M | 12.57 M | floor | 1.97 M | 6.53 M |
+
+`n2560-kmax16384` (`R_REG` / `R_TX` 846,680 / 1,778,028):
+
+| Relation | Layout | Rows | Own rows | `t·own·ℓ` | / `R_REG` | / `R_TX` | Proof | Floor | Standard [estimate] | Binds | Headroom | Precompile price for 1 M headroom |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| (a) public withdraw | L0 = L1 = L3 | 44 | 31 | 2,624,708 | 3.10 | 1.48 | 196,860 B | 12.65 M | 12.25 M | floor | 4.13 M | 6.85 M |
+| (a) public withdraw | L2 | 47 | 33 | 2,576,640 | 3.04 | 1.45 | 201,518 B | 12.95 M | 12.32 M | floor | 3.83 M | 6.78 M |
+| (b) + association tree | L0 = L1 = L3 | 71 | 49 | 4,148,732 | 4.90 | 2.33 | 220,086 B | 14.14 M | 12.62 M | floor | 2.64 M | 6.48 M |
+| (b) + association tree | L2 | 77 | 53 | 4,138,240 | 4.89 | 2.33 | 226,530 B | 14.55 M | 12.72 M | floor | 2.23 M | 6.38 M |
+| (a′) step A | L0 = L1 = L3 | 44 | 31 | 2,624,708 | 3.10 | 1.48 | 197,604 B | 12.70 M | 12.26 M | floor | 4.08 M | 6.84 M |
+| (a′) step A | L2 | 47 | 33 | 2,576,640 | 3.04 | 1.45 | 200,913 B | 12.91 M | 12.31 M | floor | 3.87 M | 6.79 M |
+| (c) `R_NOTE_IN` | L0 | 83 | 81 | 6,858,108 | 8.10 | 3.86 | 231,454 B | 15.06 M | 12.85 M | floor | 1.72 M | 6.25 M |
+| (c) `R_NOTE_IN` | L1 | 90 | 16 | 1,354,688 | 1.60 | 0.76 | 236,984 B | 15.41 M | 12.94 M | floor | 1.37 M | 6.16 M |
+| (c) `R_NOTE_IN` | L2 | 90 | 16 | 1,249,280 | 1.48 | 0.70 | 237,206 B | 15.42 M | 12.94 M | floor | 1.35 M | 6.16 M |
+| (c) `R_NOTE_IN` | L3 | 83 | 27 | 2,286,036 | 2.70 | 1.29 | 230,686 B | 15.01 M | 12.84 M | floor | 1.77 M | 6.26 M |
+| (d) `R_NOTE_OUT` | L0 | 80 | 79 | 6,688,772 | 7.90 | 3.76 | 227,420 B | 15.91 M | 7.51 M | floor | 0.87 M | none (floor binds to 11.72 M) |
+| (d) `R_NOTE_OUT` | L1 | 87 | 14 | 1,185,352 | 1.40 | 0.67 | 233,782 B | 16.32 M | 7.61 M | floor | 0.46 M | none (floor binds to 12.03 M) |
+| (d) `R_NOTE_OUT` | L2 | 87 | 14 | 1,093,120 | 1.29 | 0.61 | 235,902 B | 16.45 M | 7.65 M | floor | 0.32 M | none (floor binds to 12.13 M) |
+| (d) `R_NOTE_OUT` | L3 | 80 | 25 | 2,116,700 | 2.50 | 1.19 | 228,604 B | 15.99 M | 7.53 M | floor | 0.79 M | none (floor binds to 11.78 M) |
+| (e) merged hidden withdraw | L0 | 119 | 106 | 8,974,808 | 10.60 | 5.05 | 261,057 B | 18.08 M | 13.61 M | floor | -1.31 M | none (floor binds to 7.80 M) |
+| (e) merged hidden withdraw | L1 | 126 | 41 | 3,471,388 | 4.10 | 1.95 | 267,344 B | 18.49 M | 13.71 M | floor | -1.71 M | none (floor binds to 8.10 M) |
+| (e) merged hidden withdraw | L2 | 129 | 43 | 3,357,440 | 3.97 | 1.89 | 270,335 B | 18.68 M | 13.76 M | floor | -1.90 M | none (floor binds to 8.24 M) |
+| (e) merged hidden withdraw | L3 | 119 | 52 | 4,402,736 | 5.20 | 2.48 | 260,129 B | 18.03 M | 13.59 M | floor | -1.25 M | none (floor binds to 7.75 M) |
+| (g) ragequit, public | L0 = L1 = L3 | 7 | 5 | 423,340 | 0.50 | 0.24 | 165,649 B | 10.85 M | 6.15 M | floor | 5.93 M | 12.95 M |
+| (g) ragequit, public | L2 | 10 | 7 | 546,560 | 0.65 | 0.31 | 170,144 B | 11.14 M | 6.22 M | floor | 5.64 M | 12.88 M |
+| (g) ragequit, hidden | L0 | 83 | 81 | 6,858,108 | 8.10 | 3.86 | 229,893 B | 16.29 M | 7.61 M | floor | 0.49 M | none (floor binds to 12.00 M) |
+| (g) ragequit, hidden | L1 | 90 | 16 | 1,354,688 | 1.60 | 0.76 | 235,300 B | 16.63 M | 7.69 M | floor | 0.14 M | none (floor binds to 12.26 M) |
+| (g) ragequit, hidden | L2 | 93 | 18 | 1,405,440 | 1.66 | 0.79 | 240,546 B | 16.97 M | 7.78 M | floor | -0.19 M | none (floor binds to 12.52 M) |
+| (g) ragequit, hidden | L3 | 83 | 27 | 2,286,036 | 2.70 | 1.29 | 230,622 B | 16.33 M | 7.62 M | floor | 0.44 M | none (floor binds to 12.04 M) |
+| (e) in `Creator` | L0 | 116 | 104 | 8,805,472 | 10.40 | 4.95 | 259,572 B | 17.99 M | 13.58 M | floor | -1.21 M | none (floor binds to 7.73 M) |
+| (e) in `Creator` | L1 | 123 | 39 | 3,302,052 | 3.90 | 1.86 | 263,805 B | 18.26 M | 13.65 M | floor | -1.48 M | none (floor binds to 7.93 M) |
+| (e) in `Creator` | L2 | 126 | 41 | 3,201,280 | 3.78 | 1.80 | 269,144 B | 18.60 M | 13.74 M | floor | -1.83 M | none (floor binds to 8.19 M) |
+| (e) in `Creator` | L3 | 116 | 50 | 4,233,400 | 5.00 | 2.38 | 258,772 B | 17.94 M | 13.57 M | floor | -1.16 M | none (floor binds to 7.69 M) |
+
+What the tables show: the layout moves only the encryption relations (L2 moves every one, by its narrower rows). **L3
+dominates L0**: the same rows and bound, far fewer own rows (the merged withdraw 48 against 84 at the default set).
+**L1** has the fewest own rows at the preset (35) and pays 3–7 rows for its padding (the merged withdraw at the default set: +3.5 KB, +0.22 M where
+the floor binds). **L2** saves 0–14 % of L1's dense products and costs bytes everywhere: at `n2048-kmax1024` (`ℓ` 512) the merged
+withdraw is 16.92 M, over 2^24; at the other two sets it is L1 plus 0.1–0.2 M. At the default set only **L3 keeps the
+merged hidden withdraw at ≈ 1 M headroom: 15.78 M, 995,944 gas under 2^24** (L0 0.94 M, L1 0.77 M, L2 0.63 M), as long as
+its price stays below 6.18 M (the floor binds up to there). At `n2560-kmax16384` L3 / L0 bring step B back to 0.79 /
+0.87 M under 2^24 (L1: 0.46 M) and a hidden-payout ragequit to 0.44 / 0.49 M (L1: 0.14 M); the merged withdraw stays
+over 2^24 in every layout (18.03 M at best: two transactions, as ruled).
+
+**Proposed pick per price band** (the calibration decides; `P_L` = layout L's calibrated price for the circuit, and a
+relation's gas is max(floor_L, base_L + P_L) with base = standard side − 3,322,000):
+
+| Calibrated price of the circuit | Pick | Why |
+|---|---|---|
+| up to the price where the floor stops binding (merged withdraw at the default set: 6.18 M in L3; (c) 4.27 M, (d) 10.44 M, hidden ragequit 10.72 M) | **L3** for every encryption relation, at every set | the lowest floor (fewest rows, L0's equal); the merged withdraw at 15.78 M keeps ≈ 1 M headroom: the one-transaction ruling stands |
+| above it, while one transaction still fits (merged withdraw at the default set up to ≈ 7.1 M: L3 7.18 M, L1 7.12 M) | the layout with the least base_L + P_L: **L1** if its fewer own rows make its verify cheaper than L3's by more than the base gap (55,552 gas for the merged withdraw), else L3; L2 only if its 8 % fewer products are worth its +35 k base and +0.14 M floor | the standard side binds; the headroom falls below 1 M (the merged withdraw: an owner question) |
+| above ≈ 7.1 M | the merged hidden withdraw does not fit 2^24 in any layout: two transactions ((a′) + (d)), each in the layout of the first two bands | at the default set step B keeps 2.2–2.6 M headroom while the floor binds (up to ≈ 10.4 M) |
+
+L0 is kept as a reference only: it is never cheaper than L3 unless the calibration shows own rows cost nothing, and then
+the two are equal. `pool_calib` times every layout's verify in its one run (`--dry` checked: 32 verifies, 8 relations ×
+4 layouts; **not run**).
 
 **Gas-model notes** (review A-8; the 0.99 M of the owner's ruling is not reopened): the measured insert is a whole
 isolated call (its intrinsic gas and calldata included) and the formula adds 15,000 and the calldata again: ≈ 21 k
@@ -561,7 +700,8 @@ deposit, one-circuit hidden withdraw); a switchable 32 M cap on the testnet is r
 Measured 2026-11-30, per set (§6): the merged hidden withdraw was 15.79 M at the default set `n2304-kmax4096`, under 2^24
 by 0.99 M, right at the ≈ 1 M headroom ARCH-POS-31 asks for (the owner accepted it: one transaction there); after the
 review fix round it is 16.00 M, 0.77 M under (the encryption's short vectors in the crate's `beta` / `ones` forms cut the
-verifier's dense work 2.4× and cost 5 rows, §6; an owner question with the calibration). 14.91 M at `n2048-kmax1024`
+verifier's dense work 2.4× and cost 5 rows, §6; an owner question with the calibration); in the padding-free layout L3
+of the layouts round 15.78 M, 0.996 M under (§6, "Layouts"). 14.91 M at `n2048-kmax1024`
 (fits); 18.49 M at `n2560-kmax16384` (over 2^24, under 2^25: two transactions there, step B itself at the edge, 16.32 M,
 0.46 M under, where the owner accepted 0.88 M at 15.89 M). The one-transaction hidden deposit is 21.52 / 20.98 / 22.27 M:
 under 2^25 only, at every set. Smaller Ligero presets for `R_NOTE_IN` and
@@ -674,10 +814,10 @@ A research spike, no product code:
 
 **Open after the review fix round (2026-11-30), for the owner:**
 
-1. **The merged hidden withdraw at the default set is 16.00 M, 0.77 M under 2^24** (15.79 M / 0.99 M at the reviewed
-   tree): the crate's `beta` / `ones` layout for the encryption cuts the verifier's dense work 2.4× and costs 5 rows.
-   Keep it (if the calibrated price of the sparse layout would exceed the tolerance) or keep the sparse layout for the
-   floor-bound circuits: the calibration decides; until then the one-transaction ruling rests on 0.77 M.
+1. **The merged hidden withdraw at the default set** is 16.00 M (0.77 M under 2^24) in L1, the crate's forms, and
+   15.78 M (0.996 M under) in L3, the layouts round's padding-free split (§6, "Layouts"): L3 keeps the ≈ 1 M headroom
+   while its calibrated price stays below 6.18 M; above that the standard side binds and the headroom falls below 1 M
+   in every layout. The calibration picks the layout (the proposed pick per price band: §6).
 2. **At `n2560-kmax16384`, step B is 16.32 M (0.46 M under; 0.88 M was accepted at 15.89 M)** and a hidden-payout
    ragequit 16.63 M (0.14 M under).
 3. **Ragequit limits (§4.4):** under `Lineage` a stealth deposit for another owner has no ragequit; under `Creator` a
