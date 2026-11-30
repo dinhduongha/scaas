@@ -1154,6 +1154,9 @@ The round `gas-8037` carries it out:
   and every call that forwards a fixed gas (11: `ERC1271_GAS`, `COMPLIANCE_REGISTRY_GAS`, the probe gases), against
   EIP-8037's text (what `GAS` returns, where a callee's state gas is charged), each with a test on anvil 1.9.0 and the
   local Nethermind copy at its worst case.
+- **App calls' gas rows (owner 2026-11-30, the user-profiles wave-2 review X-6):** an app call's gas rows are selected by
+  its signer (the record's signer kind decides the verify path rows); without a measured row the whole estimate stays
+  regular.
 - **A contract release inside the round, before reset 8b-6:** PqChat accepting `groupMode = 2`, the caps raised where
   the new figures let one transaction carry more (wraps per call, Adds per commit, members at creation; a cap that lives
   only in the SDK changes only there), a combined entry where an operation split in two now fits one and none exists
@@ -7708,6 +7711,8 @@ Change (2026-11-15, owner, TODO 3zh / 3zg, 3zh-core group 2; the rule applied, u
 Change (2026-11-15, owner, MD-13; status: BUILT on branch `3zh-mldsa`): the authorization bound covers every holder kind, a single key with its own cap (CTR-UA-16's Change of that day); a cached `mldsa87` is a holder at `n2048-kmax1024` and `n2304-kmax4096` only.
 
 Change (2026-11-19, owner; status: BUILT on branch `prefreeze-contracts`; no set parameter changes): the `debit_min_gas` check keeps only its lower bound: `test_debitMinGas_isTheCheapestLogDebit` asserts that each set's configured figure is at least the measured cheapest LOG debit and a multiple of 1,000; a measurement more than 1,000 below the figure no longer fails. `n2304-kmax4096` keeps 6,074,000 (measured 6,072,963 on the pre-freeze round-end tree). Source: owner 2026-11-19: (a) and (i) as proposed (option (i) of the round-end matrix report).
+
+Change (owner 2026-11-30, round `gas-8037`; the rule applied, unchanged; status: BUILT on branch `gas-8037`, UNAUDITED): raised after `PqzAuth.proofHash` ([ARCH-POS-33](#ARCH-POS-33): the token hashes the calldata proof into the holder's digest, +27,016 regular on the relayed burn), at least the measured cheapest LOG debit, rounded up to 1,000 (`test_debitMinGas_isTheCheapestLogDebit` at each set): `n2048-kmax1024` 7,365,000 → **7,377,000** (measured 7,376,134), `n2304-kmax4096` 6,074,000 → **6,087,000** (6,086,898), `n2560-kmax16384` 7,793,000 → **7,808,000** (7,807,149), `n2816-kmax65536` 8,034,000 → **8,049,000** (8,048,747). A set-parameter change: the full pqz gate runs on CI as its post-check ([ARCH-POS-26](#ARCH-POS-26)).
 
 ### CTR-PQZ-13 — 0x0142 pqz-mlwe is the PQZ key scheme id, not a UA kind
 - old: R282 · status: current · owner: no · date: 2026-10-07 · normative: contracts/pq-zero-knowledge.md#CTR-PQZ-13 · superseded-by: —
