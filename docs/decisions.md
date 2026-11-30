@@ -7994,6 +7994,35 @@ Change (controller, 2026-11-18, the coordinator's ruling on plan A4 step 1, owne
 
 **What it said.** `PqzToken` relayed through its own mixin `PqzMetaTx` with an `_executeOp` reading `m.data` as calldata slices (no self-call, `m.to = m.value = 0` else `PqzOpNotCanonical`), nonce spent with the fee after verify.
 
+### CTR-PQZ-81 — The PQZ verifier runs as a service with two transports: direct, and an external store as a mailbox
+- old: — · status: current · owner: yes · date: 2026-11-30 · normative: decisions.md#CTR-PQZ-81 · superseded-by: —
+
+**Rule.** The off-chain verifier of `OFFCHAIN` tokens ([CTR-PQZ-28](contracts/pq-zero-knowledge.md#CTR-PQZ-28),
+[CTR-PQZ-29](contracts/pq-zero-knowledge.md#CTR-PQZ-29)) runs as a service that stores each request and its result, so a
+client may fetch the result later. Two transports, the same request and result formats (named fields, no packed
+`bytes` beyond a proof, a statement or a signature): (1) **direct**: the client sends the request and gets the result,
+at once or by a later fetch; (2) **external store**: the client puts the request into an external store (Supabase is one
+backend; the store is an interface, named by no vendor in core code), each verifier fetches it, verifies, signs and puts
+its own signed result there. The verdict is self-authenticating (checked on chain by the token), so a store or a
+transport can withhold or delay a result, never forge or alter one; the client checks each result's signature itself.
+The store carries a `msig` verifier's partial signatures: each member verifies on its own and posts its part, and the
+client (or anyone) assembles k of them into the verifier's `UASig`. Constraints: the verifier's signing key never lives
+in the store or its functions (own infrastructure, an HSM where possible); a request is encrypted to each verifier's KEM
+key, the store seeing only the blob and its id; a request is signed by its subject UA, size-bounded, rate-limited and
+expires with its `validUntil` / `validUntilBlock`; the request id is the hash of (token, `statementHash`, `proofHash`), so
+a repeat returns the stored result; a client takes a list of verifier endpoints and stores and fails over (as
+ARCH-POS-15). The store is a mailbox for requests and results, not a ledger (the 2026-11-25 ruling that no ledger
+service is built stands).
+**Status.** SPECIFIED as a direction; the spec (API of both transports, formats, the store adapter, the `msig` assembly)
+is PLANNED on branch `verifier-service`, with a Fable review. `scaas-pqz-verifier` today verifies and signs (BUILT); the
+service, store and `msig` assembly are not built.
+**Why.** A verifier that works asynchronously and through a shared mailbox lets several independent verifiers sign one
+verdict without talking to each other or being online together, and lets clients fetch results later.
+**Cost if wrong.** A store that held the signing key, or saw requests in clear, would turn a mailbox into a custody or a
+metadata leak.
+**Source.** Owner 2026-11-30: the verifier as a service storing requests and results; two transports, direct and through
+an external store such as Supabase where verifiers sign and put their results; helpful for `msig` verifiers.
+
 ## 26. Networks — common model
 
 ### NET-ALL-01 — Pruning families keep executed lanes for H
