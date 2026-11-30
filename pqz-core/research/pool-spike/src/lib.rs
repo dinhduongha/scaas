@@ -43,6 +43,7 @@ pub mod lig;
 pub mod params;
 pub mod rel;
 pub mod run;
+pub mod sis;
 
 const _: () = assert!(
     params::Q == pqzh_ligero::fq::Q,

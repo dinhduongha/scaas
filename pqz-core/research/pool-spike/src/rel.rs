@@ -573,7 +573,7 @@ fn enc(b: &mut B, ct: &Ct, w: &CtWit, ds: &[V], m: Option<Mutant>) {
     b.big_range = m != Some(Mutant::DropBig);
     let r = b.big(&w.r, BETA_S);
     let e1 = b.big(&w.e1, BETA_E);
-    let x: Vec<usize> = r.iter().map(|v| v.t[0].0).collect();
+    let x = r;
     let a = a_matrix();
     let rhs = |ps: &[Poly], kk: usize| {
         ps.iter()

@@ -53,6 +53,9 @@ fn op1() -> (u64, u64) {
     }
 }
 const CAP: u64 = 1 << 24;
+const HEADER: &str = "relation | rows m | triples | proof bytes | bound | soundness bits | calldata | regular gas | fits | \
+                      own rows | t own l | / R_REG | sparse terms | tolerance (floor - standard) | \
+                      precompile price that still fits with headroom";
 const HEADROOM: u64 = 1_000_000;
 
 fn gas(calldata: usize, exec: u64) -> u64 {
@@ -188,6 +191,47 @@ fn search<R: Rel>(name: &str, s: &R, w: &R::W, extra: usize, exec: u64) {
     );
 }
 
+/// extra (i): the SIS (Ajtai) tree path (pool_spike::sis) per depth: rows and the proof bound per depth, then proved
+/// and verified at depth 32 and at the largest depth that fits 2^24 with the headroom. Execution: the precompile op
+/// hashes the insert natively, [estimate] H2's scalar upper figure 123,519 gas per node, + 100,000; calldata: the proof,
+/// the root (64 words of 8 bytes), the depth, a selector and offsets
+fn sis_measure(p: &Params) {
+    use pool_spike::sis::{self, SisPath};
+    let extra = 4 + 64 * 8 + 4 + 64;
+    let exec = |d: usize| d as u64 * 123_519 + 100_000;
+    println!(
+        "SIS path, n = 1 (64 coefficients of {} bits), A of {} ring elements",
+        sis::BITS,
+        2 * sis::BITS
+    );
+    println!("depth | rows m | bound | regular gas at the bound | fits");
+    let (mut fit, mut fit_cap) = (0, 0);
+    for d in 1..=32 {
+        let s = SisPath {
+            depth: d,
+            root: [Fq::ZERO; 64],
+        };
+        let m = s.build(&s.dummy(), p.ell, None).m();
+        let len = lig::max_len(m, p);
+        let g = gas(len + extra, exec(d));
+        if g + HEADROOM <= CAP {
+            fit = d;
+        }
+        if g <= CAP {
+            fit_cap = d;
+        }
+        if d <= 12 || d == 32 {
+            println!("{d} | {m} | {len} | {g} | {}", g + HEADROOM <= CAP);
+        }
+    }
+    println!("largest depth within 2^24 with 1 M headroom: {fit}; within 2^24: {fit_cap}");
+    println!("{HEADER}");
+    for d in [fit, 32] {
+        let (s, w) = sis::fixture::path(d);
+        row(&format!("SIS path, depth {d}"), &s, &w, extra, exec(d), p);
+    }
+}
+
 fn main() {
     let insert = insert_gas();
     let p = Params::proven();
@@ -200,10 +244,11 @@ fn main() {
         p.n, p.k, p.t, p.ell
     );
     REG.with(|r| *r.borrow_mut() = reference(&p));
-    println!(
-        "relation | rows m | triples | proof bytes | bound | soundness bits | calldata | regular gas | fits | own rows | \
-         t own l | / R_REG | sparse terms | tolerance (floor - standard) | precompile price that still fits with headroom"
-    );
+    if std::env::args().any(|a| a == "--sis") {
+        sis_measure(&p);
+        return;
+    }
+    println!("{HEADER}");
     let (s, w) = fixture::withdraw(false, 0);
     row(
         "(a) withdraw, public amount, ALL",

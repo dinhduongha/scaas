@@ -107,12 +107,12 @@ impl G {
     }
 }
 
-/// one ring-row block: out_(i, k) = sum_j (mat(i, j) x_j)_k (negacyclic, x_j = 64 slots) + extra_(i, k) = rhs_(i, k),
-/// for i < mat.len(), k < kk
+/// one ring-row block: out_(i, k) = sum_j (mat(i, j) x_j)_k (negacyclic, x_j = 64 linear forms) + extra_(i, k) =
+/// rhs_(i, k), for i < mat.len(), k < kk
 pub struct Ring {
     pub mat: Vec<Vec<Poly>>,
     pub kk: usize,
-    pub x: Vec<usize>,
+    pub x: Vec<V>,
     pub extra: Vec<V>,
     pub rhs: Vec<Fq>,
 }
@@ -484,7 +484,9 @@ impl B {
                     }
                     for (j, p) in row.iter().enumerate() {
                         for m in 0..D {
-                            a += coef(p, k, m) * self.val(r.x[j * D + m]);
+                            let x = &r.x[j * D + m];
+                            let xv = x.t.iter().fold(x.k, |a, &(s, c)| a + c * self.val(s));
+                            a += coef(p, k, m) * xv;
                         }
                     }
                     if a != r.rhs[o * r.kk + k] {
@@ -552,8 +554,11 @@ impl B {
                             a.add(wk, coef(p, k, mm));
                         }
                         let g = a.get();
-                        let s = r.x[j * D + mm];
-                        acc[s].add(&g, Fq::ONE);
+                        let x = &r.x[j * D + mm];
+                        for &(s, c) in &x.t {
+                            acc[s].add(&g, c);
+                        }
+                        rhs -= g * x.k;
                     }
                 }
             }
