@@ -56,7 +56,7 @@ def main(rpc, artifact, key, label):
     print(f"[sites {label}] probe {probe} (deploy status {int(dep['status'], 16)}, gasUsed {int(dep['gasUsed'], 16)})")
     cases = []  # (name, gas, sig, args, expect(fields) -> bool, holds(fields) -> bool)
     for g in (EMPTY, FULL):
-        cases.append(("entry", g, "entry()", [], lambda v: v[0] <= 2**24 - 15_000, lambda v: True))
+        cases.append(("entry", g, "entry()", [], lambda v: v[0] <= 2**24 - 15_000, lambda v, u: True))
         for cap, margin, name in CAPS:
             for k in (0, 5):
                 salt = int(cast("keccak", f"floor{cap}-{k}-{g}"), 16)
@@ -67,7 +67,7 @@ def main(rpc, artifact, key, label):
                         "floor(uint256,uint256,uint256,uint256)",
                         [cap, margin, salt, k],
                         lambda v: v[3] == v[2],
-                        lambda v: v[3] == v[2],
+                        lambda v, u: v[3] == v[2],
                     )
                 )
         for m, starved in ((0, 1), (1, 0), (2, 1), (3, 0)):
@@ -79,7 +79,7 @@ def main(rpc, artifact, key, label):
                     "infer(uint256,uint256)",
                     [m, salt],
                     lambda v, s=starved: v[2] == s,
-                    lambda v, s=starved: v[2] == s,
+                    lambda v, u, s=starved: v[2] == s,
                 )
             )
         for n in (3, 4, 5):
@@ -93,11 +93,14 @@ def main(rpc, artifact, key, label):
                     "capped(uint256,uint256,uint256)",
                     [500_000, n, salt],
                     lambda v, o=ok: v[2] == o,
-                    lambda v: True,
+                    lambda v, u: True,
                 )
             )
         salt = int(cast("keccak", f"drain-{g}"), 16)
-        # C6-1's bound: one token call costs at most TOKEN_GAS; with a full reservoir the slots' state gas exceeds it
+        # C6-1's bound as re-stated (ARCH-POS-33, owner 2026-11-30): TOKEN_GAS caps the call's REGULAR gas only; with a full
+        # reservoir the slots' state gas exceeds it (expect), the regular part (the receipt's gas less the slots' state
+        # gas) stays within TOKEN_GAS and the outer frame's 50,000 (holds). Was: the whole call within TOKEN_GAS (broken
+        # at a full reservoir, T1).
         cases.append(
             (
                 "TokenCall drain",
@@ -105,13 +108,13 @@ def main(rpc, artifact, key, label):
                 "cappedDrain(uint256,uint256)",
                 [500_000, salt],
                 lambda v, gg=g: (v[1] * 97_920 > 500_000) == (gg == FULL),
-                lambda v: v[1] * 97_920 <= 500_000,
+                lambda v, u: u - v[1] * 97_920 <= 500_000 + 50_000,
             )
         )
         salt = int(cast("keccak", f"rise-{g}"), 16)
         # EIP-8037 "gas_left can increase": across the clearing call when the reservoir was empty
         cases.append(
-            ("rise", g, "rise(uint256)", [salt], lambda v, gg=g: (v[1] > v[0]) == (gg == EMPTY), lambda v: True)
+            ("rise", g, "rise(uint256)", [salt], lambda v, gg=g: (v[1] > v[0]) == (gg == EMPTY), lambda v, u: True)
         )
     good, broken = 0, []
     for name, g, sig, args, expect, holds in cases:
@@ -138,7 +141,7 @@ def main(rpc, artifact, key, label):
         if st != 1 or ev is None:
             print(f"[sites {label}] {name} gas={g}: FAIL status {st}, no event")
             continue
-        e_ok, h_ok = expect(v), holds(v)
+        e_ok, h_ok = expect(v), holds(v, used)
         good += e_ok
         if not h_ok:
             broken.append(f"{name} gas={g}")
