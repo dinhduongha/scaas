@@ -1137,6 +1137,17 @@ trust in its verifier) turns out unacceptable to an issuer and needs a token-pro
   note's opening and without the owner's `nk`; then the nullifier is derived from a per-note secret its creator holds
   (with the leaf index and a per-pool constant), so a ragequit and a withdraw of one note publish the same nullifier
   and only the first is paid; a note its owner passed on again is not ragequittable by the original depositor (open).
+- **Verification paths of the PQZ pool (the spec's required scope).** Every pool proof is PQZH (Ligero) and has no
+  Solidity path that fits (≈ 400–530 M gas [estimate]), so each runs on the PQZ precompile (`PRECOMPILE`) or on the
+  verifier UA's verdict (`OFFCHAIN`): the hidden deposit's step 1 (op 1, `R_TX`) and step 2 (`R_NOTE_IN`), the public and
+  hidden withdraws (`R_NOTE_OUT`, the merged circuit, with or without the association tree) and the ragequit's proof. The
+  public deposit, the tree insert, the root window, the nullifier set, the `CHAIN_DERIVED` association roots and the
+  delivery records need no proof (Solidity; the delivery records are ciphertexts in state). Two extensions follow and
+  belong to the spec: (1) the precompile gains the new relations through `pqz-ffi` / `stmt` (new relation ids, vectors,
+  a full gate, an audit round; on 22776 only after the production gates; each relation's price from the one calibration
+  after the builder optimisation); (2) `OFFCHAIN` is PQZL-only today: for the pool, `scaas-pqz-verifier` verifies the
+  new PQZH relations and an `OFFCHAIN` pool token admits them. The depositor UA's own signature (an ML-DSA kind included)
+  is the UA's verification path, not PQZ's.
 - **No software Zether verify on EVM:** every EVM target has EIP-2537 ([NET-EVM-06](networks/evm.md#NET-EVM-06), Change 2026-11-30), so
   the research item above for an EVM software path is dropped; Zether and its pool run wherever EIP-2537 is.
 
