@@ -33,6 +33,9 @@ pub struct SessionSummary {
     pub consent: Consent,
     /// the latest epoch's `sealedInfo` JSON (its name), opened for an accepted session only, as the SDK's handle
     pub info: Option<Arc<scaas_sdk::SecretBytes>>,
+    /// a tree session (`groupMode = 1`, CLI-PQC-17): followed by [`PqChat::tree_state`], its record checked by that replay
+    /// before anything of it is shown or opened; `info` none
+    pub tree: bool,
 }
 
 impl PqChat {
@@ -154,6 +157,10 @@ impl PqChat {
             home: home.clone(),
             session_id: sid.to_ascii_lowercase(),
         };
+        // a tree session (CLI-PQC-17): listed by its home's own record; any other answer takes the flat path below
+        if matches!(num(at(rec, "groupMode")), Ok(1)) {
+            return self.found_tree(s).await;
+        }
         // CLI-PQC-15: the home's record with its kept signature verified (`sstore2`), else not shown
         let Ok(at_home) = self.record_kept_at(&s.chain, &home, sid, sid).await else {
             return Ok(None);
@@ -241,6 +248,44 @@ impl PqChat {
             epochs,
             consent,
             info,
+            tree: false,
+        }))
+    }
+
+    /// A tree session listed (spec §10 step 1, the listing's part): its home's own record a tree record naming that home,
+    /// complete there with an epoch, its latest epoch read at home; pending unless the user's consent is known. The record's
+    /// signature, the tree and the account's period are the replay's ([`PqChat::tree_state`]), run before a preview or an
+    /// open shows anything; a home whose record cannot be read is not listed.
+    async fn found_tree(&self, s: SessionRef) -> Result<Option<SessionSummary>, PqChatError> {
+        let args = json!({ "sessionId": s.session_id });
+        let Ok(v) = self
+            .net
+            .read(&s.chain, &s.home, "IPqChat.sessionOf", args.clone())
+            .await
+        else {
+            return Ok(None);
+        };
+        let r = at(&v, "s");
+        if num(at(r, "groupMode"))? != 1 || h(at(r, "homeChatContract"))? != s.home {
+            return Ok(None);
+        }
+        let n = self
+            .net
+            .read(&s.chain, &s.home, "IPqChat.epochCount", args)
+            .await?;
+        let epochs = num(at(&n, "0"))?;
+        if epochs == 0 {
+            return Ok(None);
+        }
+        let latest = self.latest_epoch(&s).await?;
+        let consent = self.set_consent(&s, Consent::Pending, false).await?;
+        Ok(Some(SessionSummary {
+            s,
+            latest,
+            epochs,
+            consent,
+            info: None,
+            tree: true,
         }))
     }
 

@@ -194,6 +194,80 @@ async fn finds_every_session_once() {
     assert_eq!((bob.unwrap_calls(), w.net.writes()), (0, 0));
 }
 
+/// A tree session (`groupMode = 1`) the account is in is listed from its home's state, marked as one (spec §10 step 1: its
+/// record checked by the replay, `tree_state`, before anything of it is shown or opened): pending, nothing opened or written.
+/// A tree record whose home serves a record naming another home is not listed. The control: the flat session beside it is
+/// listed as before, not marked.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tree_session_is_listed_as_one() {
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    let s = found_one(&w, vec![chain_entry(HOME)]).await;
+    let tree = format!("0x{}", "ab".repeat(32));
+    let far = format!("0x{}", "cd".repeat(32));
+    for (id, home) in [(&tree, HOME), (&far, REPLICA)] {
+        let rec = json!({"creator": w.alice.ua, "nonce": "9", "homeChain": hex(&[7; 32]), "homeChatContract": home,
+            "groupMode": "1", "pathRefreshBound": "20", "confirmTag": format!("0x{}", "00".repeat(32)), "admins": [w.alice.ua],
+            "members": [], "wrapHashes": [], "sealedInfo": "0x"});
+        w.net.answer(
+            HOME,
+            "IPqChat.sessionOf",
+            json!({ "sessionId": id }),
+            json!({"s": rec, "sigHash": format!("0x{}", "00".repeat(32))}),
+        );
+        w.net.answer(
+            HOME,
+            "IPqChat.epochCount",
+            json!({ "sessionId": id }),
+            json!({"0": "2"}),
+        );
+        w.net.answer(
+            HOME,
+            "IPqChat.latestEpoch",
+            json!({ "sessionId": id }),
+            json!({ "epochId": id }),
+        );
+    }
+    // the home `far` names (REPLICA) serves a tree record of it naming HOME, with epochs: not its own home's record
+    let rec = json!({"creator": w.alice.ua, "nonce": "9", "homeChain": hex(&[7; 32]), "homeChatContract": HOME,
+        "groupMode": "1", "pathRefreshBound": "20", "confirmTag": format!("0x{}", "00".repeat(32)), "admins": [w.alice.ua],
+        "members": [], "wrapHashes": [], "sealedInfo": "0x"});
+    let args = json!({ "sessionId": far });
+    w.net.answer(
+        REPLICA,
+        "IPqChat.sessionOf",
+        args.clone(),
+        json!({"s": rec, "sigHash": format!("0x{}", "00".repeat(32))}),
+    );
+    w.net.answer(
+        REPLICA,
+        "IPqChat.epochCount",
+        args.clone(),
+        json!({"0": "2"}),
+    );
+    w.net.answer(
+        REPLICA,
+        "IPqChat.latestEpoch",
+        args,
+        json!({ "epochId": far }),
+    );
+    sessions_at(&w, HOME, &w.bob.ua, &[&s.e.id, &tree, &far]);
+    let bob = device(&w, Arc::new(MemoryStore::new()));
+    let found = bob.sessions(&me(&w.bob)).await.unwrap();
+    let rows: Vec<_> = found
+        .iter()
+        .map(|f| (f.s.session_id.clone(), f.tree, f.consent, f.epochs))
+        .collect();
+    assert_eq!(
+        rows,
+        vec![
+            (s.e.id.clone(), false, Consent::Pending, 1),
+            (tree.clone(), true, Consent::Pending, 2)
+        ]
+    );
+    assert_eq!((bob.unwrap_calls(), w.net.writes()), (0, 0));
+}
+
 /// Shown only when the home is listed and reachable, holds the equal record and has an epoch (K25): a record whose home is
 /// not listed, one unequal to the home's, one with no epoch at home not shown; the equal one is.
 #[tokio::test(flavor = "multi_thread")]

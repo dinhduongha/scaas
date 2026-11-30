@@ -274,7 +274,9 @@ source of truth, encrypted at rest by the app, and bound to the device** (owner 
 [CTR-CHAT-14](../contracts/pqchat.md#CTR-CHAT-14); the store's content a controller call; BUILT). A new or reinstalled device
 finds its sessions by paging the factory index for class 3 on each chain it serves and reading `sessionCount` / `sessionsOf` on each
 listed instance (batched), de-duplicating entries; follows each session's epochs at its home (`epochsOf`, `latestEpoch`, `childOf`,
-after finality); opens its own wraps; and, after acceptance, reads the latest messages from the session's chain stores
+after finality); opens its own wraps (a tree session, `groupMode = 1`, is listed from its home's own record, complete there with an
+epoch, marked `SessionSummary.tree`, and followed by its replay, [CLI-PQC-17](#CLI-PQC-17): Change 2026-11-30 in
+[decisions.md](../decisions.md) §43 under CLI-PQC-09, BUILT on branch `scaas-tui`, UNAUDITED); and, after acceptance, reads the latest messages from the session's chain stores
 (`storedRange`) and its Matrix room's history. It reads no event. The local store keeps only public or rebuildable data, in items
 keyed apart, each with its own revision: the device id and its anchor check, each own sender chain's next counter, the counters seen
 per scope, the highest KEM version seen per UA, accepted and declined session ids, envelopes not yet processed, and read positions.
