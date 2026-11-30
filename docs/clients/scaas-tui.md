@@ -52,6 +52,13 @@ profile has its own Matrix: one `scaas-matrix` client per open profile, closed a
 **The view-model link** (owner 2026-11-27; SPECIFIED): the TUI pins a scaas-app commit of the view-model contract and replays its
 flow fixtures in its tests, with no dependency on scaas-app: [CLI-TUI-19](../decisions.md#CLI-TUI-19).
 
+**The PTY acceptance, part B3** (owner 2026-11-28, [CLI-TUI-32](../decisions.md#CLI-TUI-32)): the real binary on
+pseudo-terminals over local nodes, every byte stream scanned. BUILT, UNAUDITED, for the seed lifecycle across two instances
+(`tests/pty.rs` `seed_lifecycle`), the node list (a dead endpoint failed over, a strict majority over two disagreeing nodes
+refused by name) with a chain-profile switch while running (`tests/group.rs` `b3_node_list`) and a PQ UA's registration through
+the TUI (`b3_register`: FN-DSA-512 with its KEM key, the second ask refused by name), gate `tui-b3-chain`; SPECIFIED for the rest
+(decisions §42, the B3 Change: what waits, and on what).
+
 <a id="CLI-TUI-17"></a>**CLI-TUI-17** — **The build and the process hold the TUI to the SDK's surface** (controller call; BUILT,
 UNAUDITED: `tests/feature_tree.rs`, `start_refuses_feature_bits` in `tests/term.rs` and `tests/pty.rs`, `activity_reread_on_focus`).
 The TUI links `scaas-sdk` as a crate and is its own one Rust library ([CLI-SDK-12](scaas-sdk.md#CLI-SDK-12)). It holds no cryptography,

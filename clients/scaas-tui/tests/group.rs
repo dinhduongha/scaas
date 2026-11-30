@@ -346,3 +346,64 @@ async fn b3_node_list() {
     scanned(&a);
     println!("b3_node_list: failover read, majority refused, switched both ways");
 }
+
+/// Plan B3 (owner 2026-11-28, 2 and 3): a UA of a PQ kind (FN-DSA-512, `0x0132`, with its KEM key; no PQZ key) registered
+/// through the TUI on the world's chain: each step the SDK gives is reviewed and confirmed on its own (the payer the picker's
+/// default, the quote from the SDK's reference gas rows), the activity shows each landed. Asked again, the registration is
+/// refused by name: the registry holds it. The stream scanned.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate tui-b3-chain)"]
+async fn b3_register() {
+    let w = World::chain(1).await;
+    let mut a = w
+        .instance_extra(0, &w.profiles, &[(7, chain::FNDSA512, "fresh")])
+        .await;
+    a.unlock();
+    let register = |a: &mut Instance| {
+        a.row("fresh");
+        a.op("Register the UA key (its payer sends it)");
+        a.wait("pqz key");
+        a.p.write(b"no\tyes\t");
+        a.wait(&format!("* {}", payer_address()));
+        a.p.write(b"\r");
+    };
+    register(&mut a);
+    a.wait_long(
+        std::time::Duration::from_secs(120),
+        "Every line below is what you sign",
+    );
+    let steps = a
+        .text()
+        .split("Step 1 of ")
+        .nth(1)
+        .and_then(|t| t.split(':').next()?.trim().parse::<usize>().ok())
+        .unwrap_or(1);
+    for k in 1..=steps {
+        if k > 1 {
+            a.wait_long(
+                std::time::Duration::from_secs(180),
+                &format!("Step {k} of {steps}"),
+            );
+        }
+        a.confirm();
+        println!("[register] step {k} of {steps} confirmed");
+    }
+    // the activity (the confirm opens it): every step landed
+    a.wait("[Activity]");
+    let landed = |b: &[u8]| {
+        let t = pty::screen(b).contents();
+        t.matches("landed  register  anvil").count() >= steps
+    };
+    assert!(
+        a.p.wait_until(std::time::Duration::from_secs(180), landed),
+        "not every step landed\n{}",
+        a.text()
+    );
+    println!("{}", a.text());
+    // asked again: refused by name, nothing to review
+    register(&mut a);
+    a.wait("the registry holds this key's registration already");
+    assert!(a.quit().success());
+    scanned(&a);
+    println!("b3_register: {steps} step(s) landed, the second ask refused");
+}

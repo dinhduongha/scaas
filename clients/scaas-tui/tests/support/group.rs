@@ -125,6 +125,16 @@ impl World {
 
     /// [`World::instance`] over the chain profile file `profiles` (its text).
     pub async fn instance_with(&self, i: u32, profiles: &str) -> Instance {
+        self.instance_extra(i, profiles, &[]).await
+    }
+
+    /// [`World::instance_with`] with more UA rows of the seed (`(account, kind, name)`, index 0), never registered.
+    pub async fn instance_extra(
+        &self,
+        i: u32,
+        profiles: &str,
+        extra: &[(u32, u16, &str)],
+    ) -> Instance {
         let d = dirs();
         let pass = canary();
         let file = d.path().join("chain profiles.json");
@@ -170,6 +180,18 @@ impl World {
                 self.mes[i as usize].ua,
                 "the instance's UA is the registered one"
             );
+            for (account, kind, name) in extra {
+                sdk.account()
+                    .add_ua(AddUa {
+                        seed: seed.clone(),
+                        kind: *kind,
+                        account: *account,
+                        index: 0,
+                        name: (*name).into(),
+                    })
+                    .await
+                    .unwrap();
+            }
             sdk.account()
                 .add_native(AddNative {
                     seed,
@@ -352,10 +374,22 @@ impl Instance {
 
     /// The accounts screen, the row named `name` selected.
     pub fn row(&mut self, name: &str) {
-        self.p.write(b"\t");
+        self.screen("Accounts");
         self.wait(&self.ua.clone()[..18]);
         self.key(b"\x1b[H");
         self.select(name, b"\x1b[B", 8);
+    }
+
+    /// Tab until the screen `name` (`Seeds`, `Accounts`, `Activity`, ...) is the one shown.
+    pub fn screen(&mut self, name: &str) {
+        let on = format!("[{name}]");
+        for _ in 0..6 {
+            if self.text().contains(&on) {
+                return;
+            }
+            self.key(b"\t");
+        }
+        self.wait(&on);
     }
 
     /// The balances view of the row named `name`, read: the native balance's smallest units.
@@ -374,6 +408,39 @@ impl Instance {
             .find_map(|l| l.split("native, smallest units: ").nth(1))
             .map(|v| v.trim_end_matches(['|', ' ']).trim().to_owned())
             .unwrap_or_default()
+    }
+
+    /// The open review read to its end and its quote in, then `Ctrl-Y` past the settle interval (CLI-TUI-08).
+    pub fn confirm(&mut self) {
+        self.wait_long(
+            Duration::from_secs(120),
+            "Every line below is what you sign",
+        );
+        let mut downs = 0;
+        while !self.text().contains("Ctrl-Y: sign and send") {
+            self.key(b"\x1b[B");
+            downs += 1;
+            assert!(
+                downs < 400,
+                "[{}] the review never ended\n{}",
+                self.user,
+                self.text()
+            );
+        }
+        self.wait_long(Duration::from_secs(60), "max cost");
+        // the quote's lines came in after the first pass: read again from the top to the end (each read empties what was
+        // seen, CLI-TUI-08)
+        for _ in 0..downs + 5 {
+            self.key(b"\x1b[A");
+        }
+        loop {
+            self.key(b"\x1b[B");
+            if self.text().contains("Ctrl-Y: sign and send") {
+                break;
+            }
+        }
+        std::thread::sleep(Duration::from_millis(800));
+        self.p.write(b"\x19");
     }
 
     /// The open form's fields typed in order (Tab between them), then Enter.
