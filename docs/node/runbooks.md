@@ -217,14 +217,16 @@ refuses to lease (correct).
 
 1. Who else signs with this key? A second `scaas-node` on a copied mnemonic, a restored old store, a manual wallet send.
    `scaas-node addresses --config $CFG` on every host holding the mnemonic; explorer txs after `journal_max`.
-2. Second user or unknown sender ⇒ the mnemonic is **exposed**: KC creates a new one, NO moves every lane (RB-03 step
-   6) and drains old lanes; security incident. An unexplained pool winner (NODE-RUN-03) is then adopted with `lane
-   accept-nonce --confirm` (node stopped), so its job settles by the chain's state.
+2. Second user or unknown sender ⇒ the mnemonic is **exposed**: security incident. In this order: the exposed lanes
+   stay quarantined (they lease nothing); KC creates a new mnemonic; each unexplained pool winner (NODE-RUN-03) is
+   adopted with `lane accept-nonce --confirm-winner <nonce>:<hash>` (node stopped), so its job settles by the chain's
+   state and its rows clear; only then NO moves every lane (RB-03 step 6, `409 LANE_BUSY` until those rows are
+   terminal) and drains old lanes.
 3. Only after a restore of this store (RB-08), with node stopped: `scaas-node lane accept-nonce --chain $C --lane $L
    --config $CFG` without `--confirm` prints the adopted nonces and the unexplained pool winners; **any nonce whose
    digest matches no job of the restored store and no tx we sent, or a pool winner matching no send of ours after the
    backup point (its shape alone, a 0-value self-send included, proves nothing) ⇒ step 2**. Otherwise rerun with
-   `--confirm <pending−1>`.
+   `--confirm <pending−1>` and one `--confirm-winner <nonce>:<hash>` per pool winner matched.
 4. `ScaasConsumedOnPrivate` (P3) is the soft version: find the relayer from `MetaTransactionExecuted.relayer`.
 
 #### 2.1.5 RB-05 RPC divergence
@@ -438,8 +440,12 @@ Aptos, Soroban and GRAM `pending` = the committed sequence). **Refuses unless `p
 (monotonicity) **or a pool winner below is listed**. Prints every nonce in `[journal_max + 1, pending)` with its tx
 hash, `to`, and whether its meta-tx digest matches a job of the restored store, and every journaled pool nonce whose
 transaction at `latest` is none of the hashes it keeps ([NODE-JOB-30](job-api.md#pool-settlement)'s unexplained
-winner); requires `--confirm` = `pending − 1`; sets `lane.journal_max` (never lowered) and inserts one
-`lane_adopted (chain_key, lane_label, nonce, tx_hash, adopted_at)` row per adopted nonce, audited.
+winner), that winner read at a final block under the settlement's finality quorum (NODE-JOB-30); requires `--confirm`
+= `pending − 1` and, per listed pool winner, `--confirm-winner <nonce>:<hash>` naming the hash the operator reviewed; a
+listing changed since the preview (another hash at that nonce, or no longer agreed final) adopts nothing, every row
+untouched and the lane still stopped; sets `lane.journal_max` (never lowered) and inserts one `lane_adopted (chain_key,
+lane_label, nonce, tx_hash, adopted_at)` row per adopted nonce, audited. Pin: two previews with the same count and
+different winning hashes at one pool nonce: the confirmation naming the first adopts nothing.
 
 The lane tracks
 adopted nonces like journaled ones: a stuck adopted head is replaced by a 0-value self-send at that nonce, bumped ×1.25

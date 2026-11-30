@@ -557,12 +557,19 @@ simulation.** Status: **SPECIFIED**.
   entry carries one ([NODE-GEN-12](README.md#NODE-GEN-12): a debit's envelope, a router op's), else the job's own, at most
   `chain.pool_max_valid_for_secs` ahead (default 2,592,000, 30 days, in place of `max_valid_for_secs`: a step 2 may wait
   days for its depositor). Neither is converted into the other; the first to pass ends the job (both passed when the
-  node reads them, a journaled job's at its settlement: the time bound first when `valid_until` is below the timestamp
-  of block `valid_until_block + 1`, read at a final block): the time bound as any
-  job's expiry (`dead` "expired before submit"; not a link whose dependency row marks its parent journaled,
-  [NODE-JOB-32](#NODE-JOB-32)), the block bound as `POOL_REPROVE`; a journaled job's only at its settlement
-  ([below](#pool-settlement)). Pin: a job whose block bound passes
-  first and one whose time bound passes first, each ended by its own bound only, also when both have passed when read.
+  node reads them: the time bound first when `valid_until` is below the timestamp of block `valid_until_block + 1`):
+  the time bound as any job's expiry (`dead` "expired before submit"; not a link whose dependency row marks its parent
+  journaled, [NODE-JOB-32](#NODE-JOB-32)), the block bound as `POOL_REPROVE`; a journaled job's only at its settlement
+  ([below](#pool-settlement)), read there on final blocks only, never the clock: the block bound passed when the newest
+  final block's number is above `valid_until_block`, the time bound when its timestamp is above `valid_until`; while
+  the clock is past `valid_until` and the newest final block passes neither, a settlement that reaches the bounds (no
+  consumption) waits, nothing settled, so a node settling at once and one recovering later give the same answer. Pin:
+  a job whose block bound passes
+  first and one whose time bound passes first, each ended by its own bound only, also when both have passed when read;
+  a journaled job whose first block above its block bound is canonical but not final (timestamp below `valid_until`)
+  while the clock passes `valid_until`: the settlement waits, then `dead` with `POOL_REPROVE` once that block is final,
+  the same as a node recovering after it; that block reorged out for one stamped after `valid_until`: "expired before
+  submit".
 - **Payment of unsigned jobs.** The node sends a withdraw, a step A, a link or a step B only when the job pays this node
   at or above its quote: `relayer` its lane key and `fee` / `feeL` / `feeB` to its fee recipient (else
   `POOL_FEE_BELOW_QUOTE`, zero sends); on a link token a withdraw and a step A pay nothing until the link lands, so they are
@@ -606,7 +613,11 @@ simulation.** Status: **SPECIFIED**.
   makes the job's consumption read (its wire row's, whatever the lane's `meta` holds: step 2, step B and a link are
   `call` jobs with none, [NODE-LANE-09](submit-lanes.md#NODE-LANE-09)) at the block whose lane count the round read,
   where the nonce is unused; a read that fails decides nothing that round (no bump, no resend, no gap-filler, an
-  existing gap-filler's bump included). The operation cannot serve when it is gone from the mempool at cold start
+  existing gap-filler's bump included). An operation replacement is tried only when that count equals the nonce (every
+  earlier nonce of the lane used there); below it the round defers the replacement, every hash still tracked (a
+  replacement simulated without the lane's earlier pending transactions could be refused for their absence, e.g. a
+  later deposit's subject nonce). A renewal not answered within the round (`202`) defers it too: the next round, the
+  verdict kept, makes its reads afresh. The operation cannot serve when it is gone from the mempool at cold start
   ([NODE-LANE-04](submit-lanes.md#NODE-LANE-04)), when that read finds its record written, when one of its bounds has
   passed, when its nonce's `pool_nonce_tx` rows carry an earlier `restore_epoch` than the store's (journaled before a
   restore, whose backup may predate a decision made here, [RB-08](runbooks.md#rb-08-restore)), when its verdict
@@ -623,14 +634,16 @@ simulation.** Status: **SPECIFIED**.
   transaction at the lane's nonce in a final block, with its receipt (hash, status, block hash): found through the
   kept hashes ((3)) or, when none has a receipt while the lane's count at a final block is past the nonce, through the
   lane's address and nonce: the first final block whose count passes it and its transaction from the lane at that
-  nonce. That read, and every read the settlement makes below, each at a final block, is agreed as the indexer agrees
-  events ([NODE-IDX-01](indexer-feeds.md#NODE-IDX-01)): at least `finality_quorum` endpoints return the same complete
+  nonce. That read, and the settlement's consumption and `dead`-evidence reads below, each at a final block, are agreed
+  as the indexer agrees events ([NODE-IDX-01](indexer-feeds.md#NODE-IDX-01)): at least `finality_quorum` endpoints return the same complete
   answer at the same final block hash ([ARCH-POS-15](../decisions.md#ARCH-POS-15)'s per-node agreement over the whole
   read), another winning hash or status a disagreement; a disagreement or a failed read settles nothing that round,
-  the journal, rows and claim kept. A winner whose hash the store does not keep ((3), or adopted,
+  the journal, rows and claim kept. The waiting reason alone is read at the canonical head when the settlement is
+  written, as [NODE-JOB-31](#NODE-JOB-31) reads it for any queued job; that read failing also settles nothing that
+  round. A winner whose hash the store does not keep ((3), or adopted,
   [NODE-RUN-03](runbooks.md#NODE-RUN-03)), whatever its shape (a 0-value self-send of the lane included), is
   unexplained use of the lane key: it settles nothing, and the lane does not lease, as at a foreign nonce
-  ([store.md](store.md#durability)), until `lane accept-nonce` adopts its hash under
+  ([store.md](store.md#durability)), until `lane accept-nonce` adopts that reviewed hash (`--confirm-winner`) under
   [RB-04](runbooks.md#rb-04-foreign-nonce): once matched to a send of ours that a restore lost (the nonce's rows of an
   earlier `restore_epoch`), else only after RB-04's step 2. The job changes state in one transaction, the
   settlement's, by the winner. A winner calling the job's entry over its named fields (its verdict may differ: the
@@ -638,7 +651,7 @@ simulation.** Status: **SPECIFIED**.
   succeeded: `mined`. Otherwise the settlement reads at the newest final block when it is written (at or past the
   winner's, so final evidence that came later counts) and takes the first that holds: `consumed` when the consumption
   read finds the record; `dead` when a bound has passed (above: the block bound with `POOL_REPROVE`, the time bound by
-  the clock then "expired before submit") or other final evidence holds ([NODE-JOB-31](#NODE-JOB-31)); a reverted
+  the newest final block's timestamp, "expired before submit", both read as above) or other final evidence holds ([NODE-JOB-31](#NODE-JOB-31)); a reverted
   operation `reverted`; `queued` under the first of [NODE-JOB-31](#NODE-JOB-31)'s reasons that holds at the canonical
   head then (the verifier, clock and work budget then current, not those at the winner's block); `queued` under none,
   leased as any job. A reverted operation's receipt and cost are kept whatever the outcome. A continuation's claim is
@@ -700,7 +713,8 @@ simulation.** Status: **SPECIFIED**.
   then another sender's completion observed and the gap-filler's row written at the fee cap, the backup restored, the
   completion reorged out, the cap raised: the gap-filler sent, zero operation replacements; on an intact store a
   0-value self-send of the lane key, never kept, winning a journaled nonce: nothing settled, the lane not leasing
-  ("used outside this store"); a step 2's original pending at `n`, the credit pending at the block the round read:
+  ("used outside this store"), then RB-04 step 2 in its order: the reviewed hash adopted, the job settled and its claim
+  released, the lane removed after, zero leases on it throughout; a step 2's original pending at `n`, the credit pending at the block the round read:
   the replacement simulated there passes and is bumped (the original's own effect never seen as `PoolCreditConsumed`);
   a journaled step B whose verdict expired after a rotation: to a fitting quorum, one verdict request, renewed and
   bumped; to a quorum over the gas fit, zero verdict requests, the gap-filler, at settlement `POOL_QUORUM_UNFIT`; after
@@ -708,7 +722,13 @@ simulation.** Status: **SPECIFIED**.
   replacement signed with its simulation's gas limit; a gap-filler won at `H`, the credit pending, the node down until
   a final block past the block bound: `dead` with `POOL_REPROVE`, zero `POOL_REQUEST_AUTH` events; a reverted
   original, no consumption, both bounds passed by its settlement: the time bound first, `dead` "expired before
-  submit"; the block bound first, `dead` with `POOL_REPROVE`; its receipt and cost kept in each.
+  submit"; the block bound first, `dead` with `POOL_REPROVE`; its receipt and cost kept in each; two public deposits of
+  one depositor at consecutive subject and outer nonces, both pending and stuck: the second's replacement deferred while
+  the lane count is below its nonce, never a gap-filler for that reason, then tried once the first is used; a step B
+  whose renewal answers `202` and arrives after a final block past its block bound: zero operation bumps, the gap-filler;
+  the same renewal arriving with the bounds live: the next round's reads, then one bump; the newest final block with a
+  fitting verifier and the head with a rotation to an unfit quorum, a step 2 with no usable attachment: `queued` under
+  `POOL_QUORUM_UNFIT`, zero `POOL_REQUEST_AUTH` events.
 - **Admission after acceptance.** At lease and at release (reads at the pinned block, never an HTTP answer): a first
   spend needs its nullifier unspent, a link its link record present and not landed, a step B its step-A record
   unconsumed and, with the link, the link landed, a step 2 its credit unconsumed. A record already written is the job's

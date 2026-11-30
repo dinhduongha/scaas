@@ -679,8 +679,10 @@ if s.work is a pool job:                             # by its NODE-JOB-30 wire r
     serve = its consumption read at B, bounds, verdict, n's rows of the store's restore_epoch
                                                     ; on RPC error: nothing this round (no gap-filler bump), continue
     if serve and n has no gap-filler row (pool_nonce_tx):   # the decision survives restart, reorg and the fee cap
+        if count < n: continue                       # earlier nonces of the lane pending: replacement deferred
         NODE-JOB-34's fit before a verdict request (a renewal's: zero requests when over); reserve the
-        replacement's work units (short: deferred, keep tracking); renew its verdict where its class renews;
+        replacement's work units (short: deferred, keep tracking); renew its verdict where its class renews
+        (answered later, 202: deferred, the verdict kept, the next round reads afresh; continue);
         simulate it at B, its gas limit from this simulation; check that transaction's gas fit
                                                     ; on RPC error: nothing this round, continue
         if all pass: bump the operation with that gas limit, its hash stored first; continue
