@@ -241,9 +241,11 @@ scaas-node report usage --from <day> --to <day> [--prices prices.csv] [--format 
 scaas-node snapshot verify <file>                       # planned: recompute a root from chain, store not trusted
 ```
 
-`accept-nonce` ([NODE-RUN-03](runbooks.md#NODE-RUN-03)): max `pending` over every endpoint, refuses unless `pending −
-1 > lane.journal_max`, lists `[journal_max + 1, pending)` with digest match, needs `--confirm = pending − 1`, then sets
-`lane.journal_max` and writes `lane_adopted`; adopted nonces are tracked like journaled ones. Status: `addresses`,
+`accept-nonce` ([NODE-RUN-03](runbooks.md#NODE-RUN-03), which decides): max `pending` over every endpoint, refuses
+unless `pending − 1 > lane.journal_max` or an unexplained pool winner is listed (then also at `pending − 1 =
+journal_max`), lists `[journal_max + 1, pending)` with digest match, needs `--confirm = pending − 1` and a
+`--confirm-winner <nonce>:<hash>` per listed pool winner, then sets `lane.journal_max` (never lowered) and writes
+`lane_adopted`; adopted nonces are tracked like journaled ones. Status: `addresses`,
 `keystore new`, `store init`, `store restored` **BUILT**; the rest **SPECIFIED**. The node never creates its store at
 start: a missing store file (unmounted volume, typo'd `[store] url`) refuses to start.
 

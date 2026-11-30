@@ -425,8 +425,9 @@ CREATE TABLE pool_job_dep (chain_key TEXT NOT NULL, child_uid BIGINT NOT NULL, p
   parent_journaled INTEGER NOT NULL DEFAULT 0,  -- 1 from the parent's leased -> signed: a fee-deferred parent's link
                                                 -- is then not cancellable and not ended by its valid_until
   PRIMARY KEY (chain_key, child_uid));
--- request authorizations of a pool job's verdict requests: a step 2's attached ones (NODE-JOB-35, NODE-JOB-36) and the
--- node's own, signed by the lane key for every other class (NODE-JOB-34): seq 0 the first, + 1 per replacement or renewal
+-- request authorizations of a pool job's verdict requests, by class (NODE-JOB-34): a step 2's attached depositor
+-- requestSig (NODE-JOB-35, NODE-JOB-36), a poolNoteOut's lane-key requestSig, step 1's and a ragequit's retained
+-- pqzAuth / poolAuth (request_sig NULL): seq 0 the first, + 1 per replacement or renewal
 CREATE TABLE pool_request_auth (job_uid BIGINT NOT NULL, seq INTEGER NOT NULL,
   payload_hash BLOB NOT NULL,            -- NODE-JOB-04's hash of the attached fields; kept for the job's retention
   verifier BLOB NOT NULL, pqz_verifier_epoch BIGINT NOT NULL, verdict_valid_until BIGINT NOT NULL, expires_at BIGINT NOT NULL,
@@ -449,7 +450,9 @@ CREATE TABLE pool_verdict_part (job_uid BIGINT NOT NULL, seq INTEGER NOT NULL, w
 
 A `pool_request_auth` row is written before its request's first dispatch, under the job row's lock, for every pool
 verdict request: a step 2's attachment and the node's own request of every other class (a renewal of a journaled job
-included; `payload_hash` over its fields, `request_sig` its lane-key authorization). Its retrieval
+included; `payload_hash` over its fields), its authorization the class's ([NODE-JOB-34](job-api.md#NODE-JOB-34)): the
+depositor's attached `requestSig` for a step 2, the lane key's `requestSig` for a `poolNoteOut`, the job's retained
+`pqzAuth` / `poolAuth` for step 1 and a ragequit (exactly one, `request_sig` NULL, no lane signature). Its retrieval
 material (`request_sig`, `reply_master`, `signers`) and its `pool_verdict_part` rows are kept while a verdict over it can
 still be used (its digest's `validUntil` and epoch current), not only until `expiresAt`, across a restart and across a
 replacement attachment, and cleared when that stops; the row itself, with `payload_hash`, stays until the job row is
@@ -461,7 +464,8 @@ no key of anyone ([NODE-GEN-01](README.md#NODE-GEN-01)). Pin: a mailbox-only pat
 expiry at 12:02 and the second part's arrival at 12:03, the depositor offline: the verdict assembled and the job
 completed; a journaled step B's sealed renewal answered `202`, the node restarted, the verifier offline with the
 result in its mailbox: the result fetched by `resultId(w)` from the kept `reply_master`, then a fresh round's reads and
-one operation bump.
+one operation bump; a step 1 and a ragequit restarted before their renewal's first dispatch: sent with their retained
+`pqzAuth` / `poolAuth`, zero lane signatures.
 
 ### <a id="mesh-tables"></a>4.1 Mesh tables
 
