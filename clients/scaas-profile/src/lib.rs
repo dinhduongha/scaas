@@ -153,6 +153,7 @@ impl std::error::Error for Error {}
 pub trait ProfileKeychain: Send + Sync {
     fn get(&self, name: &str) -> Result<Option<Vec<u8>>, Error>;
     fn put(&self, name: &str, bytes: &[u8]) -> Result<(), Error>;
+    /// The item removed; an item that is not there is `Ok` (a protected open retries a stale item's removal: review F-8).
     fn delete(&self, name: &str) -> Result<(), Error>;
 }
 

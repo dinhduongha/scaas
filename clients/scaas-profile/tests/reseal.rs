@@ -512,10 +512,21 @@ fn platform_key_left_by_a_reseal_is_removed_at_open() {
             .contains(&ProfileEvent::ProfileKeychainStale);
         assert_eq!(stale, fail, "the event iff the delete failed");
     }
+    // wave-2 review F-8: an open whose retry fails says it again; the next open, whose delete succeeds, does not
+    drop(o);
+    p.drain_events();
+    let o = p.open(&id, Some(PASS)).unwrap();
+    assert!(kc.get(&unlock).unwrap().is_some(), "still there");
+    assert!(p
+        .drain_events()
+        .contains(&ProfileEvent::ProfileKeychainStale));
     kc.1.store(false, SeqCst);
     drop(o);
     let o = p.open(&id, Some(PASS)).unwrap();
     assert!(kc.get(&unlock).unwrap().is_none(), "removed at the open");
+    assert!(!p
+        .drain_events()
+        .contains(&ProfileEvent::ProfileKeychainStale));
     assert!(o.info().protected);
 }
 

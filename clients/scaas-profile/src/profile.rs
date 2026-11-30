@@ -106,8 +106,9 @@ pub enum ProfileEvent {
     ProfileRollback,
     /// a UUID-named directory without a usable envelope (never removed)
     ProfileDamaged,
-    /// a keychain item the profile no longer uses (a platform key a re-seal dropped) could not be removed; the next protected
-    /// open removes it (review A-7)
+    /// a keychain item the profile no longer uses (a platform key a re-seal dropped) could not be removed; each later protected
+    /// open retries the removal and says this again while it fails (reviews A-7, wave-2 F-8). `hide()` reports the same state
+    /// as its own error (`VaultIo`, after its envelope write: the profile is hidden; review A-2), not as this event (wave-2 A-1)
     ProfileKeychainStale,
 }
 
@@ -883,9 +884,10 @@ impl Profiles {
             if kc.get(&marker)?.is_none() {
                 kc.put(&marker, b"1")?;
             }
-            // a platform key no wrap names (a re-seal's or `hide()`'s delete that failed, review A-7): removed best-effort
-            if env.platform.is_none() {
-                let _ = kc.delete(&keychain_name(&env.id, "unlock"));
+            // a platform key no wrap names (a re-seal's or `hide()`'s delete that failed, review A-7): removed best-effort, the
+            // event said again while it fails (wave-2 review F-8)
+            if env.platform.is_none() && kc.delete(&keychain_name(&env.id, "unlock")).is_err() {
+                opened.core.event(ProfileEvent::ProfileKeychainStale);
             }
         }
         Ok(opened)
