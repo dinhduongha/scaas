@@ -1,5 +1,5 @@
 # w8 mutants (name | outcome | commit | test | first failure line)
 one matrix/ store shared by two profiles | killed | 0f2a3f2f8 | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --test e2e -- --ignored --test-threads 1 matrix_per_profile_against_synapse | panicked at tests/e2e.rs:780:10:
 the store key outside the profile's sealed store (made anew per open) | killed | 0f2a3f2f8 | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --test e2e -- --ignored --test-threads 1 matrix_per_profile_against_synapse | panicked at tests/e2e.rs:825:5:
-the client left open at a switch (the on_lock closer dropped) | killed | 0f2a3f2f8 | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --test e2e -- --ignored --test-threads 1 matrix_per_profile_against_synapse | panicked at tests/e2e.rs:759:23:
+the client left open at a switch (the on_lock closer dropped) | killed | 869d95afd | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --test e2e -- --ignored --test-threads 1 matrix_per_profile_against_synapse | panicked at tests/e2e.rs:759:23:
 3 mutants, 3 killed, 0 survived, 0 not loaded, 0 other failure
