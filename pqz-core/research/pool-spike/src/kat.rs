@@ -2,7 +2,8 @@
 //! The pool hash vectors: the one generator (`pool_kat write`); the Rust test and the forge test read the same rows.
 
 use crate::hash::{
-    compress, expand, permute, sponge, St, Tree, D8, TAG_ADDR, TAG_CW, TAG_LEAF, TAG_NF,
+    compress, expand, permute, sponge, tcompress, St, Tree, D8, TAG_ADDR, TAG_ASP, TAG_COMMIT,
+    TAG_CW, TAG_LABEL, TAG_LEAF, TAG_NF, TAG_NF_LINEAGE, TAG_PAD, TAG_PRE, TAG_RHO_NEXT,
 };
 use pqzh_ligero::fq::{Fq, Q};
 
@@ -67,21 +68,60 @@ pub fn json() -> String {
     // (address)
     let pool = crate::hash::pool_dom(&[0x76; 32], &[0x22; 20]);
     let nf = crate::hash::nf_dom(&pool, 5);
+    // the spike's relations' rows first (unchanged), then the pool spec's uses (hash review F-7): its 19-word leaf,
+    // the CREATOR nullifier, the association leaf, the label, the CREATOR chain
     let sp: Vec<String> = [
-        (TAG_LEAF, 26, pool),
-        (TAG_NF, 16, nf),
-        (TAG_ADDR, 8, crate::hash::NO_DOM),
-        (TAG_CW, 10, pool),
+        (TAG_LEAF, 26, pool, "spike leaf H_1(v_lo, v_hi, label, a, rho)", false),
+        (TAG_NF, 16, nf, "spike LINEAGE nullifier H_2(nk || rho)", false),
+        (TAG_ADDR, 8, crate::hash::NO_DOM, "address H_3(nk)", false),
+        (TAG_CW, 10, pool, "amount commitment H_4(w_lo, w_hi, rho_w)", false),
+        (TAG_LEAF, 19, pool, "leaf H_1(v_lo, v_hi, beta, label, p)", true),
+        (TAG_NF, 8, nf, "CREATOR nullifier H_2(rho)", true),
+        (TAG_ASP, 8, pool, "association leaf H_5(label)", true),
+        (TAG_LABEL, 1, pool, "label H_6(depositNo)", true),
+        (TAG_RHO_NEXT, 8, pool, "CREATOR chain H_8(rho)", true),
     ]
     .iter()
-    .map(|&(tag, n, dom)| {
-        let m = expand(&[b"pool-kat-sponge".as_slice(), &[tag as u8]].concat(), n);
+    .map(|&(tag, n, dom, what, spec)| {
+        let seed = if spec {
+            [b"pool-kat-sponge".as_slice(), &[tag as u8, n as u8]].concat()
+        } else {
+            [b"pool-kat-sponge".as_slice(), &[tag as u8]].concat()
+        };
+        let m = expand(&seed, n);
         format!(
-            "    {{\"tag\": {tag}, \"dom\": {}, \"capacity\": {}, \"input\": {}, \"output\": {}}}",
+            "    {{\"tag\": {tag}, \"len\": {n}, \"use\": \"{what}\", \"dom\": {}, \"capacity\": {}, \"input\": {}, \
+             \"output\": {}}}",
             arr(&dom),
             arr(&crate::hash::capacity(tag, n, &dom)),
             arr(&m),
             arr(&sponge(tag, &dom, &m))
+        )
+    })
+    .collect();
+    // the tagged compressions C_tag(x, y; dom) = C(x, y + capacity(tag, 16, dom)) (owner 2026-11-30, hash review F-1)
+    let salt: [Fq; 2] = expand(b"pool-kat-salt", 2).try_into().unwrap();
+    let mut beta1 = [Fq::ZERO; 8];
+    beta1[0] = Fq::ONE;
+    let tc: Vec<String> = [
+        (TAG_PRE, pool, "precommitment p = C_7(a, rho)", None),
+        (TAG_PAD, crate::hash::pad_dom(&pool, salt), "CREATOR value pad C_9(rho', nf), salt in the domain", None),
+        (TAG_NF_LINEAGE, nf, "LINEAGE nullifier C_10(nk, rho), leaf index 5", None),
+        (TAG_COMMIT, pool, "step-1 commitment c = C_11(p, (beta = 1, 0^7))", Some(beta1)),
+    ]
+    .iter()
+    .map(|&(tag, dom, what, y)| {
+        let v = expand(&[b"pool-kat-tc".as_slice(), &[tag as u8]].concat(), 16);
+        let x = d8(&v[..8]);
+        let y = y.unwrap_or_else(|| d8(&v[8..]));
+        format!(
+            "    {{\"tag\": {tag}, \"use\": \"{what}\", \"dom\": {}, \"capacity\": {}, \"x\": {}, \"y\": {}, \
+             \"output\": {}}}",
+            arr(&dom),
+            arr(&crate::hash::capacity(tag, 16, &dom)),
+            arr(&x),
+            arr(&y),
+            arr(&tcompress(tag, &dom, &x, &y))
         )
     })
     .collect();
@@ -96,10 +136,11 @@ pub fn json() -> String {
     }
     format!(
         "{{\n  \"q\": {Q},\n  \"permute\": [\n{}\n  ],\n  \"compress\": [\n{}\n  ],\n  \"sponge\": [\n{}\n  ],\n  \
-         \"tree\": {{\"depth\": 32, \"leaves\": [{}], \"roots\": [{}]}}\n}}\n",
+         \"tcompress\": [\n{}\n  ],\n  \"tree\": {{\"depth\": 32, \"leaves\": [{}], \"roots\": [{}]}}\n}}\n",
         perm.join(",\n"),
         comp.join(",\n"),
         sp.join(",\n"),
+        tc.join(",\n"),
         leaves.join(", "),
         roots.join(", ")
     )

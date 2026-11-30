@@ -519,11 +519,18 @@ def kat_check(hp):
             for i, x in enumerate(m[c : c + 8]):
                 s[i] = (s[i] + x) % Q
             s = perm(s)
-        if r.get("capacity") != cap or s[:8] != r["output"]:
+        if r.get("capacity") != cap or r.get("len", len(m)) != len(m) or s[:8] != r["output"]:
             bad.append(f"{path}: sponge row {k}")
+    # the tagged compressions C_tag(x, y; dom) = C(x, y + capacity(tag, 16, dom)) (hash review F-1, F-7)
+    for k, r in enumerate(kat.get("tcompress", [])):
+        cap = [r["tag"], 16] + [(iv[i] + r["dom"][i]) % Q for i in range(6)]
+        o = perm(r["x"] + [(r["y"][i] + cap[i]) % Q for i in range(8)])
+        if r["capacity"] != cap or [(o[i] + r["x"][i]) % Q for i in range(8)] != r["output"]:
+            bad.append(f"{path}: tcompress row {k}")
     print(
         f"{SET}{suffix()}: vectors checked against this generator's permutation: {len(kat['permute'])} permutations, "
-        f"{len(kat['compress'])} compressions, {len(kat['sponge'])} sponges, {len(bad)} differ"
+        f"{len(kat['compress'])} compressions, {len(kat['sponge'])} sponges, "
+        f"{len(kat.get('tcompress', []))} tagged compressions, {len(bad)} differ"
     )
     return bad
 

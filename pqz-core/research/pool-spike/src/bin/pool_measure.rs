@@ -197,12 +197,14 @@ fn search<R: Rel>(name: &str, s: &R, w: &R::W, extra: usize, exec: u64) {
 
 /// extra (i): the SIS (Ajtai) tree path (pool_spike::sis) per depth: rows and the proof bound per depth, then proved
 /// and verified at depth 32 and at the largest depth that fits 2^24 with the headroom. Execution: the precompile op
-/// hashes the insert natively, [estimate] H2's scalar upper figure 123,519 gas per node, + 100,000; calldata: the proof,
-/// the root (64 words of 8 bytes), the depth, a selector and offsets
+/// hashes the insert natively, [estimate] H2's scalar upper model at the set's bits (2 BITS ring products of 64 x 64
+/// additions at 1 per ns, 0.359 M gas per ms: 135,283 per node at 46 bits; hash review F-11: the record used the 42-bit
+/// 123,519), + 100,000; calldata: the proof, the root (64 words of 8 bytes), the depth, a selector and offsets
 fn sis_measure(p: &Params) {
     use pool_spike::sis::{self, SisPath};
     let extra = 4 + 64 * 8 + 4 + 64;
-    let exec = |d: usize| d as u64 * 123_519 + 100_000;
+    let node = (2 * sis::BITS as u64 * 64 * 64 * 359 + 500) / 1000;
+    let exec = move |d: usize| d as u64 * node + 100_000;
     println!(
         "SIS path, n = 1 (64 coefficients of {} bits), A of {} ring elements",
         sis::BITS,

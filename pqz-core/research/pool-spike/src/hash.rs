@@ -17,6 +17,16 @@ pub const TAG_CW: u64 = 4;
 pub const TAG_ASP: u64 = 5;
 /// the label the contract derives from its deposit counter (E-1)
 pub const TAG_LABEL: u64 = 6;
+/// the pool spec's tagged compressions (owner 2026-11-30, hash review F-1): the precommitment p = C_7(a, rho)
+pub const TAG_PRE: u64 = 7;
+/// the CREATOR secret chain rho_next = H_8(rho) (sponge, one block)
+pub const TAG_RHO_NEXT: u64 = 8;
+/// the CREATOR value pad C_9(rho', nf) in the domain pi + salt (tagged compression)
+pub const TAG_PAD: u64 = 9;
+/// the LINEAGE nullifier C_10(nk, rho) in the domain pi + leaf index (tagged compression)
+pub const TAG_NF_LINEAGE: u64 = 10;
+/// the hidden deposit's step-1 commitment c = C_11(p, (beta, 0^7)) (tagged compression)
+pub const TAG_COMMIT: u64 = 11;
 pub const DEPTH: usize = 32;
 
 /// the six domain words of a sponge's capacity (after the tag and the input length)
@@ -48,6 +58,15 @@ pub fn pool_dom(chain_uid: &[u8], token: &[u8]) -> Dom {
 pub fn nf_dom(pool: &Dom, idx: u64) -> Dom {
     let mut d = *pool;
     d[0] += Fq(idx);
+    d
+}
+
+/// the CREATOR value pad's domain (hash review F-6, spec review F-1): the pool's constant with the per-build salt's
+/// two field words added to its words 0 and 1
+pub fn pad_dom(pool: &Dom, salt: [Fq; 2]) -> Dom {
+    let mut d = *pool;
+    d[0] += salt[0];
+    d[1] += salt[1];
     d
 }
 
@@ -92,6 +111,14 @@ pub fn compress(l: &D8, r: &D8) -> D8 {
     let mut s: St = std::array::from_fn(|i| if i < 8 { l[i] } else { r[i - 8] });
     permute(&mut s);
     std::array::from_fn(|i| s[i] + l[i])
+}
+
+/// the tagged compression C_tag(x, y; dom) = C(x, y + capacity(tag, 16, dom)): one permutation for a 16-word input
+/// (hash review F-1: a two-block sponge's generic preimage cost is the capacity's half; one permutation keeps the
+/// one-block level). Its tags are never sponge tags.
+pub fn tcompress(tag: u64, dom: &Dom, x: &D8, y: &D8) -> D8 {
+    let k = capacity(tag, 16, dom);
+    compress(x, &std::array::from_fn(|i| y[i] + k[i]))
 }
 
 /// H_tag(m) in domain `dom`, m non-empty
@@ -141,20 +168,12 @@ impl Tree {
             leaves: vec![],
         }
     }
-    /// inserts a leaf at the next index; returns the index
+    /// inserts a leaf at the next index; returns the index (panics with `TreeFull` at 2^DEPTH, PQP-7)
     pub fn insert(&mut self, leaf: D8) -> usize {
         let idx = self.leaves.len();
-        let mut cur = leaf;
-        for i in 0..DEPTH {
-            if (idx >> i) & 1 == 0 {
-                self.filled[i] = cur;
-                cur = compress(&cur, &self.zeros[i]);
-            } else {
-                cur = compress(&self.filled[i], &cur);
-            }
-        }
+        self.root =
+            insert_frontier(&mut self.filled, &self.zeros, idx as u64, &leaf).expect("TreeFull");
         self.leaves.push(leaf);
-        self.root = cur;
         idx
     }
     /// the filled subtrees (the frontier the contract stores)
@@ -174,6 +193,32 @@ impl Tree {
         }
         out
     }
+}
+
+/// a full depth-DEPTH tree (PQP-7's `TreeFull()`)
+#[derive(Debug, PartialEq, Eq)]
+pub struct TreeFull;
+
+/// the frontier insert of leaf `idx` (the contract's): updates `filled`, returns the new root
+pub fn insert_frontier(
+    filled: &mut [D8],
+    zeros: &[D8],
+    idx: u64,
+    leaf: &D8,
+) -> Result<D8, TreeFull> {
+    if idx >> DEPTH != 0 {
+        return Err(TreeFull);
+    }
+    let mut cur = *leaf;
+    for i in 0..DEPTH {
+        if (idx >> i) & 1 == 0 {
+            filled[i] = cur;
+            cur = compress(&cur, &zeros[i]);
+        } else {
+            cur = compress(&filled[i], &cur);
+        }
+    }
+    Ok(cur)
 }
 
 /// the root from a leaf, its index and its path

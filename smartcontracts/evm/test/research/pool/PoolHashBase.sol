@@ -15,6 +15,14 @@ abstract contract PoolTreeBase {
     uint256[2][DEPTH] internal filled;
     uint256[2][ROOTS] internal roots;
 
+    /// PQP-7: an insert at index 2^32
+    error TreeFull();
+
+    /// the empty tree's root z_32 is the ring's first root, so `root()` before any insert is the empty root (F-2)
+    constructor() {
+        roots[0] = _pack(_zero(DEPTH));
+    }
+
     function _bits() internal pure virtual returns (uint256);
     function _compress(uint256[8] memory l, uint256[8] memory r) internal pure virtual returns (uint256[8] memory);
     function _zero(uint256 height) internal pure virtual returns (uint256[8] memory);
@@ -41,6 +49,7 @@ abstract contract PoolTreeBase {
     /// that call: `_pack` only ever keeps words < q < 2^bits (A-3)
     function insert(uint256[8] calldata leaf) external returns (uint256 idx) {
         idx = nextIndex;
+        if (idx >> DEPTH != 0) revert TreeFull();
         uint256[8] memory cur = leaf;
         for (uint256 i; i < DEPTH; ++i) {
             if ((idx >> i) & 1 == 0) {
@@ -81,6 +90,8 @@ abstract contract PoolHashGasBase is Test {
     PoolTreeBase internal h;
     string internal j;
 
+    error NonCanonical();
+
     function _kat() internal pure virtual returns (string memory);
     function _q() internal pure virtual returns (uint256);
     function _newTree() internal virtual returns (PoolTreeBase);
@@ -109,6 +120,27 @@ abstract contract PoolHashGasBase is Test {
         }
     }
 
+    /// the sponge on a fixed-length input (rate 8, absorb by addition) from the given capacity (tag, length, IV + domain)
+    function spongeOf(uint256[] memory m, uint256[8] memory cap) public pure returns (uint256[16] memory s) {
+        uint256 q = _q();
+        for (uint256 i; i < 8; ++i) {
+            s[8 + i] = cap[i];
+        }
+        for (uint256 c; c < m.length; c += 8) {
+            for (uint256 i; i < 8 && c + i < m.length; ++i) {
+                if (m[c + i] >= q) revert NonCanonical();
+                s[i] = addmod(s[i], m[c + i], q);
+            }
+            _permute(s);
+        }
+    }
+
+    function _rows(string memory key) internal view returns (uint256 n) {
+        while (vm.keyExistsJson(j, string.concat(key, "[", vm.toString(n), "]"))) {
+            ++n;
+        }
+    }
+
     /// every permutation, compression and tree row of the Rust vectors (pool-spike `pool_kat`), the sponge through
     /// the permutation (rate 8, capacity words 8..16 = the row's capacity: tag, length, IV + domain)
     function test_kat() public view {
@@ -130,27 +162,64 @@ abstract contract PoolHashGasBase is Test {
                 assertEq(o[i], want[i], string.concat("compress ", vm.toString(k)));
             }
         }
-        for (uint256 k; k < 4; ++k) {
+        uint256 ns = _rows(".sponge");
+        assertGe(ns, 9, "sponge rows");
+        for (uint256 k; k < ns; ++k) {
             string memory p = string.concat(".sponge[", vm.toString(k), "]");
             uint256[] memory m = vm.parseJsonUintArray(j, string.concat(p, ".input"));
-            uint256[16] memory s;
             uint256[8] memory cap = _arr8(string.concat(p, ".capacity"));
             assertEq(cap[0], vm.parseJsonUint(j, string.concat(p, ".tag")));
             assertEq(cap[1], m.length);
-            for (uint256 i; i < 8; ++i) {
-                s[8 + i] = cap[i];
-            }
-            for (uint256 c; c < m.length; c += 8) {
-                for (uint256 i; i < 8 && c + i < m.length; ++i) {
-                    s[i] = addmod(s[i], m[c + i], _q());
-                }
-                _permute(s);
-            }
+            uint256[16] memory s = spongeOf(m, cap);
             uint256[8] memory want = _arr8(string.concat(p, ".output"));
             for (uint256 i; i < 8; ++i) {
                 assertEq(s[i], want[i], string.concat("sponge ", vm.toString(k)));
             }
         }
+        // hash review F-1, F-7: the tagged compressions C_tag(x, y; dom) = C(x, y + capacity(tag, 16, dom))
+        uint256 nt = _rows(".tcompress");
+        assertGe(nt, 4, "tagged compression rows");
+        for (uint256 k; k < nt; ++k) {
+            string memory p = string.concat(".tcompress[", vm.toString(k), "]");
+            uint256[8] memory x = _arr8(string.concat(p, ".x"));
+            uint256[8] memory y = _arr8(string.concat(p, ".y"));
+            uint256[8] memory cap = _arr8(string.concat(p, ".capacity"));
+            assertEq(cap[0], vm.parseJsonUint(j, string.concat(p, ".tag")));
+            assertEq(cap[1], 16);
+            for (uint256 i; i < 8; ++i) {
+                assertLt(y[i], _q(), "tcompress y canonical");
+                y[i] = addmod(y[i], cap[i], _q());
+            }
+            uint256[8] memory o = _compress(x, y);
+            uint256[8] memory want = _arr8(string.concat(p, ".output"));
+            for (uint256 i; i < 8; ++i) {
+                assertEq(o[i], want[i], string.concat("tcompress ", vm.toString(k)));
+            }
+        }
+    }
+
+    /// hash review F-7: the harness's sponge refuses an input word >= q instead of reducing it (q - 1 accepted)
+    function test_spongeRefusesNonCanonical() public {
+        uint256[8] memory cap;
+        uint256[] memory m = new uint256[](3);
+        m[2] = _q() - 1;
+        this.spongeOf(m, cap);
+        m[2] = _q();
+        vm.expectRevert(NonCanonical.selector);
+        this.spongeOf(m, cap);
+        m[2] = _q() + 1;
+        vm.expectRevert(NonCanonical.selector);
+        this.spongeOf(m, cap);
+    }
+
+    /// hash review F-9: the insert at index 2^32 - 1 (the last leaf) lands, the next reverts TreeFull (PQP-7)
+    function test_treeFullAtDepth32() public {
+        vm.store(address(h), bytes32(uint256(0)), bytes32(uint256(2 ** 32 - 1)));
+        uint256[8] memory leaf = _arr8(".tree.leaves[0]");
+        assertEq(h.insert(leaf), 2 ** 32 - 1);
+        assertEq(h.nextIndex(), 2 ** 32);
+        vm.expectRevert(bytes4(keccak256("TreeFull()")));
+        h.insert(leaf);
     }
 
     /// A-3: a word >= q (q, q + 1, 2^256 - 1) is refused by the permutation and by an insert, so one value never has
@@ -178,12 +247,15 @@ abstract contract PoolHashGasBase is Test {
         assertEq(h.rootIndex(), 0);
     }
 
-    /// the storage tree's roots after each insert equal the Rust tree's (the empty root first)
+    /// the storage tree's roots after each insert equal the Rust tree's (the empty root first, read through `root()`
+    /// before any insert: hash review F-2)
     function test_treeRoots() public {
         uint256[8] memory z = _arr8(".tree.roots[0]");
         uint256[8] memory e = _zero(32);
+        uint256[8] memory r0 = h.root();
         for (uint256 i; i < 8; ++i) {
             assertEq(e[i], z[i], "empty root");
+            assertEq(r0[i], z[i], "root() before the first insert");
         }
         for (uint256 k; k < 5; ++k) {
             h.insert(_arr8(string.concat(".tree.leaves[", vm.toString(k), "]")));

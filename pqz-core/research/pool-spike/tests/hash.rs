@@ -102,3 +102,65 @@ fn nullifier_is_the_creators_to_compute() {
     // the default `Lineage` nullifier is the owner's: it needs nk
     assert_ne!(a.nf(&p, 7), b.nf(&p, 7));
 }
+
+/// hash review F-9: the frontier insert refuses index 2^32 (PQP-7 `TreeFull()`); 2^32 - 1, the last leaf, is accepted
+#[test]
+fn tree_full_at_depth_32() {
+    use pool_spike::hash::{insert_frontier, zeros, TreeFull, DEPTH};
+    let z = zeros();
+    let mut filled = z[..DEPTH].to_vec();
+    let leaf: D8 = std::array::from_fn(|i| Fq(i as u64 + 1));
+    assert!(insert_frontier(&mut filled, &z, (1 << DEPTH) - 1, &leaf).is_ok());
+    assert_eq!(
+        insert_frontier(&mut filled, &z, 1 << DEPTH, &leaf),
+        Err(TreeFull),
+        "index 2^32 accepted"
+    );
+}
+
+/// hash review F-5, stated: a one-block sponge is the compression with the full capacity as its right input, less the
+/// message; a tagged compression is the compression with its second input shifted by the capacity (length word 16), so
+/// neither is a separate function: the uses are kept apart by their positions and tags (hash note §3.2)
+#[test]
+fn sponge_and_tagged_compression_identities() {
+    use pool_spike::hash::{capacity, tcompress, TAG_NF_LINEAGE, TAG_PRE};
+    let (x, y): (D8, D8) = (
+        std::array::from_fn(|i| Fq(i as u64 + 3)),
+        std::array::from_fn(|i| Fq(i as u64 + 40)),
+    );
+    let c = compress(&x, &capacity(5, 8, &NO_DOM));
+    let d: D8 = std::array::from_fn(|i| c[i] - x[i]);
+    assert_eq!(d, sponge(5, &NO_DOM, &x));
+    let k = capacity(TAG_PRE, 16, &NO_DOM);
+    let shifted: D8 = std::array::from_fn(|i| y[i] + k[i]);
+    assert_eq!(tcompress(TAG_PRE, &NO_DOM, &x, &y), compress(&x, &shifted));
+    // the tag separates two uses of one input; the plain tree node is a third value
+    assert_ne!(
+        tcompress(TAG_PRE, &NO_DOM, &x, &y),
+        tcompress(TAG_NF_LINEAGE, &NO_DOM, &x, &y)
+    );
+    assert_ne!(tcompress(TAG_PRE, &NO_DOM, &x, &y), compress(&x, &y));
+}
+
+/// hash review F-7: the committed vectors hold a row for every tag the pool spec uses, in its mode and length: the
+/// sponge tags 1 (the 19-word leaf), 2 (the 8-word CREATOR nullifier), 3, 4, 5, 6, 8, and the tagged compressions 7, 9,
+/// 10, 11
+#[test]
+fn vectors_cover_every_tag_in_use() {
+    let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(pool_spike::kat::path());
+    let have = std::fs::read_to_string(p).expect("vector file");
+    for (tag, len) in [(1, 19), (2, 8), (3, 8), (4, 10), (5, 8), (6, 1), (8, 8)] {
+        let row = format!("\"tag\": {tag}, \"len\": {len},");
+        assert!(have.contains(&row), "no sponge row {row}");
+    }
+    let tc = have
+        .split("\"tcompress\"")
+        .nth(1)
+        .expect("no tagged compression rows");
+    for tag in [7, 9, 10, 11] {
+        assert!(
+            tc.contains(&format!("\"tag\": {tag},")),
+            "no tagged compression row for tag {tag}"
+        );
+    }
+}

@@ -24,13 +24,25 @@ round's unless marked as the record. Changes that move them: the Solidity permut
 `R_P` (§5) and cross-checks the vectors itself; the Poseidon2-matrix variant is generated beside the default (§4.5);
 the SIS path is measured in Ligero (§7). All code is research code, UNAUDITED.
 
+**Hash review fix round (2026-11-30, after the Codex review of this study, its parameters, generator and
+implementations, findings `CF-n`; and the pool spec's review):** the owner ruled (ARCH-POS-31 Change, "PQZ pool spec
+review answers") that the two inputs which absorbed two sponge blocks, the precommitment `H_7(a ‖ ρ)` and the `LINEAGE`
+nullifier `H_2(nk ‖ ρ)`, use the one-permutation compression with its own domain tag (§3.2, the tagged compression);
+the generic levels per input are in §3.3 (CF-1); the identity between compression and sponge is stated (§3.2, CF-5);
+per-matrix and per-mode estimates (§4.5, CF-3); the nonlinear-subspace Gröbner model and the Slipway matrices
+(§4.2, §5, CF-4); the SIS conclusion qualified and its 46-bit node price corrected (§7, CF-10, CF-11); §8.1 follows the
+owner's ruling on the review (CF-12). Code: the Solidity `root()` before the first insert, `TreeFull` at depth 32 in
+Rust and Solidity, the harness's non-canonical sponge input, and vectors for every tag the spec uses
+(`runs/2026-11-30-hashfix.txt`; CF-2, CF-7, CF-9). The figures of §6 are the record before the `TreeFull` guard, which
+adds 19 gas per insert [measured, same file].
+
 ## 1. Result
 
 1. **Proposal (the default)**: a permutation `P` on `F_q^16`, `q = 2^42 − 215`, S-box `x^3`, **`R_F = 10` full rounds
    and `R_P = 32` partial rounds** (192 S-boxes), an **MDS (Cauchy) external layer** and Poseidon2's internal layer
    `J + diag(μ)`;
-   tree nodes by Poseidon2's compression mode `C(l, r) = first 8 of P(l ‖ r) + (l ‖ r)`, other hashes by a sponge of rate
-   8 and capacity 8 (336 bits). The round numbers are the Poseidon2 reference inequalities' minimum at 128 bits,
+   tree nodes by Poseidon2's compression mode `C(l, r) = first 8 of P(l ‖ r) + l`, other hashes by a sponge of rate
+   8 and capacity 8 (336 bits), and 16-word inputs by the tagged compression (§3.2). The round numbers are the Poseidon2 reference inequalities' minimum at 128 bits,
    `(R_F, R_P) = (6, 25)` [computed], plus an explicit margin of 4 full rounds and 25 % partial rounds (§4).
 2. **Two external layers, a token-creation option** (owner 2026-11-30, ARCH-POS-31 Change): the default's MDS matrix
    instead of Poseidon2's `circ(2M_4, M_4, M_4, M_4)`, and that Poseidon2 matrix with full rounds added (§4.5). Round
@@ -57,7 +69,7 @@ the SIS path is measured in Ligero (§7). All code is research code, UNAUDITED.
    774 [estimate], but a tree level costs 5 slots per input bit position, so a depth-32 path alone is 569 rows,
    **569,064 B of proof, 36.47 M regular gas** at `n2304-kmax4096` [measured bytes, computed gas], over 2^24; the deepest
    tree that fits is 6 levels with the 1 M headroom, 7 within 2^24. It helps only the contract side, as a precompile.
-6. **Open**: an external review (requested, §8), quantum algebraic attacks (unstudied in the literature). The hash is per
+6. **Open**: an external review (a gate before `scaas-mainnet`, §8.1), quantum algebraic attacks (unstudied in the literature). The hash is per
    set (§4.4): generated and measured at the three PQZH sets; `n2816-kmax65536` has no PQZH and no permutation `x^3`.
 
 ## 2. What is fixed and what this study chooses
@@ -87,8 +99,8 @@ that no `M_I^i` has an invariant subspace (§5), which the generator checks.
 
 ### 3.2 Modes
 
-- **Tree node**: `C(l, r) = first 8 words of P(l ‖ r) + (l ‖ r)` (Poseidon2's compression mode, the truncated
-  permutation with feed-forward; ePrint 2023/323 §2). Empty leaf `0^8`, empty subtree roots `z_(h+1) = C(z_h, z_h)`.
+- **Tree node**: `C(l, r) = first 8 words of P(l ‖ r) + l` (Poseidon2's compression mode, the truncated
+  permutation with feed-forward of the left input; ePrint 2023/323 §2). Empty leaf `0^8`, empty subtree roots `z_(h+1) = C(z_h, z_h)`.
 - **Sponge** `H_tag(m)` for fixed-length inputs: state 0 except the capacity, word 8 = tag, word 9 = `len(m)`, words
   10–15 = `IV + dom` (the generator's six-word IV from `SHAKE256(L ‖ "/iv")`, plus six domain words); absorb 8 words
   by addition, permute; output the first 8 words. Tags 1 = leaf, 2 = nullifier, 3 = address, 4 = commitment `c_w`,
@@ -99,16 +111,51 @@ that no `M_I^i` has an invariant subspace (§5), which the generator checks.
   capacity is a full-state first block: generically a collision still needs a collision of the capacity after the
   first permutation, so no slot, row or permutation is spent on it (in the circuit the capacity words are constants or
   the linear form `Σ 2^i b_i` of the committed path bits).
-- **Compression and sponge** (review F-6): a one-block sponge is `H_tag(m) = C(m, cap) − m` with `cap` the full
-  capacity above, so a tree node equals a sponge output only if its right child is that capacity, a fixed
-  pseudo-random digest (the IV makes it so; before the review round it was `(tag, len, 0^6)`): finding such a node is a
-  preimage problem, and the fixed depth rules out a leaf read as a node. A test checks that `C(m, (tag, len, 0^6)) − m`
-  is no sponge output.
-- Uses (working design of the spike, not a spec): `a = H_3(nk)` (1 permutation), `nf = H_2(nk ‖ ρ)` with the pool and
-  the index (2; the ragequit option `Creator`: `H_2(ρ)`, 1), leaf `cm = H_1(v_lo, v_hi, label, a, ρ)` (26 words, 4),
-  `c_w = H_4(w_lo, w_hi, ρ_w)` (10 words, 2), the association leaf `H_5(label)` (1), a tree level (1).
+- **Tagged compression** (owner 2026-11-30, CF-1): for a 16-word input `(x, y)`, `C_tag(x, y; dom) = C(x, y + κ)` with
+  `κ = (tag, 16, IV + dom)`, the sponge's capacity with length word 16: one permutation where the sponge needs two.
+  Its tags (7, 9, 10, 11) are never sponge tags (1–6, 8), and the length word 16 differs from every one-block sponge's.
+- **The identity, stated** (CF-5; test `sponge_and_tagged_compression_identities`): for every one-block message `m`,
+  `H_tag(m) = C(m, κ_8) − m` with `κ_8 = (tag, len, IV + dom)`, and `C_tag(x, y) = C(x, y + κ)`. So the IV does **not**
+  make the compression and the sponge independent functions: all three modes are the one compression on different
+  inputs, and a tree node equals a sponge or tagged-compression output whenever its children are chosen so, which anyone
+  can do. The pool does not need independent domains; it needs, per use, the property of §3.3 on the inputs that use
+  takes, and that no value is read in another use's position: tree nodes are compared only along a path of fixed depth
+  32 whose bottom is a leaf the relation computes as `H_1(…)` (or the contract computes), nullifiers only in the
+  nullifier set, `p`, `c`, labels and pads only as inputs of the one hash that consumes them. A value of one use that
+  equals a value of another therefore never satisfies a check of the other. Where two uses could take the same input
+  (`p = C_7(a, ρ)` and the `LINEAGE` nullifier `C_10(nk, ρ)` share `ρ`), the tags make them different values. The
+  earlier test (a one-block sponge is not `C(m, (tag, len, 0^6)) − m`) stays: it shows the IV is in the capacity, no
+  more.
+- Uses, the pool spec's (`docs/superpowers/specs/2026-11-30-pqz-anonymity-pool.md` PQP-11; the spike's relations keep
+  the earlier 26-word leaf and two-block nullifier, measured as such): `a = H_3(nk)` (1 permutation),
+  `p = C_7(a, ρ; π)` (1), leaf `cm = H_1(v_lo, v_hi, β, label, p)` (19 words, 3), `LINEAGE` nullifier
+  `C_10(nk, ρ; π + idx)` (1), `CREATOR` nullifier `H_2(ρ; π + idx)` (1), `c_w = H_4(w_lo, w_hi, ρ_w)` (10 words, 2),
+  the association leaf `H_5(label)` (1), the label `H_6(n)` (1), the `CREATOR` chain `H_8(ρ)` (1), the value pad
+  `C_9(ρ′, nf; π + salt)` (1), the step-1 commitment `c = C_11(p, (β, 0^7); π)` (1), a tree level (1). Every tag has a
+  vector row per set and variant (CF-7).
 
 ### 3.3 Width and capacity
+
+**Generic levels per input** (CF-1) [computed; ideal-permutation model; `c = 8 log2 q` bits, the digest the same]:
+
+| Input form | Generic attack | Classical | Quantum | `n2048` | `n2304` | `n2560` |
+|---|---|---|---|---|---|---|
+| any digest | collision (birthday / BHT) | `2^(c/2)` | `2^(c/3)` | 168 / 112 | 183.2 / 122.1 | 200 / 133.3 |
+| one block (sponge ≤ 8 words, a tree node, a tagged compression) | preimage | `2^c` | `2^(c/2)` (Grover) | 336 / 168 | 366.4 / 183.2 | 400 / 200 |
+| two or more sponge blocks | preimage (meet in the middle on the inner state) | `2^(c/2)` | `2^(c/3)` | 168 / 112 | 183.2 / 122.1 | 200 / 133.3 |
+
+Per use, the property the pool needs and the input it takes (the "restricted application inputs"): the address
+`H_3(nk)` (one block) hides `nk` by preimage resistance; `p = C_7(a, ρ)`, the `LINEAGE` nullifier `C_10(nk, ρ)`, the
+`CREATOR` nullifier `H_2(ρ)`, the chain `H_8(ρ)`, the pad `C_9(ρ′, nf)` and the commitment `c = C_11(p, (β, 0^7))` hide
+secret 8-word inputs by preimage resistance and pseudorandomness, one block each: the one-block level, 183.2 bits
+quantum at the design set (before the owner's ruling, `H_7` and the `LINEAGE` `H_2` absorbed two blocks: 122.1 bits,
+112 at `n2048`). The leaf `H_1` (19 words) and `c_w = H_4` (10 words) absorb several blocks, but neither needs
+preimage resistance: their low-entropy parts (an amount `< 2^64`, `β`, a public label) sit beside a uniform 8-word
+secret (`p`, `ρ_w`), so for every candidate amount some secret gives the same digest and a preimage attack finds *a*
+preimage, not the opening; they need collision resistance (binding), the collision level. The label `H_6(n)` (`n <
+2^32`), the association leaf `H_5(label)` and the tree need collision resistance only. A nullifier collision between two
+notes needs both notes' secrets, so only their common owner (or a payer who chose both `ρ` for one address) can make two
+notes share one, losing one of them: no one else is harmed.
 
 Capacity 8 words of 42 bits is 336 bits: the generic sponge bound `2^(c/2) = 2^168` for collisions and the digest's
 `2^168` birthday bound classically; under the quantum collision bound `2^(n/3)` (Brassard, Høyer, Tapp) 2^112, and
@@ -158,7 +205,16 @@ of constrained words (8), not by the degree in one word (§3.3), exactly the reg
 | Bak, Bariant, Boeuf, Hostettler, Jazeron, ePrint 2026/150; Bak, Hostettler, ePrint 2026/1905 | resultant-based CICO; bivariate resultants in quasi-linear time (CICO-2) | the 2024–25 bounty: Poseidon2-31 (M31, KoalaBear) levels 24–40 bits, e.g. KoalaBear `t = 16` at `(R_F, R_P) = (6, 4)`, full `(8, 20)` | far below full rounds; margin on `R_P` |
 | Sanso, Vitto, ePrint 2026/1254 | "degree annihilation": cancels dominant terms, combined with round skipping (cubic S-box, six full rounds: degree bound ÷ 3) | new reduced-round CICO-2 attacks | the `+4` full rounds and the `R_P` margin |
 | Bhati, Tariq, Ashur, ePrint 2026/1692 | S-box skipping by subspace restriction, bidirectional collapsing | KoalaBear, the `(4, 23, 4)` configuration: up to 28 of 31 rounds for CICO-1, 25 of 31 for CICO-2 with GSR (complexity estimates, not a full-round break) | the largest erosion seen; it motivates 25 % rather than 7.5 % on `R_P` |
+| Li, Liu, Wang, ePrint 2026/1792 | Gröbner attacks with **nonlinear** subspace trails, extending 2025/954's linear model: up to `2E_c` internal rounds where the linear trail covers `E_c`, about twice as many partial rounds analysed at the same cost | for several instances it "reaches or even exceeds the recommended number of internal rounds" in sponge or compression mode; no full-round claim | the 25 % `R_P` margin; the per-mode substitution below (CF-4) |
+| Vitto, *Slipway*, ePrint 2026/1579 | MDS matrices **constructed together with** a constrained input family and the round constants (round-constant dependent) that pass the Poseidon designers' matrix checks yet carry the family through the four initial full rounds into a finite subspace trail | a complete CICO-2 solution of the full-round KoalaBear Poseidon `(t, α, R_F, R_P) = (16, 3, 8, 20)` with its chosen matrix | this generator's matrix selection (§5): the matrix is not chosen, and not chosen after the constants |
 | Merz, Rodríguez García, *Skipping Class*, ePrint 2026/306 | round skipping through Poseidon2's non-MDS external layer (`t = 12, 16, 20, 24`), preimage and collision models in sponge and compression mode; one 128-bit set's collision attack improved by 2^106 | about `t / 4` full rounds skipped (4 at `t = 16`); "does not break recommended parameters outright, but substantially erodes the security margin" (Poseidon Initiative 2026) | **the MDS external layer** (§4.3) |
+
+**The nonlinear-subspace model at this `q`** (CF-4) [cited, the Codex review of 2026-11-30; an estimate, not a lower
+bound]: the review substituted 2026/1792's doubled partial-round coverage into 2025/954's model for both modes at the
+three sets and both matrices and stayed above 2^128 for sponge and compression mode. Read with the doubling: a linear
+trail of `E_c` partial rounds becomes `2E_c`, so the partial rounds the model leaves unconstrained shrink by `E_c`; at
+`R_P = 35` against the base 28 (design set), the 25 % margin is what that shrink eats first. The review's computation is
+a substitution, not a run of the authors' tooling; the external review (§8.1) runs the models with their tooling.
 
 Sources for the bounty records: the Poseidon Initiative's bounty page (`poseidon-initiative.info`) and D. Khovratovich's
 Poseidon Initiative 2026 slides (Eurocrypt 2026, May 2026): 2025 records reached `R_P = 10` on Goldilocks and 9 on
@@ -216,6 +272,22 @@ Poseidon2's own external layer `circ(2M_4, M_4, M_4, M_4)` (`M_4 = [[5,7,1,3],[4
   margin as an open 3-round skip would under MDS; §8.1 asks the review for both.
 - **`R_P` as the default**: the skip acts on full rounds through the external layer; the partial rounds and the
   internal layer are the default's, and so is the argument for them (the interpolation bound, +25 %).
+- **Equal effective rounds, unequal margins** (CF-3). The added 4 full rounds equalise the rounds left **after the
+  published skip**, not the margins: the two external layers differ in branch number (Cauchy MDS 17, Poseidon2's
+  `circ(2M_4, M_4, M_4, M_4)` 8 in Poseidon2's own analysis), so every bound that counts active S-boxes or diffusion
+  per round is weaker per round for the variant, and a skip longer than the published one is more plausible through
+  the weaker layer. Per matrix and per mode [computed where stated; else estimate]:
+
+  | Matrix | Mode | Statistical: active S-boxes per two full rounds, `× log2(q/2)` at `n2304` | Full rounds after the published skip | Algebraic (§4.1 bounds; interpolation binding) |
+  |---|---|---|---|---|
+  | Cauchy (10, 35) | sponge (CICO-8: 8 capacity words fixed) | ≥ 17: ≥ 761 bits per pair [computed]; 2 full rounds pass 128 | 10 (no published skip) | met with margin 4 / 7; the 2025–26 mode-level models (2025/954, 2026/1792, 2026/306) give no break, per-mode level not computed here |
+  | Cauchy (10, 35) | compression (8 output words with feed-forward; 16 input words free) | the same | 10 | the same; the attacker has 8 more free input words than in a one-block sponge, which 2026/306 shows can lower the cost below CICO |
+  | Poseidon2 (14, 35) | sponge | ≥ 8: ≥ 358 bits per pair [computed]; 2 full rounds pass 128 | ≈ 10 (`t / 4 = 4` skipped) | as the default after the skip; a longer skip eats the margin first |
+  | Poseidon2 (14, 35) | compression | the same | ≈ 10; 2026/306 improved one 128-bit set's collision attack by 2^106 | the same, compression the weaker mode |
+
+  The statistical rows use the wide-trail count with `x^3`'s differential uniformity 2 (probability ≤ `2/q` per active
+  S-box): neither variant is bound by statistics, both by algebra. So the variant is "the default plus the published
+  skip", not "as strong as the default": a stated difference for the external review (§8.1).
 - **Checks** (`gen_params.py`): `M_4` is MDS mod `q` (every square minor nonzero), the external layer is invertible mod
   `q`, and the internal layer passes the default's invariant-subspace check for every power up to `max(2t, R_P)`. The
   external layer is not MDS (that is the attack's lever, which the added rounds cover) and needs no subspace check: every
@@ -252,6 +324,13 @@ the bit length of `q − 1`, `pqz-stmt`'s `LOG2Q`: `Q42`, `Q46`, `Q50`):
   a nontrivial invariant subspace, which rules out the infinitely long subspace trails of Grassi, Rechberger,
   Schofnegger (*Proving resistance against infinitely long subspace trails*, ePrint 2020/500) for the linear layers.
   Rejection rates (6 to 27 tries) agree with the ≈ 1/16 chance that a random degree-16 polynomial is irreducible.
+- **Why Slipway's matrices do not apply** (CF-4): its matrices are constructed with knowledge of the round constants
+  and a chosen input family, so that the matrix maps that family into a finite trail through the first full rounds;
+  they pass the designers' checks because those checks test the matrix alone. Here nobody chooses the matrix: it is
+  the first SHAKE256 candidate of the fixed label's `/me` stream that passes the acceptance rule, the constants come
+  from the same label's `/rc` stream, and neither can be adapted to the other short of a SHAKE256 preimage. The
+  argument is one of selection, not a proof that no finite trail exists for the generated matrix; the external review
+  checks the generated matrices against Slipway's trail conditions.
 - **Controls** run on every generation: Rabin's test rejects products of factors of degrees 8 + 8 and 3 + 13; the
   characteristic polynomial annihilates its matrix (Cayley–Hamilton). `gen_params.py --check` regenerates every set's
   outputs (Rust constants, Solidity library, forge test) and requires them byte-identical.
@@ -325,7 +404,9 @@ bit, the sibling's bits and the current node's bits (the previous output's decom
 selection product per bit position, and the ring row `A x = y` (5 slots per bit position, as the model); the
 decomposition is not proven canonical, as in the model, so the figures are a lower bound for a full check. Proved
 and verified [measured bytes, computed gas; `runs/2026-11-30-fix-sis.txt`; execution: H2's scalar 123,519 gas per
-node, an estimate]:
+node, an estimate; CF-11: that is the model's 42-bit price, the 46-bit price is 135,283 per node (`2 · 46` ring products
+of `64 × 64` additions, 1 per ns, 0.359 M gas per ms) [computed], now in `pool_measure.rs`; every row is floor-bound
+(the standard side at depth 32 is ≈ 16.9 M against a 36.5 M floor), so the figures below do not move]:
 
 | Depth | Rows | Proof | Regular gas | Fits 2^24 with 1 M headroom |
 |---|---|---|---|---|
@@ -339,8 +420,10 @@ a withdraw adds its leaf, nullifier and conservation rows.
 
 **Reading.**
 
-1. `n = 1` is ample: block size 774 against the repository's 450 target for PQZ's lattice instances; larger `n` buys
-   nothing and costs `n^2`. The note's §5 node (`n = 4`) is far beyond what collision resistance needs.
+1. `n = 1` is ample **by the BKZ (core-SVP) estimate** of the standard SIS model: block size 774 against the
+   repository's 450 target for PQZ's lattice instances; larger `n` buys nothing and costs `n^2` (CF-10: an estimate, not
+   a bound; the combinatorial / generalised-birthday attacks on SIS with a binary `ℓ∞ = 1` solution, which can beat
+   lattice reduction at small rank and large `m`, are not priced here, so the conclusion holds under the model only). The note's §5 node (`n = 4`) is far beyond what collision resistance needs.
 2. **The circuit is the obstacle, not the contract.** Even at `n = 1` a tree level costs ≈ 13,440 Ligero slots
    against ≈ 610 for the algebraic hash (576 for the permutation, the rest the selection), ≈ 22×: a depth-32 withdraw
    path is ≈ 594 KB of proof, over the 261,909 B calldata ceiling of 2^24 under EIP-7976. At `n = 1` only a tree of
@@ -357,18 +440,26 @@ a withdraw adds its leaf, nullifier and conservation rows.
 
 ## 8. Open points
 
-1. **External review (requested).** Before any spec, an external cryptanalysis review of both variants: the round
-   numbers and margins of §4 and §4.5, the MDS change of §4.3 and its informal basis (the 2 extra full rounds rest on an
-   unpublished, informal argument, F-7), that the default is neither Poseidon1 nor Poseidon2 so neither family's
-   bounty record is its own, the compression and sponge modes and their domain words of §3.2 (2025/954 and 2026/306
-   show that mode-level attacks can be cheaper than CICO; the index in the nullifier's capacity), and the constants'
-   generation of §5. The repository's own review (Fable, per ARCH-POS-14) came first (2026-11-30, its findings fixed
-   in the fix round); neither replaces the other.
+1. **Review (owner 2026-11-30, ARCH-POS-31 Change, "the pool hash's review").** The review before the spec is the AI
+   review: Fable's review of this study (the spike review, area F) and Codex's review of the study, its parameters,
+   generator and implementations (CF-1 … CF-12, fixed in the hash review fix round). An **external cryptanalysis
+   review is a gate before `scaas-mainnet` only**, with the other production gates, not before the spec or a testnet
+   build (CF-12; this point used to ask it before any spec). Its scope: both variants' round numbers and margins (§4,
+   §4.5 and the unequal margins there), the MDS change of §4.3 and its informal basis (the 2 extra full rounds rest on
+   an unpublished, informal argument, F-7), that the default is neither Poseidon1 nor Poseidon2 so neither family's
+   bounty record is its own, the modes of §3.2 (the identity stated there, the tagged compression with its additive
+   domain, the index in the nullifier's domain; 2025/954, 2026/1792 and 2026/306 show that mode-level attacks can be
+   cheaper than CICO), the 2025–26 Gröbner models run with their authors' tooling at each `q`, the generated matrices
+   against Slipway's trail conditions, the constants' generation of §5, and what the pool needs beyond collision
+   resistance (spec review F-9): preimage resistance and pseudorandomness with a secret 8-word input (`p`, the
+   nullifiers, `c`, `c_w`, the `H_8` chain, the value pad), the 19-word leaf, tags 7–11.
 2. **Quantum algebraic attacks**: Grover-accelerated algebraic or hybrid attacks on arithmetization-oriented hashes are
    "largely unexplored" (Poseidon Initiative 2026 slides) [cited]; the generic quantum bounds of §3.3 hold, the
    algebraic margin against a quantum adversary is not argued here.
-3. **Gröbner models at this `q`**: 2025/954 reports instance-dependent errors of the original model; their tooling (TU
-   Graz, Poseidon Initiative grant list) should be run at `(q, t, α) = (2^42 − 215, 16, 3)`.
+3. **Gröbner models at this `q`**: 2025/954 reports instance-dependent errors of the original model, and 2026/1792
+   doubles the partial rounds a subspace trail covers; their tooling (TU Graz, Poseidon Initiative grant list) should be
+   run at each set's `(q, 16, 3)`, sponge and compression mode, both matrices (§4.2: the Codex substitution is an
+   estimate).
 4. **The field per set** (§4.4): one hash per `q`, generated for the three PQZH sets; `n2816-kmax65536` would need another
    S-box and its own study, and has no PQZH anyway.
 5. **Gas**: 138 k per permutation (the default) is above the note's estimate; the variant is the built lever (§4.5),
@@ -395,6 +486,8 @@ a withdraw adds its leaf, nullifier and conservation rows.
   resultant-based algebraic attacks*, ePrint 2026/150; Bak, Hostettler, ePrint 2026/1905.
 - Sanso, Vitto, *Top Gun: Degree Annihilation Attacks on Poseidon*, ePrint 2026/1254.
 - Bhati, Tariq, Ashur, *How to Attack Poseidon via Smart Subspace Restriction*, ePrint 2026/1692.
+- Li, Liu, Wang, ePrint 2026/1792 (Gröbner basis attacks with nonlinear subspace trails; Poseidon, Poseidon2, Neptune).
+- Vitto, *Slipway*, ePrint 2026/1579 (finite subspace trails in full-round Poseidon with constructed MDS matrices).
 - Merz, Rodríguez García, *Skipping Class: Algebraic Attacks exploiting weak matrices and operation modes of
   Poseidon2(b)*, ePrint 2026/306; Rodríguez García's slides on round skips (2026).
 - Poseidon Initiative: bounty page `poseidon-initiative.info` (read 2026-11-30); D. Khovratovich, *Poseidon Initiative
