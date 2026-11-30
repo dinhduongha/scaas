@@ -1314,6 +1314,7 @@ Change (2026-11-06, group 3f, controller call C7 in the owner-approved spec `sup
 
 ### NODE-GEN-06 — Never dead because landed elsewhere
 - old: SCaaS:N6 · status: current · owner: no · date: 2026-10-07 · normative: node/README.md#NODE-GEN-06 · superseded-by: —
+Change (2026-11-30, controller call; pool spec PQP-95 row D-N6, Codex R7-6; status: SPECIFIED): a waiting pool step 2 whose credit another completion consumed is `consumed` by its record, never `dead` for it; `dead` only by this rule's supersession and expiry ([NODE-JOB-31](node/job-api.md#NODE-JOB-31)).
 
 **Why.** An intent that landed through another relayer succeeded; reporting it dead would make clients re-ask the subject.
 **Source.** [history/SCaaS-2026-10-07.md](history/SCaaS-2026-10-07.md) line 885.
@@ -1475,6 +1476,15 @@ It said: eRP addon is control plane, not a node.
 - old: — · status: current · owner: no · date: 2026-10-07 · normative: node/store.md#NODE-STO-10 · superseded-by: —
 
 **Why.** Classical Zether transfers need about 3.36 M gas; the 3 M default would silently reject them, so configuration warns.
+
+### NODE-STO-11 — A pool job's pair, attached request authorizations, retrieval material and verified parts live in the store while a verdict over them can be used
+- old: — · status: current · owner: no · date: 2026-11-30 · normative: node/store.md#NODE-STO-11 · superseded-by: —
+
+**Rule.** (Summary; normative [store.md](node/store.md#NODE-STO-11).) Tables `pool_job_dep`, `pool_request_auth` (with `reply_master` and the asked signers) and `pool_verdict_part`; a request's row written before its first dispatch and kept with its parts while a verdict over it can be used, across a restart and a replacement attachment.
+**Status.** SPECIFIED (its migration ships with the node's pool round).
+**Why.** A depositor-signed request cannot be re-signed by the node; losing its retrieval material loses a verdict the verifier already signed.
+**Cost if wrong.** A restart between a request's expiry and a delayed part leaves a step 2 waiting for its offline depositor.
+**Source.** Controller call, 2026-11-30: pool spec PQP-95 row D-N8 (Codex R8-2), PQP-94 (a); NODE-GEN-15.
 
 ### NODE-STO-80 — In-memory gateway queue and DEX book
 - old: R16 · status: superseded · owner: no · date: 2026-10-03 · normative: — · superseded-by: CTR-DEX-01, NODE-DEX-01, INT-ERP-12, NODE-STO-04, NODE-DEX-14
@@ -1666,6 +1676,7 @@ Change (2026-11-12, branch `ua-mtx-fix2-node`, Fable recheck 2 P3-2; status: BUI
 Change (2026-11-12, branch `ua-mtx-fix2-node`, Fable review of ua-mtx-merge E N-9; status: BUILT, UNAUDITED): the indexer's PQZ health stamp starts unknown: `pqz_verifier_revoked` and `pqz_verifier_epoch` are `null` until a joined `PqzVerified` (not revoked, its epoch), a `PqzVerifierRevoked` or a `PqzVerifierSet` sets them, so a restart never stamps a revoked verifier "not revoked". Feed shape: `pqz_verifier_revoked` may be `null` ([indexer-feeds.md](node/indexer-feeds.md#pqz-verifier-rows)).
 
 Change (2026-11-12, branch `ua-mtx-fix2-node`, Fable review of ua-mtx-merge E N-10; status: BUILT, UNAUDITED): `UARegistry` and `SmartKeyAccountFactory` are pinned in `selector_audit.json` (forge `test_everySelectorIsClassified`, both directions) and walked by the node's `allow_lists_equal_the_selector_audit_both_directions` as kinds `registry` and `factory`: a row there is a `SIGNED` entry or a `PERMISSIONLESS` one whose proof or address fixes what it writes (`storePqzPop`, `deploy`), and a new `SIGNED` write without a row fails. Open, the owner's: `SmartKeyAccount` is not pinned, its guardian's `initiateRecovery` fits no class of the audit ([job-api.md](node/job-api.md)).
+Change (2026-11-30, controller call; pool spec PQP-95 row D-N9, Codex R9-3; status: SPECIFIED): pool entries take the same `pqz_verdict`; their `proofSystemId` is `poolPsid()` for ops 8–14 and the token's value id for step 1, with renewal by request class ([NODE-JOB-34](node/job-api.md#NODE-JOB-34)).
 
 Change (2026-11-12, owner: yes, branch `ua-mtx-fix2-node`; status: BUILT, UNAUDITED): the selector audit gains the class `GUARDIAN`: the caller must be the contract's guardian, a stranger's zero-argument call reverts `NotGuardian()` (forge checks the named error and the stranger's refusal on a live account). `SmartKeyAccount` is pinned in `selector_audit.json`: `initiateRecovery` `GUARDIAN`, `initialize` `FACTORY` (`NotFactory()`), `cancelNonce` and `completeRecovery` `PERMISSIONLESS`, every other write `SIGNED`; the node walks it as kind `account` both directions (its self-called operations behind `mtx<Op>`, its generic address entries in `NOT_ROWS`). Source: owner 2026-11-12, both proposals accepted.
 Change (2026-11-11, ua-mtx-fix-node, Fable re-check 2 S-1..S-3; controller call; status: BUILT, UNAUDITED): at intake a PQZ fill refusal is reported after the subject-nonce read (a landed debit is `consumed`, never `dead`); a job past its envelope is `dead` "expired before submit" before the fill (`consumed` if it landed); in `track` a re-fill that renews no verdict is gap-filled and requeued, never re-sent stale ([job-api.md](node/job-api.md#NODE-JOB-22)).
@@ -1761,6 +1772,69 @@ Change (owner 2026-11-16, on the second T21 fix wave; Codex part 5 findings 1 an
 
 Change (owner 2026-11-19, spec `2026-11-19-registry-verify-only-kinds.md` F9; status: BUILT, branch `multi-gen-verify` `d019be659`, UNAUDITED): through a later generation `UA_KEY_NOT_CACHED` names the holding generation (`holderOf(ua)`), where the parts belong, and the job stays `queued`; a part the holder refuses (`UAKeyCache`: its verifier has a precompile) is `dead` `UA_KEY_NOT_CACHEABLE` (unreachable by the constructor rule of [CTR-UA-58](contracts/accounts.md#CTR-UA-58); named anyway).
 
+### NODE-JOB-30 — Pool jobs: rows equal to the contract's, named fields, paid unsigned jobs, admission per operation, refusals by name
+- old: — · status: current · owner: no · date: 2026-11-30 · normative: node/job-api.md#NODE-JOB-30 · superseded-by: —
+
+**Rule.** (Summary; normative [job-api.md](node/job-api.md#NODE-JOB-30).) `typed.rs` / `guard.rs` rows for every pool entry equal to `mtxSelectors()` both ways (no `mtxPoolDeliver`); calls built from named fields, `HEX_ARGS_REFUSED`, bounded decodes; an unsigned withdraw, step A, link or step B sent only when it pays this node at or above its quote (`POOL_FEE_BELOW_QUOTE`), step 2 only on the job API; admission and deduplication per operation (`POOL_NOT_ADMITTED`); every pool job simulated, `UnknownRoot` / `UnknownAspRoot` as `POOL_ROOT_STALE`; a per-namespace simulation budget `pool_sim_per_minute` (default 6); the pool's events and views in the indexer from state ([indexer-feeds.md](node/indexer-feeds.md#pqz-pool-rows)).
+**Status.** SPECIFIED (the node's pool round).
+**Why.** The node is open: the pool's requirements on a relayer are the node's guarantees, written once in the node spec.
+**Cost if wrong.** A relayer pays for unsigned jobs that never pay it, or relays a junk proof at a full verify per simulation.
+**Source.** Controller call, 2026-11-30: pool spec `superpowers/specs/2026-11-30-pqz-anonymity-pool.md` PQP-94 (review E-4, E-7; Codex ALL-10), carried into the node spec under PQP-95; the code names `POOL_FEE_BELOW_QUOTE`, `POOL_NOT_ADMITTED` and the default 6 are this controller's.
+
+### NODE-JOB-31 — A pool job waits under a named reason, ends as POOL_REPROVE only when its proof is unusable, and is consumed by its own record
+- old: — · status: current · owner: no · date: 2026-11-30 · normative: node/job-api.md#NODE-JOB-31 · superseded-by: —
+
+**Rule.** (Summary; normative [job-api.md](node/job-api.md#NODE-JOB-31).) The pool spec's `waiting` is `queued` with `last_error` one of `POOL_PARENT_PENDING`, `POOL_QUORUM_UNFIT`, `POOL_REQUEST_AUTH`, never leased while the reason holds; `POOL_REPROVE` only for an expired struct or a changed proof-bound input; an unsigned pool job's consumption read is its own record, also while it waits (a new `queued → consumed` edge, no lease, no attempt counted); a step 2 whose credit another completion consumed is `consumed`, reconciled from the final `PoolDeposited`, `dead` only by G6's rule.
+**Status.** SPECIFIED. **Open (owner):** the node state that carries the end `POOL_REPROVE`. The pool spec says the job is "never `dead` while its obligation stands", while the node ends a job that can no longer land as `dead` (expiry before submit, §12). Options: (a) `dead` with `error = POOL_REPROVE` (no state-machine change; a client reads `POOL_REPROVE` as "re-prove", the obligation stays in state); (b) a new terminal state, for example `returned` (the store's `CHECK`, `transitions.json` and every client's `TRANSITIONS` / `LATE_NOOP` tables change); (c) `queued` with `POOL_REPROVE` until the submitter cancels it (no new state; a resubmission at `generation + 1` meets `PREVIOUS_GENERATION_LIVE`, so it needs a new origin key). No default is applied; a build waits for the answer.
+**Why.** A pool job has no subject nonce, and a step 2 may wait days for its depositor; neither may go `dead` while it can still land, nor be leased into `ATTEMPTS_EXHAUSTED` while it waits.
+**Cost if wrong.** A waiting step 2 is reported `dead` and its client re-asks the depositor, or a superseded one is never reconciled.
+**Source.** Controller call, 2026-11-30: pool spec PQP-95 rows D-N1 (the reasons; Codex R3-8, R4-7, R5-4) and D-N6 (Codex R6-1, R7-6), PQP-94, §17 items 38, 48, 51.
+
+### NODE-JOB-32 — Dependent pool jobs are accepted with their parent and released after its canonical receipt; a fee-deferred parent is sent only after its child is checked
+- old: — · status: current · owner: no · date: 2026-11-30 · normative: node/job-api.md#NODE-JOB-32 · superseded-by: —
+
+**Rule.** (Summary; normative [job-api.md](node/job-api.md#NODE-JOB-32).) A child names its parent's origin in `after` and arrives in the same `POST /v1/jobs` call (`POOL_PARENT_MISSING`), the group inserted in one transaction; the child's simulation, verdict and broadcast only after the parent's canonical receipt (`POOL_PARENT_PENDING`), `POOL_PARENT_FAILED` when the parent fails, `POOL_REPROVE` when the state moved; a linked withdraw or step A is broadcast only after the local op-14 check, the verifier's key checks on `OFFCHAIN`, the projected-record check with `pool_release_margin_blocks`, the encoded fit and the lane and fee binding of its link (`POOL_PAIR_REFUSED`, zero parent sends).
+**Status.** SPECIFIED.
+**Why.** A linked parent pays this node only through its link; a dead child after a paid parent is a loss the node can see coming.
+**Cost if wrong.** The node pays for a parent whose fee-releasing child cannot land.
+**Source.** Controller call, 2026-11-30: pool spec PQP-94 (Codex RR-5, R2-3, R3-2, R4-1), §17 items 38 and 45, carried into the node spec under PQP-95; the field `after` and the codes `POOL_PARENT_MISSING`, `POOL_PARENT_PENDING`, `POOL_PARENT_FAILED`, `POOL_PAIR_REFUSED` are this controller's.
+
+### NODE-JOB-33 — The node's cache of scoped-key proof checks is keyed by the registration evidence and bound to a canonical checkpoint
+- old: — · status: current · owner: no · date: 2026-11-30 · normative: node/job-api.md#NODE-JOB-33 · superseded-by: —
+
+**Rule.** (Summary; normative [job-api.md](node/job-api.md#NODE-JOB-33).) Keyed `(chain, registry, scope, ua, version, pqzKeyHash, pqzPopHash)` with its canonical checkpoint; dropped with a discarded checkpoint; the current version, both hashes and ownership read afresh at the pinned block; in memory.
+**Status.** SPECIFIED.
+**Why.** A replacement branch can register the same UA, scope, version and key with another, failing registration proof.
+**Cost if wrong.** A warm cache passes a key the verifier refuses, and the node pays for a parent whose link gets no verdict.
+**Source.** Controller call, 2026-11-30: pool spec PQP-95 row D-N7 (Codex R4-1, R5-2), PQP-94, §17 item 50.
+
+### NODE-JOB-34 — Pool verdicts: built with the entry's proof-system id, renewed by request class, held back while over the cap, fitted before every broadcast
+- old: — · status: current · owner: no · date: 2026-11-30 · normative: node/job-api.md#NODE-JOB-34 · superseded-by: —
+
+**Rule.** (Summary; normative [job-api.md](node/job-api.md#NODE-JOB-34).) `poolPsid()` for ops 8–14, the token's value `proofSystemId()` for step 1; `pqz_fee` for step 1 only; renewal of an expired or old-epoch verdict over the same proof by class (step 1 and ragequit by their own auth, `poolNoteOut` by the bound lane key, step 2 never on a node key: `POOL_REQUEST_AUTH`); `POOL_QUORUM_UNFIT` while over the cap; each part against its member's bound and the final bytes against 2^24 and the block before every broadcast.
+**Status.** SPECIFIED.
+**Why.** A verdict is not part of the proof: renewing it needs only the class's authorization, and the node holds no subject key.
+**Cost if wrong.** Pool verdicts mismatch field 2 and never land, or the node signs for a depositor.
+**Source.** Controller call, 2026-11-30: pool spec PQP-95 row D-N9 (Codex R9-3), PQP-61, PQP-63, PQP-94 (Codex R2-10, R3-8, R4-7, R5-3), §17 items 41 and 48.
+
+### NODE-JOB-35 — POST /v1/jobs/{uid}/request-auth attaches a depositor's request authorization to a waiting step 2
+- old: — · status: current · owner: no · date: 2026-11-30 · normative: node/job-api.md#NODE-JOB-35 · superseded-by: —
+
+**Rule.** (Summary; normative [job-api.md](node/job-api.md#NODE-JOB-35).) Scope `submit`, own namespace (else `404`); named fields `verifier`, `pqzVerifierEpoch`, `verdictValidUntil`, `expiresAt`, `requestSig`; called by the job's original submitter, which recovers a lost `uid` by resending its submission (NODE-JOB-04); checked against the job's retained statement, proof and class, the depositor, the current verifier and epoch, minute-aligned ordered times within every asked signer's VS-4 limits and the registry's signature check (`422 REQUEST_AUTH_REFUSED` with `reason`); idempotent on `(uid, payload_hash)` (`200`), `409 IDEMPOTENCY_MISMATCH` only while the accepted attachment is usable.
+**Status.** SPECIFIED.
+**Why.** A new submission of the same job would meet NODE-JOB-04's `IDEMPOTENCY_MISMATCH` or `PREVIOUS_GENERATION_LIVE`; the API key stays server-side (NODE-ADM-06).
+**Cost if wrong.** A step 2 whose verdict expired with its depositor offline can never complete through the relayer that holds it.
+**Source.** Controller call, 2026-11-30: pool spec PQP-95 rows D-N1 (the route; Codex R3-8, R4-7, R5-4), D-N2 (Codex R6-1) and D-N3 (Codex R5-4, R6-2), PQP-94, §17 item 51; the code `REQUEST_AUTH_REFUSED` and its reasons are this controller's.
+
+### NODE-JOB-36 — An attached authorization is usable while its verifier and epoch are current and it is unexpired or carries a current verdict; when it stops, the job takes a replacement at once
+- old: — · status: current · owner: no · date: 2026-11-30 · normative: node/job-api.md#NODE-JOB-36 · superseded-by: —
+
+**Rule.** (Summary; normative [job-api.md](node/job-api.md#NODE-JOB-36).) Usable while verifier and epoch are current and before `expiresAt` or through a held verdict whose `validUntil` and epoch are current; at `expiresAt` with no verdict dispatch stops, a replacement is accepted at once, verified parts are kept and delayed results for the same current digest fetched and assembled, the first usable verdict used; a held verdict's expiry, or a verifier or epoch change (old-epoch results discarded, `POOL_QUORUM_UNFIT` first when the new quorum does not fit), returns the job to `POOL_REQUEST_AUTH`.
+**Status.** SPECIFIED.
+**Why.** A depositor's fresh request must never be refused `409` because of an attachment that can no longer produce a verdict, and a verdict already signed must not be lost to a request's expiry.
+**Cost if wrong.** A step 2 deadlocks behind a dead attachment, or its depositor is asked to sign again for a verdict the node could still assemble.
+**Source.** Controller call, 2026-11-30: pool spec PQP-95 rows D-N4 (Codex R6-2, R7-4) and D-N5 (Codex R6-2, R7-5, R9-1), PQP-94 (a), (b), (c), §17 item 48.
+
 ### NODE-JOB-80 — Node talks to ERP only over json/2
 - old: R6 · status: superseded · owner: no · date: 2026-10-03 · normative: — · superseded-by: ARCH-POS-05, NODE-JOB-06, INT-ERP-16, INT-ERP-18
 
@@ -1826,6 +1900,7 @@ It said: result queue default, node-configured callbacks.
 
 ### NODE-LANE-09 — Consumption check before bump or resend
 - old: R80, UD:§22.1, UD:§22.8 · status: current · owner: yes · date: 2026-10-05 · normative: node/submit-lanes.md#NODE-LANE-09 · superseded-by: —
+Change (2026-11-30, controller call; pool spec PQP-95 row D-N6, Codex R6-1, R7-6; status: SPECIFIED): an unsigned pool job has no subject nonce; its consumption read is its own record, also while it waits under a `POOL_*` reason ([NODE-JOB-31](node/job-api.md#NODE-JOB-31)).
 
 **Why.** A bump after the subject nonce is consumed only burns gas.
 **Source.** [history/specs/2026-10-05-relayer-mesh-design.md](history/specs/2026-10-05-relayer-mesh-design.md) line 80; [research/_USER-DECISIONS.md](research/_USER-DECISIONS.md) line 1690; [research/_USER-DECISIONS.md](research/_USER-DECISIONS.md) line 1930.

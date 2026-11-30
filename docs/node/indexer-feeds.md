@@ -214,6 +214,10 @@ Further events, same object, same filters (decoders for a new kind ship before t
 - <a id="pqz-key-version-rows"></a>PQZ key versions (group 3g; **BUILT**, T55; [NODE-JOB-23](job-api.md#NODE-JOB-23)): `UAPqzKeyAdded`
   (feed `pqz_pending`), `UAPqzPopStored`, `UAPqzKeyCurrent` (feed `pqz_current`); `Credited`, `Debited` and `PqzRolledOver` carry
   `key_version`;
+- <a id="pqz-pool-rows"></a>PQZ pool (SPECIFIED, the node's pool round; [NODE-JOB-30](job-api.md#NODE-JOB-30)): the events of
+  the pool spec's PQP-42 as rows, `PoolDeposited` (`deposit_no`, `leaf_index`, `leaf`) among them, delivered only when
+  final ([NODE-GEN-08](README.md#NODE-GEN-08)); the pool's views (PQP-42, leaves in pages of at most 100) served from state,
+  never from logs alone;
 - regulated kinds 8–13 (BUILT on EVM, ua-mtx-merge T35, `indexer.rs`; regulated-kinds spec §7, M-08): `AccountFrozen`,
   `AccountUnfrozen`, `ForcedTransfer`, `Paused`, `Unpaused`, `OrderRecorded`, `OrderRevoked`, `OperatorTransfer` and the
   governance events `RelaxProposed`, `FeatureDisabled`, `RoleRevoked`, ids as `bytes32` hex but `from` / `to` in the address
