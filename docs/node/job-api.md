@@ -584,8 +584,15 @@ simulation.** Status: **SPECIFIED**.
   prerequisite is canonical and whose proof verified holds it. It protects a transaction that can land: **while a
   transaction it journaled can land, a pool job stays `signed` / `broadcast`**, so it is not cancellable
   (`409 TOO_LATE`), ended by a bound only once its nonce is settled (`signed → dead`, [§12](#12-job-states)) and never
-  leased; cold start's gap-fill returns it to `queued` only in the transaction that records its gap-filler final
-  ([NODE-LANE-04](submit-lanes.md#NODE-LANE-04)), and a replacement waiting for work units keeps it there (below). A
+  leased. A journaled transaction that can no longer serve its job (gone from the mempool at cold start,
+  [NODE-LANE-04](submit-lanes.md#NODE-LANE-04); its operation's record found written by the consumption read,
+  [NODE-LANE-09](submit-lanes.md#NODE-LANE-09); a verdict expired or of a passed epoch that no renewal replaces, as a
+  step 2's, which only its depositor authorizes, [NODE-JOB-34](#NODE-JOB-34)) is not sent again: its nonce takes the
+  gap-filler, the job stays in those states, and the transaction that settles the nonce classifies it by the winning
+  receipt: the original's or a replacement's as any receipt; the gap-filler's, once final, by the job's consumption
+  read at that final block: `consumed` when its record is there, otherwise back to `queued` under the reason that then
+  holds (a step 2 under `POOL_REQUEST_AUTH`, where an attachment is taken, [NODE-JOB-35](#NODE-JOB-35)). A replacement
+  waiting for work units keeps the job there too (below). A
   continuation's claim is released when its job leaves those states, terminal or back to `queued`, and taken again at
   its next journal. The lease skips a job whose claim another live job holds
   (no attempt counted, as it skips a digest in flight, [NODE-JOB-06](#NODE-JOB-06)); a claim lost to a concurrent journal
@@ -596,7 +603,14 @@ simulation.** Status: **SPECIFIED**.
   gap-filled at cold start, before its gap-filler is final: still `signed`, a cancel `409 TOO_LATE`, its `valid_until`
   passing ends it only once the gap-filler is final, a fresh proof's step 2 of the same credit skipped (also across a
   restart); after: `queued` with its claim released, a cancel cancels it, its `valid_until` passing ends it `dead`, the
-  fresh one leased and sent.
+  fresh one leased and sent; a broadcast step 2 whose read before a replacement finds another sender's completion: no
+  resend, the gap-filler sent, the job `broadcast` with its claim held and a fresh step 2 of the credit skipped; that
+  completion reorged out and the original mined: the job `mined` by its receipt; the gap-filler final with the
+  completion at that final block: `consumed`; with the completion absent there: `queued`, its claim released, the
+  fresh one leased; a broadcast `OFFCHAIN` step 2 whose verdict expires, and one whose epoch passes, its nonce
+  unsettled: no renewal, the gap-filler sent, an attachment `422 REQUEST_AUTH_REFUSED` (`NOT_WAITING`); the original
+  mined first, where its verdict held: `mined`, no attachment taken; the gap-filler final with the credit pending:
+  `queued` under `POOL_REQUEST_AUTH` (a `job_event`), its claim released, the attachment accepted, the step 2 completed.
 - **Admission after acceptance.** At lease and at release (reads at the pinned block, never an HTTP answer): a first
   spend needs its nullifier unspent, a link its link record present and not landed, a step B its step-A record
   unconsumed and, with the link, the link landed, a step 2 its credit unconsumed. A record already written is the job's
@@ -685,7 +699,8 @@ final evidence that its proof is unusable, and is `consumed` by its own record.*
   randomness or another amount) until a completion lands `n.leaf`; a refusal of the job's proof over the final credit
   is final evidence. A job whose
   record is written is `consumed` ([G6](README.md#NODE-GEN-06)), read before every send, after every revert and, for a
-  waiting job, at each new block (`queued → consumed`, [§12](#12-job-states)).
+  waiting job, at each new block (`queued → consumed`, [§12](#12-job-states)); a journaled job only at its nonce's
+  settlement ([NODE-JOB-30](#NODE-JOB-30)).
 - **A superseded step 2.** A waiting step-2 job whose credit another completion consumed (a fresh proof's job, here or
   at another relayer) is `consumed` by that read, never `dead` for it; its submitter reconciles the deposit from the
   `PoolDeposited` on `/v1/events` whose `deposit_no` and `leaf` equal the job's (`n.leaf`: the same leaf lands whoever
@@ -733,7 +748,9 @@ prerequisite records are canonical; a fee-deferred parent is sent only after its
   auditor key rotated or replaced, the recipient's key rotated), [NODE-JOB-31](#NODE-JOB-31)'s `POOL_REPROVE` rule
   applies (final evidence only).
 - **Cancel.** A group is cancelled as one. Until the parent's `leased → signed` transition, a cancel of any of its jobs
-  ([NODE-JOB-07](#NODE-JOB-07)) cancels every job of the group in one transaction, and a fee-deferred parent's link
+  ([NODE-JOB-07](#NODE-JOB-07)) cancels every job of the group in one transaction under the group's row lock
+  (`FOR UPDATE`), or none: a job of the group in `signed` / `broadcast` (a child released by its records while the
+  local parent waits) makes it `409 TOO_LATE` with the group intact ([NODE-JOB-30](#NODE-JOB-30)'s rule); a fee-deferred parent's link
   that expires ends the parent with it (`dead`, `POOL_PAIR_REFUSED: link`); that transition locks the group's rows
   (`FOR UPDATE`) and re-reads the child in the same transaction, so a parent whose child was cancelled or ended is
   never journaled, and marks the link's dependency row `parent_journaled` ([NODE-STO-11](store.md#NODE-STO-11)), which
@@ -745,7 +762,9 @@ prerequisite records are canonical; a fee-deferred parent is sent only after its
   whose parent this node never journaled (landed through another sender, or a link alone) keeps its time bound: the
   node paid nothing for that parent. Any other child stays cancellable alone. Pins: a
   cancel racing a fee-deferred parent's journal: either the group cancelled and zero parent sends, or the parent
-  journaled and the link's cancel `TOO_LATE`; a cancel of a queued parent cancels its child; a pair with an ample block
+  journaled and the link's cancel `TOO_LATE`; a cancel of a queued parent cancels its child; a queued parent step A
+  whose compatible step A landed through another sender, its step B released by its records and journaled: a cancel of
+  either `409 TOO_LATE`, the group intact, the step B's claim held; a pair with an ample block
   margin whose link's time bound passes between the parent's journal and its receipt: the link released and sent; the
   same time bound passing before the journal: zero parent sends; a link waiting under `POOL_QUORUM_UNFIT` past its time
   bound while its mined parent's row and job events are purged, then a node restart and a fitting quorum: the link
@@ -840,8 +859,8 @@ proof-system id, renewed by request class, held back while over the gas fit, fit
   `pqzAuth` / `poolAuth`, the node choosing the times (VS-71 (a)); a `poolNoteOut` job with a `PqzVerifyRequest` signed by
   the lane key its context word binds (VS-71's one request signature), after the node's own `pqz-offchain` check of the
   proof (a unit of [NODE-JOB-30](#NODE-JOB-30)'s work budget), with nobody online; a **step 2** never on a node key (the
-  node holds no subject key, [NODE-GEN-01](README.md#NODE-GEN-01)): it waits under `POOL_REQUEST_AUTH` with its proof,
-  requests no verdict, and resumes when its submitter attaches the depositor's fresh request ([NODE-JOB-35](#NODE-JOB-35)).
+  node holds no subject key, [NODE-GEN-01](README.md#NODE-GEN-01)): it waits under `POOL_REQUEST_AUTH` with its proof
+  (a journaled one once its nonce settles, [NODE-JOB-30](#NODE-JOB-30)), requests no verdict, and resumes when its submitter attaches the depositor's fresh request ([NODE-JOB-35](#NODE-JOB-35)).
   A step-2 job on an `OFFCHAIN` token that arrives without a `pqz_verdict` takes the same wait once its deposit record
   is final and its quorum fits (before that `POOL_PARENT_PENDING`, then `POOL_QUORUM_UNFIT`, in
   [NODE-JOB-31](#NODE-JOB-31)'s order), so an attachment is taken only over a final credit.
@@ -940,6 +959,8 @@ and it is unexpired or carries a current verdict; when it stops, the job takes a
   is back under `POOL_REQUEST_AUTH` and takes an attachment for the new verifier and epoch at once, unless the new quorum
   puts it over the gas fit: then `POOL_QUORUM_UNFIT` first ([NODE-JOB-34](#NODE-JOB-34)), no request, attachments refused
   (`QUORUM_UNFIT`), until a fitting quorum is set.
+- **A journaled step 2** (`signed` / `broadcast`) takes these returns only in the transaction that settles its nonce
+  ([NODE-JOB-30](#NODE-JOB-30)); until then an attachment is `422 REQUEST_AUTH_REFUSED` (`NOT_WAITING`).
 - Pins: a request expiring at 12:02 with `verdictValidUntil` 12:10, the verifier unavailable until 12:03: at 12:02 the
   job under `POOL_REQUEST_AUTH` with the proof kept, a replacement attached at 12:03 accepted, delivered twice with one
   verdict dispatch, completed; a verdict obtained at 12:01 used after 12:02, until 12:10, with no return to
@@ -1685,9 +1706,9 @@ stateDiagram-v2
 | `leased` | `queued` | transient simulate/fee/RPC error; restart before signing; in flight on another path; outcome **not included** (precheck/CheckTx/mempool reject, `BUSY`, dropped: nothing billed); a regulated token's refusal at simulation (`Frozen`, `TokenPaused`, `NotEligible`, `FeeRecipientFrozen`, `RegistryUnavailable`, `RegistryGasStarved`; group 3s: `NotAllowed`, `Denied` of another party, a list edit lifts them), after the consumption check, `error = REGULATED_REFUSED: <named error>` (group 3s: the job's own subject off the allow list or on the deny list is refused by name, `DENIED` / `NOT_ALLOWED`, zero sends, not queued; a list edit of the router's `mtxSetAllowed` / `mtxSetDenied` above the block gas limit names `LIST_BATCH_TOO_LARGE`; BUILT, UNAUDITED): never `dead` while the payload may still land (an unfreeze, an unpause, an attestation, another relayer; BUILT, ua-mtx-merge T35, [NODE-LANE-09](submit-lanes.md#NODE-LANE-09)); a wrapped hybrid's wrap-limit refusal, `error = WRAP_LIMIT_REFUSED: <named error>` (a window ends, a member is added, a redeemer is granted; BUILT, group 3l): a wrapped token's job can now wait for a window (note for operators) |
 | `broadcast` | `queued` once, then `reverted` | outcome **included and billed** ([NODE-LANE-14](submit-lanes.md#NODE-LANE-14)): at most one requeue per job, only where the family doc names the parameter the retry raises (gas or CU limit to its cap: Hedera, Aptos, Solana); otherwise, or the second time, `reverted` with the decoded reason (consumption checked first) |
 | `leased` | `signed` (`outer_nonce`, `tx_hash`, signer; `lane.journal_max` bumped) | **journal, before send** |
-| `leased`, `signed`, `broadcast` | `consumed` | consumption classification ([NODE-LANE-09](submit-lanes.md#NODE-LANE-09)) |
+| `leased`, `signed`, `broadcast` | `consumed` | consumption classification ([NODE-LANE-09](submit-lanes.md#NODE-LANE-09)); a pool job from `signed` / `broadcast` only in the transaction that settles its nonce ([NODE-JOB-30](#NODE-JOB-30)) |
 | `queued` (a pool job waiting under a `POOL_*` reason) | `consumed` | its record read at each new block, no lease, no attempt counted ([NODE-JOB-31](#NODE-JOB-31); SPECIFIED) |
-| `signed`, `broadcast` | `broadcast`, `mined`, `reverted`, `queued` (gap-filled at cold start; a pool job once its gap-filler is final, [NODE-JOB-30](#NODE-JOB-30)), `dead` | submit / follow |
+| `signed`, `broadcast` | `broadcast`, `mined`, `reverted`, `queued` (gap-filled at cold start; a pool job only once its gap-filler is final, [NODE-JOB-30](#NODE-JOB-30)), `dead` | submit / follow |
 | `mined` | `reverted` | late receipt |
 | `consumed` | (late `mined`/`reverted`/`consumed` = no-op, not stored) | `LATE_NOOP` |
 
@@ -1720,8 +1741,8 @@ outage a kill waits for the node; the window is ≤ the job's `valid_until` (e.g
 | `queued` but published on the bus | `409 TOO_LATE {state, published: true}`; job held (never leased by us) but a peer may still land it |
 | `signed` or later | `409 TOO_LATE {state}` |
 
-A dependent pool group is cancelled as one, and a fee-deferred parent's link is `TOO_LATE` once the parent is journaled
-([NODE-JOB-32](#NODE-JOB-32)).
+A dependent pool group is cancelled as one, or not at all while any of its jobs is `signed` / `broadcast` (`TOO_LATE`),
+and a fee-deferred parent's link is `TOO_LATE` once the parent is journaled ([NODE-JOB-32](#NODE-JOB-32)).
 
 A subject can always invalidate its own pending intents with `cancelMetaNonce(batch)` (EVM, direct call) — the
 authoritative cancel.

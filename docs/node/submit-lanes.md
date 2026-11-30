@@ -547,7 +547,8 @@ existing ATA.
 <a id="consumption-check"></a><a id="NODE-LANE-09"></a>**NODE-LANE-09** — **Consumption is checked before every bump
 and every resend, and after every reverted receipt/status.** If the subject nonce moved past the intent's nonce, never
 bump or resend the meta-tx; report `consumed` instead of `reverted`/`dead`; on EVM free the outer nonce with a
-gap-filler ([NODE-LANE-04](#NODE-LANE-04)). A failed consumption read **fails closed**: no bump this round, retry next
+gap-filler ([NODE-LANE-04](#NODE-LANE-04)). A pool job is reported only in the transaction that settles that nonce,
+classified by the winning receipt ([NODE-JOB-30](job-api.md#NODE-JOB-30)). A failed consumption read **fails closed**: no bump this round, retry next
 round. The job state `consumed` (legacy client: `chain_state = 'consumed'`) is non-terminal for the client's business: a job is never `dead`/`failed` because
 someone else landed it; the client marks it final from the event feed (landed elsewhere), or the expiry rule makes it
 `dead` when superseded. One per-chain in-flight digest set prevents our node from holding two live outer txs for one
@@ -666,7 +667,7 @@ if count > n:                                         # outer nonce used by a tx
 if s.work.meta is Some(m):
     v = metaNonce(m.from, m.batch)          ; on RPC error: no bump this round, continue   (fail closed)
     if v > m.nonce:                                   # consumed — before EVERY bump
-        classify; report consumed
+        classify; report consumed                    # a pool job: at settlement of n (NODE-JOB-30)
         replace at n with the gap-filler (self-send, 21 000 gas) at bumped fees   # never the meta-tx again
         keep tracking n until the gap-filler mines; continue
 existing logic: live ⇒ bump the meta-tx; expired ⇒ gap-filler + dead

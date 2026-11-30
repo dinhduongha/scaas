@@ -1759,10 +1759,10 @@ requester it serves (its own quote and rate limit, or the depositor's own submis
 controller call 38): a link depends on its withdraw or step A, a step B on its step A and, with the link, on the link.
 The node **accepts** a dependent job together with its parent and persists the pair (it survives a restart), but runs
 the child's simulation, its `OFFCHAIN` verdict fetch (at a pinned block that contains the parent's record) and its
-broadcast only **once its prerequisite records are canonical** (NODE-JOB-32; a canonical parent receipt implies them); until then the child is `waiting`, never `dead`; a parent that
-fails releases nothing and the pair is reported failed. If the state at the parent's receipt no longer matches the
+broadcast only **once its prerequisite records are canonical** (NODE-JOB-32: its exact records read at release, whatever the parent's job row or receipt says); until then the child is `waiting`, never `dead`; a parent that
+fails releases nothing and the pair is reported failed. If the state at release no longer matches the
 child's proof (an auditor key rotated or replaced, the recipient's key rotated), the child ends `dead` with
-`POOL_REPROVE`; the spending wallet re-proves it (PQP-91) and resubmits. **Before broadcasting a fee-deferred parent**
+`POOL_REPROVE` on final evidence (NODE-JOB-31); the spending wallet re-proves it (PQP-91) and resubmits. **Before broadcasting a fee-deferred parent**
 (a linked withdraw or linked step A, which pays this node only through its link; Codex R2-3, controller call 45) the
 node verifies the supplied link proof locally (`pqz-offchain`'s op 14) against the statement the parent would create:
 `π`, the parent's `linkCommit` from its named fields, the current key of the auditor of the epoch the parent will
@@ -1792,8 +1792,8 @@ verdict shape of the token's current verifier priced as §10's, within [NODE-JOB
 gas fit (the chain profile's cap, 2^24 on the SCaaS testnet, the lane's and the block's limits);
 then the link's binding to this node: its `relayer` this node's lane key and its `feeRecipient` this node's, `feeL`
 and the parent's `fee` at or above its quote, the parent's `fee` recipient its own. Any failure refuses the pair with
-zero parent sends. The canonical simulation, the `OFFCHAIN` verdict and the broadcast of the link stay after the
-parent's receipt as above. Pins: an initially mismatched link with zero parent sends; a live parent with an otherwise
+zero parent sends. The canonical simulation, the `OFFCHAIN` verdict and the broadcast of the link stay after its
+release as above (its pending `poolLink(nf)` read at a canonical block, NODE-JOB-32). Pins: an initially mismatched link with zero parent sends; a live parent with an otherwise
 valid link already expired, and one expiring inside the margin, each with zero parent sends; on an `OFFCHAIN` token a
 valid op-14 proof under an auditor registration the verifier must refuse (an `offchain-token` record stored
 `CHECKED_NONE` whose `R_REG` proof fails), zero parent sends, with the same pair under a valid registration sent as the
@@ -2268,7 +2268,7 @@ sequenceDiagram
     payee checks the line's sink credit before showing the change, learning the line's deposit amount (Codex RR-3;
     PQP-20, PQP-81, §13): no contract change, no new key; an owner row was not needed.
 38. Dependent node jobs accepted with their parent, persisted, released once their prerequisite records are canonical (NODE-JOB-32), and
-    ended `dead` with `POOL_REPROVE` when the state moved (Codex RR-5; PQP-94; owner 2026-11-30 for the state).
+    ended `dead` with `POOL_REPROVE` when the state moved, on final evidence (NODE-JOB-31) (Codex RR-5; PQP-94; owner 2026-11-30 for the state).
 39. A completion log in state (`completedDeposit[i]`, written by every step 2), which every reader follows from its
     cursor, with the association root compared at every incremental read and a difference treated as an inconsistent
     node (Codex RR-8, R2-9: the earlier reread from the lowest pending position could repeat a scan from 0 for every
