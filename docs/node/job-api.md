@@ -903,10 +903,9 @@ prerequisite records are canonical; a fee-deferred parent is sent only after its
   (`pqz-offchain`'s op 14) against the statement the parent would create: `π`, the parent's `linkCommit` from its named
   fields, the current key of the auditor of the epoch the parent will record, the link's ciphertext and `ctx`; (2) on
   an `OFFCHAIN` token the key checks the verifier will make ([VS-18](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-18)
-  step 14, [CTR-PQZ-30](../contracts/pq-zero-knowledge.md#CTR-PQZ-30)) on every key the projected link names: the record stores
-  proof bytes hashing to its `pqzPopHash`, its `R_REG` proof verifies under `PQZL_ID` over the scoped message (a record
-  stored `CHECKED_NONE` is never taken as checked), no other UA or version holds its `pqzKeyHash`, through
-  [NODE-JOB-33](#NODE-JOB-33)'s ownership index and cache; (3) the link against the parent record the parent would write:
+  step 14, [CTR-PQZ-30](../contracts/pq-zero-knowledge.md#CTR-PQZ-30)'s checks) on every key the projected link names,
+  through [NODE-JOB-33](#NODE-JOB-33)'s ownership index and cache (a record stored `CHECKED_NONE` is never taken as
+  checked); (3) the link against the parent record the parent would write:
   `nullifier`, `chainUid` and `token` equal the parent's, `linkHash` recomputed as `keccak256(abi.encode(link))` from the
   supplied ciphertext with its lengths checked (`BadPayload()`'s rule), the link's `validUntilBlock` at least the
   parent's plus `pool_release_margin_blocks` (the node's published release margin: the blocks it needs for the child's
@@ -983,10 +982,9 @@ both share, [ARCH-POS-35](../decisions.md#ARCH-POS-35)); this rule states what t
   sends.
 - **Renewal by class.** A held verdict that expired or whose epoch passed, over a statement and proof that are still
   valid, is renewed from the token's current verifier over the same proof ([NODE-JOB-22](#NODE-JOB-22)'s deadline rule),
-  never `POOL_REPROVE`, with the authorization [VS-73](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-73) gives its class: step 1 and a ragequit with the job's own
-  unexpired `pqzAuth` / `poolAuth`; a `poolNoteOut` job with a request its lane key signs after VS-73's check (its
-  `pqz-offchain` run a unit of [NODE-JOB-30](#NODE-JOB-30)'s work budget), with nobody online; a **step 2** never on a
-  node key ([NODE-GEN-01](README.md#NODE-GEN-01)): it waits under `POOL_REQUEST_AUTH` with its proof (a journaled one only
+  never `POOL_REPROVE`, with the authorization [VS-73](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-73) gives its class. The node's part: a `poolNoteOut`
+  renewal is signed by its lane key with nobody online, VS-73's proof check taking a unit of
+  [NODE-JOB-30](#NODE-JOB-30)'s work budget; a **step 2** (no node key may sign it, [NODE-GEN-01](README.md#NODE-GEN-01)) waits under `POOL_REQUEST_AUTH` with its proof (a journaled one only
   from its nonce's settlement, [NODE-JOB-30](#pool-settlement)), requests no verdict, and resumes when its submitter
   attaches the depositor's fresh request ([NODE-JOB-35](#NODE-JOB-35)). A step-2 job on an `OFFCHAIN` token that arrives
   without a `pqz_verdict` takes the same wait once its deposit record is final and its quorum fits (before that

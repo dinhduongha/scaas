@@ -421,7 +421,8 @@ would carry (CTR-PQZ-23, -34, -40) and `POOL_DEPOSIT_TAG = keccak256("SCAAS-PQZ-
 `pqzAuth` (whose typed `PqzAuth` digest carries the header words verbatim) and the proof's transcript both bind the
 commitment and the delivery, with no new statement word: each class's layout, `proofSystemId` and vectors stay;
 the token, `pqz_kat.py`, the clients and the verifier compute the folded word (the statement view
-`poolDepositHiddenStatement(t, commitment, delivery)`, PQP-61). The op-1 checks the sink replaces (review A-13):
+`poolDepositHiddenStatement(t, commitment, delivery, binding)`, PQP-61, `binding` the call's binding word as op 1's
+`transferSingleStatement(t, binding)` takes it, `PqzCore._bindMode`: the direct-mode word or the envelope's). The op-1 checks the sink replaces (review A-13):
 registration and `PqzhHolderKind` of the receiver, the receiver's key version, CTR-AS-07's receiver check on kinds
 12 / 13 (the depositor's admission takes its place), the pending slot and its `Credited` event. Then, in order after
 op 1's own checks:
@@ -1034,7 +1035,8 @@ and keeps **the token's own id** (its PQZL id, or its PQZH value id on a PQZH va
 (review A-12, CTR-PQZ-36): step 1 pays op 1's `verifierFee` as op 1 does; every other pool entry carries none (its
 statements have no fee word, and the service's wire sends `verifierFee = 0` for the pool classes); a verifier paid for
 pool proofs is paid off chain by whoever requests the verdict (a relayer, PQP-94) — a controller call. Pool statement
-views `poolDepositHiddenStatement(t, commitment, delivery)`, `poolNoteInStatement(PqzPoolNoteIn n)` (the token computes
+views `poolDepositHiddenStatement(t, commitment, delivery, binding)` (the binding word as op 1's view, verifier-service
+review R1-24), `poolNoteInStatement(PqzPoolNoteIn n)` (the token computes
 `ctx` from the struct, as every view; Fable re-review R-7),
 `poolWithdrawStatement(w)`, `poolWithdrawHiddenStatement(w, out)`, `poolStepAStatement(w)`,
 `poolStepBStatement(b, out)`, `poolLinkStatement(l, link)`, `poolRagequitStatement(r, out)` return the exact bytes (and serve the SDK's proving and its
@@ -1857,35 +1859,20 @@ the credit (a step 2 needs its credit unconsumed, below): its consumption read (
 [NODE-LANE-09](../../node/submit-lanes.md#NODE-LANE-09); Codex R7-6), its submitter reconciles the deposit from the
 matching `PoolDeposited` event, which the feed delivers only when final (NODE-GEN-08), so a completion reorged out
 books nothing and leaves the credit pending for PQP-91's recovery, and `dead` comes only by G6's existing supersession
-and expiry rule. The node rebuilds the `PqzVerifyRequest` from the job's **retained** statement, proof and class, the deposit
-record's depositor as subject and these fields, and accepts only when the job is `waiting` with `POOL_REQUEST_AUTH`,
-`verifier` and `pqzVerifierEpoch` equal the token's current ones at the block it reads, both times are multiples of 60
-and `now < expiresAt ≤ verdictValidUntil`, both are within VS-4's limits of **every signer it will ask**
-(`expiresAt ≤ now + request_max_secs`, `verdictValidUntil ≤ now + valid_max_secs`, from their descriptors; Codex
-R6-2), and `requestSig` verifies for the depositor under `PURPOSE_PQZ_VERIFY_REQUEST` (an `eth_call` of the registry's
-check); a failure is `422` with the reason named and leaves the job as it was. The call is idempotent on `(uid,
+and expiry rule. The node accepts only when the job is `waiting` with `POOL_REQUEST_AUTH` and the request passes the verifier service's
+carrier checks over the job's **retained** statement, proof and class, the deposit record's depositor as subject
+(VS-73, the reference for this check, ARCH-POS-35; [NODE-JOB-35](../../node/job-api.md#NODE-JOB-35)); a failure is
+`422` with the reason named and leaves the job as it was. The call is idempotent on `(uid,
 payload_hash)` (`NODE-JOB-04`'s hash over the parsed fields): the same fields again return `200` with the current
 snapshot and cause no second verdict dispatch; other fields while the accepted authorization is still **usable** are
-`409 IDEMPOTENCY_MISMATCH`. It is usable (Codex R6-2, R7-4, R7-5; D-N4, D-N5) while its `verifier` and `pqzVerifierEpoch` are the
-token's current ones (read at each new block, as the attach check) and either its `expiresAt` has not passed or a
-verdict over it is held (a single key's, or parts reaching the threshold) whose `validUntil` and epoch are current.
-When it stops being usable, the job returns to `POOL_REQUEST_AUTH` with its proof retained and accepts new fields at
-once, except a step 2 still journaled (`signed` / `broadcast`): it returns only at its nonce's settlement and answers an
-attachment meanwhile by the node's table of answers by state
-([NODE-JOB-30](../../node/job-api.md#pool-answers)), and the submitter attaches only while the job waits under
-`POOL_REQUEST_AUTH`, which that settlement takes only when no other outcome holds (a successful original ends `mined`),
-learned from that job event or from the job's snapshot (`GET /v1/jobs/{uid}`, also the feed's recovery read once the
-event has passed retention; [NODE-JOB-35](../../node/job-api.md#NODE-JOB-35)). It stops being
-usable: (a) at `expiresAt` with no verdict held, the node stops dispatching that request (VS-4 refuses work on it) but
-keeps its verified parts and still fetches delayed results by id (VS-21, within VS-23's retention) for the same
-verdict digest while that digest's `validUntil` and epoch are current, assembling them (VS-52) with any later part over
-it; the first usable verdict, over the old digest or a replacement's, is used (no signature binds when the node
-received it); the material that retrieves and opens those results is kept while that verdict can still be used,
-across a restart and a replacement attachment (Codex R8-2; D-N8, D-V12); (b) when a held verdict expires or its epoch passes; (c) when the token's verifier or epoch changes,
-before the first result or after: results of the old epoch are discarded (a service's cached result for another
-verifier or epoch is never an answer to the new request, Codex R8-1; D-V11), the proof kept, and a fresh attachment for
-the new verifier and epoch is accepted immediately, unless the new quorum puts the continuation over the cap, when the
-job waits as `POOL_QUORUM_UNFIT` (above) with no request until a fitting quorum is set. The node never
+`409 IDEMPOTENCY_MISMATCH`. Its usability and what ends it (the request's
+expiry with no verdict held, a held verdict's expiry, a change of the token's verifier or epoch), with delivery, the
+fetch of delayed results and what is kept, are the verifier service's request lifetime (VS-74; D-V9, D-V11, D-V12),
+which the node follows ([NODE-JOB-36](../../node/job-api.md#NODE-JOB-36), [NODE-STO-11](../../node/store.md#NODE-STO-11)):
+when it stops being usable the job returns to `POOL_REQUEST_AUTH` with its proof retained and accepts new fields at
+once (or waits as `POOL_QUORUM_UNFIT` first when the new quorum does not fit), except a step 2 still journaled
+(`signed` / `broadcast`), which returns only at its nonce's settlement and answers an attachment meanwhile by the node's
+table of answers by state ([NODE-JOB-30](../../node/job-api.md#pool-answers)). The node never
 signs, edits or relaxes the request: the authorization is the depositor's, the node only checks and carries it.
 It ends the job `dead` with `POOL_REPROVE` (a fresh `ctx` is needed) only when the pool struct's `validUntilBlock` has
 passed or a proof-bound input changed (a key version the statement reads, a root that left its window, the parent
