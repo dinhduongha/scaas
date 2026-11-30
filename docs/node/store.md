@@ -218,7 +218,7 @@ CREATE TABLE job (
   -- digest-bearing kind without its digest would bypass durable G2. CHECK ((payload_hash IS NULL) = (kind = 'tombstone')).
   -- ua_metatx is digest-bearing: digest = the UA digest (mtxDigest / mtxTransferDigest). pqz_call is a direct call like call: digest NULL, call_hash set.
   valid_until     BIGINT NOT NULL,
-  valid_until_block BIGINT,                                       -- pool jobs only: the block bound (NODE-STO-11)
+  valid_until_block BLOB,                                         -- pool jobs only: the block bound, 32 B big-endian (NODE-STO-11)
   lane_hint       TEXT,                                           -- NODE-JOB-08
   bus_scope       TEXT NOT NULL DEFAULT 'restricted' CHECK (bus_scope IN ('restricted', 'open', 'public')),
                   -- open "exposes … to admitted peers" (partners); public: also the open mesh
@@ -394,15 +394,18 @@ body ([ops.md#health](ops.md#health)), the client-side event-cursor reset action
 delivery and retrieval material and its held verdicts live in the store while they can be used.** Status: **SPECIFIED** (the
 node's pool round ships the migration). A waiting pool job is a `job` row (`queued`, `last_error` its reason,
 [NODE-JOB-31](job-api.md#NODE-JOB-31)) whose payload keeps its statement inputs and proof, with one more column,
-`valid_until_block BIGINT` (its block bound, NULL for every other job; `valid_until` stays its time bound,
-[NODE-JOB-30](job-api.md#NODE-JOB-30)); beside it:
+`valid_until_block BLOB` (its block bound, NULL for the exclusion and every other job; `valid_until` stays its time
+bound, [NODE-JOB-30](job-api.md#NODE-JOB-30)). The bound is a `uint64` or step 1's `uint256`, so it is stored lossless
+as 32 bytes big-endian, which compare bytewise as numbers; a signed `BIGINT` would not hold `2^63`. Pin: `2^63` and a
+step-1 bound above `2^64` stored, read back equal and compared with the head correctly. Beside it:
 
 ```sql
--- one live claim per pool operation (NODE-JOB-30): inserted in the job's insert transaction, after the idempotency
--- lookup; deleted in the transaction that makes the job terminal
+-- one live claim per pool operation (NODE-JOB-30): a first spend's inserted in the job's insert transaction, after the
+-- idempotency lookup; a link's, step B's or step 2's in its journal transaction (leased -> signed); deleted in the
+-- transaction that makes the job terminal
 CREATE TABLE pool_spend_claim (chain_key TEXT NOT NULL, token TEXT NOT NULL,
-  class TEXT NOT NULL CHECK (class IN ('first_spend', 'link', 'step_b')),
-  claim_key BLOB NOT NULL,               -- the nullifier
+  class TEXT NOT NULL CHECK (class IN ('first_spend', 'link', 'step_b', 'step_2')),
+  claim_key BLOB NOT NULL,               -- the nullifier; for step_2 the depositNo, 32 B big-endian
   job_uid BIGINT NOT NULL, PRIMARY KEY (chain_key, token, class, claim_key));
 -- dependent pool jobs (NODE-JOB-32): one parent per child; written in the insert transaction of the group, deleted
 -- with the child's final state
@@ -417,7 +420,8 @@ CREATE TABLE pool_request_auth (job_uid BIGINT NOT NULL, seq INTEGER NOT NULL,
   sealed INTEGER NOT NULL,               -- 1 = sent sealed (VS-30), on either transport (VS-20)
   reply_master BLOB,                     -- VS-12; set for every sealed dispatch, NULL iff sealed = 0 or cleared
   signers TEXT,                          -- the asked signers, the endpoints and stores each was sent to and each one's
-                                         -- delivery state, pending or delivered (JSON); cleared with reply_master
+                                         -- delivery state, pending or delivered, back to pending on its 404 or
+                                         -- retryable refusal (NODE-JOB-36) (JSON); cleared with reply_master
   state TEXT NOT NULL CHECK (state IN ('usable', 'expired', 'discarded')),
   created_at BIGINT NOT NULL, PRIMARY KEY (job_uid, seq));
 -- verified outcomes (NODE-JOB-36): a member's part, or a single verifier's complete verdict

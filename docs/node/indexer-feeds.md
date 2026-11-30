@@ -221,11 +221,17 @@ Further events, same object, same filters (decoders for a new kind ship before t
   `view` one of PQP-42's ordered pages `poolLeaves`, `poolDeposits`, `poolCompletions`, `poolSpends`, `poolDeliveries`,
   `count ≤ 100`, or a root view `poolRoots`, `poolAssocRoots`, `poolAspRoots`, without `from` / `count`): the node calls
   the view at the block named by `block_hash` (EIP-1898; absent, the head it pins) under its RPC policy
-  ([ARCH-POS-15](../decisions.md#ARCH-POS-15): failover by default, never mixing nodes within one call; the strict-majority
-  option asks a majority to agree) and answers `{block_number, block_hash, items}`. A client reading several pages passes
+  ([ARCH-POS-15](../decisions.md#ARCH-POS-15) in full: failover by default, never mixing nodes; the strict-majority
+  option asks a majority to agree; every page feeds a decapsulation, an acceptance or a recovery, PQP-92, so a
+  discovered node only under that option with at least three nodes) and answers `{block_number, block_hash, items}`. A client reading several pages passes
   the first answer's `block_hash` to the next calls; a hash no longer canonical is `409 BLOCK_NOT_CANONICAL` and the client
-  starts again. The keyed views (`poolNullifier`, `poolStepA`, `poolLink`, `poolDeposit`) are not served (PQP-92). Pin: a
-  three-page `poolSpends` read across a branch change, the third call refused `409`, never answered from the new branch;
+  starts again. One logical read has one source (PQP-92: one node per read, restarted on failover): the node binds a
+  `block_hash` it answered to the upstream, or the agreeing set, that answered it, in memory while that block is in its
+  head window, and serves later pages at that hash only from it; a page whose binding is gone or whose source fails is
+  `409 READ_SOURCE_LOST` and the client starts again. The keyed views (`poolNullifier`, `poolStepA`, `poolLink`,
+  `poolDeposit`) are not served (PQP-92). Pins: a three-page `poolSpends` read across a branch change, the third call
+  refused `409`, never answered from the new branch; the first page's upstream lost with the block hash unchanged: the
+  next page `409 READ_SOURCE_LOST`, never answered by another upstream;
 - regulated kinds 8–13 (BUILT on EVM, ua-mtx-merge T35, `indexer.rs`; regulated-kinds spec §7, M-08): `AccountFrozen`,
   `AccountUnfrozen`, `ForcedTransfer`, `Paused`, `Unpaused`, `OrderRecorded`, `OrderRevoked`, `OperatorTransfer` and the
   governance events `RelaxProposed`, `FeatureDisabled`, `RoleRevoked`, ids as `bytes32` hex but `from` / `to` in the address

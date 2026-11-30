@@ -1788,7 +1788,8 @@ parent's; `linkHash` recomputed as `keccak256(abi.encode(link))` from the suppli
 checked (`BadPayload()`'s rule); a **usable deadline**, the link's `validUntilBlock` at least the parent's
 `validUntilBlock` plus the node's published release margin (the blocks it needs for the child's simulation, verdict
 and inclusion), so the child is live wherever the parent lands; and the child's encoded transaction, with the
-verdict shape of the token's current verifier priced as §10's, within 2^24 and the block under the current limits;
+verdict shape of the token's current verifier priced as §10's, within [NODE-JOB-34](../../node/job-api.md#NODE-JOB-34)'s
+gas fit (the chain profile's cap, 2^24 on the SCaaS testnet, the lane's and the block's limits);
 then the link's binding to this node: its `relayer` this node's lane key and its `feeRecipient` this node's, `feeL`
 and the parent's `fee` at or above its quote, the parent's `fee` recipient its own. Any failure refuses the pair with
 zero parent sends. The canonical simulation, the `OFFCHAIN` verdict and the broadcast of the link stay after the
@@ -1804,7 +1805,8 @@ over the cap under the current quorum** (§18 Q9 = (a); Codex R2-10): the durabl
 struct's `validUntilBlock`, and may expire. Its verdict is not part of the proof: the verdict's `validUntil` and
 `pqzVerifierEpoch` are the verifier's own, so an expired or old-epoch verdict over a still-valid statement and proof
 is renewed, as a PQZ debit's verdict is ([NODE-JOB-22](../../node/job-api.md#NODE-JOB-22)'s deadline rule; Codex
-R3-8). While the token's current verifier would put a step 2, a step B or a link over 2^24 (§10's worst shape before a
+R3-8). While the token's current verifier would put a step 2, a step B or a link over NODE-JOB-34's gas fit (2^24 on
+the SCaaS testnet; §10's worst shape before a
 verdict is fetched; the actual encoded bytes once one is held), the node neither requests a verdict nor broadcasts: it
 keeps the job `waiting` with the reason named (`POOL_QUORUM_UNFIT`), rechecks the verifier configuration at each new
 block it reads, and resumes when a fitting quorum is set. On resumption, and whenever a held verdict expired or its
@@ -1821,8 +1823,9 @@ attached to the job by the job's submitter. The node and verifier-service behavi
 those specs; they carry it normatively ([§19](#PQP-95), D-N1 … D-N8, D-V9 … D-V12). **Attaching a request
 authorization** (Codex R5-4, R6-1, R6-2; a job-API addition the node spec carries, controller call 51; D-N1 … D-N3): `POST /v1/jobs/{uid}/request-auth` (scope `submit`, the job's
 own namespace only, else `404` as `GET /v1/jobs/{uid}`), with named fields `verifier`, `pqzVerifierEpoch`,
-`verdictValidUntil`, `expiresAt` and `requestSig` (a `UASig`). **Who calls it** (Codex R6-1): the job's **original
-submitter**, the server that holds that namespace's `submit` credential (a relayer, or the depositor's own backend);
+`verdictValidUntil`, `expiresAt` and `requestSig` (a `UASig`). **Who calls it** (Codex R6-1): the job's submitter,
+its namespace, as [NODE-JOB-35](../../node/job-api.md#NODE-JOB-35) states (any server that holds one of that
+namespace's `submit` credentials: a relayer, or the depositor's own backend);
 an API key never reaches a wallet ([NODE-ADM-06](../../node/admin-auth.md#NODE-ADM-06)), so a wallet never calls the
 job API and needs no `uid`. A submitter that lost the `uid` finds it by resending its retained original submission
 (origin tuple and payload), which `NODE-JOB-04` answers with the job's snapshot. **The submitter handoff** (an SDK
