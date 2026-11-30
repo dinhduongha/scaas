@@ -1,0 +1,6 @@
+# b2b mutants (name | outcome | commit | test | first failure line)
+a pending session offered a leave | killed | a1db55528 | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,test-hooks --test sessions session_exits_reviewed_signed_on_confirm | panicked at tests/sessions.rs:594:9:
+a removal built without the members typed | killed | a1db55528 | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,test-hooks --test sessions session_exits_reviewed_signed_on_confirm | panicked at tests/sessions.rs:623:9:
+a creation's epoch with a wrap left not kept | killed | a1db55528 | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,test-hooks --test sessions session_wraps_left_after_creation | panicked at tests/sessions.rs:691:44:
+an epoch kept after its last wrap went | killed | a1db55528 | ../../scripts/capped cargo test --locked --offline -j2 --features pqchat,test-hooks --test sessions session_wraps_left_after_creation | panicked at tests/sessions.rs:722:9:
+4 mutants, 4 killed, 0 survived, 0 not loaded, 0 other failure
