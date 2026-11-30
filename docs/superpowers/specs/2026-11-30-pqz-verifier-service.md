@@ -755,9 +755,11 @@ kind has no fixed length (a `webauthn-p256` member, a native ERC-1271 member, at
 signature the wallet's own signer for it can produce, a bound the wallet then never exceeds when it signs (VS-73;
 R5-1); a signing list with a member the wallet cannot bound (a foreign ERC-1271 contract) is not counted, as pool §10
 leaves out a signer with no committed bound, and with no countable list the SDK refuses the deposit before step 1 with
-zero sends (R6-1). The node never sizes a request it does not hold: before an attachment its fit (NODE-JOB-34) counts
-the signers by the result and the gas only, and it sizes the request on the attachment's actual bytes (VS-73's carrier
-checks; R6-2). The actual bytes replace the bound once they exist (R3-8). The path is one of the signer's endpoints, or a store both the signer's descriptor and the client's own list
+zero sends (R6-1). The node never sizes a request it does not hold: before an attachment it holds the job back as unfit
+(NODE-JOB-34) only when no request size could fit, i.e. for every path limit `L` among the verifier's members, the
+members whose results fit and whose request paths carry at least `L` either cannot reach the threshold or put the worst
+admissible list over the gas fit; it then sizes the request on the attachment's actual bytes and applies the full gas
+rule to the members that request reaches (VS-73's carrier checks; R6-2, R7-2). The actual bytes replace the bound once they exist (R3-8). The path is one of the signer's endpoints, or a store both the signer's descriptor and the client's own list
 name (VS-31; R1-15, R2-9); a signer with no such path is not counted. Pins: the pool's §10 boundary rows (a member at a 32,416 B bound counted in JSON and at 32,448 B
 only in ABI; a single-key `webauthn-p256` verifier at 32,288 B counted in JSON, at 32,320 B only in ABI; a 65,536 B
 bound counted in neither), each figure regenerated from this JSON form and each fixture verdict accepted by
@@ -1068,7 +1070,9 @@ the authorization binds the times:
 the entry's struct (for step 2 a struct naming its own deposit and the leaf it re-derives, pool PQP-91), both hashes
 recompute (VS-2), the verifier and epoch equal its own reads (ARCH-POS-15), the times follow VS-4's rule within every
 signer it lists, the signature it makes stays within any bound it fixed for its own variable-length members when the
-request's path was chosen (VS-34; R5-1), and the proof is known valid: its `proofHash` one it recorded when it proved or verified that statement,
+request's path was chosen, and the signing list it assembles is one VS-34 counted at admission: a contribution of a
+member outside every counted list is not used, so with `[1]` counted and `[0, 1]` not, the request carries `[1]` (VS-34;
+R5-1, R7-1), and the proof is known valid: its `proofHash` one it recorded when it proved or verified that statement,
 else it runs `pqz-offchain` on the proof against its rebuilt statement first. A proof that fails gets no signature and
 the signer proves afresh where it can (a signed request spends the subject's quota at step 11; a refusal is never the
 trigger, VS-53).
@@ -1081,7 +1085,9 @@ their descriptors); then the authentication VS-3 names for the class, with VS-3'
 the deposit record): a `requestSig` over the `PqzVerifyRequest` rebuilt from the statement, proof and class it holds,
 under `PURPOSE_PQZ_VERIFY_REQUEST`; a `pqzAuth` or `poolAuth` over the statement and proof as VS-3 checks it (an
 `eth_call` either way); and the request, at its actual bytes, fits a path to each signer it will ask (VS-34's request
-side), else that signer is not asked and, with too few left for the threshold, the request is refused (R6-2). These are
+side), else that signer is not asked; the signers it reaches, with the parts already held for the same verdict digest
+(VS-74, distinct slots counted once), must reach the threshold with their worst admissible list within the gas fit,
+else the request is refused (R6-2, R7-2, R7-3). These are
 steps 4, 10 and 12 run early, so a request every signer would refuse is not
 dispatched; the carrier never signs, edits or relaxes the request (R1-7).
 
@@ -1174,7 +1180,15 @@ deletable mailbox: no result row, the fresh seal after the reset answered (R5-4)
 at 12:01 and 12:04 ending in a slot `BUSY`, fetched at 12:02 (R5-2), and the same with the work still running at 12:02:
 `202`, then the outcome (R6-3); a depositor whose only signing list holds an unboundable ERC-1271 member: zero step-1
 sends; the 1,024 B-bounded depositor's attachment accepted and dispatched by the node over the 256 KiB path, and an
-attachment over every path refused with zero dispatches (R6-1, R6-2); 16 slots full, a higher epoch seen on a branch
+attachment over every path refused with zero dispatches (R6-1, R6-2); a threshold-2 depositor with a foreign ERC-1271
+member of weight 1 at slot 0 and an `mldsa65` of weight 2 at slot 1, both contributions in hand, only `[1]` counted:
+the request carries `[1]` and is dispatched with no second signing round (R7-1); the pool's §10 cap-crossing verifier
+(one EOA and seven light `mldsa65` of weight 1, a heavy `mldsa65` of weight 8, threshold 8) with only the heavy member's
+path too small for the step-2 request: the SDK funds, the node takes the attachment (no `POOL_QUORUM_UNFIT` before it),
+asks the eight reachable members and completes (16,651,160 at the floor), and the same with that member reachable
+(16,858,008) refused with zero dispatches (R7-2); a two-of-two verifier, A's part persisted, a restart, a replacement
+over the same digest whose path reaches only B: sent to B and assembled, and with only `verdictValidUntil` changed
+refused `NO_FITTING_PATH` (R7-3, build test); 16 slots full, a higher epoch seen on a branch
 later replaced, the original part fetched after `expiresAt` (R5-3); the slow fixtures through clear and sealed `POST`s
 with an identical repeat arriving while step 10 blocks (R5-5); a two-member `mldsa65` + `webauthn-p256` depositor at
 `n2304-kmax4096` whose bounded step-2 request crosses from the 256 KiB to the 512 KiB bucket only with a 32,288 B

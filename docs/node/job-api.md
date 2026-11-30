@@ -994,8 +994,8 @@ both share, [ARCH-POS-35](../decisions.md#ARCH-POS-35)); this rule states what t
   ([NET-EVM-18](../networks/evm.md#NET-EVM-18)'s profile `txGasCap`: 2^24 on the SCaaS testnet, none where `null`), the
   lane's `max_gas_per_tx` and the block's limits (regular + state, EIP-8037).
 - **Over the gas fit.** While the token's current verifier would put a step 2, a step B or a link over the gas fit (the
-  pool spec's §10 worst shape before a verdict is held, its signers counted by their results and the gas only, a
-  request the node does not hold never sized, [VS-34](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-34)'s transport fit; the
+  pool spec's §10 worst shape before a verdict is held; before an attachment only when no request size could fit,
+  after it over the members the actual request reaches, [VS-34](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-34)'s transport fit; the
   actual encoded bytes once one is), the node neither requests a verdict nor broadcasts: the job waits under
   `POOL_QUORUM_UNFIT`, the verifier configuration is reread at each new block, and the job resumes when a fitting quorum
   is set (a step 2 then to `POOL_REQUEST_AUTH` unless a usable authorization is held, [NODE-JOB-36](#NODE-JOB-36)).
@@ -1032,8 +1032,8 @@ NOT_FOUND` as `GET /v1/jobs/{uid}`. Body, named fields only (an unknown field `B
   **retained** statement, proof and class, the deposit record's depositor as `subject`, against every signer the node
   will ask. A failure is `422 REQUEST_AUTH_REFUSED` with `reason` one of `NOT_WAITING`, `QUORUM_UNFIT`, and, for VS-73's
   checks in their order, `VERIFIER_NOT_CURRENT`, `TIME_NOT_MINUTE`, `TIME_ORDER`, `TIME_BEYOND_SIGNER_LIMIT`,
-  `SIGNATURE_INVALID` (a conclusive refusal only), `NO_FITTING_PATH` (the actual request reaches too few signers for
-  the threshold, VS-73), and leaves the job as it was. A check that cannot conclude (an RPC
+  `SIGNATURE_INVALID` (a conclusive refusal only), `NO_FITTING_PATH` (the actual request, with the parts held for the
+  same digest, reaches too few signers for the threshold, or their worst list is over the gas fit, VS-73), and leaves the job as it was. A check that cannot conclude (an RPC
   failure, a registry answer `UAVerifyGas`, which the service's action table makes `RPC_UNAVAILABLE`) is `503
   RPC_UNAVAILABLE`, the job unchanged and the same attachment accepted when posted again (Codex review R2-13 of the
   verifier-service spec). The node never signs, edits or relaxes the request.
