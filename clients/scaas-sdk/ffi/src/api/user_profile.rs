@@ -159,9 +159,17 @@ struct Keychain {
     handle: tokio::runtime::Handle,
 }
 
+/// One Dart answer awaited on the store's blocking thread; a Dart exception (FRB's generated code panics on it, through the raw
+/// `profilesNew` that `openProfiles` does not wrap) is `VaultIo`, as UniFFI maps a foreign error, never an unwind out of a
+/// re-seal's committed step (wave-2 review F-5).
+fn dart_answer<T>(h: &tokio::runtime::Handle, f: DartFnFuture<T>) -> Result<T, Error> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| h.block_on(f)))
+        .map_err(|_| Error::VaultIo)
+}
+
 impl ProfileKeychain for Keychain {
     fn get(&self, name: &str) -> Result<Option<Vec<u8>>, Error> {
-        let a = self.handle.block_on((self.get)(name.into()));
+        let a = dart_answer(&self.handle, (self.get)(name.into()))?;
         match (a.ok, a.found) {
             (true, true) => Ok(Some(a.bytes)),
             (true, false) => Ok(None),
@@ -169,13 +177,11 @@ impl ProfileKeychain for Keychain {
         }
     }
     fn put(&self, name: &str, bytes: &[u8]) -> Result<(), Error> {
-        let ok = self
-            .handle
-            .block_on((self.put)((name.into(), bytes.to_vec())));
+        let ok = dart_answer(&self.handle, (self.put)((name.into(), bytes.to_vec())))?;
         ok.then_some(()).ok_or(Error::VaultIo)
     }
     fn delete(&self, name: &str) -> Result<(), Error> {
-        let ok = self.handle.block_on((self.remove)(name.into()));
+        let ok = dart_answer(&self.handle, (self.remove)(name.into()))?;
         ok.then_some(()).ok_or(Error::VaultIo)
     }
 }
@@ -566,7 +572,8 @@ pub fn profile_settings_json(s: &ProfileSettings) -> Result<String, SdkError> {
     String::from_utf8(b.to_vec()).map_err(|_| SdkError::Argument)
 }
 
-/// An import review's profile name.
+/// An import review's profile name, a plain Dart string (not wiped): for a hidden profile its hidden name, which every other
+/// entry takes as a `SecretBytes` handle (wave-2 review F-7); drop it once the user has seen it.
 #[frb(sync)]
 pub fn import_review_name(r: &Arc<ImportReview>) -> String {
     r.name().into()
@@ -587,5 +594,5 @@ pub fn import_review_settings(r: &Arc<ImportReview>) -> Vec<ReviewItem> {
 /// The seed and account counts of the export's keystore.
 #[frb(sync)]
 pub fn import_review_counts(r: &Arc<ImportReview>) -> (u32, u32) {
-    (r.seeds, r.accounts)
+    (r.seeds(), r.accounts())
 }

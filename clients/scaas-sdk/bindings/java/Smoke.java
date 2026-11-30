@@ -291,7 +291,7 @@ public final class Smoke {
             check(ps.list().get().size() == 2, "user profiles: created");
             UserProfile p = ps.open(work.id(), null).get();
             String inUse = failure(() -> ps.open(work.id(), null));
-            check(inUse.equals("ProfileInUse"), "user user profiles: a second open " + inUse);
+            check(inUse.equals("ProfileInUse"), "user profiles: a second open " + inUse);
             String unknown = failure(() -> ps.open("01890000-0000-7000-8000-000000000000", null));
             check(unknown.equals("ProfileUnknown"), "user profiles: no such profile " + unknown);
             Sdk psdk = p.sdk(new ProfileSdkConfig(List.of(), null, List.of(), null)).get();

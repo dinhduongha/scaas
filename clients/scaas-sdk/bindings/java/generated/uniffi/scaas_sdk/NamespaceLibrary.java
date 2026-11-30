@@ -988,7 +988,7 @@ final class NamespaceLibrary {
         if (UniffiLib.uniffi_scaas_sdk_checksum_method_importreview_hidden() != ((short) 34953)) {
             throw new RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
         }
-        if (UniffiLib.uniffi_scaas_sdk_checksum_method_importreview_name() != ((short) 8315)) {
+        if (UniffiLib.uniffi_scaas_sdk_checksum_method_importreview_name() != ((short) 40581)) {
             throw new RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
         }
         if (UniffiLib.uniffi_scaas_sdk_checksum_method_importreview_seeds() != ((short) 19018)) {

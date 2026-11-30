@@ -299,6 +299,10 @@ class GasBase {
   /// the part that grows with a count the operation names (owner 2026-11-19, I1); `None`: no count, nothing added
   final GasPerItem? perItem;
 
+  /// a second part that grows with another count of the same call, added as `per_item` is (wave-2 review B-2: a session's
+  /// creation counts its members, and apart the wraps it carries, which a split sends fewer of); `None`: none
+  final GasPerItem? perItemAlso;
+
   /// the row's regular gas, its figure's part EIP-7825's per-transaction cap holds under EIP-8037 (controller call, owner
   /// auto-run 2026-11-19; at a count of 0 on a counted row, whose `per_item` then carries its slope); `None`: the whole
   /// figure is held to the cap
@@ -314,6 +318,7 @@ class GasBase {
     this.feeExtra,
     this.uaExtra,
     this.perItem,
+    this.perItemAlso,
     this.regular,
   });
 
@@ -328,6 +333,7 @@ class GasBase {
       feeExtra.hashCode ^
       uaExtra.hashCode ^
       perItem.hashCode ^
+      perItemAlso.hashCode ^
       regular.hashCode;
 
   @override
@@ -344,6 +350,7 @@ class GasBase {
           feeExtra == other.feeExtra &&
           uaExtra == other.uaExtra &&
           perItem == other.perItem &&
+          perItemAlso == other.perItemAlso &&
           regular == other.regular;
 }
 
@@ -498,7 +505,8 @@ class GasTable {
   /// input of [`GasPerByte`] with a `gas` of 1–1,000 and its `source`; a base row's optional `save`, `fee_extra` and
   /// `ua_extra` are `{gas, measured, source}` held like a row's figure, positive; a verify row's `sig_bytes` at most 65,536,
   /// its optional `margin` 1–100,000, its optional line columns ([`GasLine`]: `registry` an address, `path` one of `cache`, `precompile`, `fallback`, `depth` 0–15, `write` a bool); a base or verify row's optional `item` and `per_item` come together (owner 2026-11-19,
-  /// I1), `item` one of `GAS_ITEMS` (`legs`, `accounts`, `entries`, `members`, `env_items`, `orders`), `per_item` `{gas,
+  /// I1), `item` one of `GAS_ITEMS` (`legs`, `accounts`, `entries`, `members`, `env_items`, `orders`, `wraps`), and a base
+  /// row's second count `item_also` and `per_item_also` likewise, only beside a first (review B-2), `per_item` `{gas,
   /// base_count, source}` with a `gas` of 1–2^24 and `base_count` 0 (the row's figure is at a count of 0); a base row's
   /// optional `regular` (EIP-8037, the part EIP-7825's cap holds) held like a row's figure, positive, and on a counted row
   /// together with its `per_item`'s `regular` (0–2^24), never on a verify row; no key twice.

@@ -17,7 +17,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'user_profile.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `handle`, `of`, `run`
+// These functions are ignored because they are not marked as `pub`: `dart_answer`, `handle`, `of`, `run`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Keychain`, `Rt`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `delete`, `drop`, `get`, `put`
 
@@ -76,7 +76,8 @@ ProfileSettings profileSettingsFromJson({required String text}) => ScaasSdk
 String profileSettingsJson({required ProfileSettings s}) =>
     ScaasSdk.instance.api.crateApiUserProfileProfileSettingsJson(s: s);
 
-/// An import review's profile name.
+/// An import review's profile name, a plain Dart string (not wiped): for a hidden profile its hidden name, which every other
+/// entry takes as a `SecretBytes` handle (wave-2 review F-7); drop it once the user has seen it.
 String importReviewName({required ArcImportReview r}) =>
     ScaasSdk.instance.api.crateApiUserProfileImportReviewName(r: r);
 

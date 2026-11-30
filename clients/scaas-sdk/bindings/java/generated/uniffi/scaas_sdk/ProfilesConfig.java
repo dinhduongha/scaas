@@ -9,6 +9,10 @@ public class ProfilesConfig {
     private long needFeatures;
     private java.lang.String root;
     private Limits limits;
+    /**
+     * this device's largest Argon2id memory in KiB (spec §7.5): 1,048,576 (1 GiB) on a desktop, 262,144 (256 MiB) on a phone
+     * and in a browser (review D-1); an envelope or an export above it is `ProfileKdfTooLarge` before any KDF runs
+     */
     private int kdfMaxKib;
 
     public ProfilesConfig(

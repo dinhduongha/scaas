@@ -128,6 +128,30 @@ async def over(text):
     return await s.open(config(), st, FakeAuth())
 
 
+class MemKeychain(s.ProfileKeychain):
+    """An app's keychain in memory (review F-1); `fail` makes every call raise, a foreign exception the store reads as
+    `VaultIo`, never as "no item"."""
+
+    def __init__(self):
+        self.items = {}
+        self.fail = False
+
+    def get(self, name):
+        if self.fail:
+            raise RuntimeError("keychain down")
+        return self.items.get(name)
+
+    def put(self, name, data):
+        if self.fail:
+            raise RuntimeError("keychain down")
+        self.items[name] = bytes(data)
+
+    def remove(self, name):
+        if self.fail:
+            raise RuntimeError("keychain down")
+        self.items.pop(name, None)
+
+
 async def failure(coro):
     """The error's code (its text: `Display` is the code), or "Ok"."""
     try:
@@ -330,6 +354,30 @@ class Smoke(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([x.label for x in await sdk.vault().seeds()], ["Main"])
         await q.lock()
         self.assertEqual(ps.events(), [])
+
+    async def test_user_profiles_keychain(self):
+        # review F-1: a foreign keychain through UniFFI: a protected profile's marker and anchor written there; a keychain that
+        # raises is `VaultIo` at the open (never read as "no item", which would skip the rollback check); the control reopens
+        root = tempfile.mkdtemp(prefix="scaas-sdk-py-keychain-")
+        self.addCleanup(shutil.rmtree, root, True)
+        kc = MemKeychain()
+        conf = s.ProfilesConfig(
+            expect_api=1, need_features=s.features(), root=root, limits=s.limits_default(), kdf_max_kib=1 << 20
+        )
+        ps = await s.user_profiles_new(conf, kc, None)
+        work = await ps.create("Work")
+        p = await ps.open(work.id, None)
+        pp = "a profile passphrase 7"
+        await p.set_passphrase(secret(pp), None, None, None)
+        await p.lock()
+        mine = [n for n in kc.items if n.startswith(f"scaas.profile.{work.id}.")]
+        self.assertIn(f"scaas.profile.{work.id}.protected", mine)
+        self.assertTrue(len(mine) >= 2, f"the marker and the anchor: {mine}")
+        kc.fail = True
+        self.assertEqual(await failure(ps.open(work.id, s.ProfileUnlock.PASSPHRASE(secret(pp)))), "VaultIo")
+        kc.fail = False
+        q = await ps.open(work.id, s.ProfileUnlock.PASSPHRASE(secret(pp)))
+        await q.lock()
 
 
 if __name__ == "__main__":

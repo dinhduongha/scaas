@@ -978,7 +978,7 @@ void ensure_initialized() {
     if (uniffi_scaas_sdk_checksum_method_importreview_hidden() != 34953) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
-    if (uniffi_scaas_sdk_checksum_method_importreview_name() != 8315) {
+    if (uniffi_scaas_sdk_checksum_method_importreview_name() != 40581) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
     if (uniffi_scaas_sdk_checksum_method_importreview_seeds() != 19018) {
@@ -7596,6 +7596,7 @@ GasBase FfiConverterTypeGasBase::read(RustStream &stream) {
         FfiConverterOptionalUInt64::read(stream),
         FfiConverterOptionalUInt64::read(stream),
         FfiConverterOptionalTypeGasPerItem::read(stream),
+        FfiConverterOptionalTypeGasPerItem::read(stream),
         FfiConverterOptionalUInt64::read(stream)
     };
 }
@@ -7610,6 +7611,7 @@ void FfiConverterTypeGasBase::write(RustStream &stream, const GasBase &val) {
     FfiConverterOptionalUInt64::write(stream, val.fee_extra);
     FfiConverterOptionalUInt64::write(stream, val.ua_extra);
     FfiConverterOptionalTypeGasPerItem::write(stream, val.per_item);
+    FfiConverterOptionalTypeGasPerItem::write(stream, val.per_item_also);
     FfiConverterOptionalUInt64::write(stream, val.regular);
 }
 
@@ -7625,6 +7627,7 @@ uint64_t FfiConverterTypeGasBase::allocation_size(const GasBase &val) {
         FfiConverterOptionalUInt64::allocation_size(val.fee_extra) +
         FfiConverterOptionalUInt64::allocation_size(val.ua_extra) +
         FfiConverterOptionalTypeGasPerItem::allocation_size(val.per_item) +
+        FfiConverterOptionalTypeGasPerItem::allocation_size(val.per_item_also) +
         FfiConverterOptionalUInt64::allocation_size(val.regular);
     
 }

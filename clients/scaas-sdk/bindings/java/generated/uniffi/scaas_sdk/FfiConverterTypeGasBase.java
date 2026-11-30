@@ -16,6 +16,7 @@ public enum FfiConverterTypeGasBase implements FfiConverterRustBuffer<GasBase> {
       FfiConverterOptionalLong.INSTANCE.read(buf),
       FfiConverterOptionalLong.INSTANCE.read(buf),
       FfiConverterOptionalTypeGasPerItem.INSTANCE.read(buf),
+      FfiConverterOptionalTypeGasPerItem.INSTANCE.read(buf),
       FfiConverterOptionalLong.INSTANCE.read(buf)
     );
   }
@@ -32,6 +33,7 @@ public enum FfiConverterTypeGasBase implements FfiConverterRustBuffer<GasBase> {
             FfiConverterOptionalLong.INSTANCE.allocationSize(value.feeExtra()) +
             FfiConverterOptionalLong.INSTANCE.allocationSize(value.uaExtra()) +
             FfiConverterOptionalTypeGasPerItem.INSTANCE.allocationSize(value.perItem()) +
+            FfiConverterOptionalTypeGasPerItem.INSTANCE.allocationSize(value.perItemAlso()) +
             FfiConverterOptionalLong.INSTANCE.allocationSize(value.regular())
       );
   }
@@ -47,6 +49,7 @@ public enum FfiConverterTypeGasBase implements FfiConverterRustBuffer<GasBase> {
       FfiConverterOptionalLong.INSTANCE.write(value.feeExtra(), buf);
       FfiConverterOptionalLong.INSTANCE.write(value.uaExtra(), buf);
       FfiConverterOptionalTypeGasPerItem.INSTANCE.write(value.perItem(), buf);
+      FfiConverterOptionalTypeGasPerItem.INSTANCE.write(value.perItemAlso(), buf);
       FfiConverterOptionalLong.INSTANCE.write(value.regular(), buf);
   }
 }

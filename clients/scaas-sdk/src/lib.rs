@@ -135,7 +135,8 @@ use std::future::Future;
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use tokio::sync::{broadcast, Semaphore};
 
-/// The binding surface's version (§16.3): starts at 1, raised by any change a generated binding could misread.
+/// The binding surface's version (§16.3): 1 until a first release (owner 2026-11-18; wave-2 review D-5), then raised by any
+/// change a generated binding could misread; until then a binding is regenerated with the library it loads (`bind-gen --check`).
 pub const API_VERSION: u32 = 1;
 
 /// The feature bits of spec §3.3, appended only; bit 12 (the withdrawn `chat`) is never reused.

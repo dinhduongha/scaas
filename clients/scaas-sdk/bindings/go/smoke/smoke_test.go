@@ -399,7 +399,7 @@ func TestUserProfiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := ps.Open(work.Id, nil); code(err) != "ProfileInUse" {
-		t.Errorf("user user profiles: a second open: %s", code(err))
+		t.Errorf("user profiles: a second open: %s", code(err))
 	}
 	if _, err := ps.Open("01890000-0000-7000-8000-000000000000", nil); code(err) != "ProfileUnknown" {
 		t.Errorf("user profiles: no such profile: %s", code(err))

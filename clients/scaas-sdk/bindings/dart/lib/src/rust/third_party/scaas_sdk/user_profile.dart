@@ -13,18 +13,7 @@ part 'user_profile.freezed.dart';
 // These functions are ignored because they have generic arguments: `delete`, `get`, `lock`, `put_if`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `ExportTarget`, `PartStore`, `ProfileSdkConfig`, `ProfilesConfig`, `UserProfile`, `UserProfiles`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `drop`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `from`
-// These functions are ignored (category: IgnoreBecauseExplicitAttribute): `accept_rollback`, `change_passphrase`, `create_hidden`, `create`, `delete_locked`, `delete_preview`, `delete`, `disable_platform_unlock`, `enable_platform_unlock`, `events`, `export`, `hidden_matches`, `hidden`, `hide`, `import_preview`, `import`, `list`, `lock`, `matrix_store`, `migrated_seeds`, `name`, `new`, `new`, `new`, `on_lock`, `open_hidden_match`, `open_hidden`, `open`, `part_store`, `pqchat_part`, `purge_tombstones`, `rebuild_index`, `rename`, `sdk`, `set_passphrase`, `set_settings`, `settings`, `settings`, `show`
-
-// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ImportReview>>
-abstract class ImportReview implements RustOpaqueInterface {
-  int get accounts;
-
-  int get seeds;
-
-  set accounts(int accounts);
-
-  set seeds(int seeds);
-}
+// These functions are ignored (category: IgnoreBecauseExplicitAttribute): `accept_rollback`, `accounts`, `change_passphrase`, `create_hidden`, `create`, `delete_locked`, `delete_preview`, `delete`, `disable_platform_unlock`, `enable_platform_unlock`, `events`, `export`, `hidden_matches`, `hidden`, `hide`, `import_preview`, `import`, `list`, `lock`, `matrix_store`, `migrated_seeds`, `name`, `new`, `new`, `new`, `on_lock`, `open_hidden_match`, `open_hidden`, `open`, `part_store`, `pqchat_part`, `purge_tombstones`, `rebuild_index`, `rename`, `sdk`, `seeds`, `set_passphrase`, `set_settings`, `settings`, `settings`, `show`
 
 /// `delete`'s name typed again (spec §10), compared by `name_key`.
 class ConfirmDeleteProfile {

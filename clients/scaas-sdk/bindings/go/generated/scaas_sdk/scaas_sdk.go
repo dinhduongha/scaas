@@ -3251,7 +3251,7 @@ func uniffiCheckChecksums() {
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_scaas_sdk_checksum_method_importreview_name()
 		})
-		if checksum != 8315 {
+		if checksum != 40581 {
 			// If this happens try cleaning and rebuilding your project
 			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_importreview_name: UniFFI API checksum mismatch")
 		}
@@ -10108,7 +10108,9 @@ type ImportReviewInterface interface {
 	Accounts() uint32
 	// Whether the exported profile was hidden.
 	Hidden() bool
-	// The export's profile name.
+	// The export's profile name, as a plain string of the foreign language (not wiped): for a hidden profile ([`Self::hidden`])
+	// that is its hidden name, which every other entry takes as a `SecretBytes` handle (wave-2 review F-7; the Rust API has
+	// the same shape); a caller drops it as soon as the user has seen it.
 	Name() string
 	// The seeds of its keystore.
 	Seeds() uint32
@@ -10142,7 +10144,9 @@ func (_self *ImportReview) Hidden() bool {
 	}))
 }
 
-// The export's profile name.
+// The export's profile name, as a plain string of the foreign language (not wiped): for a hidden profile ([`Self::hidden`])
+// that is its hidden name, which every other entry takes as a `SecretBytes` handle (wave-2 review F-7; the Rust API has
+// the same shape); a caller drops it as soon as the user has seen it.
 func (_self *ImportReview) Name() string {
 	_pointer := _self.ffiObject.incrementPointer("*ImportReview")
 	defer _self.ffiObject.decrementPointer()
@@ -11131,8 +11135,9 @@ func (_ FfiDestroyerPreparedOrder) Destroy(value *PreparedOrder) {
 
 // The app's keychain (spec §11; `scaas-profile`'s `ProfileKeychain`): the store's anchors, the `protected` marker and the
 // platform key's item, small items named `scaas.profile.<id>.<what>`. Synchronous in both surfaces (the store calls it on a
-// blocking thread); `remove` is the item's delete (a C++ keyword). Any error, a foreign exception too, is the store's
-// `VaultIo`.
+// blocking thread); `remove` is the item's delete (a C++ keyword), and of an item that is not there succeeds (a protected open
+// retries a stale item's removal and says it again while it fails: review F-8). Any error, a foreign exception too, is the
+// store's `VaultIo`.
 type ProfileKeychain interface {
 	Get(name string) (*[]byte, error)
 	Put(name string, bytes []byte) error
@@ -11141,8 +11146,9 @@ type ProfileKeychain interface {
 
 // The app's keychain (spec §11; `scaas-profile`'s `ProfileKeychain`): the store's anchors, the `protected` marker and the
 // platform key's item, small items named `scaas.profile.<id>.<what>`. Synchronous in both surfaces (the store calls it on a
-// blocking thread); `remove` is the item's delete (a C++ keyword). Any error, a foreign exception too, is the store's
-// `VaultIo`.
+// blocking thread); `remove` is the item's delete (a C++ keyword), and of an item that is not there succeeds (a protected open
+// retries a stale item's removal and says it again while it fails: review F-8). Any error, a foreign exception too, is the
+// store's `VaultIo`.
 type ProfileKeychainImpl struct {
 	ffiObject FfiObject
 }
@@ -17401,6 +17407,9 @@ type GasBase struct {
 	UaExtra *uint64
 	// the part that grows with a count the operation names (owner 2026-11-19, I1); `None`: no count, nothing added
 	PerItem *GasPerItem
+	// a second part that grows with another count of the same call, added as `per_item` is (wave-2 review B-2: a session's
+	// creation counts its members, and apart the wraps it carries, which a split sends fewer of); `None`: none
+	PerItemAlso *GasPerItem
 	// the row's regular gas, its figure's part EIP-7825's per-transaction cap holds under EIP-8037 (controller call, owner
 	// auto-run 2026-11-19; at a count of 0 on a counted row, whose `per_item` then carries its slope); `None`: the whole
 	// figure is held to the cap
@@ -17417,6 +17426,7 @@ func (r *GasBase) Destroy() {
 	FfiDestroyerOptionalUint64{}.Destroy(r.FeeExtra)
 	FfiDestroyerOptionalUint64{}.Destroy(r.UaExtra)
 	FfiDestroyerOptionalGasPerItem{}.Destroy(r.PerItem)
+	FfiDestroyerOptionalGasPerItem{}.Destroy(r.PerItemAlso)
 	FfiDestroyerOptionalUint64{}.Destroy(r.Regular)
 }
 
@@ -17438,6 +17448,7 @@ func (c FfiConverterGasBase) Read(reader io.Reader) GasBase {
 		FfiConverterOptionalUint64INSTANCE.Read(reader),
 		FfiConverterOptionalUint64INSTANCE.Read(reader),
 		FfiConverterOptionalUint64INSTANCE.Read(reader),
+		FfiConverterOptionalGasPerItemINSTANCE.Read(reader),
 		FfiConverterOptionalGasPerItemINSTANCE.Read(reader),
 		FfiConverterOptionalUint64INSTANCE.Read(reader),
 	}
@@ -17461,6 +17472,7 @@ func (c FfiConverterGasBase) Write(writer io.Writer, value GasBase) {
 	FfiConverterOptionalUint64INSTANCE.Write(writer, value.FeeExtra)
 	FfiConverterOptionalUint64INSTANCE.Write(writer, value.UaExtra)
 	FfiConverterOptionalGasPerItemINSTANCE.Write(writer, value.PerItem)
+	FfiConverterOptionalGasPerItemINSTANCE.Write(writer, value.PerItemAlso)
 	FfiConverterOptionalUint64INSTANCE.Write(writer, value.Regular)
 }
 
@@ -21329,7 +21341,9 @@ type ProfilesConfig struct {
 	NeedFeatures uint64
 	Root         string
 	Limits       Limits
-	KdfMaxKib    uint32
+	// this device's largest Argon2id memory in KiB (spec §7.5): 1,048,576 (1 GiB) on a desktop, 262,144 (256 MiB) on a phone
+	// and in a browser (review D-1); an envelope or an export above it is `ProfileKdfTooLarge` before any KDF runs
+	KdfMaxKib uint32
 }
 
 func (r *ProfilesConfig) Destroy() {
@@ -22693,7 +22707,8 @@ type StepGas struct {
 	// calldata and the margin; `None` where neither is known yet (a later step is not estimated before the one before it
 	// landed)
 	Gas *uint64
-	// the bound of its regular part (EIP-8037): the table's; the estimate, whole, where the table has no row
+	// the bound of its regular part (EIP-8037): the table's, plus the estimate's excess over the table's figure (review B-1);
+	// the estimate, whole, where the table has no row
 	RegularGas *uint64
 }
 

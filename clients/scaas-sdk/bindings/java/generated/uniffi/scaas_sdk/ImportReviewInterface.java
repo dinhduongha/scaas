@@ -15,7 +15,9 @@ public interface ImportReviewInterface {
      */public boolean hidden();
     
     /**
-     * The export's profile name.
+     * The export's profile name, as a plain string of the foreign language (not wiped): for a hidden profile ([`Self::hidden`])
+     * that is its hidden name, which every other entry takes as a `SecretBytes` handle (wave-2 review F-7; the Rust API has
+     * the same shape); a caller drops it as soon as the user has seen it.
      */public java.lang.String name();
     
     /**

@@ -11733,8 +11733,8 @@ static class _UniFFILib {
         }
         {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_importreview_name();
-            if (checksum != 8315) {
-                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_importreview_name` checksum `8315`, library returned `{checksum}`");
+            if (checksum != 40581) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_importreview_name` checksum `40581`, library returned `{checksum}`");
             }
         }
         {
@@ -17386,7 +17386,9 @@ internal interface IImportReview {
     /// </summary>
     bool Hidden();
     /// <summary>
-    /// The export's profile name.
+    /// The export's profile name, as a plain string of the foreign language (not wiped): for a hidden profile ([`Self::hidden`])
+    /// that is its hidden name, which every other entry takes as a `SecretBytes` handle (wave-2 review F-7; the Rust API has
+    /// the same shape); a caller drops it as soon as the user has seen it.
     /// </summary>
     string Name();
     /// <summary>
@@ -17514,7 +17516,9 @@ internal class ImportReview : IImportReview, IDisposable {
     
     
     /// <summary>
-    /// The export's profile name.
+    /// The export's profile name, as a plain string of the foreign language (not wiped): for a hidden profile ([`Self::hidden`])
+    /// that is its hidden name, which every other entry takes as a `SecretBytes` handle (wave-2 review F-7; the Rust API has
+    /// the same shape); a caller drops it as soon as the user has seen it.
     /// </summary>
     public string Name() {
         return CallWithPointer(thisPtr => FfiConverterString.INSTANCE.Lift(
@@ -18484,8 +18488,9 @@ class FfiConverterTypePreparedOrder: FfiConverter<PreparedOrder, ulong> {
 /// <summary>
 /// The app's keychain (spec §11; `scaas-profile`'s `ProfileKeychain`): the store's anchors, the `protected` marker and the
 /// platform key's item, small items named `scaas.profile.<id>.<what>`. Synchronous in both surfaces (the store calls it on a
-/// blocking thread); `remove` is the item's delete (a C++ keyword). Any error, a foreign exception too, is the store's
-/// `VaultIo`.
+/// blocking thread); `remove` is the item's delete (a C++ keyword), and of an item that is not there succeeds (a protected open
+/// retries a stale item's removal and says it again while it fails: review F-8). Any error, a foreign exception too, is the
+/// store's `VaultIo`.
 /// </summary>
 internal interface ProfileKeychain {
     /// <exception cref="StoreException"></exception>
@@ -18498,8 +18503,9 @@ internal interface ProfileKeychain {
 /// <summary>
 /// The app's keychain (spec §11; `scaas-profile`'s `ProfileKeychain`): the store's anchors, the `protected` marker and the
 /// platform key's item, small items named `scaas.profile.<id>.<what>`. Synchronous in both surfaces (the store calls it on a
-/// blocking thread); `remove` is the item's delete (a C++ keyword). Any error, a foreign exception too, is the store's
-/// `VaultIo`.
+/// blocking thread); `remove` is the item's delete (a C++ keyword), and of an item that is not there succeeds (a protected open
+/// retries a stale item's removal and says it again while it fails: review F-8). Any error, a foreign exception too, is the
+/// store's `VaultIo`.
 /// </summary>
 internal class ProfileKeychainImpl : ProfileKeychain, IDisposable {
     protected ulong pointer;
@@ -24208,6 +24214,10 @@ class FfiConverterTypeExecute: FfiConverterRustBuffer<Execute> {
 /// <param name="PerItem">
 /// the part that grows with a count the operation names (owner 2026-11-19, I1); `None`: no count, nothing added
 /// </param>
+/// <param name="PerItemAlso">
+/// a second part that grows with another count of the same call, added as `per_item` is (wave-2 review B-2: a session's
+/// creation counts its members, and apart the wraps it carries, which a split sends fewer of); `None`: none
+/// </param>
 /// <param name="Regular">
 /// the row's regular gas, its figure's part EIP-7825's per-transaction cap holds under EIP-8037 (controller call, owner
 /// auto-run 2026-11-19; at a count of 0 on a counted row, whose `per_item` then carries its slope); `None`: the whole
@@ -24240,6 +24250,11 @@ internal record GasBase (
     /// </summary>
     GasPerItem? PerItem, 
     /// <summary>
+    /// a second part that grows with another count of the same call, added as `per_item` is (wave-2 review B-2: a session's
+    /// creation counts its members, and apart the wraps it carries, which a split sends fewer of); `None`: none
+    /// </summary>
+    GasPerItem? PerItemAlso, 
+    /// <summary>
     /// the row's regular gas, its figure's part EIP-7825's per-transaction cap holds under EIP-8037 (controller call, owner
     /// auto-run 2026-11-19; at a count of 0 on a counted row, whose `per_item` then carries its slope); `None`: the whole
     /// figure is held to the cap
@@ -24262,6 +24277,7 @@ class FfiConverterTypeGasBase: FfiConverterRustBuffer<GasBase> {
             FeeExtra: FfiConverterOptionalUInt64.INSTANCE.Read(stream),
             UaExtra: FfiConverterOptionalUInt64.INSTANCE.Read(stream),
             PerItem: FfiConverterOptionalTypeGasPerItem.INSTANCE.Read(stream),
+            PerItemAlso: FfiConverterOptionalTypeGasPerItem.INSTANCE.Read(stream),
             Regular: FfiConverterOptionalUInt64.INSTANCE.Read(stream)
         );
     }
@@ -24277,6 +24293,7 @@ class FfiConverterTypeGasBase: FfiConverterRustBuffer<GasBase> {
             + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.FeeExtra)
             + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.UaExtra)
             + FfiConverterOptionalTypeGasPerItem.INSTANCE.AllocationSize(value.PerItem)
+            + FfiConverterOptionalTypeGasPerItem.INSTANCE.AllocationSize(value.PerItemAlso)
             + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.Regular);
     }
 
@@ -24290,6 +24307,7 @@ class FfiConverterTypeGasBase: FfiConverterRustBuffer<GasBase> {
             FfiConverterOptionalUInt64.INSTANCE.Write(value.FeeExtra, stream);
             FfiConverterOptionalUInt64.INSTANCE.Write(value.UaExtra, stream);
             FfiConverterOptionalTypeGasPerItem.INSTANCE.Write(value.PerItem, stream);
+            FfiConverterOptionalTypeGasPerItem.INSTANCE.Write(value.PerItemAlso, stream);
             FfiConverterOptionalUInt64.INSTANCE.Write(value.Regular, stream);
     }
 }
@@ -27755,11 +27773,19 @@ class FfiConverterTypeProfileSettings: FfiConverterRustBuffer<ProfileSettings> {
 /// What [`user_profiles_new`] takes (spec §11): the load check (as `BindingConfig`), the root, every profile's `Sdk` limits
 /// (`max_concurrent_heavy` also the profiles' Argon2id limiter) and this device's largest Argon2id memory in KiB.
 /// </summary>
+/// <param name="KdfMaxKib">
+/// this device's largest Argon2id memory in KiB (spec §7.5): 1,048,576 (1 GiB) on a desktop, 262,144 (256 MiB) on a phone
+/// and in a browser (review D-1); an envelope or an export above it is `ProfileKdfTooLarge` before any KDF runs
+/// </param>
 internal record ProfilesConfig (
     uint ExpectApi, 
     ulong NeedFeatures, 
     string Root, 
     Limits Limits, 
+    /// <summary>
+    /// this device's largest Argon2id memory in KiB (spec §7.5): 1,048,576 (1 GiB) on a desktop, 262,144 (256 MiB) on a phone
+    /// and in a browser (review D-1); an envelope or an export above it is `ProfileKdfTooLarge` before any KDF runs
+    /// </summary>
     uint KdfMaxKib
 ) {
 }
@@ -28983,7 +29009,8 @@ class FfiConverterTypeSmartOp: FfiConverterRustBuffer<SmartOp> {
 /// landed)
 /// </param>
 /// <param name="RegularGas">
-/// the bound of its regular part (EIP-8037): the table's; the estimate, whole, where the table has no row
+/// the bound of its regular part (EIP-8037): the table's, plus the estimate's excess over the table's figure (review B-1);
+/// the estimate, whole, where the table has no row
 /// </param>
 internal record StepGas (
     /// <summary>
@@ -28997,7 +29024,8 @@ internal record StepGas (
     /// </summary>
     ulong? Gas, 
     /// <summary>
-    /// the bound of its regular part (EIP-8037): the table's; the estimate, whole, where the table has no row
+    /// the bound of its regular part (EIP-8037): the table's, plus the estimate's excess over the table's figure (review B-1);
+    /// the estimate, whole, where the table has no row
     /// </summary>
     ulong? RegularGas
 ) {

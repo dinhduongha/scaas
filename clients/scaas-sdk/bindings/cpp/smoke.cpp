@@ -314,7 +314,7 @@ int main(int argc, char **argv) {
         CHECK(ps->list_blocking(nullptr).size() == 2, "user profiles: created");
         auto p = ps->open_blocking(work.id, std::nullopt, nullptr);
         auto inuse = failure([&] { ps->open_blocking(work.id, std::nullopt, nullptr); });
-        CHECK(inuse == "ProfileInUse", "user user profiles: a second open %s", inuse.c_str());
+        CHECK(inuse == "ProfileInUse", "user profiles: a second open %s", inuse.c_str());
         auto unknown =
             failure([&] { ps->open_blocking("01890000-0000-7000-8000-000000000000", std::nullopt, nullptr); });
         CHECK(unknown == "ProfileUnknown", "user profiles: no such profile %s", unknown.c_str());

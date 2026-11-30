@@ -4802,7 +4802,9 @@ public protocol ImportReviewProtocol: AnyObject, Sendable {
     func hidden()  -> Bool
     
     /**
-     * The export's profile name.
+     * The export's profile name, as a plain string of the foreign language (not wiped): for a hidden profile ([`Self::hidden`])
+     * that is its hidden name, which every other entry takes as a `SecretBytes` handle (wave-2 review F-7; the Rust API has
+     * the same shape); a caller drops it as soon as the user has seen it.
      */
     func name()  -> String
     
@@ -4897,7 +4899,9 @@ open func hidden() -> Bool  {
 }
     
     /**
-     * The export's profile name.
+     * The export's profile name, as a plain string of the foreign language (not wiped): for a hidden profile ([`Self::hidden`])
+     * that is its hidden name, which every other entry takes as a `SecretBytes` handle (wave-2 review F-7; the Rust API has
+     * the same shape); a caller drops it as soon as the user has seen it.
      */
 open func name() -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
@@ -5796,8 +5800,9 @@ public func FfiConverterTypePreparedOrder_lower(_ value: PreparedOrder) -> UInt6
 /**
  * The app's keychain (spec §11; `scaas-profile`'s `ProfileKeychain`): the store's anchors, the `protected` marker and the
  * platform key's item, small items named `scaas.profile.<id>.<what>`. Synchronous in both surfaces (the store calls it on a
- * blocking thread); `remove` is the item's delete (a C++ keyword). Any error, a foreign exception too, is the store's
- * `VaultIo`.
+ * blocking thread); `remove` is the item's delete (a C++ keyword), and of an item that is not there succeeds (a protected open
+ * retries a stale item's removal and says it again while it fails: review F-8). Any error, a foreign exception too, is the
+ * store's `VaultIo`.
  */
 public protocol ProfileKeychain: AnyObject, Sendable {
     
@@ -5811,8 +5816,9 @@ public protocol ProfileKeychain: AnyObject, Sendable {
 /**
  * The app's keychain (spec §11; `scaas-profile`'s `ProfileKeychain`): the store's anchors, the `protected` marker and the
  * platform key's item, small items named `scaas.profile.<id>.<what>`. Synchronous in both surfaces (the store calls it on a
- * blocking thread); `remove` is the item's delete (a C++ keyword). Any error, a foreign exception too, is the store's
- * `VaultIo`.
+ * blocking thread); `remove` is the item's delete (a C++ keyword), and of an item that is not there succeeds (a protected open
+ * retries a stale item's removal and says it again while it fails: review F-8). Any error, a foreign exception too, is the
+ * store's `VaultIo`.
  */
 open class ProfileKeychainImpl: ProfileKeychain, @unchecked Sendable {
     fileprivate let handle: UInt64
@@ -12027,6 +12033,11 @@ public struct GasBase: Equatable, Hashable {
      */
     public var perItem: GasPerItem?
     /**
+     * a second part that grows with another count of the same call, added as `per_item` is (wave-2 review B-2: a session's
+     * creation counts its members, and apart the wraps it carries, which a split sends fewer of); `None`: none
+     */
+    public var perItemAlso: GasPerItem?
+    /**
      * the row's regular gas, its figure's part EIP-7825's per-transaction cap holds under EIP-8037 (controller call, owner
      * auto-run 2026-11-19; at a count of 0 on a counted row, whose `per_item` then carries its slope); `None`: the whole
      * figure is held to the cap
@@ -12053,6 +12064,10 @@ public struct GasBase: Equatable, Hashable {
          * the part that grows with a count the operation names (owner 2026-11-19, I1); `None`: no count, nothing added
          */perItem: GasPerItem?, 
         /**
+         * a second part that grows with another count of the same call, added as `per_item` is (wave-2 review B-2: a session's
+         * creation counts its members, and apart the wraps it carries, which a split sends fewer of); `None`: none
+         */perItemAlso: GasPerItem?, 
+        /**
          * the row's regular gas, its figure's part EIP-7825's per-transaction cap holds under EIP-8037 (controller call, owner
          * auto-run 2026-11-19; at a count of 0 on a counted row, whose `per_item` then carries its slope); `None`: the whole
          * figure is held to the cap
@@ -12066,6 +12081,7 @@ public struct GasBase: Equatable, Hashable {
         self.feeExtra = feeExtra
         self.uaExtra = uaExtra
         self.perItem = perItem
+        self.perItemAlso = perItemAlso
         self.regular = regular
     }
 
@@ -12094,6 +12110,7 @@ public struct FfiConverterTypeGasBase: FfiConverterRustBuffer {
                 feeExtra: FfiConverterOptionUInt64.read(from: &buf), 
                 uaExtra: FfiConverterOptionUInt64.read(from: &buf), 
                 perItem: FfiConverterOptionTypeGasPerItem.read(from: &buf), 
+                perItemAlso: FfiConverterOptionTypeGasPerItem.read(from: &buf), 
                 regular: FfiConverterOptionUInt64.read(from: &buf)
         )
     }
@@ -12108,6 +12125,7 @@ public struct FfiConverterTypeGasBase: FfiConverterRustBuffer {
         FfiConverterOptionUInt64.write(value.feeExtra, into: &buf)
         FfiConverterOptionUInt64.write(value.uaExtra, into: &buf)
         FfiConverterOptionTypeGasPerItem.write(value.perItem, into: &buf)
+        FfiConverterOptionTypeGasPerItem.write(value.perItemAlso, into: &buf)
         FfiConverterOptionUInt64.write(value.regular, into: &buf)
     }
 }
@@ -17147,11 +17165,19 @@ public struct ProfilesConfig: Equatable, Hashable {
     public var needFeatures: UInt64
     public var root: String
     public var limits: Limits
+    /**
+     * this device's largest Argon2id memory in KiB (spec §7.5): 1,048,576 (1 GiB) on a desktop, 262,144 (256 MiB) on a phone
+     * and in a browser (review D-1); an envelope or an export above it is `ProfileKdfTooLarge` before any KDF runs
+     */
     public var kdfMaxKib: UInt32
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(expectApi: UInt32, needFeatures: UInt64, root: String, limits: Limits, kdfMaxKib: UInt32) {
+    public init(expectApi: UInt32, needFeatures: UInt64, root: String, limits: Limits, 
+        /**
+         * this device's largest Argon2id memory in KiB (spec §7.5): 1,048,576 (1 GiB) on a desktop, 262,144 (256 MiB) on a phone
+         * and in a browser (review D-1); an envelope or an export above it is `ProfileKdfTooLarge` before any KDF runs
+         */kdfMaxKib: UInt32) {
         self.expectApi = expectApi
         self.needFeatures = needFeatures
         self.root = root
@@ -18925,7 +18951,8 @@ public struct StepGas: Equatable, Hashable {
      */
     public var gas: UInt64?
     /**
-     * the bound of its regular part (EIP-8037): the table's; the estimate, whole, where the table has no row
+     * the bound of its regular part (EIP-8037): the table's, plus the estimate's excess over the table's figure (review B-1);
+     * the estimate, whole, where the table has no row
      */
     public var regularGas: UInt64?
 
@@ -18941,7 +18968,8 @@ public struct StepGas: Equatable, Hashable {
          * landed)
          */gas: UInt64?, 
         /**
-         * the bound of its regular part (EIP-8037): the table's; the estimate, whole, where the table has no row
+         * the bound of its regular part (EIP-8037): the table's, plus the estimate's excess over the table's figure (review B-1);
+         * the estimate, whole, where the table has no row
          */regularGas: UInt64?) {
         self.entry = entry
         self.gas = gas
@@ -36252,7 +36280,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_scaas_sdk_checksum_method_importreview_hidden() != 34953) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_scaas_sdk_checksum_method_importreview_name() != 8315) {
+    if (uniffi_scaas_sdk_checksum_method_importreview_name() != 40581) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_importreview_seeds() != 19018) {

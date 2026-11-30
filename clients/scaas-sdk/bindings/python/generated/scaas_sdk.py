@@ -847,7 +847,7 @@ def _uniffi_check_api_checksums(lib):
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_importreview_hidden() != 34953:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    if lib.uniffi_scaas_sdk_checksum_method_importreview_name() != 8315:
+    if lib.uniffi_scaas_sdk_checksum_method_importreview_name() != 40581:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_importreview_seeds() != 19018:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
@@ -7587,7 +7587,7 @@ class GasBase:
     contract of domain kind `kind` (`token`, `zether`, `pqz`, `wallet`, `account`, `dex`, `gov_router`), on a lane whose nonce
     is 0 (`fresh`) or above, signed by the reference signer, a native EVM key (its path makes no registry call).
 """
-    def __init__(self, *, entry:str, kind:str, fresh:bool, gas:int, per_byte:typing.Optional[GasPerByte], save:typing.Optional[int], fee_extra:typing.Optional[int], ua_extra:typing.Optional[int], per_item:typing.Optional[GasPerItem], regular:typing.Optional[int]):
+    def __init__(self, *, entry:str, kind:str, fresh:bool, gas:int, per_byte:typing.Optional[GasPerByte], save:typing.Optional[int], fee_extra:typing.Optional[int], ua_extra:typing.Optional[int], per_item:typing.Optional[GasPerItem], per_item_also:typing.Optional[GasPerItem], regular:typing.Optional[int]):
         self.entry = entry
         self.kind = kind
         self.fresh = fresh
@@ -7597,13 +7597,14 @@ class GasBase:
         self.fee_extra = fee_extra
         self.ua_extra = ua_extra
         self.per_item = per_item
+        self.per_item_also = per_item_also
         self.regular = regular
         
         
 
     
     def __str__(self):
-        return "GasBase(entry={}, kind={}, fresh={}, gas={}, per_byte={}, save={}, fee_extra={}, ua_extra={}, per_item={}, regular={})".format(self.entry, self.kind, self.fresh, self.gas, self.per_byte, self.save, self.fee_extra, self.ua_extra, self.per_item, self.regular)
+        return "GasBase(entry={}, kind={}, fresh={}, gas={}, per_byte={}, save={}, fee_extra={}, ua_extra={}, per_item={}, per_item_also={}, regular={})".format(self.entry, self.kind, self.fresh, self.gas, self.per_byte, self.save, self.fee_extra, self.ua_extra, self.per_item, self.per_item_also, self.regular)
     def __eq__(self, other):
         if self.entry != other.entry:
             return False
@@ -7623,6 +7624,8 @@ class GasBase:
             return False
         if self.per_item != other.per_item:
             return False
+        if self.per_item_also != other.per_item_also:
+            return False
         if self.regular != other.regular:
             return False
         return True
@@ -7640,6 +7643,7 @@ class _UniffiFfiConverterTypeGasBase(_UniffiConverterRustBuffer):
             fee_extra=_UniffiFfiConverterOptionalUInt64.read(buf),
             ua_extra=_UniffiFfiConverterOptionalUInt64.read(buf),
             per_item=_UniffiFfiConverterOptionalTypeGasPerItem.read(buf),
+            per_item_also=_UniffiFfiConverterOptionalTypeGasPerItem.read(buf),
             regular=_UniffiFfiConverterOptionalUInt64.read(buf),
         )
 
@@ -7654,6 +7658,7 @@ class _UniffiFfiConverterTypeGasBase(_UniffiConverterRustBuffer):
         _UniffiFfiConverterOptionalUInt64.check_lower(value.fee_extra)
         _UniffiFfiConverterOptionalUInt64.check_lower(value.ua_extra)
         _UniffiFfiConverterOptionalTypeGasPerItem.check_lower(value.per_item)
+        _UniffiFfiConverterOptionalTypeGasPerItem.check_lower(value.per_item_also)
         _UniffiFfiConverterOptionalUInt64.check_lower(value.regular)
 
     @staticmethod
@@ -7667,6 +7672,7 @@ class _UniffiFfiConverterTypeGasBase(_UniffiConverterRustBuffer):
         _UniffiFfiConverterOptionalUInt64.write(value.fee_extra, buf)
         _UniffiFfiConverterOptionalUInt64.write(value.ua_extra, buf)
         _UniffiFfiConverterOptionalTypeGasPerItem.write(value.per_item, buf)
+        _UniffiFfiConverterOptionalTypeGasPerItem.write(value.per_item_also, buf)
         _UniffiFfiConverterOptionalUInt64.write(value.regular, buf)
 
 class _UniffiFfiConverterSequenceTypeGasBase(_UniffiConverterRustBuffer):
@@ -33595,7 +33601,9 @@ class ImportReviewProtocol(typing.Protocol):
         raise NotImplementedError
     def name(self, ) -> str:
         """
-        The export's profile name.
+        The export's profile name, as a plain string of the foreign language (not wiped): for a hidden profile ([`Self::hidden`])
+        that is its hidden name, which every other entry takes as a `SecretBytes` handle (wave-2 review F-7; the Rust API has
+        the same shape); a caller drops it as soon as the user has seen it.
 """
         raise NotImplementedError
     def seeds(self, ) -> int:
@@ -33669,7 +33677,9 @@ class ImportReview(ImportReviewProtocol):
         return _uniffi_lift_return(_uniffi_ffi_result)
     def name(self, ) -> str:
         """
-        The export's profile name.
+        The export's profile name, as a plain string of the foreign language (not wiped): for a hidden profile ([`Self::hidden`])
+        that is its hidden name, which every other entry takes as a `SecretBytes` handle (wave-2 review F-7; the Rust API has
+        the same shape); a caller drops it as soon as the user has seen it.
 """
         _uniffi_lowered_args = (
             self._uniffi_clone_handle(),
@@ -34242,8 +34252,9 @@ class ProfileKeychain():
     """
     The app's keychain (spec §11; `scaas-profile`'s `ProfileKeychain`): the store's anchors, the `protected` marker and the
     platform key's item, small items named `scaas.profile.<id>.<what>`. Synchronous in both surfaces (the store calls it on a
-    blocking thread); `remove` is the item's delete (a C++ keyword). Any error, a foreign exception too, is the store's
-    `VaultIo`.
+    blocking thread); `remove` is the item's delete (a C++ keyword), and of an item that is not there succeeds (a protected open
+    retries a stale item's removal and says it again while it fails: review F-8). Any error, a foreign exception too, is the
+    store's `VaultIo`.
 """
     
     def get(self, name: str) -> typing.Optional[bytes]:
@@ -34257,8 +34268,9 @@ class ProfileKeychainImpl(ProfileKeychain):
     """
     The app's keychain (spec §11; `scaas-profile`'s `ProfileKeychain`): the store's anchors, the `protected` marker and the
     platform key's item, small items named `scaas.profile.<id>.<what>`. Synchronous in both surfaces (the store calls it on a
-    blocking thread); `remove` is the item's delete (a C++ keyword). Any error, a foreign exception too, is the store's
-    `VaultIo`.
+    blocking thread); `remove` is the item's delete (a C++ keyword), and of an item that is not there succeeds (a protected open
+    retries a stale item's removal and says it again while it fails: review F-8). Any error, a foreign exception too, is the
+    store's `VaultIo`.
 """
     
     _handle: ctypes.c_uint64

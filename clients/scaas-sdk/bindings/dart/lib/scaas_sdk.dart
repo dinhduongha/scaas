@@ -278,11 +278,14 @@ class _NoAuth extends Authenticator {}
 
 /// Starts the user profiles of [root] (spec §10, plan W7) over [keychain] (none: files beside each profile) and [auth] (none:
 /// every authenticator call `unavailable`). The Rust side runs the load check first (`AbiMismatch`, as [openSdk]).
+/// [kdfMaxKib] is the largest Argon2id memory this device opens an envelope or an export at (spec §7.5): 262144 (256 MiB) on
+/// a phone and in a browser, 1048576 (1 GiB) on a desktop; required, so a mobile app never takes the desktop's by default
+/// (wave-2 review D-1): a larger one is `ProfileKdfTooLarge` before any KDF runs.
 Future<ProfilesHandle> openProfiles(String root,
-    {ProfileKeychain? keychain,
+    {required int kdfMaxKib,
+    ProfileKeychain? keychain,
     Authenticator? auth,
     Limits? limits,
-    int kdfMaxKib = 1 << 20,
     int expectApi = generatedApiVersion,
     int needFeatures = requiredFeatures}) {
   final a = auth ?? _NoAuth();

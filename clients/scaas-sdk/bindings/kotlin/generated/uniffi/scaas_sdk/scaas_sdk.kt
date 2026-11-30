@@ -3252,7 +3252,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_scaas_sdk_checksum_method_importreview_hidden() != 34953) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_scaas_sdk_checksum_method_importreview_name() != 8315) {
+    if (lib.uniffi_scaas_sdk_checksum_method_importreview_name() != 40581) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_importreview_seeds() != 19018) {
@@ -9389,7 +9389,9 @@ public interface ImportReviewInterface {
     fun `hidden`(): kotlin.Boolean
     
     /**
-     * The export's profile name.
+     * The export's profile name, as a plain string of the foreign language (not wiped): for a hidden profile ([`Self::hidden`])
+     * that is its hidden name, which every other entry takes as a `SecretBytes` handle (wave-2 review F-7; the Rust API has
+     * the same shape); a caller drops it as soon as the user has seen it.
      */
     fun `name`(): kotlin.String
     
@@ -9540,7 +9542,9 @@ open class ImportReview: Disposable, AutoCloseable, ImportReviewInterface
 
     
     /**
-     * The export's profile name.
+     * The export's profile name, as a plain string of the foreign language (not wiped): for a hidden profile ([`Self::hidden`])
+     * that is its hidden name, which every other entry takes as a `SecretBytes` handle (wave-2 review F-7; the Rust API has
+     * the same shape); a caller drops it as soon as the user has seen it.
      */override fun `name`(): kotlin.String {
             return FfiConverterString.lift(
     callWithHandle {
@@ -11053,8 +11057,9 @@ public object FfiConverterTypePreparedOrder: FfiConverter<PreparedOrder, Long> {
 /**
  * The app's keychain (spec §11; `scaas-profile`'s `ProfileKeychain`): the store's anchors, the `protected` marker and the
  * platform key's item, small items named `scaas.profile.<id>.<what>`. Synchronous in both surfaces (the store calls it on a
- * blocking thread); `remove` is the item's delete (a C++ keyword). Any error, a foreign exception too, is the store's
- * `VaultIo`.
+ * blocking thread); `remove` is the item's delete (a C++ keyword), and of an item that is not there succeeds (a protected open
+ * retries a stale item's removal and says it again while it fails: review F-8). Any error, a foreign exception too, is the
+ * store's `VaultIo`.
  */
 public interface ProfileKeychain {
     
@@ -11070,8 +11075,9 @@ public interface ProfileKeychain {
 /**
  * The app's keychain (spec §11; `scaas-profile`'s `ProfileKeychain`): the store's anchors, the `protected` marker and the
  * platform key's item, small items named `scaas.profile.<id>.<what>`. Synchronous in both surfaces (the store calls it on a
- * blocking thread); `remove` is the item's delete (a C++ keyword). Any error, a foreign exception too, is the store's
- * `VaultIo`.
+ * blocking thread); `remove` is the item's delete (a C++ keyword), and of an item that is not there succeeds (a protected open
+ * retries a stale item's removal and says it again while it fails: review F-8). Any error, a foreign exception too, is the
+ * store's `VaultIo`.
  */
 open class ProfileKeychainImpl: Disposable, AutoCloseable, ProfileKeychain
 {
@@ -18311,6 +18317,12 @@ data class GasBase (
     var `perItem`: GasPerItem?
     , 
     /**
+     * a second part that grows with another count of the same call, added as `per_item` is (wave-2 review B-2: a session's
+     * creation counts its members, and apart the wraps it carries, which a split sends fewer of); `None`: none
+     */
+    var `perItemAlso`: GasPerItem?
+    , 
+    /**
      * the row's regular gas, its figure's part EIP-7825's per-transaction cap holds under EIP-8037 (controller call, owner
      * auto-run 2026-11-19; at a count of 0 on a counted row, whose `per_item` then carries its slope); `None`: the whole
      * figure is held to the cap
@@ -18341,6 +18353,7 @@ public object FfiConverterTypeGasBase: FfiConverterRustBuffer<GasBase> {
             FfiConverterOptionalULong.read(buf),
             FfiConverterOptionalULong.read(buf),
             FfiConverterOptionalTypeGasPerItem.read(buf),
+            FfiConverterOptionalTypeGasPerItem.read(buf),
             FfiConverterOptionalULong.read(buf),
         )
     }
@@ -18355,6 +18368,7 @@ public object FfiConverterTypeGasBase: FfiConverterRustBuffer<GasBase> {
             FfiConverterOptionalULong.allocationSize(value.`feeExtra`) +
             FfiConverterOptionalULong.allocationSize(value.`uaExtra`) +
             FfiConverterOptionalTypeGasPerItem.allocationSize(value.`perItem`) +
+            FfiConverterOptionalTypeGasPerItem.allocationSize(value.`perItemAlso`) +
             FfiConverterOptionalULong.allocationSize(value.`regular`)
     )
 
@@ -18368,6 +18382,7 @@ public object FfiConverterTypeGasBase: FfiConverterRustBuffer<GasBase> {
             FfiConverterOptionalULong.write(value.`feeExtra`, buf)
             FfiConverterOptionalULong.write(value.`uaExtra`, buf)
             FfiConverterOptionalTypeGasPerItem.write(value.`perItem`, buf)
+            FfiConverterOptionalTypeGasPerItem.write(value.`perItemAlso`, buf)
             FfiConverterOptionalULong.write(value.`regular`, buf)
     }
 }
@@ -22349,6 +22364,10 @@ data class ProfilesConfig (
     , 
     var `limits`: Limits
     , 
+    /**
+     * this device's largest Argon2id memory in KiB (spec §7.5): 1,048,576 (1 GiB) on a desktop, 262,144 (256 MiB) on a phone
+     * and in a browser (review D-1); an envelope or an export above it is `ProfileKdfTooLarge` before any KDF runs
+     */
     var `kdfMaxKib`: kotlin.UInt
     
 ){
@@ -23745,7 +23764,8 @@ data class StepGas (
     var `gas`: kotlin.ULong?
     , 
     /**
-     * the bound of its regular part (EIP-8037): the table's; the estimate, whole, where the table has no row
+     * the bound of its regular part (EIP-8037): the table's, plus the estimate's excess over the table's figure (review B-1);
+     * the estimate, whole, where the table has no row
      */
     var `regularGas`: kotlin.ULong?
     
