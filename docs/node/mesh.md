@@ -524,6 +524,14 @@ column holds `token_of`. Fee checks use the **effective** fee as `FeePolicy.comp
 (gas drain), and a NONE-mode intent with a huge `fee` field passes `min_fee`. Partners must register their tokens on our
 node before we submit for them; the gateway and the job API apply the same registered-token gate.
 
+Operator note, TON (review X-5): on TON the payer's account is its jetton wallet, derived from the payer, the master and
+the wallet code's hash and depth that the node's chain information holds per master (`wallet_codes`). The contracts and
+these rows change together: a TON redeploy (new code, as the Tolk port of 2026-11-29: every master, wallet and router
+address and the wallet code's hash and depth are new) replaces the token rows and their `wallet_codes` rows in the same
+step. A row left from the old build fails the derivation for every intent of that token: the node then only forwards it
+(no submit, no error to the payer), which is fail closed but silent. All chains are test-only: no migration, only the
+replacement.
+
 <a id="NODE-MESH-19"></a>**NODE-MESH-19** — **Fee-0 intents are allowed; the acceptance policy decides.** A policy may
 set `min_fee = 0`; relayers are mostly paid outside the intent ([NODE-MESH-05](#NODE-MESH-05)). No rule filters fee 0
 by itself.
