@@ -45,6 +45,20 @@ pub fn example_witness() -> WithdrawWitness {
     }
 }
 
+/// The prover's blinding randomness: 32 fresh bytes from the operating system (E-5: a fixed seed gives equal blinders
+/// across proofs, so the proofs are not zero knowledge). Feature `fixed-seed` fixes it, for the committed fixtures only.
+pub fn prover_rng() -> ChaCha20Rng {
+    if cfg!(feature = "fixed-seed") {
+        return ChaCha20Rng::seed_from_u64(7);
+    }
+    let mut s = [0u8; 32];
+    use std::io::Read;
+    std::fs::File::open("/dev/urandom")
+        .and_then(|mut f| f.read_exact(&mut s))
+        .expect("fresh randomness");
+    ChaCha20Rng::from_seed(s)
+}
+
 pub fn setup(c: &PlonkCircuit<Fr>) -> (ProvingKey<Bls12_381>, VerifyingKey<Bls12_381>) {
     let mut rng = ChaCha20Rng::seed_from_u64(1);
     let srs =

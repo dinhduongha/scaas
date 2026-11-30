@@ -3,7 +3,8 @@
 guard of the withdraw circuit, the pool harness and the verifier, each killed by its named test, through scripts/capped,
 on scripts/mutant_guard.py via runs/mutants_lib.py (ARCH-POS-23). `forge` is the pinned Foundry 1.9.0 first in PATH.
 ZANON_PART=rs|sol python3 runs/2026-11-30-zether-anonymity-mutants.py check | run [name...]
-(one part per call keeps each run under ten minutes; each part writes its own -mutants.txt)."""
+(one part per call keeps each run under ten minutes; each part writes its own -mutants.txt). The Z2c records are
+`-z2c-{rs,sol}-mutants.txt`; the review's fix round writes `-fix-{rs,sol}-mutants.txt`."""
 
 import os
 import sys
@@ -31,11 +32,18 @@ def sol(test):
 
 
 C = "clients/zether-prover/research/anonymity/src/circuit.rs"
+S = "clients/zether-prover/research/anonymity/src/spike.rs"
 P = "smartcontracts/evm/test/research/zether-anonymity/ZetherPoolSpike.sol"
 V = "smartcontracts/evm/test/research/zether-anonymity/PlonkVerifierBls.sol"
 FX_RECIPIENT = "address(0x1111111111111111111111111111111111111111)"
 FX_RELAYER = "address(0x2222222222222222222222222222222222222222)"
 MUTANTS = [
+    (
+        "prover: the blinding seed fixed without the feature",
+        [(S, '    if cfg!(feature = "fixed-seed") {\n', "    if true {\n")],
+        rs("prover_seed_is_fresh"),
+        "prover_seed_is_fresh",
+    ),
     (
         "circuit: no root equality",
         [(C, "    c.enforce_equal(cur, root)?;\n", "")],
@@ -107,7 +115,7 @@ MUTANTS = [
 if __name__ == "__main__":
     part = os.environ.get("ZANON_PART", "rs")
     main(
-        f"z2c-{part}",
-        [m for m in MUTANTS if m[0].startswith("circuit") == (part == "rs")],
+        f"fix-{part}",
+        [m for m in MUTANTS if m[1][0][0].endswith(".rs") == (part == "rs")],
         prefix="2026-11-30-zether-anonymity",
     )

@@ -7,15 +7,13 @@ use ark_serialize::CanonicalSerialize;
 use jf_plonk::proof_system::{PlonkKzgSnark, UniversalSNARK};
 use jf_plonk::transcript::SolidityTranscript;
 use jf_relation::{Arithmetization, Circuit, PlonkCircuit};
-use rand_chacha::rand_core::SeedableRng;
-use rand_chacha::ChaCha20Rng;
 use serde_json::json;
 use std::path::PathBuf;
 use zether_anonymity_spike::circuit::{
     build, constrain, ctx, leaf, owner, Poseidon, WithdrawWitness,
 };
 use zether_anonymity_spike::soliditygen::{fr_hex, poseidon_sol, proof_bytes, vk_sol};
-use zether_anonymity_spike::spike::{example_witness, setup};
+use zether_anonymity_spike::spike::{example_witness, prover_rng, setup};
 
 type Snark = PlonkKzgSnark<Bls12_381>;
 
@@ -51,7 +49,11 @@ fn main() {
 
     let c = build(&pos).unwrap();
     let (pk, vk) = setup(&c);
-    let mut rng = ChaCha20Rng::seed_from_u64(7);
+    assert!(
+        cfg!(feature = "fixed-seed"),
+        "bin/gen writes reproducible fixtures: run it with --features fixed-seed"
+    );
+    let mut rng = prover_rng();
     let mut fx = json!({});
     for (name, wit) in [("positive", &pos), ("full", &full)] {
         let ci = build(wit).unwrap();

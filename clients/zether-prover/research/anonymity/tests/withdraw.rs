@@ -6,19 +6,16 @@ use ark_ff::One;
 use jf_plonk::proof_system::{PlonkKzgSnark, UniversalSNARK};
 use jf_plonk::transcript::SolidityTranscript;
 use jf_relation::Circuit;
-use rand_chacha::rand_core::SeedableRng;
-use rand_chacha::ChaCha20Rng;
 use zether_anonymity_spike::circuit::{build, constrain, Poseidon, WithdrawWitness};
 use zether_anonymity_spike::poseidon::hash2;
-use zether_anonymity_spike::spike::{example_witness, setup};
+use zether_anonymity_spike::spike::{example_witness, prover_rng, setup};
 
 type Snark = PlonkKzgSnark<Bls12_381>;
 
 fn prove_verify(wit: &WithdrawWitness, verify_pi: &[Fr]) -> Result<(), jf_plonk::PlonkError> {
     let c = build(wit).expect("satisfiable circuit");
     let (pk, vk) = setup(&c);
-    let mut rng = ChaCha20Rng::seed_from_u64(7);
-    let proof = Snark::prove::<_, _, SolidityTranscript>(&mut rng, &c, &pk, None)?;
+    let proof = Snark::prove::<_, _, SolidityTranscript>(&mut prover_rng(), &c, &pk, None)?;
     Snark::verify::<SolidityTranscript>(&vk, verify_pi, &proof, None)
 }
 
@@ -110,4 +107,20 @@ fn context_changed_fails() {
     let mut pi = wit.public_inputs();
     pi[5] += Fr::one();
     assert!(prove_verify(&wit, &pi).is_err());
+}
+
+/// E-5: the prover's blinding comes from fresh randomness, so two proofs of one statement differ (a fixed seed gives
+/// equal blinders across proofs, and zero knowledge is gone); feature `fixed-seed` only for the committed fixtures.
+#[cfg(not(feature = "fixed-seed"))]
+#[test]
+fn prover_seed_is_fresh() {
+    let wit = example_witness();
+    let c = build(&wit).unwrap();
+    let (pk, _) = setup(&c);
+    let a = Snark::prove::<_, _, SolidityTranscript>(&mut prover_rng(), &c, &pk, None).unwrap();
+    let b = Snark::prove::<_, _, SolidityTranscript>(&mut prover_rng(), &c, &pk, None).unwrap();
+    assert_ne!(
+        a.wires_poly_comms[0], b.wires_poly_comms[0],
+        "two proofs of one statement are identical: the prover seed is fixed"
+    );
 }
