@@ -1,0 +1,26 @@
+PQZ pool hash, Codex re-review (e9392cebd), row RR-18 (P3): gen_params.py --check accepted two vector edits.
+Research code, UNAUDITED. Full outputs local (runs/rr18-*.log, git-ignored). Forge 1.9.0, isolate = true.
+Changes: gen_params.py kat_check requires exactly five tree leaves and six roots (the empty root and the roots after
+1..5 inserts; was: roots = leaves + 1, any count) and pins the sponge rows' (tag, input length) cases (PQP-11's uses
+(1, 19), (2, 8), (3, 8), (4, 10), (5, 8), (6, 1), (8, 8) and the spike's earlier (1, 26), (2, 16); was: the tag set
+only). The exact tagged-compression and tree-root checks of ALL-25 are kept. No vector, constant or generated file
+changes.
+
+red lines (before the fix; mutated copies of the n2304-kmax4096 vectors in a temp dir, the driver kept outside the
+repository):
+  gen_params.kat_check: "final leaf and root dropped: 0 refused", "19-word tag-1 leaf -> 26-word copy: 0 refused"
+  (positive control: 0 refused)
+after: 1 refused each ("tree shape" / "sponge (tag, length) cases"); positive control 0 refused
+
+step | rc | counts
+gen_params.py --check | 0 | every file byte-identical; per set and variant 12 permutations, 4 compressions, 9 sponges, 5 tagged compressions, 1 lineage row, 6 tree roots, 0 differ
+cargo test --release --test hash, 3 sets x 2 variants | 0 | 12 passed each
+cargo clippy --all-targets -D warnings (n2304-kmax4096) | 0 | clean
+forge test test/research/pool/* | 0 | 6 suites x 8 passed
+format | 0 | ruff 0.17.6 (uvx) format --check + check gen_params.py ok; format.sh --check rust sol ok (24 parts)
+mutants (one change each, then restored) | - | 5/5 killed:
+  M1 sponge-case check disabled: 26-word copy accepted
+  M2 tag-1 input length read as 19: positive control refused
+  M3 tree count back to roots = leaves + 1: final leaf and root dropped accepted
+  M4 roots count off by one (6 -> 5): positive control refused
+  M5 TREE_LEAVES = 4: positive control refused

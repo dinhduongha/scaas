@@ -1,0 +1,37 @@
+PQZ anonymity spike R3: the pool relations per parameter set, each at its PQZH Ligero preset (Params::proven of the set)
+command: CARGO_INCREMENTAL=0 scripts/capped cargo build ... --features set-<set> --bin pool_measure; scripts/capped
+target/release/pool_measure --insert <the set's worst measured insert, runs/2026-11-30-r3-forge.txt>
+tree: the R3 relations commit (base 5f266d66e, code unchanged since); full output local (runs/r3-measure-<set>.log, git-ignored)
+tags and gas rule as runs/2026-11-30-r1-measure.txt (precompile 3,322,000, the R_REG PQZH calibrated row, at every set; the
+provisional rows of pqz-core/nethermind/chain/engine-pqz-provisional-<n>.json are 3,504,000 / 4,319,000 at every set; the
+op 1 rows of the merged deposit are the set's, pqz-core/params/sets/README.md). No timing.
+n2048-kmax1024: runs/2026-11-30-r1-measure.txt (kept as measured). n2816-kmax65536: no PQZH (set.toml pqzh = false; no
+Ligero preset) and x^3 is not a permutation of its field (gcd(3, q - 1) = 3): not run.
+
+== n2304-kmax4096 (the default set)
+set n2304-kmax4096; execution of an insert 5629300
+preset n 45752 k 952 t 120 l 831; precompile 3322000; cap 2^24 with 1000000 headroom
+relation | rows m | triples | proof bytes | bound | soundness bits | calldata | regular gas | fits
+(a) withdraw, public amount, ALL | 38 | 24 | 186968 | 189688 | 127.40 | 187516 | 12016024 | yes
+(a) + proven insert | 59 | 38 | 201054 | 204808 | 127.40 | 201602 | 12917528 | yes
+(b) withdraw + association tree | 59 | 38 | 201800 | 204808 | 127.40 | 202348 | 12965272 | yes
+(a') hidden withdraw step A (c_w) | 38 | 24 | 186456 | 189688 | 127.40 | 187004 | 11983256 | yes
+(c) R_NOTE_IN | 61 | 53 | 202920 | 206248 | 127.40 | 206489 | 13230296 | yes
+(d) R_NOTE_OUT (step B) | 61 | 53 | 203368 | 206248 | 127.40 | 222252 | 14239128 | yes
+(e) merged hidden withdraw (A + B, one circuit) | 95 | 75 | 227176 | 230728 | 127.40 | 246412 | 15785368 | edge (< 1 M headroom)
+(e) merged deposit (op 1 + R_NOTE_IN, one transaction) [computed] | calldata 276509 | standard 21425124, floor 17711576 | regular gas 21425124 | fits false
+hidden withdraw as two transactions (a') + (d) [computed]: regular gas 26222384
+
+== n2560-kmax16384
+set n2560-kmax16384; execution of an insert 5737276
+preset n 32756 k 817 t 122 l 694; precompile 3322000; cap 2^24 with 1000000 headroom
+relation | rows m | triples | proof bytes | bound | soundness bits | calldata | regular gas | fits
+(a) withdraw, public amount, ALL | 44 | 28 | 197732 | 200932 | 127.55 | 198280 | 12704920 | yes
+(a) + proven insert | 71 | 46 | 220113 | 223990 | 127.55 | 220661 | 14137304 | yes
+(b) withdraw + association tree | 71 | 46 | 220310 | 223990 | 127.55 | 220858 | 14149912 | yes
+(a') hidden withdraw step A (c_w) | 44 | 28 | 197508 | 200932 | 127.55 | 198056 | 12690584 | yes
+(c) R_NOTE_IN | 83 | 72 | 231646 | 234238 | 127.55 | 235215 | 15068760 | yes
+(d) R_NOTE_OUT (step B) | 80 | 70 | 227160 | 231676 | 127.55 | 248092 | 15892888 | edge (< 1 M headroom)
+(e) merged hidden withdraw (A + B, one circuit) | 119 | 95 | 260257 | 264982 | 127.55 | 281541 | 18033624 | no
+(e) merged deposit (op 1 + R_NOTE_IN, one transaction) [computed] | calldata 310995 | standard 22172716, floor 19918680 | regular gas 22172716 | fits false
+hidden withdraw as two transactions (a') + (d) [computed]: regular gas 28583472

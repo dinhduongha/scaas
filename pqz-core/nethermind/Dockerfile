@@ -1,4 +1,5 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1.29@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+# (the frontend pinned by digest like every image below, review S-3; the 1.29 the pinned builds resolved. Review by 2026-12-31.)
 # P6f D13: scaas/nethermind-pqz:2.2.0-pqz<n> = the pinned Nethermind 2.2.0 image + /nethermind/plugins/{Nethermind.Pqz.dll,
 # libpqz_ffi.so, NOTICE-pqz.txt, NOTICE-pqz-core.txt, LICENSE-lazer.txt}. Built locally by build-image.sh (context = the repo root), never pushed. Targets:
 #   ffi   - libpqz_ffi.so (release, features pqzl-rust + set-$PQZ_SET, no prove, no test-hooks)
@@ -12,9 +13,14 @@
 # Moves to the first stable Nethermind release on the 10 line whose runtime is >= 10.0.15 (ref.sh, harness.sh,
 # leak/run.sh, NOTICE-pqz.txt with it). Review by 2026-12-31.
 ARG BASE=nethermind/nethermind:2.2.0@sha256:5cc0061e6a317e9249e1e1f537a0a40a2036525c62f1cb250943432f4c000a38
-# rust:1.100.1-* is not published yet (2026-11-29): the 1.100.0 image by digest, and rustup installs the pinned 1.100.1
-# below (rustup checks every component against the sha256 of the 1.100.1 channel manifest)
+# rust:1.100.1-* is not published yet (2026-11-29, still not on 2026-11-30): the 1.100.0 image by digest, and rustup
+# installs the pinned 1.100.1 below; the installed toolchain is then pinned by digest (RUST_TOOLCHAIN_SHA256: the sha256
+# over `sha256sum` of every file of its sysroot, sorted by path, except lib/rustlib/components, which lists the components
+# in the order rustup finished installing them; review F-4, S2-1), so a different compiler fails the build before it
+# compiles anything, and the same compiler passes whatever the download order. Moves to rust:1.100.1-trixie@sha256:… and drops the rustup step once that image is
+# published (review by 2026-12-31).
 ARG RUST=rust:1.100.0-trixie@sha256:e84068000361bf3d4a5ba2b7647f62893528b1eb9f847d7a23b493f5ce8ea254
+ARG RUST_TOOLCHAIN_SHA256=11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a
 ARG SDK=mcr.microsoft.com/dotnet/sdk:10.0.404-resolute@sha256:2d64f50ba64d62b05c0154d81a219f18f0dc5e71cb6c852199d4022edf4daec9
 ARG PQZ_SET=n2304-kmax4096
 
@@ -26,13 +32,16 @@ FROM scratch AS ffisrc
 COPY . /
 
 FROM ${RUST} AS rust
-# clang pinned to exact Debian 13 versions (review W-G, 2026-10-19; Debian 12 -> 13 with Rust 1.100.1, 2026-11-29); a
-# version the archive no longer serves fails the build
-RUN apt-get update && apt-get install -y --no-install-recommends clang=1:19.0-63 clang-19=1:19.1.7-3+b1 \
-      libclang-cpp19=1:19.1.7-3+b1 libllvm19=1:19.1.7-3+b1 && rm -rf /var/lib/apt/lists/*
+ARG RUST_TOOLCHAIN_SHA256
+# No clang: the node's library is built --no-default-features --features pqzl-rust (no C backend, ffi/build.rs compiles
+# no C), so the library follows the base image's link environment (its gcc / binutils / glibc, pinned by its digest)
+# and the toolchain below (review S-2: the clang 19 step guarded nothing here and was removed).
 # = the root rust-toolchain.toml (ARCH-POS-12); the ffi build needs no wasm32 target
 ENV RUSTUP_TOOLCHAIN=1.100.1 CARGO_BUILD_JOBS=2
-RUN rustup toolchain install 1.100.1 --profile minimal && rustc --version
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+RUN rustup toolchain install 1.100.1 --profile minimal && rustc --version \
+ && D=$(cd "$(rustc --print sysroot)" && find . -type f ! -path ./lib/rustlib/components -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1) \
+ && echo "rust toolchain 1.100.1 sha256 $D" && [ "$D" = "$RUST_TOOLCHAIN_SHA256" ]
 WORKDIR /src
 COPY --from=ffisrc /LICENSE ./
 COPY --from=ffisrc /pqz-core/pqzl/check_symbols.sh pqz-core/pqzl/

@@ -27,7 +27,9 @@ public static class SelfTest
     // build: features pqzl-rust + set-<set>, no prove, no test-hooks). The plugin refuses to start with any other
     // library; build-image.sh reads the set's line and refuses an image whose freshly built library differs. A library
     // change = a reviewed new value here. The values above: the dev tree 45bd7d47c built on rust:1.100.0-trixie with rustc
-    // 1.100.1 and clang 19.1.7 (deps round 2026-11-29, two builds each, the same hash; runs/2026-11-29-rust-1.100.1-pins.txt); before them the 3zh-core tree (group 1's pqz-core fixes; n2304-kmax4096 in
+    // 1.100.1 and clang 19.1.7 (deps round 2026-11-29, two builds each, the same hash; runs/2026-11-29-rust-1.100.1-pins.txt,
+    // whose build context was the lane's work tree), rebuilt from a commit's archive with ffi-hashes.sh, no clang and the
+    // toolchain pinned by digest, the same four values (wave-2 review fixes, runs/2026-11-30-pins-review-fixes.txt); before them the 3zh-core tree (group 1's pqz-core fixes; n2304-kmax4096 in
     // 2fe8f49e0, the other three in group 2, runs/2026-11-15-3zh-core-pins.txt); before them the three-key round tree (branch pqz-three-keys, PQZL v6,
     // PQZL_SPLIT_ID with R_TXS, PQZH v4; runs/2026-11-13-three-keys-pins.txt); before them the review 3w fix round tree (branch pqz-3w-fix, the S2+S3
     // commit b5ffca74; runs/2026-11-13-3w-pins.txt); before them the R0 review fix part b tree (branch pqz-r01, logs
@@ -42,7 +44,8 @@ public static class SelfTest
         return Convert.ToHexStringLower(o);
     }
 
-    public static string LibrarySha256() => Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(PqzNative.LibraryPath)));
+    /// <summary>The SHA-256 of the bytes the plugin loads (<see cref="PqzNative.Image"/>, review F-10).</summary>
+    public static string LibrarySha256() => Convert.ToHexStringLower(SHA256.HashData(PqzNative.Image));
 
     /// <summary>The library's SHA-256 if it equals <paramref name="expected"/>, else an exception (the plugin's
     /// <c>PQZ-REFUSE</c>).</summary>

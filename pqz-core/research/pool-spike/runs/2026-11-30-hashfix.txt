@@ -1,0 +1,38 @@
+PQZ pool hash, hash review fix round (Codex review CF-2, CF-7, CF-9, CF-11; owner ruling on the tagged compression).
+Research code, UNAUDITED. Full outputs local (runs/hashfix-*.log, git-ignored). Forge 1.9.0, isolate = true.
+Changes: hash.rs tcompress C_tag(x, y; dom) = C(x, y + capacity(tag, 16, dom)), tags 7-11, insert_frontier with
+TreeFull at 2^32; kat.rs rows for every tag the spec uses (sponge 1/19, 2/8, 5, 6, 8 beside the spike's rows; tagged
+compression 7, 9, 10, 11); PoolHashBase.sol: the empty root at construction, TreeFull, the harness sponge refuses a word
+>= q, tagged-compression rows; gen_params.py --check evaluates the tagged-compression rows; pool_measure.rs SIS node
+price from the set's bits (135,283 at 46 bits; the SIS record's rows are floor-bound and stand).
+
+red lines (before the fix):
+  cargo test --test hash: tree_full_at_depth_32 "assertion `left == right` failed: index 2^32 accepted"
+  cargo test --test hash: vectors_cover_every_tag_in_use "no sponge row "tag": 1, "len": 19,"
+  forge PoolHashN2304: test_treeRoots "root() before the first insert: 0 != 15076516287896"
+  forge PoolHashN2304: test_treeFullAtDepth32 "next call did not revert as expected"
+  forge PoolHashN2304: test_spongeRefusesNonCanonical "next call did not revert as expected"
+  forge PoolHashN2304: test_kat "sponge rows: 4 < 9" (vectors not yet regenerated)
+
+step | rc | counts
+pool_kat write, 3 sets x 2 variants | 0 | 6 vector files regenerated (generator output, not hand-edited)
+gen_params.py --check | 0 | every file byte-identical; per set and variant 12 permutations, 4 compressions, 9 sponges, 4 tagged compressions, 0 differ
+cargo test --test hash, 3 sets x 2 variants | 0 | 10 passed each
+cargo test (all), n2304-kmax4096, POOL_LAYOUT=L3 | 0 | hash 10, lig 2, mutants 2, neg 15, ragequit 3, recover 1, shape 4, sis 1 passed
+cargo clippy --all-targets -D warnings (n2304-kmax4096) | 0 | clean
+forge test test/research/pool/* | 0 | 6 suites x 7 passed
+format.sh --check rust py sol | 0 | ok
+mutants (one change each, then restored) | - | 7/7 killed:
+  R1 Rust guard idx >> DEPTH > 1 (accepts 2^32): tree_full_at_depth_32 FAILED
+  R2 Rust tcompress without the capacity shift: sponge_and_tagged_compression_identities, kat_file_matches FAILED
+  S1 Solidity guard > 1: test_treeFullAtDepth32 FAIL
+  S2 Solidity constructor root removed: test_treeRoots FAIL
+  S3 Solidity sponge check > q (q accepted): test_spongeRefusesNonCanonical FAIL
+  S4 harness tagged compression without the shift: test_kat FAIL (tcompress 0)
+  P1 gen_params.py tagged compression without the shift: --check "4 differ" per set, rc 1
+
+gas [measured], first insert of a depth-32 storage tree, before -> after the TreeFull guard (+19 each):
+  n2304-kmax4096 MDS 5,545,492 -> 5,545,511; P2 3,988,468 -> 3,988,487
+  n2560-kmax16384 MDS 5,653,468 -> 5,653,487; P2 4,096,444 -> 4,096,463
+  n2048-kmax1024 MDS 5,437,540 -> 5,437,559; P2 3,880,516 -> 3,880,535
+  permutations unchanged (138,147 / 89,490 / 141,519 / 92,862 / 134,775 / 86,118)

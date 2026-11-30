@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using Nethermind.Core;
 using Nethermind.Serialization.Json;
@@ -61,8 +62,17 @@ public class PqzPrecompileTests
     public void Library_sha256_is_compared_with_the_reviewed_value()
     {
         // review W-G (2026-10-19): the plugin refuses a library whose SHA-256 is not the reviewed one; build-image.sh
-        // reads the same constant from SelfTest.cs with this pattern
-        Assert.That(SelfTest.CheckedLibrarySha256(SelfTest.LibrarySha256()), Is.EqualTo(SelfTest.LibrarySha256()));
+        // reads the same constant from SelfTest.cs with this pattern. Review S2-4: against the set's pinned value, never
+        // the library with itself; PQZ_EXPECT_PINNED=1 (the pins runs) requires the loaded library to be the pinned one,
+        // else a host build (the default) must be refused by name.
+        string sha = SelfTest.LibrarySha256();
+        if (sha == SelfTest.ExpectedLibrarySha256) Assert.That(SelfTest.CheckedLibrarySha256(), Is.EqualTo(sha));
+        else
+        {
+            Assert.That(Environment.GetEnvironmentVariable("PQZ_EXPECT_PINNED"), Is.Not.EqualTo("1"), $"PQZ_EXPECT_PINNED=1: {PqzNative.LibraryPath} sha256 {sha} is not the set's pinned library");
+            Exception? r = Assert.Throws<InvalidOperationException>(() => SelfTest.CheckedLibrarySha256());
+            Assert.That(r!.Message, Does.EndWith($"sha256 {sha} != the reviewed {SelfTest.ExpectedLibrarySha256}"));
+        }
         Exception? e = Assert.Throws<InvalidOperationException>(() => SelfTest.CheckedLibrarySha256(new string('0', 64)));
         Assert.That(e!.Message, Does.Contain("!= the reviewed " + new string('0', 64)));
         string src = File.ReadAllText(Repo.Path_("pqz-core", "nethermind", "Nethermind.Pqz", "SelfTest.cs"));
@@ -72,6 +82,50 @@ public class PqzPrecompileTests
         Assert.That(m.Single(x => x.Groups[1].Value == SelfTest.Set).Groups[2].Value, Is.EqualTo(SelfTest.ExpectedLibrarySha256));
         Assert.That(m.Select(x => x.Groups[2].Value).Distinct().Count(), Is.EqualTo(4), "a library per set");
         Assert.That(File.ReadAllText(Repo.Path_("pqz-core", "nethermind", "build-image.sh")), Does.Contain(@"ExpectedLibrarySha256 = ""\([0-9a-f]\{64\}\)"";"));
+    }
+
+    [Test]
+    public void The_library_loaded_is_the_bytes_hashed_not_the_file_read_again()
+    {
+        // review F-10: a file replaced between the hash and the load is never what runs (the resolver loads Image)
+        string dir = Directory.CreateTempSubdirectory("pqz-f10-").FullName, before = PqzNative.LibraryDirectory;
+        try
+        {
+            File.Copy(PqzNative.LibraryPath, Path.Combine(dir, "libpqz_ffi.so"));
+            PqzNative.LibraryDirectory = dir;
+            string sha = SelfTest.LibrarySha256();
+            File.WriteAllBytes(PqzNative.LibraryPath, new byte[64]); // replaced after the hash: not a library at all
+            IntPtr h = PqzNative.LoadImage();
+            Assert.That(NativeLibrary.TryGetExport(h, "pqz_max_input", out _), Is.True);
+            Assert.That(SelfTest.LibrarySha256(), Is.EqualTo(sha), "the hash is of the bytes read once");
+        }
+        finally
+        {
+            PqzNative.LibraryDirectory = before;
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [Test]
+    public void A_second_library_loads_its_own_bytes_not_the_first_one()
+    {
+        // review S2-2: glibc finds a loaded object by its name before it opens the file; a memfd closed after the load
+        // frees its /proc/self/fd/<n> name for the next memfd, and a second load would hand back the first library
+        string hooks = Path.Combine(Repo.HooksDir, "libpqz_ffi.so"), before = PqzNative.LibraryDirectory;
+        Assert.That(File.Exists(hooks), "fault-hooks build");
+        try
+        {
+            IntPtr first = PqzNative.LoadImage();
+            Assert.That(NativeLibrary.TryGetExport(first, "pqz_test_panic", out _), Is.False, "the library under test has no test hook");
+            PqzNative.LibraryDirectory = Repo.HooksDir;
+            IntPtr second = PqzNative.LoadImage();
+            Assert.That(NativeLibrary.TryGetExport(second, "pqz_test_panic", out _), Is.True, "the second library's own export");
+            Assert.That(second, Is.Not.EqualTo(first));
+        }
+        finally
+        {
+            PqzNative.LibraryDirectory = before;
+        }
     }
 
     [Test]
