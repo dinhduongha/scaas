@@ -37,6 +37,8 @@ abstract contract PoolTreeBase {
         }
     }
 
+    /// a leaf word >= q reverts (NonCanonical) in the first compression, which undoes the packed frontier write of
+    /// that call: `_pack` only ever keeps words < q < 2^bits (A-3)
     function insert(uint256[8] calldata leaf) external returns (uint256 idx) {
         idx = nextIndex;
         uint256[8] memory cur = leaf;
@@ -149,6 +151,31 @@ abstract contract PoolHashGasBase is Test {
                 assertEq(s[i], want[i], string.concat("sponge ", vm.toString(k)));
             }
         }
+    }
+
+    /// A-3: a word >= q (q, q + 1, 2^256 - 1) is refused by the permutation and by an insert, so one value never has
+    /// two encodings (a nullifier or leaf word x + q); q - 1 in every word is accepted (positive control)
+    function test_refusesNonCanonical() public {
+        uint256 q = _q();
+        uint256[3] memory bad = [q, q + 1, type(uint256).max];
+        uint256[16] memory ok;
+        for (uint256 i; i < 16; ++i) {
+            ok[i] = q - 1;
+        }
+        h.gasPermute(ok, 1);
+        for (uint256 k; k < 3; ++k) {
+            uint256[16] memory s;
+            s[k * 7] = bad[k];
+            vm.expectRevert(bytes4(keccak256("NonCanonical()")));
+            h.gasPermute(s, 1);
+            uint256[8] memory leaf;
+            leaf[k * 3] = bad[k];
+            vm.expectRevert(bytes4(keccak256("NonCanonical()")));
+            h.insert(leaf);
+        }
+        // the packed frontier write of a refused leaf is undone with the call: the tree is unchanged
+        assertEq(h.nextIndex(), 0);
+        assertEq(h.rootIndex(), 0);
     }
 
     /// the storage tree's roots after each insert equal the Rust tree's (the empty root first)

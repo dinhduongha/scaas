@@ -304,9 +304,14 @@ def sol(rf, rp, rcf, rcp, me, mu, zeros):
     o.append("pragma solidity ^0.8.24;\n\n")
     o.append("/// Research spike only (no product code): the pool hash on 16 words in memory, each < q.\n")
     o.append(f"library Poseidon2Q{TAG} {{\n    uint256 internal constant Q = 0x{Q:x};\n\n")
-    o.append("    /// the permutation in place: s[i] < q for every i on entry and on exit\n")
+    o.append("    /// a word >= q: one value would have two encodings (A-3)\n    error NonCanonical();\n\n")
+    o.append("    /// the permutation in place: s[i] < q for every i on entry (else NonCanonical) and on exit\n")
     o.append('    function permute(uint256[16] memory s) internal pure {\n        assembly ("memory-safe") {\n')
     o.append(f"            let q := 0x{Q:x}\n")
+    for i in range(T):
+        a = f"add(s, {hx(32 * i)})" if i else "s"
+        # 0x7ba9e47a = bytes4(keccak256("NonCanonical()")), checked by the forge test
+        o.append(f"            if iszero(lt(mload({a}), q)) {{ mstore(0, shl(224, 0x7ba9e47a)) revert(0, 4) }}\n")
     # external matrix: t = scratch; out_i = sum_j M_ij s_j mod q (16 products of 42-bit words < 2^88)
     o.append("            function me(p, t) {\n")
     for i in range(T):

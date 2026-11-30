@@ -9,10 +9,29 @@ pragma solidity ^0.8.24;
 library Poseidon2QN2560 {
     uint256 internal constant Q = 0x3fffffd7a6479;
 
-    /// the permutation in place: s[i] < q for every i on entry and on exit
+    /// a word >= q: one value would have two encodings (A-3)
+    error NonCanonical();
+
+    /// the permutation in place: s[i] < q for every i on entry (else NonCanonical) and on exit
     function permute(uint256[16] memory s) internal pure {
         assembly ("memory-safe") {
             let q := 0x3fffffd7a6479
+            if iszero(lt(mload(s), q)) { mstore(0, shl(224, 0x7ba9e47a)) revert(0, 4) }
+            if iszero(lt(mload(add(s, 0x20)), q)) { mstore(0, shl(224, 0x7ba9e47a)) revert(0, 4) }
+            if iszero(lt(mload(add(s, 0x40)), q)) { mstore(0, shl(224, 0x7ba9e47a)) revert(0, 4) }
+            if iszero(lt(mload(add(s, 0x60)), q)) { mstore(0, shl(224, 0x7ba9e47a)) revert(0, 4) }
+            if iszero(lt(mload(add(s, 0x80)), q)) { mstore(0, shl(224, 0x7ba9e47a)) revert(0, 4) }
+            if iszero(lt(mload(add(s, 0xa0)), q)) { mstore(0, shl(224, 0x7ba9e47a)) revert(0, 4) }
+            if iszero(lt(mload(add(s, 0xc0)), q)) { mstore(0, shl(224, 0x7ba9e47a)) revert(0, 4) }
+            if iszero(lt(mload(add(s, 0xe0)), q)) { mstore(0, shl(224, 0x7ba9e47a)) revert(0, 4) }
+            if iszero(lt(mload(add(s, 0x100)), q)) { mstore(0, shl(224, 0x7ba9e47a)) revert(0, 4) }
+            if iszero(lt(mload(add(s, 0x120)), q)) { mstore(0, shl(224, 0x7ba9e47a)) revert(0, 4) }
+            if iszero(lt(mload(add(s, 0x140)), q)) { mstore(0, shl(224, 0x7ba9e47a)) revert(0, 4) }
+            if iszero(lt(mload(add(s, 0x160)), q)) { mstore(0, shl(224, 0x7ba9e47a)) revert(0, 4) }
+            if iszero(lt(mload(add(s, 0x180)), q)) { mstore(0, shl(224, 0x7ba9e47a)) revert(0, 4) }
+            if iszero(lt(mload(add(s, 0x1a0)), q)) { mstore(0, shl(224, 0x7ba9e47a)) revert(0, 4) }
+            if iszero(lt(mload(add(s, 0x1c0)), q)) { mstore(0, shl(224, 0x7ba9e47a)) revert(0, 4) }
+            if iszero(lt(mload(add(s, 0x1e0)), q)) { mstore(0, shl(224, 0x7ba9e47a)) revert(0, 4) }
             function me(p, t) {
                 { let a := mul(0xa48480fe99a3, mload(p))
                   a := add(a, mul(0x153a5dbca20e9, mload(add(p, 0x20))))
