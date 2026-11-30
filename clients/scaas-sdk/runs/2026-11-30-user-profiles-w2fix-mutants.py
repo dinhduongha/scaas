@@ -27,7 +27,7 @@ ROWS = f"{CARGO} --features app-core --test app_core -- app_rows_follow_the_clas
 APP = f"{CARGO} --features app-core --test app_core -- prepare_app_call_takes_the_rows_regular_bound"
 PROF = (
     "cd clients/scaas-profile && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 "
-    "--test reseal -- platform_key_left_by_a_reseal_is_removed_at_open"
+    "--features test-hooks --test reseal -- platform_key_left_by_a_reseal_is_removed_at_open"
 )
 PQC = (
     "cd clients/pqchat-core && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 "
