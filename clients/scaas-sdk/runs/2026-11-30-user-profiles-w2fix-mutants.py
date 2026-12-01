@@ -232,8 +232,8 @@ MUTANTS += [
         [
             (
                 RS,
-                '            if kc.delete(&keychain_name(&info.id, "unlock")).is_err() {\n',
-                '            if kc.delete(&keychain_name(&info.id, "unlock")).is_err() || info.id.len() > 0 {\n',
+                "                .delete_if_there(&keychain_name(&info.id, \"unlock\"))\n                .is_err()\n",
+                "                .delete_if_there(&keychain_name(&info.id, \"unlock\"))\n                .is_err()\n                || !info.id.is_empty()\n",
             )
         ],
         RESEAL,
@@ -261,6 +261,11 @@ PQC_CHAIN = (
     "-- --ignored --test-threads 1 chain_tree_session"
 )
 RE = "clients/scaas-rpc/src/error.rs"
+PL = "clients/scaas-profile/src/lib.rs"
+PQC_FAKE_TREE = (
+    "cd clients/pqchat-core && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --test session "
+    "-- a_tree_creation_takes_the_rows_figure"
+)
 PQC_CHAIN_BOUND = PQC_CHAIN.replace("chain_tree_session", "chain_tree_bound")
 MUTANTS += [
     (
@@ -385,6 +390,35 @@ MUTANTS += [
         [(RE, "        && !matches!(c, ", "        && matches!(c, ")],
         "cd clients/scaas-rpc && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --lib endpoint_text_is_capped",
     ),
+    (
+        "R3-C-1: a tree resume without its kept figure",
+        [(TR, "        let gas = gas.and_then(|v| serde_json::from_value::<pt::PqGas>(v).ok());\n",
+          "        let gas = gas.and_then(|v| serde_json::from_value::<pt::PqGas>(v).ok()).filter(|_| false);\n")],
+        PQC_FAKE_TREE,
+    ),
+    (
+        "R3-C-1: the tree creation without its rows' figure (the fake)",
+        [(TR, "                gas = pt::creation_gas(&g, &kind, keys, n_admins).ok();\n", "                gas = pt::creation_gas(&g, &kind, keys, n_admins).ok().filter(|_| false);\n")],
+        PQC_FAKE_TREE,
+    ),
+    (
+        "R3-C-1: a piece without its plan's figure (the fake)",
+        [(TR, "        let prepared = if tx.gas == pt::PqGas::default() {\n", "        let prepared = if tx.gas == tx.gas {\n")],
+        "cd clients/pqchat-core && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --features vectors "
+        "--test tree_scenarios -- a_piece_takes_its_plans_figure",
+    ),
+    (
+        "R3-C-2: a failed read of a platform key counted as not there",
+        [(PL, "        if matches!(\n            self.get(name).map(|v| v.map(zeroize::Zeroizing::new)),\n            Ok(None)\n        ) {\n",
+          "        if !matches!(\n            self.get(name).map(|v| v.map(zeroize::Zeroizing::new)),\n            Ok(Some(_))\n        ) {\n")],
+        PROF,
+    ),
+    (
+        "R2-D-3-reopen: a keychain clean-up deletes an absent item",
+        [(PL, "            return Ok(());\n        }\n        self.delete(name)\n", "        }\n        self.delete(name)\n")],
+        "cd clients/scaas-profile && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 "
+        "--features test-hooks --test reseal -- keychain_deletes_skip_an_absent_item",
+    ),
     # owner 2026-12-01 (the tree-creation ruling, option (a)): the tree creation and its pieces quoted from the tree rows
     (
         "TC-a: a measured figure not used (the estimate, whole)",
@@ -421,7 +455,7 @@ MUTANTS += [
     ),
     (
         "R2-C-1: the open deletes an item that is not there",
-        [(PR, "                && !matches!(kc.get(&unlock).map(|v| v.map(Zeroizing::new)), Ok(None))\n", "")],
+        [(PR, "kc.delete_if_there(&unlock).is_err()", "kc.delete(&unlock).is_err()")],
         PROF,
     ),
     (

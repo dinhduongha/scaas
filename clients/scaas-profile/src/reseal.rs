@@ -255,7 +255,10 @@ impl OpenProfile {
         // spec §7.6: a passphrase change and a KDF raise drop the platform wrap (the new envelope has none) and its key; a
         // failed delete is said (review A-7, plan W7), and the next protected open removes the item
         if let (Some(kc), Some(_)) = (&self.keychain, &env.platform) {
-            if kc.delete(&keychain_name(&info.id, "unlock")).is_err() {
+            if kc
+                .delete_if_there(&keychain_name(&info.id, "unlock"))
+                .is_err()
+            {
                 core.event(ProfileEvent::ProfileKeychainStale);
             }
         }

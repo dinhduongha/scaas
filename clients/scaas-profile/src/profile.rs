@@ -412,7 +412,7 @@ impl Profiles {
     pub(crate) fn remove_keychain(&self, id: &str) -> Result<(), Error> {
         if let Some(kc) = &self.keychain {
             for what in KEYCHAIN_ITEMS {
-                kc.delete(&keychain_name(id, what))?;
+                kc.delete_if_there(&keychain_name(id, what))?;
             }
         }
         Ok(())
@@ -888,10 +888,7 @@ impl Profiles {
             // event said again while it fails (wave-2 review F-8); only an item that is there (review R2-C-1: a keychain may
             // answer the delete of an absent item with an error), a read that fails counted as there
             let unlock = keychain_name(&env.id, "unlock");
-            if env.platform.is_none()
-                && !matches!(kc.get(&unlock).map(|v| v.map(Zeroizing::new)), Ok(None))
-                && kc.delete(&unlock).is_err()
-            {
+            if env.platform.is_none() && kc.delete_if_there(&unlock).is_err() {
                 opened.core.event(ProfileEvent::ProfileKeychainStale);
             }
         }

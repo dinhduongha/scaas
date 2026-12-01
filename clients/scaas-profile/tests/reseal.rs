@@ -50,11 +50,19 @@ fn tmp() -> PathBuf {
 /// The app's keychain; `.1` set: every delete fails (`VaultIo`), nothing removed.
 #[derive(Default)]
 /// A platform keychain: `.1` fails every delete; `.2` answers the delete of an item that is not there with an error (a
-/// native keychain's usual answer, review R2-C-1).
-struct Keychain(Mutex<HashMap<String, Vec<u8>>>, AtomicBool, AtomicBool);
+/// native keychain's usual answer, review R2-C-1); `.3` fails the read of a platform key (`…unlock`; review R3-C-2).
+struct Keychain(
+    Mutex<HashMap<String, Vec<u8>>>,
+    AtomicBool,
+    AtomicBool,
+    AtomicBool,
+);
 
 impl ProfileKeychain for Keychain {
     fn get(&self, name: &str) -> Result<Option<Vec<u8>>, Error> {
+        if self.3.load(SeqCst) && name.ends_with(".unlock") {
+            return Err(Error::VaultIo);
+        }
         Ok(self.0.lock().unwrap().get(name).cloned())
     }
     fn put(&self, name: &str, bytes: &[u8]) -> Result<(), Error> {
@@ -543,10 +551,46 @@ fn platform_key_left_by_a_reseal_is_removed_at_open() {
     kc.put(&unlock, b"k").unwrap();
     kc.1.store(true, SeqCst);
     drop(o);
+    let o = p.open(&id, Some(PASS)).unwrap();
+    assert!(p
+        .drain_events()
+        .contains(&ProfileEvent::ProfileKeychainStale));
+    // review R3-C-2: a read of the item that fails counts as there: its failed delete is said too
+    kc.3.store(true, SeqCst);
+    drop(o);
     let _o = p.open(&id, Some(PASS)).unwrap();
     assert!(p
         .drain_events()
         .contains(&ProfileEvent::ProfileKeychainStale));
+}
+
+/// Review R2-D-3-reopen: a keychain that answers the delete of an absent item with an error (a native keychain's usual
+/// answer) stops no keychain clean-up: `disable_platform` and `hide` of a profile with no platform key, and a profile's
+/// delete (every item it never wrote) succeed; the control, an item there, is deleted.
+#[test]
+fn keychain_deletes_skip_an_absent_item() {
+    let _k = kdf_lock();
+    let kc = Arc::new(Keychain::default());
+    let (p, id, o, _dir) = fresh_with(Some(kc.clone()));
+    o.set_passphrase(PASS, Some(TEST), None, None).unwrap();
+    kc.2.store(true, SeqCst);
+    let unlock = format!("scaas.profile.{id}.unlock");
+    kc.put(&unlock, b"k").unwrap();
+    o.disable_platform().unwrap();
+    assert!(kc.get(&unlock).unwrap().is_none(), "control: deleted");
+    o.disable_platform().unwrap();
+    p.hide(&o, PASS).unwrap();
+    let name = o.info().name;
+    p.delete(
+        &o,
+        name.as_bytes(),
+        Some(scaas_profile::ConfirmDeleteUnbacked {}),
+    )
+    .unwrap();
+    assert!(
+        kc.0.lock().unwrap().keys().all(|k| !k.contains(&id)),
+        "every item of the profile removed"
+    );
 }
 
 /// Review C-1 = F-1 (controller 2026-11-28 call 3; spec §7.2): part `pqchat`'s pruned-epoch watermark is carried by a re-seal

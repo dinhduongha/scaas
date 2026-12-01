@@ -156,6 +156,18 @@ pub trait ProfileKeychain: Send + Sync {
     /// The item removed; an item that is not there is `Ok` (a protected open retries a stale item's removal, review F-8, and
     /// only where `get` finds one, review R2-C-1).
     fn delete(&self, name: &str) -> Result<(), Error>;
+    /// The item removed where it is there: a read that finds none deletes nothing (a keychain may answer the delete of an
+    /// absent item with an error, reviews R2-C-1, R2-D-3-reopen); a read that fails counts as there. Every delete of the
+    /// store goes through it.
+    fn delete_if_there(&self, name: &str) -> Result<(), Error> {
+        if matches!(
+            self.get(name).map(|v| v.map(zeroize::Zeroizing::new)),
+            Ok(None)
+        ) {
+            return Ok(());
+        }
+        self.delete(name)
+    }
 }
 
 /// The keychain item `what` of profile `id`: `scaas.profile.<id>.<what>` (spec §5, §7.1, §7.2).
