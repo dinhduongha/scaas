@@ -1291,7 +1291,12 @@ The round `gas-8037` carries it out:
   still only lower them); `FeeAboveCap` and the quoted maximum cost count regular + state gas. Without a measured row the
   SDK keeps the whole estimate as the regular figure (the safe side) and the quote says so; the SCaaS chain profiles opt
   in to the reference table by default.
-- **Node.** Lane caps, gateway quotes and estimates apply the same two limits.
+- **Node.** Lane caps, gateway quotes and estimates apply the same two limits. BUILT (checked in the round's T6, no
+  change needed): under Amsterdam the regular part is held to 2^24 by the calldata-floor check before any simulation and by
+  the chain's own simulation, and the estimate (regular + state) + 20 % is bounded by `max_gas_per_tx`, the block gas limit
+  and 2^32 − 1, never by 2^24 ([submit-lanes.md](node/submit-lanes.md#amsterdam-gas), `guard::gas_capped`); a relayed PQ
+  registration splits on the same total; a relay-fee job's quote is that gas limit (regular + state, the charged gas) × the
+  max fee per gas ([submit-lanes.md](node/submit-lanes.md#relay-fee-lane)).
 - **Measured again, every contract and entry** (EVM; PQZ at the four sets): per entry the old figure, regular, state and
   regular + state, and per chain profile whether it fits; `reference.json`, `sdk_gas.json` and the forge pins
   regenerated, each pin naming what it pins, old → new in the commit.
@@ -1389,7 +1394,7 @@ The round `gas-8037` carries it out:
 the tree's size per session (with `TREE_CHANGES_MAX` 8 at 1,024 and the ML-DSA-87 refusal), `PqzAuth.proofHash` and
 `addPathList` in pages BUILT with their clients and vectors, UNAUDITED; no combined entry was missing (T2's findings); the
 TreeKEM rows regenerated and B-4 BUILT (T4), the reference table unchanged; the splits re-evaluated with no rule changed
-(T5); the node's limits (T6) and the round-end matrix (T7) PLANNED (the plan's resume point).
+(T5); the node's two limits checked, already BUILT (T6); the round-end matrix (T7) PLANNED (the plan's resume point).
 **Why.** The SDK held whole estimates to 2^24 where only regular gas is capped (the user-profiles W8 e2e on anvil 1.9.0:
 a UA registration of 5.998 M regular + 15.23 M state refused), and every figure pinned before EIP-8037's state gas was
 counted needs its split.
