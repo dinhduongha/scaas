@@ -8,9 +8,10 @@ clients/scaas-sdk/gas/gas-8037-table.json. Nothing it reads is changed (the pins
 
   python3 -I clients/scaas-sdk/gas/gas8037_table.py           write the table
   python3 -I clients/scaas-sdk/gas/gas8037_table.py --self-check
+  python3 -I clients/scaas-sdk/gas/gas8037_table.py --check    the committed table equals what the inputs give
 
-Limits per profile (controller call, ARCH-POS-33): the regular cap is 2^24 (EIP-7825; every EVM target runs Amsterdam),
-lowered by a profile's own `txGasCap` below it; the total cap is the block gas limit, lowered by a `txGasCap` above 2^24
+Limits per chain profile (controller call, ARCH-POS-33): the regular cap is 2^24 (EIP-7825; every EVM target runs Amsterdam),
+lowered by a chain profile's own `txGasCap` below it; the total cap is the block gas limit, lowered by a `txGasCap` above 2^24
 (Arbitrum's 32 M, Moonbeam's 52 M: a transaction's whole gas there). Polkadot Hub is left out (its gas is no Ethereum
 gas, NET-EVM-17). The SCaaS testnet's block: 200,000,000 (its config, the M20 runner's TargetBlockGasLimit).
 """
@@ -29,7 +30,7 @@ CAP = 2**24
 SETS = ["n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384", "n2816-kmax65536"]
 
 
-def profiles():
+def chain_profiles():
     p = {"scaas-testnet": (CAP, 200_000_000), "block-60M": (CAP, 60_000_000), "block-200M": (CAP, 200_000_000)}
     for f in sorted(glob.glob(os.path.join(EVM, "src", "chains", "*", "chain-profile.json"))):
         key = os.path.basename(os.path.dirname(f))
@@ -53,7 +54,7 @@ def row(name, regular, state, old=None, old_kind=None, **extra):
 
 
 def misfit(r, prof):
-    """The profiles where the row does not fit: `regular` over the cap, or `total` over the block."""
+    """The chain profiles where the row does not fit: `regular` over the cap, or `total` over the block."""
     out = []
     for k, (reg, tot) in prof.items():
         why = []
@@ -180,7 +181,7 @@ def proofhash_rows():
 
 
 def build():
-    prof = profiles()
+    prof = chain_profiles()
     rows = sdk_rows() + reference_rows()
     for s in SETS:
         rows += pqz_rows(s)
@@ -193,7 +194,7 @@ def build():
     return {
         "format": "scaas.gas-8037-table",
         "source": "clients/scaas-sdk/gas/gas8037_table.py (round gas-8037, plan task 2); forge 1.9.0, isolate = true",
-        "profiles": {k: {"regular_cap": a, "total_cap": b} for k, (a, b) in prof.items()},
+        "chain_profiles": {k: {"regular_cap": a, "total_cap": b} for k, (a, b) in prof.items()},
         "rows": rows,
         "proof_hash": proofhash_rows(),
     }
@@ -205,7 +206,7 @@ def self_check():
     assert r["total"] == 66_000_000
     assert misfit(r, p) == ["a:total", "b:total", "c:regular"], misfit(r, p)
     assert misfit(row("y", CAP, 0), p) == ["c:regular"]
-    pr = profiles()
+    pr = chain_profiles()
     assert pr["arbitrum-mainnet"] == (CAP, 32_000_000) and pr["moonbeam-mainnet"] == (CAP, 52_000_000)
     print("self-check ok")
 
@@ -213,6 +214,11 @@ def self_check():
 if __name__ == "__main__":
     if "--self-check" in sys.argv:
         self_check()
+    elif "--check" in sys.argv:
+        with open(OUT) as fh:
+            same = json.load(fh) == build()
+        print("[table] check " + ("ok" if same else f"FAILED: {os.path.relpath(OUT, ROOT)} differs; regenerate it"))
+        sys.exit(0 if same else 1)
     else:
         t = build()
         with open(OUT, "w") as fh:
