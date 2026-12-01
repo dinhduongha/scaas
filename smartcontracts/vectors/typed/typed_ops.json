@@ -15156,8 +15156,8 @@
       "structHash": "0xef9e8e0c6cc8670c8a8431a893a88aa6008ca8fd0b7c206e19494de7d8dadd7b"
     },
     "PqzAuth": {
-      "typeString": "PqzAuth(uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash)",
-      "typehash": "0x380b0de633c2ea09a49e310934f44bd07cd4068117b4bc523553757742644e6f",
+      "typeString": "PqzAuth(uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,bytes32 proofHash)",
+      "typehash": "0x9994af6d716e7f94357cfdb13abfb310f4d7f424bfdb5bc0857f3596cd2896b6",
       "on": [
         "NormalPqzToken",
         "WrappedPqzToken"
@@ -15273,6 +15273,10 @@
           {
             "name": "bodyHash",
             "type": "bytes32"
+          },
+          {
+            "name": "proofHash",
+            "type": "bytes32"
           }
         ]
       },
@@ -15286,8 +15290,8 @@
             "salt": "0xfd5ae6a2375e412f1c037047add923e138f84c83e565e12d4000707f3d0eabcc"
           },
           "domainSeparator": "0x4f03b657cd3a8ec2e49a50ab9270f6f85d8079c367aeb832d2a9b1b328c9c89f",
-          "digest": "0x61cae0127b4ea2bc59631c73bb29164451e4181f602d7437f19d5057f630b6be",
-          "signature": "0x7944f6c5876fe7603a946be5ae649d3757d916a8d07f6bc0703618844047faa51c48e08e92bea319a2c6ba8fd54fa77a661991d3ac312ce6fc19dfc3a05f00fe1b"
+          "digest": "0x1260018dd4beb191cc35f73a459394ba677f60d5977d2818817bcb98967f2b56",
+          "signature": "0x912d81c7bd85b85baf20a59016e53b80c563bb32346a167f9581c419f2c87e7c37f11e119c1d4e0f673ccadb160a2484002e641c99d3df165732001881dd32001c"
         }
       },
       "message": {
@@ -15312,9 +15316,10 @@
         "binding": "0xcbf3139cf7cabdbcce21f32bf99795debf28cd531cee2c9cf84e85263b890b8a",
         "salt": "213000",
         "memoHash": "0x9312985fe760f1cf00365c8ab72517afbb2e8d93c79f3fe3991c7d1bade82b54",
-        "bodyHash": "0xc76b6ade92ff0010005870d4e138c1930a320da1c1ca484b95807e65a56201d6"
+        "bodyHash": "0xc76b6ade92ff0010005870d4e138c1930a320da1c1ca484b95807e65a56201d6",
+        "proofHash": "0x9bf3f36611cb55c0c00ef5f4ac5de26d45f78c07fd6045026c604d05ff000062"
       },
-      "structHash": "0x5526de05f259978927fc55c041e596ee1cb94187beac9957de178f0707ff3b17"
+      "structHash": "0x253879256b7aa9a3e6135f159ca72a5bc19afe481b270dbc33809fa40629ad79"
     }
   }
 }

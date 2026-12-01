@@ -248,20 +248,28 @@ def entry_ref(chain_id, chain_uid, token, from_ua, send_counter):
 PQZ_AUTH_TYPEHASH = keccak256(
     b"PqzAuth(uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,"
     b"bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,"
-    b"bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash)"
+    b"bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,"
+    b"bytes32 proofHash)"
 )
 EIP712_DOMAIN_TYPEHASH = keccak256(
     b"EIP712Domain(string name,string version,uint256 chainId,address verifyingContract,bytes32 salt)"
 )
 
 
-def auth_digest(op, stmt):
+# the bytes a vector row's `auth_digest` binds as its proof (pqz-vectors' AUTH_PROOF): a fixed string, not a proof
+AUTH_PROOF = b"pqz-vectors: the proof bytes PqzAuth.proofHash binds (not a proof)"
+
+
+def auth_digest(op, stmt, proof):
     """The typed `PqzAuth` (TS-D19): hashStruct = typehash, op, the 640 header bytes as words, bodyHash = keccak256(stmt[640:]),
-    under the token's domain: name, version 1, and the statement's own chainId, token and chainUid (the salt) words."""
+    proofHash = keccak256(proof) (ARCH-POS-33, owner 2026-11-30), under the token's domain: name, version 1, and the
+    statement's own chainId, token and chainUid (the salt) words."""
     domain = keccak256(
         EIP712_DOMAIN_TYPEHASH, keccak256(b"SCaaS PqzToken"), keccak256(b"1"), stmt[64:96], stmt[96:128], stmt[512:544]
     )
-    return keccak256(b"\x19\x01", domain, keccak256(PQZ_AUTH_TYPEHASH, word(op), stmt[:640], kec(stmt[640:])))
+    return keccak256(
+        b"\x19\x01", domain, keccak256(PQZ_AUTH_TYPEHASH, word(op), stmt[:640], kec(stmt[640:]), kec(proof))
+    )
 
 
 def ct_hash(ct):
@@ -1590,6 +1598,7 @@ def check_statement(j, d):
             )
         debit = OP_BYTE[form.rstrip("0")] <= 2  # only a debit is authorised: a register or disclosure row has no digest
         cmp(bad, f"{form} auth_digest present", "auth_digest" in r, debit)
+        cmp(bad, f"{form} auth_proof", r.get("auth_proof"), AUTH_PROOF.hex() if debit else None)
         for n, idb in IDS.items():
             s = with_id(st, idb)
             parse(OP_BYTE[form.rstrip("0")], s)
@@ -1599,7 +1608,7 @@ def check_statement(j, d):
                     bad,
                     f"{form} {n} auth_digest",
                     r["auth_digest"].get(n),
-                    auth_digest(OP_BYTE[form.rstrip("0")], s).hex(),
+                    auth_digest(OP_BYTE[form.rstrip("0")], s, AUTH_PROOF).hex(),
                 )
         if form.startswith("TRANSFER"):
             h = {k: fval(v) for k, v in r["header"].items()}
@@ -1781,10 +1790,11 @@ def check_multi(j, d):
             cmp(bad, f"{case} {n} parse", got, (m, a) if n in r["ids"] else "Legs")
         cmp(bad, f"{case} stmt_keccak ids", sorted(r["stmt_keccak"]), sorted(r["ids"]))
         cmp(bad, f"{case} auth_digest ids", sorted(r["auth_digest"]), sorted(r["ids"]))
+        cmp(bad, f"{case} auth_proof", r.get("auth_proof"), AUTH_PROOF.hex())
         for n in r["ids"]:
             s = with_id(st, IDS[n])
             cmp(bad, f"{case} {n} stmt_keccak", r["stmt_keccak"][n], kec(s).hex())
-            cmp(bad, f"{case} {n} auth_digest", r["auth_digest"][n], auth_digest(7, s).hex())
+            cmp(bad, f"{case} {n} auth_digest", r["auth_digest"][n], auth_digest(7, s, AUTH_PROOF).hex())
         cmp(
             bad,
             f"{case} entry_ref",

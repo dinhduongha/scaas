@@ -37,16 +37,20 @@ interface IPqChat is IPqGroupTree {
         MemberKey[] members;
         bytes32[] wrapHashes;
         bytes sealedInfo;
-        /// @notice CTR-CHAT-25 (owner 2026-11-23): the group protocol, 0 flat wraps, 1 TreeKEM (CTR-CHAT-26, in `PqChatTree`);
-        ///         2 and 3 reserved for off-chain modes (owner 2026-11-25), refused like any other value
-        ///         (`PqChatModeUnsupported`); fixed at creation (no epoch record names it); last, so every other field keeps its
-        ///         place
+        /// @notice CTR-CHAT-25 (owner 2026-11-23): the group protocol, 0 flat wraps, 1 TreeKEM with a path on every commit
+        ///         (CTR-CHAT-26, in `PqChatTree`), 2 TreeKEM with path-less Adds too (ARCH-POS-33, owner 2026-11-30); 3 and 4
+        ///         reserved for off-chain modes, refused like any other value (`PqChatModeUnsupported`); fixed at creation (no
+        ///         epoch record names it)
         uint8 groupMode;
-        /// @notice The path-less delta §3.1 (R18, C41): mode 1's forced path commit, 0 never forced, N > 0 the (N + 1)-th
-        ///         path-less leaf since the last path commit refused; at most 510 in mode 1, 0 in mode 0; fixed at creation
+        /// @notice The path-less delta §3.1 (R18, C41): mode 2's forced path commit, 0 never forced, N > 0 the (N + 1)-th
+        ///         path-less leaf since the last path commit refused; at most `treeLeaves - 2` in modes 1 and 2 (no effect in
+        ///         mode 1), 0 in mode 0; fixed at creation
         uint32 pathRefreshBound;
-        /// @notice C43: epoch 0's confirmation `H(S_0, …/confirm ‖ genesisCtx)` in mode 1 (a client check), 0 in mode 0
+        /// @notice C43: epoch 0's confirmation `H(S_0, …/confirm ‖ genesisCtx)` in modes 1 and 2 (a client check), 0 in mode 0
         bytes32 confirmTag;
+        /// @notice ARCH-POS-33 (owner 2026-11-30): the tree's size, its most leaf positions, 512 (depth 9) or 1,024 (depth 10)
+        ///         in modes 1 and 2, 0 in mode 0; fixed at creation; a session of 1,024 takes no ML-DSA-87 signer
+        uint16 treeLeaves;
     }
 
     struct PqChatEpoch {
@@ -194,8 +198,9 @@ interface IPqChat is IPqGroupTree {
 
     /// @notice A tree epoch (§6): `author` commits from its leaf `leaf` with key `keyId`; `leaves` the tree's size after it,
     ///         `admins` the new epoch's sorted list; `wrapHashes[i]` the Welcome wrap of `adds[i]`; `nodeKeyHashes[k]` the
-    ///         `keccak256` of the `k`-th node key of the author's filtered path; `ctCount` path ciphertexts, their list
-    ///         `hashStruct(PathList)` in `ctListHash` (of the empty list when 0, C14); `treeHash` the root after the commit.
+    ///         `keccak256` of the `k`-th node key of the author's filtered path; `ctCount` path ciphertexts, their list in
+    ///         pages of `PqChatTypes.PATH_PAGE`, `ctListHash` the `keccak256` of the pages' `hashStruct(PathList)` (of no
+    ///         page when 0, C14; ARCH-POS-33); `treeHash` the root after the commit.
     struct PqChatCommit {
         bytes32 sessionId;
         bytes32 author;
@@ -314,8 +319,8 @@ interface IPqChat is IPqGroupTree {
     error PqChatSigStore(uint8 sigStore);
     /// @notice CTR-CHAT-23: a signature view on a `none` instance, which keeps each record's `sigHash` only.
     error PqChatSigNotStored();
-    /// @notice CTR-CHAT-25, CTR-CHAT-26: a session's `groupMode` this release does not run (it runs 0, flat wraps, and 1,
-    ///         TreeKEM): 2-255.
+    /// @notice CTR-CHAT-25, CTR-CHAT-26: a session's `groupMode` this release does not run (it runs 0, flat wraps, 1,
+    ///         TreeKEM, and 2, TreeKEM with path-less Adds; 3 and 4 are reserved, ARCH-POS-33): 3-255.
     error PqChatModeUnsupported(uint8 groupMode);
     /// @notice CTR-CHAT-27: an entry or view of the other mode (`rekey`, `leave` or `remove` on a tree session; `commit`,
     ///         `treeLeave` or `treeRemove` on a flat one).
@@ -339,7 +344,7 @@ interface IPqChat is IPqGroupTree {
     error PqChatTreeAdmins();
     /// @notice C21: a `treeRemove` or `treeLeave` that would owe more than `TREE_CHANGES_MAX` leaves at the head.
     error PqChatTreeBacklog(uint256 owed);
-    /// @notice A list that does not hash to `ctListHash`, a second list, or a ciphertext before the list.
+    /// @notice A page that does not hash to its signed hash, out of order or twice, or a ciphertext before its page.
     error PqChatPathList(bytes32 epochId);
     /// @notice A node key or ciphertext that does not hash to its signed hash, or has the wrong size.
     error PqChatPathHash(bytes32 epochId, uint256 index);
@@ -353,11 +358,14 @@ interface IPqChat is IPqGroupTree {
     /// @notice CTR-CHAT-27 C18: a key that a live leaf already holds (`kemHash = keccak256(kemPk)`).
     error PqChatTreeKeyLive(bytes32 kemHash);
     /// @notice The path-less delta §5.1 item 3 (R19): a path-less commit with a Remove, or whose admin list is not the
-    ///         head's element for element.
+    ///         head's element for element; any path-less commit in a `groupMode` 1 session (ARCH-POS-33).
     error PqChatTreePathRequired();
     /// @notice R18: a path-less commit whose leaves would bring the count since the last path commit above the session's
     ///         `pathRefreshBound`.
     error PqChatTreePathBound(uint32 sincePath, uint32 bound);
+    /// @notice ARCH-POS-33 (owner 2026-11-30): a tree record of a session of 1,024 leaves signed by an ML-DSA-87 UA (`kind`
+    ///         its registry kind).
+    error PqChatTreeSigner(bytes32 ua, uint16 kind);
     /// @notice `validateEnv`: `chainUid` 0, registry 0, no code-size limit or one under EIP-170's 24,576 B (3C-D1); a
     ///         constructor id other than class 3, kind 0, version >= 1.
     error PqChatEnv();
@@ -412,8 +420,15 @@ interface IPqChat is IPqGroupTree {
         Wrap[] calldata wraps,
         IUARegistry.UASig calldata sig
     ) external returns (bytes32 epochId);
-    /// @notice A staged commit's target list, whole, once, against `ctListHash` and the targets of the walk.
-    function addPathList(bytes32 epochId, uint32[] calldata ctTargets, bytes32[] calldata ctHashes) external;
+    /// @notice Page `page` of a staged commit's target list (ARCH-POS-33): in order, once, `pageHashes` hashing to
+    ///         `ctListHash` and the page to `pageHashes[page]`; the last page against the targets of the walk.
+    function addPathList(
+        bytes32 epochId,
+        uint32 page,
+        bytes32[] calldata pageHashes,
+        uint32[] calldata ctTargets,
+        bytes32[] calldata ctHashes
+    ) external;
     /// @notice A staged commit's node keys, whole, once, each against its signed hash and the admission check.
     function addPathKeys(bytes32 epochId, bytes[] calldata nodeKeys) external;
     /// @notice A staged commit's ciphertexts `firstCt..`, each against its hash in the landed list.

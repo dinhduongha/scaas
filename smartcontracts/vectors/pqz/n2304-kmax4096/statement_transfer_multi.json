@@ -1,6 +1,6 @@
 {
  "file": "statement_transfer_multi.json",
- "description": "Op 7 R_TXM statements (P6-ANON plan §4, D15; pq-zether.md §8.1 op 7): every built (M, auditorOn) of each id with one real leg (123,456) at a position that varies by shape and decoy legs (0), plus a two-real-leg row, an all-decoy row and a group-boundary row (real legs b - 1 and b, b = s ceil(4 / s) with s = S_AUD: the last leg of one audited group and the first of the next). ids: the proofSystemIds whose built leg counts contain M (PQZL {1, 2, 4, 8}, PQZH {1, 2, 4}). header: as statement_transfer.json with word 192 = recipientsHash = keccak256(UA_0 || ... || UA_{M-1}) (32-byte words of objects.uas) and word 320 = M; auditorOn = 1 iff pk_a. objects: keys by KeyGen seed (pks: leg order), T = Enc + Trivial(plus_trivial), out: the multi-group Enc (D13): group g encrypts its legs (j / s = g), then (g = 0) pk_f with value_f, then (auditor on) pk_a once per leg of the group, from seed_enc_g = seed_enc (g = 0) or SHAKE256(SCAAS-PQZ-ENC-GROUP-V1 || seed_enc || be4(g))[0..32), ctr = its counter. memo (§5.4, CTR-PQZ-23): salt || ((u8(auditorOn) || u8(M) || (be8(a_j) || UA_j)_j) XOR ks), key = HKDF-SHA256(IKM key_seed, no salt, info PQZ/memo/v1 || chainUid || token(20) || fromUA || be4(sendCounter) || salt)[32], ks = HKDF-Expand-SHA256(key, PQZ/memo/ks/v1, 2 + 40 M); memoHash = keccak256(memo). memo_open: memo open (the sender's recovery) on edited memos (resize, flip [byte, bit]) of the case, result = (auditorOn, [amount, UA]) or none. stmt = the PQZL-id bytes (PQZH: bytes 32..63 replaced); stmt_keccak / auth_digest per id; entry_ref as op 1. Groups of S_AUD legs with the auditor (set.json s_aud; owner 2026-10-25, R0-1), 4 without: leg j in group j / s, its auditor copy at the coefficients [16 w, 16 w + 16) of pk_a^T r_g, w = j mod s (the group's i-th copy at window i). disclosures: §7.9 statements of op 7 legs (R_DR, the auditor's R_DA): words as statement_disclose.json with the case's chainId, chainUid, token, registry, entryRef, the leg's amount and kind = OpeningKind + 256 w (w = window: the auditor copy's j mod S_AUD, 0 for a receiver); pk the disclosing key, u = u_{j / s}, v = v_{a,j} (AUDITOR) or v_j (RECEIVER) of multi_case.",
+ "description": "Op 7 R_TXM statements (P6-ANON plan §4, D15; pq-zether.md §8.1 op 7): every built (M, auditorOn) of each id with one real leg (123,456) at a position that varies by shape and decoy legs (0), plus a two-real-leg row, an all-decoy row and a group-boundary row (real legs b - 1 and b, b = s ceil(4 / s) with s = S_AUD: the last leg of one audited group and the first of the next). ids: the proofSystemIds whose built leg counts contain M (PQZL {1, 2, 4, 8}, PQZH {1, 2, 4}). header: as statement_transfer.json with word 192 = recipientsHash = keccak256(UA_0 || ... || UA_{M-1}) (32-byte words of objects.uas) and word 320 = M; auditorOn = 1 iff pk_a. objects: keys by KeyGen seed (pks: leg order), T = Enc + Trivial(plus_trivial), out: the multi-group Enc (D13): group g encrypts its legs (j / s = g), then (g = 0) pk_f with value_f, then (auditor on) pk_a once per leg of the group, from seed_enc_g = seed_enc (g = 0) or SHAKE256(SCAAS-PQZ-ENC-GROUP-V1 || seed_enc || be4(g))[0..32), ctr = its counter. memo (§5.4, CTR-PQZ-23): salt || ((u8(auditorOn) || u8(M) || (be8(a_j) || UA_j)_j) XOR ks), key = HKDF-SHA256(IKM key_seed, no salt, info PQZ/memo/v1 || chainUid || token(20) || fromUA || be4(sendCounter) || salt)[32], ks = HKDF-Expand-SHA256(key, PQZ/memo/ks/v1, 2 + 40 M); memoHash = keccak256(memo). memo_open: memo open (the sender's recovery) on edited memos (resize, flip [byte, bit]) of the case, result = (auditorOn, [amount, UA]) or none. stmt = the PQZL-id bytes (PQZH: bytes 32..63 replaced); stmt_keccak / auth_digest per id (auth_proof as statement_transfer.json); entry_ref as op 1. Groups of S_AUD legs with the auditor (set.json s_aud; owner 2026-10-25, R0-1), 4 without: leg j in group j / s, its auditor copy at the coefficients [16 w, 16 w + 16) of pk_a^T r_g, w = j mod s (the group's i-th copy at window i). disclosures: §7.9 statements of op 7 legs (R_DR, the auditor's R_DA): words as statement_disclose.json with the case's chainId, chainUid, token, registry, entryRef, the leg's amount and kind = OpeningKind + 256 w (w = window: the auditor copy's j mod S_AUD, 0 for a receiver); pk the disclosing key, u = u_{j / s}, v = v_{a,j} (AUDITOR) or v_j (RECEIVER) of multi_case.",
  "generator": "pqz-core/ffi src/bin/pqz-vectors.rs, P6e Task 11",
  "rows": [
   {
@@ -70,9 +70,10 @@
     "pqzh": "8cabbbdf475b83b0d3e102d03ec8059a4840cce271c5e45242500d8e575032a1"
    },
    "auth_digest": {
-    "pqzl": "f3878e44d03704872db1061bac01d2d9e5a50c6147dc7677efcdfdcd8337651d",
-    "pqzh": "08630e9f79c2030dfe3a36a5ef7415e86ddeb3aa862b87409eee0f3b3d146a26"
+    "pqzl": "f87b60687a50cfcb5268347bf48caeba7ad7dfa50283e53c42babe7798ef3c73",
+    "pqzh": "6f90e3c83ca3df65d20d8b5d1759d8c12b0e5d9ef1eb6272483ee472938a1534"
    },
+   "auth_proof": "70717a2d766563746f72733a207468652070726f6f662062797465732050717a417574682e70726f6f66486173682062696e647320286e6f7420612070726f6f6629",
    "entry_ref": "7622577914877e788d47ac0474c2f005652f73201fb3fb809ea7c02eedb82720"
   },
   {
@@ -145,9 +146,10 @@
     "pqzh": "f61cce7e27702589891aaec13f2b3066d65d8f4969c410d3013e9e4a9ea44744"
    },
    "auth_digest": {
-    "pqzl": "542f637be567c7b8b363db6b9f035acc0c1270d75fbfadcefa4194fe180d93df",
-    "pqzh": "8088eec6f9e4de3b7568cba26cff4593be7fc68841f98016442ac5fcdaa011bb"
+    "pqzl": "e60a16c6f00421caf8c9958b7d9a19a4d2f9c515f1c09d7e84edaccd42b66e9b",
+    "pqzh": "1bf6e9878870364f32712530e38607232ad93542cf378300481c847e74e31daa"
    },
+   "auth_proof": "70717a2d766563746f72733a207468652070726f6f662062797465732050717a417574682e70726f6f66486173682062696e647320286e6f7420612070726f6f6629",
    "entry_ref": "7d415a9941efdf673d24118e89cb7b829f753377398327779c321133cf21ff50"
   },
   {
@@ -230,9 +232,10 @@
     "pqzh": "5979702de2e074fc79c1f8202dec7dd93047c102a13507f36b1c513616a698de"
    },
    "auth_digest": {
-    "pqzl": "8079ffecd217a0d8c495a16f61f8544dc0a62563c213371f18ab420dabaa0c60",
-    "pqzh": "df7c62eb10c29bde2913daa1480d86917dff8580ce32d1ba85cbb5d3468144bc"
+    "pqzl": "fd014290140b697fb3c655c5324451538a94232a308b6a2b5c90a6fa02736180",
+    "pqzh": "bebf416675d9ef68e859afa16928619f2ada24a658dea0b5fb52c76c3444b442"
    },
+   "auth_proof": "70717a2d766563746f72733a207468652070726f6f662062797465732050717a417574682e70726f6f66486173682062696e647320286e6f7420612070726f6f6629",
    "entry_ref": "c6946c753e0092a358339b78dcea6e1fa77227ace39faf8ce02a393c77ff7406"
   },
   {
@@ -330,8 +333,9 @@
     "pqzl": "6bfc60d8d86a1bb589b0fe17f8368fc093696435056e53ec0afe2e494888ba53"
    },
    "auth_digest": {
-    "pqzl": "c33b900c3029648f155d67f133b2a2f4e50d6746681767e2578047cb11225780"
+    "pqzl": "766d0bc77157badcb52b0a30a24d5e9e7414c09c3a1556304ab2eb823f8b744b"
    },
+   "auth_proof": "70717a2d766563746f72733a207468652070726f6f662062797465732050717a417574682e70726f6f66486173682062696e647320286e6f7420612070726f6f6629",
    "entry_ref": "a99bfc4451770ee000f3aefdf868f0f6c92d0f96c30a9f319c16f85020b9cfa9"
   },
   {
@@ -397,9 +401,10 @@
     "pqzh": "6b85475c41f47c4f74058172dd87deb725417a004f9a2ac6d86a8799756f9f50"
    },
    "auth_digest": {
-    "pqzl": "ea5a399f556696f1c2729fcb82a5ab5d1563e37c92c7f2c3d47b903a6fab9d79",
-    "pqzh": "e2ae173ce7fd572ca5251ede80c3671f104a68ffb9d8d9bb24141ca463f4fcb2"
+    "pqzl": "898c758d67fed48ea9b7b4ea7a9e57ce75157036a914f80ccd91dc44b97677b2",
+    "pqzh": "ced64be067270c1ddc57a75343a9226614f00ac6765d0c89a60a9a018a80746a"
    },
+   "auth_proof": "70717a2d766563746f72733a207468652070726f6f662062797465732050717a417574682e70726f6f66486173682062696e647320286e6f7420612070726f6f6629",
    "entry_ref": "7cb09f8620b5904d06189ae495f582762552d5a17e46c3a6a3fa4a5b6b69cdcb"
   },
   {
@@ -468,9 +473,10 @@
     "pqzh": "836e27cf1b6d144c496a3a46ff96a9ff75d2decaebd32dd3e731d492699ca5bd"
    },
    "auth_digest": {
-    "pqzl": "933175bb007d6d72e60d07368076bfe51dc203047302e87711667466192902a9",
-    "pqzh": "9472e71530224e9a2f86fc516a33d3b3ca70abe55d7f8d98ab479ccebba61225"
+    "pqzl": "12927d7dbd322af460d5802ec92ef19ac5de09ec016a317331408a8d42031b5f",
+    "pqzh": "a9dc224894f381892c1f73eda742ceb5dad9a3750220a7a84b25476024b5d5b0"
    },
+   "auth_proof": "70717a2d766563746f72733a207468652070726f6f662062797465732050717a417574682e70726f6f66486173682062696e647320286e6f7420612070726f6f6629",
    "entry_ref": "e451496c4bf87d2c35e4d97b8c478fd8171883aa94c5040a2a7c98874f04a38d"
   },
   {
@@ -545,9 +551,10 @@
     "pqzh": "7764e7378d74553a5fc43c145b836c0fd2837d2f8dd6213cc795d2e7211194d5"
    },
    "auth_digest": {
-    "pqzl": "51fe976372f3ad76d53a5e119e6ddbce243e2a7cb88a96aeb5004d4ea176b5f4",
-    "pqzh": "5b47e31de8a34813727c3120c29cb12d5a919dad9682b0e73f14e298fa268821"
+    "pqzl": "e522a3df0c024d28f6ca3195e0297c5a8cf0e18d223cfa835ce6e086f496a0e7",
+    "pqzh": "48bc9c94cdee9096e05b962fdcde81aff7d1cf7ae469f7df1e8055366b34999f"
    },
+   "auth_proof": "70717a2d766563746f72733a207468652070726f6f662062797465732050717a417574682e70726f6f66486173682062696e647320286e6f7420612070726f6f6629",
    "entry_ref": "84b793d108a8ce0b12fa7cbbd1ed27f693c49b0e64bddb2695f5047b900489c4"
   },
   {
@@ -637,8 +644,9 @@
     "pqzl": "06f2f4fccf54f00ae000b126b1dbdbf57f464c9f09b0f1a4d1cf3fad72dab3d5"
    },
    "auth_digest": {
-    "pqzl": "3724c0b85e6194fac170e51df70410ff25b4973fd257dd1ace1774e893d21ac7"
+    "pqzl": "024ebb8cfe1264772bb15942aa9240e002c7e3d9c364bba1fe4f48b63d327e26"
    },
+   "auth_proof": "70717a2d766563746f72733a207468652070726f6f662062797465732050717a417574682e70726f6f66486173682062696e647320286e6f7420612070726f6f6629",
    "entry_ref": "a97ea3dc66a117df6d653d2b6fbcd537cc17897aca94678a96318d83941ac9a8"
   },
   {
@@ -708,9 +716,10 @@
     "pqzh": "bb87e8a3a59e4f717de16e6a0ae06784db3cf24e461a6af7d7440abd2c4dde54"
    },
    "auth_digest": {
-    "pqzl": "1b1fe74c3b2e650e5778b182bca2c4c5966d4350d6c4073dd858722f12972064",
-    "pqzh": "f625ce91e9a87b74625a515cd8250df38492f7c2400884e65968c22b79a5cd25"
+    "pqzl": "6c9b7cdbbd69c6de4d1539929052bb30019b716d1b2b65c5f732044b7a6b4f02",
+    "pqzh": "623c8098e8372ccb6a67c83e2d595d2133d6013c46b1d414276a552c255c418e"
    },
+   "auth_proof": "70717a2d766563746f72733a207468652070726f6f662062797465732050717a417574682e70726f6f66486173682062696e647320286e6f7420612070726f6f6629",
    "entry_ref": "46418f94f544dcfaf7b590009226e0bd20424acdf168254d9afce36a897c766e"
   },
   {
@@ -785,9 +794,10 @@
     "pqzh": "cfbf29f28ae31c0a1c577b485aeacbed0dfae1b69163de3855c926a9b8f5216b"
    },
    "auth_digest": {
-    "pqzl": "9dd0593eb93d0d2e169ee83bd11b9514c3a72562e45eec06369ec0f7696ccbaa",
-    "pqzh": "0d632b3276d93d95e4add5a6c39b5aafd5b7b401d05d996b968f86b9a2f6b39a"
+    "pqzl": "ec88a28b70e71bfa2e27451a74206c0c83643a2057c3c63bed1582aafb21f165",
+    "pqzh": "e892a9bf48b9e874fa2dcc4f63db72a4a5482e4566b32f1d8c8a5d3f74342ee6"
    },
+   "auth_proof": "70717a2d766563746f72733a207468652070726f6f662062797465732050717a417574682e70726f6f66486173682062696e647320286e6f7420612070726f6f6629",
    "entry_ref": "b4fd352426e70702a203ab668148893b6ec4a7ba46755cc63998286484a8dfdb"
   },
   {
@@ -885,8 +895,9 @@
     "pqzl": "bbb4d618e8ce80295c373a796bd30496e7584a14fd8636a098d4778e4b8dfc8b"
    },
    "auth_digest": {
-    "pqzl": "0cba2137a6228fdc0abbbcad47b1525cd19d2a59da710a0be809dfd5380f9025"
+    "pqzl": "830dbb6ebea8a4d95060ef3bb9d6c560b8f4d152bf98a1d3f6100151d9109108"
    },
+   "auth_proof": "70717a2d766563746f72733a207468652070726f6f662062797465732050717a417574682e70726f6f66486173682062696e647320286e6f7420612070726f6f6629",
    "entry_ref": "35a0ed43608afd0a2e81d7c11d659dfdd26075b2b2d51022f4372f6751fd84a8"
   }
  ],

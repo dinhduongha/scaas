@@ -417,19 +417,20 @@ impl AppCore {
             "homeChatContract": r.home_chat_contract, "groupMode": 0, "admins": r.admins, "members": members(&r.members),
             "wrapHashes": wh, "sealedInfo": hex(&r.sealed_info),
             // the path-less delta §3.1: mode 1's option and epoch 0's tag, both 0 in mode 0
-            "pathRefreshBound": 0, "confirmTag": format!("0x{}", "00".repeat(32))});
+            "pathRefreshBound": 0, "confirmTag": format!("0x{}", "00".repeat(32)), "treeLeaves": 0});
         let id = Id::Of("session", vec![w32(&r.creator)?, w64(r.nonce)]);
         self.prepare_pq(account, "PqChatSession", m, id, wh).await
     }
 
-    /// A tree session's record (`groupMode` 1) as `scaas-ua`'s creation built it (`AppCore::pqchat_tree_genesis`: its
-    /// `wrapHashes` and `sealedInfo`), prepared for the creator's signature; any other `groupMode`: `Argument`.
+    /// A tree session's record (`groupMode` 1, or 2 with path-less Adds: ARCH-POS-33) as `scaas-ua`'s creation built it
+    /// (`AppCore::pqchat_tree_genesis`: its `wrapHashes` and `sealedInfo`), prepared for the creator's signature; any other
+    /// `groupMode`: `Argument`.
     pub async fn prepare_pqchat_tree_session(
         self: &Arc<Self>,
         account: KeyRef,
         record: Value,
     ) -> Result<PqChatPrepared, SdkError> {
-        if record.get("groupMode").and_then(Value::as_u64) != Some(1) {
+        if !matches!(record.get("groupMode").and_then(Value::as_u64), Some(1 | 2)) {
             return Err(SdkError::Argument);
         }
         let wh: Vec<String> = record

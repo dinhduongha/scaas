@@ -723,13 +723,13 @@ contract PqzVerifierFeeTest is PqzOffchainBase {
 
     // ------------------------------------------------------------------ (5) a built op after a fee change
 
-    /// The `PqzAuth` digest of statement `st` of op byte `op` on `t` (PqzCore.authDigest, recomputed).
+    /// The `PqzAuth` digest of statement `st` of op byte `op` on `t` with the proof `VPROOF` (PqzCore.authDigest, recomputed).
     function _authD(address t, uint8 op, bytes memory st) internal view returns (bytes32) {
         bytes32 h = keccak256(
             bytes.concat(
                 abi.encode(PqzCore.AUTH_TYPEHASH, uint256(op)),
                 _slice(st, 0, 640),
-                abi.encode(keccak256(_slice(st, 640, st.length - 640)))
+                abi.encode(keccak256(_slice(st, 640, st.length - 640)), keccak256(VPROOF))
             )
         );
         return MessageHashUtils.toTypedDataHash(_sepOf(t), h);
@@ -749,6 +749,21 @@ contract PqzVerifierFeeTest is PqzOffchainBase {
             ),
             ""
         );
+    }
+
+    /// ARCH-POS-33 (owner 2026-11-30), `OFFCHAIN`: the holder's `PqzAuth` binds the proof (`proofHash`): signed over `VPROOF`,
+    /// another proof with a verdict of the token's verifier over it is `AuthRejected`; the control: `VPROOF` lands.
+    function test_pqzAuthBindsTheProof() public {
+        bytes memory st = _stmt(SINGLE, off, 0);
+        IPqzToken.PqzTransferArgs memory a = _singleA(off, false, 0);
+        _authOnly(address(off), 1, st);
+        bytes memory other = hex"c0df";
+        IPqzToken.PqzSignedVerdict memory sv = _sign(off, VKEY, _verdict(off, st, other));
+        uint256 snap = vm.snapshotState();
+        vm.expectRevert(IPqzToken.AuthRejected.selector);
+        off.mtxConfidentialTransferSingle(a, other, _pqAuth(), "", sv);
+        vm.revertToState(snap);
+        off.mtxConfidentialTransferSingle(a, VPROOF, _pqAuth(), "", _sv(off, st));
     }
 
     /// A built op 1 refuses `AuthRejected` after a decrease, and with a re-signed `pqzAuth` `PqzVerdictMismatch(3)`; the

@@ -102,7 +102,7 @@ reads its chain values from its own `ChainEnv`, is initialised once by the facto
 - **The owner UA names the instance and nothing more** (Q2): `owner()` returns it; it has no power over sessions, epochs,
   messages, topics, entries or votes, and no entry reads it. The instance has no pause, no admin and no upgrade.
 - **Introspection**: `factoryInfo()` returns `(factory, chainUid, contractClass = 3, kind = 0, version,
-  initialized)` (CTR-GOV-23: no owner in it; the instance's `owner()` answers its owner UA); `supportsInterface` answers ERC-165 (`0x01ffc9a7`), `type(IPqChat).interfaceId` (`0xe9e2068a` since `entryRows`, [CTR-CHAT-30](#CTR-CHAT-30); `0x8412b2f1` since the path-less delta's records; `0x7b7acc12` before) and the tree views'
+  initialized)` (CTR-GOV-23: no owner in it; the instance's `owner()` answers its owner UA); `supportsInterface` answers ERC-165 (`0x01ffc9a7`), `type(IPqChat).interfaceId` (`0x14633dda` since `addPathList` in pages, [ARCH-POS-33](../decisions.md#ARCH-POS-33); `0xb069b703` since the session's `treeLeaves`; `0xe9e2068a` since `entryRows`, [CTR-CHAT-30](#CTR-CHAT-30); `0x8412b2f1` since the path-less delta's records; `0x7b7acc12` before) and the tree views'
   `type(IPqChatTreeViews).interfaceId` (`0xec42e734`).
 - **The body module** ([CTR-TOK-30](token-wrappers.md#CTR-TOK-30), applied by 3C-D2 when the release passed the
   33,594 B line at 34,223 B): `PqChatTopics` holds the bodies of the public topics and votes (§9: the six writes and
@@ -352,13 +352,20 @@ its place last, after the TreeKEM research note, a controller call). Status: **B
   variants. Flat (0) is this page: every epoch key wrapped to each member key. Mode 1 is built in this release
   ([CTR-CHAT-26](#CTR-CHAT-26), in `PqChatTree`; owner 2026-11-23), with the same struct and typehash, so clients and
   vectors stay stable.
-- **Reserved values (owner 2026-11-25; reserved only: nothing specified, built or scheduled):** for a possible off-chain
-  deployment (an immutable store such as immudb, or Supabase), `groupMode = 2` is the whole group off chain (a tree of depth
-  up to 18) and `groupMode = 3` is the membership on chain with the KEM bytes off chain. No build is decided. Contracts refuse
-  both, with 4-255, `PqChatModeUnsupported` (the vector row `sessionMode2`).
+- **Mode 2 and the reserved values (owner 2026-11-30, [ARCH-POS-33](../decisions.md#ARCH-POS-33); BUILT on branch
+  `gas-8037`, UNAUDITED):** `groupMode = 2` is mode 1 plus path-less Adds ([CTR-CHAT-26](#CTR-CHAT-26)); the values reserved
+  for a possible off-chain deployment (owner 2026-11-25; reserved only, nothing specified, built or scheduled) are `3` (the
+  whole group off chain) and `4` (the membership on chain, the KEM bytes off chain). Contracts refuse 3-255 with
+  `PqChatModeUnsupported` (the vector rows: `sessionMode2` accepted, `sessionMode3` refused).
+- **The tree's size (owner 2026-11-30, ARCH-POS-33, design A; BUILT on branch `gas-8037`, UNAUDITED):** `uint16 treeLeaves`
+  follows `confirmTag`, the struct's last field: 0 in mode 0, 512 (depth 9) or 1,024 (depth 10) in modes 1 and 2, anything
+  else `PqChatShape()`; the bound `pathRefreshBound` at most `treeLeaves - 2`; fixed at creation, in `TreeGenesis` too.
+  **Pins moved:** the `PqChatSession` typehash `0xb7d1fba0…298dfa` → `0x1b94b054…3d5651`, `TreeGenesis` `0xbdb75e71…fdc0ae`
+  → `0x4ee8ba22…2d96b6`; `createSession`'s and `treeCreate`'s selectors, `sessionOf`'s return; `IPqChat`'s `interfaceId`
+  `0xe9e2068a` → `0xb069b703`; `selector_audit.json`, the node's type row and `TREE_CREATE`.
 - **Path-less Adds' fields (Change 2026-11-25, the [delta spec](../superpowers/specs/2026-11-25-treekem-pathless-add.md); SPECIFIED, nothing built):** `groupMode` is
   followed by `uint32 pathRefreshBound` and `bytes32 confirmTag` (mode 1's option and epoch 0's tag, both 0 in mode 0, else
-  `PqChatShape()`; the bound at most 510 in mode 1). The struct and its typehash move once more (test-only chains), so the
+  `PqChatShape()`; the bound at most 510 in mode 1; since ARCH-POS-33 at most `treeLeaves - 2` in modes 1 and 2). The struct and its typehash move once more (test-only chains), so the
   stability sentence above is superseded.
 - **Fixed at creation:** only the session record names it; no epoch, leave or removal record carries it, so no child can
   change it (there is no field to change). `sessionOf` returns it with the record.
@@ -774,7 +781,7 @@ Status: **BUILT**. Errors are those of `IPqChat.sol`; "registry" means the bubbl
 | `rekey(e, wraps, sig)` | anyone submits; `e.author` signs | a flat session (a tree session's epochs are commits), parent, number, home slot, shapes, rights, signature, nonce, wraps | `PqChatModeEntry(1)`, `PqChatUnknown`, `PqChatIncomplete`, `PqChatEpochNumber`, `PqChatEpochTaken`, `PqChatShape`, `PqChatKemKey`, `PqChatNotMember`, `PqChatNotAdmin`, registry, `PqChatNonceUsed`, `PqChatWrapHash` |
 | `addWraps(epochId, first, wraps)` | anyone, unsigned | at least one wrap (A-15); epoch known, home slot free, range, hash, shape, landed once; on a tree session (in `PqChatTree`) epoch 0's wraps with their leaves, or a staged commit's Welcome wraps, then the completion | `PqChatUnknown`, `PqChatEpochTaken`, `PqChatShape`, `PqChatWrapHash`, `PqChatWrapStored`; a tree session's also `PqChatKemKey`, `PqChatTreeKeyLive` and the completion's |
 | `commit(c, ctTargets, ctHashes, nodeKeys, cts, wraps, sig)` (in `PqChatTree`) | anyone submits; `c.author` signs | a tree session, its `treeId` and home, the head as parent, its tree hash, signature, nonce, the record's shapes, the walk (spec §8); then the pieces sent with it and the completion when none is missing | `PqChatModeEntry(0)`, `PqChatTreeHome`, `PqChatUnknown`, `PqChatIncomplete`, `PqChatEpochNumber`, `PqChatEpochTaken`, `PqChatTreeParent`, registry, `PqChatNonceUsed`, `PqChatShape`, every `T_*` error of §17, the pieces' |
-| `addPathList(epochId, ctTargets, ctHashes)`, `addPathKeys(epochId, nodeKeys)`, `addPath(epochId, firstCt, cts)` (in `PqChatTree`) | anyone, unsigned | a staged commit (not epoch 0) whose slot is free; the list whole, once, its hash the signed one and its targets the walk's; the node keys whole, once, each hashed as signed and admitted; at least one ciphertext, within the list, each against its hash, once (C40); then the completion | `PqChatModeEntry(0)`, `PqChatUnknown`, `PqChatEpochTaken`, `PqChatPathList`, `PqChatTreeTargets`, `PqChatShape`, `PqChatPathStored`, `PqChatPathHash`, `PqChatKemKey`, the completion's |
+| `addPathList(epochId, page, pageHashes, ctTargets, ctHashes)`, `addPathKeys(epochId, nodeKeys)`, `addPath(epochId, firstCt, cts)` (in `PqChatTree`) | anyone, unsigned | a staged commit (not epoch 0) whose slot is free; the list in pages of 128 entries ([ARCH-POS-33](../decisions.md#ARCH-POS-33)): page `page` in order, once, `pageHashes` hashing to the signed `ctListHash`, the page to `pageHashes[page]`, the last page with every page's targets the walk's; the node keys whole, once, each hashed as signed and admitted; at least one ciphertext, within the list and after its page, each against its hash, once (C40); then the completion | `PqChatModeEntry(0)`, `PqChatUnknown`, `PqChatEpochTaken`, `PqChatPathList`, `PqChatTreeTargets`, `PqChatShape`, `PqChatPathStored`, `PqChatPathHash`, `PqChatKemKey`, the completion's |
 | `treeLeave(l, sig)` (in `PqChatTreeMembers`) | anyone submits; `l.member` signs | a tree session, its `treeId`; the epoch named complete, of the session, at most `EXIT_LAG_MAX` below the head; the member live at the head (not `gone`); signature, nonce; `gone` from the head's number, the record under the head (C9, E-3) | `PqChatModeEntry(0)`, `PqChatTreeHome`, `PqChatUnknown`, `PqChatIncomplete`, `PqChatExitLag`, `PqChatNotMember`, registry, `PqChatNonceUsed`, `PqChatTreeBacklog` |
 | `treeRemove(r, sig)` (in `PqChatTreeMembers`) | anyone submits; `r.admin` signs | as `treeLeave`, and `nextEpoch` the named epoch's plus one, the signer a live admin of the head, 1 or more strictly sorted UAs each a leaf holder or an admin of the head and not `gone` (A-4); C24 with C38 | `PqChatModeEntry(0)`, `PqChatTreeHome`, `PqChatUnknown`, `PqChatIncomplete`, `PqChatExitLag`, `PqChatEpochNumber`, `PqChatNotAdmin`, `PqChatShape`, `PqChatNotMember`, registry, `PqChatNonceUsed`, `PqChatTreeBacklog`, `PqChatTreeAdmins` |
 | `leave(l, sig)` (in `PqChatTreeMembers` since owner 2026-11-25) | anyone submits; `l.member` signs | a flat session; epoch of that session; at home complete, the head or an ancestor within `EXIT_LAG_MAX`, the member a member of the head not flagged there yet and of the epoch named (in a replica: of the epoch named, a repeat taken); signature, nonce (BUILT, CTR-CHAT-10) | `PqChatUnknown`, `PqChatIncomplete`, `PqChatExitLag`, `PqChatNotMember`, registry, `PqChatNonceUsed`, `PqChatModeEntry(1)` |
@@ -1012,8 +1019,11 @@ scheme 1, in minimal scope (a commit with an UpdatePath, Adds and Removes, Welco
 `PqChatTree`; `PqVault` accepts only 0** (owner 2026-11-23, in the
 [register](../decisions.md#ctr-chat-26--pqchats-treekem-mode-groupmode--1-is-built-now-in-minimal-scope-in-a-body-module)).
 
-- **The protocol id.** `groupMode` 0 = flat wraps; 1 = RFC 9420 tree rules over KEM scheme 1 (ML-KEM-1024 + X25519); 2–255 later
-  variants, refused `PqChatModeUnsupported(groupMode)`. Fixed at creation.
+- **The protocol id.** `groupMode` 0 = flat wraps; 1 = RFC 9420 tree rules over KEM scheme 1 (ML-KEM-1024 + X25519), every
+  commit with its path; 2 = mode 1 plus path-less Adds (ARCH-POS-33, owner 2026-11-30: a Remove, a refresh and a leave carry
+  their path as in mode 1; a path-less commit in a mode-1 session is `PqChatTreePathRequired()`); 3 and 4 reserved, 3–255
+  refused `PqChatModeUnsupported(groupMode)`. Fixed at creation; the tree holds whether path-less Adds are allowed
+  (`PqGroupTree.Tree.pathlessAdds`), and `PqChatModeEntry` names the session's mode.
 - **Scope.** A tree session is created cold from its signed member list by the unchanged `createSession`: leaf `i` is
   `members[i]`, written when wrap `i` of epoch 0 lands, every parent blank, one wrap per member key. A later epoch is a signed
   `PqChatCommit` through `commit`: the author's path (new node keys, one path ciphertext per entry of each copath resolution),
@@ -1044,7 +1054,7 @@ scheme 1, in minimal scope (a commit with an UpdatePath, Adds and Removes, Welco
 - **Accepted cost of the joiner without RFC 9420's `init` chain (owner 2026-11-23):** as in mode 0's `rekey`, one UA signature
   lets its holder build the next epoch; the contract cannot check knowledge of the previous one.
 - **Recovery** is from state alone ([CTR-CHAT-14](#CTR-CHAT-14)), by replaying the commits since the device's Welcome.
-- **Path-less Adds (owner 2026-11-25, the rulings of the [delta spec](../superpowers/specs/2026-11-25-treekem-pathless-add.md); SPECIFIED, nothing built).** In mode 1 only, a
+- **Path-less Adds (owner 2026-11-25, the rulings of the [delta spec](../superpowers/specs/2026-11-25-treekem-pathless-add.md); BUILT; since ARCH-POS-33 mode 2's).** In mode 2 only (mode 1 before ARCH-POS-33), a
   commit of Adds only may carry no path (`pathless` true): no node key, no path ciphertext, one Welcome wrap per added key, the
   rights of the spec's §9. Its joiner secret derives from the parent epoch's `next` secret, a chain reset by every path
   commit. A session option `pathRefreshBound`, fixed at creation: 0 never forced; N > 0, the (N + 1)-th path-less leaf since
@@ -1096,7 +1106,13 @@ acceptance, C22's receipts, C23 and C28's sets are owner rulings; in the
   on bytes, not on who can open (the spec's §8). The tree hash is a typed keccak256
   hash (the spec's §4); there is no parent hash.
 - **Pieces.** The record signs `ctCount` and `ctListHash`; the list of targets and ciphertext hashes, the node keys, each
-  ciphertext and each Welcome wrap land as pieces, each checked when it lands. A tree epoch's `wraps` counter is its piece count
+  ciphertext and each Welcome wrap land as pieces, each checked when it lands. The list lands in pages of 128 entries
+  (`PqChatTypes.PATH_PAGE`, the last fewer; [ARCH-POS-33](../decisions.md#ARCH-POS-33), BUILT on branch `gas-8037`):
+  `ctListHash` is `keccak256` of the pages' `hashStruct(PathList)` (`keccak256("")` when `ctCount` is 0), each page lands
+  in order, once, checked against its own hash, and the list counts as one piece when its last page lands; `commit` may
+  carry a list of one page inline. A page is about 0.56 M regular + 7.4 M state gas, so a cold list of 1,023 targets fits any
+  block in eight transactions (pins moved: `addPathList`'s selector `0x0b9b356b` → `0xaf91bfb2`, `IPqChat`'s
+  `interfaceId` `0xb069b703` → `0x14633dda`, the `Staged` layout). A tree epoch's `wraps` counter is its piece count
   plus one, and the last unit is added only by the completion, so `epochComplete` and every shared entry see a staged or losing
   tree epoch as incomplete.
 - **Checked by the contract:** signatures and nonces; `treeId`; the author's live leaf; the rights per UA (a non-admin changes
@@ -1138,8 +1154,12 @@ acceptance, C22's receipts, C23 and C28's sets are owner rulings; in the
   record's transaction carries no per-member index slot. The wraps of epoch 0 are made once and signed by hash: a
   creation is finished only from the prepared pieces ([CLI-PQC-17](../clients/pqchat-core.md#CLI-PQC-17)); an
   incomplete one is usable by nobody.
-- **Bounds.** `TREE_LEAVES_MAX` = 512 keys, depth 9 (owner; 256, depth 8, until the owner's change of 2026-11-25 to
-  512), `TREE_CHANGES_MAX` = 20 adds plus removes per commit (owner 2026-11-25; 32 until then),
+- **Bounds.** The session's `treeLeaves`, 512 keys (depth 9) or 1,024 (depth 10) (ARCH-POS-33, owner 2026-11-30; 256, depth
+  8, until the owner's change of 2026-11-25 to 512; one size for every session until 2026-11-30), `TREE_CHANGES_MAX` = 20
+  adds plus removes per commit in a session of 512 (owner 2026-11-25; 32 until then) and 8 in a session of 1,024 (controller
+  call of plan gas-8037 T2 step 3b, measured: every row of the harness fits 2^24 regular with ML-DSA-65 at 8; owner: no), a
+  session of 1,024 refusing an ML-DSA-87 signer on every tree record (the session record, a commit, `treeLeave`,
+  `treeRemove`: `PqChatTreeSigner(ua, kind)`, owner 2026-11-30; the kind is the registry's `holderOf`),
   `TREE_ADMINS_MAX` =
   32, `TREE_INFO_MAX` = 4,124 B (at creation too), 64 leaves per `treeLeaves` call, at most 8 keys per UA. The contract enforces no minimum size; "useful from about 7 keys, where
   several members commit" is a client hint. **Measured at 512 and 20 changes (plan T3d's harness, `test/pqchat/PqChatTreeGas.t.sol`, forge, the verify's gas
@@ -1156,7 +1176,8 @@ acceptance, C22's receipts, C23 and C28's sets are owner rulings; in the
   Nethermind copy with 2^24 enforced (at 32 changes it was over:
   18.09 M at 512 and 17.32 M on a tree of 256; the first pin, 15.59 M, was on a tree of 64); the lighter last leaf, five UAs
   of 4 keys evicted and one admin, 10.19 M / 13.14 M; acceptance and completion in one transaction over 2^24, so the
-  record goes alone; the list of 511 targets 32.2 M asked, the node keys of depth 9 24.9 M; the node keys as the last
+  record goes alone; the list of 511 targets in four pages (ARCH-POS-33), a full page of 128 8.4 M asked (the whole list
+  was 32.2 M asked before the pages), the node keys of depth 9 24.9 M; the node keys as the last
   piece at the bound 52.1 M asked (over a 60 M block at 32 changes; C37's order kept); the session record at 64 / 128 /
   192 keys 22.9 / 37.8 / 59.5 M asked with the verify, 257 and 512 over, as the spec says; 15 genesis wraps 53.3 M; a
   `treeLeaves` page of 64 1.62 M (an `eth_call` well under 2^24; the full tree 12.95 M in eight calls). On a Nethermind
@@ -1214,15 +1235,19 @@ two neutral records of `src/pqgroup/IPqGroupTree.sol`, `TreeAdd` and `TreeRemove
 |---|---|---|
 | `_treeSlot()` | its storage namespace: ERC-7201 of its own namespace id followed by `.tree`, so two apps with distinct ids never share one, also behind one `DELEGATECALL` | `scaas.pqchat.tree` |
 | `_treeTypehashes()` | the leaf and parent typehashes of `th` (fields `uint32 leaf, bytes32 ua, uint64 keyId, bytes32 kemHash` and `bytes32 keyHash, bytes32 left, bytes32 right`): its own type strings are its label, so two apps' trees never share a hash space | `TreeLeaf(…)`, `TreeParent(…)` (spec §4) |
-| `_treeBounds()` | the most leaf positions and admins of a group, the most changes in a commit (also leaves owed at a head, C21), the most live leaves per UA | 512, 32, 20, 8 (owner 2026-11-25; C10) |
+| `_treeBounds(size)` | for a group of `size` leaf positions (its `TreeOpts.size`, fixed at `_treeOpen`, ARCH-POS-33): the most admins, the most changes in a commit (also leaves owed at a head, C21), the most live leaves per UA | 32, 20 (8 at 1,024), 8 (owner 2026-11-25, C10; ARCH-POS-33) |
 | `_treeListedNew(gid, ua)` | what a commit's completion does when it gives `ua` its first leaf in the group (its index) | `sessionsOf` gains the session |
 | `_treeFail(code, a, b)` | its named error for each of the fourteen `T_*` codes (`T_SHAPE`, `T_KEM_KEY`, `T_KEY_LIVE`, `T_LEAF`, `T_RETURN`, `T_KEY_RETURN`, `T_OWN_KEY_RETURN`, `T_ADMINS`, `T_BACKLOG`, `T_TARGETS`, `T_HASH`, `T_REMOVED_KEPT`, `T_NOT_MEMBER`, `T_NOT_ADMIN`) | `PqChatShape`, `PqChatKemKey`, `PqChatTreeKeyLive`, `PqChatTreeLeaf`, `PqChatTreeReturn`, `PqChatTreeKeyReturn`, `PqChatTreeOwnKeyReturn`, `PqChatTreeAdmins`, `PqChatTreeBacklog`, `PqChatTreeTargets`, `PqChatTreeHash`, `PqChatRemovedKept`, `PqChatNotMember`, `PqChatNotAdmin` |
 
 Rights, records, signatures, the order of epochs and the indexes of members are the inheritor's. **Change 2026-11-24 (the
 code review's A-6, BUILT):** the two record structs a commit's walk reads are the neutral `IPqGroupTree`'s (above), so an
-inheritor imports nothing of PqChat; the base serves at most `TREE_LEAVES_LIMIT` = 512 leaf positions (owner
-2026-11-25: depth 9, its path array of 9 and the 16-bit key offset, 8 x 1,601) whatever `_treeBounds()` says: `_treeOpen`
-refuses more (`T_SHAPE`) and a commit's Add at position 512 or above is `T_LEAF`. What the base gives:
+inheritor imports nothing of PqChat; the base serves groups of at most `TREE_LEAVES_LIMIT` = 1,024 leaf positions (owner
+2026-11-25: 512, depth 9; ARCH-POS-33, owner 2026-11-30: 1,024, depth 10, its path array of `TREE_DEPTH_LIMIT` = 10 and the
+16-bit key offset, 10 x 1,601), each group its own size (`TreeOpts.size`) at `_treeOpen`, with its path-less bound and
+whether it allows path-less commits (`TreeOpts.pathlessAdds`; a path-less commit otherwise `T_PATH_REQUIRED`): `_treeOpen`
+refuses a size above the limit or `used` above the size (`T_SHAPE`) and a commit's Add at position `size` or above is
+`T_LEAF`. **Change 2026-11-30 (ARCH-POS-33, BUILT on branch `gas-8037`):** `Tree` gains `pathlessAdds` and `size` in its
+slot 3 (the layout pin's row `used|leaves|owed|sincePath|pathBound` → `…|pathlessAdds|size`, no slot moved). What the base gives:
 `_treeOpen` (a cold tree of `used` positions, `leaves` the next power of two, its admin list), `_treeSetLeaf` (the key
 admitted, one live leaf per `kemHash`, `keysOf` and the ancestors' `th` written bottom-up; it returns whether the UA was
 not listed yet, `_treeListed` marks one), `_treeGenesis` (the head and the genesis tree hash), `_treeHash` (for a one-leaf tree the leaf's `th`, also in a commit's

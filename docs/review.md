@@ -13,6 +13,17 @@ is **PLANNED**.
   - a review by Fable, Codex or agy;
   - the AI audit rounds of [ARCH-POS-14](decisions.md#ARCH-POS-14).
 - **Reviewers.** Fable reviews every crypto spec and its code. Codex runs only when the owner asks.
+- **Layer coverage** (owner 2026-12-01). A spec that adds or changes an entry point covers every layer it reaches,
+  bottom-up: contract (EVM and each other family, or PLANNED for a family with its reason) → prover (`pqz-core`,
+  `zether-prover`, and the chain-side precompile, `pqz-core/nethermind`, where a mode uses it) → `ua-rs` and the other
+  signers → SDK → app cores (`pqvault-core`, `pqchat-core`, …) → CLI, bindings and clients, with the node and the
+  verifier service as side services. Two requirements cross every layer: the vectors (`smartcontracts/vectors/`,
+  generated with `clientkeys`) are the one source of bytes every layer reads; and operations: deploy scripts, the
+  factory catalogue release, and a gas row for each new entry. Each layer names its interface to the layer below
+  (entries, typehashes, relation ids, the vectors it reads). Every layer up to the SDK is specified; a layer above it may be a frame; a layer
+  left out is marked PLANNED with its reason. A review checks this first ([§2](#2-areas)): a layer left out without a
+  reason is a P2 finding. Layers are reviewed bottom-up, each clean before the next; no layer is built while its spec
+  is missing.
 - **Reports.** They go to `scratchpad/<subject>-review-<YYYYMMDD-HHMM>/`, one file per reviewer and area. The fixes are
   tracked there in `STATUS.md`.
 
@@ -134,6 +145,8 @@ A review is divided into areas, one reviewer each. Every area applies all thirte
 
 - **One area per layer touched.** The layers are the contracts, `ua-rs` and the other signers, the SDK and its
   bindings, `clientkeys` with its generators and vectors, the node, and `pqz-core`. A big layer can be split.
+- **Layer coverage first.** Before the areas, the brief lists the layers the change reaches (see ARCH-POS-22's layer
+  coverage) with, for each, the spec section that covers it or PLANNED and why.
 - **One cross-layer area**, always when more than one layer is touched. It covers dimension 8 end to end: spec ↔
   contract ↔ clients ↔ node. It looks for places where two layers read the same rule differently.
 - **One cryptography area**, always when the change touches cryptography. It reads the spec's mathematics, then one
@@ -222,6 +235,20 @@ dimension table. A row may say `N/A: <reason>`, but it may not be deleted. Each 
 
 **Owner rulings, not to be reopened:** <list>
 **Accepted risks, never to be raised again:** <list>
+
+## Layer coverage
+| Layer | Spec section (or PLANNED: reason) |
+|---|---|
+| contract: EVM | <…> |
+| contract: each other family (Soroban, Solana, NEAR, Algorand, Move, TON, Cosmos) | <…> |
+| prover (`pqz-core`, `zether-prover`) and precompile (`pqz-core/nethermind`) | <…> |
+| `ua-rs` and the other signers | <…> |
+| SDK | <…> |
+| app cores | <…> |
+| node / verifier service | <…> |
+| CLI, bindings, clients | <…> |
+| vectors + `clientkeys` (every layer) | <…> |
+| operations: deploy, catalogue release, gas rows | <…> |
 
 ## Areas
 | Area | Scope (files, entries) |

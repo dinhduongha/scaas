@@ -821,9 +821,10 @@ pub fn unwrap_envelope(binding: &Word, underlying: &[u8; 20], min_out: u64) -> W
 }
 
 /// The typed `PqzAuth` message of a debit statement (`PqzCore.authDigest`; plan T16): `op` and the 20 header words by name,
-/// `bodyHash = keccak256(stmt[640..])`; signed by the holder under `zether-auth` in the token's domain (the header's chainId,
-/// token, chainUid). `Argument`: a statement shorter than its header or an `op` other than 1, 2, 7.
-pub fn pqz_auth_message(op: u8, stmt: &[u8]) -> Result<Value> {
+/// `bodyHash = keccak256(stmt[640..])`, `proofHash = keccak256(proof)` (ARCH-POS-33: signed after proving, the one signature
+/// binds the proof the token hashes from calldata); signed by the holder under `zether-auth` in the token's domain (the
+/// header's chainId, token, chainUid). `Argument`: a statement shorter than its header or an `op` other than 1, 2, 7.
+pub fn pqz_auth_message(op: u8, stmt: &[u8], proof: &[u8]) -> Result<Value> {
     if !matches!(op, 1 | 2 | 7) {
         return Err(Error::Argument);
     }
@@ -840,7 +841,8 @@ pub fn pqz_auth_message(op: u8, stmt: &[u8]) -> Result<Value> {
         json!({"op": op, "opTag": x(0), "psid": x(1), "chainId": n(2), "token": a(3), "registry": a(4), "from": x(5),
         "to": x(6), "beneficiary": x(7), "fee": n(8), "amount": n(9), "recipient": x(10), "sendCounter": n(11), "p": n(12),
         "validUntilBlock": n(13), "auditorOn": w(14).iter().any(|b| *b != 0), "shieldIn": n(15), "chainUid": x(16),
-        "binding": x(17), "salt": n(18), "memoHash": x(19), "bodyHash": to_hex(&crate::keccak256(body))}),
+        "binding": x(17), "salt": n(18), "memoHash": x(19), "bodyHash": to_hex(&crate::keccak256(body)),
+        "proofHash": to_hex(&crate::keccak256(proof))}),
     )
 }
 

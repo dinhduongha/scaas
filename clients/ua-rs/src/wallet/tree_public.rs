@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The public side of a TreeKEM session (`groupMode = 1`; spec docs/superpowers/specs/2026-11-23-pqchat-treekem.md §4, §6,
+//! The public side of a TreeKEM session (`groupMode` 1, and 2 with path-less Adds: ARCH-POS-33; spec docs/superpowers/specs/2026-11-23-pqchat-treekem.md §4, §6,
 //! §8; plan T2, feature `app-core`): the tree math of RFC 9420 Appendix C, resolution, the filtered path, `ctTargets` and the
 //! target that covers a leaf, `th`, a commit's Removes, Adds and path applied with the contract's refusals (the no-return
 //! sets of C28, R14, R16), the record hashes, `treeId`, `genesisCtx` and the key admission check. No secret here: plain
@@ -12,15 +12,31 @@ use crate::keccak256;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// `used ≤ TREE_LEAVES_MAX` (owner, 2026-11-23).
-pub const TREE_LEAVES_MAX: u32 = 512; // R8: 256 -> 512 (owner 2026-11-25), depth 9
+/// The sizes a tree session signs in `treeLeaves` (ARCH-POS-33, owner 2026-11-30: 512, depth 9; 1,024, depth 10);
+/// `used ≤ treeLeaves ≤ TREE_LEAVES_MAX` (owner, 2026-11-23; R8: 256 -> 512, owner 2026-11-25).
+pub const TREE_SIZES: [u32; 2] = [512, 1024];
+pub const TREE_LEAVES_MAX: u32 = 1024;
 /// The contract's other bounds of a commit (C10, C24; `PqGroupBase`, `PqGroupTree._treeBounds`): Adds plus Removes, the admin
 /// list, the live leaves of one UA after the commit (D-5).
-pub const TREE_CHANGES_MAX: usize = 20; // C10: 32 -> 20 (owner 2026-11-25)
+pub const TREE_CHANGES_MAX: usize = 20; // C10: 32 -> 20 (owner 2026-11-25), a session of 512
+/// ARCH-POS-33: a session of 1,024 takes 8 changes a commit (the controller call of plan gas-8037 T2 step 3b).
+pub const TREE_CHANGES_MAX_1024: usize = 8;
+/// The changes a commit may carry in a session of `size` (also the leaves one head may owe, C21).
+pub fn changes_max(size: u32) -> usize {
+    if size > 512 {
+        TREE_CHANGES_MAX_1024
+    } else {
+        TREE_CHANGES_MAX
+    }
+}
+/// ARCH-POS-33: the registry kind a session of 1,024 refuses as the signer of its tree records (ML-DSA-87).
+pub const KIND_MLDSA87: u16 = 0x0134;
 pub const TREE_ADMINS_MAX: usize = 32;
 pub const KEYS_PER_UA_MAX: usize = 8;
-/// The largest `pathRefreshBound` that can bind (C41, the path-less delta §3.1): `TREE_LEAVES_MAX − 2`.
-pub const PATH_REFRESH_BOUND_MAX: u32 = TREE_LEAVES_MAX - 2;
+/// The largest `pathRefreshBound` that can bind in a session of `size` (C41, the path-less delta §3.1): `size − 2`.
+pub fn path_refresh_bound_max(size: u32) -> u32 {
+    size.saturating_sub(2)
+}
 pub const ZERO: [u8; 32] = [0; 32];
 const KEM_PK_LEN: usize = 1601;
 
@@ -208,6 +224,9 @@ pub struct Tree {
     /// delta §5.3)
     pub since_path: u32,
     pub path_bound: u32,
+    /// the session's `groupMode` 2 (path-less Adds) and its `treeLeaves` (ARCH-POS-33), fixed at creation
+    pub pathless_adds: bool,
+    pub size: u32,
 }
 
 /// A Remove of a commit (`TreeRemove`).
@@ -298,14 +317,21 @@ impl Tree {
         })
     }
 
-    /// The cold tree of a session (§8): leaf `i` = `members[i]` with its registry `kemHash`, every parent blank.
+    /// The cold tree of a session (§8): leaf `i` = `members[i]` with its registry `kemHash`, every parent blank; a
+    /// session of 512 in mode 1.
     pub fn cold(members: &[Leaf]) -> Result<Tree> {
-        Tree::cold_with(members, 0)
+        Tree::cold_with(members, 0, false, 512)
     }
-    /// [`Tree::cold`] of a session whose `pathRefreshBound` is `path_bound` (the path-less delta §5.3).
-    pub fn cold_with(members: &[Leaf], path_bound: u32) -> Result<Tree> {
+    /// [`Tree::cold`] of a session whose `pathRefreshBound` is `path_bound` (the path-less delta §5.3), `pathless_adds` its
+    /// `groupMode` 2 and `size` its `treeLeaves` (ARCH-POS-33).
+    pub fn cold_with(
+        members: &[Leaf],
+        path_bound: u32,
+        pathless_adds: bool,
+        size: u32,
+    ) -> Result<Tree> {
         let used = u32::try_from(members.len()).map_err(|_| Error::Tree(TreeError::Shape))?;
-        if used > TREE_LEAVES_MAX {
+        if !TREE_SIZES.contains(&size) || used > size {
             return refuse(TreeError::Shape);
         }
         let leaves = size_for(used);
@@ -314,6 +340,8 @@ impl Tree {
             used,
             nodes: vec![Node::Blank; node_width(leaves) as usize],
             path_bound,
+            pathless_adds,
+            size,
             ..Tree::default()
         };
         for (i, m) in (0u32..).zip(members) {
@@ -447,7 +475,7 @@ impl Tree {
 
     /// The Removes and Adds of a commit with the refusals of §8: the tree after them, its path not yet set.
     fn apply_changes(&self, c: &Changes) -> Result<Tree> {
-        if c.removes.len() + c.adds.len() > TREE_CHANGES_MAX {
+        if c.removes.len() + c.adds.len() > changes_max(self.size) {
             return refuse(TreeError::Shape);
         }
         let mut t = self.clone();
@@ -485,7 +513,7 @@ impl Tree {
             }
             if a.leaf > t.used
                 || *t.node(2 * a.leaf) != Node::Blank
-                || (a.leaf == t.used && t.used == TREE_LEAVES_MAX)
+                || (a.leaf == t.used && t.used == t.size)
             {
                 return refuse(TreeError::Leaf);
             }
@@ -550,6 +578,10 @@ impl Tree {
     /// A commit applied in the contract's order (§8): Removes, Adds, the `gone` UAs after the Adds, the author's filtered
     /// path keyed by `node_key_hashes` (its length the walk's, `PqChatTreeTargets`), the rest of its direct path blanked.
     pub fn apply_commit(&self, c: &Changes, node_key_hashes: &[[u8; 32]]) -> Result<Applied> {
+        // ARCH-POS-33: a path-less commit in a session without path-less Adds (`groupMode` 1)
+        if c.pathless && !self.pathless_adds {
+            return refuse(TreeError::PathRequired);
+        }
         // the path-less shape exactly when `pathless` is true (the delta §5.1 item 2, C42)
         if c.pathless && (c.adds.is_empty() || !node_key_hashes.is_empty()) {
             return refuse(TreeError::Shape);
@@ -692,6 +724,15 @@ impl Tree {
             // always there (the path-less delta §5.3): a missing counter is no "0" (the path-less review's C-9)
             since_path: u32j(j, "sincePath")?,
             path_bound: u32j(j, "pathBound")?,
+            // ARCH-POS-33: the mode and the size, always there likewise (a tree without them is a lying read)
+            pathless_adds: j
+                .get("pathlessAdds")
+                .and_then(Value::as_bool)
+                .ok_or(Error::Tree(TreeError::ReadCorrupted))?,
+            size: match u32j(j, "size") {
+                Ok(z) if TREE_SIZES.contains(&z) && leaves <= z => z,
+                _ => return refuse(TreeError::ReadCorrupted),
+            },
         })
     }
 
@@ -711,6 +752,8 @@ impl Tree {
             "goneKey": set(&self.gone_key),
             "sincePath": self.since_path,
             "pathBound": self.path_bound,
+            "pathlessAdds": self.pathless_adds,
+            "size": self.size,
         })
     }
 }
@@ -850,25 +893,44 @@ pub fn array_hash(typed: Typed, name: &str, items: &[Value]) -> Result<[u8; 32]>
     }
     Ok(keccak256(&all))
 }
-/// `ctListHash = hashStruct(PathList)`; of two empty arrays when `ctCount` is 0 (codex-r2-14).
+/// ARCH-POS-33 (owner 2026-11-30): a commit's list lands in pages of `PATH_PAGE` entries, the last fewer.
+pub const PATH_PAGE: usize = 128;
+/// Each page's `hashStruct(PathList)`, page `p` the entries `p * PATH_PAGE..` (`addPathList`'s `pageHashes`); none when
+/// the list is empty.
+pub fn path_page_hashes(
+    typed: Typed,
+    ct_targets: &[u32],
+    ct_hashes: &[[u8; 32]],
+) -> Result<Vec<[u8; 32]>> {
+    if ct_targets.len() != ct_hashes.len() {
+        return Err(Error::Argument);
+    }
+    ct_targets
+        .chunks(PATH_PAGE)
+        .zip(ct_hashes.chunks(PATH_PAGE))
+        .map(|(t, h)| {
+            let hs: Vec<String> = h.iter().map(|x| hx(x)).collect();
+            struct_hash(typed, "PathList", &json!({"ctTargets": t, "ctHashes": hs}))
+        })
+        .collect()
+}
+/// `ctListHash = keccak256` of the page hashes ([`path_page_hashes`]); `keccak256("")` when `ctCount` is 0 (codex-r2-14,
+/// no page).
 pub fn path_list_hash(
     typed: Typed,
     ct_targets: &[u32],
     ct_hashes: &[[u8; 32]],
 ) -> Result<[u8; 32]> {
-    let hs: Vec<String> = ct_hashes.iter().map(|h| hx(h)).collect();
-    struct_hash(
-        typed,
-        "PathList",
-        &json!({"ctTargets": ct_targets, "ctHashes": hs}),
-    )
+    Ok(keccak256(
+        &path_page_hashes(typed, ct_targets, ct_hashes)?.concat(),
+    ))
 }
 /// `treeId = hashStruct(PqChatSession)` of the signed session record (C16).
 pub fn tree_id(typed: Typed, session: &Value) -> Result<[u8; 32]> {
     struct_hash(typed, "PqChatSession", session)
 }
 /// The `TreeGenesis` fields: the session's without `wrapHashes`, `sealedInfo` and `confirmTag` (C29, the path-less delta's C43).
-pub const GENESIS_FIELDS: [&str; 8] = [
+pub const GENESIS_FIELDS: [&str; 9] = [
     "creator",
     "nonce",
     "homeChain",
@@ -877,6 +939,7 @@ pub const GENESIS_FIELDS: [&str; 8] = [
     "members",
     "groupMode",
     "pathRefreshBound",
+    "treeLeaves",
 ];
 /// `genesisCtx = hashStruct(TreeGenesis)`, each field given (`PqChatShape` otherwise).
 pub fn genesis_ctx(typed: Typed, session: &Value) -> Result<[u8; 32]> {

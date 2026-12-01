@@ -6,11 +6,12 @@
 //! A tree commit travels as one `commit` job holding every piece its record signs: the list, the node keys, every path
 //! ciphertext, every Welcome wrap. Before anything is sent each piece must hash to its signed hash and every node key pass the
 //! admission check (C19, C32), else [`TREE_SET_REFUSED`] and zero sends. The set leaves in the order of C37: the whole commit as
-//! one transaction when it fits; else the record, then the list, then the node keys, each final before the next, then the other
+//! one transaction when it fits; else the record, then the list page by page in order (ARCH-POS-33), then the node keys, each
+//! final before the next, then the other
 //! ciphertexts and the wraps, and one piece held back (the last ciphertext, else the last wrap) sent alone, last, as the job's
 //! own transaction, once everything else is final. A piece job on its own (`addPathList`, `addPathKeys`, `addPath`, a tree
 //! commit's `addWraps`) is relayed only when, with it, nothing the record signs is missing from state.
-use crate::typed::{parse, struct_hash_of};
+use crate::typed::{parse, struct_hash_of, PATH_PAGE};
 use alloy::primitives::{keccak256, B256, U256};
 use alloy::sol_types::SolValue;
 use serde_json::{json, Value};
@@ -108,12 +109,39 @@ pub fn hash(ty: &str, v: &Value) -> Option<B256> {
     struct_hash_of(ty, &parse(ty, v, ty).ok()?)
 }
 
-/// `hashPathList` of a list: `ctTargets` and `ctHashes` as the `PathList` struct.
-pub fn list_hash(ct_targets: &Value, ct_hashes: &Value) -> Option<B256> {
+/// `PqChatTypes.hashPathList` of one page: its `ctTargets` and `ctHashes` as the `PathList` struct.
+pub fn page_hash(ct_targets: &Value, ct_hashes: &Value) -> Option<B256> {
     hash(
         "PathList",
         &json!({"ctTargets": ct_targets, "ctHashes": ct_hashes}),
     )
+}
+
+/// The pages of a list of `n` entries (ARCH-POS-33).
+pub fn pages_of(n: usize) -> usize {
+    n.div_ceil(PATH_PAGE)
+}
+
+/// `PqChatTypes.pathPages`: the page hashes of a whole list (`None`: the two lengths differ or an entry does not parse).
+pub fn page_hashes(ct_targets: &Value, ct_hashes: &Value) -> Option<Vec<B256>> {
+    let (t, h) = (arr(ct_targets), arr(ct_hashes));
+    if t.len() != h.len() {
+        return None;
+    }
+    t.chunks(PATH_PAGE)
+        .zip(h.chunks(PATH_PAGE))
+        .map(|(t, h)| page_hash(&json!(t), &json!(h)))
+        .collect()
+}
+
+/// `keccak256` of page hashes, packed: the signed `ctListHash` (`keccak256("")` for none).
+pub fn hash_pages(pages: &[B256]) -> B256 {
+    keccak256(pages.iter().flat_map(|h| h.0).collect::<Vec<u8>>())
+}
+
+/// `PqChatTypes.hashPathPages`: a whole list's `ctListHash`, the keccak of its page hashes (ARCH-POS-33).
+pub fn list_hash(ct_targets: &Value, ct_hashes: &Value) -> Option<B256> {
+    page_hashes(ct_targets, ct_hashes).map(|p| hash_pages(&p))
 }
 
 /// A `commit` job's set, checked whole: its named `args` (`c`, `ctTargets`, `ctHashes`, `nodeKeys`, `cts`, `wraps`, `sig`).
@@ -121,6 +149,8 @@ pub fn list_hash(ct_targets: &Value, ct_hashes: &Value) -> Option<B256> {
 pub struct Set {
     pub eid: B256,
     pub args: Value,
+    /// The list's page hashes (ARCH-POS-33), in order; `ctListHash` is their keccak.
+    pub pages: Vec<B256>,
     pub cts: usize,
     pub keys: usize,
     pub adds: usize,
@@ -144,6 +174,7 @@ pub fn whole(args: &Value) -> Result<Set, String> {
     let wrap_hashes = arr(&c["wrapHashes"]);
     let adds = arr(&c["adds"]).len();
     let ct_hashes = arr(&args["ctHashes"]);
+    let mut pages = Vec::new();
     if cts > 0 {
         if arr(&args["ctTargets"]).len() != cts || ct_hashes.len() != cts {
             return bad(format!(
@@ -151,9 +182,10 @@ pub fn whole(args: &Value) -> Result<Set, String> {
                 ct_hashes.len()
             ));
         }
-        if list_hash(&args["ctTargets"], &args["ctHashes"]) != b32(&c["ctListHash"]) {
-            return bad("the list does not hash to ctListHash".into());
-        }
+        pages = match page_hashes(&args["ctTargets"], &args["ctHashes"]) {
+            Some(p) if Some(hash_pages(&p)) == b32(&c["ctListHash"]) => p,
+            _ => return bad("the list does not hash to ctListHash".into()),
+        };
     }
     let keys = arr(&args["nodeKeys"]);
     if keys.len() != key_hashes.len() {
@@ -209,17 +241,19 @@ pub fn whole(args: &Value) -> Result<Set, String> {
     Ok(Set {
         eid: epoch_id(sid, author, nonce),
         args: args.clone(),
+        pages,
         cts,
         keys: key_hashes.len(),
         adds,
     })
 }
 
-/// What of a set is in state at one block; `signed`: the stored record's `treeHash` and `ctListHash`.
+/// What of a set is in state at one block; `pages`: the list's pages landed (in order, so a count, ARCH-POS-33); `signed`:
+/// the stored record's `treeHash` and `ctListHash`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Landed {
     pub record: bool,
-    pub list: bool,
+    pub pages: usize,
     pub keys: bool,
     pub cts: Vec<bool>,
     pub wraps: Vec<bool>,
@@ -240,7 +274,7 @@ impl Landed {
     pub fn all(s: &Set) -> Self {
         Landed {
             record: true,
-            list: s.cts > 0,
+            pages: s.pages.len(),
             keys: s.keys > 0,
             cts: vec![true; s.cts],
             wraps: vec![true; s.adds],
@@ -254,6 +288,9 @@ impl Landed {
 pub enum Step {
     /// Nothing in state: the whole commit as the job's own transaction when it fits, else [`record_alone`] first.
     Whole,
+    /// Nothing in state and a list of more than one page, which `commit` does not take inline (ARCH-POS-33: the contract
+    /// lands an inline list as page 0 and refuses a longer one, `PqChatPathList`): [`record_alone`] first, never the whole.
+    Record,
     /// Send these parts (`(entry, args)`) now; the job waits.
     Parts(Vec<(&'static str, Value)>),
     /// Nothing to send until a part lands or is final.
@@ -293,6 +330,14 @@ fn wraps_op(s: &Set, a: usize, b: usize) -> Value {
     json!({"epochId": format!("{:#x}", s.eid), "first": a.to_string(), "wraps": arr(&s.args["wraps"])[a..b]})
 }
 
+/// Page `p` of the list (ARCH-POS-33): its entries, its position and every page hash, the job the contract checks it by.
+fn page_op(s: &Set, p: usize) -> Value {
+    let (a, b) = (p * PATH_PAGE, ((p + 1) * PATH_PAGE).min(s.cts));
+    let hashes: Vec<String> = s.pages.iter().map(|h| format!("{h:#x}")).collect();
+    json!({"epochId": format!("{:#x}", s.eid), "page": p.to_string(), "pageHashes": hashes,
+        "ctTargets": arr(&s.args["ctTargets"])[a..b], "ctHashes": arr(&s.args["ctHashes"])[a..b]})
+}
+
 /// The record with its list only (D-12: simulated before the record goes alone, so a list the contract refuses is seen first).
 pub fn record_and_list(s: &Set) -> Value {
     json!({"c": s.args["c"], "ctTargets": s.args["ctTargets"], "ctHashes": s.args["ctHashes"], "nodeKeys": [], "cts": [],
@@ -304,24 +349,29 @@ pub fn record_alone(s: &Set) -> Value {
     json!({"c": s.args["c"], "ctTargets": [], "ctHashes": [], "nodeKeys": [], "cts": [], "wraps": [], "sig": s.args["sig"]})
 }
 
-/// C37: the record, then the list, then the node keys, each final before the next; then the other ciphertexts and the wraps;
-/// then the held piece alone once every other piece is final. A part landed but not final is waited for, never sent again.
+/// C37: the record, then the list's pages in order (ARCH-POS-33), then the node keys, each final before the next; then the
+/// other ciphertexts and the wraps; then the held piece alone once every other piece is final. A part landed but not final
+/// is waited for, never sent again; a page is sent only once the one before it is final.
 pub fn step(s: &Set, latest: &Landed, fin: &Landed) -> Step {
     if !latest.record {
-        return Step::Whole;
+        return match s.cts > PATH_PAGE {
+            true => Step::Record,
+            false => Step::Whole,
+        };
     }
     if !fin.record {
         return Step::Wait("the record is not final".into());
     }
     let eid = format!("{:#x}", s.eid);
     if s.cts > 0 {
-        if !latest.list {
-            return Step::Parts(vec![(
-                "addPathList",
-                json!({"epochId": eid, "ctTargets": s.args["ctTargets"], "ctHashes": s.args["ctHashes"]}),
-            )]);
+        let p = latest.pages;
+        if p < s.pages.len() {
+            if fin.pages < p {
+                return Step::Wait(format!("list page {} is not final", p - 1));
+            }
+            return Step::Parts(vec![("addPathList", page_op(s, p))]);
         }
-        if !fin.list {
+        if fin.pages < p {
             return Step::Wait("the list is not final".into());
         }
     }
@@ -432,11 +482,43 @@ pub fn piece(
     have.cts.resize(r.cts, false);
     have.wraps.resize(r.wrap_hashes.len(), false);
     match entry {
+        // ARCH-POS-33: one page, as `PqChatTree._landPage` checks it: the page hashes the record's, the page its hash, its
+        // position's size; in order, once
         "addPathList" => {
-            if list_hash(&args["ctTargets"], &args["ctHashes"]) != Some(r.list_hash) {
-                return bad("the list does not hash to ctListHash".into());
+            let n = pages_of(r.cts);
+            let hashes: Option<Vec<B256>> = arr(&args["pageHashes"]).iter().map(b32).collect();
+            let Some(hashes) = hashes.filter(|h| h.len() == n && hash_pages(h) == r.list_hash)
+            else {
+                return bad(format!(
+                    "the page hashes are not the {n} of the list or do not hash to ctListHash"
+                ));
+            };
+            let p = num(&args["page"]).map_or(usize::MAX, |p| p as usize);
+            if p >= n {
+                return bad(format!("list page {p}: the list has {n}"));
             }
-            have.list = true;
+            let k = PATH_PAGE.min(r.cts - p * PATH_PAGE);
+            let (t, h) = (&args["ctTargets"], &args["ctHashes"]);
+            if arr(t).len() != k || arr(h).len() != k {
+                return bad(format!(
+                    "list page {p}: {k} entries signed, {} held",
+                    arr(h).len()
+                ));
+            }
+            if page_hash(t, h) != Some(hashes[p]) {
+                return bad(format!("list page {p} does not hash to pageHashes[{p}]"));
+            }
+            if p < latest.pages {
+                return bad(format!("list page {p} is already in state"));
+            }
+            // a page after one not landed waits for it (another sender may land it); never sent out of order
+            if p > latest.pages {
+                return Ok(Some(format!(
+                    "{TREE_SET_WAITING}: list page {} is not stored yet",
+                    p - 1
+                )));
+            }
+            have.pages = p + 1;
         }
         "addPathKeys" => {
             let held = arr(&args["nodeKeys"]);
@@ -461,14 +543,23 @@ pub fn piece(
             }
             have.keys = true;
         }
-        // A-4: a ciphertext before its list waits for the list (another sender may land it)
-        "addPath" if r.cts > 0 && ct_hashes.is_empty() => {
-            return Ok(Some(format!(
-                "{TREE_SET_WAITING}: the list is not stored yet"
-            )));
-        }
         "addPath" => {
             let first = num(&args["firstCt"]).unwrap_or(u64::MAX) as usize;
+            let end = first.saturating_add(arr(&args["cts"]).len());
+            // A-7 of the contract: an index past the list is its `PqChatShape`
+            if end > r.cts {
+                return bad(format!(
+                    "ciphertexts {first}..{end}: the record signs {}",
+                    r.cts
+                ));
+            }
+            // A-4, ARCH-POS-33: a ciphertext before its list page waits for the page (another sender may land it)
+            if end > ct_hashes.len() {
+                return Ok(Some(format!(
+                    "{TREE_SET_WAITING}: the list page of ciphertext {} is not stored yet",
+                    end - 1
+                )));
+            }
             for (j, ct) in arr(&args["cts"]).iter().enumerate() {
                 let i = first.saturating_add(j);
                 if ct_hashes
@@ -501,8 +592,9 @@ pub fn piece(
         }
     }
     let mut missing = Vec::new();
-    if r.cts > 0 && !have.list {
-        missing.push("the list".to_string());
+    let n = pages_of(r.cts).saturating_sub(have.pages);
+    if n > 0 {
+        missing.push(format!("{n} list page(s)"));
     }
     if !r.key_hashes.is_empty() && !have.keys {
         missing.push("the node keys".into());
@@ -666,6 +758,7 @@ pub(crate) mod tests {
             eid: B256::repeat_byte(1),
             args: json!({"c": {}, "ctTargets": vec![json!("1"); cts], "ctHashes": vec![json!("0x"); cts],
                 "nodeKeys": vec![json!("0x"); keys], "cts": vec![ct; cts], "wraps": vec![w; adds], "sig": {}}),
+            pages: vec![B256::ZERO; pages_of(cts)],
             cts,
             keys,
             adds,
@@ -678,7 +771,16 @@ pub(crate) mod tests {
     /// ciphertext"; mutant: the node keys sent last).
     #[test]
     fn c37_order_to_the_end() {
-        for (cts, keys, adds) in [(5, 3, 2), (1, 1, 0), (0, 0, 3), (4, 2, 0)] {
+        // ARCH-POS-33: 300 ciphertexts, a list of three pages (128, 128, 44)
+        for (cts, keys, adds) in [
+            (5, 3, 2),
+            (1, 1, 0),
+            (0, 0, 3),
+            (4, 2, 0),
+            (300, 3, 2),
+            (128, 2, 0),
+            (129, 2, 0),
+        ] {
             let s = set_of(cts, keys, adds);
             let mut latest = Landed {
                 cts: vec![false; cts],
@@ -688,9 +790,16 @@ pub(crate) mod tests {
             let mut fin = latest.clone();
             let mut order: Vec<&str> = Vec::new();
             let mut last = None;
+            let mut pages: Vec<(usize, usize, usize)> = Vec::new();
             for _ in 0..20 {
                 match step(&s, &latest, &fin) {
                     Step::Whole => {
+                        assert!(cts <= PATH_PAGE, "a list over one page never inline");
+                        order.push("commit");
+                        latest.record = true;
+                    }
+                    Step::Record => {
+                        assert!(cts > PATH_PAGE, "a list of one page may go whole");
                         order.push("commit");
                         latest.record = true;
                     }
@@ -700,7 +809,16 @@ pub(crate) mod tests {
                             let first =
                                 num(&a["firstCt"]).or(num(&a["first"])).unwrap_or(0) as usize;
                             match e {
-                                "addPathList" => latest.list = true,
+                                "addPathList" => {
+                                    let p = num(&a["page"]).unwrap() as usize;
+                                    assert_eq!(p, latest.pages, "the next page, in order");
+                                    pages.push((
+                                        p,
+                                        arr(&a["ctTargets"]).len(),
+                                        arr(&a["pageHashes"]).len(),
+                                    ));
+                                    latest.pages = p + 1;
+                                }
                                 "addPathKeys" => latest.keys = true,
                                 "addPath" => (first..first + arr(&a["cts"]).len())
                                     .for_each(|i| latest.cts[i] = true),
@@ -746,6 +864,17 @@ pub(crate) mod tests {
                     "{order:?}"
                 );
                 assert!(pos("addPathKeys") < pos("addPath"), "{order:?}");
+                // every page once, in order, at its size, each sent alone after the one before is final
+                let n = pages_of(cts);
+                let want: Vec<(usize, usize, usize)> = (0..n)
+                    .map(|p| (p, PATH_PAGE.min(cts - p * PATH_PAGE), n))
+                    .collect();
+                assert_eq!(pages, want, "{order:?}");
+                let at = pos("addPathList").unwrap();
+                assert!(
+                    order[at..at + n].iter().all(|e| *e == "addPathList"),
+                    "{order:?}"
+                );
             }
             assert_eq!(order.last(), Some(&last.unwrap()), "{order:?}");
         }
@@ -827,6 +956,155 @@ pub(crate) mod tests {
             e.contains("names another member or key than adds[0]"),
             "{e}"
         );
+    }
+
+    /// ARCH-POS-33: the node's list hash is the contract's, on `tree.json`'s `pagedList` row (300 entries, three pages): each
+    /// page's `PathList` hash, the `ctListHash` their keccak; no entry hashes to `emptyPathList` (`keccak256("")`).
+    #[test]
+    fn the_list_hash_is_the_pages() {
+        let d = &rows("tree.json")["digests"];
+        let pl = &d["pagedList"];
+        assert_eq!(num(&pl["pathPage"]), Some(PATH_PAGE as u64));
+        let (t, h) = (strings(&pl["ctTargets"]), pl["ctHashes"].clone());
+        let want: Vec<B256> = arr(&pl["pageHashes"]).iter().filter_map(b32).collect();
+        assert_eq!(want.len(), 3);
+        assert_eq!(page_hashes(&t, &h), Some(want));
+        assert_eq!(list_hash(&t, &h), b32(&pl["ctListHash"]));
+        assert_eq!(list_hash(&json!([]), &json!([])), b32(&d["emptyPathList"]));
+        // a list of one page: keccak of its one page hash, not the page hash itself (the PathList row is one page)
+        let one = |v: &Value| Value::Array(arr(v)[..5].to_vec());
+        let page = page_hash(&one(&t), &one(&h)).unwrap();
+        assert_eq!(list_hash(&one(&t), &one(&h)), Some(keccak256(page)));
+    }
+
+    /// A scenario commit grown to `n` path ciphertexts (each its own hash, the list's page hashes in `ctListHash`), leaves
+    /// 512: a whole set the guard accepts, of `pages_of(n)` pages.
+    pub(crate) fn paged(n: usize) -> Value {
+        let mut a = sets()
+            .into_iter()
+            .find(|a| {
+                arr(&a["cts"]).len() > 1
+                    && !arr(&a["nodeKeys"]).is_empty()
+                    && !arr(&a["wraps"]).is_empty()
+            })
+            .unwrap();
+        let ct0 = a["cts"][0].clone();
+        let cts: Vec<Value> = (0..n)
+            .map(|i| {
+                let mut c = ct0.clone();
+                c["x25519Eph"] = json!(format!("{:#x}", B256::from(U256::from(i + 1))));
+                c
+            })
+            .collect();
+        let hashes: Vec<Value> = cts
+            .iter()
+            .map(|c| json!(format!("{:#x}", hash("PathCt", c).unwrap())))
+            .collect();
+        a["ctTargets"] = Value::Array((0..n).map(|i| json!(i.to_string())).collect());
+        a["ctHashes"] = Value::Array(hashes);
+        a["cts"] = Value::Array(cts);
+        a["c"]["ctCount"] = json!(n.to_string());
+        a["c"]["leaves"] = json!("512");
+        a["c"]["ctListHash"] = json!(format!(
+            "{:#x}",
+            list_hash(&a["ctTargets"], &a["ctHashes"]).unwrap()
+        ));
+        a
+    }
+
+    /// ARCH-POS-33: a set of three pages is a whole set (positive control), its pages the list's; an entry of the second page
+    /// changed is refused as the list (the record signs only the keccak of the page hashes).
+    #[test]
+    fn a_paged_set_is_whole() {
+        let a = paged(300);
+        let s = whole(&a).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!((s.cts, s.pages.len()), (300, 3));
+        assert_eq!(Landed::all(&s).pages, 3);
+        let mut b = a.clone();
+        b["ctHashes"][200] = json!(format!("{:#x}", B256::repeat_byte(7)));
+        let e = whole(&b).unwrap_err();
+        assert!(e.contains("the list does not hash to ctListHash"), "{e}");
+    }
+
+    /// ARCH-POS-33, a page job on its own, the contract's `_landPage` rules: a page in order passes; a page whose predecessor
+    /// has not landed waits (never sent out of order); a page already landed, past the list, of the wrong size, not its hash,
+    /// or under page hashes that are not the record's is refused by name; a ciphertext before its page waits, past `ctCount`
+    /// is refused; the last page that completes the record is relayed.
+    #[test]
+    fn a_page_alone() {
+        let a = paged(300);
+        let s = whole(&a).unwrap();
+        let r = Rec::of(&a["c"]);
+        let page = |p: usize| page_op(&s, p);
+        let mut latest = Landed {
+            record: true,
+            cts: vec![false; s.cts],
+            wraps: vec![false; s.adds],
+            ..Landed::default()
+        };
+        let refused = |job: &Value, latest: &Landed, what: &str| {
+            let e = piece("addPathList", job, &r, &[], latest).unwrap_err();
+            assert!(
+                e.starts_with(TREE_SET_REFUSED) && e.contains(what),
+                "{what}: {e}"
+            );
+        };
+        let waits = |job: &Value, latest: &Landed, what: &str| {
+            let w = piece("addPathList", job, &r, &[], latest).unwrap().unwrap();
+            assert!(
+                w.starts_with(TREE_SET_WAITING) && w.contains(what),
+                "{what}: {w}"
+            );
+        };
+        // page 0 first: valid; alone it completes nothing, so it waits for the rest
+        waits(&page(0), &latest, "2 list page(s)");
+        // page 1 before page 0: not sent
+        waits(&page(1), &latest, "list page 0 is not stored yet");
+        latest.pages = 1;
+        refused(&page(0), &latest, "list page 0 is already in state");
+        waits(&page(1), &latest, "1 list page(s)");
+        let mut b = page(1);
+        b["ctHashes"][3] = json!(format!("{:#x}", B256::repeat_byte(7)));
+        refused(&b, &latest, "list page 1 does not hash to pageHashes[1]");
+        // page 1's entries under position 2
+        let mut b = page(1);
+        b["page"] = json!("2");
+        refused(&b, &latest, "list page 2: 44 entries signed, 128 held");
+        let mut b = page(1);
+        b["ctTargets"].as_array_mut().unwrap().pop();
+        b["ctHashes"].as_array_mut().unwrap().pop();
+        refused(&b, &latest, "list page 1: 128 entries signed, 127 held");
+        let mut b = page(1);
+        b["page"] = json!("3");
+        refused(&b, &latest, "list page 3: the list has 3");
+        // page hashes that are not the record's: one changed, or one dropped
+        let mut b = page(1);
+        b["pageHashes"][2] = json!(format!("{:#x}", B256::repeat_byte(7)));
+        refused(&b, &latest, "do not hash to ctListHash");
+        let mut b = page(1);
+        b["pageHashes"].as_array_mut().unwrap().pop();
+        refused(&b, &latest, "do not hash to ctListHash");
+        // a ciphertext before its page waits; past ctCount refused
+        let hashes: Vec<B256> = arr(&a["ctHashes"])[..PATH_PAGE]
+            .iter()
+            .filter_map(b32)
+            .collect();
+        let ct = |i: usize| json!({"epochId": "0x", "firstCt": i.to_string(), "cts": [a["cts"][i.min(299)]]});
+        let w = piece("addPath", &ct(128), &r, &hashes, &latest)
+            .unwrap()
+            .unwrap();
+        assert!(
+            w.contains("the list page of ciphertext 128 is not stored yet"),
+            "{w}"
+        );
+        let e = piece("addPath", &ct(300), &r, &hashes, &latest).unwrap_err();
+        assert!(e.contains("the record signs 300"), "{e}");
+        // the last entry of the landed page: its hash checked, so a positive control (it waits for the rest)
+        assert!(piece("addPath", &ct(127), &r, &hashes, &latest).is_ok_and(|w| w.is_some()));
+        // the last page with everything else in state: relayed
+        let mut all = Landed::all(&s);
+        all.pages = 2;
+        assert_eq!(piece("addPathList", &page(2), &r, &[], &all), Ok(None));
     }
 
     #[test]

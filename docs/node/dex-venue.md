@@ -190,6 +190,20 @@ DEX can report any fill and take the signed `amount`; the owner accepted that re
 the defence off chain — clients refuse to sign for an unlisted `dex` ([CLI-SGN-35](../clients/signers-clientkeys.md#CLI-SGN-35))
 and the node never carries such an order. Cost: a new DEX needs a chain-profile entry before the venue serves it.
 
+<a id="NODE-DEX-83"></a>**NODE-DEX-83** — **A settlement job's state gas is bounded: under Amsterdam its gas limit is at most
+2^24 + `DEX_SETTLE_STATE_GAS` (2^24)** ([ARCH-POS-33](../decisions.md#ARCH-POS-33) (1), owner 2026-11-30; the allowance's
+value a controller call). `TokenCall`'s `TOKEN_GAS` caps an outside-token call's regular gas only
+([dex.md](../contracts/dex.md)): under EIP-8037 the callee draws state gas from the transaction's reservoir, which no call
+caps, and the reservoir is the gas limit above 2^24. So `mtxSettle`'s sizing ([NODE-LANE-23](submit-lanes.md#NODE-LANE-23):
+the estimate + 20 %, raised x 1.5 until every settlement settles) never goes past `MAX_TX_GAS + DEX_SETTLE_STATE_GAS`,
+whatever `max_gas_per_tx` and the block allow: a hostile token draws at most that allowance from the reservoir, and the
+relayer pays at most that gas limit for the job. A settlement that settles only above it is refused with the failing
+settlements named, nothing sent; the contract still fails it closed (`MatchFailed`) if it lands short, and the DEX stays
+open to any token. Before Amsterdam 2^24 caps the whole limit, as for every job. Why the value: about 171 new slots of
+state, far above a settlement's own (about one new slot per transfer into a fresh account; the T1 probe's SCaaS transfer
+129,014 with its state, `smartcontracts/evm/runs/2026-11-30-gas8037-sites-summary.txt`). Status: BUILT (`guard::DEX_SETTLE_STATE_GAS`, `guard::gas_capped`;
+`submit::tests::the_guard_derives_its_facts_from_the_chain_and_the_config`).
+
 ## 4. OrderRouter
 
 <a id="order-router"></a><a id="4-tradeengine"></a><a id="trade-engine"></a><a id="NODE-DEX-17"></a>**NODE-DEX-17** — **The `OrderRouter` executes orders against AMMs through

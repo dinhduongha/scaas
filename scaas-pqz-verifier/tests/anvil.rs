@@ -517,11 +517,12 @@ impl Holder {
     }
 }
 
-/// The typed `PqzAuth` digest of a debit statement (`PqzCore.authDigest`; the node e2e's `pqz_auth_digest`).
-fn pqz_auth_digest(op: u8, stmt: &[u8]) -> B256 {
+/// The typed `PqzAuth` digest of a debit statement and its proof (`PqzCore.authDigest`; the node e2e's `pqz_auth_digest`).
+fn pqz_auth_digest(op: u8, stmt: &[u8], proof: &[u8]) -> B256 {
     const T: &[u8] = b"PqzAuth(uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,\
 bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,\
-bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash)";
+bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,\
+bytes32 proofHash)";
     let d = keccak256(b"EIP712Domain(string name,string version,uint256 chainId,address verifyingContract,bytes32 salt)");
     let domain = keccak256(
         [
@@ -542,6 +543,7 @@ bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,by
             &o[..],
             &stmt[..640],
             &keccak256(&stmt[640..])[..],
+            &keccak256(proof)[..],
         ]
         .concat(),
     );
@@ -935,7 +937,7 @@ rate_per_minute = 1000
                 &rpc,
                 registry,
                 b"scaas.ua.purpose.zether-auth.v1",
-                pqz_auth_digest(1, &stmt),
+                pqz_auth_digest(1, &stmt, &proof),
             )
             .await
             .into(),

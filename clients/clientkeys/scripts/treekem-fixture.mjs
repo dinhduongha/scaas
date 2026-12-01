@@ -252,6 +252,8 @@ export function createSession({
   homeChain,
   homeChatContract,
   pathRefreshBound = 20,
+  groupMode = 1,
+  treeLeaves = 512,
 }) {
   const session = {
     creator: personOf(creator).ua,
@@ -260,8 +262,9 @@ export function createSession({
     homeChatContract: homeChatContract ?? hex(rnd("tree-secrets/home-contract", 20)),
     admins: sortedUas(admins),
     members: members.map((n) => ({ ua: deviceOf(n).ua, keyId: deviceOf(n).keyId, via: Z32 })),
-    groupMode: 1,
+    groupMode,
     pathRefreshBound,
+    treeLeaves,
   };
   assertSorted(session.members, `session ${tag}`);
   const genesis = tk.createGenesis(sc, {
@@ -736,6 +739,7 @@ function owing(w, overrides) {
 export function pathlessScenario() {
   const w = createSession({
     tag: "pathless",
+    groupMode: 2,
     creator: "A",
     nonce: 30,
     admins: ["A"],
@@ -769,6 +773,7 @@ export function pathlessScenario() {
 export function pathlessFirstScenario() {
   const w = createSession({
     tag: "pathless-first",
+    groupMode: 2,
     creator: "A",
     nonce: 31,
     admins: ["A"],
@@ -791,6 +796,7 @@ export function pathlessFirstScenario() {
 export function pathlessFaultsScenario(control) {
   const w = createSession({
     tag: control ? "pathless-faults-control" : "pathless-faults",
+    groupMode: 2,
     creator: "A",
     nonce: 32,
     admins: ["A"],
@@ -817,6 +823,7 @@ export function pathlessOwnScenario(behind) {
   const tag = behind ? "pathless-own-behind" : "pathless-own";
   const w = createSession({
     tag,
+    groupMode: 2,
     creator: "A",
     nonce: behind ? 34 : 33,
     admins: ["A"],
@@ -836,6 +843,7 @@ export function pathlessOwnScenario(behind) {
 export function pathlessBoundScenario() {
   const w = createSession({
     tag: "pathless-bound",
+    groupMode: 2,
     creator: "A",
     nonce: 35,
     admins: ["A"],
@@ -855,6 +863,7 @@ export function pathlessWarnScenario() {
   const keys = (n) => BACKLOG_KEYS.filter((x) => x[0] === n);
   const w = createSession({
     tag: "pathless-warn",
+    groupMode: 2,
     creator: "A",
     nonce: 36,
     admins: ["A"],
@@ -879,6 +888,7 @@ export function pathlessWarnScenario() {
 export function pathlessExitScenario() {
   const w = createSession({
     tag: "pathless-exit",
+    groupMode: 2,
     creator: "A",
     nonce: 37,
     admins: ["A"],
@@ -1753,6 +1763,11 @@ export function lies(worlds) {
     pl("on a head that owes an exit (§5.5)", {
       more: { [`removalCount(${n - 1})`]: 1, [`removalAt(${n - 1},0)`]: keptRemoval(w, "A", ["B"], n - 1, 7) },
     });
+    // ARCH-POS-33: a path-less record in a mode-1 session, built on its tree as if the session took path-less Adds
+    const w1 = W("small");
+    const loose = tr.treeFromJson({ ...tr.treeJson(w1.home.tree), pathlessAdds: true });
+    const p1 = forgedCommit(w1, "A", loose, { pathless: true, adds: [["H", 3]] });
+    add("a path-less record in a mode-1 session (ARCH-POS-33)", "small", "C", served(w1, p1.built, p1.sig), both);
     // the bound (R18): N = 2 and sincePath 1 at the head; two more leaves cross it (built on a tree without the bound)
     const wb = W("pathless-bound");
     const free = tr.treeFromJson({ ...tr.treeJson(wb.home.tree), pathBound: 0 });

@@ -541,6 +541,8 @@ decides a merge. Disk: one `out/` per lane.
 **Cost if wrong.** A review round costs more agent time; a missed class costs a later P0, as the three P0s behind green tests showed.
 **Source.** Owner 2026-11-24 (relayed by the controller): every later review must also cover all the dimensions and scopes, and this must be remembered; if possible, record it in the general docs; the five TreeKEM code-review areas agreed the same day.
 Change (owner 2026-11-24, agreed): security and cryptography are two dimensions (2 cryptography, 3 security; thirteen in all), and a cryptography area reads each primitive vertically through every implementation, as the earlier PQZ core reviews did.
+Change (owner 2026-12-01; owner: yes): **layer coverage.** A spec that adds or changes an entry point covers every layer it reaches, bottom-up (contract → prover → `ua-rs` → SDK → CLI, bindings, clients; the node and the verifier service as side services), each layer naming its interface to the layer below; every layer up to the SDK is specified, higher ones may be frames, a layer left out is PLANNED with its reason. A review checks coverage first; a layer left out without a reason is a P2. Layers are reviewed bottom-up, each clean before the next, and no layer is built while its spec is missing. **Why:** the anonymity-pool specs reached review with the contract and prover layers written and `ua-rs` (typed signing of the new entries, display, bindings) and most of the SDK missing; no brief had asked whether the spec was complete across layers.
+Change (owner 2026-12-01; owner: yes): the layer list completed: the contract layer is EVM and each other family (or PLANNED with its reason, one rule on every chain); the prover layer includes the chain-side precompile (`pqz-core/nethermind`) where a mode uses it; `ua-rs` stands with the other signers; app cores (`pqvault-core`, `pqchat-core`, …) sit between the SDK and the clients; two requirements cross every layer: the vectors with `clientkeys` as the one source of bytes, and operations (deploy scripts, the factory catalogue release, a gas row for each new entry). The AI audit rounds (ARCH-POS-14) apply the same list: before a round, the units are mapped to the layers of the code at the tag, and a layer of shipped code no unit covers goes to the owner.
 
 <a id="ARCH-POS-23"></a>
 ### ARCH-POS-23 — Every mutant runner goes through `scripts/mutant_guard.py`
@@ -1276,6 +1278,158 @@ full matrix holds the machine for hours beside other heavy work.
 **Cost if wrong.** A job that exists only locally is forgotten; the rule names those parts, and the round's report lists
 what ran where.
 **Source.** Owner ruling 2026-11-29.
+
+<a id="ARCH-POS-33"></a>
+### ARCH-POS-33 — Gas under EIP-8037: regular gas against the transaction cap, regular + state against the block; every contract measured again
+- old: — · status: current · owner: yes · date: 2026-11-30 · normative: decisions.md#ARCH-POS-33 · superseded-by: —
+
+**Rule.** On every EVM target a transaction fits when its regular gas is at most the chain's per-transaction cap (2^24
+where EIP-7825 applies) and its regular + EIP-8037 state gas is at most the block gas limit; nothing else is held to
+2^24. Every EVM target runs Amsterdam: a chain without the Amsterdam fork is not supported (its code-size limit does not
+take the contracts), which replaces [NET-EVM-18](#net-evm-18--a-contract-deploys-before-a-chains-amsterdam-fork-only-when-its-amsterdam-build-fits-that-chain).
+The round `gas-8037` carries it out:
+- **SDK.** `Limits` holds a regular cap (default: the chain's transaction cap) and a total cap (default: the block gas
+  limit, or half of it where a rule names half the block); `ProfileSdkConfig` can set the limits (a profile's settings
+  still only lower them); `FeeAboveCap` and the quoted maximum cost count regular + state gas. Without a measured row the
+  SDK keeps the whole estimate as the regular figure (the safe side) and the quote says so; the SCaaS chain profiles opt
+  in to the reference table by default.
+- **Node.** Lane caps, gateway quotes and estimates apply the same two limits. BUILT (checked in the round's T6, no
+  change needed): under Amsterdam the regular part is held to 2^24 by the calldata-floor check before any simulation and by
+  the chain's own simulation, and the estimate (regular + state) + 20 % is bounded by `max_gas_per_tx`, the block gas limit
+  and 2^32 − 1, never by 2^24 ([submit-lanes.md](node/submit-lanes.md#amsterdam-gas), `guard::gas_capped`); a relayed PQ
+  registration splits on the same total; a relay-fee job's quote is that gas limit (regular + state, the charged gas) × the
+  max fee per gas ([submit-lanes.md](node/submit-lanes.md#relay-fee-lane)).
+- **Measured again, every contract and entry** (EVM; PQZ at the four sets): per entry the old figure, regular, state and
+  regular + state, and per chain profile whether it fits; `reference.json`, `sdk_gas.json` and the forge pins
+  regenerated, each pin naming what it pins, old → new in the commit.
+- **Splits re-evaluated on the new figures:** TreeKEM and PqChat (the Adds per commit, session creation with every
+  wrap, `next_wraps`, a commit with its path, a path-less commit, groups of 64 and 512), the PQ registration split, PQZ
+  rollovers, multi transfers and auditor operations, PqVault share boxes, Zether multi transfers; a split that is no
+  longer needed becomes one transaction, with its rule changed on the figures. The PQZ hidden deposit stays two
+  transactions (its calldata floor is regular gas).
+- **Checked first, before any figure is trusted:** every contract path that reads `gasleft()` (22 in `src/` on dev
+  `0db2bc1e0`: the 63/64 out-of-gas checks in `PqzCore` and `UAStore`, `UAStore`'s verify floor, `PQZ_DEBIT_MIN_GAS`)
+  and every call that forwards a fixed gas (11: `ERC1271_GAS`, `COMPLIANCE_REGISTRY_GAS`, the probe gases), against
+  EIP-8037's text (what `GAS` returns, where a callee's state gas is charged), each with a test on anvil 1.9.0 and the
+  local Nethermind copy at its worst case.
+- **App calls' gas rows (owner 2026-11-30, the user-profiles wave-2 review X-6):** an app call's gas rows are selected by
+  its signer (the record's signer kind decides the verify path rows); without a measured row the whole estimate stays
+  regular.
+- **A contract release inside the round, before reset 8b-6:** PqChat accepting `groupMode = 2`, the caps raised where
+  the new figures let one transaction carry more (wraps per call, Adds per commit, members at creation; a cap that lives
+  only in the SDK changes only there), a combined entry where an operation split in two now fits one and none exists
+  (one entry per operation), and any fix the `gasleft()` check finds; new releases in the factory's catalogue (nothing
+  deployed is upgraded), every forge directory, the set-sensitive tests at the four sets, the size gate, mutants.
+  The release also adds `proofHash` to the typed `PqzAuth` (owner 2026-11-30): the token computes `keccak256(proof)` of the
+  calldata and checks the holder's signature over it, on every PQZ token in both modes, so one signature authorizes the
+  operation and authenticates its request to an `OFFCHAIN` verifier (the verifier-service ruling of 2026-11-30, on branch
+  `verifier-service`) bound to that proof; the typehash pin moves (old → new), `ua-rs`, the SDK, clientkeys, the
+  bindings and the vectors build the new struct, and the client signs after proving.
+- **TreeKEM in one transaction where it fits, for every mode:** `groupMode` 0 (flat), 1 (TreeKEM, commits with their
+  path) and 2 (TreeKEM, path-less commits); see the [CTR-CHAT-25](#ctr-chat-25--pqchatsession-carries-uint8-groupmode-fixed-at-creation-this-release-accepts-0-only)
+  Change of 2026-11-30.
+- **TreeKEM at 512 and 1024 leaves, side by side** (owner 2026-11-30): both sizes are supported, chosen per session
+  at creation and fixed: the signed session record carries the tree's size (512, depth 9, as today; or 1024, depth 10),
+  one PqChat contract serving up to 1024 (the path array and the storage layout sized for 1024; a 512 session keeps
+  today's bounds and gas, its extra read measured); the record's typehash and the vectors change, every client reads the
+  session's size. The round measures both sizes (regular, state, total; 2^24 and the 60 M / 200 M blocks) and sets
+  `TREE_CHANGES_MAX` per size where 1024 needs a lower one; the change lands in the round's contract release.
+- **After tasks 1–2 (owner 2026-11-30):** (1) `TokenCall`'s 500,000 bound caps the call's regular gas only: under
+  EIP-8037 a callee draws state gas from the transaction's reservoir, which no call can cap (measured: a hostile token
+  under the cap drew 3,035,520 state gas); the bound is re-stated so, the total exposure stays bounded by the gas limit
+  the sender sets, and the node sets a state-gas allowance per DEX settlement job (a node guarantee, in the node's
+  spec); the settlement still fails closed (`MatchFailed`); the DEX stays open to any token. (2) A 1024-leaf session
+  refuses ML-DSA-87 authors (its commits miss 2^24 regular whatever `TREE_CHANGES_MAX` is: the tree check alone ≈ 17.8 M
+  with ML-DSA-87); ML-DSA-65 fits every row; a 512 session keeps ML-DSA-87.
+- **A commit's target list in pages (owner 2026-11-30):** `addPathList` takes the list in pages, bound by a running hash
+  checked against the record's `ctListHash` at completion, so a commit whose resolution is the whole tree (1,023 targets
+  at 1024 leaves, ≈ 64 M asked, over a 60 M block; a group grown by Adds with few path commits, after removes, or after
+  path-less Adds) fits any chain's block; in the round's contract release. Pages carry their position, land in order,
+  once each (a repeat or an out-of-order page refused), and update the running hash; a commit takes the slot only when
+  the list is whole and matches `ctListHash` and every other piece has landed. A commit left with some pages missing
+  therefore never takes the slot, as an incomplete child today ("The slot", CTR-CHAT): the group is not blocked (another
+  child completes and wins), anyone may finish it with the pieces under the signed hash, and the unfinished pages' gas
+  falls on whoever sent them. **Each page is checked when it lands (owner 2026-11-30):** the signed commit carries the
+  list of page hashes (`ctListHash` = keccak of that list), each page at its position is checked against its own hash,
+  so a wrong page is refused at once and the right page can still land (no unsigned page can void a commit).
+  Built so (controller calls, gas-8037 2026-12-01): pages of a fixed 128 entries (`PqChatTypes.PATH_PAGE`, the last
+  fewer), so every client cuts the pages from the list alone and a reader checks a whole list read back against
+  `ctListHash` with no page data; a page's hash is `hashStruct(PathList)` of its entries and `ctListHash` is `keccak256`
+  of the page hashes (`keccak256("")` with no page); each `addPathList(epochId, page, pageHashes, ctTargets, ctHashes)`
+  carries the page hashes (checked against `ctListHash`, nothing stored), so the `PqChatCommit` record and its typehash
+  stay as they were and only the value of `ctListHash` changes; `commit` takes a list inline only as one page (at most
+  128 entries; the size gate: `PqChatTree` 35,280 B against the 60 M line's 35,286). A page of 128
+  measures 564,120 regular + 7,431,210 state gas (forge 1.9.0), so a cold list of 1,023 targets lands in eight
+  transactions of about 8.4 M asked each, where the whole list asked 64.0 M.
+- **`groupMode` 2 defined (owner 2026-11-30):** mode 2 is mode 1 plus path-less Adds. In mode 1 every commit carries its
+  path; in mode 2 an Add may be path-less (cheaper, no healing until the next path commit, bounded by
+  `pathRefreshBound` and the path-less key chain of R9 / C23), while a Remove, a refresh and a leave carry their path as
+  in mode 1 (a Remove must replace the keys the removed member knew; healing is a path commit). The mode is fixed at
+  creation in the signed record, shown by clients ("adds members without refreshing keys"); a path-less Add to a mode 1
+  session is refused by name.
+- **512 sessions with ML-DSA-87 authors (owner 2026-11-30):** the worst Adds commit (a reached tree, 32 admins replaced,
+  4,124 B of info) is 17.03 M regular at 20 changes, over 2^24; the contract keeps 20 for 512, and the SDK splits such a
+  commit into commits of at most 16 Adds (the 2a rule: Adds over the per-transaction cap are split by the SDK).
+- **The SDK's margin on both parts (owner 2026-12-01, owner: yes; B-4 of 2026-11-30 reverted):** the SDK's 50 % margin
+  covers the whole figure, regular and state, as before B-4. A forge-measured state-gas figure is not what a node
+  charges: under B-4 (margin on the regular part only, the state part as measured) the PQZ shield of the M20 run on the
+  local Nethermind copy was quoted 624,324 (regular 330,324 + the row's state 294,000) and used 656,790 gas, so its
+  simulation was refused; with the margin on both parts it is quoted 771,324. So a quote keeps its margin on both parts.
+  B-4 was built in `9d695b023` and reverted on branch `gas-8037`, UNAUDITED.
+- **The splits re-evaluated on the figures (plan T5, controller calls on T2's measurements, gas-8037 2026-12-01; owner:
+  no):** each split operation against the two limits (regular ≤ the transaction cap, regular + state ≤ the block), by
+  `runs/2026-11-30-gas8037-measure-summary.txt`; no rule needed changing, as each rule below already decides by those
+  limits or by the contract's own bound:
+  the PQ registration with its PQZ key's proof (3.08 M regular, 79.0 M total) is one transaction where it fits half the
+  block (the SCaaS testnet's 200 M) and two steps elsewhere (a 60 M block), the SDK's rule of 2026-11-20 as stated;
+  Zether multi transfers at the contract's 16 legs (15.4 M regular, 52.1 M total; Compact 13.2 M, 49.0 M) are one
+  transaction on a 60 M block, no split exists; PQZ op 7 keeps C0-10 (`M ≤ 4` where the block is 60 M: M = 8 is 61.6 M
+  to 79.6 M total, M = 4 52.0 M at `n2304-kmax4096`) and the `n2048-kmax1024` PQZH `M ≤ 3` limit (its EIP-7976 calldata
+  floor is regular gas); `ROLL_MAX` is regular-bound (about 10.4 M; 195,840 state); the auditor operations are under
+  1 M; PqVault wraps per transaction are bounded by the block (about 19 at 60 M, 65 at 200 M), never by 2^24, as
+  CTR-PQV-09 states; TreeKEM: a whole commit in one transaction where it fits and its list is one page (the pages above),
+  a session's creation with every wrap bounded by the block (11 keys and their wraps 50.6 M, 15 genesis wraps 50.7 M; 3.6
+  and 4.0 M regular), `addWraps` as many as the quote takes, 1,024-leaf sessions at 8 changes with ML-DSA-87 refused,
+  512-leaf ML-DSA-87 Adds split at 16 by the SDK (all above). The BLS 0x0121 group limit of 45 members stays as the
+  owner ruled on 2026-11-22 ([CLI-SDK-32](#cli-sdk-32--sdk-complete-is-done-only-when-every-listed-chain-has-node-signing-scaas-rpc-and-sdk-support)'s Change: keep it as it is): it comes from the SDK counting the
+  node's estimate above the rows (the PoP check asks `POP_GAS` up front) as regular gas, which this ruling's "without a
+  measured row the whole estimate stays regular" keeps; a group of 64 measures 7.73 M regular and 28.3 M total.
+- **The ML-DSA-65 verify row on a chain without the precompile (owner 2026-12-01; owner: yes; question closed):** no
+  cache-path verify row is added, nothing is measured for it, and the reference table quotes no worst path. The table
+  keeps the precompile price (the ruling of 2026-11-19, item 4). On a chain without the precompile the SDK's verify-path
+  read (user-profiles X-1, not yet on `dev`) finds no cache row and quotes from the node's estimate, held whole as regular
+  gas (this ruling's rule for an estimate without a measured row). The gap that raised it, measured on anvil 1.9.0 (no
+  precompile, the registry's cached path, about 6.3 M): the router's `createToken` quoted 4,160,412 against an estimate of
+  8,123,698, a 0x0131 UA's token mint estimated 6,408,643 above its quote. No code change.
+**Status.** SPECIFIED; the round runs on branch `gas-8037`: tasks 1 and 2 done; of the contract release, `groupMode` 2 and
+the tree's size per session (with `TREE_CHANGES_MAX` 8 at 1,024 and the ML-DSA-87 refusal), `PqzAuth.proofHash` and
+`addPathList` in pages BUILT with their clients and vectors, UNAUDITED; no combined entry was missing (T2's findings); the
+TreeKEM rows regenerated (T4; B-4 built, then reverted by the owner 2026-12-01), the reference table unchanged; the splits re-evaluated with no rule changed
+(T5); the node's two limits checked, already BUILT (T6); the round-end matrix (T7) PLANNED (the plan's resume point).
+**Why.** The SDK held whole estimates to 2^24 where only regular gas is capped (the user-profiles W8 e2e on anvil 1.9.0:
+a UA registration of 5.998 M regular + 15.23 M state refused), and every figure pinned before EIP-8037's state gas was
+counted needs its split.
+**Cost if wrong.** Operations split or refused that fit one transaction; or, the other way, a transaction quoted to fit
+that a chain refuses.
+**Source.** Owner 2026-11-30: the cap rule agreed; every contract measured again (old, regular, state, regular + state),
+PQZ tokens and TreeKEM first; TreeKEM in one transaction across the three modes if the figures allow; chains without
+Amsterdam not supported (the code-size limit); without a measured row the whole estimate stays the regular figure;
+the `gasleft()` and forwarded-gas check first, and the contract release before reset 8b-6.
+
+<a id="ARCH-POS-34"></a>
+### ARCH-POS-34 — Language bindings support a floor version per language, chosen once
+- old: — · status: current · owner: yes · date: 2026-11-30 · normative: decisions.md#ARCH-POS-34 · superseded-by: —
+
+**Rule.** The bindings are built with the newest tools (ARCH-POS-30) but support, per language, a floor version: the
+most widely used version still in use, decided once per language and kept; a developer is not forced onto the newest
+compiler or runtime. .NET: 10.0.15. The other floors come from a survey (usage share, upstream support, what each binding
+generator itself requires); the floors are recorded here once surveyed; CI tests the floor and the newest. A Rust crate
+others compile (`ua-rs`, `scaas-sdk`) states its MSRV the same way.
+**Status.** SPECIFIED; the survey is PLANNED.
+**Why.** Third-party developers integrate on the toolchains they already run.
+**Cost if wrong.** A binding that builds only on the newest toolchain loses integrators; a floor set too low holds the
+generators back.
+**Source.** Owner 2026-11-30: the floor per language is the most-used version still in use, chosen once; .NET 10.0.15.
 
 <a id="ARCH-POS-35"></a>
 ### ARCH-POS-35 — The node and the verifier service are specified separately; client and pool behaviour lives in the pool spec
@@ -2513,6 +2667,20 @@ It said: book accepts only own-relayer orders.
 
 It said: dEX chains run one lane only.
 **Source.** [history/specs/2026-10-03-dex-design.md](history/specs/2026-10-03-dex-design.md) line 414; [history/specs/2026-10-03-dex-design.md](history/specs/2026-10-03-dex-design.md) line 16.
+
+### NODE-DEX-83 — A DEX settlement job's gas limit is at most 2^24 + a state-gas allowance of 2^24
+- old: — · status: current · owner: yes · date: 2026-11-30 · normative: node/dex-venue.md#NODE-DEX-83 · superseded-by: —
+
+**Rule.** (Summary; normative [dex-venue.md](node/dex-venue.md#NODE-DEX-83).) Under Amsterdam `mtxSettle`'s gas limit never
+goes past `MAX_TX_GAS + DEX_SETTLE_STATE_GAS` (2^24 + 2^24), whatever `max_gas_per_tx` and the block allow; a settlement
+that settles only above it is refused, nothing sent. The rule is the owner's ([ARCH-POS-33](#ARCH-POS-33) (1)); the value
+2^24 is a controller call (the owner may override).
+**Status.** BUILT in round `gas-8037` (`guard::gas_capped`, its test in `submit::tests`), UNAUDITED.
+**Why.** `TokenCall` caps an outside-token call's regular gas only; EIP-8037's reservoir (the gas limit above 2^24) is
+what a hostile token draws state gas from, so the node bounds the reservoir per job.
+**Cost if wrong.** A settlement needing more than about 171 new slots of state fails where it would have fit the block; or,
+with no bound, a hostile token costs the relayer up to a whole block's gas per job.
+**Source.** Owner 2026-11-30 (ARCH-POS-33, after tasks 1-2): the node sets a state-gas allowance per DEX settlement job.
 
 ## 11. Node — Mesh
 
@@ -7902,6 +8070,8 @@ Change (2026-11-15, owner, MD-13; status: BUILT on branch `3zh-mldsa`): the auth
 
 Change (2026-11-19, owner; status: BUILT on branch `prefreeze-contracts`; no set parameter changes): the `debit_min_gas` check keeps only its lower bound: `test_debitMinGas_isTheCheapestLogDebit` asserts that each set's configured figure is at least the measured cheapest LOG debit and a multiple of 1,000; a measurement more than 1,000 below the figure no longer fails. `n2304-kmax4096` keeps 6,074,000 (measured 6,072,963 on the pre-freeze round-end tree). Source: owner 2026-11-19: (a) and (i) as proposed (option (i) of the round-end matrix report).
 
+Change (owner 2026-11-30, round `gas-8037`; the rule applied, unchanged; status: BUILT on branch `gas-8037`, UNAUDITED): raised after `PqzAuth.proofHash` ([ARCH-POS-33](#ARCH-POS-33): the token hashes the calldata proof into the holder's digest, +27,016 regular on the relayed burn), at least the measured cheapest LOG debit, rounded up to 1,000 (`test_debitMinGas_isTheCheapestLogDebit` at each set): `n2048-kmax1024` 7,365,000 → **7,377,000** (measured 7,376,134), `n2304-kmax4096` 6,074,000 → **6,087,000** (6,086,898), `n2560-kmax16384` 7,793,000 → **7,808,000** (7,807,149), `n2816-kmax65536` 8,034,000 → **8,049,000** (8,048,747). A set-parameter change: the full pqz gate runs on CI as its post-check ([ARCH-POS-26](#ARCH-POS-26)).
+
 ### CTR-PQZ-13 — 0x0142 pqz-mlwe is the PQZ key scheme id, not a UA kind
 - old: R282 · status: current · owner: no · date: 2026-10-07 · normative: contracts/pq-zero-knowledge.md#CTR-PQZ-13 · superseded-by: —
 
@@ -8859,6 +9029,8 @@ Change (2026-11-21, the spec's revision 2 after Fable's review; controller call,
 **Cost if wrong.** A contract that uses an opcode the chain lacks deploys and fails at run time.
 **Source.** [spec](superpowers/specs/2026-11-21-avax-polkadot-arweave.md) and its [plan](superpowers/plans/2026-11-21-avax-polkadot-arweave.md); owner rulings and controller calls in [ARCH-POS-19](#ARCH-POS-19) and [ARCH-POS-20](#ARCH-POS-20).
 Change (2026-11-21, the spec's revision 2 after Fable's review; controller call, ARCH-POS-20 C5; owner: no): old, a linear disassembly against a list of new opcodes and the tests "against `anvil --hardfork`" (forge runs its own EVM at its `evm_version`, so that could pass under Amsterdam rules); new, the allow-list scan, execution at the chain's fork with a control that must fail, check (5) for precompiles, and a testnet round trip (review F7, F8).
+Change (owner 2026-11-30, [ARCH-POS-33](#ARCH-POS-33)): superseded: a chain without the Amsterdam fork is not supported (its code-size limit does not take the contracts); the five checks' code stays as a backup, no deploy relies on it.
+
 
 ### NET-EVM-19 — Every EVM chain profile passes one probe set before `enabled`
 - old: — · status: current · owner: no · date: 2026-11-21 · normative: networks/evm.md#NET-EVM-19 · superseded-by: —
@@ -15107,6 +15279,8 @@ Change (owner 2026-11-23, CLI-PQC-15; status: BUILT on branch `pqchat-sigs`, UNA
 Change (owner: yes, 2026-11-25, relayed by the controller, and its correction of the same day that no ledger service is to be built; status: reserved only, nothing specified or built; normative [pqchat.md](contracts/pqchat.md#CTR-CHAT-25)): two values of the range "2–255 later variants" are **reserved** for a possible off-chain deployment (an immutable store such as immudb, or Supabase): **`groupMode = 2`**, the whole group off chain, a tree of depth up to 18; **`groupMode = 3`**, the membership on chain and the KEM bytes off chain. No build is decided or scheduled. No contract change: contracts refuse 2–255 with `PqChatModeUnsupported` (mode 1 is [CTR-CHAT-26](#ctr-chat-26--pqchats-treekem-mode-groupmode--1-is-built-now-in-minimal-scope-in-a-body-module)); the PqChat records vectors carry a signed `groupMode = 2` row with that error (review C-5). **Why:** the ids are fixed before any client could ship either use. **Cost if wrong:** a reserved id with no use. **Source:** owner 2026-11-25 (relayed by the controller), on the TreeKEM scale research of that day.
 
 Change (2026-11-25, the path-less [delta spec](superpowers/specs/2026-11-25-treekem-pathless-add.md); owner: yes (R18) for the field, controller calls C41 and C43 for its place, type, bounds and the tag; status: SPECIFIED, nothing built): `uint32 pathRefreshBound` and `bytes32 confirmTag` follow `groupMode`; both 0 in mode 0 (`PqChatShape`), the bound at most 510 in mode 1; R3's 'appended at the end' and the stability sentence amended (the struct and its typehash move once more, on test-only chains). **Pins moved:** the `PqChatSession` typehash `0x7e832d4c…62d911` → `0xb7d1fba0…298dfa`, `PqChatCommit` `0xce1e681e…23fd4d` → `0x871e8239…d62a01`, `TreeGenesis` `0xb3b1ba63…e7337d` → `0xbdb75e71…fdc0ae`; the selectors of `createSession` `0x821d41ae` → `0xf2f10b9f`, `commit` `0x9575f9cb` → `0x1af1cd19`, `PqChatTree.treeCreate` → `0x86320c45`, `sessionOf`'s and `commitOf`'s returns; `IPqChat`'s `interfaceId` `0x7b7acc12` → `0x8412b2f1` (`IPqChatTreeViews` `0xec42e734` unchanged); `selector_audit.json`, the node's type rows and `TREE_CREATE`.
+Change (owner: yes, 2026-11-30, [ARCH-POS-33](#ARCH-POS-33); status: BUILT on branch `gas-8037` (EVM, the node's row, clientkeys, `ua-rs`, the SDK, `pqchat-core`, the vectors), UNAUDITED): **`groupMode = 2`** is TreeKEM with path-less commits (the path-less delta's commits as a session mode of its own); the values reserved for a possible off-chain deployment move from 2 and 3 to **3** (the whole group off chain) and **4** (the membership off chain), still reserved only. Controller calls (owner: no): a path-less commit in a mode-1 session is `PqChatTreePathRequired()` (the base's existing name: "this commit needs a path"); `pathRefreshBound` keeps its range in mode 1 (at most the size - 2) with no effect there; `pqchat-core`'s `CreateTree` names the mode (`pathless_adds`) and the size (`tree_leaves`, default 512). With it, the session record's last field `uint16 treeLeaves` (ARCH-POS-33's sizes; the pins in [pqchat.md](contracts/pqchat.md#CTR-CHAT-25)).
+
 
 ### CTR-CHAT-24 — A member may hold several KEM keys in an epoch: members sorted by `(ua, keyId)`, at most 8 per UA
 - old: — · status: current · owner: yes · date: 2026-11-23 · normative: contracts/pqchat.md#CTR-CHAT-24 · superseded-by: —
