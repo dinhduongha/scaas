@@ -33,3 +33,15 @@ format.sh --check rust py js yaml go dart c move sh toml lint sol cs (js and py 
 pqchat vectors --check again after the Prettier pass (format only) | 3bb2c2a8d+wt | 0 | 7 files byte-identical
 at-set.sh n2816-kmax65536 sensitive (rerun: session 6's run cut by the shutdown) | 3bb2c2a8d+wt | 0 | 1,596 passed, 0 failed
 at-set.sh n2816-kmax65536 modules | 3bb2c2a8d+wt | 0 | 35 / 35
+contract mutants: python3 -I smartcontracts/evm/runs/2026-12-01-gas8037-pages-mutants.py 1 5, 6 10 | f692a328a | 0 | 10 / 10 killed
+  M1 pages in any order: 2 failed: test_aWrongPageIsRefusedAtItsPosition, test_piecesByAThirdParty
+  M2 a page not checked against its own hash: 2 failed: test_aWrongPageIsRefusedAtItsPosition, test_piecesByAThirdParty
+  M3 the page hashes not checked against ctListHash: 1 failed: test_aWrongPageIsRefusedAtItsPosition
+  M4 a page list of any length: 1 failed: test_aPageListOfAnotherShapeIsRefused
+  M5 a page of any size: 1 failed: test_aPageListOfAnotherShapeIsRefused
+  M6 the list landed with every page: 4 failed: test_aCommitTakesTheSlotOnlyWhenEveryPageLanded, test_aWithheldPageLeavesTheCommitVoid, test_aWrongPageIsRefusedAtItsPosition, test_r8_commitAtDepth9
+  M7 no targets check at the last page: 1 failed: test_listTargetsAgainstTheWalk
+  M8 a ciphertext before its page: 1 failed: test_aCommitTakesTheSlotOnlyWhenEveryPageLanded
+  M9 a ciphertext's hash read in page 0: 4 failed: test_aCommitTakesTheSlotOnlyWhenEveryPageLanded, test_aWithheldPageLeavesTheCommitVoid, test_aWrongPageIsRefusedAtItsPosition, test_r8_commitAtDepth9
+  M10 the hash's offset in the page from the start: 4 failed: test_aCommitTakesTheSlotOnlyWhenEveryPageLanded, test_aWithheldPageLeavesTheCommitVoid, test_aWrongPageIsRefusedAtItsPosition, test_r8_commitAtDepth9
+node mutants: python3 runs/2026-12-01-gas8037-pages-node-mutants.py run | f692a328a | 0 | 16 / 16 killed, 0 survived, 0 not loaded
