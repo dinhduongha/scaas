@@ -11,7 +11,9 @@ section numbers are the design's, unchanged. Zether ≠ PQZ.
   with their transcripts (ZAP-38 … ZAP-40, ZAP-65, ZAP-67, ZAP-70) and the verifying keys and CP bases from the setup
   (ZAP-41 … ZAP-43, ZAP-9); the Zether token, transfer verifier and `ZetherLib` (CTR-ZTH-*, with §2's changes); the
   registry's `requireAuthorized` (CTR-UA-*) and the GovernanceRouter (CTR-GOV-28) with its op `mtxZetherPoolExclude`
-  ([CTR-GOV-34](../../decisions.md#CTR-GOV-34)), which must land before or with this layer; the vectors (ZAP-79).
+  ([CTR-GOV-34](../../decisions.md#CTR-GOV-34)), which must land before or with this layer
+  (owner 2026-12-01: in the contract release before the pre-freeze tag, with the next testnet reset, a new router
+  address, since the factory takes its router once); the vectors (ZAP-79).
 - **Offers (the layers above):** the entries of §5 with named parameters, checks in order and named errors, their
   statement and signed structs with pinned typehashes (the type strings in §5), the views and ordered pages of ZAP-66,
   the events, the payment KEM record space (ZAP-54) and the delivery record (ZAP-55); the gas figures of §10.
@@ -24,7 +26,11 @@ section numbers are the design's, unchanged. Zether ≠ PQZ.
 <a id="ZAP-1"></a>**ZAP-1 — The property.** `ConfidentialConfig` gains one field, `ZetherPoolConfig zetherPool`, valid on kinds 2
 `NORMAL_ZETHER`, 3 `WRAPPED_ZETHER`, 10 `NORMAL_ZETHER_REGULATED` and 11 `WRAPPED_ZETHER_REGULATED`; a non-empty value on
 any other kind reverts `ConfigFieldForOtherKind`. It is read at `initialize`, stored, and immutable (nothing deployed is
-upgraded; a different pool is a different token).
+upgraded; a different pool is a different token). **Field order** (review X-4): the two anonymity designs' fields are
+appended after `pqzOpening`, the PQZ design's `pqzPool` (its PQP-1) then `zetherPool`, both present from the first
+release that carries either; the field of a design that release does not build must be empty
+(`ConfigFieldForOtherKind`). The node's `typed.rs` STRUCTS row, `ua-rs`'s create-token `initArgs` builder, the SDK's
+create-token builder and the create-token vectors move once, with that release.
 
 ```solidity
 struct ZetherPoolConfig {
@@ -62,10 +68,11 @@ root pushed into the root window (ZAP-7), and under `CHAIN_DERIVED` the empty as
 
 <a id="ZAP-5"></a>**ZAP-5 — The sink.** `H_pool = hash_to_curve(msg, DST)`, suite `BLS12381G1_XMD:SHA-256_SSWU_RO_`, `msg = chainUid ‖
 token(20)`, `DST = "SCAAS-ZETHER-POOL-SINK-V1_BLS12381G1_XMD:SHA-256_SSWU_RO_"` (zether.md §4's method, `HashToCurve`).
-Nobody knows `log_G H_pool`. The sink account is `(sinkC, sinkD)`, both `O` at creation, plus `sinkCount`; every hidden
-deposit adds its `(C_out, D_out)`; no entry rolls, debits or proves from it, and no UA id names it. Each deposit's
-transfer record `R` stays in state under the token's disclosure mode (CTR-ZTH-38, CTR-ZTH-48) like any transfer's, so
-never-lose-ciphertext holds per deposit, not only for the aggregate. **Invariant (spec review E-11):** no entry but the
+Nobody knows `log_G H_pool`. The sink keeps **no aggregate account** (controller call 46, owner may override; the
+contract-layer review's B-13): ruling 6's "its credits kept in state" is each deposit's own transfer record `R`, which
+stays in state under the token's disclosure mode (CTR-ZTH-38, CTR-ZTH-48) like any transfer's, so never-lose-ciphertext
+holds per deposit; no entry reads a sum, so none is written (`sinkC`, `sinkD`, `sinkCount` dropped). No entry rolls,
+debits or proves from the sink, and no UA id names it. **Invariant (spec review E-11):** no entry but the
 hidden deposit accepts `H_pool` as a receiver key. Two guards, each enough alone: the transfer entries refuse it (it is
 no registered UA, and registration needs a proof of possession of `x`: `AccountNotRegistered`), and the deposit's
 transfer statement carries the pool's own `opTag` and binding (ZAP-15 (7)), so a `(t, transferProof)` copied from a
@@ -123,7 +130,16 @@ preimage whose SHA-256 a second tool reproduces independently. The build publish
 vector; CI regenerates the preimage bytes and compares them with the key material the
 pinned release libraries serve (not only the digests they report); a format change is a new version string. How
 LegoGroth16's phase 2 runs stays a cryptography-review item (ZAP-43). Keys from the insecure test SRS exist only in a forge-only harness under `test/`,
-never under `src/`. Negatives: a test-SRS key library refused at deploy and `initialize`; a PLONK key from the right
+never under `src/`. **How the entries reach their verifiers** (review B-5; build order (a), owner 2026-12-01): the pool
+body calls its verifiers through the implementation's verifier references, as the transfer and burn verifiers are
+(CTR-ZTH-20: the release's verifier set fixed at deployment); `POOL_KEY_DIGESTS` belong to that verifier set, not to the
+token; with no pool verifier set published (the contract merged before the prover), `enabled = true` reverts
+`VerifierUnsupportedOnThisChain`. `initialize` recomputes each key's `sha256` over the key words the library serves (a
+few thousand gas per key) and compares it with the digest, so the contract, not the library's report, is the check.
+The harness under `test/` deploys an implementation over a stub or test-key verifier set. **Contract tests at the first
+merge** (no proof): creation checks, state and records, labels, the ledger invariant with a stub verifier, reserved
+receivers, the relay table (ZAP-84), the layout and size pins; the key libraries and every proof-carrying test land
+with the prover layer's merge. Negatives: a test-SRS key library refused at deploy and `initialize`; a PLONK key from the right
 transcript for another circuit variant refused; a LegoGroth16 key from another valid phase-2 output over the same phase
 1 and circuit refused, by the digest and by the CI generator.
 
@@ -145,7 +161,10 @@ is the deposit's `depositIndex`; frontier, the last 30 roots `assocRoots[30]`, `
 and the issuer build any association path from state alone (spec review A-5). An excluded position is leaf 0 in the
 tree; its label stays in `depositLabels[i]` (the record of what was admitted) and its record says `excluded`, so a
 reader builds the contract's tree from the `poolDeposits` pages: `hash2(ASSOC, label, 0)`, or 0 where `excluded` (spec
-review R-5). `NAMED_ASP`: a ring of the last 30 roots the ASP posted (`aspRoots[30]`, `aspSeq`).
+review R-5). `NAMED_ASP`: a ring of the last 30 roots the ASP posted (`aspRoots[30]`, `aspSeq`). **Known roots** (review B-9): an
+ASP root is known when it is one of the last `min(aspSeq, 30)` posted; an association root when it is one of those
+pushed since the last `assocEpoch` restart (at most 30); a slot never written is never known. `assocNext`, the
+association tree's next index, is the deposit count (`depositLabels.length`; review B-10).
 
 <a id="ZAP-13"></a>**ZAP-13 — Auditor link and hidden-credit records.** Auditor link (option on): per withdraw, `auditorLinks[nf] =
 (pointer, keyEpoch)`, the data `C_a ‖ D_a ‖ C_cp` (384 B, SSTORE2), `keyEpoch` the auditor key's epoch of
@@ -162,29 +181,34 @@ off chain from state (controller call 25; an on-chain opening keyed by `nf` woul
 <a id="ZAP-14"></a>**ZAP-14 — Accounting.** A hidden deposit moves value from the depositor's `acc` into the sink: `totalShielded` moves only
 by the transfer's `txFee` when a beneficiary is named, paid as for any transfer (CTR-ZTH-05, ZAP-16). A public deposit
 moves `d·shieldScale` public units from the depositor to `SHIELD_POOL` and adds `d` to `totalShielded` (the `maxShielded`
-cap as `mtxShield`). A payout on the `PUBLIC` leg and every relayer fee move public units out of `SHIELD_POOL`
-(`_poolMove`) and subtract from `totalShielded`; a payout on the `ZETHER` leg adds `[w]G` to the recipient's `pending`,
+cap as `mtxShield`). A payout on the `PUBLIC` leg, a public-source ragequit and every relayer fee move public units out of
+`SHIELD_POOL` (`_poolMove`) and subtract from `totalShielded` (review B-1); a payout on the `ZETHER` leg adds `[w]G` to the recipient's `pending`,
 and a hidden-amount withdraw adds `(C_w, D_w)` (no units move, `totalShielded` unchanged in both). The sink is never
 debited, so CTR-ZTH-26's "every balance ≤ `totalShielded`" excepts it (the sink never proves). `_poolMove` reverts on an
 insufficient `SHIELD_POOL` balance; that stops only a payout above the whole token's shielded backing, never one above
 the pool's own value, which the contract cannot know once deposits hide amounts (spec review E-2; accepted by the
 owner 2026-11-30, no bound or rate limit: §11 T15, §17 Q4).
 Invariant tested (in the forge harness, where every amount is known): Σ deposits = Σ (w + fee) + Σ ragequits + Σ live
-note values, and `balanceOf(SHIELD_POOL) == totalShielded·shieldScale` (CTR-ZTH-51).
+note values, and `balanceOf(SHIELD_POOL) == totalShielded·shieldScale` (CTR-ZTH-51), the handler calling both ragequit
+sources.
 
 ## 5. Entry points (SPECIFIED)
 
 Every entry is declared in the token's ABI (no fallback routing, ARCH-POS-29), `nonReentrant`, checks before effects,
-and relayable by anyone with a fee of 0 too: called directly by any account, or through the base's self-call like every
-Zether entry (CTR-ZTH-34; outer fee `NONE` or `FIXED`, [CTR-ZTH-07](../../contracts/zether.md#CTR-ZTH-07)). Signed entries
-are typed EIP-712 under the token's own domain (name, version, `chainid`, `verifyingContract`) with `chainUid` in the
+and relayable by anyone with a fee of 0 too, **by a direct call only** (ZAP-84's table; controller call 45, owner may
+override; the contract-layer review's B-3, B-4, B-2): no pool entry is on `mtxSelectors()` or `_uaAllowed`, so there is
+no envelope to strip (CTR-ZTH-34's attack has no surface here) and no envelope fee for `_regPre` to refuse under `PAUSE`
+or for a frozen signer; a hidden deposit's relayer is paid by the transfer's inner fee to `t.beneficiaryUA`
+(CTR-ZTH-05), every other entry is relayed at fee 0 or sent by its signer, so a ragequit stays reachable under `PAUSE`
+and for a frozen depositor. Signed entries are typed EIP-712 under the token's own domain, `SaltedEIP712`'s five fields
+(name, version, `chainid`, `verifyingContract`, `salt = chainUid`, CTR-MTX-02; review B-11), with `chainUid` in the
 struct ([CTR-ZTH-36](../../contracts/zether.md#CTR-ZTH-36)); the token builds each struct from the entry's arguments,
 hashing every `bytes` and nested object itself (as `PqzAuth`'s `proofHash`), so no caller-supplied hash is trusted. Every
 pool signature goes through `registry.requireAuthorized(ua, PURPOSE_ZETHER_POOL, digest, auth)` with
 `PURPOSE_ZETHER_POOL = keccak256("scaas.ua.purpose.zether-pool.v1")`. Points are `IZetherToken.G1` (EIP-2537, 128 B).
 Typehashes are pinned (`*TypehashIsPinned`). The token fills `chainUid` into every signed struct from its own value;
 only the two withdraw structs carry it as an argument (they are unsigned). Common checks, first on every entry: the pool
-enabled (`PoolDisabled`), a withdraw's `chainUid` equal (`ChainUidMismatch`), `block.number ≤ validUntilBlock`
+enabled (`PoolDisabled`), a withdraw's `chainUid` equal (`IAdmin.ChainUidMismatch(expected, got)`), `block.number ≤ validUntilBlock`
 (`Expired`).
 
 **Statement and signed digests (spec review F-1).** A proof or Σ link that takes a context never takes a digest that
@@ -231,7 +255,9 @@ The entry's former `salt` argument is gone: `ρ` derives from `t.salt` under its
 the transfer's `s` (CTR-ZTH-30) and the note, and the record stores it once, in `R` (spec review A-13). The two expiries
 are both checked: `t.validUntilBlock` by the transfer's own check, the entry's by the common check.
 
-<a id="ZAP-15"></a>**ZAP-15 — Checks, in order.** (1) common checks; `PAUSE` on a regulated kind (the kind's error). (2) `t.legs.length == 1`
+<a id="ZAP-15"></a>**ZAP-15 — Checks, in order** (the transfer's cheap sequence and expiry checks of (7),
+`accSeq`, `sendCounter` and `t.validUntilBlock`, run before the signature check of (6), so a stale deposit costs no
+verify; review B-8). (1) common checks; `PAUSE` on a regulated kind (the kind's error). (2) `t.legs.length == 1`
 (`PoolDepositLegs`), `t.legs[0].yTo == H_pool` (`PoolSinkKey`), `t.decoyFee == 0` (`PoolDecoyFee`). (3) `depositor =
 toUA(t.yFrom)` is a registered Zether UA, `kindOf == 0x0141` (`AccountNotRegistered`). (4) `leaf < r` (`NotAField`);
 the delivery well formed (ZAP-55). (5) `label` computed (ZAP-24), absent (`LabelTaken`). (6) The statement digest (§5,
@@ -243,8 +269,8 @@ registry's `UAUnauthorized`. (7) The transfer's own checks and verify as `mtxCon
 disclosure mode (accSeq, sendCounter, the regulated sender hooks `F`, auditor rules of CTR-ZTH-42 / 49, `StaleAccSeq` and
 the rest unchanged), with four pool rules: the sink key is the receiver key (no UA, no registry lookup); the statement's
 `opTag = keccak256("SCAAS-ZETHER-OP-POOL-DEPOSIT-V1/" ‖ mode)` (`mode` the token's, as the multi transfer's) and its
-header carries `bindingTag = keccak256("ZTX_V1_DIRECT")` with `envelopeBinding = statementDigest` on every path, direct
-or through the self-call (the depositor's signature is the authority, so the prover knows both at proving time; spec
+header carries `bindingTag = keccak256("ZTX_V1_DIRECT")` with `envelopeBinding = statementDigest` (a direct call, the
+only path, §5; the depositor's signature is the authority, so the prover knows both at proving time; spec
 review A-4, E-11); `minDecoyFee`'s floor does not apply (`d = 0` by (2): one leg, no decoy, and the sink has no public
 balance to pay; spec review A-4), the exemption a parameter of `ZetherLib`'s floor check (§2); on commit-reveal the
 sender memo's `toUA_1 = bytes32(0)` (no UA is 0); on both paths `R`'s receiver key `Y_t1 = H_pool` is the deposit's
@@ -254,8 +280,8 @@ with public inputs `(leaf, label, ctx)` and the commitment `sigma.cCp` (ZAP-29; 
 Σ link (ZAP-39; `BadSigma`). (10) The opening PoK `sigma.pok` of `sigma.cCp` (ZAP-67; `BadOpeningPok`), in the same call
 on the same `cCp`.
 
-<a id="ZAP-16"></a>**ZAP-16 — Effects.** The transfer's effects with the sink in place of `pending_t`: `acc_f` debited, `sinkC += C_out`,
-`sinkD += D_out`, `sinkCount++`, `sendCounter_f++`, the record `R` (and memo) stored under `entryRef`, the inner fee to
+<a id="ZAP-16"></a>**ZAP-16 — Effects.** The transfer's effects with the sink in place of `pending_t`: `acc_f` debited (the
+credit `(C_out, D_out)` kept in `R` only), `sendCounter_f++`, the record `R` (and memo) stored under `entryRef`, the inner fee to
 `t.beneficiaryUA` (the relayer's pay, CTR-ZTH-05); the deposit record (ZAP-10, source hidden); `leaf` inserted;
 `depositLabels` appended; under `CHAIN_DERIVED` the association leaf inserted (admission, ZAP-45); the delivery record if any;
 event `PoolDeposited(label, depositor, leafIndex, source, entryRef)`. One transfer credit makes exactly one leaf, in the
@@ -323,7 +349,8 @@ pool or expiry and is not carried (review F-5).
 <a id="ZAP-20"></a>**ZAP-20 — Checks, in order** (no signature: the proof of `nk` is the authority, ruling 5). (1) Common checks; `PAUSE`.
 (2) `leg ∈ {1, 2}` (`PoolLeg`); `recipient` non-zero and neither `SHIELD_POOL` nor `UA_POOL` (`PoolPayee`); `PUBLIC`: a
 native id or a registered SIGNING UA, as `mtxUnshield`'s recipient (CTR-ZTH-51); `ZETHER`: a registered Zether UA
-(`AccountNotRegistered`); `relayer == 0` ⇒ `fee == 0` (`FeeWithoutRelayer`); a non-zero `relayer` passes the `PUBLIC`
+(`AccountNotRegistered`); neither `recipient` nor `relayer` the token's own address (`PoolPayee`, before the
+verify; review B-7); `relayer == 0` ⇒ `fee == 0` (`FeeWithoutRelayer`); a non-zero `relayer` passes the `PUBLIC`
 recipient's check (`PoolPayee`: never `SHIELD_POOL` or `UA_POOL`, a native id or a registered SIGNING UA; spec review
 A-3: `relayer = SHIELD_POOL` would move nothing and still lower `totalShielded`, breaking CTR-ZTH-51's invariant for good;
 one negative vector). (3) `nullifier < r`, `changeLeaf < r`
@@ -331,8 +358,10 @@ one negative vector). (3) `nullifier < r`, `changeLeaf < r`
 `TreeFull` (ZAP-69). (4) `root` known (`UnknownRoot`); under `ALL` `aspRoot == 0` (`AspRootForbidden`), else `aspRoot` in the
 association or ASP window (`UnknownAspRoot`). (5) `nullifiers[nullifier] == 0` (`NullifierSpent`). (6) `delivery`
 non-empty only under `CREATOR` and never on a terminal spend (`DeliveryForbidden`; ZAP-69) and well formed (ZAP-55); `link` present exactly when
-`auditorLink` is on (`AuditorLinkRequired`, `AuditorLinkForbidden`). (7) Regulated hooks: `R` on a `PUBLIC` recipient;
-`F` and `R` on a non-zero relayer (a frozen or denied account takes no relayer fee, CTR-AS-05, CTR-GOV-17). (8) `ctx`;
+`auditorLink` is on (`AuditorLinkRequired`, `AuditorLinkForbidden`; absent means every field zero, the one canonical
+form, else `AuditorLinkForbidden`; review B-11). (7) Regulated hooks: `_regReceiver` (the lists, then `R`) on a `PUBLIC`
+recipient; `_regFeeTo` (`FeeRecipientFrozen`, then the lists, then `R`) on a non-zero relayer with `fee > 0` (a frozen or
+denied account takes no relayer fee, CTR-AS-05, CTR-GOV-17; review B-8). (8) `ctx`;
 the proof under the token's withdraw key with the public inputs of ZAP-30 (`BadProof`, `PrecompileMissing`); the auditor
 link's Σ (ZAP-40; `BadAuditorLink`) and the opening PoK of `link.cCp` (ZAP-67; `BadOpeningPok`). The root scan and the nullifier read revert before the verify, so a stale proof
 costs little.
@@ -345,7 +374,10 @@ payouts: `PUBLIC` `amount·shieldScale` `SHIELD_POOL → recipient`, `ZETHER` `p
 `PoolWithdrawn(nullifier, leg, recipient, amount, relayer, fee, changeIndex)`. A zero-value withdraw (`amount = fee = 0`)
 is allowed: refusing it would stop no window griefing (ZAP-60) and it refreshes a note (controller call).
 
-<a id="ZAP-69"></a>**ZAP-69 — A full tree: the terminal spend** (Codex ALL-6; controller call 30). Every withdraw inserts a change leaf, so
+<a id="ZAP-69"></a>**ZAP-69 — A full tree: the terminal spend** (Codex ALL-6; controller call 30; kept after the
+contract-layer review's B-14: without it a full tree leaves a delivered `LINEAGE` note no exit, its owner having no
+ragequit, and the PQZ design's PQP-7 takes the same rule; the figure, ≈ 1.2 × 10^16 gas of inserts, ≈ 74 years of
+full 60 M blocks at 12 s, is the owner's §17 Q7). Every withdraw inserts a change leaf, so
 without this rule a full tree (`nextIndex == 2^32`) stops every withdraw, and a delivered `LINEAGE` note would leave only
 by its depositor's ragequit, paid to the depositor. At a full tree a withdraw (either entry) is terminal: `changeLeaf =
 0`, which the circuit accepts only with `change = 0` (an is-zero gadget on the public `changeLeaf` in ZAP-30, ZAP-33 and
@@ -405,7 +437,9 @@ position: a change note's is its spend's `changeIndex`, not the record's `leafIn
 (`NotAField`); unspent (`NullifierSpent`); `requireAuthorized(record.depositor, …)` over the signed digest (only the
 recorded depositor; an excluded label is accepted; the freeze hook does not apply: a frozen depositor ragequits, ruling
 9); `ctx = statementDigest mod r`; the proof under the ragequit key with public inputs `(leaves[leafIndex], leafIndex,
-label, amount, nullifier, poolId, ctx)` (ZAP-31). The stored leaf is read from state, so no membership path and no
+label, amount, nullifier, poolId, ctx)` (ZAP-31; `BadProof`, review B-8). **Reachable under `PAUSE` and for a frozen
+depositor** (controller call 45, owner may override; review B-2): the entry is a direct call (§5), self-submitted or
+relayed at fee 0; no new field. The stored leaf is read from state, so no membership path and no
 association set are needed. The payout is a return to the deposit's own source account, so neither the receiver check
 `R` (`DENYLIST`, `KYC`) nor `PAUSE` applies to it: a CTR-GOV-17 addition (owner 2026-11-30, ARCH-POS-31's Change: as
 unwrap, ragequit is never paused, "ragequit always available"), for a public-source label in place of CTR-GOV-17's
@@ -416,7 +450,7 @@ to the depositor (the exit of ZAP-46's lock).
 
 <a id="ZAP-23"></a>**ZAP-23 — Effects.** `nullifiers[nullifier] = (2, 0, amount, 0)`, `spends` appended; nothing is inserted; the payout to the depositor by
 the label's source: hidden → `pending[depositor] += [amount]G`, `pendingSeq++` (a public-amount credit to its own Zether
-account); public → `amount·shieldScale` `SHIELD_POOL → depositor`. A frozen depositor receives it; it stays frozen there
+account); public → `totalShielded -= amount`, then `amount·shieldScale` `SHIELD_POOL → depositor` (review B-1). A frozen depositor receives it; it stays frozen there
 (CTR-GOV-17). Event `PoolRagequit(label, depositor, nullifier, amount)`. A ragequit reveals the deposit, the note it
 spends and (for a change note) the withdraws that left it.
 
@@ -447,8 +481,8 @@ got)`) only for a caller with a role entry for bit 5 and lets any other caller t
 subject, 0)`, the authority: bit 5 enabled (`FeatureNotSet`), the caller holding it (`MissingRole`), and for a limited
 holder its grant's expiry and budget, one use debited (`GrantExpired`, `GrantExhausted`). Neither alone is enough: the
 first lets a stranger through, the second alone would let a holder act under another chain's word. Every later
-refusal reverts the debit with the call. Checks: `ref ≠ 0` (`IRegulatedToken.RefRequired()`, the
-regulated kinds' error, as `freeze`), label known (`LabelUnknown`), not excluded (`LabelExcluded`), `siblings` are the association
+refusal reverts the debit with the call. Checks, after that pair: the pool enabled (`PoolDisabled`), `CHAIN_DERIVED`
+(`PoolFieldForMode`), `ref ≠ 0` (`IRegulatedToken.RefRequired()`, the regulated kinds' error, as `freeze`), label known (`LabelUnknown`), not excluded (`LabelExcluded`), `siblings` are the association
 leaf's current path (the computed old root equals the current association root, else `AssociationPathStale`; retry
 after a deposit). Effects: `excluded = true`; the leaf at the record's `depositIndex` `i` set to 0 and the root
 recomputed from `siblings`; `depositLabels[i]` kept (a reader takes leaf 0 from the record's `excluded`, ZAP-12; spec
@@ -471,16 +505,15 @@ governance action is, only by the `GovernanceRouter`'s op `mtxZetherPoolExclude`
 router's rule; this design defines no relay path of its own, and the router release carrying the op lands before or
 with this layer). The holder
 signs the siblings, so a deposit between signing and inclusion stales the op (`AssociationPathStale`) and it is signed
-again; under `PAUSE` nothing races it. Vectors: direct and relayed exclusion with a sibling chain's word refused
-(`ChainUidMismatch`, nothing written, no grant debited), a stranger `MissingRole` whatever its word, `ref = 0` `RefRequired`, the
-own word the control; the authority of `freeze` (RR-2): bit 5 disabled (`FeatureNotSet`), a stranger with the bit
-enabled (`MissingRole`), an expired grant (`GrantExpired`), a one-use grant spent on one label and refused on a second
-(`GrantExhausted`); a wrong chain word and a stale path each leave the grant's use count, the association tree and the
-deposit records unchanged. There is no batch form (owner 2026-11-30):
+again; under `PAUSE` nothing races it. Vectors: CTR-GOV-34's authority set, direct and relayed (review X-6); a stale path
+leaving the grant's use count, the association tree and the deposit records unchanged; a `poolExclude` on a disabled
+pool (`PoolDisabled`) and on a pool not `CHAIN_DERIVED` (`PoolFieldForMode`), both after `freeze`'s two checks (review
+B-8). There is no batch form (owner 2026-11-30):
 under `PAUSE` the issuer's exclusions cannot be raced, so a batch would save only transactions (spec review E-6).
 
 <a id="ZAP-26"></a>**ZAP-26 — ASP root** (`NAMED_ASP`): signed by `aspUA` (`ZetherPoolAspRoot(bytes32 chainUid,bytes32 root,uint64 seq,
-uint64 validUntilBlock)`), `seq == aspSeq + 1` (`AspSeq`), `root < r`; pushed into the ASP ring; event
+uint64 validUntilBlock)`), the pool `NAMED_ASP` (`PoolFieldForMode`), `seq == aspSeq + 1` (`AspSeq`), `0 < root < r`
+(`NotAField`; a zero root refused, review B-9); pushed into the ASP ring; event
 `PoolAspRoot(root, seq)`. The ASP's tree uses the association leaf form of ZAP-12 at positions of its choice.
 **Witness data** (Codex ALL-7): the ASP publishes, for every root it posts, that root's whole leaf list (positions and
 labels) off chain, at a location it publishes with its identity; the contract stores none. The list needs no signature: a wallet downloads whole lists (never a path for its own label, ZAP-56),
@@ -501,16 +534,20 @@ its root refused; the two mixed cases, an older list omitting the label with the
 witness*) and an older list including it with the newer unavailable (*spendable using an older root*); a list with a
 duplicate position and one over the bound refused.
 
-<a id="ZAP-66"></a>**ZAP-66 — Views** (spec review A-13; every one reads state, ZAP-57): `poolConfig()`, `poolSink()` (`H_pool`, `sinkC`,
-`sinkD`, `sinkCount`), `poolId()`, `poolLeaves(from, n)` (n ≤ 100), `poolNextIndex()`, `poolRoots()` (the ring and
+<a id="ZAP-66"></a>**ZAP-66 — Views** (spec review A-13; every one reads state, ZAP-57): `poolConfig()`, `poolSink()` (`H_pool`), `poolId()`, `poolLeaves(from, n)` (n ≤ 100), `poolNextIndex()`, `poolRoots()` (the ring and
 `rootCount`), `poolNullifier(nf)` (the record of ZAP-8 and `withdrawMemos[nf]`), `poolDeposit(label)`, `poolNonce(ua)`,
 `poolDeliveries(from, n)` (n ≤ 100), `poolAuditorLink(nf)`, `poolCredit(nf)` (`R_w`, `keyEpoch`, that epoch's auditor
 key; ZAP-13), and the ordered pages a recovering reader uses instead of the keyed ones (Codex ALL-1, ZAP-56):
 `poolDeposits(from, n)` (n ≤ 100, every mode: per position the label and its record, `excluded` included, ZAP-12) and
 `poolSpends(from, n)` (n ≤ 100: per position `nf`, its record, `withdrawMemos[nf]`, for base kind 3 (terminal included) `R_w` with its
 `keyEpoch`, and with the auditor link `(cA, dA, cCp)` with its `keyEpoch`; `spendCount`); under `CHAIN_DERIVED`
-`poolAssocRoots()` with `assocEpoch`, under `NAMED_ASP` `poolAspRoots()`. The views keyed by a nullifier or label serve
-values already public in a job (a relayer's spent check, ZAP-57), never a wallet's recovery.
+`poolAssocRoots()` with `assocEpoch`, under `NAMED_ASP` `poolAspRoots()` with `aspSeq` (the ASP signs `aspSeq + 1`);
+`poolDepositCount()` and `poolDeliveryCount()` (review B-10). The views keyed by a nullifier or label serve
+values already public in a job (a relayer's spent check, ZAP-57), never a wallet's recovery. **Named fields** (review
+B-10; storage may pack, readers never unpack): a nullifier record is returned as `kind` (the base kind), `terminal`,
+`changeIndex`, `amount`, `fee`; a deposit record's `ref` as `entryRef` (hidden) or `denomination` and `salt` (public).
+A native id may be a public depositor (it signs with its own key; CTR-ZTH-51). The hidden deposit emits the transfer's
+event as `mtxConfidentialTransfer` does, its recipient word `bytes32(0)` (no UA is 0, ZAP-15 (7)).
 
 ### 5.7 Hidden-amount withdraw (owner: in the same release, §17 Q2; spec review F-2, A-2)
 
@@ -568,6 +605,34 @@ the credit's Σ (ZAP-65; `BadCreditSigma`); the opening PoKs of `cCpW` and, when
 -= fee` (the credit moves no units, ZAP-14), `keyEpoch` with `R_w`; event `PoolWithdrawnHidden(nullifier, recipient, relayer, fee,
 changeIndex)`. The recipient opens the credit as any incoming transfer (its `pending` and `R_w` from state); the auditor
 under `FULL` reads `w` from `cWa − x_a·dWa`, a proven ciphertext in state (ZAP-50).
+
+### 5.8 Relay paths and type strings
+
+<a id="ZAP-84"></a>**ZAP-84 — Relay paths per entry** (controller call 45, owner may override; the contract-layer
+review's B-3, B-4, B-2, X-3). Every pool entry is a direct call; none is on `mtxSelectors()` or `_uaAllowed`, none is
+batchable. The node's rows (ZAP-57) mirror this table, both directions.
+
+| Entry | Who sends it | `mtxSelectors()` / `_uaAllowed` | `selector_audit.json` class | The relayer's pay |
+|---|---|---|---|---|
+| `mtxPoolDepositHidden` | anyone, with the depositor's signature | no | UA-signed (the depositor's Schnorr), proof | the transfer's inner fee to `t.beneficiaryUA` (CTR-ZTH-05) |
+| `mtxPoolDepositPublic` | anyone, with the depositor's signature | no | UA-signed | none (fee 0) |
+| `mtxPoolWithdraw`, `mtxPoolWithdrawHidden` | anyone | no | unsigned, proof-authorized | `fee` to `relayer` |
+| `mtxPoolRagequit` | anyone, with the depositor's signature (also under `PAUSE`, and for a frozen depositor) | no | UA-signed, proof | none (fee 0) |
+| `mtxPoolSetAspRoot` | anyone, with the ASP's signature | no | UA-signed | none (fee 0) |
+| `poolExclude` | a native holder of bit 5; else the router's `mtxZetherPoolExclude` (CTR-GOV-34) | no | governance, `BIT(5)` | — |
+
+<a id="ZAP-85"></a>**ZAP-85 — The type strings** (the contract-layer review's B-11, X-13). Every typed struct of §5 is
+hashed by EIP-712 in the token's domain (§5), its type string the fields in declaration order followed by the
+referenced types sorted by name; the token pins each typehash. The deposit, public-deposit, ragequit and ASP-root
+strings are written in full in §5.1, §5.2, §5.4 and ZAP-26; the withdraws' are:
+
+| Struct | Role | Type string |
+|---|---|---|
+| `ZetherPoolWithdrawCtx` (ZAP-19) | `ctx` | `ZetherPoolWithdrawCtx(ZetherPoolWithdraw w,bytes32 deliveryHash,bytes32 auditorLinkHash)ZetherPoolWithdraw(bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,uint8 leg,bytes32 recipient,uint64 amount,bytes32 relayer,uint64 fee,uint64 validUntilBlock)` |
+| `ZetherPoolWithdrawHiddenCtx` (ZAP-61) | `ctx` | `ZetherPoolWithdrawHiddenCtx(ZetherPoolWithdrawHidden w,bytes32 creditHash,bytes32 deliveryHash,bytes32 auditorLinkHash)ZetherPoolWithdrawHidden(bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 recipient,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock)` |
+
+`H_pool`, `poolId` and `label` bind `chainUid` and the token but not `chainid`: a recorded exception to CTR-ZTH-36, with
+no replay, since every entry's digest is under the domain, whose fields carry `chainid` (review B-11).
 
 ## 9. Regulated kinds and `CHAIN_DERIVED` (SPECIFIED)
 
@@ -639,7 +704,7 @@ deleted) 10 and 5, ≈ 0.98 M and ≈ 0.49 M; warm (≈ 0) only when the points 
 populated: a public-amount credit writes `pendC` alone and leaves `pendD` empty, so a later hidden credit to that
 `pending` still makes up to 5 `pendD` slots, 489,600 state (Codex R2-5). Each delivery record adds its
 `deliveries[i]` slot (≈ 0.1 M) beside its payload, each auditor link and each SSTORE2 `R_w` its pointer slot (≈ 0.1 M);
-`deliveryCount`, `spendCount` and `sinkCount` one new slot each, once per token. BUNDLE keeps `R` and `R_w` inline (one
+`deliveryCount` and `spendCount` one new slot each, once per token. BUNDLE keeps `R` and `R_w` inline (one
 slot per 32 B), commit-reveal by SSTORE2 (≈ 1,530 per byte, the pointer slot and the unmeasured creation). The rows
 give warm figures and name the first-credit addition. **The minimum block limit is undetermined** until the build
 measures the integrated maximum (ZAP-48): a "block ≥" figure below is that row's estimate, not a requirement.
@@ -654,7 +719,7 @@ deposit. **Every verdict is provisional** until the build measures the integrate
 | … LegoGroth16 | ≈ 7.27 M | as above | ≈ 9.9 M | as above, first ≈ 13.3 M |
 | … `CHAIN_DERIVED` (association insert) | ≈ 10.26 M | ≈ 2.7 M | ≈ 12.96 M | fits 2^24; block ≥ 13 M; the token's first deposit ≈ 19.7 M |
 | … with a delivery record | + ≈ 0.07 M (calldata, SSTORE2 create) | + ≈ 2.69 M (2.77 M `CREATOR`; payload and the record's slot) | | |
-| Largest deposit: `CHAIN_DERIVED`, delivery, BUNDLE | ≈ 10.36 M | ≈ 5.4 M | ≈ 15.76 M (filling ≈ 16.0 M) | fits 2^24; ≈ 16 M; as the token's first deposit ≈ 22.71 M before the sink coordinates' first write (itemized below the table) |
+| Largest deposit: `CHAIN_DERIVED`, delivery, BUNDLE | ≈ 10.36 M | ≈ 5.4 M | ≈ 15.76 M (filling ≈ 16.0 M) | fits 2^24; ≈ 16 M; as the token's first deposit ≈ 22.61 M (itemized below the table) |
 | Public deposit, `ALL` | ≈ 2.9 M + the depositor kind's signature | ≈ 0.49–0.59 M | ≈ 3.5 M + signature | fits with a signature that fits (above) |
 | … `CHAIN_DERIVED` | ≈ 5.6 M + signature | ≈ 0.6 M | ≈ 6.2 M + signature | as above |
 | Withdraw, `PUBLIC` leg, `ALL` | 3.18 [measured pool part] + leg, `ctx`, `poolId` ≈ 0.07 + spend slot ≈ 0.01 ≈ **3.26 M** | 0.30 M (+ 97,920 per new balance slot; `ZETHER` leg: + up to ≈ 0.59 M for a first credit) | ≈ 3.56 M | fits |
@@ -665,24 +730,29 @@ deposit. **Every verdict is provisional** until the build measures the integrate
 | Hidden-amount withdraw, `ALL` (ZAP-61..65) | pool part 3.18 + `ctx` ≈ 0.07 + credit Σ ≈ 0.2 + second commitment ≈ 0.02 + opening PoK ≈ 0.06 + `pending` ≈ 0.05 + memo, record and spend slots ≈ 0.04 ≈ **3.62 M** | ≈ 0.3 + `withdrawMemos` 0.1 + `R_w` 640 B ≈ 1.1 (SSTORE2, pointer included) to ≈ 2.0 (inline) ≈ **1.5–2.4 M** warm; + up to ≈ 1.08 M for a first credit, + ≈ 0.49 M to a `pendC`-only `pending` | ≈ 5.1–6.0 M warm, up to ≈ 7.1 M | fits |
 | … `CREATOR`, association, auditor link, delivery, BUNDLE (largest withdraw) | ≈ 3.98 M (two opening PoKs) | ≈ 5.9 M warm (both points populated; + ≈ 0.49 M to a `pendC`-only `pending`); ≈ 7.0 M with a first credit to an untouched recipient | ≈ 9.9 M warm, ≈ 11.0 M first credit | fits 2^24; the block minimum undetermined until measured (ZAP-48) |
 | Ragequit | verify ≈ 0.49 + payout ≈ 0.05 + spend slot ≈ 0.01 + the depositor kind's signature (Schnorr: ≈ **0.7 M**) | ≈ 0.2 M (nullifier, spend log; a hidden source + up to ≈ 0.59 M for a first credit) | ≈ 0.9 M with a Schnorr | fits with a signature that fits (above) |
-| Exclusion | ≈ 4.7 M (64 permutations: the old root checked and the new one computed, 2 × 2,213,903, + siblings, frontier rewrites; spec review A-12); relayed + the router op and the holder kind's signature | ≈ 0 (rewrites) | ≈ 4.7 M + relay | fits |
+| Exclusion | ≈ 4.7 M (64 permutations: the old root checked and the new one computed, 2 × 2,213,903, + siblings, frontier rewrites; spec review A-12); relayed by `mtxZetherPoolExclude` + the router's pipeline ≈ 0.1 M, the siblings' calldata (1,024 B) and the holder kind's signature (a Zether Schnorr ≈ 0.15 M; an `mldsa65` holder ≈ 0.24 M on the precompile, ≈ 5.81 M cached) [estimate] | ≈ 0 (rewrites); ≈ 0.1 M for the router's nonce slot on first use | ≈ 4.7 M direct; ≈ 5.0 M relayed by a Zether UA, ≈ 10.6 M by a cached `mldsa65` | fits |
 | ASP root | ≈ 0.05 M + the ASP UA kind's signature | ≈ 0.1 M first ring slots | ≈ 0.15 M + signature | fits with a signature that fits |
+| Payment KEM record (`setPaymentKemKey`, ZAP-54) | ≈ 0.1 M + the UA kind's signature | ≈ 2.5 M (the key and signature by SSTORE2, a few slots) | ≈ 2.6 M + signature | fits with a signature that fits |
+| Token creation with the property | `H_pool`'s hash to curve, the 20 key digests recomputed (ZAP-9, a few thousand each), the first ring slots [estimate, measured in the build] | the empty roots and the configuration slots | measured in the build (ZAP-80's deploy check) | — |
 
 **First use, itemized against the steady rows** (Codex R2-5; [estimate from measured]). The token's first hidden
 `CHAIN_DERIVED` deposit with a delivery, BUNDLE: the steady 15.76 M, + the note tree's first insert (48,580 regular,
-3,329,280 state), + the association tree's (the same) ≈ 22.52 M, + the first-use slots of `deliveryCount` and
-`sinkCount` (2 × 97,920) ≈ **22.71 M**, before the first write of the sink coordinates `sinkC`, `sinkD` (both `O` until
-then; their storage form is the build's, so not counted here). The other first-deposit figures in the rows add only
-the first inserts; a hidden one also adds `sinkCount` and, with a delivery, `deliveryCount` (≈ 0.1 M each), and the
-sink coordinates likewise. A credit to `pending` has two cases apart: both points populated (warm, ≈ 0) and `pendC`
+3,329,280 state), + the association tree's (the same) ≈ 22.52 M, + the first-use slot of `deliveryCount` (97,920) ≈ **22.61 M** (the sink aggregate is gone, B-13). The other
+first-deposit figures in the rows add only the first inserts; one with a delivery also adds `deliveryCount` (≈ 0.1 M). A credit to `pending` has two cases apart: both points populated (warm, ≈ 0) and `pendC`
 only (a hidden credit after a public-amount one: up to 5 new `pendD` slots, 489,600 state). The minimum block limit
 stays undetermined (ZAP-48).
+
+**Two cautions on the rows above** (review B-15): the deposit rows add the transfer's 3.98 M execution figure (regular
+and state together, measured before ARCH-POS-33) to the regular column and count `R`'s ≈ 2.1 M state again in the state
+column, so their regular + state is high by about that much until re-measured; and §2 puts the pool deposit's statement
+builder and the sink path into `ZetherLib`, 31,727 B today against the ≈ 35 KB form line, so the build measures it first
+and stops for the owner if it crosses (the standing rule on splits).
 
 <a id="ZAP-48"></a>**ZAP-48 — Gas rules.** Every entry above is under 11 M regular [estimate], the signing kind's verify of the
 signer-dependent rows excepted (its cache or precompile, ZAP-17); a measured entry within ≈ 1 M of 2^24 stops the build and goes to the owner with
 its numbers. The build measures every entry at every option (regular, state, total, and each chain profile's verdict; the
 integrated maximum with a first credit, deliveries, the auditor link and BUNDLE, which sets the pool's minimum block
-limit, Codex RR-10; the token's first hidden deposit with a delivery, the sink coordinates' first write included, and
+limit, Codex RR-10; the token's first hidden deposit with a delivery, and
 a hidden credit to both a `pendC`-only and a fully populated `pending`, Codex R2-5),
 regenerates `reference.json` / `sdk_gas.json` rows, and pins each with old → new in its commit. A worst-case root scan
 (the last ring slot) adds ≈ 54 k (review A-5). Levers allowed when measured, none required: the frontier written only
@@ -723,6 +793,17 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   `paymentKemLatest(ua, family)` (the last published, not the highest number). A restored wallet finds its own versions
   by count and pages (a read keyed by its own UA, ZAP-56), sparse and out-of-order ones included (Codex ALL-9). These
   views and the version list are part of the shared record; the PQZ anonymity spec's PQP-80 takes them with family 2.
+- **The write entry** (review B-6; `setKemKey`'s twin, which cannot be reused: it refuses every non-PQ holder,
+  `UAKemHolder`): `setPaymentKemKey(bytes32 ua, uint8 family, uint64 version, IUARegistry.KemKey kem, IUARegistry.UASig
+  sig)` on the registry, anyone, no fee. Checks in order: an id this registry generation holds (`UAUnauthorized`); the
+  family listed by the release (`PaymentKemFamily`); the version unused for `(ua, family)` (`UAKemVersion`); scheme 1
+  (`UAKemScheme`); the assembled key 1,601 B (`UAKemKeyLength`); the signature over `uaMessage(kind,
+  PURPOSE_PAYMENT_KEM, digest)` of the record with `kemPkHash = keccak256(kemPk)` (`UAUnauthorized`). Effects: `kemPk ‖
+  sig` by SSTORE2 (as `setKemKey`), the hash, the version appended to the publication-order list; event
+  `UAPaymentKemSet(ua, family, version, kemPkHash)`. Gas ≈ 2.5 M of state (the 1,601 B key and the signature by
+  SSTORE2, a few slots) plus the signer kind's verify [estimate]; its row is in §10. The record space lives in the
+  registry generation the release names; a UA held by an older generation has no payment KEM key there (moot while every
+  chain is reset; stated before mainnet).
 - **Seed path, per family:** `paymentKemSeed = HKDF-SHA256(ikm = BIP-39 seed, salt = "scaas.ua.payment-kem.v1", info =
   "scaas.payment-kem.1" ‖ u8(family) ‖ ua (32) ‖ u64be(version), L = 96)`; `(ek, dk) = ML-KEM-1024.KeyGen_internal(d =
   seed[0:32], z = seed[32:64])`, `sk_X = seed[64:96]`, as CLI-SGN-43; its own salt and the family byte, so it never
@@ -788,5 +869,6 @@ curve's precompiles or host functions ([CTR-ZTH-52](../../contracts/zether.md#CT
 | TON | PLANNED | no classical Zether kind (row 23) |
 | Cosmos | PLANNED | no classical Zether kind (row 18) |
 
-A missing host function runs in software where the family can ([ARCH-POS-18](../../decisions.md#ARCH-POS-18)); a limit
+On a non-EVM family a missing host function runs in software where the family can
+([ARCH-POS-18](../../decisions.md#ARCH-POS-18)); on EVM there is no software path for this design (ruling 12, ZAP-80); a limit
 a family cannot fit goes to the owner with numbers.
