@@ -1002,7 +1002,8 @@ contract PqChatTreeGasReplicaTest is Test {
         _row(b, "closing treeRemove A-17 ML-DSA-87", 10_518_373, 8_656_740, 11e6);
         // plan T8 (2026-11-26): the points of the SDK's tree gas rows (clients/scaas-sdk/gas/pqchat_tree_rows.py)
         _row(b, "sdk: the list at the bound, 20 targets", 140_618, 1_482_570, 20e6);
-        _row(b, "sdk: the list of a cold commit, 511 targets", 2_118_552, 28_526_850, 21e6);
+        // ARCH-POS-33 (gas-8037 T4): the list in pages of 128; was "the list of a cold commit, 511 targets" 2,118,552 / 28,526,850
+        _row(b, "sdk: a page of a cold commit's list, 128 targets", 564_120, 7_431_210, 21e6);
         _row(b, "sdk: the node keys at the bound, six", 942_589, 14_980_230, 22e6);
         _row(b, "sdk: the node keys, depth 9", 1_346_222, 22_328_820, 23e6);
         _row(b, "sdk: one ciphertext in addPath", 140_184, 2_804_490, 24e6);

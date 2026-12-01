@@ -1363,6 +1363,10 @@ The round `gas-8037` carries it out:
 - **512 sessions with ML-DSA-87 authors (owner 2026-11-30):** the worst Adds commit (a reached tree, 32 admins replaced,
   4,124 B of info) is 17.03 M regular at 20 changes, over 2^24; the contract keeps 20 for 512, and the SDK splits such a
   commit into commits of at most 16 Adds (the 2a rule: Adds over the per-transaction cap are split by the SDK).
+- **The margin on the regular part (owner 2026-11-30, the user-profiles wave-2 review B-4, moved to this round's T4):** on
+  a row with a regular / state split the SDK's 50 % margin covers the regular part only and the state part is quoted as
+  measured (EIP-8037's state gas is fixed by the bytes stored at the constant CPSB 1,530, part 3b (C)); a row without a
+  split keeps the margin on the whole. BUILT on branch `gas-8037` (`scaas-sdk` `op/gas.rs` `with_calldata`), UNAUDITED.
 **Status.** SPECIFIED; the round runs on branch `gas-8037`: tasks 1 and 2 done; of the contract release, `groupMode` 2 and
 the tree's size per session (with `TREE_CHANGES_MAX` 8 at 1,024 and the ML-DSA-87 refusal), `PqzAuth.proofHash` and
 `addPathList` in pages BUILT with their clients and vectors, UNAUDITED; no combined entry was missing (T2's findings); the

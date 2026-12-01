@@ -2279,8 +2279,9 @@ mod tests {
             .unwrap()
             .regular,
             // the path-less delta P4's rows (gas/pqchat-tree.json regenerated: the record's two fields): 16,310,179 ->
-            // 16,314,102, under the margined cap 16,357,786
-            16_314_102
+            // 16,314,102; gas-8037 T4 (the rows on the paged list): 16,314,102 -> 16,316,364, under the margined cap
+            // 16,357,786
+            16_316_364
         );
         let sixteen = PqCommitShape {
             adds: 16,

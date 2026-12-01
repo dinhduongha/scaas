@@ -621,10 +621,13 @@ pub(crate) fn with_calldata(g: u64, r: u64, len: usize, tx: &TxGas, from: GasSou
         .unwrap_or(u64::MAX)
         .saturating_mul(tx.per_byte);
     let total = |x: u64| with_margin(x.saturating_add(tx.intrinsic).saturating_add(bytes));
-    let gas = total(g);
+    // B-4 (owner 2026-11-30, gas-8037 T4): the margin on the regular part only; the state part `g - r` (EIP-8037 state gas at
+    // the fixed CPSB, set by the bytes stored) as measured. A row without a split (`r == g`) keeps the margin on the whole.
+    let regular = total(r.min(g));
+    let gas = regular.saturating_add(g.saturating_sub(r));
     Figure {
         gas,
-        regular: total(r).min(gas),
+        regular,
         from: GasSources {
             base: coarser(from.base, &tx.from),
             verify: from.verify,
@@ -963,11 +966,17 @@ mod tests {
         };
         let total = |g: u64| (g + 21_000 + 640) * 3 / 2;
         let f = quoted(&r, &[], &[], None, k, 10, &op).unwrap().unwrap();
-        assert_eq!(f.gas, total(10_000_000 + 500 + 10));
         assert_eq!(
             f.regular,
             total(1_000_000 + 200 + 10),
             "the row's regular part and slope"
+        );
+        // B-4 (owner 2026-11-30, gas-8037 T4): the margin on the regular part only; the state part (CPSB fixed, by the bytes
+        // stored) quoted as measured
+        assert_eq!(
+            f.gas,
+            total(1_000_000 + 200 + 10) + (10_000_000 + 500 + 10 - (1_000_000 + 200 + 10)),
+            "the margin on the regular part only"
         );
         r.base[0].fee_extra = Some(7_000);
         let fee = OpGas { fee: true, ..op };
