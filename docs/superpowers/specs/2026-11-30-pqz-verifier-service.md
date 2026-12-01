@@ -434,7 +434,10 @@ key, VS-22; R5-2), so that a later fetch answers it, and a new `POST` checks aga
 and `VERIFIER_FAULT` (VS-15, VS-34), are kept and published the same way, `RESULT_TOO_LARGE` per key and encoding: the
 same key fetched or sealed in the other encoding has its own outcome (R11-7);
 the verdict that check signs replaces the kept refusal of its key (a `GET` then answers the verdict), so a refusal
-planted with a wrong `verifierFee` (outside `pqzAuth`) lasts only until the honest request is sent again. A refusal
+planted with a wrong `verifierFee` (outside `pqzAuth`) lasts only until the honest request is sent again, except on a
+clear key whose refusal is an acknowledged attempt's outcome within its VS-23 interval: that outcome keeps priority on
+the key's clear `GET` until its interval ends, and the newer verdict is served to `POST` repeats meanwhile (VS-22;
+R16-1). A refusal
 before authentication (steps 3 to 10) is answered and never kept: it would follow from fields outside `requestId` that
 anyone holding the statement and proof could set.
 
@@ -612,7 +615,7 @@ served). The signer's descriptor (VS-15) is the public face of this configuratio
 | Route | Body / answer |
 |---|---|
 | `POST /v1/pqz-verify` | the request (VS-1, unsealed, without `replySecret`; JSON or ABI by `Content-Type`) → `200` the result (VS-10) when it is ready within `sync_wait_ms` (default 2,000), else `202 {requestId, status: "pending"}`, sent only once step 10 passed and the run took its place in VS-11's allowance: every refusal up to there is answered in the `POST` itself, so every acknowledged attempt has a retrievable outcome (R4-2, R4-3); the same gate holds for a sealed request's `202` and for a repeat, which joins pending work (VS-22) only after its own step 10 (R5-5); or a sealed request row (VS-32) → `200` its sealed result row (VS-34), `202 {status: "pending"}` with no id in clear, or `400 ENVELOPE_REJECTED` (steps 1-2, VS-35) |
-| `GET /v1/pqz-verify/{requestId}` | query `verifier`, `pqzVerifierEpoch`, `verdictValidUntil` (all required: VS-11's key); → `200` the verdict (a member: its part), `202 pending`, the kept refusal object (VS-11) with its status, or `404 UNKNOWN_REQUEST`, in that order of precedence: a held verdict first, then `202` while acknowledged work on the key is pending, then a kept refusal (R14-2); also after `expiresAt`, within VS-23's retention; a `disclose` result is never served here (it is kept only under its `resultId`, sealed): this route answers `404 UNKNOWN_REQUEST` for its key, as for an unknown one (C9; R1-19) |
+| `GET /v1/pqz-verify/{requestId}` | query `verifier`, `pqzVerifierEpoch`, `verdictValidUntil` (all required: VS-11's key); → `200` the verdict (a member: its part), `202 pending`, the kept refusal object (VS-11) with its status, or `404 UNKNOWN_REQUEST`, in that order of precedence: an acknowledged attempt's outcome within its VS-23 interval first (VS-11, VS-22; R16-1), then a held verdict, then `202` while acknowledged work on the key is pending, then a kept refusal (R14-2); also after `expiresAt`, within VS-23's retention; a `disclose` result is never served here (it is kept only under its `resultId`, sealed): this route answers `404 UNKNOWN_REQUEST` for its key, as for an unknown one (C9; R1-19) |
 | `GET /v1/pqz-verify/sealed/{resultId}` | → `200` the sealed result row(s) of a sealed request, `202 pending`, or `404 UNKNOWN_REQUEST` |
 | `GET /v1/descriptor` | the signer's current descriptors (VS-15) |
 | `GET /v1/health` | `{status, chainId, chainUid, registry, verifier, signer}`; no secret, no endpoint URL; queue figures only on the operator's own listener |
@@ -1137,8 +1140,10 @@ with an identical repeat arriving while step 10 blocks (R5-5); a slow step-10 re
   clear copy of one debit key, slow chain reads, in both arrival orders: the first acknowledged `202`, the second
   answered in its `POST` (`BUSY` while the first is pending, its outcome once it ends), a `GET` during the overlap `202`
   and after completion the held verdict (R14-2); a clear debit acknowledged and finished `FEE_WORD_MISMATCH`, then a
-  corrected copy under the same key before the first caller polls: answered in its own `POST`, and the first caller's
-  delayed `GET` returns its `FEE_WORD_MISMATCH` (R15-1); the passing old-route refresh with only the statement tag changed
+  corrected copy under the same key before the first caller polls: answered in its own `POST` (its verdict `200` when it
+  ends within `sync_wait_ms`), and the first caller's delayed `GET` returns its `FEE_WORD_MISMATCH` while that verdict is
+  held, then the verdict once the refusal's interval ended; a `POST` repeat of the corrected copy answered the verdict
+  meanwhile (R15-1, R16-1); the passing old-route refresh with only the statement tag changed
   to `BURN`: `STATEMENT_HEADER` at step 7 with zero RPC reads (R15-2, build test).
 
 ## 12. Open questions for the owner
