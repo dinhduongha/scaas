@@ -2876,3 +2876,48 @@ for every client
   `verdictValidUntil` across a reassignment A (epoch 7) → B → A (epoch 9) before the epoch-7 verdict's `validUntil`,
   answered with a fresh epoch-9 verdict; overlapping epoch-7 and epoch-9 requests with the epoch-7 work finishing last,
   the epoch-9 verdict fetchable under its own key and the epoch-7 one never returned for it.
+
+<a id="PQP-106"></a>**PQP-106 — Node side toward the verifier service and the pool (OPEN, not reviewed).** The node
+text this branch carried at commit `3715f6081` and dropped when `docs/node/` returned to `dev`'s (PR #39) text under
+[ARCH-POS-35](../../decisions.md#ARCH-POS-35); kept here as proposals for the node's own round, none in force. Each
+item names the node rule it would change, its content as it stood, and the review rows (of the verifier-service spec's
+Codex review unless marked) it came from.
+
+- **[NODE-JOB-34](../../node/job-api.md#NODE-JOB-34), over the gas fit.** Before a step 2's attachment the node holds
+  the job back as `POOL_QUORUM_UNFIT` only when no request size could fit at any digest a replacement could take: for
+  every path limit among the verifier's members and for each digest (each still-usable one with the slots of the parts
+  the node holds for it, each slot once; a fresh one with none), the members whose results fit and whose request paths
+  carry at least that limit, with those slots, either cannot reach the threshold or put the worst admissible list over
+  the gas fit. After an attachment the gas rule runs over the members the actual request reaches, with the parts held
+  for its digest; once a verdict is held, over the actual encoded bytes (R6-2, R7-2, R8-2, R9-2; R10-3 open: count the
+  fresh digest only where a deadline the signers permit gives a digest other than the held ones).
+- **[NODE-JOB-34](../../node/job-api.md#NODE-JOB-34), fit before every broadcast.** The parts are assembled by the
+  client assembly (PQP-99): a part over its member's committed bound dropped and another member asked; then the final
+  encoded transaction, verdict included, against the gas fit (wording only; same content as `dev`).
+- **[NODE-JOB-35](../../node/job-api.md#NODE-JOB-35), the attachment's checks.** After the waiting state, the carrier's
+  checks (PQP-104) over the job's retained statement, proof and class, the deposit record's depositor as `subject`,
+  against every signer the node will ask: verifier and epoch current; both times multiples of 60 with
+  `now < expiresAt ≤ verdictValidUntil` and within every asked signer's limits; the `requestSig` over the rebuilt
+  `PqzVerifyRequest`; the actual request fits a path to each signer it asks (else that signer is not asked); the
+  signers reached, with the parts already held for the same digest counted once per slot, reach the threshold with
+  their worst admissible list within the gas fit. A new refusal reason `NO_FITTING_PATH` (the actual request, with the
+  parts held for the same digest, reaches too few signers for the threshold, or their worst list is over the gas fit;
+  zero dispatches; R6-2, R7-2, R7-3). `SIGNATURE_INVALID` only for a conclusive refusal; a check that cannot conclude
+  (an RPC failure, a registry answer `UAVerifyGas`) is `503 RPC_UNAVAILABLE`, the job unchanged and the same attachment
+  accepted when posted again (R2-13), with `RPC_UNAVAILABLE` added to the error table's `503` row (R3-12). R10-1 and
+  R10-2 open: a `NO_FITTING_PATH` refusal handed back to the restored wallet so it can retry another deadline or list.
+- **[NODE-JOB-32](../../node/job-api.md#NODE-JOB-32), check (2).** The key checks on every key the projected link names
+  stated as the verifier's VS-18 step 14 (CTR-PQZ-30's checks) through NODE-JOB-33's ownership index and cache (wording;
+  under the old ARCH-POS-35 form).
+- **[NODE-JOB-36](../../node/job-api.md#NODE-JOB-36), usability and lifetime.** Usability, delivery and resend, the
+  expiry transition, held-verdict expiry and the discard on a verifier or epoch change taken from the client's request
+  lifetime (PQP-105) instead of stated in the rule; the node keeping its `409`, persistence, returns to
+  `POOL_REQUEST_AUTH` / `POOL_QUORUM_UNFIT` and settlement timing; its pins framed as PQP-105's run against the node
+  (wording; same content as `dev`).
+- **[NODE-STO-11](../../node/store.md#NODE-STO-11), retrieval material.** `signers` records each dispatch's encoding
+  (and each later dispatch to another signer, destination or encoding) before it is sent; a restarted node fetches,
+  for every sealed signer, both encodings' `resultId(w, enc)` from the one `reply_master` (R3-6, R4-5); direct results
+  are fetched by the four-field key (`requestId`, `verifier`, `pqzVerifierEpoch`, `verdictValidUntil`; C18, D-V11, node
+  review ALL-23); the material kept while a verdict over the request can still be used (PQP-105). Build test: a mailbox
+  accepting a later ABI dispatch of a sealed request, the node stopped before anything else, restarted after
+  `expiresAt` with the depositor offline: the ABI part fetched by its `resultId(w, 2)` and used (R4-5).
