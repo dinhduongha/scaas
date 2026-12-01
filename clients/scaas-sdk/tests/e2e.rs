@@ -1371,9 +1371,9 @@ async fn e2e_register_mldsa_cached_on_anvil() {
     // ARCH-POS-33: the reference table's rows split the expanded-key parts' regular gas from their state gas (measured on the
     // registry's cached path, this chain's); without them the whole estimate is held as regular (`GasAboveTxCap` on anvil
     // 1.9.0, whose estimate counts EIP-8037's state gas)
-    let mut profile = registry_profile(rpc, &registry, Some(1 << 24));
-    profile.gas_opt_in = vec!["reference".into()];
-    let (sdk, seed) = sdk_on(profile).await;
+    let mut chain_profile = registry_profile(rpc, &registry, Some(1 << 24));
+    chain_profile.gas_opt_in = vec!["reference".into()];
+    let (sdk, seed) = sdk_on(chain_profile).await;
     let acc = sdk.account();
     let req = || Register {
         key: KeyRef::Ua {

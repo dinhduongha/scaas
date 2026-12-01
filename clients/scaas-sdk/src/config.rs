@@ -862,9 +862,9 @@ pub struct NativeCap {
 }
 
 impl Limits {
-    /// Review E-1: `max_fee_per_gas` and `max_cost` are 1 to 78 ASCII digits, the profile caps' own rule (`scaas-profile`
+    /// Review E-1: `max_fee_per_gas` and `max_cost` are 1 to 78 ASCII digits, the user profile caps' own rule (`scaas-profile`
     /// settings), so a cap compared with them as text only lowers (a parser that skips `_` never reads another number than
-    /// the one compared); else `Argument`, where the `Sdk` and a profile's settings open.
+    /// the one compared); else `Argument`, where the `Sdk` and a user profile's settings open.
     pub(crate) fn check(&self) -> Result<(), crate::SdkError> {
         let digits = |s: &str| (1..=78).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_digit());
         if digits(&self.max_fee_per_gas) && digits(&self.max_cost) {

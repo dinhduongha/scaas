@@ -105,7 +105,7 @@ EXEMPT = [
     # the user profiles (spec 2026-11-27-user-profiles): "UserProfile", "user_profile", "user profile", their store and codes
     (
         USER,
-        r"(?i)user[ _-]?profiles?|scaas[_-]profile|OpenProfile|ProfileKeys|ProfileUnlock|ProfileSdkConfig|ProfilesConfig",
+        r"(?i)user[ _-]?profiles?|scaas[_.-]profile|OpenProfile|ProfileKeys|ProfileUnlock|ProfileSdkConfig|ProfilesConfig",
     ),
     (
         USER,

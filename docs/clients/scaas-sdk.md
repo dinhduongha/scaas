@@ -215,7 +215,7 @@ gas limit (regular + state) above the total cap (`Limits::max_gas`, default `Non
 `GasAboveTxCap`; nothing else is held to the per-transaction cap. By default the total cap is the block gas limit as the
 answering endpoint reports it (the `latest` header, under the chain profile's read policy): `strict_majority` or a
 `Limits::max_gas` pins it (wave-2 review E-3; the money bound, `max_cost`, is the configuration's). `max_fee_per_gas` and
-`max_cost` are 1 to 78 ASCII digits, else `Argument` where the `Sdk` and a profile's settings open (review E-1: a profile's cap
+`max_cost` are 1 to 78 ASCII digits, else `Argument` where the `Sdk` and a user profile's settings open (review E-1: a user profile's cap
 compared with them as text then only lowers). A quote handed back to `submit_native_send` or `submit_registry_write` is held to
 both caps again (review B-5; a `regular_gas` of 0 read as the gas limit, re-review E-2), a registration's to half the block too
 (re-review B-4); a tree plan's limits are the same two caps (`pqchat_tree_limits`, review B-6). A self-relay whose

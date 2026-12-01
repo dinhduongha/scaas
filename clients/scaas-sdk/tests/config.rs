@@ -495,7 +495,7 @@ fn features_bits_match_the_build() {
     }
 }
 
-/// Wave-2 review E-1: the app's `Limits::max_fee_per_gas` and `max_cost` are 1 to 78 ASCII digits (the profile caps' own rule),
+/// Wave-2 review E-1: the app's `Limits::max_fee_per_gas` and `max_cost` are 1 to 78 ASCII digits (the user profile caps' own rule),
 /// else `Argument` when the `Sdk` opens: `1_000` (which a number parser skipping `_` reads as 1000, but a cap compared with
 /// it as text reads as longer) and an empty or 79-digit string are refused; the control, digits, opens.
 #[tokio::test(flavor = "multi_thread")]

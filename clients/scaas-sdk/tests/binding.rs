@@ -735,6 +735,6 @@ fn frb_profile_surface_equals_the_uniffi_one() {
     assert!(uniffi.len() > 20, "control: the UniFFI rows are read");
     assert_eq!(
         frb, uniffi,
-        "the FRB profile handles against the UniFFI objects"
+        "the FRB user-profile handles against the UniFFI objects"
     );
 }
