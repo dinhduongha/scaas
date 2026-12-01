@@ -816,11 +816,48 @@ async fn matrix_per_profile_against_synapse() {
     // CLI-UPR-29: the key is a sealed item), raw, hex or base64
     let dir_a = root.join("p").join(&ids[0]);
     let dir_b = root.join("p").join(&ids[1]);
+    // review R2-F-2: base64 by its first 42 characters (32 bytes: the same in the padded and unpadded forms), in the
+    // standard and the URL-safe alphabet; the encoder held to RFC 4648's vectors, and the search shown to find each form
+    for (input, want) in [
+        (&b""[..], ""),
+        (b"f", "Zg=="),
+        (b"fo", "Zm8="),
+        (b"foobar", "Zm9vYmFy"),
+        (&[0xfb, 0xff], "+/8="),
+    ] {
+        assert_eq!(b64(input), want, "control: the encoder");
+    }
     let forms = |k: &[u8; 32]| {
         let hex: String = k.iter().map(|b| format!("{b:02x}")).collect();
-        [k.to_vec(), hex.into_bytes(), b64(k).into_bytes()]
+        let std64 = b64(k);
+        let url64: String = std64
+            .chars()
+            .map(|c| match c {
+                '+' => '-',
+                '/' => '_',
+                c => c,
+            })
+            .collect();
+        [
+            k.to_vec(),
+            hex.into_bytes(),
+            std64.as_bytes()[..42].to_vec(),
+            url64.as_bytes()[..42].to_vec(),
+        ]
     };
     let (fa, fb) = (forms(&key_a), forms(&key_b));
+    let ctl = root.join("needle-control");
+    std::fs::create_dir_all(&ctl).unwrap();
+    for (i, f) in fa.iter().enumerate() {
+        let file = ctl.join(format!("form{i}"));
+        std::fs::write(&file, [&b"before "[..], f, b" after"].concat()).unwrap();
+        assert_eq!(
+            holders(&ctl, f),
+            vec![file.clone()],
+            "control: form {i} is found"
+        );
+        std::fs::remove_file(&file).unwrap();
+    }
     for (d, other) in [
         (
             &dir_a,
@@ -831,6 +868,7 @@ async fn matrix_per_profile_against_synapse() {
                 &fa[0][..],
                 &fa[1][..],
                 &fa[2][..],
+                &fa[3][..],
             ],
         ),
         (
@@ -842,6 +880,7 @@ async fn matrix_per_profile_against_synapse() {
                 &fb[0][..],
                 &fb[1][..],
                 &fb[2][..],
+                &fb[3][..],
             ],
         ),
     ] {

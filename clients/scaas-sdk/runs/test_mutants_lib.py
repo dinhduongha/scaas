@@ -36,4 +36,8 @@ gen = "[gen] ok: Go\n[gen] FAIL a generated file differs from the committed one\
 assert killed_by(gen, None) and failure_line(gen).startswith("[gen] FAIL"), "the generator's drift check"
 assert not killed_by("[gen] ok: no drift\n", None)
 assert any(e in "Error (2314): Compiler run failed" for e in COMPILE_ERRORS), "solc"
+# review R2-D-4: a row with `expect` takes its failure line from the lines naming it, not a green run's own panic print
+py = "thread panicked at src/hook.rs:12:21:\nFAIL: test_user_profiles_keychain (__main__.Smoke)\nAssertionError: 'Ok' != 'VaultIo'\n"
+assert failure_line(py, "test_user_profiles_keychain").startswith("FAIL: test_user_profiles_keychain"), failure_line(py, "x")
+assert failure_line(py).startswith("panicked at src/hook.rs"), "control: no `expect`, the first panic"
 print("mutants_lib kill rule ok")

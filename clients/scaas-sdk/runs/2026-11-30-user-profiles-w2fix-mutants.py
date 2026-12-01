@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""user-profiles wave-2 review, the fix round (the gas rows B-1, B-2, B-3, C-1, X-1; B-5, E-1, F-8, EXTRA (l); C-2): one
-mutant per behaviour fix, each killed by its test:
+"""user-profiles wave-2 review, the fix round (the gas rows B-1, B-2, B-3, C-1, X-1; B-5, E-1, F-8, EXTRA (l); C-2) and the
+fix round of its re-review (rows `R2-*` and `*-open`, scratchpad review 2026-12-01): one mutant per behaviour fix, each killed
+by its test:
 python3 clients/scaas-sdk/runs/2026-11-30-user-profiles-w2fix-mutants.py check | run [name]"""
 
 import sys
@@ -112,7 +113,7 @@ MUTANTS = [
     (
         "EXTRA (l): a refused self-relay keeps its nonce",
         # only the give-back removed: the block's EXTRA (i) line stays, so the nonce assertion is the one that fails
-        [(SU, "        give_back_nonce(sdk, &row);\n", "")],
+        [(SU, '        InFlight::SimRefused if row.state == "signed" && *f == n.saturating_add(1) => *f = n,\n', "")],
         lib("sim_refused_is_written_and_followed"),
     ),
     (
@@ -147,9 +148,28 @@ PQC_E2E = (
 )
 MUTANTS += [
     (
-        "C-3: the own chain's counter not advanced (a counter reused)",
-        [("clients/pqchat-core/src/chain_state.rs", "                Ok(n + 1)\n", "                Ok(n)\n")],
+        # C-3-open: the counter kept in the instance's memory, not the sealed store: a reopen starts it again at 0, and B
+        # drops A's message for a counter used twice (the old row, `Ok(n)`, died of an overflow at A's first send)
+        "C-3: the own chain's counter not persisted (a counter reused after a reopen)",
+        [
+            (
+                "clients/pqchat-core/src/lib.rs",
+                "    pub(crate) unwraps: AtomicU64,\n",
+                "    pub(crate) unwraps: AtomicU64,\n    pub(crate) own_mem: crate::MemoryStore,\n",
+            ),
+            (
+                "clients/pqchat-core/src/lib.rs",
+                "            unwraps: AtomicU64::new(0),\n",
+                "            unwraps: AtomicU64::new(0),\n            own_mem: crate::MemoryStore::new(),\n",
+            ),
+            (
+                "clients/pqchat-core/src/chain_state.rs",
+                "        let next = Items(&*self.store)\n            .update::<u64, _>(&own_key(epoch, device), |n| {\n",
+                "        let next = Items(&self.own_mem)\n            .update::<u64, _>(&own_key(epoch, device), |n| {\n",
+            ),
+        ],
         PQC_E2E,
+        "no message B read was dropped for its counter",
     ),
     (
         "EXTRA (i): the refusal's reason not kept",
@@ -217,6 +237,244 @@ MUTANTS += [
             )
         ],
         RESEAL,
+    ),
+]
+
+LN = "clients/scaas-sdk/src/line.rs"
+QU = "clients/scaas-sdk/src/op/quote.rs"
+FO = "clients/scaas-sdk/src/op/follow.rs"
+RG = "clients/scaas-sdk/src/account/register.rs"
+UA = "clients/scaas-sdk/src/user_profile/apply.rs"
+EX = "clients/scaas-profile/src/export.rs"
+CL = "clients/scaas-cli/src/calls.rs"
+TR = "clients/pqchat-core/src/tree.rs"
+VA = "clients/pqvault-core/src/vault.rs"
+ML = "clients/scaas-sdk/runs/mutants_lib.py"
+GG = "clients/scaas-sdk/gas/generate.py"
+FG = "smartcontracts/evm/test/pqchat/PqChatSdkGas.t.sol"
+NONCE = lib("a_given_back_nonce_is_held_again_once_broadcast")
+PATHS = lib("mldsa_verify_path_is_read_per_kind")
+REG = lib("pq_registration_one_transaction_above_2_24")
+CLI = "cd clients/scaas-cli && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --test cli -- "
+PQC_CHAIN = (
+    "cd clients/pqchat-core && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --test chain_tree "
+    "-- --ignored --test-threads 1 chain_tree_session"
+)
+MUTANTS += [
+    (
+        "R2-B-1: a broadcast resend does not hold its nonce",
+        [(SU, "        InFlight::Sent => *f = (*f).max(n.saturating_add(1)),\n", "        InFlight::Sent => {}\n")],
+        NONCE,
+    ),
+    (
+        "R2-X-1: a sent row's refused resend gives its nonce back",
+        [(SU, 'InFlight::SimRefused if row.state == "signed" && *f', "InFlight::SimRefused if *f")],
+        NONCE,
+    ),
+    (
+        "R2-B-1: a refused row resent after a later write took its nonce",
+        [(SU, "                        if nonce_taken(&sdk, &row) {\n", "                        if false {\n")],
+        NONCE,
+    ),
+    (
+        "R2-B-2: no registry to read, not cached",
+        [
+            (
+                LN,
+                "    let Some(r) = registry.and_then(|r| r.parse::<Address>().ok()) else {\n        return true;\n",
+                "    let Some(r) = registry.and_then(|r| r.parse::<Address>().ok()) else {\n        return false;\n",
+            )
+        ],
+        PATHS,
+    ),
+    ("R2-X-3: only the first ML-DSA kind read", [(LN, "    for kind in ml {\n", "    for kind in ml.into_iter().take(1) {\n")], PATHS),
+    (
+        "R2-B-3: a verifierOf read that fails, not cached",
+        [
+            (
+                LN,
+                "        let Ok(v) = view(pool, r, verifierOfCall { kind }).await else {\n            return true;\n",
+                "        let Ok(v) = view(pool, r, verifierOfCall { kind }).await else {\n            continue;\n",
+            )
+        ],
+        PATHS,
+    ),
+    (
+        "R2-B-3: a PRECOMPILE() read that fails, not cached",
+        [(LN, "            .map_or(true, |p| p == Address::ZERO)\n", "            .map_or(false, |p| p == Address::ZERO)\n")],
+        PATHS,
+    ),
+    (
+        "R2-E-1: a refusal read as stored",
+        [
+            (
+                FO,
+                "                    r.chars()\n                        .filter(|c| !c.is_control())\n                        .take(state::REFUSAL_MAX)\n",
+                "                    r.chars()\n",
+            )
+        ],
+        lib("a_refusal_is_cut_and_cleaned_on_read"),
+    ),
+    (
+        "R2-E-1: an import keeps its refusal reasons",
+        [(EX, '            f.retain(|(k, _)| k != "refusal");\n', "")],
+        "cd clients/scaas-profile && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 "
+        "--features test-hooks --test export -- import_drops_the_cursors",
+    ),
+    (
+        "R2-E-2: a regular gas of 0 not read as the gas limit",
+        [(QU, "    let regular = if regular == 0 { gas } else { regular };\n", "")],
+        APP,
+    ),
+    (
+        "R2-B-4: a registration's quote not held to half the block at submit",
+        [(RG, "                if write.registration.is_some() {\n                    if let Some(e)", "                if false {\n                    if let Some(e)")],
+        REG,
+    ),
+    (
+        "R2-B-3: a registry write's quote not held to the caps at submit",
+        [(RG, "                    block.limit,\n                )?;\n                // review R2-B-4", "                    block.limit,\n                ).ok();\n                // review R2-B-4")],
+        REG,
+    ),
+    (
+        "R2-B-3: a native send's gas above the block at submit",
+        [(NE, "                    q.quote.gas_limit,\n                    block.limit,\n", "                    q.quote.gas_limit,\n                    u64::MAX,\n")],
+        APP,
+    ),
+    (
+        "R2-B-3: tree plan limits ignore Limits::max_regular_gas",
+        [(PT, "            tx_regular: crate::op::quote::regular_cap(limits, &chain_profile),\n", "            tx_regular: chain_profile.tx_gas_cap,\n")],
+        f"{CARGO} --features app-core,pqchat-records --test app_core -- tree_limits_take_the_app_limits",
+    ),
+    (
+        "R2-B-3: an estimate above the rows keeps the rows' base",
+        [(G, "                    base: GasFrom::Estimate,\n                    verify: self.from.verify,\n", "                    base: self.from.base,\n                    verify: self.from.verify,\n")],
+        lib("with_estimate_adds_the_excess_to_the_regular_bound"),
+    ),
+    (
+        "B-3-open: a tree creation reads the flat rows",
+        [
+            (
+                TR,
+                '            .review_unsigned(&at, "IPqChat.createSession", args.clone(), &r.payer)\n',
+                '            .quote_unsigned(&at, "IPqChat.createSession", args.clone(), &r.payer, &r.me.key)\n',
+            )
+        ],
+        PQC_CHAIN,
+    ),
+    (
+        "B-3-open: review_app_call without the contract checks",
+        [
+            (
+                AC,
+                "        let (_, _, _, review) = call_review(&entry, &args, &contract)?;\n"
+                "        let (chain_profile, _, pool) = crate::op::evm(&self.sdk, &chain)?;\n"
+                "        self.refuse_contract(&chain_profile, &pool, &contract)\n            .await?;\n",
+                "        let (_, _, _, review) = call_review(&entry, &args, &contract)?;\n",
+            )
+        ],
+        ROWS,
+    ),
+    (
+        "R2-C-1: the open deletes an item that is not there",
+        [(PR, "                && !matches!(kc.get(&unlock).map(|v| v.map(Zeroizing::new)), Ok(None))\n", "")],
+        PROF,
+    ),
+    (
+        "E-1-open: a profile's cap compared before the app's limits are checked",
+        [(UA, "    limits.check()?;\n", "")],
+        f"{CARGO} --features user-profile --lib -- e1_app_limits_checked_before_a_cap_is_compared",
+    ),
+    (
+        "R2-D-1: import-review seeds opens a profile",
+        [(CL, '    "import-review seeds",\n', "")],
+        CLI + "no_profile_commands_open_none",
+    ),
+    (
+        "D-7: --signer not passed to the SDK",
+        [(CL, "cx.app()?.prepare_app_call(chain, contract, entry, args, payer, signer)", "cx.app()?.prepare_app_call(chain, contract, entry, args, payer, None)")],
+        CLI + "every_signing_command_asks_first",
+    ),
+    (
+        "C-2-open: a rekey without its signer",
+        [(SE, "                Some(&self.signer),\n", '                (self.item != "IPqChat.rekey").then_some(&self.signer),\n')],
+        PQC,
+    ),
+    (
+        "C-2-open: a confirmed vault record's call without its signer",
+        [(VA, "                    Some(p.signer.clone()),\n", "                    None,\n")],
+        "cd clients/pqvault-core && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 "
+        "--test devices -- nothing_is_signed_before_the_confirm",
+    ),
+    (
+        "D-3-open: a False confirm marker lifted as a confirm",
+        [(PB, "            try_lift: |b| if b { Ok($t {}) } else { Err(SdkError::ConfirmationMissing.into()) },\n", "            try_lift: |_| Ok($t {}),\n")],
+        PY,
+        "test_user_profiles",
+    ),
+    (
+        "F-1-open: UniFFI keychain write error read as success",
+        [
+            (
+                PB,
+                "            .put(name.into(), bytes.to_vec())\n            .map_err(|_| crate::user_profile::Error::VaultIo)\n",
+                "            .put(name.into(), bytes.to_vec())\n            .or(Ok(()))\n",
+            )
+        ],
+        PY,
+        "test_user_profiles_keychain",
+    ),
+    (
+        "F-1-open: FRB keychain write error read as success",
+        [
+            (
+                FA,
+                "        let ok = dart_answer(&self.handle, (self.put)((name.into(), bytes.to_vec())))?;\n        ok.then_some(()).ok_or(Error::VaultIo)\n",
+                "        let _ = dart_answer(&self.handle, (self.put)((name.into(), bytes.to_vec())))?;\n        Ok(())\n",
+            )
+        ],
+        DART,
+        "a foreign keychain through FRB",
+    ),
+    (
+        "F-5-open: a Dart exception unwinds (no catch_unwind)",
+        [
+            (
+                FA,
+                "    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| h.block_on(f)))\n        .map_err(|_| Error::VaultIo)\n",
+                "    Ok(h.block_on(f))\n",
+            )
+        ],
+        DART,
+        "the raw profilesNew",
+    ),
+    (
+        "R2-D-4: an expected row's failure line is the first panic",
+        [(ML, "    if want:\n        for ln in text.splitlines():\n", "    if False:\n        for ln in text.splitlines():\n")],
+        "python3 -I clients/scaas-sdk/runs/test_mutants_lib.py",
+    ),
+    (
+        "R2-F-2: the needles' base64 encoder wrong (another alphabet)",
+        [
+            (
+                "clients/scaas-matrix/tests/e2e.rs",
+                'const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";',
+                'const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";',
+            )
+        ],
+        "cd clients/scaas-matrix && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --features testing "
+        "--test e2e -- --ignored --test-threads 1 matrix_per_profile_against_synapse",
+    ),
+    (
+        "R2-B-5: the intercept fitted without the points inside the grid",
+        [(FG, "            if (gi[k] > a && gi[k] - a > b) b = gi[k] - a;\n", "")],
+        "cd smartcontracts/evm && ../../scripts/capped forge test --match-path test/pqchat/PqChatSdkGas.t.sol "
+        "--match-test test_sdkGas_pqchat",
+    ),
+    (
+        "R2-B-5: the generator does not check the regular line inside the grid",
+        [(GG, "                if line < m[k]:\n                    raise SystemExit(f\"{kind} {entry}: the regular line {line} is below {k} {m[k]}\")\n    row[\"item_also\"]", "                pass\n    row[\"item_also\"]")],
+        "python3 -I clients/scaas-sdk/gas/test_generate.py",
     ),
 ]
 

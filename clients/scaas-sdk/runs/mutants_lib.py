@@ -118,17 +118,28 @@ def ran_nothing(text):
     return bool(res) and all(p == "0" and f == "0" for p, f in res)
 
 
-def failure_line(text):
-    """The first line that says why the test failed (a panic, a failed test, an error), shortened."""
+def failure_line(text, want=None):
+    """The first line that says why the test failed (a panic, a failed test, an error), shortened; for a mutant with its own
+    `expect` (`want`), the first failing line that names it, when there is one (review R2-D-4: a green run's own panic print
+    is not the kill)."""
+    if want:
+        for ln in text.splitlines():
+            if want in ln and killed_by(ln, None):
+                return _shown(ln)
     for pat in (r"panicked at [^\n]*", r"assertion[^\n]*failed[^\n]*", r"^test \S+ \.\.\. FAILED", r"^\[FAIL[^\n]*", r"^not ok [^\n]*",
                 r"^\s*✖ [^\n]*", r"AssertionError[^\n]*", r"^FAIL: [^\n]*", r"^ERROR: [^\n]*", r"^\s*--- FAIL: [^\n]*", r"\S+ \[FAIL\]$",
                 r"^\[gen\] FAIL [^\n]*", r"^[^\n]*: [^\n]* \[E\]$", r"(?i)^\S*error[^\n]*"):
         m = re.search(pat, text, re.M)
         if m:
-            # no machine path in a committed record: the worktree relative, the home `~`, a temp dir `<tmp>`
-            line = m.group(0).strip().replace(f"{ROOT}/", "").replace(str(Path.home()), "~")
-            return re.sub(r"/[t]mp/\S*", "<tmp>", line).replace("|", "/")[:160]
+            return _shown(m.group(0))
     return "-"
+
+
+def _shown(line):
+    """A failure line as a record holds it: no machine path (the worktree relative, the home `~`, a temp dir `<tmp>`), no `|`,
+    at most 160 characters."""
+    line = line.strip().replace(f"{ROOT}/", "").replace(str(Path.home()), "~")
+    return re.sub(r"/[t]mp/\S*", "<tmp>", line).replace("|", "/")[:160]
 
 
 def run(task, mutants, only=None):
@@ -188,7 +199,7 @@ def run(task, mutants, only=None):
                 text = p.stdout + p.stderr
                 lg.write(f"\n## {name}\n$ {cmd}\nrc={p.returncode} in {p.seconds:.0f} s"
                          f"{f' (timeout {p.timeout} s)' if p.timeout else ''}\n{text[-6000:]}\n")
-                by = failure_line(text)
+                by = failure_line(text, expect)
                 if p.timeout:
                     outcome = G.outcome(p, "killed")
                 elif p.returncode == 0:
