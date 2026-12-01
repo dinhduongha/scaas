@@ -5440,11 +5440,12 @@ async fn kind_modules(
 }
 
 /// The typed `PqzAuth` digest of a debit statement (`PqzCore.authDigest`, pqz-core `pqz-vectors`'s `auth_digest`): the typehash,
-/// `op`, the 640 header bytes, `bodyHash = keccak256(stmt[640..])`, in the token's domain (the header's chainId, token, chainUid).
-fn pqz_auth_digest(op: u8, stmt: &[u8]) -> B256 {
+/// `op`, the 640 header bytes, `bodyHash = keccak256(stmt[640..])`, `proofHash = keccak256(proof)`, in the token's domain (the header's chainId, token, chainUid).
+fn pqz_auth_digest(op: u8, stmt: &[u8], proof: &[u8]) -> B256 {
     const T: &[u8] = b"PqzAuth(uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,\
 bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,\
-bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash)";
+bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,\
+bytes32 proofHash)";
     let d = keccak256(b"EIP712Domain(string name,string version,uint256 chainId,address verifyingContract,bytes32 salt)");
     let domain = keccak256(
         [
@@ -5465,6 +5466,7 @@ bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,by
             &o[..],
             &stmt[..640],
             &keccak256(&stmt[640..])[..],
+            &keccak256(proof)[..],
         ]
         .concat(),
     );
@@ -5980,16 +5982,16 @@ impl OffchainStack {
         )
         .await
         .to_vec();
+        let proof = vec![0x9f; 96];
         let pqz_auth = self
             .from
             .auth(
                 &self.rpc,
                 self.registry,
                 b"scaas.ua.purpose.zether-auth.v1",
-                pqz_auth_digest(1, &stmt),
+                pqz_auth_digest(1, &stmt, &proof),
             )
             .await;
-        let proof = vec![0x9f; 96];
         let h = |b: &[u8]| format!("0x{}", alloy::hex::encode(b));
         let args = json!({"p": "0", "validUntilBlock": (block + 200).to_string(), "shieldIn": "0", "fromUA": format!("{:#x}", self.from.ua),
             "keyVersion": "0", "toUA": format!("{:#x}", self.to.ua), "beneficiaryUA": format!("{:#x}", B256::ZERO), "salt": h(&[0x5a; 16]),

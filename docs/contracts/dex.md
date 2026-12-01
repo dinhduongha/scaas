@@ -398,8 +398,15 @@ capped verify (a `SmartKeyAccount` 400 k check, an `mldsa65` UA leg up to 5.95 M
 puller makes into any token (`balanceOf`, `transferFrom`, `transfer`; `TokenCall`) is
 forwarded at most `TOKEN_GAS = 500,000` gas (a transfer into a fresh account is about 130 k, a hook token needs room
 above that); running out inside it is an ordinary failed call with empty return data, so the settlement is `MatchFailed`
-with an empty reason (the node's `out_of_gas`) and the next settlement keeps its gas. A submitter budgets the worst case,
-at most `500,000` per outside-token call of the settlement, on top of what the verifies need. A per-settlement gas
+with an empty reason (the node's `out_of_gas`) and the next settlement keeps its gas. Under EIP-8037
+([ARCH-POS-33](../decisions.md#ARCH-POS-33), owner 2026-11-30) `TOKEN_GAS` caps the call's **regular** gas only: the
+callee's state gas comes from the transaction's reservoir first, which no call can cap (measured on anvil 1.9.0 and the
+local Nethermind copy: a token under the cap drew 3,035,520 state gas at `tx.gas` 30 M,
+`smartcontracts/evm/runs/2026-11-30-gas8037-sites-summary.txt`); the total stays bounded by the gas limit the sender sets,
+and the node bounds it per settlement job (its state-gas allowance, [docs/node/dex-venue.md](../node/dex-venue.md)). The
+settlement still fails closed (`MatchFailed`), and the DEX stays open to any token. A submitter budgets the worst case, at
+most `500,000` regular gas per outside-token call of the settlement plus the state gas it allows, on top of what the
+verifies need. A per-settlement gas
 field (`Settlement.gas`, held as `gas · 64/63 + margin`) was not built: it changes the `Settlement` ABI the node and
 clientkeys encode; the cap needs no wire change.
 

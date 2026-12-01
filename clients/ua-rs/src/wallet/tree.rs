@@ -20,10 +20,10 @@ use super::kem::KemKeyPair;
 use super::pqchat_keys::{canonical_content, canonical_of_text, pad};
 use super::signer::Signer;
 use super::tree_public::{
-    admit_kem_key, array_hash, b32, b32j, bytes, ct_targets_hash, direct_path, genesis_ctx, hx,
-    kem_record_key, list, path_list_hash, refuse, struct_hash, tree_id, u32j, u64j, Add, Changes,
-    KemRecord, Leaf, Node, Remove, Tree, TreeError, Typed, PATH_REFRESH_BOUND_MAX, TREE_ADMINS_MAX,
-    TREE_CHANGES_MAX, TREE_LEAVES_MAX, ZERO,
+    admit_kem_key, array_hash, b32, b32j, bytes, changes_max, ct_targets_hash, direct_path,
+    genesis_ctx, hx, kem_record_key, list, path_list_hash, path_refresh_bound_max, refuse,
+    struct_hash, tree_id, u32j, u64j, Add, Changes, KemRecord, Leaf, Node, Remove, Tree, TreeError,
+    Typed, KIND_MLDSA87, TREE_ADMINS_MAX, TREE_SIZES, ZERO,
 };
 use super::{Error, Result};
 use crate::keccak256;
@@ -658,9 +658,12 @@ impl AppKeys {
         info: &[u8],
         rand: Rand,
     ) -> Result<Genesis> {
-        // C41: a bound above 510 is a record the contract refuses (`PqChatShape`): nothing is built or signed (fable-E-3 = C-5
-        // of the path-less review)
-        if u32j(session, "pathRefreshBound").unwrap_or(0) > PATH_REFRESH_BOUND_MAX {
+        // C41: a bound above the size - 2 is a record the contract refuses (`PqChatShape`): nothing is built or signed
+        // (fable-E-3 = C-5 of the path-less review); ARCH-POS-33: the size 512 or 1,024 likewise
+        let size = u32j(session, "treeLeaves").unwrap_or(0);
+        if !TREE_SIZES.contains(&size)
+            || u32j(session, "pathRefreshBound").unwrap_or(0) > path_refresh_bound_max(size)
+        {
             return refuse(TreeError::Shape);
         }
         let f = EpochFields::genesis(sc, session)?;
@@ -676,7 +679,7 @@ impl AppKeys {
             admit_kem_key(&k)?;
             kem_pks.push(k);
         }
-        // the cold tree's own refusals before anything is signed (B-4): at most TREE_LEAVES_MAX keys, one leaf per key
+        // the cold tree's own refusals before anything is signed (B-4): at most `treeLeaves` keys, one leaf per key
         let cold: Vec<Leaf> = members
             .iter()
             .zip(&kem_pks)
@@ -686,7 +689,7 @@ impl AppKeys {
                 kem_hash: keccak256(k),
             })
             .collect();
-        Tree::cold(&cold)?;
+        Tree::cold_with(&cold, 0, false, size)?;
         let joiner = self.make(
             &r32(rand, "joiner-0")?[..],
             KeyUsage::Derive,
@@ -1343,6 +1346,17 @@ pub trait TreeReader {
     fn registration(&self, ua: &[u8; 32]) -> Option<(crate::ua_portable::UAAttrs, Vec<u8>)>;
 }
 
+/// ARCH-POS-33: a session of 1,024 takes no ML-DSA-87 signer on its tree records (the contract's `PqChatTreeSigner`): a
+/// served one is a lying read.
+fn signer_fits(rd: &dyn TreeReader, s0: &Value, signer: &[u8; 32]) -> Result<()> {
+    if u32j(s0, "treeLeaves").unwrap_or(0) > 512
+        && rd.ua_key_of(signer).map(|k| k.0) == Some(KIND_MLDSA87)
+    {
+        return corrupt();
+    }
+    Ok(())
+}
+
 /// A record's signature for its signer's kind, as the contract's `requirePortable` judges it (F-3): a single key of each
 /// holder kind and WebAuthn by its `signature`, an `msig` by its kept `members` (`abi.encode(MemberSig[])`), minimal, each slot
 /// accepted, over its structure at the version its `signature` (the tag) names (CTR-UA-74, the reader rule; never another
@@ -1448,7 +1462,10 @@ fn served<T>(v: Option<T>) -> Result<T> {
 /// The most epochs an exit may name below the head it is applied at (C9, the spec check sc-E-2).
 pub const EXIT_LAG_MAX: u64 = 16;
 /// The most exits one head keeps: each newly flags a UA with a leaf or a keyless admin (A-4).
-const EXITS_MAX: u64 = TREE_LEAVES_MAX as u64 + TREE_ADMINS_MAX as u64;
+/// In a session of `size` leaves (ARCH-POS-33): `size + TREE_ADMINS_MAX`.
+fn exits_max(size: u32) -> u64 {
+    u64::from(size) + TREE_ADMINS_MAX as u64
+}
 
 /// The `gone` register of a walk: per UA its kind (1 left, 2 removed) and the epoch it was applied at.
 type Gone = BTreeMap<[u8; 32], (u8, u64)>;
@@ -1582,6 +1599,11 @@ fn leaves_of(t: &Tree, ua: &[u8; 32]) -> usize {
 }
 
 impl Walk {
+    /// The session's `treeLeaves` (ARCH-POS-33), bounded when the walk read the session record.
+    fn size(&self) -> u32 {
+        u32j(&self.s0, "treeLeaves").unwrap_or(512)
+    }
+
     /// `keep`: the epochs besides the start and the head whose tree, register and exits the walk holds (`None`: every one).
     fn new(
         sc: &TreeScope,
@@ -1595,9 +1617,12 @@ impl Walk {
         // B-5, B2-7: the signed members and the info bounded before anything is read for them (the info as a commit's, C-5)
         let bounded = (|| {
             Some(
-                s0.get("members")?.as_array()?.len() <= TREE_LEAVES_MAX as usize
+                TREE_SIZES.contains(&u32j(&s0, "treeLeaves").ok()?)
+                    && s0.get("members")?.as_array()?.len()
+                        <= u32j(&s0, "treeLeaves").ok()? as usize
                     && (1..=TREE_INFO_MAX).contains(&bytes(s0.get("sealedInfo")?).ok()?.len())
-                    && u32j(&s0, "pathRefreshBound").ok()? <= PATH_REFRESH_BOUND_MAX
+                    && u32j(&s0, "pathRefreshBound").ok()?
+                        <= path_refresh_bound_max(u32j(&s0, "treeLeaves").ok()?)
                     && b32j(&s0, "confirmTag").is_ok(),
             )
         })();
@@ -1612,9 +1637,11 @@ impl Walk {
             &creator,
             served(s.get("sig"))?,
         )?;
-        if u64j(&s0, "groupMode")? != 1 {
+        // the two tree modes: 1, and 2 with path-less Adds (ARCH-POS-33)
+        if !matches!(u64j(&s0, "groupMode")?, 1 | 2) {
             return refuse(TreeError::ModeEntry);
         }
+        signer_fits(&*rd, &s0, &creator)?;
         let t = rd.read(View::TreeOf)?;
         let leaves = served(rd.read(View::TreeLeaves)?.as_array().cloned())?;
         let nodes = served(rd.read(View::TreeNodes)?.as_array().cloned())?;
@@ -1739,8 +1766,13 @@ impl Walk {
                 kem_hash: keccak256(&k),
             });
         }
-        Tree::cold_with(&leaves, u32j(&self.s0, "pathRefreshBound")?)
-            .map_err(|_| Error::Tree(TreeError::ReadCorrupted))
+        Tree::cold_with(
+            &leaves,
+            u32j(&self.s0, "pathRefreshBound")?,
+            u64j(&self.s0, "groupMode")? == 2,
+            self.size(),
+        )
+        .map_err(|_| Error::Tree(TreeError::ReadCorrupted))
     }
 
     /// The record at number `n` whose id is `id` (a verified record's `parentEpochId`): its id recomputed, its number, session
@@ -1846,15 +1878,17 @@ impl Walk {
                         == at(&self.ids, n).ok()?
                     && b32j(&c, "treeId").ok()? == self.tree_id
                     && leaves.is_power_of_two()
-                    && leaves <= u64::from(TREE_LEAVES_MAX)
+                    && leaves <= u64::from(self.size())
                     && u64j(&c, "leaf").ok()? < leaves
-                    && len("removes")? + len("adds")? <= TREE_CHANGES_MAX
+                    && len("removes")? + len("adds")? <= changes_max(self.size())
                     && len("admins")? <= TREE_ADMINS_MAX
                     && len("nodeKeyHashes")? as u32 <= leaves.trailing_zeros()
                     && len("wrapHashes")? == len("adds")?
                     && u64j(&c, "ctCount").ok()? < leaves
                     && (1..=TREE_INFO_MAX).contains(&bytes(c.get("sealedInfo")?).ok()?.len())
                     && c.get("pathless")?.is_boolean()
+                    // ARCH-POS-33: a path-less record only in a session with path-less Adds (`groupMode` 2)
+                    && (c.get("pathless")? == &json!(false) || u64j(&self.s0, "groupMode").ok()? == 2)
                     && b32j(&c, "confirmTag").is_ok()
                     && changes.chain(c.get("adds")?.as_array()?).all(below),
             )
@@ -1864,6 +1898,7 @@ impl Walk {
             return corrupt();
         }
         let author = b32j(&c, "author")?;
+        signer_fits(&*rd, &self.s0, &author)?;
         let version = verified(sc, &*rd, "PqChatCommit", &c, &author, served(v.get("sig"))?)?;
         Ok((c, version))
     }
@@ -1919,7 +1954,7 @@ impl Walk {
         let floor = versions.clone();
         let before = |ua: &[u8; 32]| gone.get(ua).is_some_and(|g| g.1 < h);
         let admins = self.admins.get(&h).ok_or(Error::Argument)?;
-        let count = |v: Value| served(v.as_u64().filter(|k| *k <= EXITS_MAX));
+        let count = |v: Value| served(v.as_u64().filter(|k| *k <= exits_max(self.size())));
         let mut out = Vec::new();
         for i in 0..count(rd.read(View::LeaveCount(h))?)? {
             let v = rd.read(View::LeaveAt(h, i as usize))?;
@@ -1934,6 +1969,7 @@ impl Walk {
             if !holds(tree, &member) || before(&member) {
                 return corrupt();
             }
+            signer_fits(&*rd, &self.s0, &member)?;
             let ver = verified(
                 sc,
                 &*rd,
@@ -1970,6 +2006,7 @@ impl Walk {
             if !ok {
                 return corrupt();
             }
+            signer_fits(&*rd, &self.s0, &admin)?;
             let ver = verified(
                 sc,
                 &*rd,
@@ -1987,7 +2024,7 @@ impl Walk {
         let member_stays = (0..tree.leaves).any(|i| tree.leaf(i).is_some_and(|l| stays(&l.ua)));
         let owed: usize = out.iter().map(|(u, _)| leaves_of(tree, u)).sum();
         if goes.len() != out.len()
-            || owed > TREE_CHANGES_MAX
+            || owed > changes_max(self.size())
             || (admins.iter().any(leafy)
                 && !admins.iter().any(|u| leafy(u) && stays(u))
                 && member_stays
@@ -2289,6 +2326,9 @@ pub struct Replay {
     /// the walk's `sincePath` at the head and whether this device is warned (R18, C46: an admin at `sincePath ≥ W(N)`)
     pub since_path: u32,
     pub path_warning: bool,
+    /// the session's `groupMode` 2 (path-less Adds) and its `treeLeaves` (ARCH-POS-33)
+    pub pathless_adds: bool,
+    pub tree_leaves: u32,
     /// the head's admin list (sorted), from the walk: also on a resume that finds no new epoch (fable-D-3)
     pub head_admins: Vec<[u8; 32]>,
     /// the node keys the device holds after the range (its leaf's key is its own, not here)
@@ -2822,6 +2862,8 @@ impl AppKeys {
             review: review.into_iter().collect(),
             since_path,
             path_warning,
+            pathless_adds: top.pathless_adds,
+            tree_leaves: top.size,
             head_admins,
             held: own,
             head: head_handle,

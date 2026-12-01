@@ -232,9 +232,10 @@ library PqzCore {
     bytes32 internal constant TAG_DIRECT_MODE_VF = 0x822f04ee19aa5a54b870d8babefc1258b09f62ef5bdd149928367a05388476a8; // keccak256("SCAAS-PQZ-DIRECT-MODE-VF-V1")
     bytes32 internal constant TAG_ENTRY = keccak256("SCAAS-PQZ-ENTRY-V1");
     /// @notice The authority's typed struct (TS-D19): `op`, the 20 statement header words verbatim, the rest of the
-    ///         statement by hash. Purpose `zether-auth`, the token's domain.
+    ///         statement by hash, the proof by hash (`proofHash`, ARCH-POS-33, owner 2026-11-30: the token hashes the
+    ///         calldata proof, so one signature authorizes the op and binds its proof). Purpose `zether-auth`, the token's domain.
     bytes32 internal constant AUTH_TYPEHASH = keccak256(
-        "PqzAuth(uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash)"
+        "PqzAuth(uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,bytes32 proofHash)"
     );
     /// @notice CTR-PQZ-41: the holder's rollover on an opening token, in the token's domain, purpose `zether-auth`.
     bytes32 internal constant ROLL_OVER_TYPEHASH = keccak256(
@@ -1173,8 +1174,8 @@ library PqzCore {
         if (aged) PqzCt.combineEO(c, ea, eb);
     }
 
-    /// @dev The authority (registry: the signing UA `from` itself over `authDigest`, purpose `zether-auth`; UA-6 U7),
-    ///      then the proof. A starved registry is `UAVerifyGas`, never `AuthRejected` (T-AUTH-4, as `UAStore.via`): its own
+    /// @dev The authority (registry: the signing UA `from` itself over `authDigest`, purpose `zether-auth`; UA-6 U7), over
+    ///      the statement and `keccak256(proof)` (hashed once, the `OFFCHAIN` verdict's `proofHash` too), then the proof. A starved registry is `UAVerifyGas`, never `AuthRejected` (T-AUTH-4, as `UAStore.via`): its own
     ///      `UAVerifyGas`, or its frame out of gas (no revert data, at most the 1/64 kept here; review M5). The proof
     ///      (group 3f, spec §5.3): `PRECOMPILE` the precompile's verdict, `pqzVerdict` never read;
     ///      `OFFCHAIN` the verdict of the token's verifier over this statement and this proof (`requireVerdict`), the
@@ -1186,8 +1187,9 @@ library PqzCore {
         IUARegistry.UASig calldata authSig,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) internal {
-        _auth(o, buf, authSig);
-        if ($().pqzVerifyMode == OFFCHAIN) return _offchain(o, buf, proof, pqzVerdict);
+        bytes32 ph = keccak256(proof);
+        _auth(o, buf, ph, authSig);
+        if ($().pqzVerifyMode == OFFCHAIN) return _offchain(o, buf, ph, pqzVerdict);
         uint256 len = o.stLen;
         assembly ("memory-safe") {
             calldatacopy(add(add(buf, 37), len), proof.offset, proof.length)
@@ -1195,8 +1197,8 @@ library PqzCore {
         if (!verdict($().pqz, buf)) revert IPqzToken.ProofRejected();
     }
 
-    function _auth(Op memory o, bytes memory buf, IUARegistry.UASig calldata authSig) internal view {
-        requireHolder(o.registry, o.from, authDigest(buf, o.stLen, o.domainSeparator), authSig);
+    function _auth(Op memory o, bytes memory buf, bytes32 ph, IUARegistry.UASig calldata authSig) internal view {
+        requireHolder(o.registry, o.from, authDigest(buf, o.stLen, ph, o.domainSeparator), authSig);
     }
 
     /// @notice The holder's own signature over `d` (purpose `zether-auth`: `PqzAuth`, CTR-PQZ-41's `PqzRollOver`): a refusal
@@ -1215,17 +1217,15 @@ library PqzCore {
         }
     }
 
-    /// @dev The `OFFCHAIN` proof: the statement hashed in place (`buf + 37`, `stLen`: exactly the statement views' bytes).
-    function _offchain(
-        Op memory o,
-        bytes memory buf,
-        bytes calldata proof,
-        IPqzToken.PqzSignedVerdict calldata pqzVerdict
-    ) internal {
+    /// @dev The `OFFCHAIN` proof: the statement hashed in place (`buf + 37`, `stLen`: exactly the statement views' bytes),
+    ///      `ph` the calldata proof's keccak256 (`_check`).
+    function _offchain(Op memory o, bytes memory buf, bytes32 ph, IPqzToken.PqzSignedVerdict calldata pqzVerdict)
+        internal
+    {
         uint256 len = o.stLen;
         bytes32 sh;
         assembly ("memory-safe") { sh := keccak256(add(buf, 37), len) }
-        requireVerdict(sh, keccak256(proof), pqzVerdict, o.registry, o.domainSeparator);
+        requireVerdict(sh, ph, pqzVerdict, o.registry, o.domainSeparator);
     }
 
     // ------------------------------------------------------------------ the verifier (group 3f, spec §4, §5)
@@ -1327,8 +1327,13 @@ library PqzCore {
     }
 
     /// @notice The EIP-712 digest of `PqzAuth` (TS-D19) of the statement in `buf`: `hashStruct` is the typehash, the op byte
-    ///         and the 640 header bytes as they stand, then `bodyHash = keccak256(statement[640:])` in place (no copy).
-    function authDigest(bytes memory buf, uint256 stLen, bytes32 domainSeparator) internal pure returns (bytes32) {
+    ///         and the 640 header bytes as they stand, then `bodyHash = keccak256(statement[640:])` in place (no copy), then
+    ///         `proofHash = ph`, the calldata proof's keccak256.
+    function authDigest(bytes memory buf, uint256 stLen, bytes32 ph, bytes32 domainSeparator)
+        internal
+        pure
+        returns (bytes32)
+    {
         bytes32 th = AUTH_TYPEHASH;
         bytes32 h;
         assembly ("memory-safe") {
@@ -1337,7 +1342,8 @@ library PqzCore {
             mstore(add(p, 32), shr(248, mload(add(buf, 32))))
             mcopy(add(p, 64), add(buf, 37), 640)
             mstore(add(p, 704), keccak256(add(buf, 677), sub(stLen, 640)))
-            h := keccak256(p, 736)
+            mstore(add(p, 736), ph)
+            h := keccak256(p, 768)
         }
         return MessageHashUtils.toTypedDataHash(domainSeparator, h);
     }

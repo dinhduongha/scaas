@@ -150,7 +150,8 @@ def build(g):
     creation_admin = rest(pt(g, "creation in one transaction, 4 member keys, 32 admins"), pt(g, C4), 31)
     W15 = pt(g, "15 genesis wraps in one transaction")
     assert count(g, "reachability: a chunk of ciphertexts") == 16, "the chunk row holds 16 ciphertexts"
-    L20, L511 = pt(g, "the list at the bound, 20 targets"), pt(g, "the list of a cold commit, 511 targets")
+    # ARCH-POS-33: the list lands in pages of 128 (one addPathList each); its line through 20 targets and a full page
+    L20, L128 = pt(g, "the list at the bound, 20 targets"), pt(g, "a page of a cold commit's list, 128 targets")
     K6, K9 = pt(g, "the node keys at the bound, six"), pt(g, "the node keys, depth 9")
     return {
         "format": "scaas.pqchat-tree-gas",
@@ -175,7 +176,7 @@ def build(g):
         "recordPerRemove": per_remove,
         "recordPerAdmin": per_admin,
         "recordPerKibInfo": per_kib,
-        "list": line(L20, L511, 20, 511),
+        "list": line(L20, L128, 20, 128),
         "keys": line(K6, K9, 6, 9),
         "cts": line(one_ct, pt(g, "reachability: a chunk of ciphertexts"), 1, 16),
         "completion": completion,
@@ -228,6 +229,12 @@ def checks(j, g):
         ge(row, no(20, k), pt(g, row))
     if no(20, "mldsa87")[0] + KINDS["mldsa87"][0] >= CAP:
         fails.append("the no-piece commit at 20 Removes, ML-DSA-87: at or over 2^24")
+    # ARCH-POS-33: the last page also reads every earlier page (the targets' check): priced by the list row at its entries
+    ge(
+        "the last page of a cold commit's list, 127 targets",
+        at(j["list"], 127),
+        pt(g, "the last page of a cold commit's list, 127 targets"),
+    )
     one_ct = pt(g, "one ciphertext in addPath")
     fx = "completion with the held ciphertext, 32 -> 52 keys (codex-r3-6)"
     comp = [at(j["completion"], 20)[i] + 20 * j["completionPerAdd"][x] + one_ct[i] for i, x in enumerate(RG)]

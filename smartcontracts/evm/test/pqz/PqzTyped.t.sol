@@ -338,11 +338,11 @@ contract PqzAuthDigestTest is PqzNamedBase {
 
     /// The word of a row's typehash in the code and in `typed_ops.json`, and the type string pinned by value.
     function test_pqzAuthTypehashPinned() public view {
-        assertEq(PqzCore.AUTH_TYPEHASH, bytes32(0x380b0de633c2ea09a49e310934f44bd07cd4068117b4bc523553757742644e6f));
+        assertEq(PqzCore.AUTH_TYPEHASH, bytes32(0x9994af6d716e7f94357cfdb13abfb310f4d7f424bfdb5bc0857f3596cd2896b6));
         assertEq(PqzCore.AUTH_TYPEHASH, VM.parseJsonBytes32(vm.readFile(TYPED_OPS), ".ops.PqzAuth.typehash"));
     }
 
-    /// The row by its message: `op`, the 20 words, `bodyHash`: the struct hash and digest clientkeys pinned.
+    /// The row by its message: `op`, the 20 words, `bodyHash`, `proofHash`: the struct hash and digest clientkeys pinned.
     function test_typedOpsVectors_PqzAuth() public view {
         string memory j = vm.readFile(TYPED_OPS);
         checkRow(j, "PqzAuth", "pqz");
@@ -377,7 +377,8 @@ contract PqzAuthDigestTest is PqzNamedBase {
                 VM.parseJsonBytes32(j, string.concat(m, "binding")),
                 VM.parseJsonUint(j, string.concat(m, "salt")),
                 VM.parseJsonBytes32(j, string.concat(m, "memoHash")),
-                VM.parseJsonBytes32(j, string.concat(m, "bodyHash"))
+                VM.parseJsonBytes32(j, string.concat(m, "bodyHash")),
+                VM.parseJsonBytes32(j, string.concat(m, "proofHash"))
             )
         );
         assertEq(keccak256(words), VM.parseJsonBytes32(j, ".ops.PqzAuth.structHash"));
@@ -413,6 +414,7 @@ contract PqzAuthDigestTest is PqzNamedBase {
         if (!vm.keyExistsJson(j, r)) return false;
         assertTrue(vm.keyExistsJson(j, string.concat(r, ".auth_digest.pqzl")), string.concat(file, r, ": no digest"));
         bytes memory st = vm.parseBytes(string.concat("0x", VM.parseJsonString(j, string.concat(r, ".stmt"))));
+        bytes memory pf = vm.parseBytes(string.concat("0x", VM.parseJsonString(j, string.concat(r, ".auth_proof"))));
         uint8 op = uint8(VM.parseJsonUint(j, string.concat(r, ".op")));
         for (uint256 k; k < 2; ++k) {
             string memory id = k == 0 ? "pqzl" : "pqzh";
@@ -420,7 +422,7 @@ contract PqzAuthDigestTest is PqzNamedBase {
             if (!vm.keyExistsJson(j, key)) continue;
             bytes memory s = _withId(st, k == 0 ? PqzSet.PQZL_ID : PqzSet.PQZH_ID);
             assertEq(
-                ref_.digest(op, s, _rowDomain(s)),
+                ref_.digest(op, s, pf, _rowDomain(s)),
                 vm.parseBytes32(string.concat("0x", VM.parseJsonString(j, key))),
                 string.concat(file, r, " ", id)
             );
@@ -464,7 +466,7 @@ contract PqzAuthDigestTest is PqzNamedBase {
                 string.concat(
                     '{"name":"sendCounter","type":"uint64"},{"name":"p","type":"uint64"},{"name":"validUntilBlock","type":"uint256"},{"name":"auditorOn","type":"bool"},',
                     '{"name":"shieldIn","type":"uint256"},{"name":"chainUid","type":"bytes32"},{"name":"binding","type":"bytes32"},{"name":"salt","type":"uint128"},',
-                    '{"name":"memoHash","type":"bytes32"},{"name":"bodyHash","type":"bytes32"}'
+                    '{"name":"memoHash","type":"bytes32"},{"name":"bodyHash","type":"bytes32"},{"name":"proofHash","type":"bytes32"}'
                 ),
                 ']},"primaryType":"PqzAuth","domain":',
                 _domainJson(),
@@ -473,7 +475,7 @@ contract PqzAuthDigestTest is PqzNamedBase {
                 "}"
             )
         );
-        assertEq(d, ref_.digest(1, st, domainOf(address(tok))), "the code's digest of the statement");
+        assertEq(d, ref_.digest(1, st, hex"c0de", domainOf(address(tok))), "the code's digest of the statement");
         vm.expectCall(
             address(reg),
             abi.encodeCall(IUARegistry.requireAuthorized, (alice, UAKinds.PURPOSE_ZETHER_AUTH, d, _pqAuth()))
@@ -542,9 +544,34 @@ contract PqzAuthDigestTest is PqzNamedBase {
                 h(_word(st, 608)),
                 ',"bodyHash":',
                 h(keccak256(_slice(st, 640, st.length - 640))),
+                ',"proofHash":',
+                h(keccak256(hex"c0de")),
                 "}"
             )
         );
+    }
+
+    /// ARCH-POS-33 (owner 2026-11-30), `PRECOMPILE`: the holder's `PqzAuth` binds the proof the token hashes from calldata
+    /// (`proofHash`): signed over `c0de`, the same statement with the proof `c0df` is `AuthRejected` before the precompile;
+    /// the control: the digest over `c0df` is another one.
+    function test_pqzAuthBindsTheProof() public {
+        _fund(tok, alice, 100);
+        bytes memory pl = _sPl(tok, alice, true, "", 1);
+        bytes memory st = tok.transferSingleStatement(_ts(pl), 0);
+        bytes32 d = ref_.digest(1, st, hex"c0de", domainOf(address(tok)));
+        assertTrue(d != ref_.digest(1, st, hex"c0df", domainOf(address(tok))), "the proof moves the digest");
+        vm.mockCallRevert(
+            address(reg),
+            abi.encodeWithSelector(IUARegistry.requireAuthorized.selector, alice, UAKinds.PURPOSE_ZETHER_AUTH),
+            "another digest"
+        );
+        vm.mockCall(
+            address(reg),
+            abi.encodeCall(IUARegistry.requireAuthorized, (alice, UAKinds.PURPOSE_ZETHER_AUTH, d, _pqAuth())),
+            ""
+        );
+        vm.expectRevert(IPqzToken.AuthRejected.selector);
+        tok.mtxConfidentialTransferSingle(_ts(pl), hex"c0df", _pqAuth(), "", noVerdict());
     }
 
     /// A signature over the old digest `keccak256("SCAAS-PQZ-AUTH-V1" ‖ keccak256(stmt))` is another digest now.
@@ -552,7 +579,7 @@ contract PqzAuthDigestTest is PqzNamedBase {
         _fund(tok, alice, 100);
         bytes memory st = tok.transferSingleStatement(_ts(_sPl(tok, alice, true, "", 2)), 0);
         assertTrue(
-            ref_.digest(1, st, domainOf(address(tok)))
+            ref_.digest(1, st, hex"c0de", domainOf(address(tok)))
                 != keccak256(abi.encodePacked("SCAAS-PQZ-AUTH-V1", keccak256(st)))
         );
     }

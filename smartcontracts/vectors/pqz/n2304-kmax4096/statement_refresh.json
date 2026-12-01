@@ -1,6 +1,6 @@
 {
  "file": "statement_refresh.json",
- "description": "Statements (pq-zether.md 7.2, 7.7, 7.9; serialization v1, P6e plan D15 / R6) built from keygen seeds and Enc parameters: header / words (ints, or hex bytes left-padded to a 32-byte word: addresses 20 B, salt 16 B; opTag, proofSystemId and auditorOn follow from the form and id), objects (keys by KeyGen seed; T = Enc + Trivial(plus_trivial); out = u || v_j; a disclosure's u, v = leg of an Enc), stmt = the bytes under the PQZL id (the PQZH statement differs only in bytes 32..63), keccak256 per id and, on a debit (a register or disclosure statement authorises nothing), auth_digest = the EIP-712 digest of the typed PqzAuth(op, the 20 header words, bodyHash = keccak256(stmt[640..])) under the token's domain (name SCaaS PqzToken, version 1, the header's chainId, token, chainUid as salt); transfers: entryRef, the disclosure bundle R = salt || u || v_t || [v_a] || toUA.",
+ "description": "Statements (pq-zether.md 7.2, 7.7, 7.9; serialization v1, P6e plan D15 / R6) built from keygen seeds and Enc parameters: header / words (ints, or hex bytes left-padded to a 32-byte word: addresses 20 B, salt 16 B; opTag, proofSystemId and auditorOn follow from the form and id), objects (keys by KeyGen seed; T = Enc + Trivial(plus_trivial); out = u || v_j; a disclosure's u, v = leg of an Enc), stmt = the bytes under the PQZL id (the PQZH statement differs only in bytes 32..63), keccak256 per id and, on a debit (a register or disclosure statement authorises nothing), auth_digest = the EIP-712 digest of the typed PqzAuth(op, the 20 header words, bodyHash = keccak256(stmt[640..]), proofHash = keccak256(auth_proof), auth_proof a fixed string, not a proof) under the token's domain (name SCaaS PqzToken, version 1, the header's chainId, token, chainUid as salt); transfers: entryRef, the disclosure bundle R = salt || u || v_t || [v_a] || toUA.",
  "generator": "pqz-core/ffi src/bin/pqz-vectors.rs, P6e Task 11",
  "rows": [
   {
@@ -44,9 +44,10 @@
     "pqzh": "71a9c709c6e5d78f8655bea74a5ec75aa1e04068c8440e57c51a6227fcaabbb0"
    },
    "auth_digest": {
-    "pqzl": "274eb0773ea21af76da250ae67f38815580b8957f5172136fe9f6ec05be12f1e",
-    "pqzh": "0254194846f55ae8f8c88010d1dd11978405412caf72a1a75974f7d02e42ac40"
-   }
+    "pqzl": "24420545beef57c26f4d605bead60e6101a6631e38cb6d3723075b31b980241b",
+    "pqzh": "73788c1344651fbaa91ceb668a492cc5222f28fd6cb80370632f4e88e691c3eb"
+   },
+   "auth_proof": "70717a2d766563746f72733a207468652070726f6f662062797465732050717a417574682e70726f6f66486173682062696e647320286e6f7420612070726f6f6629"
   }
  ]
 }

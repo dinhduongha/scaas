@@ -87,14 +87,20 @@ abstract contract PqChatCore is PqGroupBase, PqGroupTree {
 
     /// @dev `PqGroupTree`'s namespace for PqChat: ERC-7201 of `scaas.pqchat.tree` (the app's id `scaas.pqchat` + `.tree`).
     bytes32 internal constant TREE_SLOT = 0x6dbf1a211620db3f6ac9abbc89a5beccc42b16cce14417bf002a104ad4e19c00;
-    /// @dev CTR-CHAT-27 C10 (owner, R8; 256 -> 512 owner 2026-11-25): leaf positions of one tree session, depth 9; C24: its
+    /// @dev CTR-CHAT-27 C10 (owner, R8; 256 -> 512 owner 2026-11-25; ARCH-POS-33, owner 2026-11-30: the size per session,
+    ///      fixed in the signed record): leaf positions of one tree session, 512 (depth 9) or 1,024 (depth 10); C24: its
     ///      admins and its `sealedInfo` (the sealed form of the 4,096-B padding bucket).
-    uint256 internal constant TREE_LEAVES_MAX = 512;
+    uint256 internal constant TREE_LEAVES_512 = 512;
+    uint256 internal constant TREE_LEAVES_1024 = 1024;
     uint256 internal constant TREE_ADMINS_MAX = 32;
     uint256 internal constant TREE_INFO_MAX = 4124;
     /// @dev C10, C21: adds plus removes per commit, and the leaves one head may owe to removals (owner 2026-11-25: 32 ->
-    ///      20, so the one-transaction commit of the last live leaf fits 2^24 with an ML-DSA-87 author at 512 leaves).
+    ///      20, so the one-transaction commit of the last live leaf fits 2^24 with an ML-DSA-87 author at 512 leaves); in a
+    ///      session of 1,024, 8 (ARCH-POS-33, the controller call of plan gas-8037 T2 step 3b: every row of the harness fits
+    ///      2^24 regular with an ML-DSA-65 author at 8 changes, and 8 = `KEYS_PER_UA_MAX` keeps one UA's removal in one
+    ///      commit).
     uint256 internal constant TREE_CHANGES_MAX = 20;
+    uint256 internal constant TREE_CHANGES_MAX_1024 = 8;
 
     function _s() internal pure returns (S storage s) {
         assembly ("memory-safe") {
@@ -146,8 +152,8 @@ abstract contract PqChatCore is PqGroupBase, PqGroupTree {
         return (PqChatTypes.TREE_LEAF_TYPEHASH, PqChatTypes.TREE_PARENT_TYPEHASH);
     }
 
-    function _treeBounds() internal pure override returns (uint256, uint256, uint256, uint256) {
-        return (TREE_LEAVES_MAX, TREE_ADMINS_MAX, TREE_CHANGES_MAX, KEYS_PER_UA_MAX);
+    function _treeBounds(uint256 size) internal pure override returns (uint256, uint256, uint256) {
+        return (TREE_ADMINS_MAX, size > TREE_LEAVES_512 ? TREE_CHANGES_MAX_1024 : TREE_CHANGES_MAX, KEYS_PER_UA_MAX);
     }
 
     /// @dev fable-11, codex-17: a UA added by a commit joins `sessionsOf` at its first leaf, once.
@@ -177,6 +183,22 @@ abstract contract PqChatCore is PqGroupBase, PqGroupTree {
     /// @dev A session in the TreeKEM mode (CTR-CHAT-26): its tree is open from `createSession` on.
     function _isTree(bytes32 sessionId) internal view returns (bool) {
         return _tree(sessionId).treeId != 0;
+    }
+
+    /// @dev A flat session's entry: on a tree session `PqChatModeEntry` names its `groupMode` as the tree holds it (1, or 2
+    ///      with path-less Adds, ARCH-POS-33).
+    function _flatOnly(bytes32 sessionId) internal view {
+        Tree storage t = _tree(sessionId);
+        if (t.treeId != 0) revert IPqChat.PqChatModeEntry(t.pathlessAdds ? 2 : 1);
+    }
+
+    /// @dev ARCH-POS-33 (owner 2026-11-30): a session of 1,024 leaves takes no ML-DSA-87 signer on its tree records (the
+    ///      session record, a commit, `treeLeave`, `treeRemove`): with that verify its commits miss 2^24 regular gas whatever
+    ///      `TREE_CHANGES_MAX` is. The signer's kind is the registry's (`holderOf`).
+    function _treeSigner(IUARegistry reg, Tree storage t, bytes32 ua) internal view {
+        if (t.size <= TREE_LEAVES_512) return;
+        (, uint16 kind,) = reg.holderOf(ua);
+        if (kind == UAKinds.MLDSA87) revert IPqChat.PqChatTreeSigner(ua, kind);
     }
 
     /// @dev A path ciphertext packed: mlkemCt (1,568) ‖ x25519Eph (32) ‖ sealedSecret (48).

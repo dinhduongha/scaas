@@ -9,7 +9,8 @@
 //!    as given, an unwrap's with `unwrap_envelope`.
 //! 3. The facade's `proveTransfer` / `proveTransferMulti` / `proveBurn` off the async workers (`Sdk::heavy`); the arguments
 //!    are the statement's parts (`u`, `v_t`, `v_f`, `v_a`, per leg), its salt, the answer's `p`, `ownTag` and sealed memo.
-//! 4. The holder's `PqzAuth` over the statement (`scaas-ua` `pqz_auth_message`, purpose `zether-auth`, P-T16-1), signed by
+//! 4. The holder's `PqzAuth` over the statement and the proof (`scaas-ua` `pqz_auth_message`: `proofHash` = keccak256 of
+//!    the proof, ARCH-POS-33, so it is signed after proving; purpose `zether-auth`, P-T16-1), signed by
 //!    `submit` before the entry and attached as `extra.pqzAuth`; the `PqzSignedVerdict` attached as `extra.pqzVerdict`: on an
 //!    `OFFCHAIN` token the checked verdict of the token's verifier ([`super::verdict`]; refused: `VerdictRefused`, nothing
 //!    sent), on a `PRECOMPILE` token the empty one the token never reads.
@@ -569,7 +570,7 @@ impl super::Confidential {
                 } else {
                     no_verdict()
                 };
-                let auth = pqz_auth_message(op, &stmt)?;
+                let auth = pqz_auth_message(op, &stmt, &unhex(&proof)?)?;
                 // round 3t (CTR-PQZ-36): an `OFFCHAIN` debit names its proved fee word for the node
                 let mut extra = Map::new();
                 extra.insert("pqzVerdict".into(), verdict);

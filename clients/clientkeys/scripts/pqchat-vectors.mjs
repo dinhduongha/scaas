@@ -163,6 +163,7 @@ const session = {
   // the path-less delta §3.1 (R18, C41, C43): mode 1's option and epoch 0's tag, both 0 in mode 0
   pathRefreshBound: 0,
   confirmTag: Z32,
+  treeLeaves: 0, // ARCH-POS-33: the tree's size, 0 in mode 0
   admins: sorted([alice.ua, bob.ua]),
   members: members0,
   wrapHashes: wraps("session", K0, sid, sid, members0),
@@ -183,15 +184,23 @@ const session = {
 // CTR-CHAT-25, CTR-CHAT-26: the same session record with groupMode 1 (TreeKEM), the same struct and typehash; the release
 // with the tree module accepts the mode (2-255 are PqChatModeUnsupported)
 const treeTag = (n) => hex(rnd(`session/tree-confirm-tag/${n}`));
-const sessionTreeKem = { ...session, nonce: 12, groupMode: 1, pathRefreshBound: 20, confirmTag: treeTag(12) };
+const sessionTreeKem = {
+  ...session,
+  nonce: 12,
+  groupMode: 1,
+  pathRefreshBound: 20,
+  confirmTag: treeTag(12),
+  treeLeaves: 512,
+};
 // the path-less delta §3.1, §13 row 8: mode 1 with the bounds 0, 24 and 510 accepted; 511 and, in mode 0, a bound or a tag
 // refused (PqChatShape)
-const sessionBound = (nonce, groupMode, pathRefreshBound, confirmTag) => ({
+const sessionBound = (nonce, groupMode, pathRefreshBound, confirmTag, treeLeaves = groupMode === 0 ? 0 : 512) => ({
   ...session,
   nonce,
   groupMode,
   pathRefreshBound,
   confirmTag,
+  treeLeaves,
 });
 const boundRows = [
   ["sessionBound0", sessionBound(14, 1, 0, treeTag(14)), null],
@@ -200,10 +209,18 @@ const boundRows = [
   ["sessionBound511", sessionBound(17, 1, 511, treeTag(17)), "PqChatShape"],
   ["sessionMode0Bound1", sessionBound(18, 0, 1, Z32), "PqChatShape"],
   ["sessionMode0Tag", sessionBound(19, 0, 0, treeTag(19)), "PqChatShape"],
+  // ARCH-POS-33 (owner 2026-11-30): the tree's size, 512 or 1,024 in modes 1 and 2 (the bound up to the size - 2), 0 in mode 0
+  ["sessionSize1024", sessionBound(22, 2, 1022, treeTag(22), 1024), null],
+  ["sessionSize1024Bound1023", sessionBound(23, 1, 1023, treeTag(23), 1024), "PqChatShape"],
+  ["sessionSize0Mode1", sessionBound(24, 1, 0, treeTag(24), 0), "PqChatShape"],
+  ["sessionSize256", sessionBound(25, 1, 0, treeTag(25), 256), "PqChatShape"],
+  ["sessionMode0Size512", sessionBound(26, 0, 0, Z32, 512), "PqChatShape"],
 ];
-// review C-5: a mode of the reserved range, signed, refused by name before anything else (2 and 3 are reserved values for
-// a possible off-chain deployment, nothing decided, CTR-CHAT-25)
-const sessionMode2 = { ...session, nonce: 13, groupMode: 2 };
+// ARCH-POS-33 (the CTR-CHAT-25 Change of 2026-11-30): groupMode 2 is mode 1 plus path-less Adds, accepted; review C-5
+// moved: a mode of the reserved range (3 and 4 are reserved values for a possible off-chain deployment, nothing decided),
+// signed, refused by name before anything else
+const sessionMode2 = sessionBound(13, 2, 20, treeTag(13));
+const sessionMode3 = sessionBound(20, 3, 20, treeTag(20));
 
 const eid = hex(pc.epochId(sid, alice.ua, 8));
 const K1 = rnd("K/epoch-1");
@@ -328,8 +345,9 @@ write("records.json", {
     'members strictly sorted by (ua, keyId), one wrap per entry (keys.json wraps "epoch-2/*"), the MemberKey type unchanged.' +
     " The group mode (owner 2026-11-23, CTR-CHAT-25): PqChatSession carries uint8 groupMode as its last field, 0 flat " +
     "wraps; sessionTreeKem is the session with groupMode 1 (TreeKEM), signed; the mode is accepted from the tree module on " +
-    "(CTR-CHAT-26), 2-255 refused (PqChatModeUnsupported); sessionMode2 is the session with groupMode 2, signed, and its " +
-    "error (PqChatModeUnsupported(2), checked before the lists, the signature and the nonce). The path-less delta " +
+    "(CTR-CHAT-26); sessionMode2 is the session with groupMode 2 (mode 1 plus path-less Adds, ARCH-POS-33), signed, " +
+    "accepted; 3-255 refused (PqChatModeUnsupported): sessionMode3 is the session with groupMode 3 (reserved), signed, and " +
+    "its error (PqChatModeUnsupported(3), checked before the lists, the signature and the nonce). The path-less delta " +
     "(docs/superpowers/specs/2026-11-25-treekem-pathless-add.md §3.1): PqChatSession ends with uint32 pathRefreshBound and " +
     "bytes32 confirmTag, both 0 in mode 0; sessionBound0, sessionBound24, sessionBound510 are mode-1 sessions accepted with " +
     "those bounds; sessionBound511, sessionMode0Bound1 and sessionMode0Tag are refused with their error (PqChatShape).",
@@ -366,11 +384,16 @@ write("records.json", {
     scope: pc.scopeSession(alice.ua),
     sig: sign(alice, "PqChatSession", sessionTreeKem),
   }),
-  sessionMode2: {
-    ...recordRow("PqChatSession", sessionMode2, alice, {
-      id: hex(pc.sessionId(alice.ua, 13)),
+  sessionMode2: recordRow("PqChatSession", sessionMode2, alice, {
+    id: hex(pc.sessionId(alice.ua, 13)),
+    scope: pc.scopeSession(alice.ua),
+    sig: sign(alice, "PqChatSession", sessionMode2),
+  }),
+  sessionMode3: {
+    ...recordRow("PqChatSession", sessionMode3, alice, {
+      id: hex(pc.sessionId(alice.ua, 20)),
       scope: pc.scopeSession(alice.ua),
-      sig: sign(alice, "PqChatSession", sessionMode2),
+      sig: sign(alice, "PqChatSession", sessionMode3),
     }),
     error: "PqChatModeUnsupported",
   },
@@ -920,7 +943,9 @@ const named = (ns) => {
 };
 const treeRow = (t) => ({ ...tr.treeJson(t), nodeHashes: t.hash, treeHash: t.hash[tr.root(t.leaves)] });
 const trees = {};
-const cold = (name, ns) => (trees[name] = tr.coldTree(named(ns)));
+// the cold trees of these rows take path-less Adds (groupMode 2, ARCH-POS-33); "cold 3, mode 1" does not, "cold 3 of 1,024" is
+// a session of 1,024 (its 8 changes a commit)
+const cold = (name, ns, pathless = true, size = 512) => (trees[name] = tr.coldTree(named(ns), 0, pathless, size));
 const coldRows = [
   ["cold 2", ["A", "B"]],
   ["cold 3", ["A", "B", "C"]],
@@ -928,7 +953,9 @@ const coldRows = [
   ["cold 6", ["A", "B", "C", "D", "E", "F"]],
   ["cold 8", ["A", "B", "C", "D", "E", "F", "G", "H"]],
   ["cold 4, two keys of C", ["A", "B", "C", "C2"]],
-].map(([name, ns]) => ({ name, members: ns, tree: treeRow(cold(name, ns)) }));
+  ["cold 3, mode 1", ["A", "B", "C"], false],
+  ["cold 3 of 1,024", ["A", "B", "C"], true, 1024],
+].map(([name, ns, pathless, size]) => ({ name, members: ns, tree: treeRow(cold(name, ns, pathless, size)) }));
 const nk = (row, n) => Array.from({ length: n }, (_, k) => hex(rnd(`tree/${row}/node-key-hash/${k}`)));
 const by = (n, leaf) => ({ author: treeKeys[n].ua, keyId: treeKeys[n].keyId, leaf });
 const asRemove = (n, leaf) => ({ leaf, ua: treeKeys[n].ua, keyId: treeKeys[n].keyId });
@@ -962,6 +989,15 @@ const commitRows = [
   commitRow("A adds F", "cold 5", "A", 0, [], [asAdd("F", 5)]),
   commitRow("growth 2 to 4", "cold 2", "B", 1, [], [asAdd("C", 2)]),
   commitRow("growth 8 to 16", "cold 8", "A", 0, [], [asAdd("I", 8)]),
+  // ARCH-POS-33: a session of 1,024 takes 8 changes (its twin of 9 is a refusal row)
+  commitRow(
+    "eight changes in a session of 1,024",
+    "cold 3 of 1,024",
+    "A",
+    0,
+    [],
+    ["D", "E", "F", "G", "H", "I", "J", "A2"].map((n, i) => asAdd(n, 3 + i)),
+  ),
   commitRow("A commits", "cold 6", "A", 0),
   commitRow("C commits after A", "A commits", "C", 2),
   commitRow(
@@ -1064,6 +1100,19 @@ const treeRefusals = [
     "PqChatTreeTargets",
   ],
   ["path-less with no Add", "cold 3", { ...by("A", 0), pathless: true }, "PqChatShape"],
+  // ARCH-POS-33: a path-less Add in a session without path-less Adds (groupMode 1); 9 changes in a session of 1,024
+  [
+    "path-less in mode 1",
+    "cold 3, mode 1",
+    { ...by("A", 0), pathless: true, adds: [asAdd("D", 3)] },
+    "PqChatTreePathRequired",
+  ],
+  [
+    "nine changes in a session of 1,024",
+    "cold 3 of 1,024",
+    { ...by("A", 0), adds: ["D", "E", "F", "G", "H", "I", "J", "A2", "C2"].map((n, i) => asAdd(n, 3 + i)) },
+    "PqChatShape",
+  ],
   [
     "path-less with a node key",
     "cold 3",
@@ -1241,6 +1290,7 @@ const tSession = {
   groupMode: 1,
   pathRefreshBound: 24,
   confirmTag: hex(rnd("tree/session/confirm-tag")),
+  treeLeaves: 512,
 };
 fx.assertSorted(tSession.members, "the digest session");
 const tSid = hex(pc.sessionId(tSession.creator, tSession.nonce));
@@ -1572,6 +1622,18 @@ write("tree.json", {
     removesHash: hex(tr.arrayHash("TreeRemove", tCommit.removes)),
     addsHash: hex(tr.arrayHash("TreeAdd", tCommit.adds)),
     emptyPathList: hex(tr.pathListHash([], [])),
+    // ARCH-POS-33: a list of 300 entries in pages of 128 (128, 128, 44); `ctListHash` = keccak256 of `pageHashes`
+    pagedList: (() => {
+      const ctTargets = Array.from({ length: 300 }, (_, i) => 2 * i + 1);
+      const ctHashes = ctTargets.map((_, i) => hex(rnd(`tree/paged-list/${i}`)));
+      return {
+        pathPage: tr.PATH_PAGE,
+        ctTargets,
+        ctHashes,
+        pageHashes: tr.pathPageHashes(ctTargets, ctHashes).map(hex),
+        ctListHash: hex(tr.pathListHash(ctTargets, ctHashes)),
+      };
+    })(),
     records: [
       digestRow("PqChatCommit", tCommit),
       digestRow("PqChatTreeLeave", tLeave),

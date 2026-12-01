@@ -1,0 +1,47 @@
+# gas-8037 T3 (ARCH-POS-33, owner 2026-11-30, a20fa55e8): addPathList in pages, the gates on the work tree before its
+# commit (session 6). Foundry 1.9.0 (isolate = true), CAPPED_MEM=3G. Full output in git-ignored .log files.
+step | commit | rc | counts
+pqchat vectors: node clients/clientkeys/scripts/pqchat-vectors.mjs --check | 3bb2c2a8d+wt | 0 | 7 files byte-identical
+clientkeys: node --test test/pqchat-tree.test.js test/treekem*.test.js | 3bb2c2a8d+wt | 0 | 94 / 94
+ua-rs: cargo test --features "app-core vectors" --test tree | 3bb2c2a8d+wt | 0 | 26 / 26
+scaas-sdk: cargo test --features pqchat-records --lib pqchat_tree | 3bb2c2a8d+wt | 0 | 18 / 18
+scaas-sdk mutant: list_pages prices the last page full (the bug found in the work tree) | 3bb2c2a8d+wt | 101 | killed: a_list_of_300_plans_three_pages, a_missing_middle_page_is_the_next_send
+pqchat-core: cargo test --features vectors --test tree_scenarios | 3bb2c2a8d+wt | 0 | 33 / 33
+scaas-node: cargo test --lib -- typed:: tree_set:: submit::tests guard:: (touched targets; whole node suite at the round's end) | 3bb2c2a8d+wt | 0 | 211 passed
+scaas-node: cargo clippy --all-targets -- -D warnings | 3bb2c2a8d+wt | 0 | clean
+forge test/{pqchat,pqvault} | 3bb2c2a8d+wt | 0 | 456 passed, 2 skipped
+forge test/{account,confidential,factory,fork,p6f,research,wallet,hedera,gas8037} | 3bb2c2a8d+wt | 0 | 293 passed, 7 skipped
+forge test/{liquidity,merge,wrap,pqzh} | 3bb2c2a8d+wt | 0 | 372 passed, 1 skipped
+forge test/gas | 3bb2c2a8d+wt | 0 | 67 passed
+forge test/zether | 3bb2c2a8d+wt | 0 | 370 passed, 4 skipped
+forge test/metatx | 3bb2c2a8d+wt | 0 | 408 passed
+forge test/governance | 3bb2c2a8d+wt | 0 | 698 passed
+forge test/as | 3bb2c2a8d+wt | 0 | 361 passed
+forge test/v2 | 3bb2c2a8d+wt | 0 | 644 passed
+forge test/ua | 3bb2c2a8d+wt | 0 | 952 passed
+forge test/{BlsKat,ExpectRevertLint,FeePolicy,HashToCurve,MultiSig}.t.sol | 3bb2c2a8d+wt | 0 | 29 passed (ExpectRevertLint's scan 7,855,287,327 gas, under 2^33)
+forge test/pqz | 3bb2c2a8d+wt | 0 | 521 passed, 4 skipped
+at-set.sh n2304-kmax4096 modules | 3bb2c2a8d+wt | 0 | 35 / 35
+size gate (forge build src --sizes, scripts/size_gate.py) | 3bb2c2a8d+wt | 0 | 0 errors, 185 contracts; PqChat 33,840, PqChatTree 35,280 (at most 35,286), PqChatTreeViews 9,962
+docs_check check / paths | 3bb2c2a8d+wt | 0 | 0 errors / 0 machine paths
+forge test/pqchat/PqChatTreeGas.t.sol (edited after the directory run: the list row in pages) | 3bb2c2a8d+wt | 0 | 6 passed, 2 skipped
+at-set.sh n2048-kmax1024 sensitive | 3bb2c2a8d+wt | 0 | 1,614 passed, 0 failed
+at-set.sh n2560-kmax16384 sensitive | 3bb2c2a8d+wt | 0 | 1,608 passed, 0 failed
+at-set.sh n2048-kmax1024 modules | 3bb2c2a8d+wt | 0 | 35 / 35
+at-set.sh n2560-kmax16384 modules | 3bb2c2a8d+wt | 0 | 35 / 35
+format.sh --check rust py js yaml go dart c move sh toml lint sol cs (js and py again after the Prettier pass) | 3bb2c2a8d+wt | 0 | ok
+pqchat vectors --check again after the Prettier pass (format only) | 3bb2c2a8d+wt | 0 | 7 files byte-identical
+at-set.sh n2816-kmax65536 sensitive (rerun: session 6's run cut by the shutdown) | 3bb2c2a8d+wt | 0 | 1,596 passed, 0 failed
+at-set.sh n2816-kmax65536 modules | 3bb2c2a8d+wt | 0 | 35 / 35
+contract mutants: python3 -I smartcontracts/evm/runs/2026-12-01-gas8037-pages-mutants.py 1 5, 6 10 | f692a328a | 0 | 10 / 10 killed
+  M1 pages in any order: 2 failed: test_aWrongPageIsRefusedAtItsPosition, test_piecesByAThirdParty
+  M2 a page not checked against its own hash: 2 failed: test_aWrongPageIsRefusedAtItsPosition, test_piecesByAThirdParty
+  M3 the page hashes not checked against ctListHash: 1 failed: test_aWrongPageIsRefusedAtItsPosition
+  M4 a page list of any length: 1 failed: test_aPageListOfAnotherShapeIsRefused
+  M5 a page of any size: 1 failed: test_aPageListOfAnotherShapeIsRefused
+  M6 the list landed with every page: 4 failed: test_aCommitTakesTheSlotOnlyWhenEveryPageLanded, test_aWithheldPageLeavesTheCommitVoid, test_aWrongPageIsRefusedAtItsPosition, test_r8_commitAtDepth9
+  M7 no targets check at the last page: 1 failed: test_listTargetsAgainstTheWalk
+  M8 a ciphertext before its page: 1 failed: test_aCommitTakesTheSlotOnlyWhenEveryPageLanded
+  M9 a ciphertext's hash read in page 0: 4 failed: test_aCommitTakesTheSlotOnlyWhenEveryPageLanded, test_aWithheldPageLeavesTheCommitVoid, test_aWrongPageIsRefusedAtItsPosition, test_r8_commitAtDepth9
+  M10 the hash's offset in the page from the start: 4 failed: test_aCommitTakesTheSlotOnlyWhenEveryPageLanded, test_aWithheldPageLeavesTheCommitVoid, test_aWrongPageIsRefusedAtItsPosition, test_r8_commitAtDepth9
+node mutants: python3 runs/2026-12-01-gas8037-pages-node-mutants.py run | f692a328a | 0 | 16 / 16 killed, 0 survived, 0 not loaded

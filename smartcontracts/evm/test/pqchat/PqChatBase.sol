@@ -103,17 +103,20 @@ abstract contract PqChatBase is UARegistryBase {
     /// The registered members, sorted by id.
     bytes32[] internal ids;
     mapping(bytes32 => bytes) internal keyOf_;
+    /// A member's kind when it is not `ML` (ARCH-POS-33's ML-DSA-87 signers).
+    mapping(bytes32 => uint16) internal kindOf_;
 
     function setUp() public virtual override {
         super.setUp();
         UARegistry.KindConfig[] memory base = _cfgs(address(mock));
-        UARegistry.KindConfig[] memory c = new UARegistry.KindConfig[](base.length + 3);
+        UARegistry.KindConfig[] memory c = new UARegistry.KindConfig[](base.length + 4);
         for (uint256 i; i < base.length; ++i) {
             c[i] = base[i];
         }
         c[base.length] = UARegistry.KindConfig(UAKinds.MLDSA65, address(mock), 50_000, false, 0);
         c[base.length + 1] = UARegistry.KindConfig(UAKinds.FNDSA512, address(mock), 50_000, false, 0);
         c[base.length + 2] = UARegistry.KindConfig(UAKinds.MLDSA44, address(mock), 50_000, false, 0);
+        c[base.length + 3] = UARegistry.KindConfig(UAKinds.MLDSA87, address(mock), 50_000, false, 0);
         p = _deploy(REG_P, chainUidA, address(0), false, BUDGET, address(0), true, c);
         h = new PqChatHasher();
         f = EnvKit.factory(REGISTRAR, chainUidA, 0);
@@ -223,7 +226,9 @@ abstract contract PqChatBase is UARegistryBase {
         view
         returns (IUARegistry.UASig memory s)
     {
-        s.signature = _sig(keyOf_[ua], UAKinds.uaMessage(ML, UAKinds.PURPOSE_KEM, p.kemRecordDigest(ua, version, k)));
+        s.signature = _sig(
+            keyOf_[ua], UAKinds.uaMessage(_kindOf(ua), UAKinds.PURPOSE_KEM, p.kemRecordDigest(ua, version, k))
+        );
     }
 
     /// `ua`'s KEM versions `1..n` set (stand-in keys), so it may sit in an epoch with keyIds `0..n`.
@@ -234,7 +239,12 @@ abstract contract PqChatBase is UARegistryBase {
     }
 
     function _sig(bytes32 ua, bytes32 digest) internal view returns (IUARegistry.UASig memory s) {
-        s.signature = _sig(keyOf_[ua], UAKinds.uaMessage(ML, UAKinds.PURPOSE_PQCHAT, digest));
+        s.signature = _sig(keyOf_[ua], UAKinds.uaMessage(_kindOf(ua), UAKinds.PURPOSE_PQCHAT, digest));
+    }
+
+    function _kindOf(bytes32 ua) internal view returns (uint16 kind) {
+        kind = kindOf_[ua];
+        if (kind == 0) kind = ML;
     }
 
     // ----- session records -----

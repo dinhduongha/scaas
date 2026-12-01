@@ -936,7 +936,8 @@ const OPS = {
   },
   // CTR-GOV-27: the entries one named struct (`ChainEntries`, nested EIP-712), then the factory's chain word
   UASetChainEntries: { fields: "address target,ChainEntries entries,bytes32 chainUid", on: ROUTER },
-  // The statement's header words verbatim (purpose `zether-auth`); signed into `pqzAuth`, no entry of its own.
+  // The statement's header words verbatim, the body's and the proof's keccak256 (`proofHash`, ARCH-POS-33: signed after
+  // proving; purpose `zether-auth`); signed into `pqzAuth`, no entry of its own.
   // The new auditor's consent (set-auditor spec §5.2): typed under the token's own domain, signed by the new auditor (PQZ: its
   // `UASig` under `PURPOSE_AUDITOR_CONSENT`; Zether: the proof of possession of its key over the digest); no entry of its own
   AuditorConsent: { raw: "address token,bytes32 auditor,uint32 epoch,bytes32 chainUid", on: [...ZETHER, ...PQZ] },
@@ -944,7 +945,7 @@ const OPS = {
     raw:
       "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary," +
       "uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn," +
-      "bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash",
+      "bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,bytes32 proofHash",
     on: PQZ,
   },
 };

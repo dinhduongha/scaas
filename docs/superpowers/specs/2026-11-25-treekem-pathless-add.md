@@ -9,6 +9,11 @@ as the spec says. Research: [`2026-11-25-treekem-pathless-add.md`](../../researc
 CTR-CHAT-25, CTR-CHAT-26, CTR-CHAT-27. Plan of mode 1: [`2026-11-23-pqchat-treekem.md`](../plans/2026-11-23-pqchat-treekem.md).
 RFC 9420 §8 (key schedule), §12.4 (a commit without a path, "partial"), §6.1 (the confirmation tag).
 
+**Change (owner 2026-11-30, [ARCH-POS-33](../../decisions.md#ARCH-POS-33)):** the path-less Adds below are `groupMode` 2's
+(mode 1 plus path-less Adds); in mode 1 every commit carries its path and a path-less commit is `PqChatTreePathRequired()`.
+Read "mode 1" in this file's path-less rules as "mode 2". The session's size (`treeLeaves`, 512 or 1,024) bounds
+`pathRefreshBound` at `treeLeaves - 2`. Status of what this file specifies: BUILT ([pqchat.md](../../contracts/pqchat.md#CTR-CHAT-26)).
+
 **Revision 2 (2026-11-25), after the spec review** (Fable areas F and D, a Claude Opus workflow; reports kept outside the
 repo). Its open points are decided as **controller calls under the owner's 2026-11-25 auto-run grant; the owner may veto
 each** (§15). **Owner's accepted risk (2026-11-25):** a malicious or compromised group **admin** is informational only; such

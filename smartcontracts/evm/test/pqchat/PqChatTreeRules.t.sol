@@ -159,11 +159,12 @@ contract PqChatTreeRulesTest is PqChatTreeModel {
         vchat.addPath(eid, 0, st.cts);
         bytes32[] memory swapped = new bytes32[](2);
         (swapped[0], swapped[1]) = (st.ctHashes[1], st.ctHashes[0]);
+        bytes32[] memory pg = _pages(st.ctTargets, st.ctHashes);
         vm.expectRevert(abi.encodeWithSelector(IPqChat.PqChatPathList.selector, eid));
-        vchat.addPathList(eid, st.ctTargets, swapped);
-        vchat.addPathList(eid, st.ctTargets, st.ctHashes);
+        vchat.addPathList(eid, 0, pg, st.ctTargets, swapped);
+        vchat.addPathList(eid, 0, pg, st.ctTargets, st.ctHashes);
         vm.expectRevert(abi.encodeWithSelector(IPqChat.PqChatPathList.selector, eid));
-        vchat.addPathList(eid, st.ctTargets, st.ctHashes);
+        vchat.addPathList(eid, 0, pg, st.ctTargets, st.ctHashes);
         bytes[] memory wrong = new bytes[](st.nodeKeys.length);
         for (uint256 i; i < wrong.length; ++i) {
             wrong[i] = _j().readBytes(".devices.G.kemPk");
@@ -178,7 +179,7 @@ contract PqChatTreeRulesTest is PqChatTreeModel {
         vchat.addPath(eid, 0, new IPqChat.PathCt[](0));
         // A-3: the piece entries on a tree session's epoch 0 are refused by name
         vm.expectRevert(abi.encodeWithSelector(IPqChat.PqChatUnknown.selector, m.sid));
-        vchat.addPathList(m.sid, st.ctTargets, st.ctHashes);
+        vchat.addPathList(m.sid, 0, _pages(st.ctTargets, st.ctHashes), st.ctTargets, st.ctHashes);
         vm.expectRevert(abi.encodeWithSelector(IPqChat.PqChatUnknown.selector, m.sid));
         vchat.addPathKeys(m.sid, st.nodeKeys);
         vm.expectRevert(abi.encodeWithSelector(IPqChat.PqChatUnknown.selector, m.sid));
@@ -203,12 +204,13 @@ contract PqChatTreeRulesTest is PqChatTreeModel {
     function _readBack(Step memory st) internal view {
         bytes32 eid = st.epochId;
         uint256 g = _m(eid, TREE_ROOT + 1);
-        address list = address(uint160(_at(vchat, g + 1)));
+        // ARCH-POS-33: the list in pages (`pageAt` at +3; one page here), `keys` at +1, `ctAt` at +2
+        address list = address(uint160(_at(vchat, _m(bytes32(0), g + 3))));
         assertEq(_code(list), bytes.concat(_p4(st.ctTargets), abi.encodePacked(st.ctHashes)), "the list");
-        address keys = address(uint160(_at(vchat, g + 2)));
+        address keys = address(uint160(_at(vchat, g + 1)));
         assertEq(_code(keys), bytes.concat(st.nodeKeys[0], st.nodeKeys[1]), "the node keys");
         for (uint256 i; i < 2; ++i) {
-            uint256 at = _at(vchat, _m(bytes32(i), g + 3));
+            uint256 at = _at(vchat, _m(bytes32(i), g + 2));
             bytes memory b = _code(address(uint160(at)));
             bytes memory ct = new bytes(1648);
             for (uint256 j; j < 1648; ++j) {
@@ -243,7 +245,7 @@ contract PqChatTreeRulesTest is PqChatTreeModel {
         (Step memory se, M memory n) = _build(m, 2, _noCh(), _list(A));
         _land(se, n, m);
         vm.expectRevert(abi.encodeWithSelector(IPqChat.PqChatEpochTaken.selector, m.sid, se.epochId));
-        vchat.addPathList(sb.epochId, sb.ctTargets, sb.ctHashes);
+        _addList(vchat, sb.epochId, sb.ctTargets, sb.ctHashes);
         assertFalse(vchat.epochComplete(sb.epochId));
     }
 
@@ -254,7 +256,7 @@ contract PqChatTreeRulesTest is PqChatTreeModel {
         (Step memory sb,) = _build(m, 1, _noCh(), _list(A));
         ++nonceN;
         _commitAlone(vchat, sb);
-        vchat.addPathList(sb.epochId, sb.ctTargets, sb.ctHashes);
+        _addList(vchat, sb.epochId, sb.ctTargets, sb.ctHashes);
         vchat.addPathKeys(sb.epochId, sb.nodeKeys);
         IPqChat.PathCt[] memory one = new IPqChat.PathCt[](1);
         one[0] = sb.cts[0];
@@ -666,11 +668,11 @@ contract PqChatTreeRulesTest is PqChatTreeModel {
         x.c.ctListHash = th2.pathList(x.ctTargets, x.ctHashes);
         bytes32 eid = _commitAlone(vchat, x);
         vm.expectRevert(abi.encodeWithSelector(IPqChat.PqChatTreeTargets.selector, uint256(2)));
-        vchat.addPathList(eid, x.ctTargets, x.ctHashes);
+        _addList(vchat, eid, x.ctTargets, x.ctHashes);
         ++nonceN;
         (st,) = _build(m, 1, _noCh(), _list(A));
         eid = _commitAlone(vchat, st);
-        vchat.addPathList(eid, st.ctTargets, st.ctHashes);
+        _addList(vchat, eid, st.ctTargets, st.ctHashes);
     }
 
     // ----- C21 -----
@@ -728,7 +730,7 @@ contract PqChatTreeRulesTest is PqChatTreeModel {
         _commitAlone(vchat, st);
         _g("commit, the record alone (plain, 2 targets)", g0);
         g0 = gasleft();
-        vchat.addPathList(st.epochId, st.ctTargets, st.ctHashes);
+        _addList(vchat, st.epochId, st.ctTargets, st.ctHashes);
         _g("addPathList (2 targets)", g0);
         g0 = gasleft();
         vchat.addPathKeys(st.epochId, st.nodeKeys);

@@ -99,27 +99,31 @@ contract PqChatSigGasTest is PqChatBase {
     function test_gas_none_mldsa65() public {
         // CTR-CHAT-25 (owner 2026-11-23, `groupMode`, one word more in calldata and the record): createSession 560,024 / 8,278,830 -> 562,072 / 8,327,790
         // the path-less delta P4 (C24, C41-C44: the session's `pathRefreshBound` and `confirmTag`, 64 B more of record): createSession 562,072 / 8,327,790 -> 566,168 / 8,425,710
-        _pair(none_, ids, 3_309, "none, ML-DSA-65", [uint256(566_168), 8_425_710, 562_072, 8_327_790]);
+        // ARCH-POS-33 (the session's `uint16 treeLeaves`, one word more in calldata and the record): createSession 566,168 / 8,425,710 -> 568,216 / 8,474,670
+        _pair(none_, ids, 3_309, "none, ML-DSA-65", [uint256(568_216), 8_474_670, 562_072, 8_327_790]);
     }
 
     function test_gas_sstore2_mldsa65() public {
         // CTR-CHAT-25 (owner 2026-11-23, `groupMode`, one word more in calldata and the record): createSession 560,024 / 13,713,390 -> 562,072 / 13,762,350
         // the path-less delta P4 (C24, C41-C44: the session's `pathRefreshBound` and `confirmTag`, 64 B more of record): createSession 562,072 / 13,762,350 -> 566,168 / 13,860,270
-        _pair(chat, ids, 3_309, "sstore2, ML-DSA-65", [uint256(566_168), 13_860_270, 562_072, 13_762_350]);
+        // ARCH-POS-33 (the session's `uint16 treeLeaves`, one word more in calldata and the record): createSession 566,168 / 13,860,270 -> 568,216 / 13,909,230
+        _pair(chat, ids, 3_309, "sstore2, ML-DSA-65", [uint256(568_216), 13_909_230, 562_072, 13_762_350]);
     }
 
     function test_gas_none_fndsa512() public {
         // CTR-CHAT-25 (owner 2026-11-23, `groupMode`, one word more in calldata and the record): createSession 390,040 / 8,278,830 -> 392,088 / 8,327,790
         // the path-less delta P4 (C24, C41-C44: the session's `pathRefreshBound` and `confirmTag`, 64 B more of record): createSession 392,088 / 8,327,790 -> 396,184 / 8,425,710
         // CTR-CHAT-32 (the linked PqChatLib): rekey regular 392,088 -> 393,605
-        _pair(none_, fn, 666, "none, FN-DSA-512", [uint256(396_184), 8_425_710, 393_605, 8_327_790]);
+        // ARCH-POS-33 (the session's `uint16 treeLeaves`, one word more in calldata and the record): createSession 396,184 / 8,425,710 -> 398,232 / 8,474,670
+        _pair(none_, fn, 666, "none, FN-DSA-512", [uint256(398_232), 8_474_670, 393_605, 8_327_790]);
     }
 
     function test_gas_sstore2_fndsa512() public {
         // CTR-CHAT-25 (owner 2026-11-23, `groupMode`, one word more in calldata and the record): createSession 390,040 / 9,649,710 -> 392,088 / 9,698,670
         // the path-less delta P4 (C24, C41-C44: the session's `pathRefreshBound` and `confirmTag`, 64 B more of record): createSession 392,088 / 9,698,670 -> 396,184 / 9,796,590
         // CTR-CHAT-32 (the linked PqChatLib): rekey regular 392,088 -> 395,729
-        _pair(chat, fn, 666, "sstore2, FN-DSA-512", [uint256(396_184), 9_796_590, 395_729, 9_698_670]);
+        // ARCH-POS-33 (the session's `uint16 treeLeaves`, one word more in calldata and the record): createSession 396,184 / 9,796,590 -> 398,232 / 9,845,550
+        _pair(chat, fn, 666, "sstore2, FN-DSA-512", [uint256(398_232), 9_845_550, 395_729, 9_698_670]);
     }
 
     /// leave, remove and postMessage, ML-DSA-65-sized signatures, at `c`: a 3-member session, a removal, a message, a leave.
