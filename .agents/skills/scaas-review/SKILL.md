@@ -56,6 +56,7 @@ integration branch: `git show origin/ua-rs-sign:docs/review.md`, or `origin/dev`
 | Tree | it names a branch, not a commit and a worktree |
 | Directory | it is not `scratchpad/<subject>-review-<ts>/` |
 | Dimension table | it has fewer than 13 rows, or a row is missing its lead area |
+| Layer coverage | a layer the change reaches (contract → prover → `ua-rs` → SDK; node, verifier service) has no spec section and no PLANNED reason |
 | Areas | crypto is touched with no cryptography area; several layers are touched with no cross-layer area |
 | Finding format | it lacks the dimension number or the rule id |
 | Limits | it invents a time box or a scope the owner did not set |
