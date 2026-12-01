@@ -14,7 +14,8 @@ section numbers are the design's, unchanged. Zether ≠ PQZ.
 - **Offers (the layers above):** the entries of §5 with named parameters, checks in order and named errors, their
   statement and signed structs with pinned typehashes (the type strings in §5), the views and ordered pages of ZAP-66,
   the events, the payment KEM record space (ZAP-54) and the delivery record (ZAP-55); the gas figures of §10.
-- **Build when:** this is the bottom layer (ZAP-71); its verifying keys and proof-carrying tests: the overview's §17 Q6.
+- **Build when:** this is the bottom layer (ZAP-71). It merges with its tests that need no proof; its verifying-key
+  libraries and proof-carrying tests land with the prover layer's merge (owner 2026-12-01, the overview's §17 Q6).
 
 ## 3. The token property and its creation options (SPECIFIED)
 

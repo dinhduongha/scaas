@@ -11,7 +11,8 @@ link **UNAUDITED**. One layer of the Zether anonymity design, split by layer (ow
 - **Offers (the layers above):** the deposit, withdraw and ragequit circuits per variant with their provers, the Σ
   links and opening PoKs, the transcripts, the key generator and the verifying keys and CP bases from the pinned setup
   (for the contract's key libraries), Poseidon in Rust; the vectors of ZAP-79.
-- **Build when:** the contract layer is merged (ZAP-71; the open order: the overview's §17 Q6).
+- **Build when:** the contract layer is merged (ZAP-71); the contract's verifying-key libraries and proof-carrying
+  tests land with this layer's merge (owner 2026-12-01, the overview's §17 Q6).
 
 ## 6. Circuits and their statements (SPECIFIED)
 

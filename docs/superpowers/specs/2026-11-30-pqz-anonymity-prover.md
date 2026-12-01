@@ -11,7 +11,8 @@ the design's, unchanged. PQZ ≠ Zether.
 - **Offers (the layers above):** per op 8–14, `pqz-stmt`'s statement builder from named fields and its canonical
   decoder, `pqz-ffi`'s `prove` and `verify`, `pqz-offchain`'s verify for the verifier service and the node, the pool
   ids and `max_proof_len(relation, set, matrix)` (§10), the precompile's ops (PQP-50); the vectors of PQP-119.
-- **Build when:** the contract layer is merged (PQP-107; the open order: the overview's §18 Q10).
+- **Build when:** the contract layer is merged (PQP-107; the contract's proof-carrying tests land with this layer's
+  merge, owner 2026-12-01, the overview's §18 Q10).
 
 ## 7. Relations and their statements (SPECIFIED)
 

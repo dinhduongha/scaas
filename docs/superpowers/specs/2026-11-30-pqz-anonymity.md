@@ -71,8 +71,8 @@ reviewed clean, and none built while its file is missing: (1) the contract (EVM)
 `ua-rs`, the other signers and `clientkeys`; (4) the SDK; (5) the app cores, the CLI, the bindings and the clients. The
 node and the verifier service are side services, each built in its own round against its own spec
 ([ARCH-POS-35](../../decisions.md#ARCH-POS-35)); the vectors (PQP-119) and operations (PQP-120) cross every layer.
-Where the contract's tests need proofs or the Rust statement builder (§15's contract tests), the order between the
-contract and the prover is open: §18 Q10.
+The contract layer merges with its tests that need no proof; its proof-carrying tests (§15's contract tests that need
+proofs or the Rust statement builder) land with the prover layer's merge (owner 2026-12-01, §18 Q10 = (a)).
 
 | Layer | Covered by (or PLANNED: reason) |
 |---|---|
@@ -813,7 +813,9 @@ Only what the rulings do not answer:
   B and the link accept a smaller fixed verdict shape (one signer): not offered, it changes the trust of every
   `OFFCHAIN` token.
 
-- **Q10 — Where the prover stands in the build order** (PQP-107; layer split of 2026-12-01). ARCH-POS-22 lists the
+- **Q10 — Where the prover stands in the build order** (PQP-107; layer split of 2026-12-01). **Answered (owner
+  2026-12-01): (a)**, ARCH-POS-22's order kept: the contract layer merges with its tests that need no proof; the
+  proof-carrying tests land with the prover layer's merge. The question as asked: ARCH-POS-22 lists the
   contract below the prover, but the contract's proof-carrying tests (every entry that verifies a proof, the statement
   views checked byte for byte against the Rust builder, the self-test digest, §15) need the prover's statements and
   proofs, and its `PRECOMPILE` path needs ops 8–14 on a test chain. Options: **(a)** the order as listed: the contract
@@ -823,7 +825,7 @@ Only what the rulings do not answer:
   statement part first (the generator, `pqz-stmt`, `pqzh`'s pool builder and the vectors), then the contract, then the
   precompile and `pqz-ffi` dispatch; cost: the order differs from ARCH-POS-22's list for this design, and the prover
   review comes before the contract review. **(c)** the contract and the prover as one build step, reviewed as two
-  areas; cost: a larger first merge. The overview applies (a) until the owner answers.
+  areas; cost: a larger first merge.
 
 ## 19. The node and the verifier service (SPECIFIED, dependency)
 

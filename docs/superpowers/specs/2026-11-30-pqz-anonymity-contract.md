@@ -16,8 +16,9 @@ numbers are the design's, unchanged. PQZ ≠ Zether.
 - **Offers (the layers above):** the entries of §6 with named parameters, checks in order and named errors; their
   typed structs and pinned typehashes (PQP-109, PQP-110); the statement views of PQP-61; the views, ordered pages and
   events of PQP-42; the payment KEM record space (PQP-80) and the delivery record (PQP-81); the gas figures of §10.
-- **Build when:** the hash generator (PQP-10) is merged; this is the bottom layer (PQP-107; its proof-carrying tests:
-  the overview's §18 Q10).
+- **Build when:** the hash generator (PQP-10) is merged; this is the bottom layer (PQP-107). It merges with its tests
+  that need no proof; its proof-carrying tests land with the prover layer's merge (owner 2026-12-01, the overview's
+  §18 Q10).
 
 ## 3. The token property and its creation options (SPECIFIED)
 

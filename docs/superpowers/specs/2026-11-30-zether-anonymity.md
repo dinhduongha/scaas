@@ -43,8 +43,9 @@ merged and reviewed clean, and none built while its file is missing: (1) the con
 code of §2; (2) the prover (`zether-prover`) with the setup of §8; (3) `ua-rs`, the other signers and `clientkeys`;
 (4) the SDK; (5) the app cores, the CLI, the bindings and the clients. The node is a side service built in its own
 round ([ARCH-POS-35](../../decisions.md#ARCH-POS-35)); the vectors (ZAP-79) and operations (ZAP-80) cross every layer.
-The contract's verifying keys are generated from the prover's circuits and the setup (ZAP-9, ZAP-42), so the order
-between the contract and the prover is open: §17 Q6.
+The contract layer merges with its tests that need no proof; its verifying-key libraries (generated from the prover's
+circuits and the setup, ZAP-9, ZAP-42) and its proof-carrying tests land with the prover layer's merge (owner
+2026-12-01, §17 Q6 = (a)).
 
 | Layer | Covered by (or PLANNED / N/A: reason) |
 |---|---|
@@ -559,7 +560,9 @@ Added by the layer split (2026-12-01):
   wallet's own validation and deduplication of the off-chain opening still apply, as ZAP-54's import rule (Codex
   R2-4).
 
-- **Q6 — Where the prover stands in the build order** (ZAP-71; layer split of 2026-12-01). ARCH-POS-22 lists the
+- **Q6 — Where the prover stands in the build order** (ZAP-71; layer split of 2026-12-01). **Answered (owner
+  2026-12-01): (a)**, ARCH-POS-22's order kept: the contract layer merges with its tests that need no proof; the
+  verifying-key libraries and the proof-carrying tests land with the prover layer's merge. The question as asked: ARCH-POS-22 lists the
   contract below the prover, but the contract's verifying-key libraries are generated from the prover's circuits and
   the setup (ZAP-9, ZAP-42 (3)), and every proof-carrying contract test needs the prover's proofs. Options: **(a)** the
   order as listed: the contract merges with its tests that need no proof (state, records, labels, capacity, the ledger
@@ -567,8 +570,7 @@ Added by the layer split (2026-12-01):
   the key libraries and proof-carrying tests land with the prover's merge; cost: the contract layer is merged before a
   release key exists. **(b)** the prover's circuits, key generator and vectors first, then the contract, then the rest;
   cost: the order differs from ARCH-POS-22's list for this design, and the prover review comes first. **(c)** the
-  contract and the prover as one build step, reviewed as two areas; cost: a larger first merge. The overview applies
-  (a) until the owner answers.
+  contract and the prover as one build step, reviewed as two areas; cost: a larger first merge.
 
 ## 18. Operations: deploy, catalogue release, gas rows (SPECIFIED)
 
