@@ -519,7 +519,12 @@ with a per-transaction cap holds at most 64 member keys: above them no row, the 
 diagonal too ((2, 2), (8, 8), (16, 16), (24, 24), (32, 32), (48, 48), (64, 64), each with no member indexed yet; re-review B-5:
 2,612,000, was 2,266,000; third re-review B-2: 3,608,000, the fresh diagonal steeper than the two lines from 32 on; fourth re-review X-1: 3,657,000,
 re-measured after the merge of dev, whose PqChat changes moved every flat creation)
-(`smartcontracts/evm/test/pqchat/PqChatSdkGas.t.sol`); a tree creation has no row in the gas table (pqchat-core quotes it from the chain's tree rows, `prepare_app_call_measured`, else by its estimate);
+(`smartcontracts/evm/test/pqchat/PqChatSdkGas.t.sol`); `rekey` of a flat session counted the same way, derived from
+forge's pinned rekey rows (`test/pqchat/PqChatGas.t.sol`, the input list's `derived`: no new measurement; owner 2026-12-01,
+the fourth re-review's C-2, option (a)): all its regular on the member keys (146,000 + 129,087 a key; a wrap adds none, as a
+rekey carrying fewer wraps costs no more regular than one carrying all), a wrap's state the smallest per-wrap slope
+measured (`addWraps`', 2,680,560), held to 64 member keys past the 20 measured (BUILT, `op::gas`
+`rekey_quote_takes_the_rows_regular_part`); a tree creation has no row in the gas table (pqchat-core quotes it from the chain's tree rows, `prepare_app_call_measured`, else by its estimate);
 `storeMessage` has none (its 1,538 gas a byte is above the table's per-byte bound of 1,000), and every other PqChat entry comes
 with round `gas-8037`. `AppCore::seal` wipes the plaintext it is given.
 `pqvault-core` and `pqchat-core` BUILT, UNAUDITED ([CLI-PQC-21](pqchat-core.md#CLI-PQC-21)).

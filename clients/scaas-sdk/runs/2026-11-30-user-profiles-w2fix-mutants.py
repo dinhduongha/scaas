@@ -601,6 +601,12 @@ MUTANTS += [
         [(GG, "                if line < m[k]:\n                    raise SystemExit(f\"{kind} {entry}: the regular line {line} is below {k} {m[k]}\")\n    row[\"item_also\"]", "                pass\n    row[\"item_also\"]")],
         "python3 -I clients/scaas-sdk/gas/test_generate.py",
     ),
+    (
+        "R4-C-2: the derived rekey row's regular slope its whole (the estimate held whole)",
+        [("clients/scaas-sdk/gas/reference.json", '        "regular": 129087,\n', '        "regular": 324927,\n')],
+        lib("rekey_quote_takes_the_rows_regular_part"),
+        "64 member keys",
+    ),
 ]
 
 if __name__ == "__main__":

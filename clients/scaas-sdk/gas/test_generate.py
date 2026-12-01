@@ -227,6 +227,14 @@ def main():
     key = "app_3_createSession_m8w8_used_flat_regular"
     assert key in real and not refused(lambda: generate.table(inputs, real)), "control"
     assert refused(lambda: generate.table(inputs, dict(real, **{key: real[key] * 10}))), "a point inside the grid above"
+    # owner 2026-12-01 (R4-C-2): the derived rekey row, all regular on the member keys, a wrap's state the smallest
+    # per-wrap slope (addWraps'); every pinned point (its slack on the regular) at or under the row
+    (r,) = generate.derived_rows(inputs)
+    d = inputs["derived"]["app_3:rekey"]
+    assert r["per_item_also"]["regular"] == 0 and r["per_item_also"]["gas"] == 2_680_560, r
+    for k, reg, st, _ in d["line"] + d["points"]:
+        assert r["regular"]["gas"] + r["per_item"]["regular"] * k >= reg + d["slack"]
+        assert r["gas"] + (r["per_item"]["gas"] + r["per_item_also"]["gas"]) * k >= reg + d["slack"] + st
     print("[test_generate] ok")
 
 

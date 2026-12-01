@@ -328,11 +328,11 @@ async fn chain_twenty_members_in_chunks() {
         runs[2].0 < runs[1].0,
         "the lower limit gave no smaller chunk: {runs:?}"
     );
-    // review R4-C-2 (2026-12-01, a ceiling for the owner, no rule changed): a flat rekey has no gas row, so its estimate is
-    // held whole as regular; the record goes alone when no wrap fits beside it (`fit`), and the record alone grows with the
-    // members it lists. At 20 members every probe is above 2^24 (`GasAboveTxCap`, nothing sent); 14 is the most that fits
-    // (the record alone 16,667,832 at a 200 M block, 16,774,286 at 60 M; 15 refused at both): the regular cap binds, not the
-    // block. The test rekeys 13 (14's record alone is 1,816 gas under 2^24 at 200 M, too close to pin).
+    // review R4-C-2, owner 2026-12-01 (option (a)): a flat rekey is quoted from the reference table's `app_3 rekey` row,
+    // derived from forge's rekey rows (PqChatGas.t.sol), its regular bound the row's regular part, not the estimate held
+    // whole (which refused this rekey of 20 members: `GasAboveTxCap`, nothing sent). The record carries wraps beside it (13
+    // here: the signer's ML-DSA-65 check on the cached path, 6.1 M, and the 50 % margin share the cap), the rest by
+    // `addWraps`.
     l.block_gas(200_000_000);
     let s = sref(&l, last_sid.as_deref().unwrap());
     let ep = pq
@@ -345,30 +345,16 @@ async fn chain_twenty_members_in_chunks() {
         )
         .await
         .unwrap();
-    // automine: a block is mined only for a transaction sent
-    let head = || cast(&["block-number", "--rpc-url", &l.rpc]);
-    let before = head();
-    assert_eq!(
-        code(
-            confirmed(
-                &pq,
-                pq.rekey(&s, &ep, rekey(&l, &ms[0], 10, &refs, &[&ms[0]]))
-                    .await
-            )
-            .await
-        ),
-        "GasAboveTxCap",
-        "a rekey of 20 members"
-    );
-    assert_eq!(head(), before, "nothing sent");
     let b = confirmed(
         &pq,
-        pq.rekey(&s, &ep, rekey(&l, &ms[0], 11, &refs[..13], &[&ms[0]]))
+        pq.rekey(&s, &ep, rekey(&l, &ms[0], 10, &refs, &[&ms[0]]))
             .await,
     )
     .await
     .unwrap();
-    assert_eq!(b.sent, 0, "the record alone");
+    assert_eq!(b.epoch.members.len(), 20);
+    let first = b.sent;
+    assert!(first > 0, "a rekey of 20 members: the record not alone");
     let (_, gas) = land_all(&l, &pq, b).await;
-    println!("[t5] a rekey of 13 members: the record alone, then addWraps; gas limits {gas:?}");
+    println!("[t5] a rekey of 20 members: the first with {first} wraps, gas limits {gas:?}");
 }

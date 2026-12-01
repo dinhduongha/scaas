@@ -295,6 +295,54 @@ def line_rows(inputs, m, src):
     return out
 
 
+def derived_rows(inputs):
+    """Owner 2026-12-01 (review R4-C-2, option (a)): a counted app row derived from forge rows already measured, typed into
+    the input list's `derived` (`<kind>:<entry>` -> the forge file, its `line` (member keys, regular, state, row) of calls
+    carrying every wrap, other `points` of the same call, the `wrap` rows (wraps, regular, state, row) of `addWraps`, the
+    test's regular `slack`, `measured_max`, `stand_in`); no new measurement. Counted by `members` and `wraps`: a member's
+    regular the steepest regular slope of the line (the slack on both ends), all of the call's regular (a call carrying
+    fewer wraps costs no more regular than one carrying all), a wrap's state the smallest state slope of the `wrap` rows
+    and a member's the rest of the line's steepest state slope (a wrap's state put low keeps the row at or above a call
+    carrying fewer wraps than member keys); the intercepts the largest point less its slopes. Every point is checked at or
+    under the row."""
+    out = []
+    for key, d in inputs.get("derived", {}).items():
+        kind, entry = key.split(":")
+        sl, line, wrap = d["slack"], sorted(d["line"]), sorted(d["wrap"])
+        pts = line + d["points"]
+
+        def steepest(ps, i, slack):
+            return max(-(-(b[i] + slack - a[i] + slack) // (b[0] - a[0])) for a, b in zip(ps, ps[1:]))
+
+        reg = steepest(line, 1, sl)
+        w = min((b[2] - a[2]) // (b[0] - a[0]) for a, b in zip(wrap, wrap[1:]))
+        member = reg + steepest(line, 2, 0) - w
+        r0 = max(1, max(p[1] + sl - reg * p[0] for p in pts))
+        g0 = max(1, max(p[1] + sl + p[2] - (member + w) * p[0] for p in pts))
+        for p in pts:  # each call carries every wrap: wraps = member keys
+            if ceil1000(r0) + reg * p[0] < p[1] + sl or ceil1000(g0) + (member + w) * p[0] < p[1] + sl + p[2]:
+                raise SystemExit(f"{key}: the row is below {p[3]}")
+        src = f"{INPUTS}#derived.{key} ({d['forge']})"
+        top = d["measured_max"]
+        out.append(
+            {
+                "entry": entry,
+                "kind": kind,
+                "fresh": False,
+                "gas": ceil1000(g0),
+                "measured": g0,
+                "source": src,
+                "item": "members",
+                "per_item": {"gas": member, "base_count": 0, "source": src, "regular": reg, "measured_max": top},
+                "regular": {"gas": ceil1000(r0), "measured": r0, "source": src},
+                "item_also": "wraps",
+                "per_item_also": {"gas": w, "base_count": 0, "source": src, "regular": 0, "measured_max": top},
+                "stand_in": d["stand_in"],
+            }
+        )
+    return out
+
+
 def table(inputs, m):
     src = inputs["measurements"]
     # the transaction's own gas (T26 B2-1): its intrinsic cost and calldata price, data the SDK reads as a base row
@@ -361,6 +409,7 @@ def table(inputs, m):
                         row["stand_in"] = inputs["base_stand_in"][f"{kind}:{entry}"]
                     base.append(row)
     ua_fallback(base, pending)
+    base += derived_rows(inputs)
     verify = [
         {
             "signer": 0,

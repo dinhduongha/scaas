@@ -1064,6 +1064,73 @@ mod tests {
         );
     }
 
+    /// Owner 2026-12-01 (review R4-C-2, option (a)): a flat PqChat rekey is quoted from the reference table's `app_3 rekey`
+    /// row (derived from forge's pinned rows, `inputs.json#derived`): its regular bound the row's regular part, the member
+    /// keys' regular slope and no wrap's, the state on the whole; at 64 member keys (CLI-PQC-32's bound) the regular part
+    /// with the margin under 2^24, the whole with every wrap above it, and 65 refused (never extrapolated).
+    #[test]
+    fn rekey_quote_takes_the_rows_regular_part() {
+        let t = GasTable::parse(REFERENCE_FILE).unwrap();
+        let b = t
+            .rows
+            .base
+            .iter()
+            .find(|b| b.key() == ("rekey", "app_3", false))
+            .unwrap();
+        let (m, w) = (
+            b.per_item.clone().unwrap(),
+            b.per_item_also.clone().unwrap(),
+        );
+        assert_eq!((m.item.as_str(), w.item.as_str()), ("members", "wraps"));
+        let reference = [REFERENCE.to_string()];
+        let empty = GasRows {
+            base: vec![],
+            verify: vec![],
+        };
+        let at = |members: u64, wraps: u64, regular: bool| {
+            let c = move |i: &str| match i {
+                "members" => Some(members),
+                "wraps" => Some(wraps),
+                _ => None,
+            };
+            let op = OpGas {
+                count: &c,
+                ..OpGas::PLAIN
+            };
+            let key = ("rekey", "app_3", NATIVE_EVM, false);
+            lookup_in(
+                &empty,
+                &reference,
+                std::slice::from_ref(&t),
+                None,
+                key,
+                &op,
+                regular,
+            )
+            .map(|f| f.map(|f| f.0))
+            .map_err(|e| e.code())
+        };
+        // the signer's part (its verify row and signature bytes) beside the row's, the same in both
+        let signer = at(0, 0, false).unwrap().unwrap() - b.gas;
+        assert_eq!(at(0, 0, true), Ok(Some(b.regular.unwrap() + signer)));
+        let reg = b.regular.unwrap() + m.regular.unwrap() * 64 + signer;
+        for wraps in [0, 13, 64] {
+            assert_eq!(
+                at(64, wraps, true),
+                Ok(Some(reg)),
+                "the regular part, {wraps} wraps"
+            );
+        }
+        assert!(
+            with_margin(reg) < 1 << 24,
+            "64 member keys: {reg} with the margin"
+        );
+        let whole = b.gas + m.gas * 64 + w.gas * 64 + signer;
+        assert_eq!(at(64, 64, false), Ok(Some(whole)), "the whole");
+        assert!(whole > 1 << 24);
+        assert_eq!(at(65, 0, true), Err("GasCountUnknown"));
+    }
+
     /// Wave-2 review B-1: the rows' figure against an estimate above it: the gas the estimate's, the excess added to the regular
     /// bound (at most the gas), the base `Estimate`; an estimate at or below the figure changes nothing.
     #[test]
@@ -1661,6 +1728,28 @@ mod tests {
                     &inputs["margin"][sg.to_string()],
                     "margin {r}"
                 );
+                continue;
+            }
+            // owner 2026-12-01 (R4-C-2): a row derived from forge's pinned rows (the input list's `derived`), its figures
+            // checked by the generator against every pinned point (`generate.py`, `test_generate.py`)
+            if let Some(k) = r["source"]
+                .as_str()
+                .unwrap()
+                .strip_prefix("clients/scaas-sdk/gas/inputs.json#derived.")
+            {
+                let k = k.split(' ').next().unwrap();
+                let d = &inputs["derived"][k];
+                assert_eq!(
+                    format!(
+                        "{}:{}",
+                        r["kind"].as_str().unwrap(),
+                        r["entry"].as_str().unwrap()
+                    ),
+                    k,
+                    "{r}"
+                );
+                assert_eq!(r["stand_in"], d["stand_in"], "{r}");
+                assert_eq!(r["per_item"]["measured_max"], d["measured_max"], "{r}");
                 continue;
             }
             let Some((path, keys)) = r["source"].as_str().unwrap().split_once('#') else {

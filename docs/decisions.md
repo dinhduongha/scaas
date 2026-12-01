@@ -15577,6 +15577,23 @@ on a capped chain without the ML-DSA precompile: the creation takes up to 35 mem
 (the reference rows, an ML-DSA-65 creator on the cached path), and commits grow the group. Tests: `tests/chain_tree.rs` (anvil
 `--enable-tx-gas-limit`), `clients/scaas-sdk/tests/app_core.rs` `prepare_app_call_takes_the_rows_regular_bound`.
 
+Change (owner 2026-12-01, option (a) on the fourth re-review's R4-C-2, a flat rekey's ceiling on a capped chain; owner: yes;
+status: BUILT on branch `user-profiles-w7`, UNAUDITED): the SDK's reference table has an `app_3 rekey` row, derived by the
+gas generator (`clients/scaas-sdk/gas/generate.py`, the input list's `derived`, `--check`) from the forge rows already pinned
+in `test/pqchat/PqChatGas.t.sol` (rekeys carrying every wrap at 2, 4 and 20 member keys and two more at 2; `addWraps` at 1 and
+10 wraps); nothing new is measured. It is counted by member keys and wraps: all of the call's regular gas on the member keys
+(146,000 + 129,087 a key, the forge test's slack of 500 included), a wrap's state the smallest per-wrap slope measured
+(2,680,560) and a member key's state the rest of the rekey's slope, so a rekey carrying fewer wraps than member keys is at or
+under the row; the line is held to 64 member keys, this entry's bound, past the 20 measured. A flat rekey's quote takes the
+row's regular part (`prepare_app_call` with the record's signer, as `createSession`), not the whole estimate held as
+regular: before it a flat rekey on a capped chain fitted at most 14 member keys. With it a flat session of up to 64 member
+keys is rekeyed under the 2^24 regular cap by a signer with a light verify (the row's regular part 8,407,568 at 64, before
+the verify, the calldata and the 50 % margin), its state against the block (the record with as many wraps as fit, the rest
+by `addWraps`); a heavy verify takes its share (an ML-DSA-65 signer on the registry's cached path, 6.1 M: about 33 member
+keys). Tests: `clients/pqchat-core/tests/chain_session.rs` `chain_twenty_members_in_chunks` (anvil `--enable-tx-gas-limit`:
+the 20-member rekey, refused before, lands with 13 wraps beside its record), `clients/scaas-sdk/src/op/gas.rs`
+`rekey_quote_takes_the_rows_regular_part`, `clients/scaas-sdk/gas/test_generate.py`.
+
 ## 44. Integration — ERP
 
 ### INT-ERP-01 — 24 h cooling-off for new receiving wallets
