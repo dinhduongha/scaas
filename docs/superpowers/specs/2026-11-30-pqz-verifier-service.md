@@ -68,7 +68,7 @@ branch `pqz-anonymity` (the pool's PQZH relations are served by `OFFCHAIN` verif
 | C3 | A verifier's request KEM key is published in a typed descriptor signed by the verifier UA, or by each `msig` member, off chain (owner Q3: as proposed) | most verifier kinds hold no CTR-UA-32 record (an EOA, `p256`, an `msig` never); a descriptor rotates without a chain write (research F-4) |
 | C4 | The store's row key is `envelopeId = keccak256(sealed bytes)`, not `requestId`; `requestId` is sealed | a clear `requestId` links the row to the landed op for anyone (research T-4); CTR-PQZ-81's "blob and its id" holds |
 | C5 | Results go to the store under an unlinkable `resultId`, encrypted with a symmetric key from a secret the request carries, **one secret per recipient** (VS-12) | a result is small and may sit in a public store; nothing in it links to the request row or the op; one shared secret would let one `msig` member read, forge refusals for and block the others (review F-2) |
-| C6 | `POST /v1/pqz-verdict` (BUILT) stays until its callers move to `POST /v1/pqz-verify`, then goes to `legacy/` | a debit's request carries the op's own `pqzAuth`, so a caller that holds the op needs no new field |
+| C6 | `POST /v1/pqz-verdict` (BUILT) stays; **amended by the owner's ruling of 2026-12-01 (R11-2)**: it gains VS-1's authentication fields as optional named fields and admits a request only as `/v1/pqz-verify` does (VS-20); its callers move to `POST /v1/pqz-verify` in the build round | the route kept, never a second signing path around VS-3, VS-24 and C9 |
 | C7 | The binary encoding is the Solidity ABI encoding of one typed struct per object (VS-7) | every reader already has an ABI codec (contracts, `ua-rs`, alloy, clientkeys); canonical by re-encoding |
 | C8 | **Withdrawn by the owner's Q9 answer (2026-11-30).** It was a failed-proof bound (`PROOF_LIMIT`) for releases without `PqzAuth.proofHash`; none is deployed, so every request's authentication binds its proof and only the ordinary rate limits stay (VS-6) | Q9 |
 | C9 | A `disclose` request is always sealed, on the direct transport too, and its result comes back sealed (VS-20) | its content is never on chain; TLS alone would leave it to whatever terminates TLS (review E-7) |
@@ -599,7 +599,7 @@ served). The signer's descriptor (VS-15) is the public face of this configuratio
 | `GET /v1/descriptor` | the signer's current descriptors (VS-15) |
 | `GET /v1/health` | `{status, chainId, chainUid, registry, verifier, signer}`; no secret, no endpoint URL; queue figures only on the operator's own listener |
 | `POST /v1/pqz-verdict/probe` | BUILT, unchanged |
-| `POST /v1/pqz-verdict` | BUILT; superseded by `/v1/pqz-verify` (C6) |
+| `POST /v1/pqz-verdict` | BUILT, kept (C6; owner 2026-12-01, R11-2): its body `{token, chainId, op, statement, proof, pqzVerifierEpoch}` gains VS-1's `subject`, `pqzAuth`, `poolAuth`, `requestSig`, `verdictValidUntil` and `expiresAt` as optional named fields; a request is admitted only by VS-18 with VS-3's authentication, VS-24's quotas and VS-11's keys, as on `/v1/pqz-verify` (one of those fields missing or not the class's: `BAD_REQUEST`); every disclosure (`verifyTransferAmount`, `op.class` `disclose`) is refused `DISCLOSE_NOT_SEALED` (C9: sealed only, and this route is clear JSON); its answer keeps the route's shape `{pqzVerdict, pqzVerdictSig}` or the error body (VS-10). **Build item:** its callers (`scaas-rpc`, the node) move to `/v1/pqz-verify` |
 
 A refusal of a decoded request is the refusal result object (VS-10) as the body, its HTTP status mirroring its code; an error
 before a request exists (`BODY_TOO_LARGE` 413, `BODY_TIMEOUT` 408, `JSON_TOO_DEEP`, `BAD_REQUEST`, `BAD_ENCODING` 400,
@@ -1050,6 +1050,9 @@ with an identical repeat arriving while step 10 blocks (R5-5); a slow step-10 re
   receiver one with the zero placeholder through both decoders and the five-argument view call (R4-7);
 - kept-result keys: two keys of one `requestId` differing only in `pqzVerifierEpoch` held apart, and a `GET` naming the
   other epoch answered `404 UNKNOWN_REQUEST` (VS-11, VS-20);
+- the old route (owner 2026-12-01, R11-2): `POST /v1/pqz-verdict` in today's body without the authentication fields
+  refused `BAD_REQUEST` before any RPC; with a valid `pqzAuth` and the times, a debit's verdict signed and its quota
+  charged as on `/v1/pqz-verify`; a `verifyTransferAmount` request refused `DISCLOSE_NOT_SEALED`; `/probe` unchanged;
 - D-V11's two service pins (build tests, VS-11, VS-22; R11-16): the same proof, service and `verdictValidUntil` across a
   reassignment A (epoch 7) → B → A (epoch 9) before the epoch-7 verdict's `validUntil`, answered with a fresh epoch-9
   verdict (its signed epoch 9, fetched under the epoch-9 key); overlapping epoch-7 and epoch-9 requests with the epoch-7
