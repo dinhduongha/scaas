@@ -393,7 +393,8 @@ MUTANTS += [
     (
         "D-7: --signer not passed to the SDK",
         [(CL, "cx.app()?.prepare_app_call(chain, contract, entry, args, payer, signer)", "cx.app()?.prepare_app_call(chain, contract, entry, args, payer, None)")],
-        CLI + "every_signing_command_asks_first",
+        # the test is built with the feature only (CI: cargo test --features dev-chain-profiles)
+        CLI.replace("--test cli", "--features dev-chain-profiles --test cli") + "every_signing_command_asks_first",
     ),
     (
         "C-2-open: a rekey without its signer",
