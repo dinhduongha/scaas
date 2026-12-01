@@ -12,8 +12,9 @@ numbers are the design's, unchanged. PQZ ≠ Zether.
   (PQP-60); the PQZ token and op 1 ([CTR-PQZ-07](../../contracts/pq-zero-knowledge.md#CTR-PQZ-07),
   CTR-PQZ-21, CTR-PQZ-29, CTR-PQZ-40), the registry's `requireAuthorized` and scoped key records
   ([CTR-UA-23](../../contracts/accounts.md#CTR-UA-23), CTR-UA-42, CTR-UA-43), the GovernanceRouter (CTR-GOV-28) and its
-  op `mtxPqzPoolExclude` ([CTR-GOV-34](../../decisions.md#CTR-GOV-34)), which must land before or with this layer; the vectors of §15
-  (PQP-119).
+  op `mtxPqzPoolExclude` ([CTR-GOV-34](../../decisions.md#CTR-GOV-34)), which must land before or with this layer
+  (owner 2026-12-01: in the contract release before the pre-freeze tag, with the next testnet reset, a new router
+  address, since the factory takes its router once; CTR-GOV-34); the vectors of §15 (PQP-119).
 - **Offers (the layers above):** the entries of §6 with named parameters, checks in order and named errors; their
   typed structs and pinned typehashes (PQP-109); the direct entry `poolExclude` the router op of PQP-110 forwards to; the statement views of PQP-61; the views, ordered pages and
   events of PQP-42; the payment KEM record space (PQP-80) and the delivery record (PQP-81); the gas figures of §10.
@@ -27,6 +28,11 @@ numbers are the design's, unchanged. PQZ ≠ Zether.
 <a id="PQP-1"></a>**PQP-1 — The property.** `ConfidentialConfig` gains one field `PqzPoolConfig pqzPool`, valid on kinds
 4 `NORMAL_PQZ`, 5 `WRAPPED_PQZ`, 12 `NORMAL_PQZ_REGULATED`, 13 `WRAPPED_PQZ_REGULATED`; a non-empty value on any other
 kind reverts `ConfigFieldForOtherKind`. Read at `initialize`, stored, immutable: a different pool is a different token.
+**Field order** (review X-4): the two anonymity designs' fields are appended after `pqzOpening`, `pqzPool` then
+`zetherPool` (the Zether design's ZAP-1), both present from the first release that carries either; the field of a design
+that release does not build must be empty (`ConfigFieldForOtherKind`). The struct's rows move once, with that release:
+the node's `typed.rs` STRUCTS row, `ua-rs`'s create-token `initArgs` builder, the SDK's create-token builder and the
+create-token vectors.
 
 ```solidity
 struct PqzPoolConfig {
@@ -44,8 +50,9 @@ struct PqzPoolConfig {
 
 <a id="PQP-2"></a>**PQP-2 — Creation checks**, in order; each failure `PoolConfigInvalid(uint8 field)` with the field's
 1-based position: disabled with any non-zero field; `hashMatrix > 1`; `hashKind ≠ 0`; `ragequitMode > 1`;
-`associationMode > 2`; `CHAIN_DERIVED` on kinds 4 / 5 (no freeze to admit or exclude by) or anything but
-`CHAIN_DERIVED` on kinds 12 / 13; `aspUA` set without `NAMED_ASP`, or `NAMED_ASP` with `aspUA` zero or not a registered
+`associationMode > 2`; `CHAIN_DERIVED` on kinds 4 / 5 (no freeze to admit or exclude by); `CHAIN_DERIVED` with
+`ragequitMode = LINEAGE` (reported as field 4; owner 2026-12-01, review A-2: the label's depositor always has an exit;
+kinds 12 / 13 take any association mode, ruling 9 as changed 2026-12-01); `aspUA` set without `NAMED_ASP`, or `NAMED_ASP` with `aspUA` zero or not a registered
 CTR-PQZ-12 holder; `auditorLink` on a token whose `auditorMode` is `NONE`; `denominations` longer than 8, not strictly
 increasing, a zero entry, or an entry above `maxShielded`; `maxFee` zero on kinds 12 / 13 (review A-8). Then the set: a token at `n2816-kmax65536` (no PQZH, `x^3` no
 permutation of its field) reverts `PoolUnsupportedSet()`. Then the chain (PQP-51, PQP-60): a `PRECOMPILE` token whose
@@ -53,7 +60,7 @@ precompile's pool self-test (op 13, PQP-51) fails or is absent reverts `PoolUnsu
 `CHAIN_DERIVED` token with `hashMatrix = 0` where `poolAssocStep()` is 2 (PQP-3) reverts `PoolConfigInvalid(2)` (owner
 2026-11-30: such a token takes the Poseidon2-matrix variant).
 
-<a id="PQP-3"></a>**PQP-3 — Fixed at `initialize`:** the pool constant `π` (PQP-6), the sink key `pk_pool` (PQP-5), the
+<a id="PQP-3"></a>**PQP-3 — Fixed at `initialize`:** the pool constant `π` (PQP-6), the sink key's shared pointer (PQP-5), the
 pool's proof-system id `poolPsid` (the set's id for `hashMatrix`, PQP-51), the empty-tree root pushed into the root
 window, under `CHAIN_DERIVED` the empty association root pushed into its window, and the **hidden withdraw's form**
 `poolWithdrawForm()` (1 merged, 2 two-step; review A-1, F-5, E-3; Codex ALL-22): merged only when `associationMode =
@@ -82,10 +89,11 @@ pin.
 
 <a id="PQP-5"></a>**PQP-5 — The sink.** `POOL_SINK = keccak256("scaas.pqz.pool.sink.v1")`, a reserved `bytes32` that no
 UA id equals (no known preimage), used as `toUA` of a step-1 transfer. Its key `pk_pool` (`N` coefficients, `PqzCt.PK`
-bytes) is expanded at `initialize` from the public seed `keccak256(abi.encode("SCAAS-PQZ-POOL-SINK-V1", chainUid,
-token))`: 8-byte big-endian words of `keccak256(seed ‖ be64(ctr))`, `ctr` from 0, each masked to the set's `LOG2Q`
-bits and accepted below `q` (the spike's `expand`, PQP-6's method), and stored once by SSTORE2 as PQZ keys are; every
-reader can recompute it. A uniform MLWE key has a short secret with negligible probability, so nobody knows one. The
+bytes) is **one per chain and parameter set** (owner 2026-12-01, review A-10: nothing needs a per-token key), expanded
+from the public seed `keccak256(abi.encode("SCAAS-PQZ-POOL-SINK-V1", chainUid, setDigest))` (`setDigest` the set's): 8-byte big-endian words of `keccak256(seed ‖ be64(ctr))`, `ctr` from 0, each masked to the set's `LOG2Q`
+bits and accepted below `q` (the spike's `expand`, PQP-6's method), and stored once per chain and set by SSTORE2 by the release's deploy
+script (which checks the stored bytes against the expansion), its pointer in the release's environment, read by every
+pool token of that set; every reader can recompute it. A uniform MLWE key has a short secret with negligible probability, so nobody knows one. The
 token's key read for `POOL_SINK` returns this pointer **only inside `mtxPoolDepositHidden`**; the registry is never
 asked. **Reserved ids** (review A-13, E-9): every other entry that names a receiver or a fee recipient refuses
 `POOL_SINK` (`PoolSinkReserved()`): op 1 and op 7 legs, `mtxShield`, every pool payout and every fee recipient; pool
@@ -163,19 +171,18 @@ every kind, with `balanceOf(SHIELD_POOL) == totalShielded · shieldScale`.
 ## 6. Entry points (SPECIFIED)
 
 Every entry is declared in the token's ABI (no fallback routing), `nonReentrant`, checks before effects, relayable by
-anyone with a fee of 0 too: called directly, or through the token's generic self-call like every PQZ entry
-([CTR-PQZ-21](../../contracts/pq-zero-knowledge.md#CTR-PQZ-21); an outer `UAEnvelope` fee from the signer's public
-balance may be 0), except that a withdraw with `relayer ≠ 0` is a direct call (through the self-call `msg.sender` is the
-token, so `PoolNotRelayer()`; review A-15). No pool selector is batchable (`mtxBatch` / `uaBatch` refuse them,
+anyone with a fee of 0 too, by the path PQP-124's table gives each entry (step 1 as op 1,
+[CTR-PQZ-21](../../contracts/pq-zero-knowledge.md#CTR-PQZ-21); every other entry by a direct call; review X-3). No pool selector is batchable (`mtxBatch` / `uaBatch` refuse them,
 `MtxNotBatchable`). Signed structs are typed EIP-712 in the token's own domain (`"SCaaS PqzToken"`, `"1"`, chain id,
 token, salt `chainUid`), the token building each struct from the arguments and hashing every `bytes` itself; every
-pool signature goes through `registry.requireAuthorized(ua, PURPOSE_PQZ_POOL, digest, auth)` with `PURPOSE_PQZ_POOL =
+pool signature but step 1's goes through `registry.requireAuthorized(ua, PURPOSE_PQZ_POOL, digest, auth)` (step 1's
+`pqzAuth` is op 1's `PqzAuth` under op 1's own purpose; the folded `memoHash` is what marks it a deposit, review A-7) with `PURPOSE_PQZ_POOL =
 keccak256("scaas.ua.purpose.pqz-pool.v1")`, and the signer must be a CTR-PQZ-12 holder (`UAPqzHolder`). Typehashes are
 pinned (`*TypehashIsPinned`). Every proof-carrying entry takes `PqzSignedVerdict pqzVerdict` last (empty on
 `PRECOMPILE`, [CTR-PQZ-29](../../contracts/pq-zero-knowledge.md#CTR-PQZ-29)).
 
-**Common checks**, first, in order, on every pool entry whose struct carries the field (every entry below; the
-exclusion carries `chainUid` only): the pool enabled
+**Common checks**, first, in order, on every pool entry whose struct carries the field (every entry below but the
+exclusion, whose chain word and order are PQP-37's, `freeze`'s; review X-1): the pool enabled
 (`PoolDisabled()`); `token == this` (`PoolTokenMismatch()`); `chainUid` the token's (`ChainUidMismatch(expected, got)`);
 `block.number ≤ validUntilBlock` (`PoolExpired()`); every digest argument canonical (`PoolNotCanonical()`). `PAUSE`
 (bit 7) refuses the deposits (step 1, public) and the withdraws (public, merged, step A); step 2, step B, the link,
@@ -189,10 +196,17 @@ no committed fee can make a later payment impossible; the link and step B check 
 again (a backstop that never newly fails). *Beneficiaries, where each is named, and at payment*: a positive fee needs
 a recipient `≠ 0` (`PoolFeeRecipient()`), not a reserved id (PQP-5), passing **the public payout's destination checks**
 below; `fee`'s recipient is checked at the first spend, `feeL`'s at the link and `feeB`'s at step B (their structs
-name them); on kinds 12 / 13 a fee recipient passes the freeze check (CTR-AS-05: a frozen account receives no relayer
-fee) and the token's receiver check (CTR-AS-07, its error) **at the payment**, the withdraw's `fee` that the link pays
-to its recorded recipient included (ruling 16 applied to fees: a refusal reverts the paying entry with nothing
-consumed until the recipient is allowed again or unfrozen; controller call 42). Pins: a linked public withdraw with
+name them); on kinds 12 / 13 a fee recipient passes the fee-recipient hook (below) **at the payment**. A fee the spending
+entry pays itself (the public withdraw and the merged withdraw without the link, step A's `fee` without the link): a
+refusal reverts that entry before the spend. A deferred fee (the withdraw's or step A's `fee` and `feeL` the link pays,
+`feeB` at step B): a refused fee recipient is paid nothing and the fee goes to the payout's recipient, which receives
+the full value: added to a public payout's `amount`, or, beside a hidden payout's credit, paid in public units to the
+recipient's account; nothing is burned and the paying entry lands (owner 2026-12-01, review A-11; replaces controller
+call 42). **Regulated checks** (kinds 12 / 13; review A-1): the token's own hooks, named so no list is skipped, since
+`_poolMove` carries none: a payout recipient passes `_regReceiver` (the lists, CTR-AS-31, then eligibility,
+CTR-AS-07), never a freeze check (a frozen recipient receives, CTR-AS-05); a fee recipient passes `_regFeeTo` (its
+freeze check, `FeeRecipientFrozen`, then the lists, then eligibility); a depositor passes PQP-70's checks. One test per
+entry with a `DENIED` account and a not-`ALLOWED` one. Pins: a linked public withdraw with
 each of its two fee fields `fee`, `feeL`, and a linked step A with each of `fee`, `feeB`, `feeL`, at `maxFee` (lands)
 and at `maxFee + 1` (`PoolFeeTooHigh()`, the nullifier unspent).
 **Mode fields**: a non-zero `vMemo` or a non-empty
@@ -227,13 +241,13 @@ the token, `pqz_kat.py`, the clients and the verifier compute the folded word (t
 `poolDepositHiddenStatement(t, commitment, delivery, binding)`, PQP-61, `binding` the raw input op 1's
 `transferSingleStatement(t, binding)` takes: zero for a direct call, the envelope's binding otherwise, which the view
 folds itself, `PqzCore._bindMode`; verifier-service review R2-12). The op-1 checks the sink replaces (review A-13):
-registration and `PqzhHolderKind` of the receiver, the receiver's key version, CTR-AS-07's receiver check on kinds
+registration and `PqzhHolderKind` of the receiver, the receiver's key version, the receiver check on kinds
 12 / 13 (the depositor's admission takes its place), the pending slot and its `Credited` event. Then, in order after
 op 1's own checks:
 
 1. `depositCount < 2^32` (`PoolDepositsFull()`); a free leaf slot, `nextIndex + reservedLeaves < 2^32` (`TreeFull()`,
    PQP-7: the slot is reserved for step 2, Codex ALL-9); the delivery well formed (PQP-81, `DeliveryMalformed()`).
-2. Under `CHAIN_DERIVED`: the depositor's admission (PQP-70); a refusal `PoolNotAdmitted(ua)`.
+2. On kinds 12 / 13: the depositor's admission (PQP-70); a refusal `PoolNotAdmitted(ua)`.
 3. Effects: the leg's credit becomes `sinkCredit[n]` (no pending slot), `reservedLeaves++`, `n = depositCount++` (so the label
    `H_6(π; n)` is fixed here, in state); the deposit record (`source = 1`, `status = 1`, `entryRef`, `salt = t.salt`,
    `sendCounter`, the depositor's key version, `commitment`), the per-UA list; the delivery record (`depositNo = n`,
@@ -320,7 +334,7 @@ Checks, after the common ones: denominations enabled and `denomination` in the l
 delivery well formed; `poolAuth` by the depositor (`AuthRejected()`, `UAPqzHolder`), its `(batch, nonce)` consumed from
 the UA ledger's nonce map (the UA ledger's nonce error, as every UA signature,
 [CTR-UA-18](../../contracts/accounts.md#CTR-UA-18)); `FREEZE` on the depositor refuses (the token's freeze error,
-CTR-AS-05); under `CHAIN_DERIVED` admission (PQP-70); `maxShielded` (as `mtxShield`); the depositor's public balance
+CTR-AS-05); on kinds 12 / 13 admission (PQP-70); `maxShielded` (as `mtxShield`); the depositor's public balance
 (the ledger's balance error); `depositCount < 2^32` (`PoolDepositsFull()`); a free slot, `nextIndex + reservedLeaves <
 2^32` (`TreeFull()`, PQP-7). Effects: `denomination ·
 shieldScale` public units into `SHIELD_POOL`, `totalShielded += denomination`, `n = depositCount++`, label `H_6(π; n)`,
@@ -351,8 +365,8 @@ no link (`PoolFieldForMode()`); `recipient` not a reserved id (PQP-5) and the pu
 Codex ALL-6); the change against capacity (PQP-7: a non-zero `changeLeaf` needs a free slot, a zero one a full tree);
 `root` known
 (`UnknownRoot()`); under `CHAIN_DERIVED` / `NAMED_ASP` `aspRoot` in the association window of the current epoch
-(`UnknownAspRoot()`), else zero (`PoolNotCanonical()`); the nullifier unspent (`NullifierSpent()`); the recipient passes
-the token's freeze and receiver checks (CTR-AS-05, CTR-AS-07, their errors) on kinds 12 / 13; the statement (§7.3) and
+(`UnknownAspRoot()`), else zero (`PoolNotCanonical()`); the nullifier unspent (`NullifierSpent()`); on kinds 12 / 13
+the recipient passes `_regReceiver` (§6; no freeze check, review A-4); the statement (§7.3) and
 the proof; the delivery well formed. Effects: the nullifier record, the spend log entry (PQP-9), the change leaf
 inserted (a zero change too, so a full withdraw looks like a partial one; at a full tree nothing, PQP-7), `amount`
 public units to `recipient` and `fee` to `feeRecipient` out of `SHIELD_POOL` (as `mtxUnshield` pays its `recipient`),
@@ -383,7 +397,7 @@ the openings are present iff the token is an opening token
 openingAuditor))` (0 otherwise). Checks: as PQP-26 (without the association and link checks; at a full tree terminal,
 PQP-7), plus **op 1's credit checks for the recipient** (review A-9): a registered PQZ holder whose current key version at the token's scope is
 `recipientKeyVersion` (`AccountNotRegistered(ua)`, `StaleKeyVersion`), `PqzhHolderKind`, `recipient ≠ auditorUA` when
-`vAuditor` is present (`AuditorAsParty`), `u` not all zero (`ZeroU`), CTR-AS-07 on kinds 12 / 13; `out`'s lengths the
+`vAuditor` is present (`AuditorAsParty`), `u` not all zero (`ZeroU`), `_regReceiver` on kinds 12 / 13 (§6); `out`'s lengths the
 set's (`BadPayload()`), `openingsHash` matching. Effects: as PQP-26, except the payout is a PQZ credit (review A-10): one
 op blob in **op 1's layout** `R ‖ P(v_f)` (CTR-PQZ-23; on an opening token CTR-PQZ-40's tail) with `R = salt ‖ P(u ‖
 vRecipient) ‖ [P(vAuditor)] ‖ recipient`, `P(v_f)` and every sender-only field zero (a pool payout has no sender leg), the
@@ -411,7 +425,7 @@ struct PqzPoolWithdrawStepA {
 Checks as PQP-26, with `cw` in place of `amount` (`fee + feeB + feeL < 2^64`, the fee rules on `fee`, `feeB` and `feeL`), and
 **every credit check that does not depend on step B's ciphertext** (Fable re-review R-5): the recipient's
 registration, `PqzhHolderKind`, `recipient ≠ auditorUA` when the token carries the auditor copy (`auditorMode ≠ NONE`,
-`AuditorAsParty`), and on kinds 12 / 13 CTR-AS-07's receiver check, made here before the spend and **again at step
+`AuditorAsParty`), and on kinds 12 / 13 the receiver check (`_regReceiver`, §6), made here before the spend and **again at step
 B** (ruling 16, §18 Q8 = (a): no exception to CTR-AS-07; a recipient denied in between makes step B revert
 `PoolRecipientRefused(ua)` with nothing consumed, the step-A record kept with no deadline, until the recipient is
 allowed again or frozen, a frozen one receiving with `FREEZE` holding the credit; an issuer that never acts holds the
@@ -437,7 +451,7 @@ Its `hashStruct` is op 11's `ctx` (review F-3, A-7, E-8: a copied step B with ot
 proof is tied to its nullifier). Checks, after the common ones: the step-A record exists and is not consumed
 (`PoolStepAUnknown()`, `PoolStepAConsumed()`); with the link, its link record has landed (`PoolLinkPending()`: the
 payout is released only after the link transaction, PQP-36); `relayer ≠ 0` ⇒ `msg.sender == relayer`; the fee rules on `feeB` with
-this struct's `feeRecipient` (§6); on kinds 12 / 13 the recipient's CTR-AS-07 receiver check at payout (ruling 16: a
+this struct's `feeRecipient` (§6); on kinds 12 / 13 the recipient's receiver check (`_regReceiver`, §6) at payout (ruling 16: a
 denied, unfrozen recipient reverts `PoolRecipientRefused(ua)` with nothing consumed; a frozen one receives, CTR-AS-05);
 `recipientKeyVersion` the recipient's **current** version at the token's scope
 (`StaleKeyVersion`; the key is read at step B, so a rotation between the steps is met by re-proving step B at the new
@@ -468,10 +482,10 @@ struct PqzPoolLink { bytes u; bytes v; }   // the auditor link ciphertext, 8N + 
 
 `linkHash = keccak256(abi.encode(link))`; its `hashStruct` is op 14's `ctx`. Checks, after the common ones: the link
 record exists and has not landed (`PoolLinkUnknown()`, `PoolLinkDone()`); `relayer ≠ 0` ⇒ `msg.sender == relayer`; the
-fee rules on `feeL` with this struct's `feeRecipient` and, at payment, on the withdraw's recorded `fee` recipient (§6);
-for a public withdraw on kinds 12 / 13 the recorded recipient's CTR-AS-07 receiver check at payout (ruling 16: a
-denied, unfrozen recipient, like a refused fee recipient, reverts `PoolRecipientRefused(ua)` with nothing consumed,
-until allowed or, for the recipient, frozen; a frozen recipient receives, CTR-AS-05); the link's lengths and `linkHash`
+fee rules on `feeL` with this struct's `feeRecipient` and, at payment, on the withdraw's recorded `fee` recipient (§6;
+a refused fee recipient's fee goes to the payout's recipient); for a public withdraw on kinds 12 / 13 the recorded
+recipient's receiver check (`_regReceiver`, §6) at payout (ruling 16: a denied recipient reverts
+`PoolRecipientRefused(ua)` with nothing consumed, until it is allowed again; a frozen recipient receives, CTR-AS-05); the link's lengths and `linkHash`
 (`BadPayload()`); the statement
 (§7.8: `π`, `linkCommit` from the record, the current key of the record's epoch auditor (`auditorUAs[auditorEpoch]`,
 Codex ALL-14; a rotation before the link lands is met by re-proving the link at the new version, as step B; on
@@ -508,7 +522,11 @@ exists with `status = 2` (`PoolCreditUnknown(depositNo)`) and `depositor == r.de
 association check, no `PAUSE` or `FREEZE` refusal: ragequit is always open on `PRECOMPILE`; on `OFFCHAIN` it needs a
 verdict like every proof (PQP-60). Effects: the nullifier record (`kind = 2`), the payout to the depositor's own account
 (public units out of `SHIELD_POOL` to its UA-ledger balance, or the credit, its blob as PQP-27); a frozen depositor's value
-stays frozen there. Event `PoolRagequit(nf, depositNo, leafIndex)`.
+stays frozen there. Event `PoolRagequit(nf, depositNo, leafIndex)`. **Receiver checks** (review A-3): payout 1 runs
+none: the value returns to the admitted source account, where `FREEZE` and the lists hold it (ruling 9's exit, no
+exception to CTR-AS-07, which governs credits to others); payout 2 runs op 1's credit checks, `_regReceiver`
+included, and a refusal leaves payout 1. Tests: both payouts under `PAUSE`, and for a frozen, a denied and an excluded
+depositor.
 
 <a id="PQP-32"></a>**PQP-32 — `LINEAGE`** (default). The withdraw relation fixes the change owner to the spender's `a`
 and `β′ = 0`; the ragequit opens with the depositor's `nk` (so only notes owned by the depositor are ragequittable; a
@@ -591,19 +609,32 @@ one leg (§10): ≈ 14.3 M regular and ≈ 28.5 M state (the 18,560 B ciphertext
 (20,608 B) at `n2560-kmax16384`. Fees: both paid by the link transaction, `fee` to the withdraw's recorded fee
 recipient and `feeL` (in the withdraw's conservation, review A-6's pattern) to the link transaction's.
 
-<a id="PQP-37"></a>**PQP-37 — Exclusion** (`CHAIN_DERIVED`): `poolExclude(uint64 depositNo, bytes32 ref,
-PqzPoolDigest[] path, bytes32 chainUid)` (the token's direct entry, as `freeze`), by a holder of bit 5 `FREEZE`
-(`NotHolder`), relayed through the `GovernanceRouter`'s op `mtxPqzPoolExclude` ([CTR-GOV-34](../../decisions.md#CTR-GOV-34), PQP-110;
-CTR-GOV-28's chain word). Neither `FREEZE` nor `PAUSE` is required on a pool
-token (owner 2026-11-30): a token without `FREEZE` has no exclusion; the entry checks neither bit's state. Checks:
-`CHAIN_DERIVED`; `ref ≠ 0` (`PoolRefRequired()`); the record not excluded (`PoolAlreadyExcluded()`); where
-`poolAssocStep() = 1`, `path` has 32 siblings and reproduces the current association root from `H_5(label)` at index
-`depositNo` (`PoolPathMismatch()`); where 2, `path` is empty (the token reads its stored nodes, so no step 2 landing in
-between can void it, under `PAUSE` too; else `PoolPathMismatch()`), and a record still `status = 1` has no leaf yet:
-only `excluded` is set (step 2 then inserts none). Effects: the leaf set to `0^8` (where 2, the stored level-0 node,
-by `nodeAt`, PQP-9), the new root and every frontier or stored node on the leaf's path recomputed, `assocEpoch + 1`, the association window
-restarted from the new root (every earlier root void), `excluded = true`. Event `PoolExcluded(depositNo, ref)`. Ragequit
-stays open for the excluded deposit.
+<a id="PQP-37"></a>**PQP-37 — Exclusion** (`CHAIN_DERIVED`; kept as specified, owner 2026-12-01; the regulated
+`freeze` pattern, [CTR-GOV-34](../../decisions.md#CTR-GOV-34)): the token's direct entry `poolExclude(uint64 depositNo,
+bytes32 ref, PqzPoolDigest[] path, bytes32 chainUid_)`, relayed for a holder that is no native account only by the
+`GovernanceRouter`'s op `mtxPqzPoolExclude` (PQP-110). Neither `FREEZE` nor `PAUSE` is required on a pool token (owner
+2026-11-30): a token without `FREEZE` has no exclusion; the entry checks neither bit's state. **Checks, in order**,
+`freeze`'s pair first in its order (review X-1): `subject = _holderOnChain(FREEZE, chainUid_)` (the trailing word
+checked only for a caller with a role entry for bit 5, `IAdmin.ChainUidMismatch(expected, got)`; any other caller
+passes to the next check), then `GovernanceUse.use(FREEZE, subject, 0)` (bit 5 enabled, `FeatureNotSet`; the caller
+holding it, `MissingRole`; a limited holder's expiry and budget, one use debited, `GrantExpired`, `GrantExhausted`);
+every later refusal reverts the debit with the call. Then: the pool enabled (`PoolDisabled()`); `CHAIN_DERIVED`
+(`PoolFieldForMode()`); `ref ≠ 0` (`IRegulatedToken.RefRequired()`, as `freeze`); `depositNo < depositCount`
+(`PoolCreditUnknown(depositNo)`, review A-6); the record not excluded (`PoolAlreadyExcluded()`); every `path` digest
+canonical (`PoolNotCanonical()`); where `poolAssocStep() = 1`, `path` has 32 siblings and reproduces the current
+association root from `H_5(label)` at index `depositNo` (`PoolPathMismatch()`); where 2, `path` is empty (the token
+reads its stored nodes, so no step 2 landing in between can void it, under `PAUSE` too; else `PoolPathMismatch()`).
+**Effects:** a record whose association leaf is in the tree (inserted at step 1 where `poolAssocStep() = 1`, or by its
+landed step 2): the leaf set to `0^8` (where 2, the stored level-0 node, by `nodeAt`, PQP-9), the new root and every
+frontier or stored node on the leaf's path recomputed, `assocEpoch + 1`, the association window restarted from the new
+root (every earlier root void), `excluded = true`; a record still `status = 1` with no leaf (where 2): only `excluded =
+true`, the root, the epoch and the window stay, and its step 2 inserts no association leaf. Event
+`PoolExcluded(depositNo, ref)` either way. **An exclusion is permanent:** there is no re-admission entry; after a mistaken
+case the depositor ragequits (under `CHAIN_DERIVED` the token is `CREATOR`, PQP-2) and deposits again. Ragequit stays
+open for the excluded deposit. **Vectors** (each with its positive control; the authority set is CTR-GOV-34's, run
+direct and relayed): a `status = 1` record excluded (the flag only, root and epoch unchanged, its step 2 inserting no
+association leaf); the wrong path form for `poolAssocStep()` (32 siblings where 2, empty where 1) refused;
+`depositNo ≥ depositCount` refused with nothing written (review X-6).
 
 <a id="PQP-38"></a>**PQP-38 — `NAMED_ASP`:** `mtxPoolPostAspRoot(PqzPoolAspRoot a, UASig auth)` with `struct
 PqzPoolAspRoot { bytes32 chainUid; address token; PqzPoolDigest root; uint256 batch; uint256 nonce; uint64
@@ -639,7 +670,8 @@ the original leaf and its scanned pages and keeps it in its vault, outside seed-
 PQP-92); under `CREATOR` the payer may instead ragequit and deposit again.
 
 <a id="PQP-42"></a>**PQP-42 — Views and events** (review A-15). Views: `poolConfig()`, `poolConstant()` (`π`),
-`poolSink()` (`POOL_SINK`, the `pk_pool` pointer and seed), `poolPsid()`, `poolWithdrawForm()`, `poolRoots()`,
+`poolSink()` (`POOL_SINK`, the shared `pk_pool` pointer and its seed), `poolPsid()`, `poolWithdrawForm()`,
+`poolAssocStep()` (review X-9), `poolRoots()`,
 `poolLeaves(from, count)` (`count ≤ 100`), `poolNextIndex()`, `poolReservedLeaves()`, `poolNullifier(nf)`, `poolStepA(nf)`,
 `poolLink(nf)`, `poolDeposit(n)`, `poolDepositCount()`, `poolDepositCount(ua)`, `poolDepositAt(ua, i)`, `poolDeliveries(from,
 count)`, `poolAssocRoots()` (with `assocEpoch`), `poolAspRoots()` (with `aspSeq`), the statement views of PQP-61, and
@@ -656,6 +688,22 @@ or the auditor's reads of its own notes (PQP-92). Events: `PoolDepositPending`, 
 `PoolStepB(nf, recipient, feeB)`, `PoolLinked(nf)`, `PoolRagequit`, `PoolExcluded`, `PoolAspRoot(root, seq)`, `PoolDelivery(index,
 leafIndex)`; a hidden payout also emits op 1's `Credited`. Events are for indexing only: every read that matters is a
 view over state (PQP-94).
+
+### 6.7 Relay paths per entry
+
+<a id="PQP-124"></a>**PQP-124 — Relay paths and allow-lists, per entry** (review X-3; the node's rows,
+[NODE-JOB-30](../../node/job-api.md#NODE-JOB-30), mirror this table, both directions). No pool entry is batchable
+(`MtxNotBatchable`). An unsigned entry stays off the generic self-call so that no envelope signer is published beside an
+anonymous spend, and a bound `relayer` is `msg.sender`.
+
+| Entry | How it is relayed | On `mtxSelectors()` / `_uaAllowed` | `selector_audit.json` class | Node row |
+|---|---|---|---|---|
+| step 1 `mtxPoolDepositHidden` | its `UAEnvelope` twin, as op 1 (the direct overload is the twin's inner self-call; its statement reads the ticket's binding, CTR-PQZ-21; the outer fee from the signer's public balance, 0 allowed) | the direct overload, as op 1's | UA-signed debit (`pqzAuth`) | `ua_metatx` |
+| step 2 `mtxPoolDepositComplete` | a direct call by anyone | no | unsigned, proof-authorized | `call` |
+| `mtxPoolWithdraw`, `mtxPoolWithdrawHidden`, `mtxPoolWithdrawStepA`, `mtxPoolWithdrawStepB`, `mtxPoolLink` | a direct call; with `relayer ≠ 0` only from that address | no | unsigned, proof-authorized | `call` |
+| `mtxPoolRagequit` | a direct call by anyone (`poolAuth` in its arguments) | no | UA-signed (`poolAuth`), proof | `call` |
+| `mtxPoolDepositPublic`, `mtxPoolPostAspRoot` | the named entry itself, its signed struct carrying `batch` and `nonce` (the UA ledger's nonce map) | no | UA-signed (`poolAuth` / `auth`) | `ua_metatx` |
+| `poolExclude` | a direct call by a native holder of bit 5; else the router's `mtxPqzPoolExclude` (CTR-GOV-34) | no | governance, `BIT(5)` | the router's `gov_router` row |
 
 ## 9. The `OFFCHAIN` path (SPECIFIED)
 
@@ -730,6 +778,8 @@ slot, SSTORE2 ≈ 1,530 per byte [measured, `pqz-pack.md`].
 | Ragequit, public | 165,064 B, 10.81 M (`poolAuth` included) | ≈ 10.90 M | ≈ 5.9 M | ≈ 0.2 M | floor |
 | Ragequit, hidden | 205,264 B, 14.58 M (`poolAuth` included) | ≈ 14.67 M; opening token ≈ 14.88 M; + `OFFCHAIN` `mldsa65` ≈ 15.09 M | ≥ 1.7 M | ≈ 21 M | floor |
 | Exclusion | — | ≈ 9.2 M (64 compressions at 142,423 [measured]); where `poolAssocStep() = 2` ≈ 4.4 M (stored nodes, 32 compressions at the Poseidon2 matrix) [estimate] | ≈ 7.5 M | ≈ 0 | standard |
+| Exclusion, relayed (`mtxPqzPoolExclude`, CTR-GOV-34) | — | the row above + the router's pipeline ≈ 0.1 M + the holder's signature (an `mldsa65` holder ≈ 0.24 M on the ML-DSA precompile, ≈ 5.81 M cached without it) + the path's calldata (2,048 B, ≈ 0.03 M standard) [estimate]: ≈ 9.6 M where `poolAssocStep() = 1` (the precompile is there), ≈ 10.4 M where 2 | ≥ 6.4 M | ≈ 0.1 M (the router's nonce slot on first use) | standard |
+| ASP root (`mtxPoolPostAspRoot`) | — | ≈ 0.05 M (the struct and a ring write) + the ASP's signature (≈ 0.24 M on the precompile, ≈ 5.81 M cached without it) [estimate] | ≥ 10.9 M | ≈ 0.1 M for each of the first 30 ring slots | standard |
 
 Other sets (spike, L3, plus the byte table): `n2048-kmax1024` merged 214,408 B / 14.84 M → ≈ 14.92 M (≈ 1.86 M
 headroom; worst `PRECOMPILE` Cauchy row, a `CREATOR` pass, ≈ 15.1 M), step A with association ≈ 12.5 M, `R_NOTE_IN`
@@ -755,6 +805,16 @@ transactions (PQP-28).
   a chain the insert moves to step 2 (`poolAssocStep() = 2`, owner, §18 Q5) and step 1 is the `ALL` row's ≈ 14.9 M;
   the `CHAIN_DERIVED` public deposit there (Poseidon2 matrix: the note insert 3.99 M, the stored-node association write
   ≈ 4.4 M) is ≈ 14.8 M with ML-DSA-65 [estimate], under 2^24.
+- **`OFFCHAIN` without the ML-DSA precompile** (review A-5; [computed] from the rows above, the precompile row the
+  3.32 M estimate): a verdict's signatures are checked on the UA path (`requireAuthorized(verifier,
+  PURPOSE_PQZ_VERDICT, …)`), so each costs its kind's Solidity verify: an EOA ≈ 0.04–0.05 M, FN-DSA-512 its 2.5 M
+  budget, ML-DSA-44 ≈ 4.11 M, ML-DSA-65 ≈ 5.81 M (cached key) [measured, CTR-UA-23]. An entry's standard side is its row
+  less the precompile price plus those verifies: step 2 under `CHAIN_DERIVED` (`poolAssocStep() = 2`) ≈ 17.7 M with one
+  `mldsa65` signature, over 2^24; step 2 under `ALL` ≈ 14.8 M with one and ≈ 20.7 M with two; the public withdraw
+  ≈ 14.5 M and ≈ 20.4 M. **Stated limit:** on such a chain an `OFFCHAIN` pool token works only with a verifier whose
+  verdict's verifies fit every entry it serves (EOA members; at most one ML-DSA signature outside `CHAIN_DERIVED`); the
+  SDK prices this before the first irreversible step and shows the deposit availability (the SDK file's §10), so a
+  funded step 1 meets an unfit step 2 only after the issuer changes the verifier (§18 Q9 = (a)).
 
 - **Blocks:** a hidden withdraw or hidden ragequit is ≈ 37 M of regular + state gas, ≈ 40–45 M on an opening token with
   a delivery, as an op 1 is ≈ 30.6 M today; a chain whose block is below that cannot take them (the SDK refuses by name,
@@ -769,26 +829,31 @@ transactions (PQP-28).
   untouched subtree of a non-empty tree allocates its path below the existing root). The SDK's inclusion check
   (regular + state against the block, ARCH-POS-33) budgets that full path for every stored-node insert, and the
   frontier figures when the view shows an empty tree (controller call 43); nothing is pre-initialised at creation,
-  whose own ≈ 28 M (the sink key) must fit first.
-- **Initialisation:** the sink key's SSTORE2 is ≈ 28 M of state gas (18,433 B) at `initialize` [estimate]; the token's
-  creation must fit the chain's block, measured in the build.
+  whose own creation must fit first.
+- **Initialisation:** the sink key is stored once per chain and set by the deploy script, ≈ 28 M of state gas
+  (18,433 B) [estimate], not per token (owner 2026-12-01, review A-10); a token's creation reads its pointer from the
+  release's environment and must fit the chain's block, measured in the build.
 
 Gas pins (forge, `isolate = true`) per entry and set move only with old → new figures in the commit; `reference.json`,
 `sdk_gas.json` gain a row per entry (regular, state, total) per profile and key class, the worst row per set named.
 
 ## 11. Regulated kinds and `CHAIN_DERIVED` (SPECIFIED)
 
-<a id="PQP-70"></a>**PQP-70 — Admission.** On kinds 12 / 13 `associationMode` is `CHAIN_DERIVED` (PQP-2). A deposit
-(step 1 or public) is admitted only if its depositor is not frozen (CTR-AS-05; for step 1 the debit already refuses a
-frozen sender) and passes the token's compliance read `R(depositor)` (CTR-AS-07, the receiver rule applied to the
-depositor); otherwise `PoolNotAdmitted(ua)` and nothing moves. Admission is decided at step 1, so a freeze between the
-steps leaves no credit half-admitted: step 2 lands, and the issuer may exclude (PQP-37). Where `poolAssocStep() = 1`
+<a id="PQP-70"></a>**PQP-70 — Admission.** On kinds 12 / 13, in every association mode (ruling 9 as changed by the
+owner 2026-12-01: `CHAIN_DERIVED` is not required), a deposit (step 1 or public) follows the token's own rules for the
+value it moves (review A-1): its depositor passes the sender rows (`_regSender`: not paused, not frozen, the lists,
+CTR-AS-05, CTR-AS-31; checked by the pool entry whatever op 1's debit checks for step 1) and the receiver check applied
+to itself (`_regReceiver`: the lists, then CTR-AS-07's eligibility, the value staying its own inside the pool);
+otherwise `PoolNotAdmitted(ua)` and nothing moves. Admission is decided at step 1, so a freeze between the
+steps leaves no credit half-admitted: step 2 lands, and the issuer may exclude (PQP-37). Under `CHAIN_DERIVED`, where `poolAssocStep() = 1`
 step 1 inserts the association leaf; where 2 step 2 inserts it from the admitted record without a new read, and not for
 a record excluded in between (§18 Q5).
 
 <a id="PQP-71"></a>**PQP-71 — What the issuer keeps and loses.** Exclusion by bit 5 with a non-zero `ref` (PQP-37), its
 association window restarted; ragequit stays open, so an excluded or frozen depositor exits publicly to its own account,
-where `FREEZE` holds the value. Withdraw recipients and fee recipients pass the freeze and receiver checks (PQP-26, §6).
+where `FREEZE` holds the value; under `CHAIN_DERIVED` the token is `CREATOR` (PQP-2), so a deposit made for another
+owner keeps its depositor's exit too (review A-2). Withdraw recipients pass the receiver check and fee recipients the
+fee-recipient hook (§6's regulated checks; review A-4).
 **`FORCE` does not reach value in the pool** (only `nk` or the depositor's ragequit moves it): an accepted risk (ruling
 9). **Neither `PAUSE` nor `FREEZE` is required** (owner 2026-11-30); the limits of a token without them are stated
 (reviews A-19, E-5):
@@ -883,6 +948,7 @@ token pins each typehash (`*TypehashIsPinned`), and every client takes these str
 | Struct | Role | Type string |
 |---|---|---|
 | `PqzPoolPublicDeposit` (PQP-24) | signed (`poolAuth`) | `PqzPoolPublicDeposit(bytes32 chainUid,address token,bytes32 depositor,uint64 denomination,uint8 passed,PqzPoolDigest precommitment,bytes16 salt,PqzPoolDelivery delivery,uint256 batch,uint256 nonce,uint64 validUntilBlock)` D G |
+| `PqzPoolRagequit` (PQP-30) | `ctx` of op 12, and nested in `PqzPoolRagequitAuth` | `PqzPoolRagequit(bytes32 chainUid,address token,bytes32 depositor,uint64 depositNo,uint32 leafIndex,PqzPoolDigest nullifier,uint8 payout,uint64 amount,uint64 keyVersion,bytes16 salt,bytes32 openingsHash,uint64 validUntilBlock)` G |
 | `PqzPoolRagequitAuth` (PQP-30) | signed (`poolAuth`), after the proof | `PqzPoolRagequitAuth(PqzPoolRagequit op,bytes32 proofHash)` G `PqzPoolRagequit(bytes32 chainUid,address token,bytes32 depositor,uint64 depositNo,uint32 leafIndex,PqzPoolDigest nullifier,uint8 payout,uint64 amount,uint64 keyVersion,bytes16 salt,bytes32 openingsHash,uint64 validUntilBlock)` |
 | `PqzPoolAspRoot` (PQP-38) | signed (`auth`, the ASP) | `PqzPoolAspRoot(bytes32 chainUid,address token,PqzPoolDigest root,uint256 batch,uint256 nonce,uint64 validUntilBlock)` G |
 | `PqzPoolNoteIn` (PQP-21) | `ctx` only | `PqzPoolNoteIn(bytes32 chainUid,address token,uint64 depositNo,PqzPoolDigest leaf,uint64 validUntilBlock)` G |
@@ -902,4 +968,6 @@ enter `ctx` through `openingsHash` and `linkHash`.
 and state are the token's direct entry `poolExclude` (PQP-37); a holder of bit 5 that is no native account relays it only
 by the router's op `mtxPqzPoolExclude`, whose parameters, typehash `UA_PQZ_POOL_EXCLUDE` (`UAPqzPoolExclude`),
 forwarding, node rows and vectors are CTR-GOV-34's. This layer defines no relay path of its own; `poolExclude` is on no
-`mtxSelectors()` or `_uaAllowed` list of the token; the router release carrying the op lands before or with this layer.
+`mtxSelectors()` or `_uaAllowed` list of the token; the router release carrying the op lands before or with this layer: in the contract release before the pre-freeze
+tag, with the next testnet reset (a new router address; the factory takes its router once; owner 2026-12-01,
+CTR-GOV-34's Change).

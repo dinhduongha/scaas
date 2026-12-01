@@ -1261,6 +1261,20 @@ trust in its verifier) turns out unacceptable to an issuer and needs a token-pro
 
 **Source.** The Change: owner answers, 2026-11-30, to the questions of the PQZ spike ([research/2026-11-30-pqz-pool-hash.md](research/2026-11-30-pqz-pool-hash.md)) and the Zether spike ([research/2026-11-28-zether-anonymity.md](research/2026-11-28-zether-anonymity.md) §11).
 
+Change (owner 2026-12-01, the PQZ anonymity design's contract-layer review, `scratchpad/anonymity-contract-review-20261201-1324/`; status: SPECIFIED in the [PQZ contract layer](superpowers/specs/2026-11-30-pqz-anonymity-contract.md)):
+- **Regulated kinds 12 / 13 need not use `CHAIN_DERIVED`**: any association mode is allowed on them; a deposit then
+  follows the token's own sender and receiver rules (PQP-70). This replaces "`CHAIN_DERIVED` mandatory" above for the PQZ
+  design; the Zether design's kinds 10 / 11 keep `CHAIN_DERIVED` (its controller call 2, owner-confirmed 2026-11-30)
+  until the owner rules on them.
+- **`CHAIN_DERIVED` requires `ragequitMode = CREATOR`** (a creation check), so the label's depositor always has an exit
+  and "ragequit stays open" holds for a deposit made for another owner too (review A-2, option (a)).
+- **One sink key per chain and parameter set**, its seed without the token, stored once and shared by every pool token
+  of that set; no per-token sink key (review A-10, option (a)).
+- **A refused fee recipient at a deferred payment** (the link, step B; frozen or denied): it is paid nothing, the fee
+  goes to the payout's recipient, which receives the full value; nothing is burned and the payment lands (review A-11,
+  option (b)).
+- **`poolExclude` kept as specified**, under `CHAIN_DERIVED` only.
+
 <a id="ARCH-POS-32"></a>
 ### ARCH-POS-32 — A round's end-of-round full matrix runs on CI by manual dispatch; the machine runs only what CI lacks
 - old: — · status: current · owner: yes · date: 2026-11-29 · normative: decisions.md#ARCH-POS-32 · superseded-by: —
@@ -3626,6 +3640,26 @@ Both join the router's closed table of typed ops ([contracts README §8](contrac
 **Why.** The router's ops belong to the router's rules, in one place, as the regulated controls' do. The two designs had written the relay in their own specs, under one name, `mtxPoolExclude`, for two different parameter lists (the PQZ one as the token's own entry).
 **Cost if wrong.** Two more router ops, two typehashes and two node rows in the router's release, and the router's code size; a design that needs another governance op adds it to the router the same way.
 **Source.** Owner ruling 2026-12-01 on controller call 52 of the PQZ anonymity spec's layer split: exclusion follows the regulated `freeze` pattern; all logic and state in the token's direct entry `poolExclude` (PQZ's PQP-37 renamed from `mtxPoolExclude`); the GovernanceRouter gains the relay op, specified in the router's own rules and linked from both contract layers; one op per entry shape where the arguments differ. Replaces controller call 52.
+
+Change (owner 2026-12-01, the contract-layer review's X-2; status: SPECIFIED): both ops belong to the contract release
+before the pre-freeze tag and land with the next testnet reset. The router is immutable CREATE2 code, so two more ops
+are a new router address, and the factory takes its router once (`configureChain`): the release is a reset of each
+chain (factory, router, compliance registry, every kind's environment, the node's `governance_routers`). "A design that
+needs another governance op adds it the same way" holds only before the freeze; after it no live factory takes a new
+router.
+
+Change (controller, 2026-12-01, the same review's X-5, X-6, X-8, X-10; owner: no; status: SPECIFIED): **Gas:** each op
+has its forge gas pin and its `reference.json` / `sdk_gas.json` rows per chain profile and holder key class, beside its
+size-gate row. **Authority vectors** (the shared set; each design runs it direct and relayed, each negative with its
+positive control): bit 5 disabled (`FeatureNotSet`); a stranger with the bit enabled `MissingRole` whatever its word; a
+role holder with a sibling chain's word `ChainUidMismatch`, nothing written and no grant debited; an expired grant
+(`GrantExpired`); a one-use grant spent on one deposit and refused on a second (`GrantExhausted`); `ref = 0`
+(`RefRequired()`); the own word as the control. **Encoding vectors:** the empty `path` (`keccak256("")` as EIP-712
+encodes an empty array, the form used where `poolAssocStep() = 2`), and refusals of a `path` of 31 or 33 digests and of
+a `siblings` array of the wrong length in the node's guard. **Node rows:** the PQZ row is written in
+[NODE-JOB-30](node/job-api.md#NODE-JOB-30); the Zether row comes with the node's round for the Zether design (its
+ZAP-57).
+
 
 ## 17. Contracts — Meta-transactions
 Change (2026-11-25, G-7 of the Fable re-review of the review-fix round; controller call; owner: no; status: BUILT on branch `review-fix2-contract`, UNAUDITED): `mtxCancelNonceFor` refuses a target with no code (`TargetHasNoCode`) before anything moves, as an op does in `_call`; old, a keyed cancel for a predicted address ran in the router's own map and its calldata ran again in the keyed map once the factory created the target there, bumping that lane once more. The controller call of 2026-11-24 ("an address with no code" among the targets on the router's own map) is narrowed accordingly. Cost: one code-size read; the keyed cancel 94,086 -> 94,326 gas, on the own map 92,199 -> 92,439, by a native signer 72,445 -> 75,585 (its target's account read cold); the SDK's measured row now names the router itself as its target.
