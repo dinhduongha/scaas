@@ -557,6 +557,13 @@ MUTANTS += [
         "--match-test test_sdkGas_pqchat",
     ),
     (
+        "R3-B-2: the fit without the fresh diagonal past 32",
+        [(FG, "        for (uint256 k; k < 7; ++k) {\n            uint256 a = (sm + sw) * inner[k];\n",
+          "        for (uint256 k; k < 7; ++k) {\n            if (inner[k] > 32) continue;\n            uint256 a = (sm + sw) * inner[k];\n")],
+        "cd smartcontracts/evm && ../../scripts/capped forge test --match-path test/pqchat/PqChatSdkGas.t.sol "
+        "--match-test test_sdkGas_pqchat",
+    ),
+    (
         "R2-B-5: the generator does not check the regular line inside the grid",
         [(GG, "                if line < m[k]:\n                    raise SystemExit(f\"{kind} {entry}: the regular line {line} is below {k} {m[k]}\")\n    row[\"item_also\"]", "                pass\n    row[\"item_also\"]")],
         "python3 -I clients/scaas-sdk/gas/test_generate.py",
