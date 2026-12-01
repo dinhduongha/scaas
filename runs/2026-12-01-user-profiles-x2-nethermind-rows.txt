@@ -1,0 +1,64 @@
+# user-profiles X-2-open on the local copy of the SCaaS testnet's chain (runs/2026-12-01-user-profiles-x2-nethermind.sh)
+# entry | gasUsed | regular | state | gas limit (the receipt's EIP-8037 split; - where the receipt has none)
+[x2] starting scaas/nethermind-pqz:2.2.0-pqz11 (copy, Amsterdam from block 1; the signer and its proxy)
+[x2] copy up: chain 31337, block 2, gas limit 200000000
+[x2] deployed: PqChat 0x90D132A1F4af304aef49b6273eaC00C3361DC094
+[chain] node http://127.0.0.1:18545: registry 0x624cbb5673afb4f6639999388fb22d9efa377611, factory 0xe0c261b856a699f3fdc7553ff9dd9cda72f5c5ee, PqChat 0x90d132a1f4af304aef49b6273eac00c3361dc094
+[chain] http://127.0.0.1:18545: a 30 M loop stopped at 16777216 gas (positive control)
+[chain] 4 UAs registered (accounts from 100)
+[gas] 0xf2f10b9f: the receipt has no regular / state split; regular bound 6780646 not checked (gas used 16115998)
+createSession | 16115998 | - | - | 22539552
+[tree] session 0x47ecfa83579ba004ba7c9e0b7fcdc8a14bfe142df405319ad6960241642effb6 created (bound Some(1))
+[tree] built 1 Adds (refresh false): pathless true
+[gas] 0x1af1cd19: the receipt has no regular / state split; regular bound 7317136 not checked (gas used 13175525)
+commit | 13175525 | - | - | 21628547
+[tree] built 1 Adds (refresh false): pathless false
+[gas] 0x1af1cd19: the receipt has no regular / state split; regular bound 8218364 not checked (gas used 27598457)
+commit | 27598457 | - | - | 37038783
+[tree] bound 1: the second Add as a path commit, plan ["commit"], sincePath 0
+[result] test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 99.21s
+[x2] chain_tree_bound on the copy: rc=0
+[chain] node http://127.0.0.1:18545: registry 0x624cbb5673afb4f6639999388fb22d9efa377611, factory 0xe0c261b856a699f3fdc7553ff9dd9cda72f5c5ee, PqChat 0x90d132a1f4af304aef49b6273eac00c3361dc094
+[chain] http://127.0.0.1:18545: a 30 M loop stopped at 16777216 gas (positive control)
+[chain] 4 UAs registered (accounts from 200)
+[gas] 0xf2f10b9f: the receipt has no regular / state split; regular bound 6780646 not checked (gas used 16116094)
+createSession | 16116094 | - | - | 22539552
+[tree] session 0x264938fae643b5bc582e4d6ff698206578acdad26d8d29e0209bfd2726298ffd created in one transaction, gas limit 22539552
+[tree] quote: path-less 27399378 asked, add and refresh 42809336 asked; the next refresh carries at least 2 ciphertexts, at least 5.7 M asked
+[gas] 0x1af1cd19: the receipt has no regular / state split; regular bound 8150481 not checked (gas used 17116780)
+commit | 17116780 | - | - | 27399378
+[tree] commit 1 (2 Adds) in 1 transaction(s), plan ["commit"]
+[tree] a message sent and received under tree epoch 1; no receipt
+[gas] 0x1af1cd19: the receipt has no regular / state split; regular bound 7385268 not checked (gas used 23411754)
+commit | 23411754 | - | - | 31268230
+treeLeave | 6749903 | - | - | 6966557
+[gas] 0x1af1cd19: the receipt has no regular / state split; regular bound 7393296 not checked (gas used 20845355)
+commit | 20845355 | - | - | 28704974
+[tree] heads: alice 3, carol (fresh) 3, dave stopped at Some(3)
+[result] test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 130.06s
+[x2] chain_tree_session on the copy: rc=0
+[chain] node http://127.0.0.1:18545: registry 0x624cbb5673afb4f6639999388fb22d9efa377611, factory 0xe0c261b856a699f3fdc7553ff9dd9cda72f5c5ee, PqChat 0x90d132a1f4af304aef49b6273eac00c3361dc094
+[chain] http://127.0.0.1:18545: a 30 M loop stopped at 16777216 gas (positive control)
+[chain] 14 UAs registered (accounts from 300)
+[gas] 0xf2f10b9f: the receipt has no regular / state split; regular bound 6780646 not checked (gas used 16116022)
+createSession | 16116022 | - | - | 22539552
+[tree] session 0x0ff99328402a3bd15171e68af522a7f94dcff33b442971efb94bbbee76a80ea8 created (bound None)
+[tree] built 1 Adds (refresh false): pathless true
+[gas] 0x1af1cd19: the receipt has no regular / state split; regular bound 7317136 not checked (gas used 13175513)
+commit | 13175513 | - | - | 21628547
+[tree] built 10 Adds (refresh false): pathless true
+[gas] 0x1af1cd19: the receipt has no regular / state split; regular bound 14817241 not checked (gas used 49792582)
+commit | 49792582 | - | - | 73566021
+[tree] built 1 Adds (refresh true): pathless false
+[gas] 0x1af1cd19: the receipt has no regular / state split; regular bound 9863388 not checked (gas used 60525365)
+commit | 60525365 | - | - | 72004491
+[result] test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 209.11s
+[x2] chain_tree_pathless_rows on the copy: rc=0
+[chain] http://127.0.0.1:18545: a 30 M loop stopped at 16777216 gas (positive control)
+[chain] 2 UAs registered (accounts from 400)
+[gas] 0xf2f10b9f: the receipt has no regular / state split; regular bound 10871745 not checked (gas used 15383911)
+[result] called `Result::unwrap()` on an `Err` value: SessionUnknown
+[result] called `Result::unwrap()` on an `Err` value: Any { .. }
+[result] called `Result::unwrap()` on an `Err` value: Any { .. }
+[result] test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 79.32s
+[x2] e2e_two_instances on the copy: rc=101

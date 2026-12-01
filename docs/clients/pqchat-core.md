@@ -598,7 +598,11 @@ under CLI-SDK-36 and CLI-PQC-18; the owner may override; BUILT on branch `pqchat
   and the rows follow the wraps sent (a second count). Tests: `tests/session.rs` `chunks_sized_by_the_quote`,
   `plain_rekey_is_the_parents_number_plus_one` (the signer each prepare names); the e2e harness holds every landed call's
   receipt to its quote (`receipt_within`: the regular split where the receipt carries it; anvil 1.9.0's carries none, so the
-  regular bound is unchecked on every recorded run: review X-2-open, a run on the local Nethermind copy is the open evidence).
+  regular bound is unchecked on every recorded run: review X-2-open. The run on the local Nethermind copy, image
+  `scaas/nethermind-pqz:2.2.0-pqz11` (`runs/2026-12-01-user-profiles-x2-nethermind.sh`, its rows file), landed every call
+  of the three `chain_tree` tests under the node's 2^24 regular cap, each gas used within its quote's gas limit, but that
+  node's receipt carries no split either (`gasUsed`, `cumulativeGasUsed` only), so the bound is still unchecked; the
+  two-instance e2e on it stops at instance B's `open_session` (`SessionUnknown`), not yet diagnosed).
 - **Relayed** (`Path::Relayed`, the default a front-end passes; `Path::Payer(key)` the option). Only the six topic records
   (`net::RELAYED`); `SdkNet` relays through the SDK's `AppCore::relay_app_call` to the chain profile's gateways (door A,
   [NODE-GW-09](../node/gateway.md#NODE-GW-09), which an operator may switch off and which holds an hourly bucket per signing
