@@ -525,20 +525,20 @@ round); nothing below is built. The pool spec's "`waiting`" is the node state `q
 <a id="NODE-JOB-30"></a>**NODE-JOB-30** — **Pool jobs: rows, named fields, bounds, payment, admission, work budget,
 simulation.** Status: **SPECIFIED**.
 
-- **Rows.** `typed.rs` rows and `guard.rs` per-kind rules for every pool entry, equal to the token's `mtxSelectors()` and
+- **Rows.** `typed.rs` rows and `guard.rs` per-kind rules for every pool entry, equal to the pool spec's relay table (PQP-124) and
   `selector_audit.json` in both directions; no `mtxPoolDeliver` row (PQP-39). No new job kind
   ([CTR-PQZ-15](../contracts/pq-zero-knowledge.md#CTR-PQZ-15)); never on the mesh. One wire row per entry:
 
   | Entry | Job kind, target | Authorization | Proof, verdict | Block bound | Consumption read ([NODE-JOB-31](#NODE-JOB-31)) |
   |---|---|---|---|---|---|
-  | step 1 `mtxPoolDepositHidden` (PQP-20) | its `UAEnvelope` twin only, a `ua_metatx` job on the pool token, as the PQZ debits ([NODE-JOB-22](#NODE-JOB-22): the direct overload is the envelope's inner call and no row of any kind; a depositor sends it itself) | the envelope's `auth` (the depositor; `digest` the envelope's typed digest) and `args.pqzAuth` | `proof`, `pqz_verdict`, `pqz_fee` | its `PqzTransferArgs`' (a `uint256`) | the envelope's UA nonce `(from, batch, nonce)` |
+  | step 1 `mtxPoolDepositHidden` (PQP-20) | its `UAEnvelope` twin only, a `ua_metatx` job on the pool token, as the PQZ debits ([NODE-JOB-22](#NODE-JOB-22): the direct overload is the envelope's inner call and no row of any kind; a depositor sends it itself) | the envelope's `auth` (the depositor; `digest` the envelope's typed digest, struct `UAPqzPoolDepositHidden`, PQP-109) and `args.pqzAuth` | `proof`, `pqz_verdict`, `pqz_fee` | its `PqzTransferArgs`' (a `uint256`) | the envelope's UA nonce `(from, batch, nonce)` |
   | step 2 `mtxPoolDepositComplete` (PQP-21) | `call`, the pool token, direct | none | `proof`, `pqz_verdict` | `n.validUntilBlock` | `poolDeposit(depositNo)`, matched to the job's step 1 |
   | `mtxPoolWithdraw` (PQP-26), `mtxPoolWithdrawHidden` (PQP-27), step A (PQP-28) | `call`, direct, from the lane its `relayer` names ([NODE-JOB-08](#NODE-JOB-08)) | none | `proof`, `pqz_verdict` | the struct's | `poolNullifier(nf)` |
   | step B (PQP-28) | as above | none | as above | the struct's | `poolStepA(nf).consumed` |
   | the link `mtxPoolLink` (PQP-29) | as above | none | as above | the struct's | `poolLink(nf).linked` |
   | `mtxPoolRagequit` (PQP-30) | `call`, direct | `poolAuth` in `args` (no nonce in its struct) | `proof`, `pqz_verdict` | `r.validUntilBlock` | `poolNullifier(nf)` |
-  | `mtxPoolDepositPublic` (PQP-24) | `ua_metatx`, the pool token | `poolAuth` of `depositor` | none | `d.validUntilBlock` | the UA nonce `(depositor, batch, nonce)` |
-  | `mtxPoolPostAspRoot` (PQP-38) | `ua_metatx`, the pool token | `auth` of `aspUA` | none | `a.validUntilBlock` | the UA nonce `(aspUA, batch, nonce)` |
+  | `mtxPoolDepositPublic` (PQP-24) | `call`, the pool token, direct (no envelope; PQP-124) | `poolAuth` of `depositor` | none | `d.validUntilBlock` | the UA nonce `(depositor, batch, nonce)` |
+  | `mtxPoolPostAspRoot` (PQP-38) | `call`, the pool token, direct (no envelope; PQP-124) | `auth` of `aspUA` | none | `a.validUntilBlock` | the UA nonce `(aspUA, batch, nonce)` |
   | `mtxPqzPoolExclude` ([CTR-GOV-34](../decisions.md#CTR-GOV-34)), forwarding to the token's direct entry `poolExclude` (PQP-37) | `ua_metatx` on the chain's `GovernanceRouter` ([NODE-JOB-19](#NODE-JOB-19)); never a token row, the lane holds no role | the `FREEZE` holder's router op | none | none (`valid_until_block` NULL: the entry carries no block bound; the router op's signed `validUntil` is its time bound) | the router op's nonce |
 
   The `call` rows need the namespace's `allow_call` ([NODE-JOB-09](#NODE-JOB-09)); the pool token keeps its own replay
