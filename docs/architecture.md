@@ -334,13 +334,13 @@ classDiagram
     MetaTxBase <|-- ERC20MetaTx
     ERC20MetaTx <|-- MetaTokenBase
     MetaTokenBase <|-- NormalToken : NORMAL
-    MetaTokenBase <|-- WrappedToken : WRAPPED, 1-8 legs
+    MetaTokenBase <|-- WrappedToken : WRAPPED (1 to 8 legs)
     MetaTokenBase <|-- NormalZetherToken : NORMAL_ZETHER
     MetaTokenBase <|-- WrappedZetherToken : WRAPPED_ZETHER
     ZetherLayer <|-- NormalZetherToken
     ZetherLayer <|-- WrappedZetherToken
     MetaTokenBase ..> TradeLib : trade
-    MetaTokenBase ..> GovernanceLib : GovernanceBase: owner, bits, roles, grants
+    MetaTokenBase ..> GovernanceLib : GovernanceBase - owner, bits, roles, grants
     MetaTokenBase ..> HederaLib : if IS_HEDERA
     WrappedToken ..> WrappedLib : legs
     WrappedZetherToken ..> WrappedLib : legs
@@ -363,11 +363,16 @@ classDiagram
         <<abstract>>
         acc and pending per UA, totalShielded
     }
-    class TradeLib { <<library>> }
-    class GovernanceLib { <<library>> }
-    class WrappedLib { <<library>> }
-    class ZetherLib { <<library>> }
-    class HederaLib { <<library>> }
+    class TradeLib
+    <<library>> TradeLib
+    class GovernanceLib
+    <<library>> GovernanceLib
+    class WrappedLib
+    <<library>> WrappedLib
+    class ZetherLib
+    <<library>> ZetherLib
+    class HederaLib
+    <<library>> HederaLib
 ```
 
 *The target tree ([CTR-TOK-21](contracts/token-wrappers.md#CTR-TOK-21), [CTR-MTX-07](contracts/metatx.md#CTR-MTX-07)),
