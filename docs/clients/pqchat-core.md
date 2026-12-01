@@ -602,14 +602,21 @@ under CLI-SDK-36 and CLI-PQC-18; the owner may override; BUILT on branch `pqchat
   5,950,000) a tree session is created in one transaction with up to 35 member keys on a 200 M block (the SCaaS testnet;
   the regular cap binds: 227,420 + 5,950,000 + 301,613 per key), up to 11 on a 60 M block (the block binds), and grows by
   commits to the tree's bound. `fit` halves a creation's wraps on `GasAboveTxCap` (a cap, the chain's or a lowered `Limits`),
-  and the rows follow the wraps sent (a second count). Tests: `tests/session.rs` `chunks_sized_by_the_quote`,
+  and the rows follow the wraps sent (a second count); when not one wrap fits beside a creation's or a rekey's record, the
+  record goes alone (the contract takes a record with no wrap) and every wrap by `addWraps` after it, whose own refusal
+  stands when not one wrap fits there (2026-12-01: a flat rekey whose record with one wrap is estimated above 2^24, held
+  whole for want of a row). The review of a record with every wrap that does not fit one transaction carries no quote
+  (`GasAboveTxCap` at the review's quote), the confirm sends the chunks, each quoted. Tests: `tests/session.rs` `chunks_sized_by_the_quote`,
   `plain_rekey_is_the_parents_number_plus_one` (the signer each prepare names); the e2e harness holds every landed call's
   receipt to its quote (`receipt_within`: the regular split where the receipt carries it; anvil 1.9.0's carries none, so the
   regular bound is unchecked on every recorded run: review X-2-open. The run on the local Nethermind copy, image
   `scaas/nethermind-pqz:2.2.0-pqz11` (`runs/2026-12-01-user-profiles-x2-nethermind.sh`, its rows file), landed every call
   of the three `chain_tree` tests under the node's 2^24 regular cap, each gas used within its quote's gas limit, but that
   node's receipt carries no split either (`gasUsed`, `cumulativeGasUsed` only), so the bound is still unchecked; the
-  two-instance e2e on it stops at instance B's `open_session` (`SessionUnknown`), not yet diagnosed).
+  two-instance e2e on it stops at instance B's `open_session` (`SessionUnknown`), not yet diagnosed; closed by the owner's
+  ruling of 2026-12-01: the split cannot be checked on chain with the current clients, the chain enforces the 2^24 regular
+  cap itself and every call stayed within its quoted gas limit; to revisit when a node returns the split in receipts or
+  traces).
 - **Relayed** (`Path::Relayed`, the default a front-end passes; `Path::Payer(key)` the option). Only the six topic records
   (`net::RELAYED`); `SdkNet` relays through the SDK's `AppCore::relay_app_call` to the chain profile's gateways (door A,
   [NODE-GW-09](../node/gateway.md#NODE-GW-09), which an operator may switch off and which holds an hourly bucket per signing

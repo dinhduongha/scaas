@@ -865,7 +865,9 @@ impl PqChat {
     /// The write `item` with the most of `n` wraps whose quote the SDK accepts, found by bisection: a quote refused as a
     /// transaction that does not fit (`GasAboveTxCap`: regular gas above the chain profile's cap or the whole above the block's
     /// limit; `Revert`: the simulation out of gas, which the SDK's endpoint layer gives as a revert without data) bounds it from
-    /// above, an accepted one from below; when not even one wrap fits, that refusal. No limit of ours assumed (UA-7 P11).
+    /// above, an accepted one from below. When not even one wrap fits beside a record (`createSession`, `rekey`), the record
+    /// alone (no wrap: the contract takes it, every wrap then by `addWraps`), else that refusal; an `addWraps` that cannot
+    /// carry one wrap is that refusal. No limit of ours assumed (UA-7 P11).
     #[allow(clippy::too_many_arguments)]
     pub(crate) async fn fit<F: Fn(usize) -> Value>(
         &self,
@@ -900,6 +902,17 @@ impl PqChat {
                 break;
             }
             take = (lo + hi) / 2;
+        }
+        if best.is_none() && n > 0 && item != "IPqChat.addWraps" {
+            match self
+                .net
+                .prepare(chain, home, item, args(0), payer, signer)
+                .await
+            {
+                Ok(c) => best = Some((c, 0)),
+                Err(e) if matches!(e.code(), "GasAboveTxCap" | "Revert") => refused = Some(e),
+                Err(e) => return Err(e),
+            }
         }
         best.ok_or(refused.unwrap_or(PqChatError::Internal))
     }

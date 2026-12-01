@@ -145,10 +145,18 @@ async fn chunks_sized_by_the_quote() {
         create(&w, &[&w.bob, &w.carol], &[], 2).await.unwrap().sent,
         2
     );
-    // none fits: the quote's own refusal
+    // not one wrap fits beside the record: the record alone (a write with no wrap, as the contract takes it), every wrap
+    // by `addWraps` after it, whose own refusal stands when not one wrap fits there either
     *w.net.wrap_cap.lock().unwrap() = Some(0);
+    let mut b0 = create(&w, &[&w.bob, &w.carol], &[], 3).await.unwrap();
+    assert_eq!(b0.sent, 0, "the record alone");
+    let s0 = pqchat_core::reads::SessionRef {
+        chain: CHAIN.into(),
+        home: HOME.into(),
+        session_id: b0.session_id.clone(),
+    };
     assert_eq!(
-        code(create(&w, &[&w.bob, &w.carol], &[], 3).await),
+        code(w.pq.next_wraps(&s0, &mut b0, &payer(&w)).await),
         "GasAboveTxCap"
     );
     *w.net.wrap_cap.lock().unwrap() = Some(1);

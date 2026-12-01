@@ -419,6 +419,20 @@ MUTANTS += [
         "cd clients/scaas-profile && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 "
         "--features test-hooks --test reseal -- keychain_deletes_skip_an_absent_item",
     ),
+    # the reds after the merge of dev (2026-12-01): pqchat-core chain_session on anvil 1.9.0 --enable-tx-gas-limit
+    (
+        "R4: fit never sends the record alone",
+        [(SE, "        if best.is_none() && n > 0 && item != \"IPqChat.addWraps\" {\n",
+          "        if false && best.is_none() && n > 0 && item != \"IPqChat.addWraps\" {\n")],
+        "cd clients/pqchat-core && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j1 --test session "
+        "-- chunks_sized_by_the_quote",
+    ),
+    (
+        "R4: the review refused when the whole write does not fit",
+        [(SE, "            Err(e) if e.code() == \"GasAboveTxCap\" => {\n", "            Err(e) if false && e.code() == \"GasAboveTxCap\" => {\n")],
+        "cd clients/pqchat-core && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j1 --test chain_session "
+        "-- --ignored --exact chain_twenty_members_in_chunks",
+    ),
     # owner 2026-12-01 (the tree-creation ruling, option (a)): the tree creation and its pieces quoted from the tree rows
     (
         "TC-a: a measured figure not used (the estimate, whole)",
