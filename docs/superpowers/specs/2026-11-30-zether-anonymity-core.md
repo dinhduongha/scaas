@@ -139,7 +139,7 @@ order of ZAP-64.
 <a id="ZAP-36"></a>**ZAP-36 — The `< r` checks.** The verifier refuses every public input `≥ r`: a soundness guard, because the
 challenges hash the raw 32 bytes while the linearisation reduces them, so a proof whose transcript absorbs `nf + r`
 verifies when the check is missing, and `nullifiers[nf + r]` is a fresh slot (review F-1, forged fixture `aliasNullifier`). It refuses
-every proof evaluation `≥ r` (canonical encoding; fixture `aliasPermNext`), every Σ scalar `≥ r`, a zero challenge, and
+every proof evaluation `≥ r` (canonical encoding; fixtures `aliasPermNext` and `aliasCpEval`, a `π_k(ζ) + r`; review R2-Z-2), every Σ scalar `≥ r`, a zero challenge, and
 every field word of an entry `≥ r` before the verify (`NotAField`). A proof of another length than its circuit's (ZAP-70: 1,984 + 32 bytes per committed value) is `BadProof`. **Per element**
 (Codex ALL-13; a failed check is `BadProof`, or the entry's Σ / PoK error, never a read of a precompile's failure as a
 value, ZAP-37):
@@ -215,7 +215,9 @@ after every absorb and the challenge of each transcript, reproduced by two imple
 with no committed value (the ragequits, a withdraw without the auditor link), 2,016 B with one (the deposit's `v`, a
 public-amount withdraw's `label`, a hidden withdraw's `w`), 2,048 B with two (a hidden withdraw's `w` and `label`). The
 absorb order is ZAP-35's, each `cCp_k` after the public inputs and before `β`, each `π_k(ζ)` after `permNext` and
-before `v`.
+before `v`. **The LegoGroth16 deposit proof** (the key library of that option; review R2-Z-1): `A` (`G1`), `B` (`G2`),
+`C` (`G1`), `D` (`G1`, the committed value's commitment), in that order with ZAP-36's encodings: 128 + 256 + 128 + 128 =
+640 B; another length is `BadProof`.
 
 <a id="ZAP-38"></a>**ZAP-38 — The commitment.** CP-PLONK (the default): `cCp = [π(τ)]_1 = v·B_1 + r_0·B_2 + r_1·B_3` with `π = v·L_j +
 (r_0 + r_1·X)·Z_H`, `B_1 = [L_j(τ)]_1`, `B_2 = [Z_H(τ)]_1`, `B_3 = [τ·Z_H(τ)]_1`, `j` the row of the committing gate,
@@ -235,7 +237,8 @@ next powers of `v` after the ten (`v^10`, `v^11`). Two committed values (the hid
 auditor link, `label`) are two columns, each with its own row `j_k`, base `B_1^k = [L_{j_k}(τ)]_1`, commitment,
 evaluation and opening PoK, absorbed and opened in ZAP-64's order (`cCpW`, then `link.cCp`). **Required conditions**
 (spec review F-3), each a rule with the test that can fail when it is broken (spec review R-9; §14): conditions 1 and 2 by
-forged proofs (fixtures, as `aliasNullifier`); condition 3 by a transcript KAT and a verifier mutant that moves the
+forged proofs (fixtures, as `aliasNullifier`; for condition 1 a verifier mutant that takes `π_k(ζ)` into `PI(ζ)`
+without its `v^10` / `v^11` batch term, killed by a proof whose `π_k(ζ)` is not `cCp_k`'s opening, review R2-Z-2); condition 3 by a transcript KAT and a verifier mutant that moves the
 absorb after `β`; condition 4 by a mutant that drops the Σ call, killed per link by an honest-prover fixture with an
 in-span `cCp`, a valid proof and a valid opening PoK that commit another value than the linked one (deposit `v′ ≠ v` of
 `C_out`: `BadSigma`; credit `w′ ≠ w` of `cW`: `BadCreditSigma`; auditor link `label′ ≠` the ciphertext's:

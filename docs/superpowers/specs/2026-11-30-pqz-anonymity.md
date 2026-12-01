@@ -491,18 +491,34 @@ Every signer wrapper (`ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-
 derivation and delivery rows in its own test, as it reads the PQZ rows today. A changed row moves every reader in one
 commit.
 
-**Generation order** (owner 2026-12-01, reviews X-3, X-7; fixed before any vector is generated): the hash generator
-(PQP-10) → `clientkeys` (`π`, labels, `pk_pool` from the set's name, the typed rows with every `ctx` and step 1's folded
-`memoHash`) → `pqz-core`'s generator, which reads those rows and recomputes none, then the pool ids, the self-test pairs
-and `POOL_SELFTEST`. Readers added: `pqz-core`'s generator and `pqz_kat.py` read the derivation and typed rows;
-`scaas-pqz-verifier` and the deploy script read `pk_pool`'s row. **Rows that carry proof bytes** (reviews P-11, X-12):
-every variant at the design set under the Cauchy matrix; one variant per op at the two other sets and under the
-Poseidon2 matrix; the self-test pairs. Every other row carries the statement and the `keccak256` of its fixed-seed
-proof, which `--check` regenerates; a negative is its positive's proof with a named mutation the reader applies, not
-stored bytes. **Dispatch negatives** (reviews P-8, X-16), each with its positive control, for every reader of the
-statement rows (the precompile, `pqz-offchain`): a valid `WITHDRAW` `A1` proof with only its opTag swapped to
-`WITHDRAW-COMMIT` at the equal length; the op byte changed; the other matrix's pool id; a pool op under `PQZH_ID` and
-under `PQZL_ID`; op 3 under each pool id; and a verifier mutant that dispatches by length alone, killed by them.
+**Generation order** (owner 2026-12-01, reviews X-3, X-7, X-7-reopen; fixed before any vector is generated), in
+stages, each reading only the rows of the stages before it and recomputing none:
+1. `gen_set.py` (the pool ids, word 32 of every statement, from their labels) and the hash generator (PQP-10);
+   `POOL_SELFTEST`'s constants need only these two.
+2. `clientkeys`: the derivations (`π`, labels, `pk_pool` from the set's name, every seed).
+3. `pqz-core`'s generator, stage 1: the note values and every ciphertext from stage 2's seeds (the link's `(u_l, v_l)`
+   among them: `clientkeys` carries no PQZ arithmetic).
+4. `clientkeys`: the sealed openings (their AAD takes stage 3's packed ciphertext parts), then the typed rows: every
+   `ctx` (op 14's `linkHash`, step B's `openingsHash`), step 1's folded `memoHash`, the verdict rows (`poolPsid` by entry).
+5. `pqz-core`'s generator, stage 2: the statements and proofs, the self-test pairs and their digest.
+
+Readers added: `pqz-core`'s generator and `pqz_kat.py` read the derivation and typed rows; `scaas-pqz-verifier` and
+the deploy script read `pk_pool`'s row. **Rows that carry proof bytes** (reviews P-11, X-12): every variant at the
+design set under the Cauchy matrix; one variant per op at the two other sets and under the Poseidon2 matrix; the
+self-test pairs; the cheat-witness proofs below. Every other positive row carries the statement and the `keccak256` of
+its fixed-seed proof, which `--check` regenerates.
+
+**Negatives, two kinds** (review R2-P-1). (a) **Byte mutations** the reader applies to a positive's proof or statement
+(a named mutation, no stored bytes): they test the decoder, the pre-checks and the transcript binding, and nothing
+else, since the transcript absorbs `op`, the length and the whole statement (PQP-52). (b) **Cheat-witness proofs**:
+stored bytes at the design set, made by the `test-hooks` prover from a witness that breaks exactly one constraint, one
+per new constraint of §15's list ("one negative and one mutant each"; Zether's ZAP-73 rule, same form); each kills its drop-the-constraint mutant, which no
+byte mutation can. **Dispatch** (reviews P-8, X-16), each with its positive control, for every reader of the statement
+rows (the precompile, `pqz-offchain`): byte mutations (the op byte changed; the other matrix's pool id; a pool op under
+`PQZH_ID` and under `PQZL_ID`; op 3 under each pool id); a cheat-witness proof made by circuit X over a statement
+carrying tag Y at the equal length (`WITHDRAW` `A1` against `WITHDRAW-COMMIT`), accepted by a verifier mutant that
+dispatches by length alone and refused by the real one; and both rows of each shared-length pair (PQP-53) are
+positives.
 
 ## 16. Flows
 
@@ -1090,9 +1106,9 @@ the item.
 | D-V1 | VS-3 | The op map: step 1 (`mtxPoolDepositHidden`, class `transfer`) is op byte 1; ops 8–14 are the pool entries by class (PQP-63). | PQP-62, PQP-63 | ALL-16, RR-12 | SPECIFIED in VS-3 (the pool entry map) |
 | D-V2 | VS-18 steps 6, 7 | The statement rebuilt by entry, its header, context word and fee word inside the rebuild (step 6); the sink key recomputed from the chain's sink seed for ops 1 and 8 (step 7, PQP-5); freshness and consumed state are the contract's, not read by the service. | PQP-61, PQP-62 | ALL-16, RR-12, R9-2 | SPECIFIED in VS-18 steps 6, 7 (the merged spec's mapping) |
 | D-V3 | — | Dropped: the request has no `verifierFee` field; the fee word is checked only inside the rebuild (VS-18 step 6, VS-25). | PQP-62 | RR-12 | dropped in the merged spec |
-| D-V4 | VS-1, VS-3, PQP-103, VS-18 step 10 | `poolNoteIn` is authenticated by a `requestSig` of the deposit record's depositor; it carries no `poolAuth` (VS-1 and VS-3's authentication table as well as PQP-103, so a conforming `requestSig` is not refused `BAD_REQUEST`). The recipient subject of a recipient-signed step B or link comes from PQP-63's pinned record, read at the pinned block **before** the subject check of VS-18 step 10 (the step-A record for step B, the nullifier record for the link; `PqzPoolLinkOpen` carries no `recipient`), so a request signed by the recorded recipient is not refused `SUBJECT_MISMATCH`. | PQP-63 | review A-2 (c), RR-12, R9-2, R10-1 | SPECIFIED in VS-1, VS-3, VS-18 steps 8 and 10, PQP-103 |
+| D-V4 | VS-1, VS-3, PQP-103, VS-18 step 4 | `poolNoteIn` is authenticated by a `requestSig` of the deposit record's depositor; it carries no `poolAuth` (VS-1 and VS-3's authentication table as well as PQP-103, so a conforming `requestSig` is not refused `BAD_REQUEST`). The recipient subject of a recipient-signed step B or link comes from PQP-63's pinned record, read at the pinned block **before** the subject check of VS-18 step 4 (the step-A record for step B, the nullifier record for the link; `PqzPoolLinkOpen` carries no `recipient`), so a request signed by the recorded recipient is not refused `SUBJECT_MISMATCH`. | PQP-63 | review A-2 (c), RR-12, R9-2, R10-1 | SPECIFIED in VS-1, VS-3, VS-18 step 4, PQP-103 |
 | D-V5 | — | Dropped with the descriptor: no per-signer committed assertion bound; a result is bounded by VS-34's 64 KiB in its record's encoding, an input signature by VS-5's `sig_max`. | PQP-62, §10 | R3-7, R4-6 | dropped in the merged spec; the SDK's §10 pricing realigned in the SDK round |
-| D-V6 | PQP-99 | Assembly drops a part over its member's committed bound; its predicate is the ordinary `requireAuthorized` check (`UARegistry._msig`: enabled and accepted members in increasing slot order, the weight before the last member below the threshold, the total at least the threshold, no minimality), which its shortest index prefix reaching the threshold meets. The R4 minimality instruction is withdrawn. | §10, PQP-94 | R4-6, R5-1, R6-4 | SPECIFIED in PQP-99 |
+| D-V6 | PQP-99 | Client side, assembly drops a part over VS-34's 64 KiB (the committed bound went with D-V5; review X-6-reopen); its predicate is the ordinary `requireAuthorized` check (`UARegistry._msig`: enabled and accepted members in increasing slot order, the weight before the last member below the threshold, the total at least the threshold, no minimality), which its shortest index prefix reaching the threshold meets. The R4 minimality instruction is withdrawn. | §10, PQP-94 | R4-6, R5-1, R6-4 | SPECIFIED in PQP-99 |
 | D-V7 | VS-10, VS-11, VS-34 | Results bounded by 64 KiB in the record's encoding, unpadded, no length prefix; the fit is client side (PQP-98). | §10, PQP-62 | R5-5, R6-3, R7-1 | SPECIFIED in VS-10, VS-11, VS-34 |
 | D-V8 | VS-10 | The result's JSON serialization is fixed (separators, number forms), so a client computes a framed result's size exactly. | §10 | R6-3 | SPECIFIED in VS-10 (the JSON form) |
 | D-V9 | VS-21, VS-23, PQP-100 | After a request's `expiresAt` a client may keep collecting delayed parts by id for a verdict digest whose `validUntil` and epoch are current, while it sends a replacement request; results are retained to `max(verdictValidUntil, expiresAt) + result_keep_secs`. | PQP-94 (a) | R7-5 | SPECIFIED in VS-21, VS-23, PQP-100, PQP-105 |

@@ -239,11 +239,11 @@ decoder, bounded by length (no recursion). **The builder takes named inputs and 
 `ctx` and step 1's folded `memoHash` word are 32-byte inputs computed by the typed-data code above it (the token on
 chain; `clientkeys` and `ua-rs` off chain, PQP-119's typed rows). **The decoder's rules**, one negative vector each
 (review P-6): every field word and coefficient `< q`; a digest eight such words; an integer word (`amount`, `fee`,
-`feeB`, `feeL`) a `be8` below `2^64`; `idx` and the link's `n` below `2^32`; the salt's two words `< q`; the `token`
+`feeB`, `feeL`) a `be8` below `2^64`; `idx` below `2^32` (the link's `n` is a witness: its bound is the circuit's, §7.8, review R2-P-2); the salt's two words `< q`; the `token`
 word's 12 leading zero bytes; the ragequit's `depositor` one 32-byte word taken as is. `pqzh`: the pool circuit builder
 from the statement alone (the spike's `Rel` / `build`; depth fixed at 32), layout L3 only in release builds (L0–L2
 stay measurement options behind a feature), the transcript `keccak256("SCAAS-PQZH-POOL-LIGERO-V1" ‖ u8(op) ‖ be32(len)
-‖ stmt)` then the Fiat–Shamir chain of the set's current `PQZH_ID` (review X-11), prover randomness from fresh OS
+‖ stmt)` then the Fiat–Shamir chain of the set's `PQZH_ID` named by its label in the pool id's digest row (reviews X-11, R2-X-2), prover randomness from fresh OS
 randomness hedged as PQZH's (a fixed seed only under `test-hooks`), fallible buffers as `pqzh_ligero::try_verify`.
 **`max_proof_len(relation, set, matrix)`** is the verifier's `max_len_exact` from the relation's row count and the
 set's preset, the verifier's first check (`1 ≤ len(proof) ≤ max_proof_len`), the inner tier beside the precompile's
