@@ -10,7 +10,7 @@ pub(crate) mod handoff;
 pub(crate) mod history;
 pub(crate) mod native;
 #[cfg(feature = "evm")]
-mod native_evm;
+pub(crate) mod native_evm;
 #[cfg(feature = "evm")]
 pub(crate) mod ops;
 #[cfg(feature = "raw-native")]

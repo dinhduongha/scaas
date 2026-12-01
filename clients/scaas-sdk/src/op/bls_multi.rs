@@ -316,6 +316,7 @@ impl Op {
                     &[("registerBlsMulti".into(), "account".into())],
                     n as u64,
                     &[],
+                    false,
                     cd.len(),
                 )?
                 .ok_or(SdkError::GasUnquoted)?;
@@ -343,7 +344,7 @@ impl Op {
     /// ([`Op::quote_register_bls_multi`]): the PoP aggregated from every member's part (`RegistrationPopInvalid` for a bad or
     /// missing one; [`Op::bls_multi_pop_part_ok`] names it), the calldata simulated from the payer (a revert sends nothing),
     /// its gas the quote's or, where more, the simulation's with the margin (G3's rule: above `Limits::max_gas`
-    /// `SignedGasAboveCap`, above the chain's per-transaction cap `GasAboveTxCap`, a cost above the caps `FeeAboveCap`), then
+    /// `SignedGasAboveCap`, above the regular or the total cap `GasAboveTxCap`, a cost above the caps `FeeAboveCap`), then
     /// sent; returns the transaction's id. A registration is not an operation row: it holds no lane, and a repeat lands
     /// the identical record or reverts (CTR-UA-07). `SubmitPathNone` for another path; the quote's caps as [`Op::submit`].
     pub async fn register_bls_multi(
@@ -383,14 +384,14 @@ impl Op {
                 // exceeds the quote's (the PoP check's gas pre-check, the verifier's whole `POP_GAS`, needs more than a small
                 // group uses), within the caps
                 let gas = quote.gas_limit.max(super::gas::with_margin(est));
-                if gas > sdk.limits.max_gas {
+                if sdk.limits.max_gas.is_some_and(|m| gas > m) {
                     return Err(SdkError::SignedGasAboveCap);
                 }
                 // the raise is the gas the PoP check asks up front: regular gas
                 let regular = quote.regular_gas.saturating_add(gas - quote.gas_limit);
                 let (chain_profile, _, _) = evm(&sdk, &chain)?;
                 let block = pool.block_gas().await.map_err(sim)?;
-                super::quote::above_caps(&chain_profile, regular, gas, block.limit)?;
+                super::quote::above_caps(&sdk.limits, &chain_profile, regular, gas, block.limit)?;
                 half_block(&chain_profile, gas, block.limit)?;
                 let cost = super::quote::check_caps(&sdk, gas, fee)?;
                 let mut quote = SubmitQuote {

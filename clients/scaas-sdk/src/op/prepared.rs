@@ -590,11 +590,13 @@ impl Op {
             .map(dec)
             .transpose()?
             .map_or(u64::MAX, |v| u64::try_from(v).unwrap_or(u64::MAX));
-        // the signing window on the SDK's clock (T13b ruling 1): not already past, not further than the chain's window, so an
-        // endpoint's clock cannot stretch a signature's life
+        // the signing window (T13b ruling 1; the wave-2 fix round's EXTRA (k): one clock, the chain's): not already past on the
+        // chain's latest block time `now` (read above; a chain behind the device still signs, as its signing policy checks it),
+        // not further than the window from the earlier of that time and the SDK's clock, so an endpoint whose clock runs ahead
+        // cannot stretch a signature's life (it can only refuse)
         if env.contains_key("validUntil") {
-            let wall = sdk.now();
-            if expires_at <= wall || expires_at > wall.saturating_add(sdk.window(&d.chain)) {
+            let start = now.min(sdk.now());
+            if expires_at <= now || expires_at > start.saturating_add(sdk.window(&d.chain)) {
                 return Err(SdkError::ValidUntilRefused);
             }
         }

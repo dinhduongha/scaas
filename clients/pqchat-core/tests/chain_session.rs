@@ -270,10 +270,10 @@ async fn chain_sessions_epochs_removal_leave() {
 }
 
 /// A 20-member session: the wraps in as many writes as the SDK's quote shows fit, complete only at the last wrap. At this
-/// anvil's block gas limit the first write carries 19 wraps under 2^24 and `addWraps` the 20th: the home keeps the
-/// creator's ML-DSA-65 signature (`sstore2`, the default, CTR-CHAT-23), whose code deposit takes the 20th wrap's room
-/// (16,566,456 for 19 wraps measured 2026-11-23; before the setting all 20 fit one write, 16.2 M measured 2026-11-22). At
-/// lower block limits, chosen from the first write's figure (the client assumes none), the first write carries fewer.
+/// anvil's block gas limit (200 M) all 20 fit one write: EIP-7825 under EIP-8037 caps the regular gas only (ARCH-POS-33),
+/// and the write's regular bound is under 2^24 (until the anvil 1.9.0 gate, 2^24 held the whole: 19 wraps, then 1). At
+/// lower block limits, chosen from the first write's figure (the client assumes none), the first write carries fewer; the
+/// review of a write with every wrap that does not fit carries no quote, the confirm sends the chunks.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate pqc-chain)"]
 async fn chain_twenty_members_in_chunks() {
@@ -283,6 +283,7 @@ async fn chain_twenty_members_in_chunks() {
     let refs: Vec<&Me> = ms.iter().collect();
     let mut whole = 0;
     let mut runs = vec![];
+    let (mut last_sid, mut last_head): (Option<String>, Option<String>) = (None, None);
     for nonce in 1u64..=3 {
         // the whole session's gas, then three quarters of it, then nine sixteenths
         let limit = match nonce {
@@ -310,12 +311,14 @@ async fn chain_twenty_members_in_chunks() {
         if nonce == 1 {
             whole = gas[0];
         }
+        last_sid = Some(b.session_id.clone());
+        last_head = Some(b.epoch_id.clone());
         runs.push((first, gas.len()));
     }
     assert_eq!(
         runs[0],
-        (19, 2),
-        "at this anvil's limit: 19 wraps and the kept signature, then 1"
+        (20, 1),
+        "at this anvil's limit: every wrap in one write (the regular gas under 2^24)"
     );
     assert!(
         runs[1].1 > 1 && runs[2].1 > 1,
@@ -325,4 +328,33 @@ async fn chain_twenty_members_in_chunks() {
         runs[2].0 < runs[1].0,
         "the lower limit gave no smaller chunk: {runs:?}"
     );
+    // review R4-C-2, owner 2026-12-01 (option (a)): a flat rekey is quoted from the reference table's `app_3 rekey` row,
+    // derived from forge's rekey rows (PqChatGas.t.sol), its regular bound the row's regular part, not the estimate held
+    // whole (which refused this rekey of 20 members: `GasAboveTxCap`, nothing sent). The record carries wraps beside it (13
+    // here: the signer's ML-DSA-65 check on the cached path, 6.1 M, and the 50 % margin share the cap), the rest by
+    // `addWraps`.
+    l.block_gas(200_000_000);
+    let s = sref(&l, last_sid.as_deref().unwrap());
+    let ep = pq
+        .open_epoch(
+            &s,
+            last_head.as_deref().unwrap(),
+            &ms[0].key,
+            &ms[0].ua,
+            None,
+        )
+        .await
+        .unwrap();
+    let b = confirmed(
+        &pq,
+        pq.rekey(&s, &ep, rekey(&l, &ms[0], 10, &refs, &[&ms[0]]))
+            .await,
+    )
+    .await
+    .unwrap();
+    assert_eq!(b.epoch.members.len(), 20);
+    let first = b.sent;
+    assert!(first > 0, "a rekey of 20 members: the record not alone");
+    let (_, gas) = land_all(&l, &pq, b).await;
+    println!("[t5] a rekey of 20 members: the first with {first} wraps, gas limits {gas:?}");
 }

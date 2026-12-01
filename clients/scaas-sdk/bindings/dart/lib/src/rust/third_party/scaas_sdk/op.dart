@@ -105,18 +105,25 @@ abstract class Op implements RustOpaqueInterface {
   /// when the tables lack its base or its verify row (owner 2026-11-19); the quote names it `App` for both. For
   /// `mtxExecute` (owner 2026-11-19, ruling 5) the figure is instead its inner call's, added to the wallet's rows (never a
   /// total; without the rows the operation is unquoted, and `quote` without a figure leaves it unquoted: a self-relay is
-  /// `GasUnquoted`, a relayed quote reports `gas: None`). A figure above `Limits::max_gas` is `FeeAboveCap`.
+  /// `GasUnquoted`, a relayed quote reports `gas: None`). A figure above `Limits::max_gas` is `GasAboveTxCap`.
   Future<SubmitQuote> quoteWithGas({
     required ArcPrepared prepared,
     required SubmitPath path,
     required BigInt gas,
   });
 
+  /// Why a self-relay's simulation refused the operation (`InFlight { SimRefused }`; the wave-2 fix round's EXTRA (i)): the
+  /// endpoint's revert text, the contract's error as the node decodes it (`MissingRole(1, …)`) else its data, or the gas it
+  /// needed above the signed limit; at most 512 characters, an endpoint's words (shown, never parsed), cut and stripped of
+  /// control and format characters on read too, whatever the row holds (reviews R2-E-1, R2-F-1, R3-E-1). `None` for an operation never refused
+  /// so (an import's reason is dropped at the import). `Argument`: no such operation.
+  Future<String?> refusal({required String op});
+
   /// `registerBlsMulti` of the group `key_data` (`0x` hex) on `chain` by the self-relay `quote`
   /// ([`Op::quote_register_bls_multi`]): the PoP aggregated from every member's part (`RegistrationPopInvalid` for a bad or
   /// missing one; [`Op::bls_multi_pop_part_ok`] names it), the calldata simulated from the payer (a revert sends nothing),
   /// its gas the quote's or, where more, the simulation's with the margin (G3's rule: above `Limits::max_gas`
-  /// `SignedGasAboveCap`, above the chain's per-transaction cap `GasAboveTxCap`, a cost above the caps `FeeAboveCap`), then
+  /// `SignedGasAboveCap`, above the regular or the total cap `GasAboveTxCap`, a cost above the caps `FeeAboveCap`), then
   /// sent; returns the transaction's id. A registration is not an operation row: it holds no lane, and a repeat lands
   /// the identical record or reverts (CTR-UA-07). `SubmitPathNone` for another path; the quote's caps as [`Op::submit`].
   Future<String> registerBlsMulti({
@@ -135,7 +142,8 @@ abstract class Op implements RustOpaqueInterface {
   /// signer's kind and unsigned length (written before Q5), or neither `signed` nor `sent` (an `imported` one before
   /// [`Op::follow_imported`]): `Argument`.
   /// A followed imported gateway operation self-relayed is `ConfirmationMissing` (review B-2: the payer would sign the
-  /// export author's `contract` and `calldata`): [`Op::resend_imported`].
+  /// export author's `contract` and `calldata`): [`Op::resend_imported`]. A self-relay refused at its simulation whose
+  /// nonce, given back, a later write of its payer took in this session: `PreparedStale` (review R2-B-1).
   Future<void> resend({required String op, required SubmitQuote quote});
 
   /// [`Op::resend`] of a followed imported gateway operation self-relayed by a payer (review B-2): `confirm` names the
@@ -447,9 +455,10 @@ class SubmitQuote {
   /// the self-relay transaction's gas limit (`gas`); 0 on the gateway path, where the holder sends no transaction
   final BigInt gasLimit;
 
-  /// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; controller call, owner auto-run 2026-11-19): the part
-  /// held to the chain profile's `tx_gas_cap` (EIP-7825 caps the regular gas only), the whole `gas_limit` where the split is not
-  /// known (a native send's estimate, an app's figure); 0 on the gateway path
+  /// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-33): the part held to the regular cap
+  /// (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
+  /// `gas_limit` where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
+  /// as the base; 0 on the gateway path
   final BigInt regularGas;
 
   /// what the operation costs in gas, with the margin, on every path (owner 2026-11-19): on a relayed path for the user and

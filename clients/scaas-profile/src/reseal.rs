@@ -25,7 +25,7 @@ use crate::hidden::{seal_label, search, taken, unchanged};
 use crate::names::random_vec;
 use crate::profile::{open_code, read_envelope, remove_dir, remove_file, sync_dir, OpenProfile};
 use crate::settings::ProfileSettings;
-use crate::{keychain_name, Error, Head};
+use crate::{keychain_name, Error, Head, ProfileEvent};
 use base64::Engine;
 use scaas_ua::wallet::ProfileKeys;
 use std::sync::Arc;
@@ -252,9 +252,15 @@ impl OpenProfile {
         if let (Some(kc), State::Unprotected) = (&self.keychain, env.state) {
             let _ = kc.put(&keychain_name(&info.id, "protected"), b"1");
         }
-        // spec §7.6: a passphrase change and a KDF raise drop the platform wrap (the new envelope has none) and its key
+        // spec §7.6: a passphrase change and a KDF raise drop the platform wrap (the new envelope has none) and its key; a
+        // failed delete is said (review A-7, plan W7), and the next protected open removes the item
         if let (Some(kc), Some(_)) = (&self.keychain, &env.platform) {
-            let _ = kc.delete(&keychain_name(&info.id, "unlock"));
+            if kc
+                .delete_if_there(&keychain_name(&info.id, "unlock"))
+                .is_err()
+            {
+                core.event(ProfileEvent::ProfileKeychainStale);
+            }
         }
         if self.died(Step::Committed) {
             return Err(Error::VaultIo);

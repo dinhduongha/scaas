@@ -30,6 +30,10 @@ pub struct FakeNet {
     pub wrap_cap: Mutex<Option<usize>>,
     /// CLI-SDK-36: every signing call the crate made through the port
     pub signs: AtomicU64,
+    /// review C-2: each prepare's item and whether it named the record's signer (the gas rows then bound its regular gas)
+    pub signers: Mutex<Vec<(String, bool)>>,
+    /// each `prepare_measured`'s item and the tree rows' figure it passed (owner 2026-12-01, the tree-creation ruling)
+    pub measured: Mutex<Vec<(String, scaas_sdk::pqchat_tree::PqGas)>>,
     /// the quotes asked before a signature: (contract, item, arguments)
     pub quotes: Mutex<Vec<(String, String, Value)>>,
     /// the writes relayed by the gateways: (contract, item, arguments)
@@ -80,6 +84,22 @@ pub fn call(chain: &str, contract: &str, payer: &KeyRef) -> AppCall {
 impl FakeNet {
     pub fn new() -> Self {
         Self::default()
+    }
+    /// Review C-2 (`pqchat-core.md` "Gas rows of a payer's call"): every prepare recorded names the record's signer exactly
+    /// when its item is a flat creation or a rekey; an item outside the documented table fails; each of `items` was prepared.
+    pub fn assert_signer_table(&self, items: &[&str]) {
+        let s = self.signers.lock().unwrap();
+        for (item, named) in s.iter() {
+            let want = match item.as_str() {
+                "IPqChat.createSession" | "IPqChat.rekey" => true,
+                "IPqChat.addWraps" | "IPqChat.storeMessage" | "IPqChat.postMessage" => false,
+                other => panic!("{other}: not in the documented table"),
+            };
+            assert_eq!(*named, want, "{item}: the signer named");
+        }
+        for i in items {
+            assert!(s.iter().any(|(x, _)| x == i), "{i} not prepared");
+        }
     }
     /// `(contract, item, args)` answered `out`. A `storedRange` page answered at `offset` raises the hint's `storedCount` to
     /// `offset` + its length (the store as its pages show it; a test answers `storedCount` itself afterwards to differ).
@@ -207,8 +227,13 @@ impl Net for FakeNet {
         item: &'static str,
         args: Value,
         payer: &KeyRef,
+        signer: Option<&KeyRef>,
     ) -> Result<AppCall, PqChatError> {
         let n = args["wraps"].as_array().map_or(0, Vec::len);
+        self.signers
+            .lock()
+            .unwrap()
+            .push((item.into(), signer.is_some()));
         self.writes
             .lock()
             .unwrap()
@@ -216,6 +241,25 @@ impl Net for FakeNet {
         if self.wrap_cap.lock().unwrap().is_some_and(|c| n > c) {
             return Err(PqChatError::Sdk(scaas_sdk::SdkError::GasAboveTxCap));
         }
+        if !self.accept.load(Ordering::SeqCst) {
+            return Err(PqChatError::Internal);
+        }
+        Ok(call(chain, contract, payer))
+    }
+    async fn prepare_measured(
+        &self,
+        chain: &str,
+        contract: &str,
+        item: &'static str,
+        args: Value,
+        payer: &KeyRef,
+        gas: scaas_sdk::pqchat_tree::PqGas,
+    ) -> Result<AppCall, PqChatError> {
+        self.measured.lock().unwrap().push((item.into(), gas));
+        self.writes
+            .lock()
+            .unwrap()
+            .push((contract.to_ascii_lowercase(), item.into(), args));
         if !self.accept.load(Ordering::SeqCst) {
             return Err(PqChatError::Internal);
         }
@@ -230,10 +274,16 @@ impl Net for FakeNet {
         _payer: &KeyRef,
         _signer: &KeyRef,
     ) -> Result<AppQuote, PqChatError> {
+        let n = args["wraps"].as_array().map_or(0, Vec::len);
         self.quotes
             .lock()
             .unwrap()
             .push((contract.to_ascii_lowercase(), item.into(), args));
+        // review R4-C-1: a write above the fake's cap is refused at its quote too, as the SDK's figure refuses one that does
+        // not fit one transaction
+        if self.wrap_cap.lock().unwrap().is_some_and(|c| n > c) {
+            return Err(PqChatError::Sdk(scaas_sdk::SdkError::GasAboveTxCap));
+        }
         Ok(AppQuote {
             review: vec![],
             quote: None,
@@ -275,6 +325,9 @@ impl Net for FakeNet {
 pub struct Counting {
     pub inner: std::sync::Arc<dyn Net>,
     pub signs: AtomicU64,
+    /// review B-3-open: every quote before a signature refused as a figure above the chain's caps (`GasAboveTxCap`), as the
+    /// flat session's row refuses a tree creation it does not describe
+    pub quotes_refused: AtomicBool,
 }
 
 #[async_trait]
@@ -316,8 +369,24 @@ impl Net for Counting {
         item: &'static str,
         args: Value,
         payer: &KeyRef,
+        signer: Option<&KeyRef>,
     ) -> Result<AppCall, PqChatError> {
-        self.inner.prepare(chain, contract, item, args, payer).await
+        self.inner
+            .prepare(chain, contract, item, args, payer, signer)
+            .await
+    }
+    async fn prepare_measured(
+        &self,
+        chain: &str,
+        contract: &str,
+        item: &'static str,
+        args: Value,
+        payer: &KeyRef,
+        gas: scaas_sdk::pqchat_tree::PqGas,
+    ) -> Result<AppCall, PqChatError> {
+        self.inner
+            .prepare_measured(chain, contract, item, args, payer, gas)
+            .await
     }
     async fn submit(&self, call: AppCall) -> Result<String, PqChatError> {
         self.inner.submit(call).await
@@ -331,9 +400,22 @@ impl Net for Counting {
         payer: &KeyRef,
         signer: &KeyRef,
     ) -> Result<AppQuote, PqChatError> {
+        if self.quotes_refused.load(Ordering::SeqCst) {
+            return Err(PqChatError::Sdk(scaas_sdk::SdkError::GasAboveTxCap));
+        }
         self.inner
             .quote(chain, contract, item, args, payer, signer)
             .await
+    }
+    async fn review(
+        &self,
+        chain: &str,
+        contract: &str,
+        item: &'static str,
+        args: Value,
+        payer: &KeyRef,
+    ) -> Result<AppQuote, PqChatError> {
+        self.inner.review(chain, contract, item, args, payer).await
     }
     async fn sign(&self, u: Unsigned) -> Result<Signature, PqChatError> {
         self.signs.fetch_add(1, Ordering::SeqCst);

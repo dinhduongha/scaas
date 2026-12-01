@@ -26,4 +26,3 @@ public enum FfiConverterSequenceTypeMsigSlot implements FfiConverterRustBuffer<j
 
 
 
-

@@ -53,8 +53,11 @@ impl Net for Counted {
         item: &'static str,
         args: Value,
         payer: &KeyRef,
+        signer: Option<&KeyRef>,
     ) -> Result<AppCall, PqChatError> {
-        self.inner.prepare(chain, contract, item, args, payer).await
+        self.inner
+            .prepare(chain, contract, item, args, payer, signer)
+            .await
     }
     async fn submit(&self, call: AppCall) -> Result<String, PqChatError> {
         self.inner.submit(call).await

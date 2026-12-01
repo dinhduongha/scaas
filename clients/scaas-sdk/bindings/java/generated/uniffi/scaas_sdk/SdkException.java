@@ -316,8 +316,8 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
-     * An operation's `validUntil` already past on the SDK's clock, or further ahead than the chain's window (owner 2026-11-19,
-     * T13b ruling 1).
+     * An operation's `validUntil` already past on the chain's latest block time, or further ahead than the chain's window from
+     * the earlier of that time and the SDK's clock (owner 2026-11-19, T13b ruling 1; its Change of 2026-11-30).
      */
     public static class ValidUntilRefused extends SdkException {
       public ValidUntilRefused(java.lang.String message) {
@@ -790,6 +790,25 @@ public class SdkException extends java.lang.Exception {
      */
     public static class ProfileHiddenAmbiguous extends SdkException {
       public ProfileHiddenAmbiguous(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a user profile setting's credential names an environment variable that is not set (review B-3, plan W7)
+     */
+    public static class CredentialMissing extends SdkException {
+      public CredentialMissing(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * a user profile setting's credential file is not a regular file, cannot be read, is above 64 KiB or is group- or
+     * world-readable (review B-3, plan W7)
+     */
+    public static class CredentialFileReadable extends SdkException {
+      public CredentialFileReadable(java.lang.String message) {
         super(message);
       }
     }

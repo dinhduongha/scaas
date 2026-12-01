@@ -36,6 +36,7 @@ public enum FfiConverterTypeEvent implements FfiConverterRustBuffer<Event> {
         case 12 -> new Event.ProfileIndexMismatch();
         case 13 -> new Event.ProfileRollback();
         case 14 -> new Event.ProfileDamaged();
+        case 15 -> new Event.ProfileKeychainStale();
         default ->
           throw new java.lang.RuntimeException("invalid enum value, something is very wrong!");
       };
@@ -86,6 +87,8 @@ public enum FfiConverterTypeEvent implements FfiConverterRustBuffer<Event> {
           case Event.ProfileRollback() ->
             (4L);
           case Event.ProfileDamaged() ->
+            (4L);
+          case Event.ProfileKeychainStale() ->
             (4L);
         };
     }
@@ -149,6 +152,9 @@ public enum FfiConverterTypeEvent implements FfiConverterRustBuffer<Event> {
         }
         case Event.ProfileDamaged() -> {
           buf.putInt(14);
+        }
+        case Event.ProfileKeychainStale() -> {
+          buf.putInt(15);
         }
       };
     }

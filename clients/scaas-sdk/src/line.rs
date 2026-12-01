@@ -27,6 +27,8 @@ mod abi {
         function uaCount(uint16 kind) external view returns (uint256);
         function uaPage(uint16 kind, uint256 start, uint256 n) external view returns (bytes32[]);
         function pqzKeyOf(bytes32 ua) external view returns (uint64 version, address ptr, bytes32 pqzPopHash, bool proven);
+        function verifierOf(uint16 kind) external view returns (address);
+        function PRECOMPILE() external view returns (address);
     }
 }
 use abi::*;
@@ -95,6 +97,40 @@ async fn view<C: SolCall>(
         .with_input(c.abi_encode());
     let out = pool.call_tx(tx).await.map_err(sim)?;
     C::abi_decode_returns(&out).map_err(|_| SdkError::AbiMismatch)
+}
+
+/// Whether the chain profile's `registry` checks an ML-DSA signature on its cached path (wave-2 review X-1; ARCH-POS-18: a chain
+/// without the kind's precompile checks it in software, as `cacheExpandedKey`'s path): each distinct ML-DSA kind of `kinds`
+/// read at its own verifier (`verifierOf(kind)`, then its `PRECOMPILE()`), cached when any one names none (review R2-X-3: the
+/// precompile is per verifier). `false` without an ML-DSA kind in `kinds`; `true` without a registry to read (review R2-B-2)
+/// and when a read fails or does not decode (the `cache` rows then, which the reference table does not carry: no figure, the
+/// estimate whole, the safe side).
+pub(crate) async fn mldsa_cached(pool: &EvmPool, registry: Option<&str>, kinds: &[u16]) -> bool {
+    let mut ml: Vec<u16> = kinds
+        .iter()
+        .copied()
+        .filter(|k| scaas_ua::mldsa_cache::parts(*k) > 0)
+        .collect();
+    ml.sort_unstable();
+    ml.dedup();
+    if ml.is_empty() {
+        return false;
+    }
+    let Some(r) = registry.and_then(|r| r.parse::<Address>().ok()) else {
+        return true;
+    };
+    for kind in ml {
+        let Ok(v) = view(pool, r, verifierOfCall { kind }).await else {
+            return true;
+        };
+        if view(pool, v, PRECOMPILECall {})
+            .await
+            .map_or(true, |p| p == Address::ZERO)
+        {
+            return true;
+        }
+    }
+    false
 }
 
 /// The target of a registration of `kind` on the bound `registry` (§12): `kindHome(kind)`. `RegistrationKindDisabled`

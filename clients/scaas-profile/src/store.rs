@@ -1019,7 +1019,7 @@ impl Core {
         Ok(Some((rev, pt, rolled)))
     }
 
-    fn event(&self, e: ProfileEvent) {
+    pub(crate) fn event(&self, e: ProfileEvent) {
         self.events
             .lock()
             .unwrap_or_else(PoisonError::into_inner)

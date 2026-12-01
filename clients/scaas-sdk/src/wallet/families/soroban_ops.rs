@@ -704,6 +704,7 @@ fn new_id() -> Result<String, SdkError> {
 
 fn row_of(p: &SorobanPrepared, c: &Checked, id: &str, path: &str, state: &str) -> Row {
     Row {
+        refusal: None,
         op: id.into(),
         chain: p.chain.clone(),
         entry: p.entry.clone(),
@@ -1454,6 +1455,7 @@ impl Wallet {
                 // the ledger it is sent at: a status that knows no older ledger can say it never landed (review T26 B-2)
                 let sent_at = latest(sor).await?;
                 let mut row = Row {
+                    refusal: None,
                     op: id.clone(),
                     chain: q.chain.clone(),
                     entry: "payment".into(),

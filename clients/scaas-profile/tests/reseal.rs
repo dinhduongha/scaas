@@ -13,8 +13,8 @@
 )]
 
 use scaas_profile::{
-    uuid7, Error, KdfParams, OpenProfile, ProfileKeychain, ProfilePart, Profiles, ProfilesConfig,
-    Step,
+    uuid7, Error, KdfParams, OpenProfile, ProfileEvent, ProfileKeychain, ProfilePart, Profiles,
+    ProfilesConfig, Step,
 };
 use scaas_ua::wallet::ProfileKeys;
 use std::collections::HashMap;
@@ -49,10 +49,20 @@ fn tmp() -> PathBuf {
 
 /// The app's keychain; `.1` set: every delete fails (`VaultIo`), nothing removed.
 #[derive(Default)]
-struct Keychain(Mutex<HashMap<String, Vec<u8>>>, AtomicBool);
+/// A platform keychain: `.1` fails every delete; `.2` answers the delete of an item that is not there with an error (a
+/// native keychain's usual answer, review R2-C-1); `.3` fails the read of a platform key (`…unlock`; review R3-C-2).
+struct Keychain(
+    Mutex<HashMap<String, Vec<u8>>>,
+    AtomicBool,
+    AtomicBool,
+    AtomicBool,
+);
 
 impl ProfileKeychain for Keychain {
     fn get(&self, name: &str) -> Result<Option<Vec<u8>>, Error> {
+        if self.3.load(SeqCst) && name.ends_with(".unlock") {
+            return Err(Error::VaultIo);
+        }
         Ok(self.0.lock().unwrap().get(name).cloned())
     }
     fn put(&self, name: &str, bytes: &[u8]) -> Result<(), Error> {
@@ -63,8 +73,10 @@ impl ProfileKeychain for Keychain {
         if self.1.load(SeqCst) {
             return Err(Error::VaultIo);
         }
-        self.0.lock().unwrap().remove(name);
-        Ok(())
+        match self.0.lock().unwrap().remove(name) {
+            None if self.2.load(SeqCst) => Err(Error::VaultIo),
+            _ => Ok(()),
+        }
     }
 }
 
@@ -490,8 +502,9 @@ fn lock_waits_for_a_reseal_in_flight() {
 }
 
 /// Review A-7 (spec §7.3, §7.6): a passphrase change drops the platform wrap and the keychain's `unlock` item; when that
-/// delete fails the change still commits, and the next protected open of an envelope with no wrap removes the item
-/// (best-effort, as the `protected` marker is repaired there). Twin: a delete that works removes it at the change.
+/// delete fails the change still commits, says so (`ProfileKeychainStale`, plan W7), and the next protected open of an
+/// envelope with no wrap removes the item (best-effort, as the `protected` marker is repaired there). Twin: a delete that
+/// works removes it at the change, no event.
 #[test]
 fn platform_key_left_by_a_reseal_is_removed_at_open() {
     let _k = kdf_lock();
@@ -503,14 +516,81 @@ fn platform_key_left_by_a_reseal_is_removed_at_open() {
         o.enable_platform(from, &[1; 32], &[2; 32]).unwrap();
         kc.put(&unlock, b"k").unwrap();
         kc.1.store(fail, SeqCst);
+        p.drain_events();
         o.change_passphrase(from, to, Some(TEST)).unwrap();
         assert_eq!(kc.get(&unlock).unwrap().is_some(), fail, "{fail}");
+        let stale = p
+            .drain_events()
+            .contains(&ProfileEvent::ProfileKeychainStale);
+        assert_eq!(stale, fail, "the event iff the delete failed");
     }
+    // wave-2 review F-8: an open whose retry fails says it again; the next open, whose delete succeeds, does not
+    drop(o);
+    p.drain_events();
+    let o = p.open(&id, Some(PASS)).unwrap();
+    assert!(kc.get(&unlock).unwrap().is_some(), "still there");
+    assert!(p
+        .drain_events()
+        .contains(&ProfileEvent::ProfileKeychainStale));
     kc.1.store(false, SeqCst);
     drop(o);
     let o = p.open(&id, Some(PASS)).unwrap();
     assert!(kc.get(&unlock).unwrap().is_none(), "removed at the open");
+    assert!(!p
+        .drain_events()
+        .contains(&ProfileEvent::ProfileKeychainStale));
     assert!(o.info().protected);
+    // review R2-C-1: no item there, and a keychain whose delete of an absent item is an error: no event (nothing stale)
+    kc.2.store(true, SeqCst);
+    drop(o);
+    let o = p.open(&id, Some(PASS)).unwrap();
+    assert!(!p
+        .drain_events()
+        .contains(&ProfileEvent::ProfileKeychainStale));
+    // control: an item there whose delete fails is still said
+    kc.put(&unlock, b"k").unwrap();
+    kc.1.store(true, SeqCst);
+    drop(o);
+    let o = p.open(&id, Some(PASS)).unwrap();
+    assert!(p
+        .drain_events()
+        .contains(&ProfileEvent::ProfileKeychainStale));
+    // review R3-C-2: a read of the item that fails counts as there: its failed delete is said too
+    kc.3.store(true, SeqCst);
+    drop(o);
+    let _o = p.open(&id, Some(PASS)).unwrap();
+    assert!(p
+        .drain_events()
+        .contains(&ProfileEvent::ProfileKeychainStale));
+}
+
+/// Review R2-D-3-reopen: a keychain that answers the delete of an absent item with an error (a native keychain's usual
+/// answer) stops no keychain clean-up: `disable_platform` and `hide` of a profile with no platform key, and a profile's
+/// delete (every item it never wrote) succeed; the control, an item there, is deleted.
+#[test]
+fn keychain_deletes_skip_an_absent_item() {
+    let _k = kdf_lock();
+    let kc = Arc::new(Keychain::default());
+    let (p, id, o, _dir) = fresh_with(Some(kc.clone()));
+    o.set_passphrase(PASS, Some(TEST), None, None).unwrap();
+    kc.2.store(true, SeqCst);
+    let unlock = format!("scaas.profile.{id}.unlock");
+    kc.put(&unlock, b"k").unwrap();
+    o.disable_platform().unwrap();
+    assert!(kc.get(&unlock).unwrap().is_none(), "control: deleted");
+    o.disable_platform().unwrap();
+    p.hide(&o, PASS).unwrap();
+    let name = o.info().name;
+    p.delete(
+        &o,
+        name.as_bytes(),
+        Some(scaas_profile::ConfirmDeleteUnbacked {}),
+    )
+    .unwrap();
+    assert!(
+        kc.0.lock().unwrap().keys().all(|k| !k.contains(&id)),
+        "every item of the profile removed"
+    );
 }
 
 /// Review C-1 = F-1 (controller 2026-11-28 call 3; spec §7.2): part `pqchat`'s pruned-epoch watermark is carried by a re-seal

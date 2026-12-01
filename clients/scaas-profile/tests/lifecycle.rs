@@ -352,6 +352,14 @@ mod hooks {
     const PASS: &[u8] = b"correct horse battery staple";
     const TEST: KdfParams = KdfParams { m_kib: 8192, t: 1 };
 
+    /// Every test here that runs or counts an Argon2id run (`kdf_runs` is process-wide: a run of one test inside another's
+    /// count is that count's).
+    static KDF: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn kdf_lock() -> std::sync::MutexGuard<'static, ()> {
+        KDF.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     /// The entries of `p/` (sorted), the root lock and the index excluded.
     fn entries(root: &Path) -> Vec<String> {
         let mut v: Vec<String> = std::fs::read_dir(root.join("p"))
@@ -409,6 +417,7 @@ mod hooks {
     /// `ProfileUnknown`, the directory kept; its open twin deletes it (the name and passphrase found it).
     #[test]
     fn hidden_not_deleted_by_id() {
+        let _k = kdf_lock();
         let (root, kc) = (tmp(), Arc::new(Keychain::default()));
         let p = Profiles::new(cfg(&root, &kc)).unwrap();
         let h = p.create_hidden(b"secret", PASS, Some(TEST)).unwrap();
@@ -510,6 +519,7 @@ mod hooks {
     /// `ConfirmationMissing`, before any KDF and with nothing written.
     #[test]
     fn migrated_default_sealed_after_commit() {
+        let _k = kdf_lock();
         let base = tmp();
         let (root, src) = (base.join("root"), base.join("cli"));
         legacy(&src);

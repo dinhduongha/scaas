@@ -4,8 +4,8 @@
 3 V1 skipped | killed | 992a0a60e | ../../scripts/capped cargo test --locked --offline -j2 --features vectors --test e2e -- --ignored --test-threads 1 e2e_run | panicked at tests/e2e.rs:720:5:
 4 membership read from the replica | killed | 3252b5b2b dirty | ../../scripts/capped cargo test --locked --offline -j2 --features vectors --test e2e -- --ignored --test-threads 1 e2e_run | panicked at tests/e2e.rs:675:5:
 5 the home slot ignored | killed | de6442184 | ../../scripts/capped cargo test --locked --offline -j2 --features vectors --test e2e -- --ignored --test-threads 1 e2e_run | panicked at tests/e2e.rs:673:5:
-6 the counter check dropped | killed | a4c2df18e | ../../scripts/capped cargo test --locked --offline -j2 --features vectors --test e2e -- --ignored --test-threads 1 e2e_run | panicked at tests/e2e.rs:855:5:
-7 the messageId dedupe dropped | killed | a4c2df18e | ../../scripts/capped cargo test --locked --offline -j2 --features vectors --test e2e -- --ignored --test-threads 1 e2e_run | panicked at tests/e2e.rs:290:5:
+6 the counter check dropped | killed | be110c9d0 | ../../scripts/capped cargo test --locked --offline -j2 --features vectors --test e2e -- --ignored --test-threads 1 e2e_run | panicked at tests/e2e.rs:900:5:
+7 the messageId dedupe dropped | killed | be110c9d0 | ../../scripts/capped cargo test --locked --offline -j2 --features vectors --test e2e -- --ignored --test-threads 1 e2e_run | panicked at tests/e2e.rs:295:5:
 8 the replica equality skipped | killed | 3252b5b2b dirty | ../../scripts/capped cargo test --locked --offline -j2 --features vectors --test e2e -- --ignored --test-threads 1 e2e_run | panicked at tests/e2e.rs:757:5:
 9 the factory listing skipped | killed | fea2a1a6a | ../../scripts/capped cargo test --locked --offline -j2 --features vectors --test e2e -- --ignored --test-threads 1 e2e_run | panicked at tests/e2e.rs:871:5:
 10 the wrap-hash check skipped | killed | fea2a1a6a | ../../scripts/capped cargo test --locked --offline -j2 --features vectors --test e2e -- --ignored --test-threads 1 e2e_run | panicked at tests/e2e.rs:895:5:

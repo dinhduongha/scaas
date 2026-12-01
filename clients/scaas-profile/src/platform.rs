@@ -98,7 +98,7 @@ impl OpenProfile {
             write_envelope(core, &w, &mut env, &info.name, info.hidden)?;
         }
         if let Some(kc) = &self.keychain {
-            kc.delete(&keychain_name(&info.id, "unlock"))?;
+            kc.delete_if_there(&keychain_name(&info.id, "unlock"))?;
         }
         Ok(())
     }

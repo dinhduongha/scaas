@@ -18,6 +18,9 @@
 //! review 2026-11-20; PLANNED: `Arc<SecretBytes>` for them). Rust-only items (`RuntimeChoice::Adopt`, the clock, `MemoryStore`, `FileStore`, `poll`,
 //! `heavy_peak`, `authenticator`) are marked `#[frb(ignore)]` in the SDK (`frb_hint!`).
 use flutter_rust_bridge::{frb, DartFnFuture};
+
+/// The user profiles (plan W7).
+pub mod user_profile;
 pub use scaas_rpc::{Class, EndpointAuth, Policy};
 pub use scaas_sdk::account::{Account, RegistrationGas, RegistryWrite};
 pub use scaas_sdk::admin::Admin;

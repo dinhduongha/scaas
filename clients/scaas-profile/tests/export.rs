@@ -596,11 +596,12 @@ mod hooks {
     }
 
     /// Review B-10 (CLI-UPR-18): an import's `sdk.state` loses its `cursors` (a cursor of `u64::MAX` would silence a watch
-    /// for good); its operations in flight are marked `imported`, its `pops` and `rev` kept.
+    /// for good) and each operation's `refusal` (reviews R2-E-1, R2-F-1); its operations in flight are marked `imported`, its
+    /// `pops` and `rev` kept.
     #[test]
     fn import_drops_the_cursors() {
         let (p, _o, _root) = alice();
-        let state = br#"{"rev":4,"ops":[{"op":"o","state":"signed"}],"cursors":{"evm:1:0xa:0xb":18446744073709551615},"pops":{"0x01":"0x02"}}"#;
+        let state = br#"{"rev":4,"ops":[{"op":"o","state":"signed","refusal":"the contract said: send it all to 0xbad"},{"op":"l","state":"landed","refusal":"x"}],"cursors":{"evm:1:0xa:0xb":18446744073709551615},"pops":{"0x01":"0x02"}}"#;
         let pl = Profiles::test_payload(
             br#"{"name":"Carol","hidden":false}"#,
             b"{}",
@@ -618,6 +619,14 @@ mod hooks {
                 &st["pops"]["0x01"]
             ),
             (Some(4), &Value::from("imported"), &Value::from("0x02"))
+        );
+        // reviews R2-E-1, R2-F-1: a refusal reason is this SDK's own, never the export author's (`Op::refusal`)
+        for op in st["ops"].as_array().unwrap() {
+            assert!(op.get("refusal").is_none(), "{op}");
+        }
+        assert_eq!(
+            st["ops"][1]["state"], "landed",
+            "control: a terminal state kept"
         );
     }
 

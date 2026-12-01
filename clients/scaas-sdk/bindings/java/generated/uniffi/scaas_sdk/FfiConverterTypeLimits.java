@@ -8,7 +8,8 @@ public enum FfiConverterTypeLimits implements FfiConverterRustBuffer<Limits> {
   public Limits read(java.nio.ByteBuffer buf) {
     return new Limits(
       FfiConverterString.INSTANCE.read(buf),
-      FfiConverterLong.INSTANCE.read(buf),
+      FfiConverterOptionalLong.INSTANCE.read(buf),
+      FfiConverterOptionalLong.INSTANCE.read(buf),
       FfiConverterString.INSTANCE.read(buf),
       FfiConverterLong.INSTANCE.read(buf),
       FfiConverterInteger.INSTANCE.read(buf),
@@ -24,7 +25,8 @@ public enum FfiConverterTypeLimits implements FfiConverterRustBuffer<Limits> {
   public long allocationSize(Limits value) {
       return (
             FfiConverterString.INSTANCE.allocationSize(value.maxFeePerGas()) +
-            FfiConverterLong.INSTANCE.allocationSize(value.maxGas()) +
+            FfiConverterOptionalLong.INSTANCE.allocationSize(value.maxGas()) +
+            FfiConverterOptionalLong.INSTANCE.allocationSize(value.maxRegularGas()) +
             FfiConverterString.INSTANCE.allocationSize(value.maxCost()) +
             FfiConverterLong.INSTANCE.allocationSize(value.watchPollMs()) +
             FfiConverterInteger.INSTANCE.allocationSize(value.maxWatch()) +
@@ -39,7 +41,8 @@ public enum FfiConverterTypeLimits implements FfiConverterRustBuffer<Limits> {
   @Override
   public void write(Limits value, java.nio.ByteBuffer buf) {
       FfiConverterString.INSTANCE.write(value.maxFeePerGas(), buf);
-      FfiConverterLong.INSTANCE.write(value.maxGas(), buf);
+      FfiConverterOptionalLong.INSTANCE.write(value.maxGas(), buf);
+      FfiConverterOptionalLong.INSTANCE.write(value.maxRegularGas(), buf);
       FfiConverterString.INSTANCE.write(value.maxCost(), buf);
       FfiConverterLong.INSTANCE.write(value.watchPollMs(), buf);
       FfiConverterInteger.INSTANCE.write(value.maxWatch(), buf);

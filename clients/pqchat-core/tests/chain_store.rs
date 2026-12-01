@@ -150,6 +150,7 @@ async fn chain_store_post_and_read() {
             "IPqChat.postMessage",
             out.post_args(),
             &l.payer,
+            None,
         )
         .await
         .unwrap();

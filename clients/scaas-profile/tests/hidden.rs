@@ -376,8 +376,10 @@ fn search_locks_only_the_match() {
 struct NoDelete;
 
 impl ProfileKeychain for NoDelete {
-    fn get(&self, _: &str) -> Result<Option<Vec<u8>>, Error> {
-        Ok(None)
+    /// a platform key there (`…unlock`), so its delete is tried and fails (review R2-D-3-reopen: an absent item is not
+    /// deleted)
+    fn get(&self, name: &str) -> Result<Option<Vec<u8>>, Error> {
+        Ok(name.ends_with(".unlock").then(|| b"k".to_vec()))
     }
     fn put(&self, _: &str, _: &[u8]) -> Result<(), Error> {
         Ok(())

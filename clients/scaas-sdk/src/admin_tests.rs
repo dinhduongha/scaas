@@ -136,6 +136,7 @@ async fn setup() -> (Arc<Sdk>, KeyRef, Value) {
             network: "evm".into(),
             secret: sec(&private),
             vault_passphrase: sec(PASS.as_bytes()),
+            key_passphrase: None,
         })
         .await
         .unwrap();

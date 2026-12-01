@@ -361,6 +361,7 @@ func init() {
 
 	FfiConverterForeignAuthenticatorINSTANCE.register()
 	FfiConverterForeignStoreINSTANCE.register()
+	FfiConverterProfileKeychainINSTANCE.register()
 	uniffiCheckChecksums()
 }
 
@@ -616,6 +617,15 @@ func uniffiCheckChecksums() {
 		if checksum != 29446 {
 			// If this happens try cleaning and rebuilding your project
 			panic("scaas_sdk: uniffi_scaas_sdk_checksum_func_ua_line_pqz_target: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_func_user_profiles_new()
+		})
+		if checksum != 51703 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_func_user_profiles_new: UniFFI API checksum mismatch")
 		}
 	}
 	{
@@ -2114,6 +2124,15 @@ func uniffiCheckChecksums() {
 	}
 	{
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_op_follow_imported()
+		})
+		if checksum != 19103 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_op_follow_imported: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_scaas_sdk_checksum_method_op_hand_off()
 		})
 		if checksum != 2688 {
@@ -2168,6 +2187,15 @@ func uniffiCheckChecksums() {
 	}
 	{
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_op_refusal()
+		})
+		if checksum != 33165 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_op_refusal: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_scaas_sdk_checksum_method_op_register_bls_multi()
 		})
 		if checksum != 57695 {
@@ -2182,6 +2210,15 @@ func uniffiCheckChecksums() {
 		if checksum != 18971 {
 			// If this happens try cleaning and rebuilding your project
 			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_op_resend: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_op_resend_imported()
+		})
+		if checksum != 41129 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_op_resend_imported: UniFFI API checksum mismatch")
 		}
 	}
 	{
@@ -2474,6 +2511,24 @@ func uniffiCheckChecksums() {
 	}
 	{
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_vault_lock_key()
+		})
+		if checksum != 42227 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_vault_lock_key: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_vault_lock_key_separately()
+		})
+		if checksum != 31050 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_vault_lock_key_separately: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_scaas_sdk_checksum_method_vault_memory_protection()
 		})
 		if checksum != 33961 {
@@ -2542,6 +2597,15 @@ func uniffiCheckChecksums() {
 		if checksum != 7239 {
 			// If this happens try cleaning and rebuilding your project
 			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_vault_unlock: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_vault_unlock_key()
+		})
+		if checksum != 62648 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_vault_unlock_key: UniFFI API checksum mismatch")
 		}
 	}
 	{
@@ -2884,6 +2948,339 @@ func uniffiCheckChecksums() {
 		if checksum != 9876 {
 			// If this happens try cleaning and rebuilding your project
 			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_prepared_signer: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_profilekeychain_get()
+		})
+		if checksum != 44074 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_profilekeychain_get: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_profilekeychain_put()
+		})
+		if checksum != 54247 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_profilekeychain_put: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_profilekeychain_remove()
+		})
+		if checksum != 1151 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_profilekeychain_remove: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_userprofile_accept_rollback()
+		})
+		if checksum != 44087 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_userprofile_accept_rollback: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_userprofile_change_passphrase()
+		})
+		if checksum != 29854 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_userprofile_change_passphrase: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_userprofile_delete()
+		})
+		if checksum != 36105 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_userprofile_delete: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_userprofile_delete_preview()
+		})
+		if checksum != 12961 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_userprofile_delete_preview: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_userprofile_disable_platform_unlock()
+		})
+		if checksum != 61836 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_userprofile_disable_platform_unlock: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_userprofile_enable_platform_unlock()
+		})
+		if checksum != 45856 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_userprofile_enable_platform_unlock: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_userprofile_export()
+		})
+		if checksum != 45086 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_userprofile_export: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_userprofile_hide()
+		})
+		if checksum != 39313 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_userprofile_hide: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_userprofile_lock()
+		})
+		if checksum != 46659 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_userprofile_lock: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_userprofile_migrated_seeds()
+		})
+		if checksum != 54109 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_userprofile_migrated_seeds: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_userprofile_rename()
+		})
+		if checksum != 29051 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_userprofile_rename: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_userprofile_sdk()
+		})
+		if checksum != 26233 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_userprofile_sdk: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_userprofile_set_passphrase()
+		})
+		if checksum != 4087 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_userprofile_set_passphrase: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_userprofile_set_settings()
+		})
+		if checksum != 56186 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_userprofile_set_settings: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_userprofile_settings()
+		})
+		if checksum != 27400 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_userprofile_settings: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_userprofile_show()
+		})
+		if checksum != 45403 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_userprofile_show: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_userprofiles_create()
+		})
+		if checksum != 42851 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_userprofiles_create: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_userprofiles_create_hidden()
+		})
+		if checksum != 20466 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_userprofiles_create_hidden: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_userprofiles_delete_locked()
+		})
+		if checksum != 48167 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_userprofiles_delete_locked: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_userprofiles_events()
+		})
+		if checksum != 27539 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_userprofiles_events: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_userprofiles_hidden_matches()
+		})
+		if checksum != 54752 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_userprofiles_hidden_matches: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_userprofiles_import()
+		})
+		if checksum != 55644 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_userprofiles_import: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_userprofiles_import_preview()
+		})
+		if checksum != 59885 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_userprofiles_import_preview: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_userprofiles_list()
+		})
+		if checksum != 46714 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_userprofiles_list: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_userprofiles_open()
+		})
+		if checksum != 59008 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_userprofiles_open: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden()
+		})
+		if checksum != 52379 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden_match()
+		})
+		if checksum != 53328 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden_match: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_userprofiles_purge_tombstones()
+		})
+		if checksum != 59884 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_userprofiles_purge_tombstones: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_userprofiles_rebuild_index()
+		})
+		if checksum != 54828 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_userprofiles_rebuild_index: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_importreview_accounts()
+		})
+		if checksum != 1362 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_importreview_accounts: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_importreview_hidden()
+		})
+		if checksum != 34953 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_importreview_hidden: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_importreview_name()
+		})
+		if checksum != 40581 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_importreview_name: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_importreview_seeds()
+		})
+		if checksum != 19018 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_importreview_seeds: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_importreview_settings()
+		})
+		if checksum != 33723 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_importreview_settings: UniFFI API checksum mismatch")
 		}
 	}
 	{
@@ -9713,6 +10110,140 @@ func (c FfiConverterForeignStore) register() {
 	C.uniffi_scaas_sdk_fn_init_callback_vtable_foreignstore(&UniffiVTableCallbackInterfaceForeignStoreINSTANCE)
 }
 
+// An opened export (spec §10.1): the store's review (its payload in memory only, wiped at drop) with the seed and account
+// counts of its keystore. No `Debug`.
+type ImportReviewInterface interface {
+	// The accounts of its keystore.
+	Accounts() uint32
+	// Whether the exported profile was hidden.
+	Hidden() bool
+	// The export's profile name, as a plain string of the foreign language (not wiped): for a hidden profile ([`Self::hidden`])
+	// that is its hidden name, which every other entry takes as a `SecretBytes` handle (wave-2 review F-7; the Rust API has
+	// the same shape); a caller drops it as soon as the user has seen it.
+	Name() string
+	// The seeds of its keystore.
+	Seeds() uint32
+	// Every setting with its item id, the kept ones marked (credential references are never listed).
+	Settings() []ReviewItem
+}
+
+// An opened export (spec §10.1): the store's review (its payload in memory only, wiped at drop) with the seed and account
+// counts of its keystore. No `Debug`.
+type ImportReview struct {
+	ffiObject FfiObject
+}
+
+// The accounts of its keystore.
+func (_self *ImportReview) Accounts() uint32 {
+	_pointer := _self.ffiObject.incrementPointer("*ImportReview")
+	defer _self.ffiObject.decrementPointer()
+	return FfiConverterUint32INSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint32_t {
+		return C.uniffi_scaas_sdk_fn_method_importreview_accounts(
+			_pointer, _uniffiStatus)
+	}))
+}
+
+// Whether the exported profile was hidden.
+func (_self *ImportReview) Hidden() bool {
+	_pointer := _self.ffiObject.incrementPointer("*ImportReview")
+	defer _self.ffiObject.decrementPointer()
+	return FfiConverterBoolINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) C.int8_t {
+		return C.uniffi_scaas_sdk_fn_method_importreview_hidden(
+			_pointer, _uniffiStatus)
+	}))
+}
+
+// The export's profile name, as a plain string of the foreign language (not wiped): for a hidden profile ([`Self::hidden`])
+// that is its hidden name, which every other entry takes as a `SecretBytes` handle (wave-2 review F-7; the Rust API has
+// the same shape); a caller drops it as soon as the user has seen it.
+func (_self *ImportReview) Name() string {
+	_pointer := _self.ffiObject.incrementPointer("*ImportReview")
+	defer _self.ffiObject.decrementPointer()
+	return FfiConverterStringINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+		return GoRustBuffer{
+			inner: C.uniffi_scaas_sdk_fn_method_importreview_name(
+				_pointer, _uniffiStatus),
+		}
+	}))
+}
+
+// The seeds of its keystore.
+func (_self *ImportReview) Seeds() uint32 {
+	_pointer := _self.ffiObject.incrementPointer("*ImportReview")
+	defer _self.ffiObject.decrementPointer()
+	return FfiConverterUint32INSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint32_t {
+		return C.uniffi_scaas_sdk_fn_method_importreview_seeds(
+			_pointer, _uniffiStatus)
+	}))
+}
+
+// Every setting with its item id, the kept ones marked (credential references are never listed).
+func (_self *ImportReview) Settings() []ReviewItem {
+	_pointer := _self.ffiObject.incrementPointer("*ImportReview")
+	defer _self.ffiObject.decrementPointer()
+	return FfiConverterSequenceReviewItemINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+		return GoRustBuffer{
+			inner: C.uniffi_scaas_sdk_fn_method_importreview_settings(
+				_pointer, _uniffiStatus),
+		}
+	}))
+}
+func (object *ImportReview) Destroy() {
+	runtime.SetFinalizer(object, nil)
+	object.ffiObject.destroy()
+}
+
+type FfiConverterImportReview struct{}
+
+var FfiConverterImportReviewINSTANCE = FfiConverterImportReview{}
+
+func (c FfiConverterImportReview) Lift(handle C.uint64_t) *ImportReview {
+	result := &ImportReview{
+		newFfiObject(
+			handle,
+			func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+				return C.uniffi_scaas_sdk_fn_clone_importreview(handle, status)
+			},
+			func(handle C.uint64_t, status *C.RustCallStatus) {
+				C.uniffi_scaas_sdk_fn_free_importreview(handle, status)
+			},
+		),
+	}
+	runtime.SetFinalizer(result, (*ImportReview).Destroy)
+	return result
+}
+
+func (c FfiConverterImportReview) Read(reader io.Reader) *ImportReview {
+	return c.Lift(C.uint64_t(readUint64(reader)))
+}
+
+func (c FfiConverterImportReview) Lower(value *ImportReview) C.uint64_t {
+	// TODO: this is bad - all synchronization from ObjectRuntime.go is discarded here,
+	// because the handle will be decremented immediately after this function returns,
+	// and someone will be left holding onto a non-locked handle.
+	handle := value.ffiObject.incrementPointer("*ImportReview")
+	defer value.ffiObject.decrementPointer()
+	return handle
+}
+
+func (c FfiConverterImportReview) Write(writer io.Writer, value *ImportReview) {
+	writeUint64(writer, uint64(c.Lower(value)))
+}
+
+func LiftFromExternalImportReview(handle uint64) *ImportReview {
+	return FfiConverterImportReviewINSTANCE.Lift(C.uint64_t(handle))
+}
+
+func LowerToExternalImportReview(value *ImportReview) uint64 {
+	return uint64(FfiConverterImportReviewINSTANCE.Lower(value))
+}
+
+type FfiDestroyerImportReview struct{}
+
+func (_ FfiDestroyerImportReview) Destroy(value *ImportReview) {
+	value.Destroy()
+}
+
 // Operations: quote, submit, follow (spec §13).
 type OpInterface interface {
 	BlsMultiPart(prepared *Prepared, member KeyRef) (BlsMultiPart, error)
@@ -9722,14 +10253,17 @@ type OpInterface interface {
 	BlsMultiPopPart(member KeyRef) (BlsMultiPart, error)
 	// Whether `part` is a valid PoP part of the group `key_data` (`0x` hex).
 	BlsMultiPopPartOk(keyData string, part BlsMultiPart) bool
+	FollowImported(op string) error
 	HandOff(prepared *Prepared) (SignedOpBlob, error)
 	ImportSigned(blob SignedOpBlob, expect ImportExpect) (*Prepared, error)
 	MemberSign(prepared *Prepared) (string, error)
 	Quote(prepared *Prepared, path SubmitPath) (SubmitQuote, error)
 	QuoteRegisterBlsMulti(chain string, keyData string, payer KeyRef) (SubmitQuote, error)
 	QuoteWithGas(prepared *Prepared, path SubmitPath, gas uint64) (SubmitQuote, error)
+	Refusal(op string) (*string, error)
 	RegisterBlsMulti(chain string, keyData string, parts []BlsMultiPart, quote SubmitQuote) (string, error)
 	Resend(op string, quote SubmitQuote) error
+	ResendImported(op string, quote SubmitQuote, confirm ConfirmImportedResign) error
 	Resume() (uint32, error)
 	State(op string) (OpState, error)
 	Submit(prepared *Prepared, quote SubmitQuote) (string, error)
@@ -9812,6 +10346,37 @@ func (_self *Op) BlsMultiPopPartOk(keyData string, part BlsMultiPart) bool {
 		return C.uniffi_scaas_sdk_fn_method_op_bls_multi_pop_part_ok(
 			_pointer, FfiConverterStringINSTANCE.Lower(keyData), FfiConverterBlsMultiPartINSTANCE.Lower(part), _uniffiStatus)
 	}))
+}
+
+func (_self *Op) FollowImported(op string) error {
+	_pointer := _self.ffiObject.incrementPointer("*Op")
+	defer _self.ffiObject.decrementPointer()
+	_, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) struct{} {
+			C.ffi_scaas_sdk_rust_future_complete_void(handle, status)
+			return struct{}{}
+		},
+		// liftFn
+		func(_ struct{}) struct{} { return struct{}{} },
+		C.uniffi_scaas_sdk_fn_method_op_follow_imported(
+			_pointer, FfiConverterStringINSTANCE.Lower(op)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_void(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_void(handle)
+		},
+	)
+
+	if err == nil {
+		return nil
+	}
+
+	return err
 }
 
 func (_self *Op) HandOff(prepared *Prepared) (SignedOpBlob, error) {
@@ -10022,6 +10587,41 @@ func (_self *Op) QuoteWithGas(prepared *Prepared, path SubmitPath, gas uint64) (
 	return res, err
 }
 
+func (_self *Op) Refusal(op string) (*string, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Op")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) *string {
+			return FfiConverterOptionalStringINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_op_refusal(
+			_pointer, FfiConverterStringINSTANCE.Lower(op)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
 func (_self *Op) RegisterBlsMulti(chain string, keyData string, parts []BlsMultiPart, quote SubmitQuote) (string, error) {
 	_pointer := _self.ffiObject.incrementPointer("*Op")
 	defer _self.ffiObject.decrementPointer()
@@ -10071,6 +10671,37 @@ func (_self *Op) Resend(op string, quote SubmitQuote) error {
 		func(_ struct{}) struct{} { return struct{}{} },
 		C.uniffi_scaas_sdk_fn_method_op_resend(
 			_pointer, FfiConverterStringINSTANCE.Lower(op), FfiConverterSubmitQuoteINSTANCE.Lower(quote)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_void(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_void(handle)
+		},
+	)
+
+	if err == nil {
+		return nil
+	}
+
+	return err
+}
+
+func (_self *Op) ResendImported(op string, quote SubmitQuote, confirm ConfirmImportedResign) error {
+	_pointer := _self.ffiObject.incrementPointer("*Op")
+	defer _self.ffiObject.decrementPointer()
+	_, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) struct{} {
+			C.ffi_scaas_sdk_rust_future_complete_void(handle, status)
+			return struct{}{}
+		},
+		// liftFn
+		func(_ struct{}) struct{} { return struct{}{} },
+		C.uniffi_scaas_sdk_fn_method_op_resend_imported(
+			_pointer, FfiConverterStringINSTANCE.Lower(op), FfiConverterSubmitQuoteINSTANCE.Lower(quote), FfiConverterConfirmImportedResignINSTANCE.Lower(confirm)),
 		// pollFn
 		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
 			C.ffi_scaas_sdk_rust_future_poll_void(handle, continuation, data)
@@ -10545,6 +11176,269 @@ type FfiDestroyerPreparedOrder struct{}
 
 func (_ FfiDestroyerPreparedOrder) Destroy(value *PreparedOrder) {
 	value.Destroy()
+}
+
+// The app's keychain (spec §11; `scaas-profile`'s `ProfileKeychain`): the store's anchors, the `protected` marker and the
+// platform key's item, small items named `scaas.profile.<id>.<what>`. Synchronous in both surfaces (the store calls it on a
+// blocking thread); `remove` is the item's delete (a C++ keyword), and of an item that is not there succeeds (a protected open
+// retries a stale item's removal and says it again while it fails: review F-8). Any error, a foreign exception too, is the
+// store's `VaultIo`.
+type ProfileKeychain interface {
+	Get(name string) (*[]byte, error)
+	Put(name string, bytes []byte) error
+	Remove(name string) error
+}
+
+// The app's keychain (spec §11; `scaas-profile`'s `ProfileKeychain`): the store's anchors, the `protected` marker and the
+// platform key's item, small items named `scaas.profile.<id>.<what>`. Synchronous in both surfaces (the store calls it on a
+// blocking thread); `remove` is the item's delete (a C++ keyword), and of an item that is not there succeeds (a protected open
+// retries a stale item's removal and says it again while it fails: review F-8). Any error, a foreign exception too, is the
+// store's `VaultIo`.
+type ProfileKeychainImpl struct {
+	ffiObject FfiObject
+}
+
+func (_self *ProfileKeychainImpl) Get(name string) (*[]byte, error) {
+	_pointer := _self.ffiObject.incrementPointer("ProfileKeychain")
+	defer _self.ffiObject.decrementPointer()
+	_uniffiRV, _uniffiErr := rustCallWithError[*StoreError](FfiConverterStoreError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+		return GoRustBuffer{
+			inner: C.uniffi_scaas_sdk_fn_method_profilekeychain_get(
+				_pointer, FfiConverterStringINSTANCE.Lower(name), _uniffiStatus),
+		}
+	})
+	if _uniffiErr != nil {
+		var _uniffiDefaultValue *[]byte
+		return _uniffiDefaultValue, _uniffiErr
+	} else {
+		return FfiConverterOptionalBytesINSTANCE.Lift(_uniffiRV), nil
+	}
+}
+
+func (_self *ProfileKeychainImpl) Put(name string, bytes []byte) error {
+	_pointer := _self.ffiObject.incrementPointer("ProfileKeychain")
+	defer _self.ffiObject.decrementPointer()
+	_, _uniffiErr := rustCallWithError[*StoreError](FfiConverterStoreError{}, func(_uniffiStatus *C.RustCallStatus) bool {
+		C.uniffi_scaas_sdk_fn_method_profilekeychain_put(
+			_pointer, FfiConverterStringINSTANCE.Lower(name), FfiConverterBytesINSTANCE.Lower(bytes), _uniffiStatus)
+		return false
+	})
+	return _uniffiErr.AsError()
+}
+
+func (_self *ProfileKeychainImpl) Remove(name string) error {
+	_pointer := _self.ffiObject.incrementPointer("ProfileKeychain")
+	defer _self.ffiObject.decrementPointer()
+	_, _uniffiErr := rustCallWithError[*StoreError](FfiConverterStoreError{}, func(_uniffiStatus *C.RustCallStatus) bool {
+		C.uniffi_scaas_sdk_fn_method_profilekeychain_remove(
+			_pointer, FfiConverterStringINSTANCE.Lower(name), _uniffiStatus)
+		return false
+	})
+	return _uniffiErr.AsError()
+}
+func (object *ProfileKeychainImpl) Destroy() {
+	runtime.SetFinalizer(object, nil)
+	object.ffiObject.destroy()
+}
+
+type FfiConverterProfileKeychain struct {
+	handleMap *concurrentHandleMap[ProfileKeychain]
+}
+
+var FfiConverterProfileKeychainINSTANCE = FfiConverterProfileKeychain{
+	handleMap: newConcurrentHandleMap[ProfileKeychain](),
+}
+
+func (c FfiConverterProfileKeychain) Lift(handle C.uint64_t) ProfileKeychain {
+	if uint64(handle)&1 == 0 {
+		// Rust-generated handle (even), construct a new object wrapping the handle
+		result := &ProfileKeychainImpl{
+			newFfiObject(
+				handle,
+				func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+					return C.uniffi_scaas_sdk_fn_clone_profilekeychain(handle, status)
+				},
+				func(handle C.uint64_t, status *C.RustCallStatus) {
+					C.uniffi_scaas_sdk_fn_free_profilekeychain(handle, status)
+				},
+			),
+		}
+		runtime.SetFinalizer(result, (*ProfileKeychainImpl).Destroy)
+		return result
+	} else {
+		// Go-generated handle (odd), retrieve from the handle map
+		val, ok := c.handleMap.tryGet(uint64(handle))
+		if !ok {
+			panic(fmt.Errorf("no callback in handle map: %d", handle))
+		}
+		c.handleMap.remove(uint64(handle))
+		return val
+	}
+}
+
+func (c FfiConverterProfileKeychain) Read(reader io.Reader) ProfileKeychain {
+	return c.Lift(C.uint64_t(readUint64(reader)))
+}
+
+func (c FfiConverterProfileKeychain) Lower(value ProfileKeychain) C.uint64_t {
+	// TODO: this is bad - all synchronization from ObjectRuntime.go is discarded here,
+	// because the handle will be decremented immediately after this function returns,
+	// and someone will be left holding onto a non-locked handle.
+	if val, ok := value.(*ProfileKeychainImpl); ok {
+		// Rust-backed object, clone the handle
+		handle := val.ffiObject.incrementPointer("ProfileKeychain")
+		defer val.ffiObject.decrementPointer()
+		return handle
+	} else {
+		// Go-backed object, insert into handle map
+		return C.uint64_t(c.handleMap.insert(value))
+	}
+}
+
+func (c FfiConverterProfileKeychain) Write(writer io.Writer, value ProfileKeychain) {
+	writeUint64(writer, uint64(c.Lower(value)))
+}
+
+func LiftFromExternalProfileKeychain(handle uint64) ProfileKeychain {
+	return FfiConverterProfileKeychainINSTANCE.Lift(C.uint64_t(handle))
+}
+
+func LowerToExternalProfileKeychain(value ProfileKeychain) uint64 {
+	return uint64(FfiConverterProfileKeychainINSTANCE.Lower(value))
+}
+
+type FfiDestroyerProfileKeychain struct{}
+
+func (_ FfiDestroyerProfileKeychain) Destroy(value ProfileKeychain) {
+	if val, ok := value.(*ProfileKeychainImpl); ok {
+		val.Destroy()
+	}
+}
+
+//export scaas_sdk_profile_binding_cgo_dispatchCallbackInterfaceProfileKeychainMethod0
+func scaas_sdk_profile_binding_cgo_dispatchCallbackInterfaceProfileKeychainMethod0(uniffiHandle C.uint64_t, name C.RustBuffer, uniffiOutReturn *C.RustBuffer, callStatus *C.RustCallStatus) {
+	handle := uint64(uniffiHandle)
+	uniffiObj, ok := FfiConverterProfileKeychainINSTANCE.handleMap.tryGet(handle)
+	if !ok {
+		panic(fmt.Errorf("no callback in handle map: %d", handle))
+	}
+
+	res, err :=
+		uniffiObj.Get(
+			FfiConverterStringINSTANCE.Lift(GoRustBuffer{
+				inner: name,
+			}),
+		)
+
+	if err != nil {
+		var actualError *StoreError
+		if errors.As(err, &actualError) {
+			*callStatus = C.RustCallStatus{
+				code:     C.int8_t(uniffiCallbackResultError),
+				errorBuf: FfiConverterStoreErrorINSTANCE.Lower(actualError),
+			}
+		} else {
+			*callStatus = C.RustCallStatus{
+				code: C.int8_t(uniffiCallbackUnexpectedResultError),
+			}
+		}
+		return
+	}
+
+	*uniffiOutReturn = FfiConverterOptionalBytesINSTANCE.Lower(res)
+}
+
+//export scaas_sdk_profile_binding_cgo_dispatchCallbackInterfaceProfileKeychainMethod1
+func scaas_sdk_profile_binding_cgo_dispatchCallbackInterfaceProfileKeychainMethod1(uniffiHandle C.uint64_t, name C.RustBuffer, bytes C.RustBuffer, uniffiOutReturn *C.void, callStatus *C.RustCallStatus) {
+	handle := uint64(uniffiHandle)
+	uniffiObj, ok := FfiConverterProfileKeychainINSTANCE.handleMap.tryGet(handle)
+	if !ok {
+		panic(fmt.Errorf("no callback in handle map: %d", handle))
+	}
+
+	err :=
+		uniffiObj.Put(
+			FfiConverterStringINSTANCE.Lift(GoRustBuffer{
+				inner: name,
+			}),
+			FfiConverterBytesINSTANCE.Lift(GoRustBuffer{
+				inner: bytes,
+			}),
+		)
+
+	if err != nil {
+		var actualError *StoreError
+		if errors.As(err, &actualError) {
+			*callStatus = C.RustCallStatus{
+				code:     C.int8_t(uniffiCallbackResultError),
+				errorBuf: FfiConverterStoreErrorINSTANCE.Lower(actualError),
+			}
+		} else {
+			*callStatus = C.RustCallStatus{
+				code: C.int8_t(uniffiCallbackUnexpectedResultError),
+			}
+		}
+		return
+	}
+
+}
+
+//export scaas_sdk_profile_binding_cgo_dispatchCallbackInterfaceProfileKeychainMethod2
+func scaas_sdk_profile_binding_cgo_dispatchCallbackInterfaceProfileKeychainMethod2(uniffiHandle C.uint64_t, name C.RustBuffer, uniffiOutReturn *C.void, callStatus *C.RustCallStatus) {
+	handle := uint64(uniffiHandle)
+	uniffiObj, ok := FfiConverterProfileKeychainINSTANCE.handleMap.tryGet(handle)
+	if !ok {
+		panic(fmt.Errorf("no callback in handle map: %d", handle))
+	}
+
+	err :=
+		uniffiObj.Remove(
+			FfiConverterStringINSTANCE.Lift(GoRustBuffer{
+				inner: name,
+			}),
+		)
+
+	if err != nil {
+		var actualError *StoreError
+		if errors.As(err, &actualError) {
+			*callStatus = C.RustCallStatus{
+				code:     C.int8_t(uniffiCallbackResultError),
+				errorBuf: FfiConverterStoreErrorINSTANCE.Lower(actualError),
+			}
+		} else {
+			*callStatus = C.RustCallStatus{
+				code: C.int8_t(uniffiCallbackUnexpectedResultError),
+			}
+		}
+		return
+	}
+
+}
+
+var UniffiVTableCallbackInterfaceProfileKeychainINSTANCE = C.UniffiVTableCallbackInterfaceProfileKeychain{
+	uniffiFree:  (C.UniffiCallbackInterfaceFree)(C.scaas_sdk_profile_binding_cgo_dispatchCallbackInterfaceProfileKeychainFree),
+	uniffiClone: (C.UniffiCallbackInterfaceClone)(C.scaas_sdk_profile_binding_cgo_dispatchCallbackInterfaceProfileKeychainClone),
+	get:         (C.UniffiCallbackInterfaceProfileKeychainMethod0)(C.scaas_sdk_profile_binding_cgo_dispatchCallbackInterfaceProfileKeychainMethod0),
+	put:         (C.UniffiCallbackInterfaceProfileKeychainMethod1)(C.scaas_sdk_profile_binding_cgo_dispatchCallbackInterfaceProfileKeychainMethod1),
+	remove:      (C.UniffiCallbackInterfaceProfileKeychainMethod2)(C.scaas_sdk_profile_binding_cgo_dispatchCallbackInterfaceProfileKeychainMethod2),
+}
+
+//export scaas_sdk_profile_binding_cgo_dispatchCallbackInterfaceProfileKeychainFree
+func scaas_sdk_profile_binding_cgo_dispatchCallbackInterfaceProfileKeychainFree(handle C.uint64_t) {
+	FfiConverterProfileKeychainINSTANCE.handleMap.remove(uint64(handle))
+}
+
+//export scaas_sdk_profile_binding_cgo_dispatchCallbackInterfaceProfileKeychainClone
+func scaas_sdk_profile_binding_cgo_dispatchCallbackInterfaceProfileKeychainClone(handle C.uint64_t) C.uint64_t {
+	val, ok := FfiConverterProfileKeychainINSTANCE.handleMap.tryGet(uint64(handle))
+	if !ok {
+		panic(fmt.Errorf("no callback in handle map: %d", handle))
+	}
+	return C.uint64_t(FfiConverterProfileKeychainINSTANCE.handleMap.insert(val))
+}
+
+func (c FfiConverterProfileKeychain) register() {
+	C.uniffi_scaas_sdk_fn_init_callback_vtable_profilekeychain(&UniffiVTableCallbackInterfaceProfileKeychainINSTANCE)
 }
 
 // A registry write as the user reviews it (spec §7, §13.1): opaque, kept in the SDK's table; it holds public data only
@@ -11235,6 +12129,1104 @@ func (_ FfiDestroyerSubscription) Destroy(value *Subscription) {
 	value.Destroy()
 }
 
+// An open profile (spec §11): its `Sdk`, its settings, its lock. Call `lock` when done with it: a profile object a
+// garbage-collected language drops without it keeps the instance lock until its last handle is collected, so a re-open
+// is `ProfileInUse` meanwhile (wave-2 review D-4). `sdk`: a second call returns the same `Sdk`, opened with the first
+// call's config; a later call's config, its limits too, is not read (lock and open the profile again to change them;
+// review B-7). A `*_blocking` call cancelled by its token returns `Cancelled` while its work goes on: one that commits (a
+// passphrase set or changed, a hide, a show, a rename, a delete, settings written) may have completed; `list`, or an
+// `open` with each passphrase, tells which (review D-4).
+type UserProfileInterface interface {
+	AcceptRollback(part ProfilePart, name string) error
+	ChangePassphrase(old *SecretBytes, new *SecretBytes, kdf *KdfParams) error
+	Delete(confirm ConfirmDeleteProfile, unbacked *ConfirmDeleteUnbacked) error
+	DeletePreview() (DeletePreview, error)
+	DisablePlatformUnlock() error
+	EnablePlatformUnlock(passphrase *SecretBytes, policy KeyPolicy) error
+	Export(confirm ConfirmExportProfile, profilePassphrase *SecretBytes, exportPassphrase *SecretBytes, kdf *KdfParams, target ExportTarget) error
+	Hide(passphrase *SecretBytes) error
+	Lock() ([]string, error)
+	MigratedSeeds() (*MigratedSeeds, error)
+	Rename(name *SecretBytes, passphrase **SecretBytes) error
+	Sdk(config ProfileSdkConfig) (*Sdk, error)
+	SetPassphrase(passphrase *SecretBytes, kdf *KdfParams, keepSettings *[]byte, migrated *ConfirmMigratedSeeds) error
+	SetSettings(settings ProfileSettings, passphrase **SecretBytes) error
+	Settings() (ProfileSettings, error)
+	Show() error
+}
+
+// An open profile (spec §11): its `Sdk`, its settings, its lock. Call `lock` when done with it: a profile object a
+// garbage-collected language drops without it keeps the instance lock until its last handle is collected, so a re-open
+// is `ProfileInUse` meanwhile (wave-2 review D-4). `sdk`: a second call returns the same `Sdk`, opened with the first
+// call's config; a later call's config, its limits too, is not read (lock and open the profile again to change them;
+// review B-7). A `*_blocking` call cancelled by its token returns `Cancelled` while its work goes on: one that commits (a
+// passphrase set or changed, a hide, a show, a rename, a delete, settings written) may have completed; `list`, or an
+// `open` with each passphrase, tells which (review D-4).
+type UserProfile struct {
+	ffiObject FfiObject
+}
+
+func (_self *UserProfile) AcceptRollback(part ProfilePart, name string) error {
+	_pointer := _self.ffiObject.incrementPointer("*UserProfile")
+	defer _self.ffiObject.decrementPointer()
+	_, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) struct{} {
+			C.ffi_scaas_sdk_rust_future_complete_void(handle, status)
+			return struct{}{}
+		},
+		// liftFn
+		func(_ struct{}) struct{} { return struct{}{} },
+		C.uniffi_scaas_sdk_fn_method_userprofile_accept_rollback(
+			_pointer, FfiConverterProfilePartINSTANCE.Lower(part), FfiConverterStringINSTANCE.Lower(name)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_void(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_void(handle)
+		},
+	)
+
+	if err == nil {
+		return nil
+	}
+
+	return err
+}
+
+func (_self *UserProfile) ChangePassphrase(old *SecretBytes, new *SecretBytes, kdf *KdfParams) error {
+	_pointer := _self.ffiObject.incrementPointer("*UserProfile")
+	defer _self.ffiObject.decrementPointer()
+	_, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) struct{} {
+			C.ffi_scaas_sdk_rust_future_complete_void(handle, status)
+			return struct{}{}
+		},
+		// liftFn
+		func(_ struct{}) struct{} { return struct{}{} },
+		C.uniffi_scaas_sdk_fn_method_userprofile_change_passphrase(
+			_pointer, FfiConverterSecretBytesINSTANCE.Lower(old), FfiConverterSecretBytesINSTANCE.Lower(new), FfiConverterOptionalKdfParamsINSTANCE.Lower(kdf)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_void(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_void(handle)
+		},
+	)
+
+	if err == nil {
+		return nil
+	}
+
+	return err
+}
+
+func (_self *UserProfile) Delete(confirm ConfirmDeleteProfile, unbacked *ConfirmDeleteUnbacked) error {
+	_pointer := _self.ffiObject.incrementPointer("*UserProfile")
+	defer _self.ffiObject.decrementPointer()
+	_, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) struct{} {
+			C.ffi_scaas_sdk_rust_future_complete_void(handle, status)
+			return struct{}{}
+		},
+		// liftFn
+		func(_ struct{}) struct{} { return struct{}{} },
+		C.uniffi_scaas_sdk_fn_method_userprofile_delete(
+			_pointer, FfiConverterConfirmDeleteProfileINSTANCE.Lower(confirm), FfiConverterOptionalTypeConfirmDeleteUnbackedINSTANCE.Lower(unbacked)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_void(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_void(handle)
+		},
+	)
+
+	if err == nil {
+		return nil
+	}
+
+	return err
+}
+
+func (_self *UserProfile) DeletePreview() (DeletePreview, error) {
+	_pointer := _self.ffiObject.incrementPointer("*UserProfile")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) DeletePreview {
+			return FfiConverterDeletePreviewINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_userprofile_delete_preview(
+			_pointer),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *UserProfile) DisablePlatformUnlock() error {
+	_pointer := _self.ffiObject.incrementPointer("*UserProfile")
+	defer _self.ffiObject.decrementPointer()
+	_, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) struct{} {
+			C.ffi_scaas_sdk_rust_future_complete_void(handle, status)
+			return struct{}{}
+		},
+		// liftFn
+		func(_ struct{}) struct{} { return struct{}{} },
+		C.uniffi_scaas_sdk_fn_method_userprofile_disable_platform_unlock(
+			_pointer),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_void(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_void(handle)
+		},
+	)
+
+	if err == nil {
+		return nil
+	}
+
+	return err
+}
+
+func (_self *UserProfile) EnablePlatformUnlock(passphrase *SecretBytes, policy KeyPolicy) error {
+	_pointer := _self.ffiObject.incrementPointer("*UserProfile")
+	defer _self.ffiObject.decrementPointer()
+	_, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) struct{} {
+			C.ffi_scaas_sdk_rust_future_complete_void(handle, status)
+			return struct{}{}
+		},
+		// liftFn
+		func(_ struct{}) struct{} { return struct{}{} },
+		C.uniffi_scaas_sdk_fn_method_userprofile_enable_platform_unlock(
+			_pointer, FfiConverterSecretBytesINSTANCE.Lower(passphrase), FfiConverterKeyPolicyINSTANCE.Lower(policy)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_void(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_void(handle)
+		},
+	)
+
+	if err == nil {
+		return nil
+	}
+
+	return err
+}
+
+func (_self *UserProfile) Export(confirm ConfirmExportProfile, profilePassphrase *SecretBytes, exportPassphrase *SecretBytes, kdf *KdfParams, target ExportTarget) error {
+	_pointer := _self.ffiObject.incrementPointer("*UserProfile")
+	defer _self.ffiObject.decrementPointer()
+	_, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) struct{} {
+			C.ffi_scaas_sdk_rust_future_complete_void(handle, status)
+			return struct{}{}
+		},
+		// liftFn
+		func(_ struct{}) struct{} { return struct{}{} },
+		C.uniffi_scaas_sdk_fn_method_userprofile_export(
+			_pointer, FfiConverterConfirmExportProfileINSTANCE.Lower(confirm), FfiConverterSecretBytesINSTANCE.Lower(profilePassphrase), FfiConverterSecretBytesINSTANCE.Lower(exportPassphrase), FfiConverterOptionalKdfParamsINSTANCE.Lower(kdf), FfiConverterExportTargetINSTANCE.Lower(target)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_void(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_void(handle)
+		},
+	)
+
+	if err == nil {
+		return nil
+	}
+
+	return err
+}
+
+func (_self *UserProfile) Hide(passphrase *SecretBytes) error {
+	_pointer := _self.ffiObject.incrementPointer("*UserProfile")
+	defer _self.ffiObject.decrementPointer()
+	_, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) struct{} {
+			C.ffi_scaas_sdk_rust_future_complete_void(handle, status)
+			return struct{}{}
+		},
+		// liftFn
+		func(_ struct{}) struct{} { return struct{}{} },
+		C.uniffi_scaas_sdk_fn_method_userprofile_hide(
+			_pointer, FfiConverterSecretBytesINSTANCE.Lower(passphrase)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_void(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_void(handle)
+		},
+	)
+
+	if err == nil {
+		return nil
+	}
+
+	return err
+}
+
+func (_self *UserProfile) Lock() ([]string, error) {
+	_pointer := _self.ffiObject.incrementPointer("*UserProfile")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) []string {
+			return FfiConverterSequenceStringINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_userprofile_lock(
+			_pointer),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *UserProfile) MigratedSeeds() (*MigratedSeeds, error) {
+	_pointer := _self.ffiObject.incrementPointer("*UserProfile")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) *MigratedSeeds {
+			return FfiConverterOptionalMigratedSeedsINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_userprofile_migrated_seeds(
+			_pointer),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *UserProfile) Rename(name *SecretBytes, passphrase **SecretBytes) error {
+	_pointer := _self.ffiObject.incrementPointer("*UserProfile")
+	defer _self.ffiObject.decrementPointer()
+	_, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) struct{} {
+			C.ffi_scaas_sdk_rust_future_complete_void(handle, status)
+			return struct{}{}
+		},
+		// liftFn
+		func(_ struct{}) struct{} { return struct{}{} },
+		C.uniffi_scaas_sdk_fn_method_userprofile_rename(
+			_pointer, FfiConverterSecretBytesINSTANCE.Lower(name), FfiConverterOptionalSecretBytesINSTANCE.Lower(passphrase)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_void(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_void(handle)
+		},
+	)
+
+	if err == nil {
+		return nil
+	}
+
+	return err
+}
+
+func (_self *UserProfile) Sdk(config ProfileSdkConfig) (*Sdk, error) {
+	_pointer := _self.ffiObject.incrementPointer("*UserProfile")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *Sdk {
+			return FfiConverterSdkINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_userprofile_sdk(
+			_pointer, FfiConverterProfileSdkConfigINSTANCE.Lower(config)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *UserProfile) SetPassphrase(passphrase *SecretBytes, kdf *KdfParams, keepSettings *[]byte, migrated *ConfirmMigratedSeeds) error {
+	_pointer := _self.ffiObject.incrementPointer("*UserProfile")
+	defer _self.ffiObject.decrementPointer()
+	_, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) struct{} {
+			C.ffi_scaas_sdk_rust_future_complete_void(handle, status)
+			return struct{}{}
+		},
+		// liftFn
+		func(_ struct{}) struct{} { return struct{}{} },
+		C.uniffi_scaas_sdk_fn_method_userprofile_set_passphrase(
+			_pointer, FfiConverterSecretBytesINSTANCE.Lower(passphrase), FfiConverterOptionalKdfParamsINSTANCE.Lower(kdf), FfiConverterOptionalBytesINSTANCE.Lower(keepSettings), FfiConverterOptionalConfirmMigratedSeedsINSTANCE.Lower(migrated)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_void(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_void(handle)
+		},
+	)
+
+	if err == nil {
+		return nil
+	}
+
+	return err
+}
+
+func (_self *UserProfile) SetSettings(settings ProfileSettings, passphrase **SecretBytes) error {
+	_pointer := _self.ffiObject.incrementPointer("*UserProfile")
+	defer _self.ffiObject.decrementPointer()
+	_, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) struct{} {
+			C.ffi_scaas_sdk_rust_future_complete_void(handle, status)
+			return struct{}{}
+		},
+		// liftFn
+		func(_ struct{}) struct{} { return struct{}{} },
+		C.uniffi_scaas_sdk_fn_method_userprofile_set_settings(
+			_pointer, FfiConverterProfileSettingsINSTANCE.Lower(settings), FfiConverterOptionalSecretBytesINSTANCE.Lower(passphrase)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_void(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_void(handle)
+		},
+	)
+
+	if err == nil {
+		return nil
+	}
+
+	return err
+}
+
+func (_self *UserProfile) Settings() (ProfileSettings, error) {
+	_pointer := _self.ffiObject.incrementPointer("*UserProfile")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) ProfileSettings {
+			return FfiConverterProfileSettingsINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_userprofile_settings(
+			_pointer),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *UserProfile) Show() error {
+	_pointer := _self.ffiObject.incrementPointer("*UserProfile")
+	defer _self.ffiObject.decrementPointer()
+	_, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) struct{} {
+			C.ffi_scaas_sdk_rust_future_complete_void(handle, status)
+			return struct{}{}
+		},
+		// liftFn
+		func(_ struct{}) struct{} { return struct{}{} },
+		C.uniffi_scaas_sdk_fn_method_userprofile_show(
+			_pointer),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_void(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_void(handle)
+		},
+	)
+
+	if err == nil {
+		return nil
+	}
+
+	return err
+}
+func (object *UserProfile) Destroy() {
+	runtime.SetFinalizer(object, nil)
+	object.ffiObject.destroy()
+}
+
+type FfiConverterUserProfile struct{}
+
+var FfiConverterUserProfileINSTANCE = FfiConverterUserProfile{}
+
+func (c FfiConverterUserProfile) Lift(handle C.uint64_t) *UserProfile {
+	result := &UserProfile{
+		newFfiObject(
+			handle,
+			func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+				return C.uniffi_scaas_sdk_fn_clone_userprofile(handle, status)
+			},
+			func(handle C.uint64_t, status *C.RustCallStatus) {
+				C.uniffi_scaas_sdk_fn_free_userprofile(handle, status)
+			},
+		),
+	}
+	runtime.SetFinalizer(result, (*UserProfile).Destroy)
+	return result
+}
+
+func (c FfiConverterUserProfile) Read(reader io.Reader) *UserProfile {
+	return c.Lift(C.uint64_t(readUint64(reader)))
+}
+
+func (c FfiConverterUserProfile) Lower(value *UserProfile) C.uint64_t {
+	// TODO: this is bad - all synchronization from ObjectRuntime.go is discarded here,
+	// because the handle will be decremented immediately after this function returns,
+	// and someone will be left holding onto a non-locked handle.
+	handle := value.ffiObject.incrementPointer("*UserProfile")
+	defer value.ffiObject.decrementPointer()
+	return handle
+}
+
+func (c FfiConverterUserProfile) Write(writer io.Writer, value *UserProfile) {
+	writeUint64(writer, uint64(c.Lower(value)))
+}
+
+func LiftFromExternalUserProfile(handle uint64) *UserProfile {
+	return FfiConverterUserProfileINSTANCE.Lift(C.uint64_t(handle))
+}
+
+func LowerToExternalUserProfile(value *UserProfile) uint64 {
+	return uint64(FfiConverterUserProfileINSTANCE.Lower(value))
+}
+
+type FfiDestroyerUserProfile struct{}
+
+func (_ FfiDestroyerUserProfile) Destroy(value *UserProfile) {
+	value.Destroy()
+}
+
+// The profiles of one root (spec §10, §11). A `*_blocking` call cancelled by its token returns `Cancelled` while its
+// work goes on: one that commits (a delete, an import) may have completed; `list` tells which (wave-2 review D-4).
+type UserProfilesInterface interface {
+	Create(name string) (UserProfileInfo, error)
+	CreateHidden(name *SecretBytes, passphrase *SecretBytes, kdf *KdfParams) (*UserProfile, error)
+	DeleteLocked(id string, confirm ConfirmDeleteProfile, unreadable ConfirmDeleteUnreadable) error
+	// The events since the last call (no id, no name): `ProfileIndexMismatch`, `ProfileRollback`, `ProfileDamaged`,
+	// `ProfileKeychainStale` (review E-8: a list call, not a subscription).
+	Events() []Event
+	HiddenMatches(name *SecretBytes, passphrase *SecretBytes) ([]HiddenMatch, error)
+	Import(review *ImportReview, choices ImportChoices, profilePassphrase *SecretBytes, name *string) (UserProfileInfo, error)
+	ImportPreview(source ImportSource, exportPassphrase *SecretBytes) (*ImportReview, error)
+	List() ([]UserProfileInfo, error)
+	Open(id string, unlock *ProfileUnlock) (*UserProfile, error)
+	OpenHidden(name *SecretBytes, passphrase *SecretBytes) (*UserProfile, error)
+	OpenHiddenMatch(name *SecretBytes, passphrase *SecretBytes, choice HiddenMatch) (*UserProfile, error)
+	PurgeTombstones(confirm ConfirmPurgeTombstones) error
+	RebuildIndex(confirm ConfirmRebuildIndex) error
+}
+
+// The profiles of one root (spec §10, §11). A `*_blocking` call cancelled by its token returns `Cancelled` while its
+// work goes on: one that commits (a delete, an import) may have completed; `list` tells which (wave-2 review D-4).
+type UserProfiles struct {
+	ffiObject FfiObject
+}
+
+func (_self *UserProfiles) Create(name string) (UserProfileInfo, error) {
+	_pointer := _self.ffiObject.incrementPointer("*UserProfiles")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) UserProfileInfo {
+			return FfiConverterUserProfileInfoINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_userprofiles_create(
+			_pointer, FfiConverterStringINSTANCE.Lower(name)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *UserProfiles) CreateHidden(name *SecretBytes, passphrase *SecretBytes, kdf *KdfParams) (*UserProfile, error) {
+	_pointer := _self.ffiObject.incrementPointer("*UserProfiles")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *UserProfile {
+			return FfiConverterUserProfileINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_userprofiles_create_hidden(
+			_pointer, FfiConverterSecretBytesINSTANCE.Lower(name), FfiConverterSecretBytesINSTANCE.Lower(passphrase), FfiConverterOptionalKdfParamsINSTANCE.Lower(kdf)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *UserProfiles) DeleteLocked(id string, confirm ConfirmDeleteProfile, unreadable ConfirmDeleteUnreadable) error {
+	_pointer := _self.ffiObject.incrementPointer("*UserProfiles")
+	defer _self.ffiObject.decrementPointer()
+	_, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) struct{} {
+			C.ffi_scaas_sdk_rust_future_complete_void(handle, status)
+			return struct{}{}
+		},
+		// liftFn
+		func(_ struct{}) struct{} { return struct{}{} },
+		C.uniffi_scaas_sdk_fn_method_userprofiles_delete_locked(
+			_pointer, FfiConverterStringINSTANCE.Lower(id), FfiConverterConfirmDeleteProfileINSTANCE.Lower(confirm), FfiConverterTypeConfirmDeleteUnreadableINSTANCE.Lower(unreadable)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_void(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_void(handle)
+		},
+	)
+
+	if err == nil {
+		return nil
+	}
+
+	return err
+}
+
+// The events since the last call (no id, no name): `ProfileIndexMismatch`, `ProfileRollback`, `ProfileDamaged`,
+// `ProfileKeychainStale` (review E-8: a list call, not a subscription).
+func (_self *UserProfiles) Events() []Event {
+	_pointer := _self.ffiObject.incrementPointer("*UserProfiles")
+	defer _self.ffiObject.decrementPointer()
+	return FfiConverterSequenceEventINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+		return GoRustBuffer{
+			inner: C.uniffi_scaas_sdk_fn_method_userprofiles_events(
+				_pointer, _uniffiStatus),
+		}
+	}))
+}
+
+func (_self *UserProfiles) HiddenMatches(name *SecretBytes, passphrase *SecretBytes) ([]HiddenMatch, error) {
+	_pointer := _self.ffiObject.incrementPointer("*UserProfiles")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) []HiddenMatch {
+			return FfiConverterSequenceHiddenMatchINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_userprofiles_hidden_matches(
+			_pointer, FfiConverterSecretBytesINSTANCE.Lower(name), FfiConverterSecretBytesINSTANCE.Lower(passphrase)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *UserProfiles) Import(review *ImportReview, choices ImportChoices, profilePassphrase *SecretBytes, name *string) (UserProfileInfo, error) {
+	_pointer := _self.ffiObject.incrementPointer("*UserProfiles")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) UserProfileInfo {
+			return FfiConverterUserProfileInfoINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_userprofiles_import(
+			_pointer, FfiConverterImportReviewINSTANCE.Lower(review), FfiConverterImportChoicesINSTANCE.Lower(choices), FfiConverterSecretBytesINSTANCE.Lower(profilePassphrase), FfiConverterOptionalStringINSTANCE.Lower(name)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *UserProfiles) ImportPreview(source ImportSource, exportPassphrase *SecretBytes) (*ImportReview, error) {
+	_pointer := _self.ffiObject.incrementPointer("*UserProfiles")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *ImportReview {
+			return FfiConverterImportReviewINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_userprofiles_import_preview(
+			_pointer, FfiConverterImportSourceINSTANCE.Lower(source), FfiConverterSecretBytesINSTANCE.Lower(exportPassphrase)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *UserProfiles) List() ([]UserProfileInfo, error) {
+	_pointer := _self.ffiObject.incrementPointer("*UserProfiles")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) []UserProfileInfo {
+			return FfiConverterSequenceUserProfileInfoINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_userprofiles_list(
+			_pointer),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *UserProfiles) Open(id string, unlock *ProfileUnlock) (*UserProfile, error) {
+	_pointer := _self.ffiObject.incrementPointer("*UserProfiles")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *UserProfile {
+			return FfiConverterUserProfileINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_userprofiles_open(
+			_pointer, FfiConverterStringINSTANCE.Lower(id), FfiConverterOptionalProfileUnlockINSTANCE.Lower(unlock)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *UserProfiles) OpenHidden(name *SecretBytes, passphrase *SecretBytes) (*UserProfile, error) {
+	_pointer := _self.ffiObject.incrementPointer("*UserProfiles")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *UserProfile {
+			return FfiConverterUserProfileINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_userprofiles_open_hidden(
+			_pointer, FfiConverterSecretBytesINSTANCE.Lower(name), FfiConverterSecretBytesINSTANCE.Lower(passphrase)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *UserProfiles) OpenHiddenMatch(name *SecretBytes, passphrase *SecretBytes, choice HiddenMatch) (*UserProfile, error) {
+	_pointer := _self.ffiObject.incrementPointer("*UserProfiles")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *UserProfile {
+			return FfiConverterUserProfileINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_userprofiles_open_hidden_match(
+			_pointer, FfiConverterSecretBytesINSTANCE.Lower(name), FfiConverterSecretBytesINSTANCE.Lower(passphrase), FfiConverterHiddenMatchINSTANCE.Lower(choice)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *UserProfiles) PurgeTombstones(confirm ConfirmPurgeTombstones) error {
+	_pointer := _self.ffiObject.incrementPointer("*UserProfiles")
+	defer _self.ffiObject.decrementPointer()
+	_, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) struct{} {
+			C.ffi_scaas_sdk_rust_future_complete_void(handle, status)
+			return struct{}{}
+		},
+		// liftFn
+		func(_ struct{}) struct{} { return struct{}{} },
+		C.uniffi_scaas_sdk_fn_method_userprofiles_purge_tombstones(
+			_pointer, FfiConverterTypeConfirmPurgeTombstonesINSTANCE.Lower(confirm)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_void(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_void(handle)
+		},
+	)
+
+	if err == nil {
+		return nil
+	}
+
+	return err
+}
+
+func (_self *UserProfiles) RebuildIndex(confirm ConfirmRebuildIndex) error {
+	_pointer := _self.ffiObject.incrementPointer("*UserProfiles")
+	defer _self.ffiObject.decrementPointer()
+	_, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) struct{} {
+			C.ffi_scaas_sdk_rust_future_complete_void(handle, status)
+			return struct{}{}
+		},
+		// liftFn
+		func(_ struct{}) struct{} { return struct{}{} },
+		C.uniffi_scaas_sdk_fn_method_userprofiles_rebuild_index(
+			_pointer, FfiConverterTypeConfirmRebuildIndexINSTANCE.Lower(confirm)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_void(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_void(handle)
+		},
+	)
+
+	if err == nil {
+		return nil
+	}
+
+	return err
+}
+func (object *UserProfiles) Destroy() {
+	runtime.SetFinalizer(object, nil)
+	object.ffiObject.destroy()
+}
+
+type FfiConverterUserProfiles struct{}
+
+var FfiConverterUserProfilesINSTANCE = FfiConverterUserProfiles{}
+
+func (c FfiConverterUserProfiles) Lift(handle C.uint64_t) *UserProfiles {
+	result := &UserProfiles{
+		newFfiObject(
+			handle,
+			func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+				return C.uniffi_scaas_sdk_fn_clone_userprofiles(handle, status)
+			},
+			func(handle C.uint64_t, status *C.RustCallStatus) {
+				C.uniffi_scaas_sdk_fn_free_userprofiles(handle, status)
+			},
+		),
+	}
+	runtime.SetFinalizer(result, (*UserProfiles).Destroy)
+	return result
+}
+
+func (c FfiConverterUserProfiles) Read(reader io.Reader) *UserProfiles {
+	return c.Lift(C.uint64_t(readUint64(reader)))
+}
+
+func (c FfiConverterUserProfiles) Lower(value *UserProfiles) C.uint64_t {
+	// TODO: this is bad - all synchronization from ObjectRuntime.go is discarded here,
+	// because the handle will be decremented immediately after this function returns,
+	// and someone will be left holding onto a non-locked handle.
+	handle := value.ffiObject.incrementPointer("*UserProfiles")
+	defer value.ffiObject.decrementPointer()
+	return handle
+}
+
+func (c FfiConverterUserProfiles) Write(writer io.Writer, value *UserProfiles) {
+	writeUint64(writer, uint64(c.Lower(value)))
+}
+
+func LiftFromExternalUserProfiles(handle uint64) *UserProfiles {
+	return FfiConverterUserProfilesINSTANCE.Lift(C.uint64_t(handle))
+}
+
+func LowerToExternalUserProfiles(value *UserProfiles) uint64 {
+	return uint64(FfiConverterUserProfilesINSTANCE.Lower(value))
+}
+
+type FfiDestroyerUserProfiles struct{}
+
+func (_ FfiDestroyerUserProfiles) Destroy(value *UserProfiles) {
+	value.Destroy()
+}
+
 // Seeds (spec §6).
 type VaultInterface interface {
 	AcceptRollback() error
@@ -11257,6 +13249,8 @@ type VaultInterface interface {
 	Lock(seed string) ([]string, error)
 	// Locks every seed (a failed call is its error, as `lock`).
 	LockAll() ([]string, error)
+	LockKey(seed string, key ImportedKey) error
+	LockKeySeparately(seed string, key ImportedKey, keyPassphrase *SecretBytes) error
 	// The memory protection of an unlocked seed's arena.
 	MemoryProtection(seed string) (MemoryProtection, error)
 	OpenHidden(seed string, unlock Unlock, bip39Passphrase *SecretBytes) (SessionSet, error)
@@ -11267,6 +13261,7 @@ type VaultInterface interface {
 	// A 65-byte signature from its compact form (a secret in, a secret out).
 	SignatureFromCompact(sig *SecretBytes) (*SecretBytes, error)
 	Unlock(seed string, unlock Unlock) error
+	UnlockKey(seed string, key ImportedKey, unlock Unlock) error
 	// Whether a word (a secret) is on the BIP-39 list.
 	WordInList(word *SecretBytes) bool
 }
@@ -11796,6 +13791,68 @@ func (_self *Vault) LockAll() ([]string, error) {
 	return res, err
 }
 
+func (_self *Vault) LockKey(seed string, key ImportedKey) error {
+	_pointer := _self.ffiObject.incrementPointer("*Vault")
+	defer _self.ffiObject.decrementPointer()
+	_, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) struct{} {
+			C.ffi_scaas_sdk_rust_future_complete_void(handle, status)
+			return struct{}{}
+		},
+		// liftFn
+		func(_ struct{}) struct{} { return struct{}{} },
+		C.uniffi_scaas_sdk_fn_method_vault_lock_key(
+			_pointer, FfiConverterStringINSTANCE.Lower(seed), FfiConverterImportedKeyINSTANCE.Lower(key)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_void(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_void(handle)
+		},
+	)
+
+	if err == nil {
+		return nil
+	}
+
+	return err
+}
+
+func (_self *Vault) LockKeySeparately(seed string, key ImportedKey, keyPassphrase *SecretBytes) error {
+	_pointer := _self.ffiObject.incrementPointer("*Vault")
+	defer _self.ffiObject.decrementPointer()
+	_, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) struct{} {
+			C.ffi_scaas_sdk_rust_future_complete_void(handle, status)
+			return struct{}{}
+		},
+		// liftFn
+		func(_ struct{}) struct{} { return struct{}{} },
+		C.uniffi_scaas_sdk_fn_method_vault_lock_key_separately(
+			_pointer, FfiConverterStringINSTANCE.Lower(seed), FfiConverterImportedKeyINSTANCE.Lower(key), FfiConverterSecretBytesINSTANCE.Lower(keyPassphrase)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_void(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_void(handle)
+		},
+	)
+
+	if err == nil {
+		return nil
+	}
+
+	return err
+}
+
 // The memory protection of an unlocked seed's arena.
 func (_self *Vault) MemoryProtection(seed string) (MemoryProtection, error) {
 	_pointer := _self.ffiObject.incrementPointer("*Vault")
@@ -12011,6 +14068,37 @@ func (_self *Vault) Unlock(seed string, unlock Unlock) error {
 		func(_ struct{}) struct{} { return struct{}{} },
 		C.uniffi_scaas_sdk_fn_method_vault_unlock(
 			_pointer, FfiConverterStringINSTANCE.Lower(seed), FfiConverterUnlockINSTANCE.Lower(unlock)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_void(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_void(handle)
+		},
+	)
+
+	if err == nil {
+		return nil
+	}
+
+	return err
+}
+
+func (_self *Vault) UnlockKey(seed string, key ImportedKey, unlock Unlock) error {
+	_pointer := _self.ffiObject.incrementPointer("*Vault")
+	defer _self.ffiObject.decrementPointer()
+	_, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) struct{} {
+			C.ffi_scaas_sdk_rust_future_complete_void(handle, status)
+			return struct{}{}
+		},
+		// liftFn
+		func(_ struct{}) struct{} { return struct{}{} },
+		C.uniffi_scaas_sdk_fn_method_vault_unlock_key(
+			_pointer, FfiConverterStringINSTANCE.Lower(seed), FfiConverterImportedKeyINSTANCE.Lower(key), FfiConverterUnlockINSTANCE.Lower(unlock)),
 		// pollFn
 		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
 			C.ffi_scaas_sdk_rust_future_poll_void(handle, continuation, data)
@@ -14090,6 +16178,54 @@ func (_ FfiDestroyerCancelWrapOrder) Destroy(value CancelWrapOrder) {
 	value.Destroy()
 }
 
+type Caps struct {
+	MaxFeePerGas *string
+	MaxGas       *uint64
+	MaxCost      *string
+}
+
+func (r *Caps) Destroy() {
+	FfiDestroyerOptionalString{}.Destroy(r.MaxFeePerGas)
+	FfiDestroyerOptionalUint64{}.Destroy(r.MaxGas)
+	FfiDestroyerOptionalString{}.Destroy(r.MaxCost)
+}
+
+type FfiConverterCaps struct{}
+
+var FfiConverterCapsINSTANCE = FfiConverterCaps{}
+
+func (c FfiConverterCaps) Lift(rb RustBufferI) Caps {
+	return LiftFromRustBuffer[Caps](c, rb)
+}
+
+func (c FfiConverterCaps) Read(reader io.Reader) Caps {
+	return Caps{
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalUint64INSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterCaps) Lower(value Caps) C.RustBuffer {
+	return LowerIntoRustBuffer[Caps](c, value)
+}
+
+func (c FfiConverterCaps) LowerExternal(value Caps) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[Caps](c, value))
+}
+
+func (c FfiConverterCaps) Write(writer io.Writer, value Caps) {
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.MaxFeePerGas)
+	FfiConverterOptionalUint64INSTANCE.Write(writer, value.MaxGas)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.MaxCost)
+}
+
+type FfiDestroyerCaps struct{}
+
+func (_ FfiDestroyerCaps) Destroy(value Caps) {
+	value.Destroy()
+}
+
 // A chain as the app's release pins it (spec §4).
 type ChainProfile struct {
 	// `scaas-testnet`, `<chain>-mainnet`, `<chain>-testnet`
@@ -14256,6 +16392,219 @@ func (c FfiConverterChainProfile) Write(writer io.Writer, value ChainProfile) {
 type FfiDestroyerChainProfile struct{}
 
 func (_ FfiDestroyerChainProfile) Destroy(value ChainProfile) {
+	value.Destroy()
+}
+
+type ChainSettings struct {
+	Endpoints      []Endpoint
+	StrictMajority bool
+	Caps           Caps
+}
+
+func (r *ChainSettings) Destroy() {
+	FfiDestroyerSequenceEndpoint{}.Destroy(r.Endpoints)
+	FfiDestroyerBool{}.Destroy(r.StrictMajority)
+	FfiDestroyerCaps{}.Destroy(r.Caps)
+}
+
+type FfiConverterChainSettings struct{}
+
+var FfiConverterChainSettingsINSTANCE = FfiConverterChainSettings{}
+
+func (c FfiConverterChainSettings) Lift(rb RustBufferI) ChainSettings {
+	return LiftFromRustBuffer[ChainSettings](c, rb)
+}
+
+func (c FfiConverterChainSettings) Read(reader io.Reader) ChainSettings {
+	return ChainSettings{
+		FfiConverterSequenceEndpointINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterCapsINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterChainSettings) Lower(value ChainSettings) C.RustBuffer {
+	return LowerIntoRustBuffer[ChainSettings](c, value)
+}
+
+func (c FfiConverterChainSettings) LowerExternal(value ChainSettings) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ChainSettings](c, value))
+}
+
+func (c FfiConverterChainSettings) Write(writer io.Writer, value ChainSettings) {
+	FfiConverterSequenceEndpointINSTANCE.Write(writer, value.Endpoints)
+	FfiConverterBoolINSTANCE.Write(writer, value.StrictMajority)
+	FfiConverterCapsINSTANCE.Write(writer, value.Caps)
+}
+
+type FfiDestroyerChainSettings struct{}
+
+func (_ FfiDestroyerChainSettings) Destroy(value ChainSettings) {
+	value.Destroy()
+}
+
+// `delete`'s name typed again (spec §10), compared by `name_key`.
+type ConfirmDeleteProfile struct {
+	Name *SecretBytes
+}
+
+func (r *ConfirmDeleteProfile) Destroy() {
+	FfiDestroyerSecretBytes{}.Destroy(r.Name)
+}
+
+type FfiConverterConfirmDeleteProfile struct{}
+
+var FfiConverterConfirmDeleteProfileINSTANCE = FfiConverterConfirmDeleteProfile{}
+
+func (c FfiConverterConfirmDeleteProfile) Lift(rb RustBufferI) ConfirmDeleteProfile {
+	return LiftFromRustBuffer[ConfirmDeleteProfile](c, rb)
+}
+
+func (c FfiConverterConfirmDeleteProfile) Read(reader io.Reader) ConfirmDeleteProfile {
+	return ConfirmDeleteProfile{
+		FfiConverterSecretBytesINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterConfirmDeleteProfile) Lower(value ConfirmDeleteProfile) C.RustBuffer {
+	return LowerIntoRustBuffer[ConfirmDeleteProfile](c, value)
+}
+
+func (c FfiConverterConfirmDeleteProfile) LowerExternal(value ConfirmDeleteProfile) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ConfirmDeleteProfile](c, value))
+}
+
+func (c FfiConverterConfirmDeleteProfile) Write(writer io.Writer, value ConfirmDeleteProfile) {
+	FfiConverterSecretBytesINSTANCE.Write(writer, value.Name)
+}
+
+type FfiDestroyerConfirmDeleteProfile struct{}
+
+func (_ FfiDestroyerConfirmDeleteProfile) Destroy(value ConfirmDeleteProfile) {
+	value.Destroy()
+}
+
+// `export`'s name typed again (spec §10.1), compared by `name_key`.
+type ConfirmExportProfile struct {
+	Name *SecretBytes
+}
+
+func (r *ConfirmExportProfile) Destroy() {
+	FfiDestroyerSecretBytes{}.Destroy(r.Name)
+}
+
+type FfiConverterConfirmExportProfile struct{}
+
+var FfiConverterConfirmExportProfileINSTANCE = FfiConverterConfirmExportProfile{}
+
+func (c FfiConverterConfirmExportProfile) Lift(rb RustBufferI) ConfirmExportProfile {
+	return LiftFromRustBuffer[ConfirmExportProfile](c, rb)
+}
+
+func (c FfiConverterConfirmExportProfile) Read(reader io.Reader) ConfirmExportProfile {
+	return ConfirmExportProfile{
+		FfiConverterSecretBytesINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterConfirmExportProfile) Lower(value ConfirmExportProfile) C.RustBuffer {
+	return LowerIntoRustBuffer[ConfirmExportProfile](c, value)
+}
+
+func (c FfiConverterConfirmExportProfile) LowerExternal(value ConfirmExportProfile) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ConfirmExportProfile](c, value))
+}
+
+func (c FfiConverterConfirmExportProfile) Write(writer io.Writer, value ConfirmExportProfile) {
+	FfiConverterSecretBytesINSTANCE.Write(writer, value.Name)
+}
+
+type FfiDestroyerConfirmExportProfile struct{}
+
+func (_ FfiDestroyerConfirmExportProfile) Destroy(value ConfirmExportProfile) {
+	value.Destroy()
+}
+
+// [`Op::resend_imported`]'s confirm (review B-2): the contract a followed imported operation's self-relay calls, with the
+// calldata of the import (its origin "imported"), shown to the user.
+type ConfirmImportedResign struct {
+	Contract string
+}
+
+func (r *ConfirmImportedResign) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Contract)
+}
+
+type FfiConverterConfirmImportedResign struct{}
+
+var FfiConverterConfirmImportedResignINSTANCE = FfiConverterConfirmImportedResign{}
+
+func (c FfiConverterConfirmImportedResign) Lift(rb RustBufferI) ConfirmImportedResign {
+	return LiftFromRustBuffer[ConfirmImportedResign](c, rb)
+}
+
+func (c FfiConverterConfirmImportedResign) Read(reader io.Reader) ConfirmImportedResign {
+	return ConfirmImportedResign{
+		FfiConverterStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterConfirmImportedResign) Lower(value ConfirmImportedResign) C.RustBuffer {
+	return LowerIntoRustBuffer[ConfirmImportedResign](c, value)
+}
+
+func (c FfiConverterConfirmImportedResign) LowerExternal(value ConfirmImportedResign) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ConfirmImportedResign](c, value))
+}
+
+func (c FfiConverterConfirmImportedResign) Write(writer io.Writer, value ConfirmImportedResign) {
+	FfiConverterStringINSTANCE.Write(writer, value.Contract)
+}
+
+type FfiDestroyerConfirmImportedResign struct{}
+
+func (_ FfiDestroyerConfirmImportedResign) Destroy(value ConfirmImportedResign) {
+	value.Destroy()
+}
+
+// `set_passphrase`'s confirm of a migrated "default"'s seeds: the count the user was shown ([`UserProfile::migrated_seeds`]).
+type ConfirmMigratedSeeds struct {
+	Seeds uint32
+}
+
+func (r *ConfirmMigratedSeeds) Destroy() {
+	FfiDestroyerUint32{}.Destroy(r.Seeds)
+}
+
+type FfiConverterConfirmMigratedSeeds struct{}
+
+var FfiConverterConfirmMigratedSeedsINSTANCE = FfiConverterConfirmMigratedSeeds{}
+
+func (c FfiConverterConfirmMigratedSeeds) Lift(rb RustBufferI) ConfirmMigratedSeeds {
+	return LiftFromRustBuffer[ConfirmMigratedSeeds](c, rb)
+}
+
+func (c FfiConverterConfirmMigratedSeeds) Read(reader io.Reader) ConfirmMigratedSeeds {
+	return ConfirmMigratedSeeds{
+		FfiConverterUint32INSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterConfirmMigratedSeeds) Lower(value ConfirmMigratedSeeds) C.RustBuffer {
+	return LowerIntoRustBuffer[ConfirmMigratedSeeds](c, value)
+}
+
+func (c FfiConverterConfirmMigratedSeeds) LowerExternal(value ConfirmMigratedSeeds) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ConfirmMigratedSeeds](c, value))
+}
+
+func (c FfiConverterConfirmMigratedSeeds) Write(writer io.Writer, value ConfirmMigratedSeeds) {
+	FfiConverterUint32INSTANCE.Write(writer, value.Seeds)
+}
+
+type FfiDestroyerConfirmMigratedSeeds struct{}
+
+func (_ FfiDestroyerConfirmMigratedSeeds) Destroy(value ConfirmMigratedSeeds) {
 	value.Destroy()
 }
 
@@ -14474,6 +16823,66 @@ func (_ FfiDestroyerCreateSeKey) Destroy(value CreateSeKey) {
 	value.Destroy()
 }
 
+type CredentialRef struct {
+	ChainProfile string
+	List         EndpointList
+	Label        string
+	Kind         CredentialKind
+	File         *string
+	Env          *string
+}
+
+func (r *CredentialRef) Destroy() {
+	FfiDestroyerString{}.Destroy(r.ChainProfile)
+	FfiDestroyerEndpointList{}.Destroy(r.List)
+	FfiDestroyerString{}.Destroy(r.Label)
+	FfiDestroyerCredentialKind{}.Destroy(r.Kind)
+	FfiDestroyerOptionalString{}.Destroy(r.File)
+	FfiDestroyerOptionalString{}.Destroy(r.Env)
+}
+
+type FfiConverterCredentialRef struct{}
+
+var FfiConverterCredentialRefINSTANCE = FfiConverterCredentialRef{}
+
+func (c FfiConverterCredentialRef) Lift(rb RustBufferI) CredentialRef {
+	return LiftFromRustBuffer[CredentialRef](c, rb)
+}
+
+func (c FfiConverterCredentialRef) Read(reader io.Reader) CredentialRef {
+	return CredentialRef{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterEndpointListINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterCredentialKindINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterCredentialRef) Lower(value CredentialRef) C.RustBuffer {
+	return LowerIntoRustBuffer[CredentialRef](c, value)
+}
+
+func (c FfiConverterCredentialRef) LowerExternal(value CredentialRef) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[CredentialRef](c, value))
+}
+
+func (c FfiConverterCredentialRef) Write(writer io.Writer, value CredentialRef) {
+	FfiConverterStringINSTANCE.Write(writer, value.ChainProfile)
+	FfiConverterEndpointListINSTANCE.Write(writer, value.List)
+	FfiConverterStringINSTANCE.Write(writer, value.Label)
+	FfiConverterCredentialKindINSTANCE.Write(writer, value.Kind)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.File)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Env)
+}
+
+type FfiDestroyerCredentialRef struct{}
+
+func (_ FfiDestroyerCredentialRef) Destroy(value CredentialRef) {
+	value.Destroy()
+}
+
 // A position in a chain's logs: a page holds items strictly older than it.
 type Cursor struct {
 	Block    uint64
@@ -14582,6 +16991,51 @@ func (c FfiConverterDelegateRevoke) Write(writer io.Writer, value DelegateRevoke
 type FfiDestroyerDelegateRevoke struct{}
 
 func (_ FfiDestroyerDelegateRevoke) Destroy(value DelegateRevoke) {
+	value.Destroy()
+}
+
+// What a delete loses (spec §10): the seeds of the profile's keystore and how many have no backup (`backup: pending`).
+type DeletePreview struct {
+	Seeds    uint32
+	Unbacked uint32
+}
+
+func (r *DeletePreview) Destroy() {
+	FfiDestroyerUint32{}.Destroy(r.Seeds)
+	FfiDestroyerUint32{}.Destroy(r.Unbacked)
+}
+
+type FfiConverterDeletePreview struct{}
+
+var FfiConverterDeletePreviewINSTANCE = FfiConverterDeletePreview{}
+
+func (c FfiConverterDeletePreview) Lift(rb RustBufferI) DeletePreview {
+	return LiftFromRustBuffer[DeletePreview](c, rb)
+}
+
+func (c FfiConverterDeletePreview) Read(reader io.Reader) DeletePreview {
+	return DeletePreview{
+		FfiConverterUint32INSTANCE.Read(reader),
+		FfiConverterUint32INSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterDeletePreview) Lower(value DeletePreview) C.RustBuffer {
+	return LowerIntoRustBuffer[DeletePreview](c, value)
+}
+
+func (c FfiConverterDeletePreview) LowerExternal(value DeletePreview) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[DeletePreview](c, value))
+}
+
+func (c FfiConverterDeletePreview) Write(writer io.Writer, value DeletePreview) {
+	FfiConverterUint32INSTANCE.Write(writer, value.Seeds)
+	FfiConverterUint32INSTANCE.Write(writer, value.Unbacked)
+}
+
+type FfiDestroyerDeletePreview struct{}
+
+func (_ FfiDestroyerDeletePreview) Destroy(value DeletePreview) {
 	value.Destroy()
 }
 
@@ -14762,6 +17216,58 @@ func (c FfiConverterDeriveFromSignature) Write(writer io.Writer, value DeriveFro
 type FfiDestroyerDeriveFromSignature struct{}
 
 func (_ FfiDestroyerDeriveFromSignature) Destroy(value DeriveFromSignature) {
+	value.Destroy()
+}
+
+type Endpoint struct {
+	List  EndpointList
+	Label string
+	Url   string
+	First bool
+}
+
+func (r *Endpoint) Destroy() {
+	FfiDestroyerEndpointList{}.Destroy(r.List)
+	FfiDestroyerString{}.Destroy(r.Label)
+	FfiDestroyerString{}.Destroy(r.Url)
+	FfiDestroyerBool{}.Destroy(r.First)
+}
+
+type FfiConverterEndpoint struct{}
+
+var FfiConverterEndpointINSTANCE = FfiConverterEndpoint{}
+
+func (c FfiConverterEndpoint) Lift(rb RustBufferI) Endpoint {
+	return LiftFromRustBuffer[Endpoint](c, rb)
+}
+
+func (c FfiConverterEndpoint) Read(reader io.Reader) Endpoint {
+	return Endpoint{
+		FfiConverterEndpointListINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterEndpoint) Lower(value Endpoint) C.RustBuffer {
+	return LowerIntoRustBuffer[Endpoint](c, value)
+}
+
+func (c FfiConverterEndpoint) LowerExternal(value Endpoint) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[Endpoint](c, value))
+}
+
+func (c FfiConverterEndpoint) Write(writer io.Writer, value Endpoint) {
+	FfiConverterEndpointListINSTANCE.Write(writer, value.List)
+	FfiConverterStringINSTANCE.Write(writer, value.Label)
+	FfiConverterStringINSTANCE.Write(writer, value.Url)
+	FfiConverterBoolINSTANCE.Write(writer, value.First)
+}
+
+type FfiDestroyerEndpoint struct{}
+
+func (_ FfiDestroyerEndpoint) Destroy(value Endpoint) {
 	value.Destroy()
 }
 
@@ -14960,6 +17466,9 @@ type GasBase struct {
 	UaExtra *uint64
 	// the part that grows with a count the operation names (owner 2026-11-19, I1); `None`: no count, nothing added
 	PerItem *GasPerItem
+	// a second part that grows with another count of the same call, added as `per_item` is (wave-2 review B-2: a session's
+	// creation counts its members, and apart the wraps it carries, which a split sends fewer of); `None`: none
+	PerItemAlso *GasPerItem
 	// the row's regular gas, its figure's part EIP-7825's per-transaction cap holds under EIP-8037 (controller call, owner
 	// auto-run 2026-11-19; at a count of 0 on a counted row, whose `per_item` then carries its slope); `None`: the whole
 	// figure is held to the cap
@@ -14976,6 +17485,7 @@ func (r *GasBase) Destroy() {
 	FfiDestroyerOptionalUint64{}.Destroy(r.FeeExtra)
 	FfiDestroyerOptionalUint64{}.Destroy(r.UaExtra)
 	FfiDestroyerOptionalGasPerItem{}.Destroy(r.PerItem)
+	FfiDestroyerOptionalGasPerItem{}.Destroy(r.PerItemAlso)
 	FfiDestroyerOptionalUint64{}.Destroy(r.Regular)
 }
 
@@ -14997,6 +17507,7 @@ func (c FfiConverterGasBase) Read(reader io.Reader) GasBase {
 		FfiConverterOptionalUint64INSTANCE.Read(reader),
 		FfiConverterOptionalUint64INSTANCE.Read(reader),
 		FfiConverterOptionalUint64INSTANCE.Read(reader),
+		FfiConverterOptionalGasPerItemINSTANCE.Read(reader),
 		FfiConverterOptionalGasPerItemINSTANCE.Read(reader),
 		FfiConverterOptionalUint64INSTANCE.Read(reader),
 	}
@@ -15020,6 +17531,7 @@ func (c FfiConverterGasBase) Write(writer io.Writer, value GasBase) {
 	FfiConverterOptionalUint64INSTANCE.Write(writer, value.FeeExtra)
 	FfiConverterOptionalUint64INSTANCE.Write(writer, value.UaExtra)
 	FfiConverterOptionalGasPerItemINSTANCE.Write(writer, value.PerItem)
+	FfiConverterOptionalGasPerItemINSTANCE.Write(writer, value.PerItemAlso)
 	FfiConverterOptionalUint64INSTANCE.Write(writer, value.Regular)
 }
 
@@ -15459,6 +17971,50 @@ func (_ FfiDestroyerGenerate) Destroy(value Generate) {
 	value.Destroy()
 }
 
+type HiddenMatch struct {
+	Index     uint32
+	CreatedMs uint64
+}
+
+func (r *HiddenMatch) Destroy() {
+	FfiDestroyerUint32{}.Destroy(r.Index)
+	FfiDestroyerUint64{}.Destroy(r.CreatedMs)
+}
+
+type FfiConverterHiddenMatch struct{}
+
+var FfiConverterHiddenMatchINSTANCE = FfiConverterHiddenMatch{}
+
+func (c FfiConverterHiddenMatch) Lift(rb RustBufferI) HiddenMatch {
+	return LiftFromRustBuffer[HiddenMatch](c, rb)
+}
+
+func (c FfiConverterHiddenMatch) Read(reader io.Reader) HiddenMatch {
+	return HiddenMatch{
+		FfiConverterUint32INSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterHiddenMatch) Lower(value HiddenMatch) C.RustBuffer {
+	return LowerIntoRustBuffer[HiddenMatch](c, value)
+}
+
+func (c FfiConverterHiddenMatch) LowerExternal(value HiddenMatch) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[HiddenMatch](c, value))
+}
+
+func (c FfiConverterHiddenMatch) Write(writer io.Writer, value HiddenMatch) {
+	FfiConverterUint32INSTANCE.Write(writer, value.Index)
+	FfiConverterUint64INSTANCE.Write(writer, value.CreatedMs)
+}
+
+type FfiDestroyerHiddenMatch struct{}
+
+func (_ FfiDestroyerHiddenMatch) Destroy(value HiddenMatch) {
+	value.Destroy()
+}
+
 // One log naming the account in an indexed field.
 type HistoryItem struct {
 	Block    uint64
@@ -15577,6 +18133,52 @@ func (_ FfiDestroyerHistoryPage) Destroy(value HistoryPage) {
 	value.Destroy()
 }
 
+// What [`UserProfiles::import`] applies: the review's settings confirmed by item id, and the new passphrase's KDF
+// parameters (`None`: 64 MiB / 3).
+type ImportChoices struct {
+	Confirm []uint32
+	Kdf     *KdfParams
+}
+
+func (r *ImportChoices) Destroy() {
+	FfiDestroyerSequenceUint32{}.Destroy(r.Confirm)
+	FfiDestroyerOptionalKdfParams{}.Destroy(r.Kdf)
+}
+
+type FfiConverterImportChoices struct{}
+
+var FfiConverterImportChoicesINSTANCE = FfiConverterImportChoices{}
+
+func (c FfiConverterImportChoices) Lift(rb RustBufferI) ImportChoices {
+	return LiftFromRustBuffer[ImportChoices](c, rb)
+}
+
+func (c FfiConverterImportChoices) Read(reader io.Reader) ImportChoices {
+	return ImportChoices{
+		FfiConverterSequenceUint32INSTANCE.Read(reader),
+		FfiConverterOptionalKdfParamsINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterImportChoices) Lower(value ImportChoices) C.RustBuffer {
+	return LowerIntoRustBuffer[ImportChoices](c, value)
+}
+
+func (c FfiConverterImportChoices) LowerExternal(value ImportChoices) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ImportChoices](c, value))
+}
+
+func (c FfiConverterImportChoices) Write(writer io.Writer, value ImportChoices) {
+	FfiConverterSequenceUint32INSTANCE.Write(writer, value.Confirm)
+	FfiConverterOptionalKdfParamsINSTANCE.Write(writer, value.Kdf)
+}
+
+type FfiDestroyerImportChoices struct{}
+
+func (_ FfiDestroyerImportChoices) Destroy(value ImportChoices) {
+	value.Destroy()
+}
+
 // What the payee expects of an imported operation: its chain, its own ids (`0x` + 64 hex: a pay or transfer must name one as
 // `to`), and the native key that will submit it (`SubmitPath::SelfRelay`).
 type ImportExpect struct {
@@ -15635,6 +18237,9 @@ type ImportKey struct {
 	Network         string
 	Secret          *SecretBytes
 	VaultPassphrase *SecretBytes
+	// user-profiles spec §7.4, CLI-UPR-24 (plan W7): a key lock, the key sealed under this passphrase of its own
+	// ([`Vault::import_key_locked`]); `None`: under the seed's unlock
+	KeyPassphrase **SecretBytes
 }
 
 func (r *ImportKey) Destroy() {
@@ -15642,6 +18247,7 @@ func (r *ImportKey) Destroy() {
 	FfiDestroyerString{}.Destroy(r.Network)
 	FfiDestroyerSecretBytes{}.Destroy(r.Secret)
 	FfiDestroyerSecretBytes{}.Destroy(r.VaultPassphrase)
+	FfiDestroyerOptionalSecretBytes{}.Destroy(r.KeyPassphrase)
 }
 
 type FfiConverterImportKey struct{}
@@ -15658,6 +18264,7 @@ func (c FfiConverterImportKey) Read(reader io.Reader) ImportKey {
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterSecretBytesINSTANCE.Read(reader),
 		FfiConverterSecretBytesINSTANCE.Read(reader),
+		FfiConverterOptionalSecretBytesINSTANCE.Read(reader),
 	}
 }
 
@@ -15674,6 +18281,7 @@ func (c FfiConverterImportKey) Write(writer io.Writer, value ImportKey) {
 	FfiConverterStringINSTANCE.Write(writer, value.Network)
 	FfiConverterSecretBytesINSTANCE.Write(writer, value.Secret)
 	FfiConverterSecretBytesINSTANCE.Write(writer, value.VaultPassphrase)
+	FfiConverterOptionalSecretBytesINSTANCE.Write(writer, value.KeyPassphrase)
 }
 
 type FfiDestroyerImportKey struct{}
@@ -15773,6 +18381,50 @@ func (c FfiConverterImportedKey) Write(writer io.Writer, value ImportedKey) {
 type FfiDestroyerImportedKey struct{}
 
 func (_ FfiDestroyerImportedKey) Destroy(value ImportedKey) {
+	value.Destroy()
+}
+
+type KdfParams struct {
+	MKib uint32
+	T    uint32
+}
+
+func (r *KdfParams) Destroy() {
+	FfiDestroyerUint32{}.Destroy(r.MKib)
+	FfiDestroyerUint32{}.Destroy(r.T)
+}
+
+type FfiConverterKdfParams struct{}
+
+var FfiConverterKdfParamsINSTANCE = FfiConverterKdfParams{}
+
+func (c FfiConverterKdfParams) Lift(rb RustBufferI) KdfParams {
+	return LiftFromRustBuffer[KdfParams](c, rb)
+}
+
+func (c FfiConverterKdfParams) Read(reader io.Reader) KdfParams {
+	return KdfParams{
+		FfiConverterUint32INSTANCE.Read(reader),
+		FfiConverterUint32INSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterKdfParams) Lower(value KdfParams) C.RustBuffer {
+	return LowerIntoRustBuffer[KdfParams](c, value)
+}
+
+func (c FfiConverterKdfParams) LowerExternal(value KdfParams) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[KdfParams](c, value))
+}
+
+func (c FfiConverterKdfParams) Write(writer io.Writer, value KdfParams) {
+	FfiConverterUint32INSTANCE.Write(writer, value.MKib)
+	FfiConverterUint32INSTANCE.Write(writer, value.T)
+}
+
+type FfiDestroyerKdfParams struct{}
+
+func (_ FfiDestroyerKdfParams) Destroy(value KdfParams) {
 	value.Destroy()
 }
 
@@ -15921,7 +18573,12 @@ func (_ FfiDestroyerKeyPolicy) Destroy(value KeyPolicy) {
 type Limits struct {
 	// decimal wei
 	MaxFeePerGas string
-	MaxGas       uint64
+	// the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-33): `None` the chain's block gas
+	// limit (half of it where a rule names half the block: a registry write's step, a group registration); a value lowers it
+	MaxGas *uint64
+	// the cap of a transaction's regular gas (ARCH-POS-33): `None` the chain profile's `tx_gas_cap` (none where it names
+	// none); a value lowers it
+	MaxRegularGas *uint64
 	// decimal wei
 	MaxCost     string
 	WatchPollMs uint64
@@ -15944,7 +18601,8 @@ type Limits struct {
 
 func (r *Limits) Destroy() {
 	FfiDestroyerString{}.Destroy(r.MaxFeePerGas)
-	FfiDestroyerUint64{}.Destroy(r.MaxGas)
+	FfiDestroyerOptionalUint64{}.Destroy(r.MaxGas)
+	FfiDestroyerOptionalUint64{}.Destroy(r.MaxRegularGas)
 	FfiDestroyerString{}.Destroy(r.MaxCost)
 	FfiDestroyerUint64{}.Destroy(r.WatchPollMs)
 	FfiDestroyerUint32{}.Destroy(r.MaxWatch)
@@ -15966,7 +18624,8 @@ func (c FfiConverterLimits) Lift(rb RustBufferI) Limits {
 func (c FfiConverterLimits) Read(reader io.Reader) Limits {
 	return Limits{
 		FfiConverterStringINSTANCE.Read(reader),
-		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterOptionalUint64INSTANCE.Read(reader),
+		FfiConverterOptionalUint64INSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterUint64INSTANCE.Read(reader),
 		FfiConverterUint32INSTANCE.Read(reader),
@@ -15988,7 +18647,8 @@ func (c FfiConverterLimits) LowerExternal(value Limits) ExternalCRustBuffer {
 
 func (c FfiConverterLimits) Write(writer io.Writer, value Limits) {
 	FfiConverterStringINSTANCE.Write(writer, value.MaxFeePerGas)
-	FfiConverterUint64INSTANCE.Write(writer, value.MaxGas)
+	FfiConverterOptionalUint64INSTANCE.Write(writer, value.MaxGas)
+	FfiConverterOptionalUint64INSTANCE.Write(writer, value.MaxRegularGas)
 	FfiConverterStringINSTANCE.Write(writer, value.MaxCost)
 	FfiConverterUint64INSTANCE.Write(writer, value.WatchPollMs)
 	FfiConverterUint32INSTANCE.Write(writer, value.MaxWatch)
@@ -16327,6 +18987,52 @@ func (c FfiConverterMemoryProtection) Write(writer io.Writer, value MemoryProtec
 type FfiDestroyerMemoryProtection struct{}
 
 func (_ FfiDestroyerMemoryProtection) Destroy(value MemoryProtection) {
+	value.Destroy()
+}
+
+// The seeds a migrated "default" moves into the profile at `set_passphrase` (owner 2026-11-28, review G-3), from the keystore's
+// public fields: their count and labels, shown to the user before sealing.
+type MigratedSeeds struct {
+	Seeds  uint32
+	Labels []string
+}
+
+func (r *MigratedSeeds) Destroy() {
+	FfiDestroyerUint32{}.Destroy(r.Seeds)
+	FfiDestroyerSequenceString{}.Destroy(r.Labels)
+}
+
+type FfiConverterMigratedSeeds struct{}
+
+var FfiConverterMigratedSeedsINSTANCE = FfiConverterMigratedSeeds{}
+
+func (c FfiConverterMigratedSeeds) Lift(rb RustBufferI) MigratedSeeds {
+	return LiftFromRustBuffer[MigratedSeeds](c, rb)
+}
+
+func (c FfiConverterMigratedSeeds) Read(reader io.Reader) MigratedSeeds {
+	return MigratedSeeds{
+		FfiConverterUint32INSTANCE.Read(reader),
+		FfiConverterSequenceStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterMigratedSeeds) Lower(value MigratedSeeds) C.RustBuffer {
+	return LowerIntoRustBuffer[MigratedSeeds](c, value)
+}
+
+func (c FfiConverterMigratedSeeds) LowerExternal(value MigratedSeeds) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[MigratedSeeds](c, value))
+}
+
+func (c FfiConverterMigratedSeeds) Write(writer io.Writer, value MigratedSeeds) {
+	FfiConverterUint32INSTANCE.Write(writer, value.Seeds)
+	FfiConverterSequenceStringINSTANCE.Write(writer, value.Labels)
+}
+
+type FfiDestroyerMigratedSeeds struct{}
+
+func (_ FfiDestroyerMigratedSeeds) Destroy(value MigratedSeeds) {
 	value.Destroy()
 }
 
@@ -18568,6 +21274,185 @@ func (_ FfiDestroyerPqzWrapShield) Destroy(value PqzWrapShield) {
 	value.Destroy()
 }
 
+// What `UserProfile::sdk` takes: the chain profiles, the passkey RP ID, the module gas tables, the limits (`None` the
+// profiles'; the profile's settings only lower them); the runtime is the `Sdk`'s own and the clock the device's (as
+// `BindingConfig`).
+type ProfileSdkConfig struct {
+	ChainProfiles []ChainProfile
+	RpId          *string
+	GasTables     []GasTable
+	Limits        *Limits
+}
+
+func (r *ProfileSdkConfig) Destroy() {
+	FfiDestroyerSequenceChainProfile{}.Destroy(r.ChainProfiles)
+	FfiDestroyerOptionalString{}.Destroy(r.RpId)
+	FfiDestroyerSequenceGasTable{}.Destroy(r.GasTables)
+	FfiDestroyerOptionalLimits{}.Destroy(r.Limits)
+}
+
+type FfiConverterProfileSdkConfig struct{}
+
+var FfiConverterProfileSdkConfigINSTANCE = FfiConverterProfileSdkConfig{}
+
+func (c FfiConverterProfileSdkConfig) Lift(rb RustBufferI) ProfileSdkConfig {
+	return LiftFromRustBuffer[ProfileSdkConfig](c, rb)
+}
+
+func (c FfiConverterProfileSdkConfig) Read(reader io.Reader) ProfileSdkConfig {
+	return ProfileSdkConfig{
+		FfiConverterSequenceChainProfileINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterSequenceGasTableINSTANCE.Read(reader),
+		FfiConverterOptionalLimitsINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterProfileSdkConfig) Lower(value ProfileSdkConfig) C.RustBuffer {
+	return LowerIntoRustBuffer[ProfileSdkConfig](c, value)
+}
+
+func (c FfiConverterProfileSdkConfig) LowerExternal(value ProfileSdkConfig) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ProfileSdkConfig](c, value))
+}
+
+func (c FfiConverterProfileSdkConfig) Write(writer io.Writer, value ProfileSdkConfig) {
+	FfiConverterSequenceChainProfileINSTANCE.Write(writer, value.ChainProfiles)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.RpId)
+	FfiConverterSequenceGasTableINSTANCE.Write(writer, value.GasTables)
+	FfiConverterOptionalLimitsINSTANCE.Write(writer, value.Limits)
+}
+
+type FfiDestroyerProfileSdkConfig struct{}
+
+func (_ FfiDestroyerProfileSdkConfig) Destroy(value ProfileSdkConfig) {
+	value.Destroy()
+}
+
+type ProfileSettings struct {
+	Rev          uint64
+	Chains       ChainSettingsMap
+	Caps         Caps
+	DefaultChain *string
+	IdleLockS    *uint64
+	Clipboard    bool
+	Credentials  []CredentialRef
+}
+
+func (r *ProfileSettings) Destroy() {
+	FfiDestroyerUint64{}.Destroy(r.Rev)
+	FfiDestroyerTypeChainSettingsMap{}.Destroy(r.Chains)
+	FfiDestroyerCaps{}.Destroy(r.Caps)
+	FfiDestroyerOptionalString{}.Destroy(r.DefaultChain)
+	FfiDestroyerOptionalUint64{}.Destroy(r.IdleLockS)
+	FfiDestroyerBool{}.Destroy(r.Clipboard)
+	FfiDestroyerSequenceCredentialRef{}.Destroy(r.Credentials)
+}
+
+type FfiConverterProfileSettings struct{}
+
+var FfiConverterProfileSettingsINSTANCE = FfiConverterProfileSettings{}
+
+func (c FfiConverterProfileSettings) Lift(rb RustBufferI) ProfileSettings {
+	return LiftFromRustBuffer[ProfileSettings](c, rb)
+}
+
+func (c FfiConverterProfileSettings) Read(reader io.Reader) ProfileSettings {
+	return ProfileSettings{
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterTypeChainSettingsMapINSTANCE.Read(reader),
+		FfiConverterCapsINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalUint64INSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterSequenceCredentialRefINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterProfileSettings) Lower(value ProfileSettings) C.RustBuffer {
+	return LowerIntoRustBuffer[ProfileSettings](c, value)
+}
+
+func (c FfiConverterProfileSettings) LowerExternal(value ProfileSettings) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ProfileSettings](c, value))
+}
+
+func (c FfiConverterProfileSettings) Write(writer io.Writer, value ProfileSettings) {
+	FfiConverterUint64INSTANCE.Write(writer, value.Rev)
+	FfiConverterTypeChainSettingsMapINSTANCE.Write(writer, value.Chains)
+	FfiConverterCapsINSTANCE.Write(writer, value.Caps)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.DefaultChain)
+	FfiConverterOptionalUint64INSTANCE.Write(writer, value.IdleLockS)
+	FfiConverterBoolINSTANCE.Write(writer, value.Clipboard)
+	FfiConverterSequenceCredentialRefINSTANCE.Write(writer, value.Credentials)
+}
+
+type FfiDestroyerProfileSettings struct{}
+
+func (_ FfiDestroyerProfileSettings) Destroy(value ProfileSettings) {
+	value.Destroy()
+}
+
+// What [`user_profiles_new`] takes (spec §11): the load check (as `BindingConfig`), the root, every profile's `Sdk` limits
+// (`max_concurrent_heavy` also the profiles' Argon2id limiter) and this device's largest Argon2id memory in KiB.
+type ProfilesConfig struct {
+	ExpectApi    uint32
+	NeedFeatures uint64
+	Root         string
+	Limits       Limits
+	// this device's largest Argon2id memory in KiB (spec §7.5): 1,048,576 (1 GiB) on a desktop, 262,144 (256 MiB) on a phone
+	// and in a browser (review D-1); an envelope or an export above it is `ProfileKdfTooLarge` before any KDF runs
+	KdfMaxKib uint32
+}
+
+func (r *ProfilesConfig) Destroy() {
+	FfiDestroyerUint32{}.Destroy(r.ExpectApi)
+	FfiDestroyerUint64{}.Destroy(r.NeedFeatures)
+	FfiDestroyerString{}.Destroy(r.Root)
+	FfiDestroyerLimits{}.Destroy(r.Limits)
+	FfiDestroyerUint32{}.Destroy(r.KdfMaxKib)
+}
+
+type FfiConverterProfilesConfig struct{}
+
+var FfiConverterProfilesConfigINSTANCE = FfiConverterProfilesConfig{}
+
+func (c FfiConverterProfilesConfig) Lift(rb RustBufferI) ProfilesConfig {
+	return LiftFromRustBuffer[ProfilesConfig](c, rb)
+}
+
+func (c FfiConverterProfilesConfig) Read(reader io.Reader) ProfilesConfig {
+	return ProfilesConfig{
+		FfiConverterUint32INSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterLimitsINSTANCE.Read(reader),
+		FfiConverterUint32INSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterProfilesConfig) Lower(value ProfilesConfig) C.RustBuffer {
+	return LowerIntoRustBuffer[ProfilesConfig](c, value)
+}
+
+func (c FfiConverterProfilesConfig) LowerExternal(value ProfilesConfig) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ProfilesConfig](c, value))
+}
+
+func (c FfiConverterProfilesConfig) Write(writer io.Writer, value ProfilesConfig) {
+	FfiConverterUint32INSTANCE.Write(writer, value.ExpectApi)
+	FfiConverterUint64INSTANCE.Write(writer, value.NeedFeatures)
+	FfiConverterStringINSTANCE.Write(writer, value.Root)
+	FfiConverterLimitsINSTANCE.Write(writer, value.Limits)
+	FfiConverterUint32INSTANCE.Write(writer, value.KdfMaxKib)
+}
+
+type FfiDestroyerProfilesConfig struct{}
+
+func (_ FfiDestroyerProfilesConfig) Destroy(value ProfilesConfig) {
+	value.Destroy()
+}
+
 // `prepare_register`: the UA key `key` (a seed's `KeyRef::Ua`) registered on `chain`, its writes self-relayed by `payer` (a
 // native `evm` key).
 type Register struct {
@@ -19188,6 +22073,54 @@ func (c FfiConverterReviewField) Write(writer io.Writer, value ReviewField) {
 type FfiDestroyerReviewField struct{}
 
 func (_ FfiDestroyerReviewField) Destroy(value ReviewField) {
+	value.Destroy()
+}
+
+type ReviewItem struct {
+	Id      uint32
+	Kept    bool
+	Setting Setting
+}
+
+func (r *ReviewItem) Destroy() {
+	FfiDestroyerUint32{}.Destroy(r.Id)
+	FfiDestroyerBool{}.Destroy(r.Kept)
+	FfiDestroyerSetting{}.Destroy(r.Setting)
+}
+
+type FfiConverterReviewItem struct{}
+
+var FfiConverterReviewItemINSTANCE = FfiConverterReviewItem{}
+
+func (c FfiConverterReviewItem) Lift(rb RustBufferI) ReviewItem {
+	return LiftFromRustBuffer[ReviewItem](c, rb)
+}
+
+func (c FfiConverterReviewItem) Read(reader io.Reader) ReviewItem {
+	return ReviewItem{
+		FfiConverterUint32INSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterSettingINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterReviewItem) Lower(value ReviewItem) C.RustBuffer {
+	return LowerIntoRustBuffer[ReviewItem](c, value)
+}
+
+func (c FfiConverterReviewItem) LowerExternal(value ReviewItem) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ReviewItem](c, value))
+}
+
+func (c FfiConverterReviewItem) Write(writer io.Writer, value ReviewItem) {
+	FfiConverterUint32INSTANCE.Write(writer, value.Id)
+	FfiConverterBoolINSTANCE.Write(writer, value.Kept)
+	FfiConverterSettingINSTANCE.Write(writer, value.Setting)
+}
+
+type FfiDestroyerReviewItem struct{}
+
+func (_ FfiDestroyerReviewItem) Destroy(value ReviewItem) {
 	value.Destroy()
 }
 
@@ -19833,7 +22766,8 @@ type StepGas struct {
 	// calldata and the margin; `None` where neither is known yet (a later step is not estimated before the one before it
 	// landed)
 	Gas *uint64
-	// the bound of its regular part (EIP-8037): the table's; the estimate, whole, where the table has no row
+	// the bound of its regular part (EIP-8037): the table's, plus the estimate's excess over the table's figure (review B-1);
+	// the estimate, whole, where the table has no row
 	RegularGas *uint64
 }
 
@@ -20039,9 +22973,10 @@ type SubmitQuote struct {
 	Payer *string
 	// the self-relay transaction's gas limit (`gas`); 0 on the gateway path, where the holder sends no transaction
 	GasLimit uint64
-	// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; controller call, owner auto-run 2026-11-19): the part
-	// held to the chain profile's `tx_gas_cap` (EIP-7825 caps the regular gas only), the whole `gas_limit` where the split is not
-	// known (a native send's estimate, an app's figure); 0 on the gateway path
+	// the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-33): the part held to the regular cap
+	// (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
+	// `gas_limit` where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
+	// as the base; 0 on the gateway path
 	RegularGas uint64
 	// what the operation costs in gas, with the margin, on every path (owner 2026-11-19): on a relayed path for the user and
 	// the app only, to choose the token fee; it is not sent to the gateway. `None`: unquoted (no figure anywhere)
@@ -25390,6 +28325,58 @@ func (_ FfiDestroyerUpdateMsig) Destroy(value UpdateMsig) {
 	value.Destroy()
 }
 
+type UserProfileInfo struct {
+	Id        string
+	Name      string
+	Protected bool
+	Hidden    bool
+}
+
+func (r *UserProfileInfo) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Id)
+	FfiDestroyerString{}.Destroy(r.Name)
+	FfiDestroyerBool{}.Destroy(r.Protected)
+	FfiDestroyerBool{}.Destroy(r.Hidden)
+}
+
+type FfiConverterUserProfileInfo struct{}
+
+var FfiConverterUserProfileInfoINSTANCE = FfiConverterUserProfileInfo{}
+
+func (c FfiConverterUserProfileInfo) Lift(rb RustBufferI) UserProfileInfo {
+	return LiftFromRustBuffer[UserProfileInfo](c, rb)
+}
+
+func (c FfiConverterUserProfileInfo) Read(reader io.Reader) UserProfileInfo {
+	return UserProfileInfo{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterUserProfileInfo) Lower(value UserProfileInfo) C.RustBuffer {
+	return LowerIntoRustBuffer[UserProfileInfo](c, value)
+}
+
+func (c FfiConverterUserProfileInfo) LowerExternal(value UserProfileInfo) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[UserProfileInfo](c, value))
+}
+
+func (c FfiConverterUserProfileInfo) Write(writer io.Writer, value UserProfileInfo) {
+	FfiConverterStringINSTANCE.Write(writer, value.Id)
+	FfiConverterStringINSTANCE.Write(writer, value.Name)
+	FfiConverterBoolINSTANCE.Write(writer, value.Protected)
+	FfiConverterBoolINSTANCE.Write(writer, value.Hidden)
+}
+
+type FfiDestroyerUserProfileInfo struct{}
+
+func (_ FfiDestroyerUserProfileInfo) Destroy(value UserProfileInfo) {
+	value.Destroy()
+}
+
 // A `registerWebAuthn` key, named.
 type WebAuthnArgs struct {
 	X        string
@@ -27189,6 +30176,81 @@ type FfiDestroyerClass struct{}
 func (_ FfiDestroyerClass) Destroy(value Class) {
 }
 
+type CredentialKind interface {
+	Destroy()
+}
+type CredentialKindBearer struct {
+}
+
+func (e CredentialKindBearer) Destroy() {
+}
+
+type CredentialKindHmac struct {
+}
+
+func (e CredentialKindHmac) Destroy() {
+}
+
+type CredentialKindHeader struct {
+	Field0 string
+}
+
+func (e CredentialKindHeader) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Field0)
+}
+
+type FfiConverterCredentialKind struct{}
+
+var FfiConverterCredentialKindINSTANCE = FfiConverterCredentialKind{}
+
+func (c FfiConverterCredentialKind) Lift(rb RustBufferI) CredentialKind {
+	return LiftFromRustBuffer[CredentialKind](c, rb)
+}
+
+func (c FfiConverterCredentialKind) Lower(value CredentialKind) C.RustBuffer {
+	return LowerIntoRustBuffer[CredentialKind](c, value)
+}
+
+func (c FfiConverterCredentialKind) LowerExternal(value CredentialKind) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[CredentialKind](c, value))
+}
+func (FfiConverterCredentialKind) Read(reader io.Reader) CredentialKind {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return CredentialKindBearer{}
+	case 2:
+		return CredentialKindHmac{}
+	case 3:
+		return CredentialKindHeader{
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterCredentialKind.Read()", id))
+	}
+}
+
+func (FfiConverterCredentialKind) Write(writer io.Writer, value CredentialKind) {
+	switch variant_value := value.(type) {
+	case CredentialKindBearer:
+		writeInt32(writer, 1)
+	case CredentialKindHmac:
+		writeInt32(writer, 2)
+	case CredentialKindHeader:
+		writeInt32(writer, 3)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Field0)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterCredentialKind.Write", value))
+	}
+}
+
+type FfiDestroyerCredentialKind struct{}
+
+func (_ FfiDestroyerCredentialKind) Destroy(value CredentialKind) {
+	value.Destroy()
+}
+
 // One delay sentence of a power bit, by name.
 type DelaySentence interface {
 	Destroy()
@@ -27391,6 +30453,43 @@ func (_ FfiDestroyerEndpointAuth) Destroy(value EndpointAuth) {
 	value.Destroy()
 }
 
+type EndpointList uint
+
+const (
+	EndpointListRpc       EndpointList = 1
+	EndpointListGateways  EndpointList = 2
+	EndpointListVerifiers EndpointList = 3
+)
+
+type FfiConverterEndpointList struct{}
+
+var FfiConverterEndpointListINSTANCE = FfiConverterEndpointList{}
+
+func (c FfiConverterEndpointList) Lift(rb RustBufferI) EndpointList {
+	return LiftFromRustBuffer[EndpointList](c, rb)
+}
+
+func (c FfiConverterEndpointList) Lower(value EndpointList) C.RustBuffer {
+	return LowerIntoRustBuffer[EndpointList](c, value)
+}
+
+func (c FfiConverterEndpointList) LowerExternal(value EndpointList) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[EndpointList](c, value))
+}
+func (FfiConverterEndpointList) Read(reader io.Reader) EndpointList {
+	id := readInt32(reader)
+	return EndpointList(id)
+}
+
+func (FfiConverterEndpointList) Write(writer io.Writer, value EndpointList) {
+	writeInt32(writer, int32(value))
+}
+
+type FfiDestroyerEndpointList struct{}
+
+func (_ FfiDestroyerEndpointList) Destroy(value EndpointList) {
+}
+
 // An SDK event (appended only).
 type Event interface {
 	Destroy()
@@ -27517,6 +30616,14 @@ type EventProfileDamaged struct {
 func (e EventProfileDamaged) Destroy() {
 }
 
+// A keychain item the user profile no longer uses (a platform key dropped by a re-seal) could not be removed; the next
+// protected open removes it (review A-7, plan W7). No field.
+type EventProfileKeychainStale struct {
+}
+
+func (e EventProfileKeychainStale) Destroy() {
+}
+
 type FfiConverterEvent struct{}
 
 var FfiConverterEventINSTANCE = FfiConverterEvent{}
@@ -27588,6 +30695,8 @@ func (FfiConverterEvent) Read(reader io.Reader) Event {
 		return EventProfileRollback{}
 	case 14:
 		return EventProfileDamaged{}
+	case 15:
+		return EventProfileKeychainStale{}
 	default:
 		panic(fmt.Sprintf("invalid enum value %v in FfiConverterEvent.Read()", id))
 	}
@@ -27638,6 +30747,8 @@ func (FfiConverterEvent) Write(writer io.Writer, value Event) {
 		writeInt32(writer, 13)
 	case EventProfileDamaged:
 		writeInt32(writer, 14)
+	case EventProfileKeychainStale:
+		writeInt32(writer, 15)
 	default:
 		_ = variant_value
 		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterEvent.Write", value))
@@ -27741,6 +30852,62 @@ func (FfiConverterExecuteCall) Write(writer io.Writer, value ExecuteCall) {
 type FfiDestroyerExecuteCall struct{}
 
 func (_ FfiDestroyerExecuteCall) Destroy(value ExecuteCall) {
+	value.Destroy()
+}
+
+// Where an export goes (spec §10.1): a new file at a path (native); the share sheet of mobile and wasm is wave 2.
+type ExportTarget interface {
+	Destroy()
+}
+type ExportTargetPath struct {
+	Field0 string
+}
+
+func (e ExportTargetPath) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Field0)
+}
+
+type FfiConverterExportTarget struct{}
+
+var FfiConverterExportTargetINSTANCE = FfiConverterExportTarget{}
+
+func (c FfiConverterExportTarget) Lift(rb RustBufferI) ExportTarget {
+	return LiftFromRustBuffer[ExportTarget](c, rb)
+}
+
+func (c FfiConverterExportTarget) Lower(value ExportTarget) C.RustBuffer {
+	return LowerIntoRustBuffer[ExportTarget](c, value)
+}
+
+func (c FfiConverterExportTarget) LowerExternal(value ExportTarget) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ExportTarget](c, value))
+}
+func (FfiConverterExportTarget) Read(reader io.Reader) ExportTarget {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return ExportTargetPath{
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterExportTarget.Read()", id))
+	}
+}
+
+func (FfiConverterExportTarget) Write(writer io.Writer, value ExportTarget) {
+	switch variant_value := value.(type) {
+	case ExportTargetPath:
+		writeInt32(writer, 1)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Field0)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterExportTarget.Write", value))
+	}
+}
+
+type FfiDestroyerExportTarget struct{}
+
+func (_ FfiDestroyerExportTarget) Destroy(value ExportTarget) {
 	value.Destroy()
 }
 
@@ -28185,6 +31352,77 @@ func (FfiConverterHolderKind) Write(writer io.Writer, value HolderKind) {
 type FfiDestroyerHolderKind struct{}
 
 func (_ FfiDestroyerHolderKind) Destroy(value HolderKind) {
+}
+
+// An import's file: a path, or its bytes (at most the file bound, [`scaas_profile::FILE_MAX`]).
+type ImportSource interface {
+	Destroy()
+}
+type ImportSourcePath struct {
+	Field0 string
+}
+
+func (e ImportSourcePath) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Field0)
+}
+
+type ImportSourceBytes struct {
+	Field0 []byte
+}
+
+func (e ImportSourceBytes) Destroy() {
+	FfiDestroyerBytes{}.Destroy(e.Field0)
+}
+
+type FfiConverterImportSource struct{}
+
+var FfiConverterImportSourceINSTANCE = FfiConverterImportSource{}
+
+func (c FfiConverterImportSource) Lift(rb RustBufferI) ImportSource {
+	return LiftFromRustBuffer[ImportSource](c, rb)
+}
+
+func (c FfiConverterImportSource) Lower(value ImportSource) C.RustBuffer {
+	return LowerIntoRustBuffer[ImportSource](c, value)
+}
+
+func (c FfiConverterImportSource) LowerExternal(value ImportSource) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ImportSource](c, value))
+}
+func (FfiConverterImportSource) Read(reader io.Reader) ImportSource {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return ImportSourcePath{
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	case 2:
+		return ImportSourceBytes{
+			FfiConverterBytesINSTANCE.Read(reader),
+		}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterImportSource.Read()", id))
+	}
+}
+
+func (FfiConverterImportSource) Write(writer io.Writer, value ImportSource) {
+	switch variant_value := value.(type) {
+	case ImportSourcePath:
+		writeInt32(writer, 1)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Field0)
+	case ImportSourceBytes:
+		writeInt32(writer, 2)
+		FfiConverterBytesINSTANCE.Write(writer, variant_value.Field0)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterImportSource.Write", value))
+	}
+}
+
+type FfiDestroyerImportSource struct{}
+
+func (_ FfiDestroyerImportSource) Destroy(value ImportSource) {
+	value.Destroy()
 }
 
 // What is known of an operation in flight (spec §13.5): none of it ends the operation.
@@ -28923,6 +32161,110 @@ type FfiDestroyerPresence struct{}
 func (_ FfiDestroyerPresence) Destroy(value Presence) {
 }
 
+type ProfilePart uint
+
+const (
+	ProfilePartSdk     ProfilePart = 1
+	ProfilePartPqChat  ProfilePart = 2
+	ProfilePartPqVault ProfilePart = 3
+)
+
+type FfiConverterProfilePart struct{}
+
+var FfiConverterProfilePartINSTANCE = FfiConverterProfilePart{}
+
+func (c FfiConverterProfilePart) Lift(rb RustBufferI) ProfilePart {
+	return LiftFromRustBuffer[ProfilePart](c, rb)
+}
+
+func (c FfiConverterProfilePart) Lower(value ProfilePart) C.RustBuffer {
+	return LowerIntoRustBuffer[ProfilePart](c, value)
+}
+
+func (c FfiConverterProfilePart) LowerExternal(value ProfilePart) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ProfilePart](c, value))
+}
+func (FfiConverterProfilePart) Read(reader io.Reader) ProfilePart {
+	id := readInt32(reader)
+	return ProfilePart(id)
+}
+
+func (FfiConverterProfilePart) Write(writer io.Writer, value ProfilePart) {
+	writeInt32(writer, int32(value))
+}
+
+type FfiDestroyerProfilePart struct{}
+
+func (_ FfiDestroyerProfilePart) Destroy(value ProfilePart) {
+}
+
+// How a protected profile opens (spec §11): its passphrase, typed, or its platform wrap through the configured
+// authenticator's platform secret (plan W3b, spec §7.6).
+type ProfileUnlock interface {
+	Destroy()
+}
+type ProfileUnlockPassphrase struct {
+	Field0 *SecretBytes
+}
+
+func (e ProfileUnlockPassphrase) Destroy() {
+	FfiDestroyerSecretBytes{}.Destroy(e.Field0)
+}
+
+type ProfileUnlockPlatform struct {
+}
+
+func (e ProfileUnlockPlatform) Destroy() {
+}
+
+type FfiConverterProfileUnlock struct{}
+
+var FfiConverterProfileUnlockINSTANCE = FfiConverterProfileUnlock{}
+
+func (c FfiConverterProfileUnlock) Lift(rb RustBufferI) ProfileUnlock {
+	return LiftFromRustBuffer[ProfileUnlock](c, rb)
+}
+
+func (c FfiConverterProfileUnlock) Lower(value ProfileUnlock) C.RustBuffer {
+	return LowerIntoRustBuffer[ProfileUnlock](c, value)
+}
+
+func (c FfiConverterProfileUnlock) LowerExternal(value ProfileUnlock) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ProfileUnlock](c, value))
+}
+func (FfiConverterProfileUnlock) Read(reader io.Reader) ProfileUnlock {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return ProfileUnlockPassphrase{
+			FfiConverterSecretBytesINSTANCE.Read(reader),
+		}
+	case 2:
+		return ProfileUnlockPlatform{}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterProfileUnlock.Read()", id))
+	}
+}
+
+func (FfiConverterProfileUnlock) Write(writer io.Writer, value ProfileUnlock) {
+	switch variant_value := value.(type) {
+	case ProfileUnlockPassphrase:
+		writeInt32(writer, 1)
+		FfiConverterSecretBytesINSTANCE.Write(writer, variant_value.Field0)
+	case ProfileUnlockPlatform:
+		writeInt32(writer, 2)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterProfileUnlock.Write", value))
+	}
+}
+
+type FfiDestroyerProfileUnlock struct{}
+
+func (_ FfiDestroyerProfileUnlock) Destroy(value ProfileUnlock) {
+	value.Destroy()
+}
+
 // A rescue vault's admin operation (CTR-GOV-25): `seq` the vault's shared order, from 1.
 type RescueOp interface {
 	Destroy()
@@ -29135,6 +32477,8 @@ var ErrSdkErrorKeyLocked = fmt.Errorf("SdkErrorKeyLocked")
 var ErrSdkErrorProfileRollback = fmt.Errorf("SdkErrorProfileRollback")
 var ErrSdkErrorProfileDamaged = fmt.Errorf("SdkErrorProfileDamaged")
 var ErrSdkErrorProfileHiddenAmbiguous = fmt.Errorf("SdkErrorProfileHiddenAmbiguous")
+var ErrSdkErrorCredentialMissing = fmt.Errorf("SdkErrorCredentialMissing")
+var ErrSdkErrorCredentialFileReadable = fmt.Errorf("SdkErrorCredentialFileReadable")
 var ErrSdkErrorUa = fmt.Errorf("SdkErrorUa")
 var ErrSdkErrorRpc = fmt.Errorf("SdkErrorRpc")
 
@@ -30063,14 +33407,14 @@ func (self SdkErrorGasUnquoted) Is(target error) bool {
 	return target == ErrSdkErrorGasUnquoted
 }
 
-// An operation's `validUntil` already past on the SDK's clock, or further ahead than the chain's window (owner 2026-11-19,
-// T13b ruling 1).
+// An operation's `validUntil` already past on the chain's latest block time, or further ahead than the chain's window from
+// the earlier of that time and the SDK's clock (owner 2026-11-19, T13b ruling 1; its Change of 2026-11-30).
 type SdkErrorValidUntilRefused struct {
 	message string
 }
 
-// An operation's `validUntil` already past on the SDK's clock, or further ahead than the chain's window (owner 2026-11-19,
-// T13b ruling 1).
+// An operation's `validUntil` already past on the chain's latest block time, or further ahead than the chain's window from
+// the earlier of that time and the SDK's clock (owner 2026-11-19, T13b ruling 1; its Change of 2026-11-30).
 func NewSdkErrorValidUntilRefused() *SdkError {
 	return &SdkError{err: &SdkErrorValidUntilRefused{}}
 }
@@ -31275,6 +34619,50 @@ func (self SdkErrorProfileHiddenAmbiguous) Is(target error) bool {
 	return target == ErrSdkErrorProfileHiddenAmbiguous
 }
 
+// a user profile setting's credential names an environment variable that is not set (review B-3, plan W7)
+type SdkErrorCredentialMissing struct {
+	message string
+}
+
+// a user profile setting's credential names an environment variable that is not set (review B-3, plan W7)
+func NewSdkErrorCredentialMissing() *SdkError {
+	return &SdkError{err: &SdkErrorCredentialMissing{}}
+}
+
+func (e SdkErrorCredentialMissing) destroy() {
+}
+
+func (err SdkErrorCredentialMissing) Error() string {
+	return fmt.Sprintf("CredentialMissing: %s", err.message)
+}
+
+func (self SdkErrorCredentialMissing) Is(target error) bool {
+	return target == ErrSdkErrorCredentialMissing
+}
+
+// a user profile setting's credential file is not a regular file, cannot be read, is above 64 KiB or is group- or
+// world-readable (review B-3, plan W7)
+type SdkErrorCredentialFileReadable struct {
+	message string
+}
+
+// a user profile setting's credential file is not a regular file, cannot be read, is above 64 KiB or is group- or
+// world-readable (review B-3, plan W7)
+func NewSdkErrorCredentialFileReadable() *SdkError {
+	return &SdkError{err: &SdkErrorCredentialFileReadable{}}
+}
+
+func (e SdkErrorCredentialFileReadable) destroy() {
+}
+
+func (err SdkErrorCredentialFileReadable) Error() string {
+	return fmt.Sprintf("CredentialFileReadable: %s", err.message)
+}
+
+func (self SdkErrorCredentialFileReadable) Is(target error) bool {
+	return target == ErrSdkErrorCredentialFileReadable
+}
+
 // A `scaas-ua` wallet error, by its own code.
 type SdkErrorUa struct {
 	message string
@@ -31551,8 +34939,12 @@ func (c FfiConverterSdkError) Read(reader io.Reader) *SdkError {
 	case 106:
 		return &SdkError{&SdkErrorProfileHiddenAmbiguous{message}}
 	case 107:
-		return &SdkError{&SdkErrorUa{message}}
+		return &SdkError{&SdkErrorCredentialMissing{message}}
 	case 108:
+		return &SdkError{&SdkErrorCredentialFileReadable{message}}
+	case 109:
+		return &SdkError{&SdkErrorUa{message}}
+	case 110:
 		return &SdkError{&SdkErrorRpc{message}}
 	default:
 		panic(fmt.Sprintf("Unknown error code %d in FfiConverterSdkError.Read()", errorID))
@@ -31774,10 +35166,14 @@ func (c FfiConverterSdkError) Write(writer io.Writer, value *SdkError) {
 		writeInt32(writer, 105)
 	case *SdkErrorProfileHiddenAmbiguous:
 		writeInt32(writer, 106)
-	case *SdkErrorUa:
+	case *SdkErrorCredentialMissing:
 		writeInt32(writer, 107)
-	case *SdkErrorRpc:
+	case *SdkErrorCredentialFileReadable:
 		writeInt32(writer, 108)
+	case *SdkErrorUa:
+		writeInt32(writer, 109)
+	case *SdkErrorRpc:
+		writeInt32(writer, 110)
 	default:
 		_ = variantValue
 		panic(fmt.Sprintf("invalid error value `%v` in FfiConverterSdkError.Write", value))
@@ -32000,6 +35396,10 @@ func (_ FfiDestroyerSdkError) Destroy(value *SdkError) {
 		variantValue.destroy()
 	case SdkErrorProfileHiddenAmbiguous:
 		variantValue.destroy()
+	case SdkErrorCredentialMissing:
+		variantValue.destroy()
+	case SdkErrorCredentialFileReadable:
+		variantValue.destroy()
 	case SdkErrorUa:
 		variantValue.destroy()
 	case SdkErrorRpc:
@@ -32008,6 +35408,170 @@ func (_ FfiDestroyerSdkError) Destroy(value *SdkError) {
 		_ = variantValue
 		panic(fmt.Sprintf("invalid error value `%v` in FfiDestroyerSdkError.Destroy", value))
 	}
+}
+
+type Setting interface {
+	Destroy()
+}
+type SettingCaps struct {
+	Chain *string
+	Caps  Caps
+}
+
+func (e SettingCaps) Destroy() {
+	FfiDestroyerOptionalString{}.Destroy(e.Chain)
+	FfiDestroyerCaps{}.Destroy(e.Caps)
+}
+
+type SettingDefaultChain struct {
+	Field0 string
+}
+
+func (e SettingDefaultChain) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Field0)
+}
+
+type SettingStrictMajority struct {
+	Field0 string
+}
+
+func (e SettingStrictMajority) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Field0)
+}
+
+type SettingEndpoint struct {
+	Chain string
+	List  EndpointList
+	Label string
+	Host  *string
+}
+
+func (e SettingEndpoint) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Chain)
+	FfiDestroyerEndpointList{}.Destroy(e.List)
+	FfiDestroyerString{}.Destroy(e.Label)
+	FfiDestroyerOptionalString{}.Destroy(e.Host)
+}
+
+type SettingFirst struct {
+	Chain string
+	List  EndpointList
+	Label string
+}
+
+func (e SettingFirst) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Chain)
+	FfiDestroyerEndpointList{}.Destroy(e.List)
+	FfiDestroyerString{}.Destroy(e.Label)
+}
+
+type SettingIdleLock struct {
+	Field0 uint64
+}
+
+func (e SettingIdleLock) Destroy() {
+	FfiDestroyerUint64{}.Destroy(e.Field0)
+}
+
+type SettingClipboard struct {
+}
+
+func (e SettingClipboard) Destroy() {
+}
+
+type FfiConverterSetting struct{}
+
+var FfiConverterSettingINSTANCE = FfiConverterSetting{}
+
+func (c FfiConverterSetting) Lift(rb RustBufferI) Setting {
+	return LiftFromRustBuffer[Setting](c, rb)
+}
+
+func (c FfiConverterSetting) Lower(value Setting) C.RustBuffer {
+	return LowerIntoRustBuffer[Setting](c, value)
+}
+
+func (c FfiConverterSetting) LowerExternal(value Setting) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[Setting](c, value))
+}
+func (FfiConverterSetting) Read(reader io.Reader) Setting {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return SettingCaps{
+			FfiConverterOptionalStringINSTANCE.Read(reader),
+			FfiConverterCapsINSTANCE.Read(reader),
+		}
+	case 2:
+		return SettingDefaultChain{
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	case 3:
+		return SettingStrictMajority{
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	case 4:
+		return SettingEndpoint{
+			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterEndpointListINSTANCE.Read(reader),
+			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterOptionalStringINSTANCE.Read(reader),
+		}
+	case 5:
+		return SettingFirst{
+			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterEndpointListINSTANCE.Read(reader),
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	case 6:
+		return SettingIdleLock{
+			FfiConverterUint64INSTANCE.Read(reader),
+		}
+	case 7:
+		return SettingClipboard{}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterSetting.Read()", id))
+	}
+}
+
+func (FfiConverterSetting) Write(writer io.Writer, value Setting) {
+	switch variant_value := value.(type) {
+	case SettingCaps:
+		writeInt32(writer, 1)
+		FfiConverterOptionalStringINSTANCE.Write(writer, variant_value.Chain)
+		FfiConverterCapsINSTANCE.Write(writer, variant_value.Caps)
+	case SettingDefaultChain:
+		writeInt32(writer, 2)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Field0)
+	case SettingStrictMajority:
+		writeInt32(writer, 3)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Field0)
+	case SettingEndpoint:
+		writeInt32(writer, 4)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Chain)
+		FfiConverterEndpointListINSTANCE.Write(writer, variant_value.List)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Label)
+		FfiConverterOptionalStringINSTANCE.Write(writer, variant_value.Host)
+	case SettingFirst:
+		writeInt32(writer, 5)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Chain)
+		FfiConverterEndpointListINSTANCE.Write(writer, variant_value.List)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Label)
+	case SettingIdleLock:
+		writeInt32(writer, 6)
+		FfiConverterUint64INSTANCE.Write(writer, variant_value.Field0)
+	case SettingClipboard:
+		writeInt32(writer, 7)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterSetting.Write", value))
+	}
+}
+
+type FfiDestroyerSetting struct{}
+
+func (_ FfiDestroyerSetting) Destroy(value Setting) {
+	value.Destroy()
 }
 
 // A slot's key: `KeyRef` without the slots of an `msig` (a slot's key is never one, spec §7).
@@ -33159,6 +36723,47 @@ func (_ FfiDestroyerOptionalForeignAuthenticator) Destroy(value *ForeignAuthenti
 	}
 }
 
+type FfiConverterOptionalProfileKeychain struct{}
+
+var FfiConverterOptionalProfileKeychainINSTANCE = FfiConverterOptionalProfileKeychain{}
+
+func (c FfiConverterOptionalProfileKeychain) Lift(rb RustBufferI) *ProfileKeychain {
+	return LiftFromRustBuffer[*ProfileKeychain](c, rb)
+}
+
+func (_ FfiConverterOptionalProfileKeychain) Read(reader io.Reader) *ProfileKeychain {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterProfileKeychainINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalProfileKeychain) Lower(value *ProfileKeychain) C.RustBuffer {
+	return LowerIntoRustBuffer[*ProfileKeychain](c, value)
+}
+
+func (c FfiConverterOptionalProfileKeychain) LowerExternal(value *ProfileKeychain) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*ProfileKeychain](c, value))
+}
+
+func (_ FfiConverterOptionalProfileKeychain) Write(writer io.Writer, value *ProfileKeychain) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterProfileKeychainINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalProfileKeychain struct{}
+
+func (_ FfiDestroyerOptionalProfileKeychain) Destroy(value *ProfileKeychain) {
+	if value != nil {
+		FfiDestroyerProfileKeychain{}.Destroy(*value)
+	}
+}
+
 type FfiConverterOptionalRegistryWrite struct{}
 
 var FfiConverterOptionalRegistryWriteINSTANCE = FfiConverterOptionalRegistryWrite{}
@@ -33197,6 +36802,88 @@ type FfiDestroyerOptionalRegistryWrite struct{}
 func (_ FfiDestroyerOptionalRegistryWrite) Destroy(value **RegistryWrite) {
 	if value != nil {
 		FfiDestroyerRegistryWrite{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalSecretBytes struct{}
+
+var FfiConverterOptionalSecretBytesINSTANCE = FfiConverterOptionalSecretBytes{}
+
+func (c FfiConverterOptionalSecretBytes) Lift(rb RustBufferI) **SecretBytes {
+	return LiftFromRustBuffer[**SecretBytes](c, rb)
+}
+
+func (_ FfiConverterOptionalSecretBytes) Read(reader io.Reader) **SecretBytes {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterSecretBytesINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalSecretBytes) Lower(value **SecretBytes) C.RustBuffer {
+	return LowerIntoRustBuffer[**SecretBytes](c, value)
+}
+
+func (c FfiConverterOptionalSecretBytes) LowerExternal(value **SecretBytes) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[**SecretBytes](c, value))
+}
+
+func (_ FfiConverterOptionalSecretBytes) Write(writer io.Writer, value **SecretBytes) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterSecretBytesINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalSecretBytes struct{}
+
+func (_ FfiDestroyerOptionalSecretBytes) Destroy(value **SecretBytes) {
+	if value != nil {
+		FfiDestroyerSecretBytes{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalConfirmMigratedSeeds struct{}
+
+var FfiConverterOptionalConfirmMigratedSeedsINSTANCE = FfiConverterOptionalConfirmMigratedSeeds{}
+
+func (c FfiConverterOptionalConfirmMigratedSeeds) Lift(rb RustBufferI) *ConfirmMigratedSeeds {
+	return LiftFromRustBuffer[*ConfirmMigratedSeeds](c, rb)
+}
+
+func (_ FfiConverterOptionalConfirmMigratedSeeds) Read(reader io.Reader) *ConfirmMigratedSeeds {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterConfirmMigratedSeedsINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalConfirmMigratedSeeds) Lower(value *ConfirmMigratedSeeds) C.RustBuffer {
+	return LowerIntoRustBuffer[*ConfirmMigratedSeeds](c, value)
+}
+
+func (c FfiConverterOptionalConfirmMigratedSeeds) LowerExternal(value *ConfirmMigratedSeeds) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*ConfirmMigratedSeeds](c, value))
+}
+
+func (_ FfiConverterOptionalConfirmMigratedSeeds) Write(writer io.Writer, value *ConfirmMigratedSeeds) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterConfirmMigratedSeedsINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalConfirmMigratedSeeds struct{}
+
+func (_ FfiDestroyerOptionalConfirmMigratedSeeds) Destroy(value *ConfirmMigratedSeeds) {
+	if value != nil {
+		FfiDestroyerConfirmMigratedSeeds{}.Destroy(*value)
 	}
 }
 
@@ -33405,6 +37092,47 @@ func (_ FfiDestroyerOptionalGasSources) Destroy(value *GasSources) {
 	}
 }
 
+type FfiConverterOptionalKdfParams struct{}
+
+var FfiConverterOptionalKdfParamsINSTANCE = FfiConverterOptionalKdfParams{}
+
+func (c FfiConverterOptionalKdfParams) Lift(rb RustBufferI) *KdfParams {
+	return LiftFromRustBuffer[*KdfParams](c, rb)
+}
+
+func (_ FfiConverterOptionalKdfParams) Read(reader io.Reader) *KdfParams {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterKdfParamsINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalKdfParams) Lower(value *KdfParams) C.RustBuffer {
+	return LowerIntoRustBuffer[*KdfParams](c, value)
+}
+
+func (c FfiConverterOptionalKdfParams) LowerExternal(value *KdfParams) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*KdfParams](c, value))
+}
+
+func (_ FfiConverterOptionalKdfParams) Write(writer io.Writer, value *KdfParams) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterKdfParamsINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalKdfParams struct{}
+
+func (_ FfiDestroyerOptionalKdfParams) Destroy(value *KdfParams) {
+	if value != nil {
+		FfiDestroyerKdfParams{}.Destroy(*value)
+	}
+}
+
 type FfiConverterOptionalKemRecord struct{}
 
 var FfiConverterOptionalKemRecordINSTANCE = FfiConverterOptionalKemRecord{}
@@ -33484,6 +37212,88 @@ type FfiDestroyerOptionalKeyPolicy struct{}
 func (_ FfiDestroyerOptionalKeyPolicy) Destroy(value *KeyPolicy) {
 	if value != nil {
 		FfiDestroyerKeyPolicy{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalLimits struct{}
+
+var FfiConverterOptionalLimitsINSTANCE = FfiConverterOptionalLimits{}
+
+func (c FfiConverterOptionalLimits) Lift(rb RustBufferI) *Limits {
+	return LiftFromRustBuffer[*Limits](c, rb)
+}
+
+func (_ FfiConverterOptionalLimits) Read(reader io.Reader) *Limits {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterLimitsINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalLimits) Lower(value *Limits) C.RustBuffer {
+	return LowerIntoRustBuffer[*Limits](c, value)
+}
+
+func (c FfiConverterOptionalLimits) LowerExternal(value *Limits) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*Limits](c, value))
+}
+
+func (_ FfiConverterOptionalLimits) Write(writer io.Writer, value *Limits) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterLimitsINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalLimits struct{}
+
+func (_ FfiDestroyerOptionalLimits) Destroy(value *Limits) {
+	if value != nil {
+		FfiDestroyerLimits{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalMigratedSeeds struct{}
+
+var FfiConverterOptionalMigratedSeedsINSTANCE = FfiConverterOptionalMigratedSeeds{}
+
+func (c FfiConverterOptionalMigratedSeeds) Lift(rb RustBufferI) *MigratedSeeds {
+	return LiftFromRustBuffer[*MigratedSeeds](c, rb)
+}
+
+func (_ FfiConverterOptionalMigratedSeeds) Read(reader io.Reader) *MigratedSeeds {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterMigratedSeedsINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalMigratedSeeds) Lower(value *MigratedSeeds) C.RustBuffer {
+	return LowerIntoRustBuffer[*MigratedSeeds](c, value)
+}
+
+func (c FfiConverterOptionalMigratedSeeds) LowerExternal(value *MigratedSeeds) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*MigratedSeeds](c, value))
+}
+
+func (_ FfiConverterOptionalMigratedSeeds) Write(writer io.Writer, value *MigratedSeeds) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterMigratedSeedsINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalMigratedSeeds struct{}
+
+func (_ FfiDestroyerOptionalMigratedSeeds) Destroy(value *MigratedSeeds) {
+	if value != nil {
+		FfiDestroyerMigratedSeeds{}.Destroy(*value)
 	}
 }
 
@@ -33856,6 +37666,47 @@ func (_ FfiDestroyerOptionalL1Fee) Destroy(value *L1Fee) {
 	}
 }
 
+type FfiConverterOptionalProfileUnlock struct{}
+
+var FfiConverterOptionalProfileUnlockINSTANCE = FfiConverterOptionalProfileUnlock{}
+
+func (c FfiConverterOptionalProfileUnlock) Lift(rb RustBufferI) *ProfileUnlock {
+	return LiftFromRustBuffer[*ProfileUnlock](c, rb)
+}
+
+func (_ FfiConverterOptionalProfileUnlock) Read(reader io.Reader) *ProfileUnlock {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterProfileUnlockINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalProfileUnlock) Lower(value *ProfileUnlock) C.RustBuffer {
+	return LowerIntoRustBuffer[*ProfileUnlock](c, value)
+}
+
+func (c FfiConverterOptionalProfileUnlock) LowerExternal(value *ProfileUnlock) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*ProfileUnlock](c, value))
+}
+
+func (_ FfiConverterOptionalProfileUnlock) Write(writer io.Writer, value *ProfileUnlock) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterProfileUnlockINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalProfileUnlock struct{}
+
+func (_ FfiDestroyerOptionalProfileUnlock) Destroy(value *ProfileUnlock) {
+	if value != nil {
+		FfiDestroyerProfileUnlock{}.Destroy(*value)
+	}
+}
+
 type FfiConverterOptionalTypeAllowOpaqueCall struct{}
 
 var FfiConverterOptionalTypeAllowOpaqueCallINSTANCE = FfiConverterOptionalTypeAllowOpaqueCall{}
@@ -33894,6 +37745,47 @@ type FfiDestroyerOptionalTypeAllowOpaqueCall struct{}
 func (_ FfiDestroyerOptionalTypeAllowOpaqueCall) Destroy(value *AllowOpaqueCall) {
 	if value != nil {
 		FfiDestroyerTypeAllowOpaqueCall{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalTypeConfirmDeleteUnbacked struct{}
+
+var FfiConverterOptionalTypeConfirmDeleteUnbackedINSTANCE = FfiConverterOptionalTypeConfirmDeleteUnbacked{}
+
+func (c FfiConverterOptionalTypeConfirmDeleteUnbacked) Lift(rb RustBufferI) *ConfirmDeleteUnbacked {
+	return LiftFromRustBuffer[*ConfirmDeleteUnbacked](c, rb)
+}
+
+func (_ FfiConverterOptionalTypeConfirmDeleteUnbacked) Read(reader io.Reader) *ConfirmDeleteUnbacked {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterTypeConfirmDeleteUnbackedINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalTypeConfirmDeleteUnbacked) Lower(value *ConfirmDeleteUnbacked) C.RustBuffer {
+	return LowerIntoRustBuffer[*ConfirmDeleteUnbacked](c, value)
+}
+
+func (c FfiConverterOptionalTypeConfirmDeleteUnbacked) LowerExternal(value *ConfirmDeleteUnbacked) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*ConfirmDeleteUnbacked](c, value))
+}
+
+func (_ FfiConverterOptionalTypeConfirmDeleteUnbacked) Write(writer io.Writer, value *ConfirmDeleteUnbacked) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterTypeConfirmDeleteUnbackedINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalTypeConfirmDeleteUnbacked struct{}
+
+func (_ FfiDestroyerOptionalTypeConfirmDeleteUnbacked) Destroy(value *ConfirmDeleteUnbacked) {
+	if value != nil {
+		FfiDestroyerTypeConfirmDeleteUnbacked{}.Destroy(*value)
 	}
 }
 
@@ -34273,6 +38165,100 @@ func (FfiDestroyerSequenceChainProfile) Destroy(sequence []ChainProfile) {
 	}
 }
 
+type FfiConverterSequenceCredentialRef struct{}
+
+var FfiConverterSequenceCredentialRefINSTANCE = FfiConverterSequenceCredentialRef{}
+
+func (c FfiConverterSequenceCredentialRef) Lift(rb RustBufferI) []CredentialRef {
+	return LiftFromRustBuffer[[]CredentialRef](c, rb)
+}
+
+func (c FfiConverterSequenceCredentialRef) Read(reader io.Reader) []CredentialRef {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]CredentialRef, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterCredentialRefINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequenceCredentialRef) Lower(value []CredentialRef) C.RustBuffer {
+	return LowerIntoRustBuffer[[]CredentialRef](c, value)
+}
+
+func (c FfiConverterSequenceCredentialRef) LowerExternal(value []CredentialRef) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]CredentialRef](c, value))
+}
+
+func (c FfiConverterSequenceCredentialRef) Write(writer io.Writer, value []CredentialRef) {
+	if len(value) > math.MaxInt32 {
+		panic("[]CredentialRef is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterCredentialRefINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequenceCredentialRef struct{}
+
+func (FfiDestroyerSequenceCredentialRef) Destroy(sequence []CredentialRef) {
+	for _, value := range sequence {
+		FfiDestroyerCredentialRef{}.Destroy(value)
+	}
+}
+
+type FfiConverterSequenceEndpoint struct{}
+
+var FfiConverterSequenceEndpointINSTANCE = FfiConverterSequenceEndpoint{}
+
+func (c FfiConverterSequenceEndpoint) Lift(rb RustBufferI) []Endpoint {
+	return LiftFromRustBuffer[[]Endpoint](c, rb)
+}
+
+func (c FfiConverterSequenceEndpoint) Read(reader io.Reader) []Endpoint {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]Endpoint, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterEndpointINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequenceEndpoint) Lower(value []Endpoint) C.RustBuffer {
+	return LowerIntoRustBuffer[[]Endpoint](c, value)
+}
+
+func (c FfiConverterSequenceEndpoint) LowerExternal(value []Endpoint) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]Endpoint](c, value))
+}
+
+func (c FfiConverterSequenceEndpoint) Write(writer io.Writer, value []Endpoint) {
+	if len(value) > math.MaxInt32 {
+		panic("[]Endpoint is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterEndpointINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequenceEndpoint struct{}
+
+func (FfiDestroyerSequenceEndpoint) Destroy(sequence []Endpoint) {
+	for _, value := range sequence {
+		FfiDestroyerEndpoint{}.Destroy(value)
+	}
+}
+
 type FfiConverterSequenceEndpointConfig struct{}
 
 var FfiConverterSequenceEndpointConfigINSTANCE = FfiConverterSequenceEndpointConfig{}
@@ -34458,6 +38444,53 @@ type FfiDestroyerSequenceGasVerify struct{}
 func (FfiDestroyerSequenceGasVerify) Destroy(sequence []GasVerify) {
 	for _, value := range sequence {
 		FfiDestroyerGasVerify{}.Destroy(value)
+	}
+}
+
+type FfiConverterSequenceHiddenMatch struct{}
+
+var FfiConverterSequenceHiddenMatchINSTANCE = FfiConverterSequenceHiddenMatch{}
+
+func (c FfiConverterSequenceHiddenMatch) Lift(rb RustBufferI) []HiddenMatch {
+	return LiftFromRustBuffer[[]HiddenMatch](c, rb)
+}
+
+func (c FfiConverterSequenceHiddenMatch) Read(reader io.Reader) []HiddenMatch {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]HiddenMatch, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterHiddenMatchINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequenceHiddenMatch) Lower(value []HiddenMatch) C.RustBuffer {
+	return LowerIntoRustBuffer[[]HiddenMatch](c, value)
+}
+
+func (c FfiConverterSequenceHiddenMatch) LowerExternal(value []HiddenMatch) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]HiddenMatch](c, value))
+}
+
+func (c FfiConverterSequenceHiddenMatch) Write(writer io.Writer, value []HiddenMatch) {
+	if len(value) > math.MaxInt32 {
+		panic("[]HiddenMatch is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterHiddenMatchINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequenceHiddenMatch struct{}
+
+func (FfiDestroyerSequenceHiddenMatch) Destroy(sequence []HiddenMatch) {
+	for _, value := range sequence {
+		FfiDestroyerHiddenMatch{}.Destroy(value)
 	}
 }
 
@@ -35072,6 +39105,53 @@ func (FfiDestroyerSequenceReviewField) Destroy(sequence []ReviewField) {
 	}
 }
 
+type FfiConverterSequenceReviewItem struct{}
+
+var FfiConverterSequenceReviewItemINSTANCE = FfiConverterSequenceReviewItem{}
+
+func (c FfiConverterSequenceReviewItem) Lift(rb RustBufferI) []ReviewItem {
+	return LiftFromRustBuffer[[]ReviewItem](c, rb)
+}
+
+func (c FfiConverterSequenceReviewItem) Read(reader io.Reader) []ReviewItem {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]ReviewItem, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterReviewItemINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequenceReviewItem) Lower(value []ReviewItem) C.RustBuffer {
+	return LowerIntoRustBuffer[[]ReviewItem](c, value)
+}
+
+func (c FfiConverterSequenceReviewItem) LowerExternal(value []ReviewItem) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]ReviewItem](c, value))
+}
+
+func (c FfiConverterSequenceReviewItem) Write(writer io.Writer, value []ReviewItem) {
+	if len(value) > math.MaxInt32 {
+		panic("[]ReviewItem is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterReviewItemINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequenceReviewItem struct{}
+
+func (FfiDestroyerSequenceReviewItem) Destroy(sequence []ReviewItem) {
+	for _, value := range sequence {
+		FfiDestroyerReviewItem{}.Destroy(value)
+	}
+}
+
 type FfiConverterSequenceSeedInfo struct{}
 
 var FfiConverterSequenceSeedInfoINSTANCE = FfiConverterSequenceSeedInfo{}
@@ -35260,6 +39340,53 @@ func (FfiDestroyerSequenceTokenInfo) Destroy(sequence []TokenInfo) {
 	}
 }
 
+type FfiConverterSequenceUserProfileInfo struct{}
+
+var FfiConverterSequenceUserProfileInfoINSTANCE = FfiConverterSequenceUserProfileInfo{}
+
+func (c FfiConverterSequenceUserProfileInfo) Lift(rb RustBufferI) []UserProfileInfo {
+	return LiftFromRustBuffer[[]UserProfileInfo](c, rb)
+}
+
+func (c FfiConverterSequenceUserProfileInfo) Read(reader io.Reader) []UserProfileInfo {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]UserProfileInfo, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterUserProfileInfoINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequenceUserProfileInfo) Lower(value []UserProfileInfo) C.RustBuffer {
+	return LowerIntoRustBuffer[[]UserProfileInfo](c, value)
+}
+
+func (c FfiConverterSequenceUserProfileInfo) LowerExternal(value []UserProfileInfo) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]UserProfileInfo](c, value))
+}
+
+func (c FfiConverterSequenceUserProfileInfo) Write(writer io.Writer, value []UserProfileInfo) {
+	if len(value) > math.MaxInt32 {
+		panic("[]UserProfileInfo is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterUserProfileInfoINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequenceUserProfileInfo struct{}
+
+func (FfiDestroyerSequenceUserProfileInfo) Destroy(sequence []UserProfileInfo) {
+	for _, value := range sequence {
+		FfiDestroyerUserProfileInfo{}.Destroy(value)
+	}
+}
+
 type FfiConverterSequenceZetherLeg struct{}
 
 var FfiConverterSequenceZetherLegINSTANCE = FfiConverterSequenceZetherLeg{}
@@ -35401,6 +39528,53 @@ func (FfiDestroyerSequenceDelaySentence) Destroy(sequence []DelaySentence) {
 	}
 }
 
+type FfiConverterSequenceEvent struct{}
+
+var FfiConverterSequenceEventINSTANCE = FfiConverterSequenceEvent{}
+
+func (c FfiConverterSequenceEvent) Lift(rb RustBufferI) []Event {
+	return LiftFromRustBuffer[[]Event](c, rb)
+}
+
+func (c FfiConverterSequenceEvent) Read(reader io.Reader) []Event {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]Event, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterEventINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequenceEvent) Lower(value []Event) C.RustBuffer {
+	return LowerIntoRustBuffer[[]Event](c, value)
+}
+
+func (c FfiConverterSequenceEvent) LowerExternal(value []Event) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]Event](c, value))
+}
+
+func (c FfiConverterSequenceEvent) Write(writer io.Writer, value []Event) {
+	if len(value) > math.MaxInt32 {
+		panic("[]Event is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterEventINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequenceEvent struct{}
+
+func (FfiDestroyerSequenceEvent) Destroy(sequence []Event) {
+	for _, value := range sequence {
+		FfiDestroyerEvent{}.Destroy(value)
+	}
+}
+
 type FfiConverterSequenceTypeMsigSlot struct{}
 
 var FfiConverterSequenceTypeMsigSlotINSTANCE = FfiConverterSequenceTypeMsigSlot{}
@@ -35448,6 +39622,54 @@ func (FfiDestroyerSequenceTypeMsigSlot) Destroy(sequence []MsigSlot) {
 	}
 }
 
+type FfiConverterMapStringChainSettings struct{}
+
+var FfiConverterMapStringChainSettingsINSTANCE = FfiConverterMapStringChainSettings{}
+
+func (c FfiConverterMapStringChainSettings) Lift(rb RustBufferI) map[string]ChainSettings {
+	return LiftFromRustBuffer[map[string]ChainSettings](c, rb)
+}
+
+func (_ FfiConverterMapStringChainSettings) Read(reader io.Reader) map[string]ChainSettings {
+	result := make(map[string]ChainSettings)
+	length := readInt32(reader)
+	for i := int32(0); i < length; i++ {
+		key := FfiConverterStringINSTANCE.Read(reader)
+		value := FfiConverterChainSettingsINSTANCE.Read(reader)
+		result[key] = value
+	}
+	return result
+}
+
+func (c FfiConverterMapStringChainSettings) Lower(value map[string]ChainSettings) C.RustBuffer {
+	return LowerIntoRustBuffer[map[string]ChainSettings](c, value)
+}
+
+func (c FfiConverterMapStringChainSettings) LowerExternal(value map[string]ChainSettings) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[map[string]ChainSettings](c, value))
+}
+
+func (_ FfiConverterMapStringChainSettings) Write(writer io.Writer, mapValue map[string]ChainSettings) {
+	if len(mapValue) > math.MaxInt32 {
+		panic("map[string]ChainSettings is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(mapValue)))
+	for key, value := range mapValue {
+		FfiConverterStringINSTANCE.Write(writer, key)
+		FfiConverterChainSettingsINSTANCE.Write(writer, value)
+	}
+}
+
+type FfiDestroyerMapStringChainSettings struct{}
+
+func (_ FfiDestroyerMapStringChainSettings) Destroy(mapValue map[string]ChainSettings) {
+	for key, value := range mapValue {
+		FfiDestroyerString{}.Destroy(key)
+		FfiDestroyerChainSettings{}.Destroy(value)
+	}
+}
+
 /**
  * Typealias from the type name used in the UDL file to the builtin type.  This
  * is needed because the UDL type name is used in function/method signatures.
@@ -35470,6 +39692,121 @@ func LiftFromExternalTypeAllowOpaqueCall(value bool) AllowOpaqueCall {
 
 func LowerToExternalTypeAllowOpaqueCall(value AllowOpaqueCall) bool {
 	return FfiConverterTypeAllowOpaqueCallINSTANCE.Lower(value) != 0
+}
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ * It's also what we have an external type that references a custom type.
+ */
+type ChainSettingsMap = map[string]ChainSettings
+type FfiConverterTypeChainSettingsMap = FfiConverterMapStringChainSettings
+type FfiDestroyerTypeChainSettingsMap = FfiDestroyerMapStringChainSettings
+
+var FfiConverterTypeChainSettingsMapINSTANCE = FfiConverterMapStringChainSettings{}
+
+func LiftFromExternalTypeChainSettingsMap(value ExternalCRustBuffer) ChainSettingsMap {
+	return FfiConverterTypeChainSettingsMapINSTANCE.Lift(RustBufferFromExternal(value))
+}
+
+func LowerToExternalTypeChainSettingsMap(value ChainSettingsMap) ExternalCRustBuffer {
+	return RustBufferFromC(FfiConverterTypeChainSettingsMapINSTANCE.Lower(value))
+}
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ * It's also what we have an external type that references a custom type.
+ */
+type ConfirmDeleteUnbacked = bool
+type FfiConverterTypeConfirmDeleteUnbacked = FfiConverterBool
+type FfiDestroyerTypeConfirmDeleteUnbacked = FfiDestroyerBool
+
+var FfiConverterTypeConfirmDeleteUnbackedINSTANCE = FfiConverterBool{}
+
+func LiftFromExternalTypeConfirmDeleteUnbacked(value bool) ConfirmDeleteUnbacked {
+	return FfiConverterTypeConfirmDeleteUnbackedINSTANCE.Lift(func() C.int8_t {
+		if value {
+			return 1
+		}
+		return 0
+	}())
+}
+
+func LowerToExternalTypeConfirmDeleteUnbacked(value ConfirmDeleteUnbacked) bool {
+	return FfiConverterTypeConfirmDeleteUnbackedINSTANCE.Lower(value) != 0
+}
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ * It's also what we have an external type that references a custom type.
+ */
+type ConfirmDeleteUnreadable = bool
+type FfiConverterTypeConfirmDeleteUnreadable = FfiConverterBool
+type FfiDestroyerTypeConfirmDeleteUnreadable = FfiDestroyerBool
+
+var FfiConverterTypeConfirmDeleteUnreadableINSTANCE = FfiConverterBool{}
+
+func LiftFromExternalTypeConfirmDeleteUnreadable(value bool) ConfirmDeleteUnreadable {
+	return FfiConverterTypeConfirmDeleteUnreadableINSTANCE.Lift(func() C.int8_t {
+		if value {
+			return 1
+		}
+		return 0
+	}())
+}
+
+func LowerToExternalTypeConfirmDeleteUnreadable(value ConfirmDeleteUnreadable) bool {
+	return FfiConverterTypeConfirmDeleteUnreadableINSTANCE.Lower(value) != 0
+}
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ * It's also what we have an external type that references a custom type.
+ */
+type ConfirmPurgeTombstones = bool
+type FfiConverterTypeConfirmPurgeTombstones = FfiConverterBool
+type FfiDestroyerTypeConfirmPurgeTombstones = FfiDestroyerBool
+
+var FfiConverterTypeConfirmPurgeTombstonesINSTANCE = FfiConverterBool{}
+
+func LiftFromExternalTypeConfirmPurgeTombstones(value bool) ConfirmPurgeTombstones {
+	return FfiConverterTypeConfirmPurgeTombstonesINSTANCE.Lift(func() C.int8_t {
+		if value {
+			return 1
+		}
+		return 0
+	}())
+}
+
+func LowerToExternalTypeConfirmPurgeTombstones(value ConfirmPurgeTombstones) bool {
+	return FfiConverterTypeConfirmPurgeTombstonesINSTANCE.Lower(value) != 0
+}
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ * It's also what we have an external type that references a custom type.
+ */
+type ConfirmRebuildIndex = bool
+type FfiConverterTypeConfirmRebuildIndex = FfiConverterBool
+type FfiDestroyerTypeConfirmRebuildIndex = FfiDestroyerBool
+
+var FfiConverterTypeConfirmRebuildIndexINSTANCE = FfiConverterBool{}
+
+func LiftFromExternalTypeConfirmRebuildIndex(value bool) ConfirmRebuildIndex {
+	return FfiConverterTypeConfirmRebuildIndexINSTANCE.Lift(func() C.int8_t {
+		if value {
+			return 1
+		}
+		return 0
+	}())
+}
+
+func LowerToExternalTypeConfirmRebuildIndex(value ConfirmRebuildIndex) bool {
+	return FfiConverterTypeConfirmRebuildIndexINSTANCE.Lower(value) != 0
 }
 
 /**
@@ -35899,4 +40236,37 @@ func UaLinePqzTarget(line UaLine) (string, error) {
 	} else {
 		return FfiConverterStringINSTANCE.Lift(_uniffiRV), nil
 	}
+}
+
+// Starts the profiles of `config.root` (spec §10): the root checked, the clean-up, first run "default"; over the app's
+// keychain (`None`: files beside each profile, spec §7.2) and authenticator (platform unlock, and every profile's `Sdk`).
+// `AbiMismatch` is the load check (spec §16.3), run first.
+func UserProfilesNew(config ProfilesConfig, keychain *ProfileKeychain, authenticator *ForeignAuthenticator) (*UserProfiles, error) {
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *UserProfiles {
+			return FfiConverterUserProfilesINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_func_user_profiles_new(FfiConverterProfilesConfigINSTANCE.Lower(config), FfiConverterOptionalProfileKeychainINSTANCE.Lower(keychain), FfiConverterOptionalForeignAuthenticatorINSTANCE.Lower(authenticator)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
 }

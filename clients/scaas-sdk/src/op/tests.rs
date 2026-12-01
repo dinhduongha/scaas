@@ -211,6 +211,7 @@ fn gas_rows(g: u64) -> crate::GasRows {
         for k in r.kinds {
             for fresh in [true, false] {
                 base.push(crate::GasBase {
+                    per_item_also: None,
                     entry: r.entry.into(),
                     kind: (*k).into(),
                     fresh,
@@ -645,7 +646,7 @@ async fn quote_shows_and_caps() {
     );
     t.chain.lock().unwrap().prio = 1;
     let t2 = setup(0, |p, l| {
-        l.max_gas = 1_000_000;
+        l.max_gas = Some(1_000_000);
         p.gas = gas_rows(2_000_000);
     })
     .await;
@@ -657,8 +658,8 @@ async fn quote_shows_and_caps() {
                 .quote(p2, SubmitPath::SelfRelay { payer: payer(&t2) })
                 .await
         ),
-        "FeeAboveCap",
-        "a huge gas figure"
+        "GasAboveTxCap",
+        "a huge gas figure above the app's total cap (ARCH-POS-33)"
     );
 }
 
@@ -701,7 +702,7 @@ async fn tx_cap_holds_the_regular_part() {
             for b in &mut p.gas.base {
                 b.regular = Some(regular);
             }
-            l.max_gas = 1 << 26;
+            l.max_gas = Some(1 << 26);
         }
     };
     let t = setup(0, split(at)).await;
@@ -731,6 +732,79 @@ async fn tx_cap_holds_the_regular_part() {
     );
 }
 
+/// ARCH-POS-33: the default `Limits` hold the regular bound to the chain's per-transaction cap and the whole gas limit
+/// (regular + state) to the block gas limit, never the whole to 2^24; the maximum cost counts the whole. A row of 15 M with
+/// 1 M regular quotes (its gas limit above 2^24); the block gas limit one below the gas limit is `GasAboveTxCap`.
+#[tokio::test(flavor = "multi_thread")]
+async fn default_limits_hold_the_whole_to_the_block_only() {
+    let split = |p: &mut ChainProfile, _: &mut Limits| {
+        p.gas = gas_rows(15_000_000);
+        for b in &mut p.gas.base {
+            b.regular = Some(1_000_000);
+        }
+    };
+    let t = setup(0, split).await;
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let path = SubmitPath::SelfRelay { payer: payer(&t) };
+    let q = t.sdk.op().quote(p.clone(), path.clone()).await.unwrap();
+    assert!(q.gas_limit > 1 << 24 && q.regular_gas < 1 << 24, "{q:?}");
+    let fee: u128 = q.max_fee_per_gas.parse().unwrap();
+    assert_eq!(q.max_cost, (u128::from(q.gas_limit) * fee).to_string());
+    t.chain.lock().unwrap().block_gas_limit = q.gas_limit - 1;
+    assert_eq!(code(t.sdk.op().quote(p, path).await), "GasAboveTxCap");
+}
+
+/// ARCH-POS-33: `Limits::max_regular_gas` and `Limits::max_gas` lower the regular and the total cap, on a chain profile with a
+/// per-transaction cap and on one without; each one below the quote's figure is `GasAboveTxCap`, at it the quote stands; a
+/// regular cap above the chain's never raises it.
+#[tokio::test(flavor = "multi_thread")]
+async fn limits_lower_the_regular_and_the_total_cap() {
+    let rows = |p: &mut ChainProfile| {
+        p.gas = gas_rows(15_000_000);
+        for b in &mut p.gas.base {
+            b.regular = Some(1_000_000);
+        }
+    };
+    let t = setup(0, |p, _| rows(p)).await;
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let path = SubmitPath::SelfRelay { payer: payer(&t) };
+    let q = t.sdk.op().quote(p, path).await.unwrap();
+    let (regular, whole) = (q.regular_gas, q.gas_limit);
+    for tx_cap in [Some(1u64 << 24), None] {
+        for (d, want) in [(1, "GasAboveTxCap"), (0, "Ok")] {
+            for total in [false, true] {
+                let t = setup(0, |p, l| {
+                    rows(p);
+                    p.tx_gas_cap = tx_cap;
+                    if total {
+                        l.max_gas = Some(whole - d);
+                    } else {
+                        l.max_regular_gas = Some(regular - d);
+                    }
+                })
+                .await;
+                let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+                let path = SubmitPath::SelfRelay { payer: payer(&t) };
+                assert_eq!(
+                    code(t.sdk.op().quote(p, path).await),
+                    want,
+                    "{tx_cap:?} {d} total {total}"
+                );
+            }
+        }
+    }
+    // a higher `max_regular_gas` never raises the chain's cap
+    let t = setup(0, |p, l| {
+        rows(p);
+        p.tx_gas_cap = Some(regular - 1);
+        l.max_regular_gas = Some(regular);
+    })
+    .await;
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let path = SubmitPath::SelfRelay { payer: payer(&t) };
+    assert_eq!(code(t.sdk.op().quote(p, path).await), "GasAboveTxCap");
+}
+
 /// EIP-8037: `submit`'s re-quote after signing (G3) adds the signature's growth to the regular bound (calldata is regular gas)
 /// and holds it to the cap: a quote whose regular bound sits within the growth of the cap is `GasAboveTxCap` once signed,
 /// nothing sent; one gas lower, sent.
@@ -753,7 +827,7 @@ async fn signed_gas_regular_is_held_to_the_cap() {
             for b in &mut p.gas.base {
                 b.regular = Some(x - 21_000 - 64 * len);
             }
-            l.max_gas = 1 << 26;
+            l.max_gas = Some(1 << 26);
         })
         .await;
         let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
@@ -813,7 +887,7 @@ async fn the_fake_chain_holds_the_regular_gas_to_the_cap() {
 /// when nothing grew. Each row one change from the control.
 #[tokio::test(flavor = "multi_thread")]
 async fn signed_quote_never_lowers_the_regular_bound() {
-    let t = setup(0, |_, l| l.max_gas = 1 << 26).await;
+    let t = setup(0, |_, l| l.max_gas = Some(1 << 26)).await;
     let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
     let mut q = t
         .sdk
@@ -1573,7 +1647,9 @@ async fn a_counted_row_quotes_its_count_or_refuses() {
 #[tokio::test(flavor = "multi_thread")]
 async fn quote_names_its_gas_source_in_order() {
     let src = |opt: &'static [&'static str], chain: bool| {
-        move |p: &mut ChainProfile, _: &mut Limits| {
+        move |p: &mut ChainProfile, l: &mut Limits| {
+            // an app's total cap below the block gas limit (ARCH-POS-33: the default is the block's)
+            l.max_gas = Some(1 << 24);
             if !chain {
                 // the chain's transaction row only (T26 B2-1: the transaction's own gas is data, the app's figure its execution)
                 p.gas = gas::with_tx(Default::default());
@@ -1643,10 +1719,10 @@ async fn quote_names_its_gas_source_in_order() {
     );
     assert_eq!(q.gas, Some(q.gas_limit));
     // ... refused above `max_gas` (control: at it), and without it the self-relay is unquoted
-    let max = t.sdk.limits.max_gas;
+    let max = t.sdk.limits.max_gas.unwrap();
     assert_eq!(
         code(quote(&t, p.clone(), Some(max + 1)).await),
-        "FeeAboveCap"
+        "GasAboveTxCap"
     );
     assert_ne!(code(quote(&t, p.clone(), Some(max)).await), "GasUnquoted");
     assert_eq!(code(quote(&t, p, None).await), "GasUnquoted");
@@ -1655,9 +1731,16 @@ async fn quote_names_its_gas_source_in_order() {
 
 /// The gas-table rulings (owner 2026-11-19): the gateway quote carries the gas figure and its source for the user and the app
 /// (`gas_limit` and `max_cost` stay 0: the holder sends no transaction), and without a figure it reports the gas as unquoted
-/// (`gas: None`) and is not refused.
+/// (`gas: None`) and is not refused; an app's figure above `Limits::max_gas` is `GasAboveTxCap` there too.
 #[tokio::test(flavor = "multi_thread")]
 async fn gateway_quote_carries_gas_or_reports_it_unquoted() {
+    // an app's figure above `Limits::max_gas` is refused on the gateway path too, by name (the total cap; control: at it)
+    let t = setup(1, |_, l| l.max_gas = Some(1 << 24)).await;
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let op = t.sdk.op();
+    let app = |g: u64| op.quote_with_gas(p.clone(), SubmitPath::Gateway, g);
+    assert_eq!(code(app((1 << 24) + 1).await), "GasAboveTxCap");
+    assert_eq!(code(app(1 << 24).await), "Ok");
     let t = setup(1, |_, _| {}).await;
     let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
     let q = gateway_quote(&t, &p).await;
@@ -1717,7 +1800,34 @@ async fn sim_refused_is_written_and_followed() {
             (row.digest.as_str(), row.state.as_str(), row.detail.as_str()),
             (p.id().as_str(), "signed", "SimRefused")
         );
+        // EXTRA (i): the reason kept: the endpoint's revert text, or the gas above the signed limit
+        let why = t
+            .sdk
+            .op()
+            .refusal(op.clone())
+            .await
+            .unwrap()
+            .expect("a reason");
+        if revert {
+            assert!(!why.is_empty() && !why.contains("gas limit"), "{why}");
+        } else {
+            assert!(why.contains("above the signed gas limit"), "{why}");
+        }
         assert!(row.gas_limit < Some(q.gas_limit * 2));
+        // EXTRA (l): nothing was broadcast, so the payer's next quote takes the refused nonce again (no gap)
+        {
+            let mut c = t.chain.lock().unwrap();
+            c.call_revert = false;
+            c.gas = 100_000;
+        }
+        let p2 = prepare(&t, cancel(&t, "token", TOKEN, "6", "0")).await;
+        let q2 = t
+            .sdk
+            .op()
+            .quote(p2, SubmitPath::SelfRelay { payer: payer(&t) })
+            .await
+            .unwrap();
+        assert_eq!(q2.tx_nonce, q.tx_nonce, "the refused nonce given back");
         // what the endpoint saw: the signed calldata, after the row was written
         assert!(t
             .chain
@@ -1775,6 +1885,241 @@ async fn sim_refused_is_written_and_followed() {
     t.chain.lock().unwrap().gas = q.gas_limit;
     t.sdk.op().submit(p, q).await.unwrap();
     sent_txs(&t, 1).await;
+}
+
+/// Reviews R2-B-1, R2-X-1 (EXTRA (l)'s give-back): a refused self-relay's `resend` that is broadcast holds its nonce again;
+/// a broadcast row whose `resend` is refused at its simulation keeps it (it may be in a mempool); a refused row whose nonce
+/// another write took since is not broadcast again (`PreparedStale`). The fake endpoint's pending nonce is always 0, so the
+/// session's floor decides each quote's nonce.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_given_back_nonce_is_held_again_once_broadcast() {
+    let t = setup(0, |_, _| {}).await;
+    // `submit` sends in a task of its own: each send's event is awaited before the next quote
+    let sub = t.sdk.subscribe();
+    let quote = |p: Arc<Prepared>| {
+        let sdk = t.sdk.clone();
+        let payer = payer(&t);
+        async move {
+            sdk.op()
+                .quote(p, SubmitPath::SelfRelay { payer })
+                .await
+                .unwrap()
+        }
+    };
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let q = quote(p.clone()).await;
+    t.chain.lock().unwrap().call_revert = true;
+    let a = t.sdk.op().submit(p, q.clone()).await.unwrap();
+    event(&sub, &a).await;
+    let n = q.tx_nonce;
+    // control: given back
+    let p2 = prepare(&t, cancel(&t, "token", TOKEN, "6", "0")).await;
+    assert_eq!(
+        quote(p2.clone()).await.tx_nonce,
+        n,
+        "the refused nonce given back"
+    );
+    // the condition clears: its resend broadcasts the stored bytes, nonce n, and the next quote is above it
+    t.chain.lock().unwrap().call_revert = false;
+    t.sdk.op().resend(a.clone(), q.clone()).await.unwrap();
+    sent_txs(&t, 1).await;
+    assert_eq!(
+        quote(p2.clone()).await.tx_nonce,
+        n + 1,
+        "a broadcast resend holds its nonce"
+    );
+    // the broadcast row resent again and refused at its simulation: its nonce stays held
+    t.chain.lock().unwrap().call_revert = true;
+    t.sdk.op().resend(a.clone(), q.clone()).await.unwrap();
+    let row = state::row(&t.sdk, &a).await.unwrap();
+    assert_eq!(
+        (row.state.as_str(), row.detail.as_str()),
+        ("sent", "SimRefused")
+    );
+    assert_eq!(
+        quote(p2).await.tx_nonce,
+        n + 1,
+        "a sent row's refused resend gives nothing back"
+    );
+    // another refused row (nonce n + 1, given back), then a write that takes n + 1: the refused row is not broadcast again
+    let p3 = prepare(&t, cancel(&t, "token", TOKEN, "7", "0")).await;
+    let q3 = quote(p3.clone()).await;
+    let b = t.sdk.op().submit(p3, q3.clone()).await.unwrap();
+    event(&sub, &b).await;
+    assert_eq!(q3.tx_nonce, n + 1);
+    t.chain.lock().unwrap().call_revert = false;
+    let p4 = prepare(&t, cancel(&t, "token", TOKEN, "8", "0")).await;
+    let q4 = quote(p4.clone()).await;
+    assert_eq!(q4.tx_nonce, n + 1, "given back");
+    t.sdk.op().submit(p4, q4).await.unwrap();
+    sent_txs(&t, 2).await;
+    assert_eq!(
+        code(t.sdk.op().resend(b, q3).await),
+        "PreparedStale",
+        "its nonce taken by a later write"
+    );
+    assert_eq!(t.chain.lock().unwrap().sent.len(), 2, "nothing more sent");
+}
+
+/// Reviews R3-B-1, R3-X-1: a refused row whose nonce was never given back (a later write of its payer was signed before its
+/// refusal came, so the floor was above its nonce plus one) and never taken is broadcast again by its `resend`: its stored
+/// transaction is the only one that can fill the gap; `PreparedStale` is for a given-back nonce a later write took.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refused_nonce_never_given_back_is_resent() {
+    let t = setup(0, |_, _| {}).await;
+    let sub = t.sdk.subscribe();
+    let quote = |p: Arc<Prepared>| {
+        let sdk = t.sdk.clone();
+        let payer = payer(&t);
+        async move {
+            sdk.op()
+                .quote(p, SubmitPath::SelfRelay { payer })
+                .await
+                .unwrap()
+        }
+    };
+    // a first write sent: the session holds the payer's floor
+    let p0 = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let q0 = quote(p0.clone()).await;
+    t.sdk.op().submit(p0, q0).await.unwrap();
+    sent_txs(&t, 1).await;
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "6", "0")).await;
+    let q = quote(p.clone()).await;
+    let n = q.tx_nonce;
+    // a later write of the payer signed at n + 1 before this one's simulation answers: the floor n + 2
+    {
+        let mut f = t.sdk.sent_nonces.lock().unwrap();
+        assert_eq!(f.len(), 1);
+        for v in f.values_mut() {
+            *v = n + 2;
+        }
+    }
+    t.chain.lock().unwrap().call_revert = true;
+    let a = t.sdk.op().submit(p, q.clone()).await.unwrap();
+    event(&sub, &a).await;
+    let row = state::row(&t.sdk, &a).await.unwrap();
+    assert_eq!(
+        (row.state.as_str(), row.detail.as_str()),
+        ("signed", "SimRefused")
+    );
+    // nothing took n: the resend broadcasts the stored bytes
+    t.chain.lock().unwrap().call_revert = false;
+    t.sdk.op().resend(a, q).await.unwrap();
+    sent_txs(&t, 2).await;
+}
+
+/// Reviews R2-E-1, R2-F-1: `Op::refusal` answers at most [`state::REFUSAL_MAX`] characters and no control character, whatever
+/// the row holds (a row of a crafted import, a store written by another build); the control, an endpoint's plain words as kept.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refusal_is_cut_and_cleaned_on_read() {
+    let t = setup(0, |_, _| {}).await;
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let q = t
+        .sdk
+        .op()
+        .quote(p.clone(), SubmitPath::SelfRelay { payer: payer(&t) })
+        .await
+        .unwrap();
+    t.chain.lock().unwrap().call_revert = true;
+    let sub = t.sdk.subscribe();
+    let op = t.sdk.op().submit(p, q).await.unwrap();
+    event(&sub, &op).await;
+    let mut row = state::row(&t.sdk, &op).await.unwrap();
+    row.refusal = Some("MissingRole(1)".into());
+    state::put(&t.sdk, &row).await.unwrap();
+    assert_eq!(
+        t.sdk.op().refusal(op.clone()).await.unwrap().as_deref(),
+        Some("MissingRole(1)"),
+        "control"
+    );
+    // review R3-E-1: the format characters a lying endpoint may send (a right-to-left override, an isolate, zero-width)
+    row.refusal = Some("send\u{202e}lla\u{2066}x\u{2069}\u{200b}y\u{feff}".into());
+    state::put(&t.sdk, &row).await.unwrap();
+    assert_eq!(
+        t.sdk.op().refusal(op.clone()).await.unwrap().as_deref(),
+        Some("sendllaxy")
+    );
+    // review R4-E-1: the Arabic letter mark and the line and paragraph separators (a forged second log line)
+    row.refusal = Some("a\u{061c}b\u{2028}forged\u{2029}c".into());
+    state::put(&t.sdk, &row).await.unwrap();
+    assert_eq!(
+        t.sdk.op().refusal(op.clone()).await.unwrap().as_deref(),
+        Some("abforgedc")
+    );
+    row.refusal = Some(format!(
+        "\u{1b}]52;c;x\u{7}{}",
+        "a".repeat(state::REFUSAL_MAX * 4)
+    ));
+    state::put(&t.sdk, &row).await.unwrap();
+    let why = t.sdk.op().refusal(op).await.unwrap().unwrap();
+    assert!(
+        why.chars().count() <= state::REFUSAL_MAX && !why.chars().any(char::is_control),
+        "{} {:?}",
+        why.len(),
+        &why[..8]
+    );
+}
+
+/// Reviews R2-B-2, R2-X-3, R2-B-3: the chain's ML-DSA verify path (X-1) read per kind, each at its own verifier, cached when
+/// any one is; without a registry to read, cached (the safe side); a `verifierOf` or `PRECOMPILE()` read that does not decode,
+/// cached. The controls: every kind on its precompile, and no ML-DSA kind (never cached, nothing read).
+#[tokio::test(flavor = "multi_thread")]
+async fn mldsa_verify_path_is_read_per_kind() {
+    const REG: &str = "0x00000000000000000000000000000000000000ab";
+    const V65: &str = "0x00000000000000000000000000000000000000c1";
+    const V87: &str = "0x00000000000000000000000000000000000000c2";
+    let t = setup(0, |p, _| p.registry = Some(REG.into())).await;
+    let (_, _, pool) = evm(&t.sdk, "local").unwrap();
+    let set = |to: &str, prefix: String, out: String| {
+        let mut c = t.chain.lock().unwrap();
+        c.answers.retain(|(a, p, _)| !(a == to && *p == prefix));
+        c.answers.push((to.into(), prefix, out));
+    };
+    let sel = |s: &str| fake_chain::keccak_hex(s.as_bytes())[..10].to_string();
+    let verifier = |kind: u16, out: String| {
+        set(
+            REG,
+            format!("{}{kind:064x}", sel("verifierOf(uint16)")),
+            out,
+        )
+    };
+    let precompile = |v: &str, p: u64| set(v, sel("PRECOMPILE()"), format!("0x{p:064x}"));
+    verifier(0x0131, format!("0x{:0>64}", &V65[2..]));
+    verifier(0x0134, format!("0x{:0>64}", &V87[2..]));
+    precompile(V65, 0x13);
+    precompile(V87, 0x14);
+    let cached = |reg: Option<&'static str>, kinds: &'static [u16]| {
+        let pool = pool.clone();
+        async move { crate::line::mldsa_cached(&pool, reg, kinds).await }
+    };
+    assert!(
+        !cached(Some(REG), &[0x0131, 0x0134]).await,
+        "control: both kinds on their precompiles"
+    );
+    assert!(!cached(None, &[0x0001]).await, "control: no ML-DSA kind");
+    assert!(
+        cached(None, &[0x0131]).await,
+        "R2-B-2 (a): no registry read"
+    );
+    precompile(V87, 0);
+    assert!(
+        cached(Some(REG), &[0x0131, 0x0134]).await,
+        "R2-B-2 (b): the second kind on the cached path"
+    );
+    assert!(
+        !cached(Some(REG), &[0x0131]).await,
+        "control: the first kind alone"
+    );
+    precompile(V87, 0x14);
+    // R2-B-3: a read that does not decode is the cached path
+    set(V65, sel("PRECOMPILE()"), "0x".into());
+    assert!(
+        cached(Some(REG), &[0x0131]).await,
+        "PRECOMPILE() unreadable"
+    );
+    precompile(V65, 0x13);
+    verifier(0x0131, "0x".into());
+    assert!(cached(Some(REG), &[0x0131]).await, "verifierOf unreadable");
 }
 
 /// P2-5: the scan starts at the final block when the operation was signed, never the head: an operation landing between
@@ -2052,9 +2397,10 @@ async fn the_prepared_table_drops_expired_entries() {
     assert!(table.contains_key(&live.id()), "control: kept");
 }
 
-/// Owner 2026-11-19, T13b ruling 1: an operation's `validUntil` is held to the SDK's clock (a fixed one here): one already past,
-/// or further ahead than the chain's window (the chain profile's, else the limits' default), is `ValidUntilRefused`, so an
-/// endpoint whose clock runs ahead cannot stretch a signature's life; inside the window it prepares (the controls).
+/// Owner 2026-11-19, T13b ruling 1, with the wave-2 round's EXTRA (k): an operation's `validUntil` already past on the chain's
+/// latest block time, or further ahead than the chain's window from the earlier of that time and the SDK's clock (a fixed one
+/// here), is `ValidUntilRefused`, so an endpoint whose clock runs ahead cannot stretch a signature's life and a chain behind the
+/// device still signs; inside the window it prepares (the controls).
 #[tokio::test(flavor = "multi_thread")]
 async fn valid_until_is_held_to_the_sdk_clock() {
     const NOW: u64 = 1_800_000_000; // the tests' fixed clock
@@ -2084,6 +2430,19 @@ async fn valid_until_is_held_to_the_sdk_clock() {
     assert_eq!(
         code(Op::prepare(&t.sdk, until(&t, NOW + 30 * 86_400 + 60)).await),
         "ValidUntilRefused"
+    );
+    // EXTRA (k): a chain a month behind the SDK's clock (anvil at its fixed genesis): a validUntil a minute after the chain's
+    // time prepares (one clock, the chain's, as its signing policy); already past on the chain's time is still refused
+    t.chain.lock().unwrap().timestamp = NOW - 30 * 86_400;
+    assert_eq!(
+        code(Op::prepare(&t.sdk, until(&t, NOW - 30 * 86_400 + 60)).await),
+        "Ok",
+        "a lagging chain signs"
+    );
+    assert_eq!(
+        code(Op::prepare(&t.sdk, until(&t, NOW - 30 * 86_400)).await),
+        "ValidUntilRefused",
+        "past on the chain's time"
     );
     // the chain profile's own window
     let t2 = setup(1, |p, _| p.max_valid_secs = Some(600)).await;
@@ -2757,7 +3116,7 @@ async fn signed_gas_is_recomputed_from_the_signature() {
     assert_eq!(sent_with, [12_288, 2_688, 0, 0]);
     // above the cap: refused by name, nothing written or sent, the operation put back; control: at the cap it is sent
     for (over, max) in [(true, quoted[0] + 12_288 - 1), (false, quoted[0] + 12_288)] {
-        let t = setup(0, |_, l| l.max_gas = max).await;
+        let t = setup(0, |_, l| l.max_gas = Some(max)).await;
         let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
         let q = t
             .sdk
@@ -2916,7 +3275,7 @@ async fn resend_as_self_relay_recomputes_the_signed_gas() {
                 v.sig_bytes = 100;
             }
             if let Some(d) = max {
-                l.max_gas = (quoted + more as i64 + d) as u64;
+                l.max_gas = Some((quoted + more as i64 + d) as u64);
             }
         })
         .await;
@@ -3298,7 +3657,7 @@ async fn bls_multi_register_quote_by_n() {
     let big = setup(0, |p, l| {
         p.registry = Some(REGISTRY.into());
         p.gas_opt_in = vec![gas::REFERENCE.into()];
-        l.max_gas = 1 << 26;
+        l.max_gas = Some(1 << 26);
     })
     .await;
     big.chain.lock().unwrap().block_gas_limit = 200_000_000;
@@ -3331,7 +3690,7 @@ async fn bls_multi_register_quote_by_n() {
         p.registry = Some(REGISTRY.into());
         p.gas_opt_in = vec![gas::REFERENCE.into()];
         p.tx_gas_cap = None;
-        l.max_gas = 1 << 26;
+        l.max_gas = Some(1 << 26);
     })
     .await;
     uncapped.chain.lock().unwrap().block_gas_limit = 200_000_000;
@@ -3431,9 +3790,11 @@ async fn bls_multi_register_target_is_kind_home() {
 #[tokio::test(flavor = "multi_thread")]
 async fn bls_multi_register_sends_the_pop() {
     use alloy::sol_types::SolCall;
-    let t = setup(0, |p, _| {
+    let t = setup(0, |p, l| {
         p.registry = Some(REGISTRY.into());
         p.gas_opt_in = vec![gas::REFERENCE.into()];
+        // an app's total cap (ARCH-POS-33: the default is the block gas limit), for `SignedGasAboveCap` below
+        l.max_gas = Some(1 << 24);
     })
     .await;
     let op = t.sdk.op();

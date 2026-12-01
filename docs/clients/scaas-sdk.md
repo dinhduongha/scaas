@@ -206,10 +206,31 @@ before any post, a simulation that failed in transport, every gateway unreachabl
 `SimRefused`, every gateway refusing is `GivenUpByEveryNode`); `resume` sends EVM rows only (B-8); a row's path decides how it is
 sent, so a self-relayed row `resend` to the gateways is posted to them (B-5). Before
 `submit` a quote shows the payer, the gas limit, the maximum fee per gas and the maximum cost; the user confirms it; above the chain profile's
-caps it is `FeeAboveCap`, and the caps come from the SDK's configuration, never from the answering endpoint. A gas limit above the
-chain's per-transaction cap (its regular part: EIP-8037; the quote's `regular_gas`, from the rows' `regular` figures, else the
-whole) or the block limit is `GasAboveTxCap` (a registration carrying its PQZ key's proof goes in two steps when one does not fit, each
-step also held to half the block gas limit, `GasAboveBlockShare`; owner 2026-11-20); a payer that is an
+caps it is `FeeAboveCap` (the maximum cost is the whole gas limit, regular + EIP-8037 state gas, times the maximum fee per gas), and
+the caps come from the SDK's configuration, never from the answering endpoint. **Two gas caps** (owner 2026-11-30, the EIP-8037 gas ruling, its decisions entry on branch `gas-8037`;
+BUILT in the SDK, `src/op/tests.rs` `default_limits_hold_the_whole_to_the_block_only`, `limits_lower_the_regular_and_the_total_cap`,
+`src/account/register_tests.rs` `pq_registration_held_to_the_app_limits`): a transaction's regular gas above the regular cap
+(`Limits::max_regular_gas`, default `None`: the chain profile's `tx_gas_cap`, none where it names none; a value lowers it) or its
+gas limit (regular + state) above the total cap (`Limits::max_gas`, default `None`: the block gas limit; a value lowers it) is
+`GasAboveTxCap`; nothing else is held to the per-transaction cap. By default the total cap is the block gas limit as the
+answering endpoint reports it (the `latest` header, under the chain profile's read policy): `strict_majority` or a
+`Limits::max_gas` pins it (wave-2 review E-3; the money bound, `max_cost`, is the configuration's). `max_fee_per_gas` and
+`max_cost` are 1 to 78 ASCII digits, else `Argument` where the `Sdk` and a user profile's settings open (review E-1: a user profile's cap
+compared with them as text then only lowers). A quote handed back to `submit_native_send` or `submit_registry_write` is held to
+both caps again (review B-5; a `regular_gas` of 0 read as the gas limit, re-review E-2), a registration's to half the block too
+(re-review B-4); a tree plan's limits are the same two caps (`pqchat_tree_limits`, review B-6). A self-relay whose
+simulation is refused (`SimRefused`, never broadcast) gives its payer nonce back, so the payer's next quote takes it (EXTRA
+(l) of the wave-2 round; a `sent` row refused at a resend's simulation gives nothing back, re-review X-1; a broadcast holds its
+nonce again, and a refused row whose nonce was given back in this session and a later write took is not sent again, `PreparedStale`, re-review B-1; a refused row whose nonce was never given back, a later write signed before its refusal came, is sent again: its transaction is the only one that fills the gap, third re-review B-1), and keeps why: `Op::refusal(op)` answers the endpoint's revert text (the contract's error as the
+node decodes it, e.g. `MissingRole(1, …)`, else its data) or the gas it needed above the signed limit, at most 512
+characters, shown, never parsed, cut and stripped of control and format characters on read too (scaas-rpc's `shown_char`, third re-review E-1), and dropped from an import's
+rows (re-reviews E-1, F-1) (EXTRA (i); BUILT, `src/op/tests.rs` `sim_refused_is_written_and_followed`). The quote's `regular_gas` comes from the rows' `regular` figures;
+without a measured row (a native send's estimate, the app's figure, a registry write without its row) the whole estimate is the
+regular figure, the safe side, and the quote's `gas_from` names the estimate or the app's figure as its base. A registration
+carrying its PQZ key's proof goes in two steps when one does not fit, each step also held to half the block gas limit (the total
+cap's default where a rule names half the block), `GasAboveBlockShare` (owner 2026-11-20). `ProfileSdkConfig::limits` sets an
+`Sdk`'s limits on a user profile (`None`: the user profiles'), and the user profile's settings only lower them
+(`tests/user_profile.rs` `profile_sdk_config_limits_lowered_by_the_settings_only`). A payer that is an
 EIP-7702 designator is `PayerDelegated`; the payer's address is linked on chain to the subject, and a holder without a native key has no
 self-relay path. The job API is server-side only, never in an end-user build ([NODE-ADM-06](../node/admin-auth.md#NODE-ADM-06)). With no
 gateway for the entry and no payer: `SubmitPathNone`. **Write ahead:** sign, write the operation with its signed body (public data) to
@@ -235,7 +256,7 @@ attached signature of unknown kind counts a group's `members` at the cap 64. Rul
 registration's regular gas only (EIP-8037; the row's `regular` and `per_item.regular`, controller call, owner auto-run
 2026-11-19): a group of 64 members quotes a gas limit above 2^24 (about 30 M, regular about 9.5 M: a registry write's fixed-cost
 row takes no margin, owner 2026-11-20; it was about 45 M with the margin), so it needs
-a block gas limit above that and an app `Limits::max_gas` above its default 2^24. Measured (merged-tree review M20,
+a block gas limit above that (an app's `Limits::max_gas`, where set, above it too). Measured (merged-tree review M20,
 2026-11-20, `clients/scaas-sdk/runs/2026-11-20-m20-nethermind-summary.txt`, before the margin was lowered): on a local Nethermind copy with Amsterdam
 (EIP-8037, EIP-7825 enforced) the SDK's 64-member registration, quoted 44,983,452 gas with a regular bound of 14,240,076,
 was included (`gasUsed` 28,600,373), and a call whose regular gas has no bound stopped at exactly 2^24 under a 30 M gas
@@ -468,10 +489,44 @@ The quote before the signature is `AppCore::quote_app_call(chain, contract, entr
 the payer checked first, an app row's `per_item` counting the one argument array of its name, the record's `sig` not
 counted, [CLI-PQV-17](../decisions.md#CLI-PQV-17) (7)):
 `prepare_app_call`'s review and contract checks over the arguments with the record's `UASig` empty, and the payer's quote from
-the gas tables alone, never a simulation: the base row `(entry's name, "app", not fresh)` and the signer kind's verify row (its
-`sig_bytes` at the calldata price), the transaction row with the unsigned calldata, in the lookup order chain → module →
-reference, with the margin; `AppQuote.quote` none (unquoted) without the rows. It is no transaction: the signed record's call
-is still `prepare_app_call`'s, whose simulation follows the signature. `AppCore::seal` wipes the plaintext it is given.
+the gas tables alone, never a simulation: the base row `(entry's name, "app_<class>", not fresh)`, `<class>` the contract's
+factory class as the chain profile's factory records it (`infoOf`; wave-2 review B-3: an app row is keyed by the contract's
+class, never by the entry's name alone; a contract of no recorded class has no row), and the signer kind's verify row (its
+`sig_bytes` at the calldata price) on the chain's verify path (review X-1: for each ML-DSA kind the SDK reads the registry's
+`verifierOf(kind)` and its `PRECOMPILE()`, cached when any one names none (re-review X-3); without a registry to read,
+cached (re-review B-2); where none is named the check runs on the registry's cached path and only a `cache`
+row answers from a module or the reference table, whose ML-DSA rows assume the precompile; the chain profile's own rows answer
+as measured; a failed read counts as the cached path), the transaction row with the unsigned calldata, in the lookup order
+chain → module → reference, with the margin; `AppQuote.quote` none (unquoted) without the rows, or for a count above the rows'
+measured counts (review C-1). `review_app_call(chain, contract, entry, args, payer)` is its review and contract checks with
+no row read, `quote` none: for a call the rows do not describe (review B-3-open: a PqChat tree session's `createSession`,
+whose flat rows would quote and refuse it; BUILT, `app_rows_follow_the_class_the_counts_and_the_verify_path` (4)). `prepare_app_call_measured(chain, contract, entry, args, payer, regular, state)` prepares the call as
+`prepare_app_call` does, quoted from a measured figure the app holds instead of the table's rows (a PqChat tree session's
+creation and its pieces, the release data's tree rows; owner 2026-12-01, [CLI-PQC-32](../decisions.md#CLI-PQC-32)'s Change):
+the gas limit the larger of the estimate and (regular + state) × 1.05, the regular bound `regular` plus the estimate's excess
+over that figure, the source `App` (BUILT, `prepare_app_call_takes_the_rows_regular_bound`). It is no transaction: the signed record's call is still
+`prepare_app_call(chain, contract, entry, args, payer, signer)`'s, whose simulation follows the signature; with `signer` (the
+record's key, where the caller holds it) and the same rows its gas limit is the larger of the estimate and the rows' figure
+and its regular bound the rows' plus the estimate's excess over their figure, the base then named `Estimate` (review B-1:
+gas the rows do not describe is of unknown kind; a registry write's quote and step take the same rule) (controller call
+2026-11-30, owner: no; BUILT, `tests/app_core.rs` `prepare_app_call_takes_the_rows_regular_bound`,
+`app_rows_follow_the_class_the_counts_and_the_verify_path`), else the estimate, whole. The reference table's app rows (kind
+`app_3`, PqChat): `createSession` of a flat session counted by its members and, apart, by the wraps it carries (a base row's
+second count `item_also` / `per_item_also`, item `wraps`; review B-2: a split creation sends fewer wraps than members),
+measured at 2 to 64 members with one wrap and at 1 to 64 wraps with 64 members and never past them (a flat session on a chain
+with a per-transaction cap holds at most 64 member keys: above them no row, the estimate held whole, `GasAboveTxCap`,
+[CLI-PQC-32](../decisions.md#CLI-PQC-32)), its intercept over seven points of the
+diagonal too ((2, 2), (8, 8), (16, 16), (24, 24), (32, 32), (48, 48), (64, 64), each with no member indexed yet; re-review B-5:
+2,612,000, was 2,266,000; third re-review B-2: 3,608,000, the fresh diagonal steeper than the two lines from 32 on; fourth re-review X-1: 3,657,000,
+re-measured after the merge of dev, whose PqChat changes moved every flat creation)
+(`smartcontracts/evm/test/pqchat/PqChatSdkGas.t.sol`); `rekey` of a flat session counted the same way, derived from
+forge's pinned rekey rows (`test/pqchat/PqChatGas.t.sol`, the input list's `derived`: no new measurement; owner 2026-12-01,
+the fourth re-review's C-2, option (a)): all its regular on the member keys (146,000 + 129,087 a key; a wrap adds none, as a
+rekey carrying fewer wraps costs no more regular than one carrying all; a plain rekey (the same UAs): an admin rekey that adds a UA also indexes it (up to two new slots, 195,840 state a UA), which no pinned point covers, so such a rekey may pass the row by that much; the 50 % margin and the estimate check (B-1) carry it, nothing lands under-funded (the fifth re-review's B-1)), a wrap's state the smallest per-wrap slope
+measured (`addWraps`', 2,680,560), held to 64 member keys past the 20 measured (BUILT, `op::gas`
+`rekey_quote_takes_the_rows_regular_part`); a tree creation has no row in the gas table (pqchat-core quotes it from the chain's tree rows, `prepare_app_call_measured`, else by its estimate);
+`storeMessage` has none (its 1,538 gas a byte is above the table's per-byte bound of 1,000), and every other PqChat entry comes
+with round `gas-8037`. `AppCore::seal` wipes the plaintext it is given.
 `pqvault-core` and `pqchat-core` BUILT, UNAUDITED ([CLI-PQC-21](pqchat-core.md#CLI-PQC-21)).
 A signed record's call of the app's own contract may go relayed (owner 2026-11-27, [CLI-PQC-18](../decisions.md#CLI-PQC-18) F3;
 BUILT, UNAUDITED): `AppCore::relay_app_call(chain, kind, contract, entry, args)` checks `entry` and `args` as `prepare_app_call`
@@ -709,7 +764,9 @@ secret is created** (owner 2026-11-27; BUILT: `scaas-profile` `first_run_default
 (every secret-creating call refused until `set_passphrase`); SPECIFIED: the clients' prompt, wave 2).
 
 <a id="CLI-UPR-06"></a>**CLI-UPR-06** — **A profile is open in at most one instance; instances meet only over the network** (owner
-2026-11-27; BUILT: the instance lock, `scaas-profile` `tests/lock.rs`; SPECIFIED: the two-instance PqChat end-to-end test, wave 2). A lock file in the profile's directory; a second instance opening the same profile is refused with
+2026-11-27; BUILT: the instance lock, `scaas-profile` `tests/lock.rs`; the two-instance PqChat end-to-end test, `pqchat-core`
+`e2e_two_instances_two_profiles`, plan W8, local: green on anvil 1.8.5, and on anvil 1.9.0 since `676116204` (the fixture's
+chain carries its ML-DSA-65 cached-path verify row; review X-1, re-review X-4)). A lock file in the profile's directory; a second instance opening the same profile is refused with
 `ProfileInUse`. Instances with different profiles work together only over PqChat, Matrix and the node, with no local side channel,
 so two-person chat is tested on one machine.
 
@@ -767,7 +824,7 @@ passphrase; every state refuses what does not belong to it** (controller call; B
 biometric wrap's use, `UserProfile::{enable_platform_unlock, disable_platform_unlock}`, `ProfileUnlock::Platform`, `scaas-profile`
 `Profiles::{open_platform, platform_salt}`, `OpenProfile::{enable_platform, disable_platform}`, the SDK's `g6_*`,
 `name_hint_platform_open_after_rename`, `settings_platform_unlock_cannot_weaken`, `scaas-profile`
-`platform_vector_file_opens_by_its_secret` (the wrap's associated-data row); Rust-only until the bindings (plan W7); SPECIFIED:
+`platform_vector_file_opens_by_its_secret` (the wrap's associated-data row); bound in every binding (plan W7); SPECIFIED:
 the clients' announcement, wave 2). An envelope with per-profile parameters
 (default 64 MiB / 3 / 4); the wraps' associated data the canonical object of exactly its public fields format, version, id, state,
 generation and parameters with their salt, after `ua-rs`'s `seal_key` prefix; the visible name a clear hint outside it, checked
@@ -785,8 +842,11 @@ at its new revision; an older envelope written back with its revision raised ope
 `ProfileRollback` with its event, nothing written. **Change (controller 2026-11-28, review A-3, A-7; BUILT, `ua-rs`
 `platform_rows`, `scaas-profile` `platform_enable_and_disable`, `platform_key_left_by_a_reseal_is_removed_at_open`):** the
 platform secret is exactly 32 bytes (the platform key's output; another length `Argument`, as an all-zero one), and a protected
-open of an envelope with no `platform` wrap removes the keychain item `scaas.profile.<id>.unlock` best-effort (a delete that
-failed at a re-seal or a `hide()` leaves no item for good). **Change (controller 2026-11-28, review H-8, A-4; BUILT, vectors
+open of an envelope with no `platform` wrap removes the keychain item `scaas.profile.<id>.unlock` best-effort, only where the
+keychain's `get` finds it (a delete that failed at a re-seal or a `hide()` leaves no item for good; re-review C-1: a keychain
+answering an absent item's delete with an error raises no event); a re-seal or an open whose delete fails says so with
+`Event::ProfileKeychainStale`
+(no field; plan W7, `platform_key_left_by_a_reseal_is_removed_at_open`). **Change (controller 2026-11-28, review H-8, A-4; BUILT, vectors
 first: `envelope.json` `platform`, `labels`, `wrap_refusals`, `platform_refusals`; `scaas-profile`
 `platform_wrap_put_back_after_disable_is_refused`, `platform_checked_at_parse`, `platform_survives_a_rename_not_a_hide`):** the
 envelope's `platform` is `{id, salt, wrap}`, `id` 16 random bytes fresh at each enable and in the platform wrap's associated data
@@ -853,8 +913,8 @@ file never overwrites an existing profile. Vectors in clientkeys and `ua-rs` bef
 <a id="CLI-UPR-18"></a>**CLI-UPR-18** — **The export file holds no id, so an import is always a new profile; it is sealed in pinned
 chunks, bounded, verified before it is parsed, and brings no setting that could weaken the profile** (controller call; BUILT: `scaas-profile` `tests/export.rs`, `tests/settings.rs` `import_filter`, the
 SDK's `g9_every_refusal_row_is_import_open`; the imported operations in flight marked `imported`; BUILT (plan W4): the call that
-follows one on the user's word, `Op::follow_imported`, before which no call reads or sends it, `w4_*` tests; Rust-only until the
-bindings, W7).
+follows one on the user's word, `Op::follow_imported`, before which no call reads or sends it, `w4_*` tests; bound in every
+binding, W7).
 The file holds the label (name, hidden flag), the keystore and the operation state (operations in flight followed only on the user's
 word), and the settings without credential references; never `keystore.prev`, the PqChat store, caches, locks, the envelope or
 keychain items (owner 2026-11-27 for `keystore.prev`, the PqChat store and credential references). Export needs the name typed and
@@ -869,7 +929,7 @@ mark, idle-lock and clipboard choice only on the user's confirm of each, and alw
 `b2_followed_import_not_resigned_without_its_confirm`):** a relay fee whose paid call is an `imported` operation not yet followed
 is `Argument`; a followed imported operation keeps `imported` in its row, and its self-relay re-sign (the payer's key over the
 import's `contract` and calldata) is `ConfirmationMissing` unless `Op::resend_imported` names that contract
-(`ConfirmImportedResign`, Rust-only until W7); the same-bytes arms of `resend` are unchanged.
+(`ConfirmImportedResign`; bound, W7); the same-bytes arms of `resend` are unchanged.
 
 <a id="CLI-UPR-19"></a>**CLI-UPR-19** — **The sealed store: AES-256-GCM-SIV with a random nonce per seal, pinned length-framed
 associated data, HMAC file names, one manifest per part with tombstones, and an anchor over generation, manifests and envelope**
@@ -941,11 +1001,25 @@ synchronous face never waits on a future; the one helper is pqchat-core's `Items
 carrying the code; the browser needs an async core of its own (PLANNED); no new crate. **Change (owner 2026-11-28; BUILT, the SDK's
 `store_codes_map_by_name`, `store_codes_by_name`, `secure_store_face`):** `ProfileBusy` and `ProfilePartFull` are `StoreError`
 codes: the store face passes them through by name (they were `Unavailable`), `vault::io` maps each to the `SdkError` of the same
-name, and the wasm store's JS names and the bindings carry them.
+name, and the wasm store's JS names and the bindings carry them. **Change (plan W7, review E-8; BUILT on branch `user-profiles-w7`, the
+bindings regenerated once on the bumped binding tools: `tests/binding.rs`, the user-profile smoke rows of every binding (C++,
+C#, Python, Kotlin, Swift, Java, Go, Dart), runner `2026-11-29-user-profiles-w7-mutants.py` 2/2; UNAUDITED):** the profile API in every
+binding. UniFFI (`src/profile_binding.rs`): the objects `UserProfiles` and `UserProfile`, every call with its `*_blocking` twin
+(`tests/binding.rs` holds both lists equal), opened by `user_profiles_new` (`_blocking` under `sync-api`) over a binding
+`ProfilesConfig` (the load check, the root, the limits, the device's KDF maximum), the app's `ProfileKeychain` (a synchronous
+foreign interface in both surfaces; `remove` is its delete) and the authenticator; the calls run on the profiles' own runtime;
+`UserProfile::sdk` takes a binding `ProfileSdkConfig` and gives `binding::Sdk`, every call of which is `ProfileLocked` after
+`lock`; `UserProfiles::events()` is a list call (E-8); the store crate's records as remote records, its confirm markers as a `bool`
+that lifts only as `true`, the settings' chain map as a map. FRB (`ffi/src/api/user_profile.rs`): the same calls on handles,
+`profiles_new` over closures, the settings as their JSON text, an export to a path (freezed 4 cannot build the
+one-variant `ExportTarget`). Rust-only: `part_store`, `pqchat_part` (the app cores are Rust),
+`matrix_store` (the store key never crosses a language boundary), `on_lock`, `Sdk::close`, the test hooks. No JS binding: the
+browser's store is PLANNED. The calls bound with it: `Vault::{unlock_key, lock_key, lock_key_separately}`,
+`Op::{follow_imported, resend_imported}`, and `ImportKey.key_passphrase` (`import_key` with it is `import_key_locked`).
 
 <a id="CLI-UPR-23"></a>**CLI-UPR-23** — **Platform unlock on a shared OS account is an accepted risk; each seed and each imported
 secret key may carry its own passphrase, never opened by platform unlock** (owner 2026-11-27; BUILT in the SDK (plan W3): platform unlock of a profile ([CLI-UPR-12](#CLI-UPR-12)) and the key-lock calls
-([CLI-UPR-24](#CLI-UPR-24)), Rust-only until the bindings (plan W7); the key-lock vault label BUILT in `ua-rs` and clientkeys). Everyone enrolled on the
+([CLI-UPR-24](#CLI-UPR-24)), bound in every binding (plan W7); the key-lock vault label BUILT in `ua-rs` and clientkeys). Everyone enrolled on the
 OS account opens a profile whose platform unlock is on. The user may lock each secret item with its own passphrase, optional per
 item: every seed (its own vault passphrase) and every imported native secret key; that passphrase is only typed, never opened by
 platform or biometric unlock. **Change (controller 2026-11-28, review B-6, G-2, H-8; BUILT):** the platform key's removal is
@@ -965,8 +1039,8 @@ refusal, the loops' skips, the backup and link left out, `ua-rs` `tests/wallet_v
 disable) skip it, `key_locked_vault_skipped_by_seed_wide_loops`; BUILT in the SDK (plan W3a): `Vault::{import_key_locked,
 unlock_key, lock_key, lock_key_separately}` and `KeyLocked`, `vault::tests::kl_*`, `ua-rs` `Wallet::forget_import`
 (`forget_import_drops_one_held_import`) and review B-1's reverse order (a manifest that newly marks a held import drops it,
-`key_lock_reverse_order_drops_the_held_key`); the key passphrase is `Vault::import_key_locked`'s argument, Rust-only until
-the bindings' regeneration (plan W7) makes it `ImportKey.key_passphrase` (controller call W3); the SDK has no backup or link
+`key_lock_reverse_order_drops_the_held_key`); the key passphrase is `ImportKey.key_passphrase` in every binding (plan W7;
+`Vault::import_key_locked` its Rust form, controller call W3; `w7_import_key_with_key_passphrase_is_locked`); the SDK has no backup or link
 call, so `Wallet::backup_left_out` is the count an app shows). `import_key` takes an
 optional key passphrase; such a key is the vault `native-import-locked:<network>:<n>` with a pin envelope only, opened by
 `unlock_key` alone, never by the seed's unlock of any kind, a passkey, a platform secret or the profile's unlock; every seed-wide loop
@@ -1009,7 +1083,12 @@ are a plain file anyone who writes the root can plant, so `UserProfile::sdk` app
 protected. On any profile a credential's label names exactly one endpoint of its list after the merge (else `Argument`), and an
 `http://` endpoint takes a credential only when local: an IP literal in 127.0.0.0/8 or `::1`, or the literal host `localhost`
 (no DNS lookup decides it); a credential file is a regular file. No verifier endpoint is added from settings (CLI-TUI-06), and
-`strict_majority` sets the verifier policy too.
+`strict_majority` sets the verifier policy too. A reference that cannot be read keeps the `Sdk` closed with its own code (review
+B-3, controller call 6; BUILT in plan W7, `apply::tests::{e7_credential_refusals, b8_credential_fifo_refused}`):
+`CredentialMissing` for an environment variable that is not set, `CredentialFileReadable` for a file that is not a regular file,
+cannot be read, is above 64 KiB or is group- or world-readable; a reference naming neither or both stays `Argument`. Neither code
+carries the label or the path (CLI-SDK-13: the SDK's own codes carry nothing); the client names the reference from the settings
+it shows.
 
 <a id="CLI-UPR-27"></a>**CLI-UPR-27** — **An import is two calls: a preview of everything in the file, then the import of the user's
 choices** (controller call; BUILT: `scaas-profile` `preview_then_import`, `import_temporary_directory`, the SDK's
@@ -1033,7 +1112,8 @@ keychain item, and both are compared by this rule, so the CLI and the desktop ap
 **The Matrix store key** (owner 2026-11-27; BUILT: the sealed item, `matrix_store()` (`MatrixStore { dir, key }`, the key a
 `Zeroizing<[u8; 32]>` for `StoreKey::from_bytes`), `scaas-profile` `matrix_store_key_per_profile`, the SDK's
 `w2_matrix_key_stable_per_profile_and_apart` (across reopen and re-seal), `scaas-matrix` `two_profiles_two_stores_no_shared_file`;
-the client closed at lock and switch by `UserProfile::on_lock`, plan W2; SPECIFIED: the clients registering it, wave 2): a sealed item of the profile that owns the Matrix client, not an OS
+the client closed at lock and switch by `UserProfile::on_lock`, plan W2; the per-profile Matrix e2e over Synapse, `scaas-matrix`
+`matrix_per_profile_against_synapse`, plan W8; SPECIFIED: the clients registering it, wave 2): a sealed item of the profile that owns the Matrix client, not an OS
 secret-storage item; `scaas-matrix` holds it until the profile locks: [CLI-UPR-29](../decisions.md#CLI-UPR-29). Each profile has its
 own Matrix (logins, session, store, keys, device id), one `scaas-matrix` client per open profile, closed at a switch before the
 other opens ([CLI-PQC-20](../decisions.md#CLI-PQC-20)).

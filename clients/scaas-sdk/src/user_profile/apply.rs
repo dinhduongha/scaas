@@ -15,7 +15,9 @@
 //!   the settings, never a value; in a chain profile the build holds, the label must name exactly one endpoint of its list
 //!   after the merge (review B-4), and an `http://` one only when local: an IP literal in 127.0.0.0/8 or `::1`, or the
 //!   literal host `localhost`, as the HTTP client's URL parser reads the host, no DNS lookup (controller 2026-11-28, review
-//!   H-1); else `Argument`. A reference that cannot be read is `Argument` (fail closed: the `Sdk` does not open).
+//!   H-1); else `Argument`. A reference that cannot be read is refused (fail closed: the `Sdk` does not open) by its own code
+//!   (review B-3, plan W7): `CredentialMissing` (the environment variable is not set), `CredentialFileReadable` (the file is not a
+//!   regular file, cannot be read, is above 64 KiB or is group- or world-readable); neither or both named `Argument`.
 //! - The default chain profile, the idle lock and the clipboard are the client's (a TUI session); nothing here.
 use super::{Caps, CredentialKind, CredentialRef, EndpointList, ProfileSettings};
 use crate::{ChainProfile, EndpointConfig, Limits, SdkError};
@@ -31,6 +33,8 @@ pub(crate) fn apply(
     limits: &mut Limits,
     protected: bool,
 ) -> Result<(), SdkError> {
+    // review E-1: the app's limits held to the caps' own rule (1 to 78 ASCII digits) before a cap is compared with them as text
+    limits.check()?;
     let weakens = !s.credentials.is_empty() || s.chains.values().any(|c| !c.endpoints.is_empty());
     if !protected && weakens {
         return Err(SdkError::ProfilePassphraseRequired);
@@ -113,8 +117,9 @@ fn lower(limits: &mut Limits, c: &Caps) {
             limit.clone_from(v);
         }
     }
-    if let Some(g) = c.max_gas.filter(|g| *g < limits.max_gas) {
-        limits.max_gas = g;
+    // `None` is the block gas limit (ARCH-POS-33): a value is held to the block too, so it never raises
+    if let Some(g) = c.max_gas.filter(|g| limits.max_gas.is_none_or(|m| *g < m)) {
+        limits.max_gas = Some(g);
     }
 }
 
@@ -140,6 +145,7 @@ fn takes_credential(url: &str) -> bool {
 /// A credential's value from the one file (refused when group- or world-readable) or environment variable it names.
 fn secret_of(c: &CredentialRef) -> Result<Secret, SdkError> {
     use std::io::Read;
+    const UNREADABLE: SdkError = SdkError::CredentialFileReadable;
     match (&c.file, &c.env) {
         (Some(f), None) => {
             // review B-8: a FIFO or device would block the open (under the `sdk` mutex): a regular file only, before the open
@@ -147,33 +153,33 @@ fn secret_of(c: &CredentialRef) -> Result<Secret, SdkError> {
             // ponytail: no `O_NONBLOCK` (no libc in the SDK), so a FIFO swapped in between the two checks still blocks (the
             // path's directory writer's denial); `O_NONBLOCK` through libc if that residual matters
             if !std::fs::metadata(f).is_ok_and(|m| m.is_file()) {
-                return Err(SdkError::Argument);
+                return Err(UNREADABLE);
             }
-            let file = std::fs::File::open(f).map_err(|_| SdkError::Argument)?;
-            let m = file.metadata().map_err(|_| SdkError::Argument)?;
+            let file = std::fs::File::open(f).map_err(|_| UNREADABLE)?;
+            let m = file.metadata().map_err(|_| UNREADABLE)?;
             if !m.is_file() {
-                return Err(SdkError::Argument);
+                return Err(UNREADABLE);
             }
             #[cfg(unix)]
             {
                 use std::os::unix::fs::PermissionsExt;
                 if m.permissions().mode() & 0o077 != 0 {
-                    return Err(SdkError::Argument);
+                    return Err(UNREADABLE);
                 }
             }
             // review G-6 (c): the whole bound allocated once, so the read never reallocates (no unwiped copy left)
             let mut v = zeroize::Zeroizing::new(String::with_capacity(FILE_MAX as usize + 1));
             file.take(FILE_MAX + 1)
                 .read_to_string(&mut v)
-                .map_err(|_| SdkError::Argument)?;
+                .map_err(|_| UNREADABLE)?;
             if v.len() as u64 > FILE_MAX {
-                return Err(SdkError::Argument);
+                return Err(UNREADABLE);
             }
             Ok(Secret::new(v.trim_end_matches(['\n', '\r'])))
         }
         (None, Some(name)) => std::env::var(name)
             .map(Secret::new)
-            .map_err(|_| SdkError::Argument),
+            .map_err(|_| SdkError::CredentialMissing),
         _ => Err(SdkError::Argument),
     }
 }
@@ -252,7 +258,11 @@ mod tests {
     /// does not hold change nothing. Control: empty settings change nothing.
     #[test]
     fn e7_settings_apply_to_chain_profiles() {
-        let build = Limits::default();
+        // an app's own total cap (ARCH-POS-33: the default `None` is the block gas limit, lowered by any value below)
+        let build = Limits {
+            max_gas: Some(1 << 24),
+            ..Limits::default()
+        };
         let (mut chains, mut l) = (vec![chain("c"), chain("other")], build.clone());
         apply(&ProfileSettings::default(), &mut chains, &mut l, true).unwrap();
         assert_eq!(labels(&chains[0].rpc), ["a"]);
@@ -305,11 +315,11 @@ mod tests {
         assert_eq!(labels(&chains[1].rpc), ["a"], "another chain profile");
         assert!(matches!(chains[1].rpc_policy, Policy::Failover));
         // the strictest of the build, the global and each chain profile's cap; a higher one changes nothing
-        assert_eq!(l.max_gas, 1000);
+        assert_eq!(l.max_gas, Some(1000));
         assert_eq!(l.max_cost, "5");
         assert_eq!(l.max_fee_per_gas, "7");
         let mut high = ProfileSettings::default();
-        high.caps.max_gas = Some(build.max_gas + 1);
+        high.caps.max_gas = Some((1 << 24) + 1);
         high.caps.max_fee_per_gas = Some(format!("{}0", build.max_fee_per_gas));
         let mut l = build.clone();
         apply(&high, &mut [chain("c")], &mut l, true).unwrap();
@@ -319,8 +329,9 @@ mod tests {
         );
     }
 
-    /// A credential reference that cannot be used is `Argument` (fail closed), each beside the control that applies: an
-    /// environment variable not set, a file group- or world-readable, neither or both named.
+    /// A credential reference that cannot be used is refused (fail closed), each beside the control that applies: an
+    /// environment variable not set `CredentialMissing`, a file group- or world-readable or missing `CredentialFileReadable`
+    /// (review B-3), neither or both named `Argument`.
     #[cfg(unix)]
     #[test]
     fn e7_credential_refusals() {
@@ -347,10 +358,18 @@ mod tests {
             _ => panic!("no credential"),
         }
         std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o640)).unwrap();
-        assert_eq!(with(cred("a", file.clone(), None)).err(), Some("Argument"));
+        assert_eq!(
+            with(cred("a", file.clone(), None)).err(),
+            Some("CredentialFileReadable")
+        );
+        let gone = Some(d.join("none").to_string_lossy().into_owned());
+        assert_eq!(
+            with(cred("a", gone, None)).err(),
+            Some("CredentialFileReadable")
+        );
         assert_eq!(
             with(cred("a", None, Some("SCAAS_E7_TEST_UNSET"))).err(),
-            Some("Argument")
+            Some("CredentialMissing")
         );
         std::env::set_var("SCAAS_E7_TEST_SET", "t");
         assert!(with(cred("a", None, Some("SCAAS_E7_TEST_SET"))).is_ok());
@@ -383,6 +402,32 @@ mod tests {
             ..Default::default()
         };
         apply(&s, chains, &mut Limits::default(), true).map_err(|e| e.code())
+    }
+
+    /// Review E-1 (the path it named; E-1-open): an app limit written with `_` is refused before a profile's cap is compared
+    /// with it as text, so the cap `9999` never replaces `1_000` (which `Sdk::open` would then take as digits). Control: the
+    /// limit in digits keeps the lower of the two.
+    #[test]
+    fn e1_app_limits_checked_before_a_cap_is_compared() {
+        let s = ProfileSettings {
+            caps: scaas_profile::settings::Caps {
+                max_cost: Some("9999".into()),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let mut l = Limits {
+            max_cost: "1_000".into(),
+            ..Limits::default()
+        };
+        let r = apply(&s, &mut [chain("c")], &mut l, true).map_err(|e| e.code());
+        assert_eq!((r, l.max_cost.as_str()), (Err("Argument"), "1_000"));
+        let mut l = Limits {
+            max_cost: "1000".into(),
+            ..Limits::default()
+        };
+        apply(&s, &mut [chain("c")], &mut l, true).unwrap();
+        assert_eq!(l.max_cost, "1000", "control");
     }
 
     /// Review B-4 = H-1 (second form): a credential's label must name exactly one endpoint of its list in a chain profile the
@@ -480,11 +525,12 @@ mod tests {
         }
         let (mut chains, mut l) = (vec![chain("c")], Limits::default());
         apply(&strong, &mut chains, &mut l, false).unwrap();
-        assert_eq!(l.max_gas, 1000);
+        assert_eq!(l.max_gas, Some(1000), "below the default's block gas limit");
         assert!(matches!(chains[0].rpc_policy, Policy::StrictMajority));
     }
 
-    /// Review B-8: a credential path that is not a regular file (a FIFO at 0600) is refused (`Argument`) at once, never
+    /// Review B-8: a credential path that is not a regular file (a FIFO at 0600) is refused (`CredentialFileReadable`, review
+    /// B-3) at once, never
     /// blocking the open; the control is `e7_credential_refusals`' regular file.
     #[cfg(unix)]
     #[test]
@@ -516,6 +562,10 @@ mod tests {
             let _ = std::fs::OpenOptions::new().write(true).open(&f);
         }
         std::fs::remove_dir_all(&d).unwrap();
-        assert_eq!(got, Ok(Err("Argument")), "refused, not blocked");
+        assert_eq!(
+            got,
+            Ok(Err("CredentialFileReadable")),
+            "refused, not blocked"
+        );
     }
 }

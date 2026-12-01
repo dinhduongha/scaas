@@ -203,7 +203,8 @@ abstract class Account implements RustOpaqueInterface {
   Future<MsigUpdatePlan> prepareUpdateMsig({required UpdateMsig req});
 
   /// The quote of `write` by its payer (spec §13.3): its gas (controller call, owner auto-run 2026-11-19: where the gas table
-  /// has the write's rows, the regular bound the table's and the gas limit max(the estimate of its calldata, the table's);
+  /// has the write's rows, the gas limit max(the estimate of its calldata, the table's) and the regular bound the table's
+  /// plus the estimate's excess over it, review B-1;
   /// else the estimate, whole), the chain's and the SDK's caps (a registration step also half the block gas limit, owner
   /// 2026-11-20), the payer's nonce. Quote a later step only after the one before it landed (its estimate reverts before).
   /// `PreparedUnknown`, `GasAboveTxCap`, `GasAboveBlockShare`, `GasCountUnknown` (an `msig` above the counts measured),
@@ -238,8 +239,9 @@ abstract class Account implements RustOpaqueInterface {
 
   /// Signs the payer's transaction carrying exactly `write`, writes the operation's row, returns its id; the send runs on
   /// and reports as `Event::OpState`; `Op::state` follows it to `Landed` by the record. `PreparedUnknown` (a write not of
-  /// this SDK, or submitted already), `Argument` (a quote of another payer), `FeeAboveCap`; a failed signing of the payer's
-  /// transaction (`WalletLocked`, …) leaves the write in the table, submittable again.
+  /// this SDK, or submitted already), `Argument` (a quote of another payer), `FeeAboveCap`; the quote held to the caps as
+  /// its quote held it: `GasAboveTxCap`, and a registration's `GasAboveBlockShare` (reviews B-5, R2-B-4); a failed signing of
+  /// the payer's transaction (`WalletLocked`, …) leaves the write in the table, submittable again.
   Future<String> submitRegistryWrite({
     required ArcRegistryWrite write,
     required SubmitQuote quote,
@@ -794,7 +796,8 @@ class StepGas {
   /// landed)
   final BigInt? gas;
 
-  /// the bound of its regular part (EIP-8037): the table's; the estimate, whole, where the table has no row
+  /// the bound of its regular part (EIP-8037): the table's, plus the estimate's excess over the table's figure (review B-1);
+  /// the estimate, whole, where the table has no row
   final BigInt? regularGas;
 
   const StepGas({required this.entry, this.gas, this.regularGas});

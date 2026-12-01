@@ -493,6 +493,7 @@ impl Op {
                     .map(|(f, b, n)| (hex(f), b.to_string(), n.to_string()))
                     .unwrap_or_default();
                 let row = Row {
+                    refusal: None,
                     op: crate::vault::uuid4()?,
                     chain: prepared.chain(),
                     entry: prepared.entry(),
@@ -577,7 +578,8 @@ impl Op {
     /// signer's kind and unsigned length (written before Q5), or neither `signed` nor `sent` (an `imported` one before
     /// [`Op::follow_imported`]): `Argument`.
     /// A followed imported gateway operation self-relayed is `ConfirmationMissing` (review B-2: the payer would sign the
-    /// export author's `contract` and `calldata`): [`Op::resend_imported`].
+    /// export author's `contract` and `calldata`): [`Op::resend_imported`]. A self-relay refused at its simulation whose
+    /// nonce, given back, a later write of its payer took in this session: `PreparedStale` (review R2-B-1).
     pub async fn resend(&self, op: String, quote: SubmitQuote) -> Result<(), SdkError> {
         self.resend_with(op, quote, None).await
     }
@@ -612,7 +614,11 @@ impl Op {
                     (SubmitPath::Gateway, _) if !row.op_json.is_null() => {
                         row.path = "gateway".into()
                     }
-                    (SubmitPath::SelfRelay { .. }, "self") => {}
+                    (SubmitPath::SelfRelay { .. }, "self") => {
+                        if nonce_taken(&sdk, &row) {
+                            return Err(SdkError::PreparedStale);
+                        }
+                    }
                     (SubmitPath::SelfRelay { payer }, _) => {
                         if row.relayer_bound {
                             return Err(SdkError::Argument);
@@ -634,8 +640,17 @@ impl Op {
                             usize::try_from(unsigned_len).map_err(|_| SdkError::Argument)?;
                         // PR A review, finding 2: the row's own figure (its entry, kind, signer kind and lane state, from
                         // its stored message and arguments), so a payer's quote of another operation never lowers it
+                        let c = sdk.chain(&row.chain)?;
+                        // review X-1: the chain's verify path of the row's ML-DSA kinds
+                        let cached = super::gas::cached_for(
+                            &sdk,
+                            &c.chain_profile,
+                            signer,
+                            &row.extra,
+                            &row.message,
+                        )
+                        .await?;
                         let own = {
-                            let c = sdk.chain(&row.chain)?;
                             let chain_profile = &c.chain_profile;
                             figure(
                                 &sdk,
@@ -647,6 +662,7 @@ impl Op {
                                 None,
                                 unsigned_len,
                                 row.members,
+                                cached,
                             )?
                         };
                         // Q5: the gas from the stored signed calldata, before anything is written or sent
@@ -689,6 +705,10 @@ impl Op {
 /// [`Op::resend_imported`]'s confirm (review B-2): the contract a followed imported operation's self-relay calls, with the
 /// calldata of the import (its origin "imported"), shown to the user.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[cfg_attr(feature = "wasm", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "wasm", serde(deny_unknown_fields))]
 pub struct ConfirmImportedResign {
     pub contract: String,
 }
@@ -713,7 +733,14 @@ pub(crate) fn detach(sdk: &Arc<Sdk>, f: impl std::future::Future<Output = ()> + 
 /// error before any post, a simulation that failed in transport, every gateway unreachable) leaves it `signed` with the
 /// detail `Signed`, so `resume` sends it again.
 pub(crate) async fn send(sdk: &Arc<Sdk>, mut row: Row) {
-    let detail = send_once(sdk, &row).await.unwrap_or(InFlight::Signed);
+    let (detail, refusal) = send_once(sdk, &row)
+        .await
+        .unwrap_or((InFlight::Signed, None));
+    move_floor(sdk, &row, detail);
+    if detail == InFlight::SimRefused {
+        // EXTRA (i): the reason kept, bounded, for `Op::refusal`
+        row.refusal = refusal.map(|r| r.chars().take(state::REFUSAL_MAX).collect());
+    }
     if detail != InFlight::SimRefused && detail != InFlight::Signed {
         row.state = "sent".into();
     }
@@ -726,7 +753,64 @@ pub(crate) async fn send(sdk: &Arc<Sdk>, mut row: Row) {
     }
 }
 
-async fn send_once(sdk: &Sdk, row: &Row) -> Result<InFlight, SdkError> {
+/// The payer's nonce floor after one send of a self-relayed row. A row refused at its simulation and never broadcast (state
+/// `signed`) gives its nonce back (wave-2 fix round, EXTRA (l)), so the payer's next quote takes it again instead of stalling
+/// behind a gap; only where nothing later was signed from that payer in this session (the floor is still this nonce plus
+/// one); the row is then marked given back. A `sent` row refused at a resend's simulation gives nothing back: its
+/// transaction may be in a mempool (review R2-X-1). A broadcast holds the nonce again and clears the mark (review R2-B-1:
+/// the `resend` of a row whose nonce was given back).
+fn move_floor(sdk: &Sdk, row: &Row, detail: InFlight) {
+    let (Some(n), Some(payer)) = (row.tx_nonce, row.payer.as_deref()) else {
+        return;
+    };
+    let mut floors = sdk
+        .sent_nonces
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    let f = floors
+        .entry((row.chain.clone(), payer.to_ascii_lowercase()))
+        .or_insert(0);
+    let mut given = sdk
+        .given_back
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    match detail {
+        InFlight::SimRefused if row.state == "signed" && *f == n.saturating_add(1) => {
+            *f = n;
+            given.insert(row.op.clone());
+        }
+        InFlight::Sent => {
+            *f = (*f).max(n.saturating_add(1));
+            given.remove(&row.op);
+        }
+        _ => {}
+    }
+}
+
+/// Whether `row`'s nonce was given back at a refused simulation in this session and a later write of its payer took it
+/// since (review R2-B-1): its stored transaction is not broadcast again. A row whose nonce was never given back (a later
+/// write was signed before its refusal came) is resent: nothing else can take its nonce (review R3-B-1).
+fn nonce_taken(sdk: &Sdk, row: &Row) -> bool {
+    let (Some(n), Some(payer)) = (row.tx_nonce, row.payer.as_deref()) else {
+        return false;
+    };
+    row.state == "signed"
+        && row.detail == "SimRefused"
+        && sdk
+            .given_back
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .contains(&row.op)
+        && sdk
+            .sent_nonces
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&(row.chain.clone(), payer.to_ascii_lowercase()))
+            .is_some_and(|f| *f > n)
+}
+
+/// One send's detail, with a refused simulation's reason (EXTRA (i)).
+async fn send_once(sdk: &Sdk, row: &Row) -> Result<(InFlight, Option<String>), SdkError> {
     let (_, chain_id, pool) = evm(sdk, &row.chain)?;
     // the row's path decides (review T26 B-5): a self-relayed row `resend` moved to the gateways keeps its old transaction
     if let (Some(raw), false) = (&row.raw, row.path == "gateway") {
@@ -742,17 +826,25 @@ async fn send_once(sdk: &Sdk, row: &Row) -> Result<InFlight, SdkError> {
             let data = alloy::primitives::Bytes::from(unhex(&row.calldata)?);
             match pool.simulate_from(from, to, data).await {
                 Ok(g) if row.gas_limit.is_some_and(|l| g <= l) => {}
-                Ok(_) | Err(scaas_rpc::evm::SimError::Revert(_)) => {
-                    return Ok(InFlight::SimRefused)
+                Ok(g) => {
+                    let limit = row.gas_limit.unwrap_or(0);
+                    return Ok((
+                        InFlight::SimRefused,
+                        Some(format!("needs {g} gas, above the signed gas limit {limit}")),
+                    ));
+                }
+                Err(scaas_rpc::evm::SimError::Revert(reason)) => {
+                    return Ok((InFlight::SimRefused, Some(reason)))
                 }
                 // review T26 B-6: no answer is no refusal
                 Err(e) => return Err(super::sim(e)),
             }
         }
-        return Ok(match pool.broadcast(&unhex(raw)?, Fanout::All).await? {
+        let sent = match pool.broadcast(&unhex(raw)?, Fanout::All).await? {
             BroadcastOutcome::Sent { .. } => InFlight::Sent,
             BroadcastOutcome::Rejected { .. } => InFlight::BroadcastRejected,
-        });
+        };
+        return Ok((sent, None));
     }
     let node = kept_gateways(sdk, &row.chain).await?;
     let outcome = if row.entry == "mtxExecuteTransfer" {
@@ -771,7 +863,7 @@ async fn send_once(sdk: &Sdk, row: &Row) -> Result<InFlight, SdkError> {
     } else {
         node.submit_op(chain_id, &row.op_json, Fanout::All).await?
     };
-    Ok(match outcome {
+    let detail = match outcome {
         SubmitOutcome::Queued { .. } => InFlight::Queued,
         // review T26 B-6 (CLI-RPC-09): an unreachable gateway may not have it; every gateway refusing has given it up
         SubmitOutcome::NotQueued { outcomes }
@@ -782,5 +874,6 @@ async fn send_once(sdk: &Sdk, row: &Row) -> Result<InFlight, SdkError> {
             InFlight::Signed
         }
         SubmitOutcome::NotQueued { .. } => InFlight::GivenUpByEveryNode,
-    })
+    };
+    Ok((detail, None))
 }

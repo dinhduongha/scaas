@@ -93,6 +93,7 @@ pub(crate) fn tx_gas(chain: &GasRows, opt_in: &[String], tables: &[GasTable]) ->
 #[cfg(test)]
 pub(crate) fn tx_row() -> crate::GasBase {
     crate::GasBase {
+        per_item_also: None,
         entry: TX_ENTRY.into(),
         kind: TX_KIND.into(),
         fresh: false,
@@ -226,6 +227,9 @@ pub(crate) struct OpGas<'a> {
     /// the registry the operation's contract binds (spec 2026-11-19-registry-verify-only-kinds §12: the chain profile's
     /// `registry`), whose verify rows a table answers first ([`verify_row`]); `None`: no registry's rows
     pub registry: Option<&'a str>,
+    /// the chain checks an ML-DSA signature on the registry's cached path, its verifier naming no precompile
+    /// ([`crate::line::mldsa_cached`]): an ML-DSA signer's verify row is a `cache` row only ([`verify_row`], review X-1)
+    pub cached: bool,
 }
 
 impl OpGas<'_> {
@@ -239,23 +243,56 @@ impl OpGas<'_> {
         attached: None,
         holder: false,
         registry: None,
+        cached: false,
     };
 }
+
+/// [`crate::line::mldsa_cached`] on `chain_profile` for a quote signed by `signer` and carrying the attached signature that
+/// `extra` and `message` name ([`attached_kind`]; one of unknown kind counted as ML-DSA-65's: it may be one).
+pub(crate) async fn cached_for(
+    sdk: &crate::Sdk,
+    chain_profile: &crate::ChainProfile,
+    signer: u16,
+    extra: &serde_json::Value,
+    message: &serde_json::Value,
+) -> Result<bool, SdkError> {
+    let mut kinds = vec![signer];
+    match attached_kind(extra, message) {
+        Some(Some(k)) => kinds.push(k),
+        Some(None) => kinds.push(MLDSA65),
+        None => {}
+    }
+    if !kinds.iter().any(|k| scaas_ua::mldsa_cache::parts(*k) > 0) {
+        return Ok(false);
+    }
+    let (_, _, pool) = super::evm(sdk, &chain_profile.key)?;
+    Ok(crate::line::mldsa_cached(&pool, chain_profile.registry.as_deref(), &kinds).await)
+}
+
+/// ML-DSA-65's kind (`0x0131`).
+const MLDSA65: u16 = 0x0131;
 
 /// The verify row of signer kind `signer` in `rows` for a quote bound to `registry` (spec 2026-11-19-registry-verify-only-kinds
 /// §12, CTR-UA-65): the rows keyed by that registry, the dearest of them (its paths and depths: the fallback worst, fail
 /// closed; controller call, owner auto-run 2026-11-19); else the row of no registry, no path and depth 0 (the holder's own
 /// check, every row before the line). A write row (W1) never answers a quote; a row of a path or a depth without a registry
 /// (the reference table's line rows) is carried for the reader, never quoted: the SDK does not know a holder's depth.
+/// `cached` (wave-2 review X-1; ARCH-POS-18: a chain without an ML-DSA kind's precompile checks it in software, on the
+/// registry's cached path): an ML-DSA signer's rows are then its `cache` rows only, the row of no registry a `cache` row of
+/// depth 0; the reference table's ML-DSA rows assume the precompile (their `stand_in`) and answer only where it is. Its
+/// callers pass `false` for the chain profile's own rows, measured on that chain.
 pub(crate) fn verify_row<'r>(
     rows: &'r GasRows,
     signer: u16,
     registry: Option<&str>,
+    cached: bool,
 ) -> Option<&'r GasVerify> {
+    let cache = (cached && scaas_ua::mldsa_cache::parts(signer) > 0).then_some(CACHE_PATH);
     let of = rows
         .verify
         .iter()
-        .filter(|v| v.signer == signer && !v.line.write);
+        .filter(|v| v.signer == signer && !v.line.write)
+        .filter(move |v| cache.is_none() || v.line.path.as_deref() == cache);
     let keyed = of
         .clone()
         .filter(|v| {
@@ -268,10 +305,14 @@ pub(crate) fn verify_row<'r>(
         })
         .max_by_key(|v| v.gas.saturating_add(v.margin));
     keyed.or_else(|| {
-        of.clone()
-            .find(|v| v.line.registry.is_none() && v.line.path.is_none() && v.line.depth == 0)
+        of.clone().find(|v| {
+            v.line.registry.is_none() && v.line.path.as_deref() == cache && v.line.depth == 0
+        })
     })
 }
+
+/// A verify row's path of the registry's cached check (an ML-DSA kind without its precompile).
+const CACHE_PATH: &str = "cache";
 
 /// A verify part of signer kind `signer`: its row's gas and `margin` (owner 2026-11-19, ruling 2 (b) of the sampled check),
 /// plus 64 gas a byte of its `sig_bytes` when `bytes` (owner 2026-11-19,
@@ -284,6 +325,7 @@ fn verify_part(
     tables: &[GasTable],
     signer: u16,
     registry: Option<&str>,
+    cached: bool,
     bytes: bool,
     items: &dyn Fn(&Option<GasPerItem>) -> Option<u64>,
 ) -> Option<(u64, GasFrom)> {
@@ -293,7 +335,8 @@ fn verify_part(
         false => 0,
     };
     part(chain, opt_in, tables, |r| {
-        let v = verify_row(r, signer, registry)?;
+        // the chain profile's own rows were measured on that chain: its path, as they are (review X-1)
+        let v = verify_row(r, signer, registry, cached && !std::ptr::eq(r, chain))?;
         let b = if bytes { v.sig_bytes } else { 0 };
         Some(
             v.gas
@@ -379,14 +422,33 @@ fn lookup_in(
             g = g.saturating_add(b.ua_extra.unwrap_or(0));
         }
         g = g.saturating_add(items(&b.per_item, reg, op.count)?);
+        // review B-2: a second count of the same call (a creation's wraps beside its members)
+        g = g.saturating_add(items(&b.per_item_also, reg, op.count)?);
         Some(g)
     });
-    let verify = verify_part(chain, opt_in, tables, signer, op.registry, true, &own);
+    let verify = verify_part(
+        chain,
+        opt_in,
+        tables,
+        signer,
+        op.registry,
+        op.cached,
+        true,
+        &own,
+    );
     let second = match op.attached {
         None => Some(0),
-        Some(Some(k)) => {
-            verify_part(chain, opt_in, tables, k, op.registry, false, &attached).map(|v| v.0)
-        }
+        Some(Some(k)) => verify_part(
+            chain,
+            opt_in,
+            tables,
+            k,
+            op.registry,
+            op.cached,
+            false,
+            &attached,
+        )
+        .map(|v| v.0),
         // an unknown kind may be a group's (0x0121), whose n is not read: its `members` at the kind's cap (controller call,
         // owner auto-run 2026-11-19: a bound of the kind's own rule, as K1's `ROLL_MAX`; a known kind's count stays unread)
         Some(None) => ACCEPTED_SIGNERS
@@ -395,7 +457,17 @@ fn lookup_in(
                 let capped = |p: &Option<GasPerItem>| {
                     items(p, false, &|i| (i == "members").then_some(BLS_MULTI_MAX))
                 };
-                verify_part(chain, opt_in, tables, *k, op.registry, false, &capped).map(|v| v.0)
+                verify_part(
+                    chain,
+                    opt_in,
+                    tables,
+                    *k,
+                    op.registry,
+                    op.cached,
+                    false,
+                    &capped,
+                )
+                .map(|v| v.0)
             })
             .try_fold(0, |m, v| v.map(|v| m.max(v))),
     };
@@ -451,6 +523,11 @@ pub(crate) fn base_gas(
         part(chain, opt_in, tables, |r| {
             let b = r.base.iter().find(|b| b.key() == (entry, kind, true))?;
             let reg = regular && b.regular.is_some();
+            // a registry write reads one count, `members` (review B-2's second count is an app call's)
+            if b.per_item_also.is_some() {
+                uncounted.set(true);
+                return None;
+            }
             let per = match &b.per_item {
                 None => 0,
                 Some(p)
@@ -490,7 +567,8 @@ pub(crate) fn base_gas(
 /// on the data: a base row of a [`DATA_DEPENDENT`] kind and a slot's verify row of one (a counted row is quoted only up to
 /// its measured count, M18). `None` when any row is missing: the write is then quoted by the node's estimate alone, whole.
 /// The regular bound: the base rows' regular parts, a verify row whole, at most the gas; the sources the first row's and the
-/// first slot's.
+/// first slot's. `cached`: a slot's ML-DSA verify row a `cache` row only ([`verify_row`]).
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn registry_gas(
     chain: &GasRows,
     opt_in: &[String],
@@ -498,6 +576,7 @@ pub(crate) fn registry_gas(
     rows: &[(String, String)],
     members: u64,
     signers: &[u16],
+    cached: bool,
     len: usize,
 ) -> Result<Option<Figure>, SdkError> {
     // (gas, regular) of the fixed-cost parts [0] and of the data-dependent ones [1]
@@ -519,7 +598,8 @@ pub(crate) fn registry_gas(
     let mut verify = None;
     for s in signers {
         let uncounted = |p: &Option<GasPerItem>| p.is_none().then_some(0);
-        let Some((v, from)) = verify_part(chain, opt_in, tables, *s, None, false, &uncounted)
+        let Some((v, from)) =
+            verify_part(chain, opt_in, tables, *s, None, cached, false, &uncounted)
         else {
             return Ok(None);
         };
@@ -611,6 +691,35 @@ impl Figure {
             from,
         }
     }
+
+    /// A measured figure the app holds, its split known (a PqChat tree row, `PqGas`): the gas (regular + state) × 1.05 as
+    /// the tree planner asks (`PqGas::asked`), the regular bound `regular` (owner 2026-12-01, the tree-creation ruling).
+    #[cfg(feature = "app-core")]
+    pub(crate) fn measured(regular: u64, state: u64) -> Self {
+        let t = regular.saturating_add(state);
+        Figure {
+            gas: t.saturating_add(t.div_ceil(20)),
+            regular,
+            from: GasSources::both(GasFrom::App),
+        }
+    }
+
+    /// The rows' figure against the node's estimate `est` of the same call (ARCH-POS-33; wave-2 review B-1, E-2): the gas the
+    /// larger; where the estimate is above the rows' figure the rows do not describe this call, so the excess, of unknown
+    /// kind, joins the regular bound (at most the gas) and the base is named `Estimate` (as `bls_multi`'s raise).
+    pub(crate) fn with_estimate(self, est: u64) -> Self {
+        match est.checked_sub(self.gas) {
+            Some(more) if more > 0 => Figure {
+                gas: est,
+                regular: self.regular.saturating_add(more).min(est),
+                from: GasSources {
+                    base: GasFrom::Estimate,
+                    verify: self.from.verify,
+                },
+            },
+            _ => self,
+        }
+    }
 }
 
 /// The figure `g` and its regular bound `r` of a transaction whose calldata is `len` bytes: each plus the transaction row's
@@ -663,6 +772,7 @@ pub(crate) fn counted_bytes(
     tables: &[GasTable],
     signer: u16,
     registry: Option<&str>,
+    cached: bool,
     from: Option<&GasSources>,
     unsigned: usize,
 ) -> u64 {
@@ -670,7 +780,8 @@ pub(crate) fn counted_bytes(
     let sig = match from.map(|f| &f.verify) {
         Some(GasFrom::Chain | GasFrom::Module(_) | GasFrom::Reference) => {
             part(chain, opt_in, tables, |r| {
-                verify_row(r, signer, registry).map(|v| v.sig_bytes)
+                verify_row(r, signer, registry, cached && !std::ptr::eq(r, chain))
+                    .map(|v| v.sig_bytes)
             })
             .map_or(0, |v| v.0)
         }
@@ -828,6 +939,7 @@ mod tests {
         GasRows {
             base: vec![
                 GasBase {
+                    per_item_also: None,
                     entry: "mtxPay".into(),
                     kind: "token".into(),
                     fresh: false,
@@ -893,6 +1005,148 @@ mod tests {
     }
     fn module(n: &str) -> GasFrom {
         GasFrom::Module(n.into())
+    }
+
+    /// Wave-2 review B-2: a base row's second count (`per_item_also`) adds its gas times its own count, beside the first's; a
+    /// count of either above its `measured_max` is `GasCountUnknown`; the regular bound takes each count's `regular` slope.
+    #[test]
+    fn second_count_adds_its_part() {
+        let mut r = base_only(1_000);
+        let per = |item: &str, gas: u64, regular: u64| {
+            Some(GasPerItem {
+                item: item.into(),
+                gas,
+                regular: Some(regular),
+                measured_max: Some(4),
+            })
+        };
+        r.base[0].per_item = per("members", 10, 1);
+        r.base[0].per_item_also = per("wraps", 100, 2);
+        r.base[0].regular = Some(500);
+        r.verify = rows(0, 0).verify;
+        let count = |m: u64, w: u64| {
+            move |i: &str| match i {
+                "members" => Some(m),
+                "wraps" => Some(w),
+                _ => None,
+            }
+        };
+        let at = |m: u64, w: u64, regular: bool| {
+            let c = count(m, w);
+            let op = OpGas {
+                count: &c,
+                ..OpGas::PLAIN
+            };
+            lookup_in(&r, &[], &[], None, K, &op, regular)
+                .map(|f| f.map(|f| f.0))
+                .map_err(|e| e.code())
+        };
+        assert_eq!(at(3, 2, false), Ok(Some(1_000 + 3 * 10 + 2 * 100)));
+        assert_eq!(
+            at(3, 1, false),
+            Ok(Some(1_000 + 3 * 10 + 100)),
+            "fewer wraps, less"
+        );
+        assert_eq!(
+            at(3, 2, true),
+            Ok(Some(500 + 3 + 2 * 2)),
+            "the regular slopes"
+        );
+        assert_eq!(
+            at(3, 5, false),
+            Err("GasCountUnknown"),
+            "wraps above the measured"
+        );
+        assert_eq!(
+            at(5, 2, false),
+            Err("GasCountUnknown"),
+            "members above the measured"
+        );
+    }
+
+    /// Owner 2026-12-01 (review R4-C-2, option (a)): a flat PqChat rekey is quoted from the reference table's `app_3 rekey`
+    /// row (derived from forge's pinned rows, `inputs.json#derived`): its regular bound the row's regular part, the member
+    /// keys' regular slope and no wrap's, the state on the whole; at 64 member keys (CLI-PQC-32's bound) the regular part
+    /// with the margin under 2^24, the whole with every wrap above it, and 65 refused (never extrapolated).
+    #[test]
+    fn rekey_quote_takes_the_rows_regular_part() {
+        let t = GasTable::parse(REFERENCE_FILE).unwrap();
+        let b = t
+            .rows
+            .base
+            .iter()
+            .find(|b| b.key() == ("rekey", "app_3", false))
+            .unwrap();
+        let (m, w) = (
+            b.per_item.clone().unwrap(),
+            b.per_item_also.clone().unwrap(),
+        );
+        assert_eq!((m.item.as_str(), w.item.as_str()), ("members", "wraps"));
+        let reference = [REFERENCE.to_string()];
+        let empty = GasRows {
+            base: vec![],
+            verify: vec![],
+        };
+        let at = |members: u64, wraps: u64, regular: bool| {
+            let c = move |i: &str| match i {
+                "members" => Some(members),
+                "wraps" => Some(wraps),
+                _ => None,
+            };
+            let op = OpGas {
+                count: &c,
+                ..OpGas::PLAIN
+            };
+            let key = ("rekey", "app_3", NATIVE_EVM, false);
+            lookup_in(
+                &empty,
+                &reference,
+                std::slice::from_ref(&t),
+                None,
+                key,
+                &op,
+                regular,
+            )
+            .map(|f| f.map(|f| f.0))
+            .map_err(|e| e.code())
+        };
+        // the signer's part (its verify row and signature bytes) beside the row's, the same in both
+        let signer = at(0, 0, false).unwrap().unwrap() - b.gas;
+        assert_eq!(at(0, 0, true), Ok(Some(b.regular.unwrap() + signer)));
+        let reg = b.regular.unwrap() + m.regular.unwrap() * 64 + signer;
+        for wraps in [0, 13, 64] {
+            assert_eq!(
+                at(64, wraps, true),
+                Ok(Some(reg)),
+                "the regular part, {wraps} wraps"
+            );
+        }
+        assert!(
+            with_margin(reg) < 1 << 24,
+            "64 member keys: {reg} with the margin"
+        );
+        let whole = b.gas + m.gas * 64 + w.gas * 64 + signer;
+        assert_eq!(at(64, 64, false), Ok(Some(whole)), "the whole");
+        assert!(whole > 1 << 24);
+        assert_eq!(at(65, 0, true), Err("GasCountUnknown"));
+    }
+
+    /// Wave-2 review B-1: the rows' figure against an estimate above it: the gas the estimate's, the excess added to the regular
+    /// bound (at most the gas), the base `Estimate`; an estimate at or below the figure changes nothing.
+    #[test]
+    fn with_estimate_adds_the_excess_to_the_regular_bound() {
+        let f = Figure {
+            gas: 1_000,
+            regular: 300,
+            from: GasSources::both(GasFrom::Reference),
+        };
+        let up = f.clone().with_estimate(1_500);
+        assert_eq!((up.gas, up.regular), (1_500, 800));
+        assert_eq!(up.from, src(GasFrom::Estimate, GasFrom::Reference));
+        assert_eq!(f.clone().with_estimate(1_000), f);
+        assert_eq!(f.clone().with_estimate(10), f);
+        let whole = Figure::whole(1_000, GasSources::both(GasFrom::Chain)).with_estimate(u64::MAX);
+        assert_eq!(whole.regular, u64::MAX, "at most the gas");
     }
 
     /// Each part's order: chain → module (opted in, in the chain profile's order) → reference (opted in); each step only when the
@@ -1295,6 +1549,45 @@ mod tests {
         assert!(GasTable::parse(&format!("{at} ")).is_err(), "above 1 MiB");
     }
 
+    /// Wave-2 review B-2: a base row's second count (`item_also`, `per_item_also`) is read beside a first; alone, with its
+    /// `regular` slope missing on a row with a `regular` figure, or on a verify row it is refused; a key outside its part is
+    /// `GasFieldUnknown`; `wraps` is an item.
+    #[test]
+    fn gas_table_second_count_parse() {
+        let row = |extra: &str| {
+            b(98_000, 97_947).replace(r#","source":"s"}"#, &format!(r#","source":"s"{extra}}}"#))
+        };
+        let part = |key: &str, item: &str, r: &str| {
+            format!(r#","{key}":"{item}","per_{key}":{{"gas":100,"base_count":0,"source":"s"{r}}}"#)
+        };
+        let first = part("item", "members", "");
+        let also = |r: &str| part("item_also", "wraps", r);
+        let t = GasTable::parse(&file(&row(&format!("{first}{}", also(""))), "")).unwrap();
+        let p = t.rows.base[0].per_item_also.as_ref().unwrap();
+        assert_eq!((p.item.as_str(), p.gas), ("wraps", 100));
+        assert!(
+            GasTable::parse(&file(&row(&also("")), "")).is_err(),
+            "a second count alone"
+        );
+        let reg = r#","regular":{"gas":5000,"measured":4100,"source":"s"}"#;
+        let first_r = part("item", "members", r#","regular":4"#);
+        assert!(GasTable::parse(&file(
+            &row(&format!("{reg}{first_r}{}", also(r#","regular":2"#))),
+            ""
+        ))
+        .is_ok());
+        assert!(
+            GasTable::parse(&file(&row(&format!("{reg}{first_r}{}", also(""))), "")).is_err(),
+            "its regular slope missing"
+        );
+        assert_eq!(
+            GasTable::parse(&file(&row(&format!("{first}{}", also(r#","odd":1"#))), ""))
+                .unwrap_err()
+                .code(),
+            "GasFieldUnknown"
+        );
+    }
+
     /// EIP-8037: a base row's `regular` (held like a figure) and its `per_item`'s `regular` are read; on a counted row they come
     /// together; never on a verify row; a `regular` part with a key outside the format is `GasFieldUnknown`.
     #[test]
@@ -1435,6 +1728,28 @@ mod tests {
                     &inputs["margin"][sg.to_string()],
                     "margin {r}"
                 );
+                continue;
+            }
+            // owner 2026-12-01 (R4-C-2): a row derived from forge's pinned rows (the input list's `derived`), its figures
+            // checked by the generator against every pinned point (`generate.py`, `test_generate.py`)
+            if let Some(k) = r["source"]
+                .as_str()
+                .unwrap()
+                .strip_prefix("clients/scaas-sdk/gas/inputs.json#derived.")
+            {
+                let k = k.split(' ').next().unwrap();
+                let d = &inputs["derived"][k];
+                assert_eq!(
+                    format!(
+                        "{}:{}",
+                        r["kind"].as_str().unwrap(),
+                        r["entry"].as_str().unwrap()
+                    ),
+                    k,
+                    "{r}"
+                );
+                assert_eq!(r["stand_in"], d["stand_in"], "{r}");
+                assert_eq!(r["per_item"]["measured_max"], d["measured_max"], "{r}");
                 continue;
             }
             let Some((path, keys)) = r["source"].as_str().unwrap().split_once('#') else {
@@ -2573,7 +2888,16 @@ mod tests {
         let tables = vec![table("vault", m)];
         let opt = all(&["vault"]);
         let c = |chain: &GasRows, from: Option<GasSources>| {
-            counted_bytes(chain, &opt, &tables, 0x0101, None, from.as_ref(), 500)
+            counted_bytes(
+                chain,
+                &opt,
+                &tables,
+                0x0101,
+                None,
+                false,
+                from.as_ref(),
+                500,
+            )
         };
         assert_eq!(c(&r, Some(GasSources::both(GasFrom::Chain))), 628);
         assert_eq!(
@@ -2903,6 +3227,7 @@ mod tests {
                 std::slice::from_ref(&t),
                 0x0121,
                 None,
+                false,
                 false,
                 &items,
             )

@@ -144,8 +144,8 @@ pub trait Net: Send + Sync {
         label: Vec<u8>,
         aad: Vec<u8>,
     ) -> Result<AppWrap, SdkError>;
-    /// `AppCore::prepare_app_call`: the entry `sig` with `args` (a signed record), paid by `payer`, simulated, quoted and
-    /// reviewed.
+    /// `AppCore::prepare_app_call`: the entry `sig` with `args` (a signed record, signed by `signer` where this device holds
+    /// the key: its gas rows then quote the regular bound), paid by `payer`, simulated, quoted and reviewed.
     async fn call(
         &self,
         chain: &str,
@@ -153,6 +153,7 @@ pub trait Net: Send + Sync {
         sig: &str,
         args: Value,
         payer: KeyRef,
+        signer: Option<KeyRef>,
     ) -> Result<AppCall, SdkError>;
     /// `AppCore::quote_app_call`: the entry `sig` with `args` (the record's signature empty), paid by `payer`, quoted from the
     /// gas rows before `signer` signs the record (CLI-SDK-36); never a signing call.
@@ -340,6 +341,7 @@ impl Net for SdkNet {
         sig: &str,
         args: Value,
         payer: KeyRef,
+        signer: Option<KeyRef>,
     ) -> Result<AppCall, SdkError> {
         self.0
             .prepare_app_call(
@@ -348,6 +350,7 @@ impl Net for SdkNet {
                 entry(sig)?,
                 args.to_string(),
                 payer,
+                signer,
             )
             .await
     }

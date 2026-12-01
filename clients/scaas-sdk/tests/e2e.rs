@@ -127,6 +127,7 @@ async fn e2e_pay_on_anvil() {
         // a measured figure for this chain (ruling B: the table has no native-key `mtxPay` row yet), rounded up
         gas: with_tx(GasRows {
             base: vec![GasBase {
+                per_item_also: None,
                 entry: "mtxPay".into(),
                 kind: "token".into(),
                 fresh: true,
@@ -325,7 +326,9 @@ async fn e2e_zether_shield_transfer_balance_on_anvil() {
         finality: Finality::Depth(0),
         tx_gas_cap: Some(1 << 24),
         tokens: vec![],
-        gas: GasRows::default(),
+        // T26 B2-1: no transaction row, no figure (an app's figure included): the test's chain carries Ethereum's
+        // (the wave-2 fix round's root cause of this test's `GasUnquoted`, red since 1d5490233)
+        gas: with_tx(GasRows::default()),
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
@@ -626,6 +629,7 @@ async fn e2e_sponsored_registration_then_pay_on_anvil() {
         }],
         gas: with_tx(GasRows {
             base: vec![GasBase {
+                per_item_also: None,
                 entry: "mtxPay".into(),
                 kind: "token".into(),
                 fresh: true,
@@ -741,6 +745,7 @@ async fn e2e_sponsored_registration_then_pay_on_anvil() {
 /// rounded up.
 fn account_profile(rpc: &str) -> ChainProfile {
     let row = |entry: &str, fresh: bool| GasBase {
+        per_item_also: None,
         entry: entry.into(),
         kind: "account".into(),
         fresh,
@@ -1111,6 +1116,7 @@ async fn e2e_msig_register_accept_transfer_update_on_anvil() {
     }];
     // measured figures of this chain, rounded up (the table has no `msig` rows)
     let base = |entry: &str, fresh: bool| GasBase {
+        per_item_also: None,
         entry: entry.into(),
         kind: "token".into(),
         fresh,
@@ -1362,7 +1368,12 @@ async fn e2e_register_mldsa_cached_on_anvil() {
         "true",
         "mldsa65 enabled on this registry"
     );
-    let (sdk, seed) = sdk_on(registry_profile(rpc, &registry, Some(1 << 24))).await;
+    // ARCH-POS-33: the reference table's rows split the expanded-key parts' regular gas from their state gas (measured on the
+    // registry's cached path, this chain's); without them the whole estimate is held as regular (`GasAboveTxCap` on anvil
+    // 1.9.0, whose estimate counts EIP-8037's state gas)
+    let mut chain_profile = registry_profile(rpc, &registry, Some(1 << 24));
+    chain_profile.gas_opt_in = vec!["reference".into()];
+    let (sdk, seed) = sdk_on(chain_profile).await;
     let acc = sdk.account();
     let req = || Register {
         key: KeyRef::Ua {
@@ -1605,6 +1616,7 @@ async fn e2e_dex_cancel_order_on_anvil() {
     let token = dep["demo_token"].as_str().unwrap().to_ascii_lowercase();
     let uid = cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]);
     let row = |entry: &str, fresh: bool| GasBase {
+        per_item_also: None,
         entry: entry.into(),
         kind: "token".into(),
         fresh,
@@ -2062,7 +2074,7 @@ async fn e2e_bls_multi_group_limit_on_a_node() {
         disabled_kinds: vec![],
         family_params: None,
     };
-    // the app raises `max_gas` for this run: the default 2^24 holds the whole gas limit
+    // the app's total cap for this run (ARCH-POS-33: the default is the block gas limit)
     let sdk = Sdk::open(SdkConfig {
         chain_profiles: vec![chain_profile],
         store: MemoryStore::new(),
@@ -2070,7 +2082,7 @@ async fn e2e_bls_multi_group_limit_on_a_node() {
         rp_id: None,
         runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
         limits: Limits {
-            max_gas: 1 << 27,
+            max_gas: Some(1 << 27),
             ..Limits::default()
         },
         clock: None,
@@ -2230,7 +2242,7 @@ async fn e2e_pqz_debit_on_a_node() {
                 rp_id: None,
                 runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
                 limits: Limits {
-                    max_gas: 1 << 27,
+                    max_gas: Some(1 << 27),
                     ..Limits::default()
                 },
                 clock: None,
@@ -2685,6 +2697,7 @@ async fn e2e_hand_off_on_anvil() {
     let token = dep["demo_token"].as_str().unwrap().to_ascii_lowercase();
     let uid = cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]);
     let row = |fresh| GasBase {
+        per_item_also: None,
         entry: "mtxPay".into(),
         kind: "token".into(),
         fresh,
@@ -2829,6 +2842,7 @@ async fn e2e_hand_off_on_anvil() {
 /// `rows` with the transaction row at Ethereum's figures (T26 B2-1: the SDK carries no gas figure; a test's table does).
 fn with_tx(mut rows: scaas_sdk::GasRows) -> scaas_sdk::GasRows {
     rows.base.push(scaas_sdk::GasBase {
+        per_item_also: None,
         entry: "transaction".into(),
         kind: "evm".into(),
         fresh: false,

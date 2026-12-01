@@ -80,6 +80,7 @@ impl Op {
                 };
                 // the row's id is the operation's (`prepared.id()`, the typed digest): the signer follows it by `Op::state`
                 let row = Row {
+                    refusal: None,
                     op: p.id(),
                     chain: p.chain(),
                     entry: p.entry(),

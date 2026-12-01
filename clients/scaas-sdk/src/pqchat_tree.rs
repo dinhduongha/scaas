@@ -1317,14 +1317,16 @@ impl AppCore {
             .count())
     }
 
-    /// `chain`'s limits for a tree plan: the latest block's gas limit (read by RPC, failed over) and the chain profile's regular
-    /// gas cap of a transaction (EIP-7825; none assumed when the chain profile names none, as the SDK's quote).
+    /// `chain`'s limits for a tree plan, the SDK's quote's two caps (ARCH-POS-33; wave-2 review B-6): the total, the latest
+    /// block's gas limit (read by RPC, failed over) or `Limits::max_gas` where lower; the regular, the lower of the chain
+    /// profile's cap of a transaction (EIP-7825) and `Limits::max_regular_gas` (none assumed where neither names one).
     pub async fn pqchat_tree_limits(&self, chain: &str) -> Result<PqLimits, SdkError> {
         let (chain_profile, _, pool) = crate::op::evm(&self.sdk, chain)?;
         let block = pool.block_gas().await.map_err(crate::op::sim)?;
+        let limits = &self.sdk.limits;
         Ok(PqLimits {
-            block: block.limit,
-            tx_regular: chain_profile.tx_gas_cap,
+            block: limits.max_gas.map_or(block.limit, |m| m.min(block.limit)),
+            tx_regular: crate::op::quote::regular_cap(limits, &chain_profile),
         })
     }
 }
@@ -1378,8 +1380,9 @@ pub struct PqKindRow {
 }
 
 /// A chain's tree gas rows (release data; `gas/pqchat-tree.json` is the forge reference): never a figure in code (the
-/// SDK's gas-table rule). Each transaction's limit is still its estimate at send time; these rows plan and quote. The
-/// record and the completion are sized by what they do: a tree term per path target, per Add, per Remove, per admin and per
+/// SDK's gas-table rule). These rows plan and quote: a tree transaction's limit is the larger of its estimate and the rows'
+/// figure × 1.05, its regular bound the rows' regular part plus the estimate's excess (`AppCore::prepare_app_call_measured`,
+/// owner 2026-12-01). The record and the completion are sized by what they do: a tree term per path target, per Add, per Remove, per admin and per
 /// KiB of `sealedInfo` above the reference's one each (B-1, B-2, B-3 of the T4-T9 review).
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -2019,19 +2022,30 @@ pub fn next_send(
     })
 }
 
+/// The creation's gas in one transaction (owner 2026-11-25): the session record of `keys` member keys with as many wraps and
+/// `admins` admins, signed by a key of kind `signer` (its verify and signature); the figure the payer's call is quoted from
+/// (owner 2026-12-01, the tree-creation ruling: `AppCore::prepare_app_call_measured`). `NO_KIND_ROW` for a kind the rows do
+/// not name.
+pub fn creation_gas(
+    g: &PqTreeGas,
+    signer: &str,
+    keys: u64,
+    admins: u64,
+) -> Result<PqGas, PqTreeRefused> {
+    Ok(g.creation
+        .at(keys)
+        .add(g.creation_per_admin.times(admins.saturating_sub(1)))
+        .add(kind_gas(g, signer)?))
+}
+
 /// The largest creation that fits one transaction (owner 2026-11-25): the session record of `k` member keys with its `k`
 /// wraps and `admins` admins, measured as one transaction (B-13), within the chain's limits; 0 when not even one fits.
 pub fn create_cap(g: &PqTreeGas, l: PqLimits, signer: &str, admins: u64) -> u64 {
-    let Ok(k) = kind_gas(g, signer) else {
-        return 0;
-    };
     let mut best = 0;
     for n in 1..=512u64 {
-        let gas = g
-            .creation
-            .at(n)
-            .add(g.creation_per_admin.times(admins.saturating_sub(1)))
-            .add(k);
+        let Ok(gas) = creation_gas(g, signer, n, admins) else {
+            return 0;
+        };
         if !l.fits(gas) {
             break;
         }

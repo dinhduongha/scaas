@@ -484,6 +484,16 @@ class Tree(unittest.TestCase):
         dc.check(rows, net, [], TODAY)
         self.assertEqual(len(net.urls), 1)
 
+    def test_foundry_of_the_local_action(self):
+        w = os.path.join(self.root, ".github", "workflows", "l.yml")
+        os.makedirs(os.path.dirname(w), exist_ok=True)
+        with open(w, "w") as h:
+            h.write(
+                "      - uses: ./.github/actions/foundry\n        if: x\n        with:\n          version: v1.9.0 # pin\n"
+            )
+        rows = [(r.eco, r.name, r.current) for r in dc.actions_rows(self.root, ".github/workflows/l.yml")]
+        self.assertEqual(rows, [("toolchain", "foundry", "v1.9.0")])
+
     def test_seeded_exceptions_parse(self):
         exc = dc.load_exceptions(os.path.join(dc.ROOT, "scripts", "deps_exceptions.toml"))
         self.assertTrue(exc)

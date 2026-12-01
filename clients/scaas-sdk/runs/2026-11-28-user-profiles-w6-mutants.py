@@ -86,8 +86,11 @@ MUTANTS = [
      [(APPLY, "            v.splice(0..0, added(true));\n", "            v.extend(added(true));\n")],
      SDK_LIB + "e7_settings_apply_to_chain_profiles"),
     ("max_gas raised above the build's",
-     [(APPLY, "    if let Some(g) = c.max_gas.filter(|g| *g < limits.max_gas) {\n", "    if let Some(g) = c.max_gas {\n")],
-     CLI + "set_settings_weakening_takes_the_open_passphrase"),
+     # the anchor moved (2026-11-30, the gas ruling: the build's `max_gas` an `Option`, `None` the block gas limit): the CLI's
+     # build names no total cap, so the lib's own test, whose build does, holds the raise
+     [(APPLY, "    if let Some(g) = c.max_gas.filter(|g| limits.max_gas.is_none_or(|m| *g < m)) {\n",
+       "    if let Some(g) = c.max_gas {\n")],
+     SDK_LIB + "e7_settings_apply_to_chain_profiles"),
     # the t22 overlay rows' rules, now the settings' (the overlay withdrawn): unknown fields (a chain_uid, a contract, an
     # endpoint list) refused
     ("the settings' unknown fields ignored",

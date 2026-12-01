@@ -15,7 +15,8 @@ public class StepGas {
      */
     private java.lang.Long gas;
     /**
-     * the bound of its regular part (EIP-8037): the table's; the estimate, whole, where the table has no row
+     * the bound of its regular part (EIP-8037): the table's, plus the estimate's excess over the table's figure (review B-1);
+     * the estimate, whole, where the table has no row
      */
     private java.lang.Long regularGas;
 

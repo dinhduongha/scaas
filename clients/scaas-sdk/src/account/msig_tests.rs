@@ -1193,6 +1193,7 @@ async fn imported_evm_key_is_a_native_member() {
                 ))
                 .unwrap(),
             ),
+            key_passphrase: None,
         })
         .await
         .unwrap();

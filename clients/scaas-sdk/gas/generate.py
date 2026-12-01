@@ -31,7 +31,7 @@ count of 0 (the line's intercept, fitted by the forge harness); where the harnes
 count (`<kind>_<entry>_overshoot_<variant>`: owner rulings P1, P2; proposal P4) an assumption states the worst. A base row's
 `regular` (EIP-8037, controller call, owner auto-run 2026-11-19) and a counted row's `per_item.regular` come from the
 measurement's `_regular` split (`regular`). A base group `fresh_only` (the registry writes: the registry's first write of
-its kind, the lane the SDK quotes) gets its `fresh` rows only. Prints its run time.
+its kind, the lane the SDK quotes) gets its `fresh` rows only, a group `used_only` (an app's calls, no lane) its not-fresh rows only. Prints its run time.
 """
 
 import argparse
@@ -43,7 +43,7 @@ import sys
 import time
 
 # The counts a row's `item` may name: the SDK's `GAS_ITEMS` (src/config.rs), which reads each from the operation.
-ITEMS = ("legs", "accounts", "entries", "members", "env_items", "orders")
+ITEMS = ("legs", "accounts", "entries", "members", "env_items", "orders", "wraps")
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 
@@ -155,6 +155,48 @@ def per_item(inputs, m, src, name, prefix):
     }
 
 
+def per_item_also(inputs, m, src, kind, entry, lane, row):
+    """Wave-2 review B-2: a row's second count (`per_item_also` of the input list, `<kind>:<entry>` -> the item), measured as
+    its own line at the first count's largest: its whole-gas slope the harness's `<kind>_<entry>_per_also_<variant>` (the
+    row's intercept fitted by the harness over both lines), its regular slope the steepest between two neighbouring points
+    `<kind>_<entry>_also<W>_<lane>_<variant>_regular`, its `measured_max` the largest W. The row's regular line is then
+    checked at or above every such point (the first count at its measured largest) and every point inside the grid,
+    `<kind>_<entry>_m<M>w<W>_<lane>_<variant>_regular` (review R2-B-5). Sets `item_also` and `per_item_also`."""
+    item = inputs.get("per_item_also", {}).get(f"{kind}:{entry}")
+    if item is None:
+        return
+    if item not in ITEMS or "per_item" not in row:
+        raise SystemExit(f"{kind}:{entry}: a second item {item!r} needs a first count and one of {ITEMS}")
+    keys = sorted(k for k in m if k.startswith(f"{kind}_{entry}_per_also_"))
+    pat = re.compile(rf"^{re.escape(kind)}_{re.escape(entry)}_also(\d+)_{lane}_(.+)_regular$")
+    pts = {}
+    for k in m:
+        if hit := pat.match(k):
+            pts.setdefault(hit[2], {})[int(hit[1])] = k
+    if not keys or not pts:
+        raise SystemExit(f"no second-count measurement for {kind} {entry}")
+    slope = max(-(-(m[p[b]] - m[p[a]]) // (b - a)) for p in pts.values() for a, b in zip(sorted(p), sorted(p)[1:]))
+    top = row["per_item"]["measured_max"]
+    if "regular" in row:
+        for p in pts.values():
+            for w, k in p.items():
+                line = row["regular"]["measured"] + row["per_item"]["regular"] * top + slope * w
+                if line < m[k]:
+                    raise SystemExit(f"{kind} {entry}: the regular line {line} is below {k} {m[k]}")
+        # review R2-B-5: the points inside the grid, `<kind>_<entry>_m<M>w<W>_<lane>_<variant>_regular`, under it too
+        inner = re.compile(rf"^{re.escape(kind)}_{re.escape(entry)}_m(\d+)w(\d+)_{lane}_.+_regular$")
+        for k in m:
+            if hit := inner.match(k):
+                line = row["regular"]["measured"] + row["per_item"]["regular"] * int(hit[1]) + slope * int(hit[2])
+                if line < m[k]:
+                    raise SystemExit(f"{kind} {entry}: the regular line {line} is below {k} {m[k]}")
+    row["item_also"] = item
+    row["per_item_also"] = {"gas": max(m[k] for k in keys), "base_count": 0, "source": f"{src}#{','.join(keys)}"}
+    if "regular" in row:
+        row["per_item_also"]["regular"] = max(slope, 0)
+    row["per_item_also"]["measured_max"] = max(w for p in pts.values() for w in p)
+
+
 def regular(m, src, kind, entry, lane, keys, counted):
     """EIP-8037 (controller call, owner auto-run 2026-11-19): the row's regular gas, the part EIP-7825's 2^24 caps (the
     transaction's gas limit covers regular + state and is held to the block gas limit). An uncounted row: the worst
@@ -253,6 +295,63 @@ def line_rows(inputs, m, src):
     return out
 
 
+def derived_rows(inputs):
+    """Owner 2026-12-01 (review R4-C-2, option (a)): a counted app row derived from forge rows already measured, typed into
+    the input list's `derived` (`<kind>:<entry>` -> the forge file, its `line` (member keys, regular, state, row) of calls
+    carrying every wrap, other `points` of the same call, the `wrap` rows (wraps, regular, state, row) of `addWraps`, the
+    test's regular `slack`, `measured_max`, `stand_in`); no new measurement. Counted by `members` and `wraps`: a member's
+    regular the steepest regular slope of the line (the slack on both ends), all of the call's regular (a call carrying
+    fewer wraps costs no more regular than one carrying all), a wrap's state the smallest state slope of the `wrap` rows
+    and a member's the rest of the line's steepest state slope (a wrap's state put low keeps the row at or above a call
+    carrying fewer wraps than member keys); the intercepts the largest point less its slopes. Every point is checked at or
+    under the row."""
+    out = []
+    for key, d in inputs.get("derived", {}).items():
+        kind, entry = key.split(":")
+        sl, line, wrap = d["slack"], sorted(d["line"]), sorted(d["wrap"])
+        pts = line + d["points"]
+        # the fifth re-review's X-1: each typed point equals the forge file's pin of the same row, so a moved pin refuses the table
+        with open(os.path.join(ROOT, d["forge"])) as f:
+            pins = {
+                m[1]: (int(m[2].replace("_", "")), int(m[3].replace("_", "")))
+                for m in re.finditer(r'_row\(\s*"([^"]+)",\s*([0-9_]+),\s*([0-9_]+)\s*\)', f.read())
+            }
+        for p in pts + wrap:
+            if pins.get(p[3]) != (p[1], p[2]):
+                raise SystemExit(f"{key}: {p[3]!r} is {pins.get(p[3])} in {d['forge']}, typed {(p[1], p[2])}")
+
+        def steepest(ps, i, slack):
+            return max(-(-(b[i] + slack - a[i] + slack) // (b[0] - a[0])) for a, b in zip(ps, ps[1:]))
+
+        reg = steepest(line, 1, sl)
+        w = min((b[2] - a[2]) // (b[0] - a[0]) for a, b in zip(wrap, wrap[1:]))
+        member = reg + steepest(line, 2, 0) - w
+        r0 = max(1, max(p[1] + sl - reg * p[0] for p in pts))
+        g0 = max(1, max(p[1] + sl + p[2] - (member + w) * p[0] for p in pts))
+        for p in pts:  # each call carries every wrap: wraps = member keys
+            if ceil1000(r0) + reg * p[0] < p[1] + sl or ceil1000(g0) + (member + w) * p[0] < p[1] + sl + p[2]:
+                raise SystemExit(f"{key}: the row is below {p[3]}")
+        src = f"{INPUTS}#derived.{key} ({d['forge']})"
+        top = d["measured_max"]
+        out.append(
+            {
+                "entry": entry,
+                "kind": kind,
+                "fresh": False,
+                "gas": ceil1000(g0),
+                "measured": g0,
+                "source": src,
+                "item": "members",
+                "per_item": {"gas": member, "base_count": 0, "source": src, "regular": reg, "measured_max": top},
+                "regular": {"gas": ceil1000(r0), "measured": r0, "source": src},
+                "item_also": "wraps",
+                "per_item_also": {"gas": w, "base_count": 0, "source": src, "regular": 0, "measured_max": top},
+                "stand_in": d["stand_in"],
+            }
+        )
+    return out
+
+
 def table(inputs, m):
     src = inputs["measurements"]
     # the transaction's own gas (T26 B2-1): its intrinsic cost and calldata price, data the SDK reads as a base row
@@ -272,8 +371,10 @@ def table(inputs, m):
     for group in inputs["base"]:
         for kind in group["kinds"]:
             for entry in group["entries"]:
-                # a group `fresh_only` (the registry writes, controller call 2026-11-19): only the lane the SDK quotes
-                for fresh in (True,) if group.get("fresh_only") else (True, False):
+                # a group `fresh_only` (the registry writes, controller call 2026-11-19): only the lane the SDK quotes; a group
+                # `used_only` (an app's calls, controller call 2026-11-30: no lane, the SDK quotes them not fresh) the other
+                lanes = (True,) if group.get("fresh_only") else (False,) if group.get("used_only") else (True, False)
+                for fresh in lanes:
                     keys = variants(m, f"{kind}_{entry}_{'fresh' if fresh else 'used'}_")
                     if not keys:
                         raise SystemExit(f"no measurement for {kind} {entry} {'fresh' if fresh else 'used'}")
@@ -312,10 +413,12 @@ def table(inputs, m):
                             row["per_item"]["regular"] = slope
                     if "per_item" in row and (top := measured_max(m, kind, entry, lane)) is not None:
                         row["per_item"]["measured_max"] = top
+                    per_item_also(inputs, m, src, kind, entry, lane, row)
                     if f"{kind}:{entry}" in inputs.get("base_stand_in", {}):  # I2: a stand-in priced the row
                         row["stand_in"] = inputs["base_stand_in"][f"{kind}:{entry}"]
                     base.append(row)
     ua_fallback(base, pending)
+    base += derived_rows(inputs)
     verify = [
         {
             "signer": 0,
