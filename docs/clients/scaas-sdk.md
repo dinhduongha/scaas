@@ -515,9 +515,10 @@ gas the rows do not describe is of unknown kind; a registry write's quote and st
 second count `item_also` / `per_item_also`, item `wraps`; review B-2: a split creation sends fewer wraps than members),
 measured at 2 to 64 members with one wrap and at 1 to 64 wraps with 64 members and never past them (a flat session on a chain
 with a per-transaction cap holds at most 64 member keys: above them no row, the estimate held whole, `GasAboveTxCap`,
-[CLI-PQC-32](../decisions.md#CLI-PQC-32)), its intercept over three points inside the
+[CLI-PQC-32](../decisions.md#CLI-PQC-32)), its intercept over seven points of the
 diagonal too ((2, 2), (8, 8), (16, 16), (24, 24), (32, 32), (48, 48), (64, 64), each with no member indexed yet; re-review B-5:
-2,612,000, was 2,266,000; third re-review B-2: 3,608,000, the fresh diagonal steeper than the two lines from 32 on)
+2,612,000, was 2,266,000; third re-review B-2: 3,608,000, the fresh diagonal steeper than the two lines from 32 on; fourth re-review X-1: 3,657,000,
+re-measured after the merge of dev, whose PqChat changes moved every flat creation)
 (`smartcontracts/evm/test/pqchat/PqChatSdkGas.t.sol`); a tree creation has no row in the gas table (pqchat-core quotes it from the chain's tree rows, `prepare_app_call_measured`, else by its estimate);
 `storeMessage` has none (its 1,538 gas a byte is above the table's per-byte bound of 1,000), and every other PqChat entry comes
 with round `gas-8037`. `AppCore::seal` wipes the plaintext it is given.
