@@ -6,7 +6,7 @@ cryptographic is **UNAUDITED**. It specifies [CTR-PQZ-81](../../decisions.md#ctr
 [CTR-PQZ-29](../../contracts/pq-zero-knowledge.md#CTR-PQZ-29), [CTR-PQZ-30](../../contracts/pq-zero-knowledge.md#CTR-PQZ-30),
 [CTR-PQZ-36](../../contracts/pq-zero-knowledge.md#CTR-PQZ-36)). **Scope: EVM**, the only family with `OFFCHAIN` PQZ tokens;
 the service only ([ARCH-POS-35](../../decisions.md#ARCH-POS-35)): what a client chooses, sends, assembles, retries or keeps
-is client side, in the pool spec ([PQP-96](2026-11-30-pqz-anonymity-pool.md#PQP-96) … PQP-105). **No contract change.**
+is client side, in the anonymity spec ([PQP-96](2026-11-30-pqz-anonymity-sdk.md#PQP-96) … PQP-105). **No contract change.**
 It relies on `PqzAuth.proofHash` from round `gas-8037`'s release, the only release ever deployed (owner Q9).
 
 **The lean rewrite** (owner 2026-12-01; the first form, 22 review rounds, is
@@ -339,7 +339,7 @@ not check freshness (VS-18), so a per-subject count can be spent by whoever repl
 request carries a fee or a payment. The fee word is checked only as part of the statement rebuild (step 6), as the token
 checks it (D-V3).
 
-<a id="VS-26"></a>**VS-26 — Outside this spec.** Client side: pool spec [PQP-97](2026-11-30-pqz-anonymity-pool.md#PQP-97).
+<a id="VS-26"></a>**VS-26 — Outside this spec.** Client side: anonymity spec [PQP-97](2026-11-30-pqz-anonymity-sdk.md#PQP-97).
 
 ## 7. Transport 2: a mailbox
 
@@ -436,9 +436,9 @@ its kind's message; a native member: `UAAuth(member, PURPOSE_MEMBER, md)` in the
 `PqzVerdict` digest in the token's domain; the result is `part: {index, members: [], sig}`. It signs nothing else. The client
 assembles k parts (client side: pool spec PQP-99).
 
-<a id="VS-52"></a>**VS-52 — Outside this spec.** Client side: pool spec [PQP-99](2026-11-30-pqz-anonymity-pool.md#PQP-99).
+<a id="VS-52"></a>**VS-52 — Outside this spec.** Client side: anonymity spec [PQP-99](2026-11-30-pqz-anonymity-sdk.md#PQP-99).
 
-<a id="VS-53"></a>**VS-53 — Outside this spec.** Client side: pool spec [PQP-100](2026-11-30-pqz-anonymity-pool.md#PQP-100).
+<a id="VS-53"></a>**VS-53 — Outside this spec.** Client side: anonymity spec [PQP-100](2026-11-30-pqz-anonymity-sdk.md#PQP-100).
 
 <a id="VS-54"></a>**VS-54 — Member keys.** A member's signing key does not rotate in place: a new key is a new member through
 `updateMsig` ([CTR-UA-44](../../contracts/accounts.md#CTR-UA-44)), which changes the token's frozen `pqzVerifierShape`, and
@@ -487,15 +487,15 @@ store or transport withholds or delays, never forges a verdict (CTR-PQZ-81).
 
 ## 10. Outside this spec
 
-<a id="VS-70"></a>**VS-70 — Outside this spec.** Client side: pool spec [PQP-101](2026-11-30-pqz-anonymity-pool.md#PQP-101).
+<a id="VS-70"></a>**VS-70 — Outside this spec.** Client side: anonymity spec [PQP-101](2026-11-30-pqz-anonymity-sdk.md#PQP-101).
 
-<a id="VS-71"></a>**VS-71 — Outside this spec.** Client side: pool spec [PQP-102](2026-11-30-pqz-anonymity-pool.md#PQP-102).
+<a id="VS-71"></a>**VS-71 — Outside this spec.** Client side: anonymity spec [PQP-102](2026-11-30-pqz-anonymity-sdk.md#PQP-102).
 
-<a id="VS-72"></a>**VS-72 — Outside this spec.** Client side: pool spec [PQP-103](2026-11-30-pqz-anonymity-pool.md#PQP-103).
+<a id="VS-72"></a>**VS-72 — Outside this spec.** Client side: anonymity spec [PQP-103](2026-11-30-pqz-anonymity-sdk.md#PQP-103).
 
-<a id="VS-73"></a>**VS-73 — Outside this spec.** Client side: pool spec [PQP-104](2026-11-30-pqz-anonymity-pool.md#PQP-104).
+<a id="VS-73"></a>**VS-73 — Outside this spec.** Client side: anonymity spec [PQP-104](2026-11-30-pqz-anonymity-sdk.md#PQP-104).
 
-<a id="VS-74"></a>**VS-74 — Outside this spec.** Client side: pool spec [PQP-105](2026-11-30-pqz-anonymity-pool.md#PQP-105).
+<a id="VS-74"></a>**VS-74 — Outside this spec.** Client side: anonymity spec [PQP-105](2026-11-30-pqz-anonymity-sdk.md#PQP-105).
 
 ## 11. Pins
 

@@ -516,8 +516,8 @@ under `PROOF_STORE_OVER_LANE_CAP` ([NODE-JOB-24](submit-lanes.md#NODE-JOB-24)).
 
 ### <a id="pool-jobs"></a>5.4 Pool jobs
 
-<a id="pool-jobs"></a>The PQZ anonymity pool's entries on a pool token ([pool spec](../superpowers/specs/2026-11-30-pqz-anonymity-pool.md),
-its [PQP-94](../superpowers/specs/2026-11-30-pqz-anonymity-pool.md#PQP-94) and [PQP-95](../superpowers/specs/2026-11-30-pqz-anonymity-pool.md#PQP-95)
+<a id="pool-jobs"></a>The PQZ anonymity design's entries on a pool token ([anonymity spec](../superpowers/specs/2026-11-30-pqz-anonymity.md),
+its [PQP-94](../superpowers/specs/2026-11-30-pqz-anonymity.md#PQP-94) and [PQP-95](../superpowers/specs/2026-11-30-pqz-anonymity.md#PQP-95)
 node rows): what the node guarantees for them is stated here, for every consumer. Status: **SPECIFIED** (the node's pool
 round); nothing below is built. The pool spec's "`waiting`" is the node state `queued` under a `POOL_*` reason
 ([NODE-JOB-31](#NODE-JOB-31)). Each entry's wire row is [NODE-JOB-30](#NODE-JOB-30)'s.

@@ -142,7 +142,7 @@ that no `M_I^i` has an invariant subspace (§5), which the generator checks.
   `C_10(nk, ρ)` the payer's `ρ = κ_3 − κ_10` made the nullifier `H_3(nk) + nk`, Fable re-review R-1); the shift rule
   above does. The earlier test (a one-block sponge is not `C(m, (tag, len, 0^6)) − m`) stays: it shows the IV is in the capacity, no
   more.
-- Uses, the pool spec's (`docs/superpowers/specs/2026-11-30-pqz-anonymity-pool.md` PQP-11; the spike's relations keep
+- Uses, the pool spec's (`docs/superpowers/specs/2026-11-30-pqz-anonymity.md` PQP-11; the spike's relations keep
   the earlier 26-word leaf and two-block nullifier, measured as such): `a = H_3(nk)` (1 permutation),
   `p = C_7(a, ρ; π)` (1), leaf `cm = H_1(v_lo, v_hi, β, label, p)` (19 words, 3), `LINEAGE` nullifier
   `C_10(ρ, nk; π + idx)` (1), `CREATOR` nullifier `H_2(ρ; π + idx)` (1), `c_w = H_4(w_lo, w_hi, ρ_w)` (10 words, 2),
