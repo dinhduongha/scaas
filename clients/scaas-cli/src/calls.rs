@@ -1232,6 +1232,8 @@ pub const NO_PROFILE: &[&str] = &[
     "import-review name",
     "import-review hidden",
     "import-review settings",
+    "import-review seeds",
+    "import-review accounts",
 ];
 
 /// A JSON text the SDK returned (a node's or a contract's answer), as JSON; text that is not JSON stays a string.

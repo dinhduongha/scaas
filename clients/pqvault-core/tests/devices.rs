@@ -47,6 +47,8 @@ struct Seam {
     signs: Mutex<u32>,
     quotes: Mutex<u32>,
     called: Mutex<Vec<Value>>,
+    /// review C-2-open: whether each prepared call named the record's signer (its gas rows then bound the regular gas)
+    named: Mutex<Vec<bool>>,
     /// each quote's arguments, each signing call's typed data and path (review B-1)
     quoted: Mutex<Vec<Value>>,
     signed: Mutex<Vec<(String, String)>>,
@@ -115,8 +117,9 @@ impl Net for Seam {
         _: &str,
         args: Value,
         payer: KeyRef,
-        _: Option<KeyRef>,
+        signer: Option<KeyRef>,
     ) -> Result<AppCall, SdkError> {
+        self.named.lock().unwrap().push(signer.is_some());
         if std::mem::take(&mut *self.fail_call.lock().unwrap()) {
             return Err(SdkError::Argument);
         }
@@ -237,6 +240,7 @@ async fn world() -> World {
         signs: Mutex::new(0),
         quotes: Mutex::new(0),
         called: Mutex::new(vec![]),
+        named: Mutex::new(vec![]),
         quoted: Mutex::new(vec![]),
         signed: Mutex::new(vec![]),
         fail_call: Mutex::new(false),
@@ -659,8 +663,19 @@ async fn nothing_is_signed_before_the_confirm() {
     let c = w.pv.confirm(p).await.unwrap();
     assert!(c.call.is_err(), "the call failed");
     assert_eq!(signs(&w), n + 1, "signed once");
+    let named = || w.seam.named.lock().unwrap().last().copied();
+    assert_eq!(
+        named(),
+        Some(true),
+        "C-2-open: a confirmed record's call names its signer"
+    );
     let again = w.pv.prepare_signed(&at(), &c.signed, &c.wraps, pay()).await;
     assert!(again.is_ok(), "the same signed record called again");
+    assert_eq!(
+        named(),
+        Some(false),
+        "C-2-open: a signed record called again names none"
+    );
     assert_eq!(signs(&w), n + 1, "no second signature");
 }
 

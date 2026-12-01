@@ -83,6 +83,22 @@ impl FakeNet {
     pub fn new() -> Self {
         Self::default()
     }
+    /// Review C-2 (`pqchat-core.md` "Gas rows of a payer's call"): every prepare recorded names the record's signer exactly
+    /// when its item is a flat creation or a rekey; an item outside the documented table fails; each of `items` was prepared.
+    pub fn assert_signer_table(&self, items: &[&str]) {
+        let s = self.signers.lock().unwrap();
+        for (item, named) in s.iter() {
+            let want = match item.as_str() {
+                "IPqChat.createSession" | "IPqChat.rekey" => true,
+                "IPqChat.addWraps" | "IPqChat.storeMessage" | "IPqChat.postMessage" => false,
+                other => panic!("{other}: not in the documented table"),
+            };
+            assert_eq!(*named, want, "{item}: the signer named");
+        }
+        for i in items {
+            assert!(s.iter().any(|(x, _)| x == i), "{i} not prepared");
+        }
+    }
     /// `(contract, item, args)` answered `out`. A `storedRange` page answered at `offset` raises the hint's `storedCount` to
     /// `offset` + its length (the store as its pages show it; a test answers `storedCount` itself afterwards to differ).
     pub fn answer(&self, contract: &str, item: &str, args: Value, out: Value) {

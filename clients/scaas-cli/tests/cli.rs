@@ -859,6 +859,19 @@ fn one_descriptor_per_secret() {
     std::fs::remove_dir_all(&d).unwrap();
 }
 
+/// The calls of the `import-review` group in the command table (`src/calls.rs`), each named once; at least the five of
+/// review D-6.
+fn import_review_group() -> BTreeSet<String> {
+    let g: BTreeSet<String> = include_str!("../src/calls.rs")
+        .lines()
+        .filter_map(|l| l.trim_start().strip_prefix("\"import-review "))
+        .filter_map(|l| l.split('"').next())
+        .map(String::from)
+        .collect();
+    assert!(g.len() >= 5, "{g:?}");
+    g
+}
+
 /// Every command of `calls::NO_PROFILE` opens no user profile (spec §13; review E-17: one row each): each runs while an app holds
 /// "default" open, never `ProfileInUse` and no profile line. Control: a command that opens "default" meets `ProfileInUse`.
 #[test]
@@ -944,10 +957,15 @@ fn no_profile_commands_open_none() {
                     ],
                     &[PPASS],
                 ),
-                r(&["import-review", "name", "--review", "r"], &[]),
-                r(&["import-review", "hidden", "--review", "r"], &[]),
-                r(&["import-review", "settings", "--review", "r"], &[]),
             ]
+            .into_iter()
+            // review R2-D-1: every command of the `import-review` group, read from the table (a new one cannot be left out)
+            .chain(
+                import_review_group()
+                    .iter()
+                    .map(|c| r(&["import-review", c, "--review", "r"], &[])),
+            )
+            .collect::<Vec<_>>()
         })
         .await
         .unwrap();
@@ -3229,7 +3247,11 @@ fn every_signing_command_asks_first() {
             let base = base.clone();
             move |mut extra: Vec<String>, stdin: String| {
                 let mut a = base.clone();
-                // a command's own `--app` first replaces the base's
+                // a command's own `--chain-profiles`, then its own `--app`, first replace the base's
+                if extra.first().map(String::as_str) == Some("--chain-profiles") {
+                    a[4] = extra[1].clone();
+                    extra.drain(..2);
+                }
                 if extra.first().map(String::as_str) == Some("--app") {
                     a[6] = extra[1].clone();
                     extra.drain(..2);
@@ -3437,6 +3459,37 @@ fn every_signing_command_asks_first() {
             assert!(lines(&r)[0].is_object(), "{o:?}: shown first");
             assert_eq!(sent(&chain), (0, 0), "{o:?}: something was sent");
         }
+        // review D-7: `--signer` reaches the SDK: on a chain profile with the call's `app_7` row, the transaction row and the
+        // signer kind's verify row, the call is quoted by the rows (its gas limit theirs, above the estimate); without the
+        // option, by the estimate, whole
+        let mut rows = chain_profile.clone();
+        rows["chain_profiles"][0]["gas"] = json!({"base": [
+            {"entry": "transaction", "kind": "evm", "fresh": false, "gas": 21000, "per_byte": {"input": "calldata", "gas": 64}},
+            {"entry": "ping", "kind": "app_7", "fresh": false, "gas": 900000}],
+            "verify": [{"signer": ED25519, "gas": 3000, "sig_bytes": 64, "margin": 0}]});
+        let pf2 = dir.join("chain_profiles_rows.json");
+        std::fs::write(&pf2, rows.to_string()).unwrap();
+        let pf2 = pf2.to_str().unwrap().to_string();
+        let entry = json!({"type": "function", "name": "ping", "stateMutability": "nonpayable", "outputs": [],
+            "inputs": [{"name": "x", "type": "uint64"}]})
+        .to_string();
+        let gas_limit = |signer: bool| {
+            let mut a = s(&["--chain-profiles", &pf2, "--unlock", &seed, "--passphrase-fd", "0", "app-core", "prepare-app-call",
+                "--chain", "local", "--contract", APP_CONTRACT, "--entry", &entry, "--args", "{\"x\":1}", "--payer", &nk]);
+            if signer {
+                a.extend(s(&["--signer", &ua]));
+            }
+            let run = one(a, format!("{PASS}\nn\n"));
+            async move {
+                let r = run.await.unwrap();
+                assert!(err(&r).contains("NotConfirmed"), "{}", err(&r));
+                let shown = lines(&r)[0].clone();
+                shown["quote"]["quote"]["gas_limit"].as_u64().unwrap_or_else(|| panic!("{shown}"))
+            }
+        };
+        let (with, without) = (gas_limit(true).await, gas_limit(false).await);
+        assert!(with >= 900_000 && without < 900_000, "D-7: the rows with the signer ({with}), the estimate without ({without})");
+        assert_eq!(sent(&chain), (0, 0), "D-7: something was sent");
     });
     std::fs::remove_dir_all(&dir).unwrap();
 }
