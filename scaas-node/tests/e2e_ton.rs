@@ -213,7 +213,7 @@ fn subject(seed: u8, global_id: i32) -> Subject {
     Subject { key, w5, addr }
 }
 
-/// MetaOp v1 pay (ExternalPull `fam_ton.metaop_cell`) + the connector's signature JSON.
+/// MetaOp v1 pay (as the ExternalPull connector builds it) + the connector's signature JSON.
 #[allow(clippy::too_many_arguments)]
 fn signed_pay(
     s: &Subject,

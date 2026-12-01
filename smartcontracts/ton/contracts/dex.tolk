@@ -385,6 +385,11 @@ get fun get_order(h: int): tuple? {
     return c.loadValue().load().toTuple();
 }
 
+/// The wallet code fixed at deploy, hash and depth (review T-4).
+get fun get_code_set(): WalletCodeRef {
+    return Dex.load().wallet;
+}
+
 get fun get_fees(master: address): int {
     val f = Dex.load().fees.get(master);
     return f.isFound ? f.loadValue() as int : 0; // NULL-D17

@@ -120,7 +120,8 @@ match(job) -> Option<policy>:                                  -- accept, after 
              ∧ p.selector ∈ {selector_of(job), '*'}
              ∧ (p.receiver IS NULL ∨ p.receiver == receiver_of(job))   -- call jobs: receiver must be NULL
              ∧ value_of(job) ≥ p.min_value                   -- call jobs: min_value must be '0'
-admit(job, p):                                                 -- accept, inside the step-8 transaction
+admit(job, p):                                                 -- accept, inside the step-8 transaction, for a new
+                                                               -- insertion only (after the idempotency lookup)
   public door (~gateway, ~mesh) ∧ metatx/signed_op ⇒ verify the payer signature locally (ECDSA secp256k1, Ed25519,
       P-256: no RPC); contract (ERC-1271) payers are not sponsored on public doors; bad signature ⇒ 422 BAD_SIGNATURE
   job.valid_until < now + p.min_valid_secs ⇒ ¬ok (TOO_SHORT)

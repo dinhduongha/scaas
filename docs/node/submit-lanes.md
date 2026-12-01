@@ -165,7 +165,8 @@ delegate all sign raw 32-byte digests with ed25519: one key across two families 
 cross-chain oracle.)
 
 **Same lane keys in two stores** is forbidden and detected ([store.md#durability](store.md#durability)): on sequence
-families `nonce_at(latest) > journal_max + 1 + tracked` ⇒ the lane refuses to lease, `/readyz` reason, metric
+families `nonce_at(latest) > journal_max + 1 + tracked`, or a journaled pool nonce won by a hash the store does not
+keep ([NODE-JOB-30](job-api.md#pool-settlement)), ⇒ the lane refuses to lease, `/readyz` reason, metric
 `scaas_lane_foreign_nonce_total`.
 
 ## <a id="journal"></a>4. Journal
@@ -234,7 +235,8 @@ later transaction of the lane, and a journal without gap filling leaves a perman
   `eth_getTransactionCount` at block tag `pending`). Every
   journaled nonce in `[pending, journal_max]` = `[getTransactionCount(pending), journal_max]` whose tx is no longer in the mempool (`eth_getTransactionByHash` of the
   job that journaled it returns null) is gap-filled and its job returns to `queued` (the subject nonce prevents double
-  execution). Jobs `nonce_leased` without a tx hash ⇒ `queued`; jobs `signed`/`broadcast` with a hash ⇒ ask receipt /
+  execution; a pool job changes state only at its nonce's settlement, every hash it journaled asked for its receipt,
+  [NODE-JOB-30](job-api.md#pool-settlement)). Jobs `nonce_leased` without a tx hash ⇒ `queued`; jobs `signed`/`broadcast` with a hash ⇒ ask receipt /
   mempool and keep tracking — **never re-signed** (no double submission of one meta-tx, no wasted gas).
 - **Inputs** (SPECIFIED): from the store; `journal_max` = monotonic `lane.journal_max`, bumped in the same transaction
   as `leased → signed` (and on every legacy `signed` report in the transitional binary); never an aggregate over
@@ -269,6 +271,7 @@ loop every poll_ms:
           → journal 'signed' (tx_hash, nonce)       # journal first
           → eth_sendRawTransaction → 'broadcast'        # legacy: relay_report(chain_state = signed|broadcast|…)
   track in-flight: receipt present → status 0: consumption check, then 'reverted' or 'consumed'; status 1: 'mined'
+                   (a pool job: only once that receipt is final, NODE-JOB-30 settlement; until then no bump)
                    older than stuck_after_secs → consumption re-check (eth_call metaNonce), then replace at the same nonce, maxFee ×1.25,
                    repeated up to max_fee_cap; NEVER abandon a nonce: a job that must be dropped (meta-tx
                    expired) is replaced by a 0-value self-send to the lane at that nonce (gap-filler)
@@ -346,7 +349,9 @@ allowance" answer of the simulation (no gas field, so the RPC's gas cap — Neth
 `pqz-core/nethermind/runs/2026-10-22-testnet-gasless-call.txt`) is the job's answer (`dead`), any other simulation or
 block-read error is transient (`queued`). A padded limit that reaches the block gas limit is accepted with a warning
 log (the transaction then takes a whole block's gas reservation; controller ruling 2026-10-22, owner may override). A
-job rebuilt after a restart keeps its sent transaction's gas limit (`eth_getTransactionByHash`) for replacements; only
+job rebuilt after a restart keeps its sent transaction's gas limit (`eth_getTransactionByHash`) for replacements (a
+pool job's replacement takes its own simulation's, run at the block whose lane count its round read,
+[NODE-JOB-30](job-api.md#pool-settlement)); only
 when the RPC does not know it, the cap above. The fee is the chain's `eth_feeHistory` estimate (`maxFeePerGas` ≥ 1
 wei), never a zero gas price.
 
@@ -547,11 +552,14 @@ existing ATA.
 <a id="consumption-check"></a><a id="NODE-LANE-09"></a>**NODE-LANE-09** — **Consumption is checked before every bump
 and every resend, and after every reverted receipt/status.** If the subject nonce moved past the intent's nonce, never
 bump or resend the meta-tx; report `consumed` instead of `reverted`/`dead`; on EVM free the outer nonce with a
-gap-filler ([NODE-LANE-04](#NODE-LANE-04)). A failed consumption read **fails closed**: no bump this round, retry next
+gap-filler ([NODE-LANE-04](#NODE-LANE-04)). A pool job's read is its wire row's, chosen by that row before any bump
+decision whatever `meta` holds, and the job changes state only at its nonce's settlement
+([NODE-JOB-30](job-api.md#pool-settlement)). A failed consumption read **fails closed**: no bump this round, retry next
 round. The job state `consumed` (legacy client: `chain_state = 'consumed'`) is non-terminal for the client's business: a job is never `dead`/`failed` because
 someone else landed it; the client marks it final from the event feed (landed elsewhere), or the expiry rule makes it
 `dead` when superseded. One per-chain in-flight digest set prevents our node from holding two live outer txs for one
-intent. Cost: one `eth_call` per stuck tx per `stuck_after_secs` (60 s) and per reverted receipt. After the consumption
+intent. Cost: one `eth_call` per stuck tx per `stuck_after_secs` (60 s) and per reverted receipt. An unsigned pool job has no
+subject nonce: its consumption read is its own record, also while it waits ([NODE-JOB-31](job-api.md#NODE-JOB-31); SPECIFIED). After the consumption
 check, a simulation revert that a later block may lift on a regulated token (`Frozen`, `TokenPaused`, `NotEligible`,
 `FeeRecipientFrozen`, `RegistryUnavailable`, `RegistryGasStarved`; group 3s: `NotAllowed`, `Denied` of a party not the job's subject) is a named refusal: `queued` with `REGULATED_REFUSED:
 <error>`, never `dead` while the payload may still land; expiry or the attempt cap ([NODE-LANE-14](#NODE-LANE-14)) ends it
@@ -636,7 +644,8 @@ impl Drop for InflightGuard { fn drop(&mut self) { /* remove d */ } }
 
 `submit(w)`, in order:
 
-1. `valid_until ≤ now` ⇒ `expired`.
+1. `valid_until ≤ now` ⇒ `expired` (not a pool link whose dependency row marks its parent journaled,
+   [NODE-JOB-32](job-api.md#NODE-JOB-32)).
 2. Mesh origin, first attempt: `eth_call token.metaTxDigest(m)` must equal `intent_id` ⇒ else `failed`
    (`DIGEST_MISMATCH`: the envelope's `domain` lied).
 3. Simulate. On `SimError::Revert`: if `meta` is set, read `metaNonce(from, batch)`; `> nonce` ⇒ **consumed**
@@ -657,10 +666,29 @@ outer nonce `n` whose newest hash has no receipt:
 ```
 if any receipt among s.hashes:                       # an EARLIER hash of ours mined
     settle from that receipt (reverted ⇒ consumption check above); remove; continue
+    # a pool job: only once that receipt is final; settled by NODE-JOB-30's winner; a reorg resumes tracking
 if not stuck (elapsed < stuck_after_secs): continue
 count = chain.nonce_at(lane, latest)        ; on RPC error: no bump this round, continue   (fail closed)
 if count > n:                                         # outer nonce used by a tx we no longer track
     remove; if meta: classify; continue
+    # a pool job: tracked until the block that used n is final, then settled by NODE-JOB-30's winner
+    # (its kept hashes, else the lane's address and nonce), read under the finality quorum; a winner whose hash
+    # is not kept settles nothing and the lane does not lease until lane accept-nonce adopts it (RB-04)
+if s.work is a pool job:                             # by its NODE-JOB-30 wire row, whatever meta holds
+    B = the block count was read at (n unused there)
+    serve = its consumption read at B, bounds, verdict, n's rows of the store's restore_epoch
+                                                    ; on RPC error: nothing this round (no gap-filler bump), continue
+    if serve and n has no gap-filler row (pool_nonce_tx):   # the decision survives restart, reorg and the fee cap
+        if count < n: continue                       # earlier nonces of the lane pending: replacement deferred
+        NODE-JOB-34's fit before a verdict request (a renewal's: zero requests when over); reserve the
+        replacement's work units (short: deferred, keep tracking); if its verdict needs renewal where its class
+        renews: request it (200 or 202), keep it; continue      # the next round reads afresh with it
+        simulate it at B, its gas limit from this simulation; check that transaction's gas fit
+                                                    ; on RPC error: nothing this round, continue
+        if all pass: bump the operation with that gas limit, its hash stored first; continue
+    # cannot serve (a refused simulation or gas fit included), or decided before: only gap-fillers from here
+    store the gap-filler's hash (pool_nonce_tx) first, also when the fee cap keeps it unsent; replace at n with it
+    once the cap allows; no report; keep tracking every hash of n; continue          # settlement classifies
 if s.work.meta is Some(m):
     v = metaNonce(m.from, m.batch)          ; on RPC error: no bump this round, continue   (fail closed)
     if v > m.nonce:                                   # consumed — before EVERY bump

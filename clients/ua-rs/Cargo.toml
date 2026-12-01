@@ -16,7 +16,7 @@ shake = { version = "0.1.0", default-features = false }
 # crypto-bigint 0.5.5: ZF frost-secp256k1 =3.0.0 (k256 0.13, its latest release), feature `signers` only.
 k256 = { version = "0.14.0", default-features = false, features = ["arithmetic", "ecdsa", "schnorr", "hash2curve"] }
 p256 = { version = "0.14.0", default-features = false, features = ["arithmetic", "ecdsa"] }
-sha2 = "0.11.2"
+sha2 = "0.11"
 # ark-ff's `DefaultFieldHasher` (BLS12-381 hash to curve, src/verify.rs) takes a digest 0.10 hasher: SHA-256 of
 # sha2 0.10 there only (the version ed25519-dalek 2 / frost-secp256k1 / schnorrkel keep in the lock). ARCH-POS-30 exception:
 # held by ark-ff 0.6.0 (digest ^0.10, its newest release); ends with an ark-ff release on digest 0.11; review by 2027-02-28

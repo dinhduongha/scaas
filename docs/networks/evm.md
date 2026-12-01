@@ -365,6 +365,12 @@ state gas) exceeds 2^24, up to about 115.7 M simulated for the largest implement
 
 **Change (owner 2026-11-03, [CTR-GOV-19](../decisions.md#ctr-gov-19--build-first-on-the-scaas-testnet-at-a-higher-code-size-ceiling-reduce-later)):** the SCaaS testnet runs every Amsterdam EIP but EIP-7954, by removing `eip7954TransitionTimestamp` from its chainspec, because with EIP-7954 active the code limit is 65,536 B whatever `maxCodeSize` says (`pqz-core/nethermind/runs/2026-11-03-code-size-probe.txt`). `maxCodeSize` is `0x20000` (131,072 B); the init code limit is then 262,144 B, measured. The SCaaS mainnet (22777) stays the owner's at launch. Every other chain keeps the rule above. Status: **BUILT, executed 2026-11-04** (SCaaS testnet reset 1, owner's go; `patch-chainspec.py --testnet-reset`, governance T16 `52ef7d22`, `55a97e0e`, refusing every chain but the SCaaS testnet): image `2.2.0-pqz7`, genesis unchanged `0xf1f491ab…3164`; 65,537 B and 119,800 B deploy at a 200 M block, `WrappedPqzToken` (72,160 B) is deployed; `pqz-core/nethermind/chain/RUNBOOK.md` "Code size 128 KiB on the SCaaS testnet: reset 1", `smartcontracts/evm/runs/2026-11-04-testnet-reset1-7622.txt`.
 
+**Change (owner 2026-11-30; SPECIFIED):** every EVM chain that runs these contracts has EIP-2537 (the BLS12-381
+precompiles `0x0b`–`0x11`), on top of the Glamsterdam rule above and for a contract deployed under [NET-EVM-18](#NET-EVM-18)
+too; a chain without it is not a deployment target, so no EVM software path for BLS12-381 is built (classical Zether, its
+pool, BLS multi-signatures). Glamsterdam includes it (EIP-2537 shipped in Prague). The deploy check that probes the
+precompiles before a release is PLANNED (with `forkcheck.py`'s checks).
+
 <a id="NET-EVM-18"></a>**NET-EVM-18** — **On a chain without the Amsterdam fork a contract deploys only when its `amsterdam`
 build fits that chain** (owner 2026-11-21, ARCH-POS-19 Q1, per contract; the five conditions a controller call of
 [ARCH-POS-20](../decisions.md#ARCH-POS-20) C5, revised after the review; the five checks **BUILT** on branch `chains-arweave`

@@ -8,7 +8,7 @@
   docs_check.py facts extract [--reset]   (keeps existing dispositions unless --reset)
   docs_check.py facts check [--area A] | facts trace SOURCE
   docs_check.py paths                     no machine path in a tracked text file of the repo (the parent of --docs)
-  docs_check.py consumer                  no consumer name in scaas-node/src or scaas-node/tests (tracked files)
+  docs_check.py consumer                  no consumer name in scaas-node/{src,tests}, smartcontracts/ton/{contracts,tests}
   --docs DIR                              docs root (default: <repo>/docs; tests use a temp tree)
 
 A check whose inputs do not exist yet (Phase 0: no decisions.md, no component docs) prints "pending" and
@@ -1056,9 +1056,10 @@ def cmd_paths():
 
 # ---------------------------------------------------------------------------------------------- consumer names
 # AGENTS.md "The node is open": no consumer name in the node's code (owner 2026-11-18, the pull client renamed
-# external_pull). Tracked files under scaas-node/src and scaas-node/tests; scaas-node/legacy/ is not scanned. The one
+# external_pull) nor in the TON contracts and their tests (review X-7). Tracked files under CONSUMER_DIRS; a legacy/
+# directory is not scanned. The one
 # allowed form is the HTTP header the pull source's /json/2 API reads, a wire name the node cannot choose.
-CONSUMER_DIRS = ("scaas-node/src/", "scaas-node/tests/")
+CONSUMER_DIRS = ("scaas-node/src/", "scaas-node/tests/", "smartcontracts/ton/contracts/", "smartcontracts/ton/tests/")
 CONSUMER_NAME = re.compile(r"od" + r"oo", re.I)  # split: this file must not match itself
 CONSUMER_WIRE = re.compile(r"X-Od" + r"oo-Database")
 
@@ -1077,7 +1078,7 @@ def cmd_consumer():
             if m:
                 hits += 1
                 print(f"  ERROR: {f}:{n}: consumer name {m.group(0)!r}")
-    print(f"consumer: {hits} consumer name(s) in scaas-node/src and scaas-node/tests")
+    print(f"consumer: {hits} consumer name(s) in {', '.join(d.rstrip('/') for d in CONSUMER_DIRS)}")
     return 1 if hits else 0
 
 

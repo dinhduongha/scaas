@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// Mandate (R25 on TON): funds sit in the Mandate's own jetton wallet; a delegate key (Odoo custody, ed25519)
+// Mandate (R25 on TON): funds sit in the Mandate's own jetton wallet; a delegate key (ed25519)
 // signs payments within per-payment / per-period caps to listed payees until expiry; each payRef pays once.
 // The owner revokes or withdraws with TON Connect-signed ops on the Mandate's own lanes.
 // Ported 1:1 from legacy/tact/contracts/mandate.tact. Its own wallet is derived from the wallet code's hash and
@@ -259,6 +259,11 @@ fun Mandate.laneNext(self, lane: int): int {
 
 get fun get_state(): MandateState {
     return Mandate.load().st;
+}
+
+/// The wallet code fixed at deploy, hash and depth (review T-4).
+get fun get_code_set(): WalletCodeRef {
+    return Mandate.load().wallet;
 }
 
 get fun get_wallet(): address {

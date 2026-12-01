@@ -280,7 +280,7 @@ impl Reader<'_> {
 /// Single-root BOC (`b5ee9c72`), no index, no CRC.
 pub fn boc_serialize(root: &Arc<Cell>) -> Vec<u8> {
     // Order: DFS pre-order (de-duplicated), then stable-sorted by the longest distance from the root so every
-    // cell comes after all its parents — the same order @ton/core and fam_ton.py produce for these trees.
+    // cell comes after all its parents — the same order @ton/core produces for these trees.
     let mut seen: Vec<Arc<Cell>> = Vec::new();
     let mut level: HashMap<[u8; 32], usize> = HashMap::new();
     fn walk(
@@ -729,7 +729,7 @@ pub fn pubkey_from_state_init(si: &Arc<Cell>, owner: &Addr) -> Result<[u8; 32]> 
     d.b256()
 }
 
-/// The connector's signature JSON (`ton.js` / ExternalPull `fam_ton.parse_signature`).
+/// The connector's signature JSON (`ton.js` / the ExternalPull connector's parser).
 #[derive(Debug, Clone)]
 pub enum Auth {
     TonConnect {
@@ -953,6 +953,24 @@ pub const EV_RELAY_FEE_PAID: u128 = 0x9b1c0d05;
 pub const EV_RELAY_FEE_REFUNDED: u128 = 0x9b1c0d06;
 /// The served fee-less entries (relayfee.tolk `servedCall`): the wallet's `revoke` / `set_key`, the Mandate's `revoke`.
 const SERVED_OPS: [u8; 2] = [4, 5];
+/// The router's `MAX_CALL_CELLS` (relayfee.tolk): the largest relayed call in distinct cells. Above it the router
+/// refuses the RelayCall (`E_RELAY_SHAPE`); the node refuses the job first, so a lane never pays that refusal.
+const MAX_CALL_CELLS: usize = 64;
+
+/// Whether `c` has at most `max` distinct cells, counted as TVM's `CDATASIZE` counts them (one per distinct hash).
+fn cells_at_most(c: &Arc<Cell>, max: usize) -> bool {
+    let mut seen = std::collections::HashSet::new();
+    let mut todo = vec![c];
+    while let Some(x) = todo.pop() {
+        if seen.insert(x.hash()) {
+            if seen.len() > max {
+                return false;
+            }
+            todo.extend(x.refs());
+        }
+    }
+    true
+}
 /// The `deadline` the node sets on a `RelayCall`: inside the router's `RELAY_TIMEOUT` (3,600 s).
 const RELAY_DEADLINE_S: u64 = 600;
 /// A sent `RelayRefund` that has not settled the escrow after this long is sent again.
@@ -1281,6 +1299,9 @@ pub fn relay_fee_job(
         bail!("op.extra.target_code / target_data do not derive op.extra.target");
     }
     let call = boc("call")?;
+    if !cells_at_most(&call, MAX_CALL_CELLS) {
+        bail!("op.extra.call is above {MAX_CALL_CELLS} cells (the router refuses it)");
+    }
     let mut cs = call.parser();
     let inner = (cs.uint(32).ok() == Some(OP_SIGNED))
         .then(|| call.refs().first().cloned())
@@ -1846,7 +1867,7 @@ pub struct TonAdapter {
     attach: u128,
     forward: u128,
     /// master ⇒ its jetton wallet code (hash, depth), `None` = not a jetton master; immutable, one call per master.
-    codes: RwLock<HashMap<Addr, Option<WalletCode>>>,
+    codes: RwLock<HashMap<Addr, WalletCode>>,
     relay_fee: RelayFeePolicy,
     /// escrow key ⇒ when this node last sent its `RelayRefund` (one in flight per escrow).
     refunds: RwLock<HashMap<[u8; 32], u64>>,
@@ -1933,10 +1954,11 @@ impl TonAdapter {
     }
 
     /// Wallet code of a registered master (`get_jetton_data`, cached). A contract that answers with a non-zero
-    /// exit code is not a jetton master (e.g. a Mandate ExternalPull registered): `None`, never a stall.
+    /// exit code is not a jetton master (e.g. a Mandate ExternalPull registered): `None`, never a stall. Only a code is
+    /// cached: `None` is asked again, so a master not yet deployed or one wrong answer does not disable it (review E-4).
     async fn wallet_code(&self, master: &Addr) -> Result<Option<WalletCode>> {
         if let Some(c) = self.codes.read().ok().and_then(|m| m.get(master).copied()) {
-            return Ok(c);
+            return Ok(Some(c));
         }
         let v = self
             .api
@@ -1955,8 +1977,8 @@ impl TonAdapter {
             }
             _ => None,
         };
-        if let Ok(mut m) = self.codes.write() {
-            m.insert(*master, code);
+        if let (Some(c), Ok(mut m)) = (code, self.codes.write()) {
+            m.insert(*master, c);
         }
         Ok(code)
     }
@@ -4661,6 +4683,22 @@ mod tests {
         .unwrap()
     }
 
+    /// Review E-4: "not a jetton master" is never cached; a code is (one getter run for two reads).
+    #[tokio::test]
+    async fn ton_wallet_code_caches_only_a_code() {
+        let (url, shared) = fake_api_shared(Fake::default()).await;
+        let ad = adapter(&url);
+        assert_eq!(ad.wallet_code(&MASTER).await.unwrap(), None);
+        let code = wallet_code(&vectors());
+        shared.lock().unwrap().getters = relay_getters();
+        let want = Some((code.hash(), code.depth()));
+        assert_eq!(ad.wallet_code(&MASTER).await.unwrap(), want);
+        shared.lock().unwrap().getters.clear();
+        assert_eq!(ad.wallet_code(&MASTER).await.unwrap(), want);
+        let ran = shared.lock().unwrap().ran.clone();
+        assert_eq!(ran, ["get_jetton_data", "get_jetton_data"]);
+    }
+
     /// The Mandate target: a code other than the jetton wallet's, owned by the payer.
     fn mandate_init() -> (Arc<Cell>, Arc<Cell>, Addr) {
         target_of(Builder::new().uint(0x3a4d, 16).end().unwrap())
@@ -4707,6 +4745,11 @@ mod tests {
 
     /// A served call: a `SignedOp` whose MetaOp is `op` (5 = set_key) with `relayer`.
     fn served_call(op: u8, relayer: Option<&Addr>) -> Arc<Cell> {
+        served_call_params(op, relayer, None)
+    }
+
+    /// `served_call` with `params` (a revoke or a `set_key` clear ignores them).
+    fn served_call_params(op: u8, relayer: Option<&Addr>, params: Option<Arc<Cell>>) -> Arc<Cell> {
         let a = Addr {
             wc: 0,
             hash: [0x61; 32],
@@ -4740,7 +4783,7 @@ mod tests {
         signed_op_body(
             &m,
             &Builder::new().uint(0, 8).end().unwrap(),
-            None,
+            params,
             None,
             &a,
             0,
@@ -4827,6 +4870,29 @@ mod tests {
             master: MASTER,
             deadline,
         }
+    }
+
+    /// Review X-4: the node's `MandatePay` is the frozen layout golden (`ton-layouts.json`, inputs of `tests/layouts.ts`:
+    /// op = an 8-bit cell 5, signature 64 × 0x5e, response 0:88…88), byte for byte.
+    #[test]
+    fn ton_mandate_pay_layout_golden() {
+        let p = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../smartcontracts/ton/vectors/ton-layouts.json"
+        );
+        let v: Value =
+            serde_json::from_str(&std::fs::read_to_string(p).expect("layouts")).expect("json");
+        let golden = cell(&v, "/messages/MandatePay");
+        let body = mandate_pay_body(
+            &Builder::new().uint(5, 8).end().unwrap(),
+            &[0x5e; 64],
+            &Addr {
+                wc: 0,
+                hash: [0x88; 32],
+            },
+        )
+        .unwrap();
+        assert_eq!(body.hash(), golden.hash());
     }
 
     /// Rule 2: the router's `ref`, escrow key and message bodies, byte for byte the contract's (@ton/core vectors).
@@ -4982,6 +5048,37 @@ mod tests {
             &relay_job_with(25, served_call(4, None), |_| {}).0
         )
         .is_ok());
+        // review T-1: a call above the router's MAX_CALL_CELLS distinct cells (unused params) is refused first
+        let padded = |n: usize| {
+            let base = served_call(5, None);
+            let mut seen = std::collections::HashSet::new();
+            let mut todo = vec![base.clone()];
+            while let Some(x) = todo.pop() {
+                if seen.insert(x.hash()) {
+                    todo.extend(x.refs().iter().cloned());
+                }
+            }
+            let mut p: Option<Arc<Cell>> = None;
+            for i in 0..n - seen.len() {
+                let b = Builder::new().uint(0x7a11 + i as u128, 32);
+                p = Some(match p {
+                    Some(c) => b.reference(c).end().unwrap(),
+                    None => b.end().unwrap(),
+                });
+            }
+            served_call_params(5, None, p)
+        };
+        assert!(cells_at_most(&padded(MAX_CALL_CELLS), MAX_CALL_CELLS));
+        assert!(!cells_at_most(&padded(MAX_CALL_CELLS + 1), MAX_CALL_CELLS));
+        let at = relay_job_with(25, padded(MAX_CALL_CELLS), |_| {});
+        assert!(relay_fee_job(&policy(), -239, &at.2, &at.0).is_ok());
+        assert_eq!(
+            err(
+                &relay_job_with(25, padded(MAX_CALL_CELLS + 1), |_| {}).0,
+                &policy()
+            ),
+            "op.extra.call is above 64 cells (the router refuses it)"
+        );
         let with = |k: &str, val: Value| {
             let mut x = o.clone();
             x["extra"][k] = val;
