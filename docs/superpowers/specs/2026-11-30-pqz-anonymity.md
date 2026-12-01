@@ -48,18 +48,8 @@ are §18.
 
 **Split by layer** (owner 2026-12-01): this file is the overview; each layer has a file of its own, built and reviewed
 on its own, bottom-up (PQP-107). Rule ids and section numbers are unchanged across the files; a section split between
-files keeps its number in each, and `§n` names the section in the file the table gives. "Pool" below names the on-chain
+files keeps its number in each, and `§n` names the section in the file §0's table gives. "Pool" below names the on-chain
 objects of the token property (`pqzPool`, its entries, state and views), not the feature.
-
-| File | Layer | Sections and rules |
-|---|---|---|
-| this file | overview | §0 coverage and build order (PQP-107); §1 rulings; §2 scope; §12 security; §13 privacy; §15 vectors (PQP-119); §16 flows; §17 controller calls; §18 open questions; §19 the node and the verifier service (PQP-62, PQP-63, PQP-94, PQP-95, PQP-106); §22 operations (PQP-120) |
-| [core](2026-11-30-pqz-anonymity-core.md) | L0 core mathematics (`pqz-core`) | §5 (PQP-10 … PQP-12); §7 (PQP-40, PQP-41, the relations); §8 (PQP-52); §25 (PQP-111) |
-| [verify](2026-11-30-pqz-anonymity-verify.md) | L1 verification (the precompile; the verifier service linked) | §8 (PQP-50, PQP-51, PQP-53) |
-| [contract](2026-11-30-pqz-anonymity-contract.md) | L2 contract (EVM; the other families PLANNED) | §3 (PQP-1 … PQP-3); §4 (PQP-4 … PQP-9); §6 (PQP-20 … PQP-42); §9 (PQP-60, PQP-61); §10, the rows; §11 (PQP-70, PQP-71); §14 (PQP-80, PQP-81); §23 (PQP-108); §24 (PQP-109, PQP-110); §6.7 (PQP-124) |
-| [ua-rs](2026-11-30-pqz-anonymity-ua-rs.md) | L3 `ua-rs` and the other signers | §9 (PQP-64); §14 (PQP-90); §26 (PQP-112 … PQP-115) |
-| [sdk](2026-11-30-pqz-anonymity-sdk.md) | L4 the SDK | §10, the SDK's pricing; §14 (PQP-91 … PQP-93); §20 (PQP-96 … PQP-105, OPEN); §27 (PQP-116 … PQP-118) |
-| [clients](2026-11-30-pqz-anonymity-clients.md) | app cores, CLI, bindings, clients (frames) | §28 (PQP-121 … PQP-123) |
 
 ## 0. Layer coverage and build order (SPECIFIED)
 
@@ -70,29 +60,79 @@ file opens with its interface to the layer below and what it offers the layer ab
 mathematics (`pqz-core`: `pqzh`'s relations and circuits, `stmt`'s statement builder, the transcripts, the hash
 constants, prove and verify, the vectors); L1 verification (the chain-side precompile `pqz-core/nethermind` through
 `pqz-ffi` for `PRECOMPILE`, the verifier service for `OFFCHAIN`, both over L0's verify); L2 the contract; L3 `ua-rs`
-and the other signers; L4 the SDK; then the app cores, the CLI, the bindings and the clients; the node a side service.
+and the other signers; L4 the SDK; L5 the app cores; L6 the CLI and the bindings; L7 the clients; the node a side service.
 **Build order (b)** (owner 2026-12-01, replacing (a)): each layer built once the layer below is merged and reviewed
 clean, and none while its file is missing: L0, then L1, then the contract with its proof-carrying tests from the start,
-then `ua-rs`, the SDK and the rest. The GovernanceRouter's exclusion op ([CTR-GOV-34](../../decisions.md#CTR-GOV-34))
+then `ua-rs`, the SDK, the app cores, the CLI and bindings, the clients. The GovernanceRouter's exclusion op ([CTR-GOV-34](../../decisions.md#CTR-GOV-34))
 lands before or with the contract layer. The node and the verifier service are each built in its own round against its
 own spec ([ARCH-POS-35](../../decisions.md#ARCH-POS-35)); the vectors (PQP-119) and operations (PQP-120) cross every
 layer.
 
-| Layer | Covered by (or PLANNED / N/A: reason) |
-|---|---|
-| L0 core: `pqz-core` (`params/sets`, `pqzh`, `stmt`, `ffi`) | [core](2026-11-30-pqz-anonymity-core.md): PQP-10 … PQP-12, PQP-40, PQP-41, §7's relations, PQP-52, PQP-111 |
-| L0 core: `zether-prover` | N/A: no Zether code (PQZ ≠ Zether) |
-| L1 verification: the precompile `pqz-core/nethermind` (`PRECOMPILE`) | [verify](2026-11-30-pqz-anonymity-verify.md): PQP-50, PQP-51, PQP-53 |
-| L1 verification: the verifier service (`OFFCHAIN`) | §19: PQP-62, PQP-63 and PQP-95's verifier rows, written in the [verifier-service spec](2026-11-30-pqz-verifier-service.md) (`pqz-offchain` = L0's verify) |
-| L2 contract: EVM | [contract](2026-11-30-pqz-anonymity-contract.md): PQP-1 … PQP-9, PQP-20 … PQP-42, PQP-60, PQP-61, §10's rows, PQP-70, PQP-71, PQP-80, PQP-81, PQP-109, PQP-110 (the router op of [CTR-GOV-34](../../decisions.md#CTR-GOV-34)), PQP-124 |
-| L2 contract: Soroban, Solana, NEAR, Algorand, Move (Aptos, Sui), TON, Cosmos | PLANNED, [PQP-108](2026-11-30-pqz-anonymity-contract.md#PQP-108): no family but EVM has a PQZ kind; each takes these rules in its own PQZ round |
-| L3 `ua-rs` and the other signers | [ua-rs](2026-11-30-pqz-anonymity-ua-rs.md): PQP-64, PQP-90, PQP-112 … PQP-115; `clientkeys` as the reference of the byte rows, PQP-119 |
-| L4 SDK | [sdk](2026-11-30-pqz-anonymity-sdk.md): §10's pricing, PQP-91 … PQP-93, PQP-116 … PQP-118; the client toward the verifier service PQP-96 … PQP-105 (OPEN, not reviewed) |
-| app cores | [clients](2026-11-30-pqz-anonymity-clients.md): PQP-121 (frame) |
-| CLI, bindings, clients | [clients](2026-11-30-pqz-anonymity-clients.md): PQP-122, PQP-123 (frames); the signer's wrappers PQP-115 |
-| node (side service) | §19: PQP-94 and PQP-95's node rows, written in the node spec ([NODE-JOB-30](../../node/job-api.md#NODE-JOB-30) … [NODE-JOB-36](../../node/job-api.md#NODE-JOB-36), [NODE-STO-11](../../node/store.md#NODE-STO-11)); PQP-106 OPEN: the node's side of PQP-98, PQP-99, PQP-104 and PQP-105 is not aligned |
-| vectors + `clientkeys` (every layer) | §15, PQP-119 |
-| operations: deploy, catalogue release, gas rows | §22, PQP-120; the figures §10 (contract), their use PQP-118 (SDK) |
+**The layers** (one picture, one table; colours by spec status, the second line the review status):
+
+```mermaid
+flowchart BT
+    X["`Cross-layer: vectors + clientkeys (PQP-119); operations: deploy, catalogue, gas rows (PQP-120)
+    not reviewed`"]
+    L0["`L0 core mathematics: -core.md
+    Fable L0/L1 review in progress`"]
+    L1["`L1 verification, precompile: -verify.md
+    Fable L0/L1 review in progress`"]
+    VS["`L1 verifier service (OFFCHAIN): its own spec
+    reviewed R1 to R30`"]
+    L2["`L2 contract: -contract.md
+    round 1 fixed, re-review pending`"]
+    L3["`L3 ua-rs: -ua-rs.md
+    not reviewed`"]
+    L4["`L4 SDK: -sdk.md
+    not reviewed`"]
+    L5["`L5 app cores: -app.md
+    not reviewed`"]
+    L6["`L6 CLI and bindings: -cli-bindings.md
+    not reviewed`"]
+    L7["`L7 clients: -clients.md
+    not reviewed`"]
+    N["`node, side service: node spec and section 19
+    reviewed in its own round`"]
+    L1 -->|built on| L0
+    VS -->|built on| L0
+    L2 -->|built on| L1
+    L2 -.->|OFFCHAIN verdicts| VS
+    L3 -->|built on| L2
+    L4 -->|built on| L3
+    L5 -->|built on| L4
+    L6 -->|built on| L4
+    L7 -->|built on| L6
+    N -.->|relays to| L2
+    X -.- L0 & L1 & L2 & L3 & L4 & L5 & L6 & L7
+    subgraph Legend
+        S1[SPECIFIED]
+        S2[FRAME]
+        S3[PLANNED]
+    end
+    classDef specified fill:#d8f0dc,stroke:#2e7d32,color:#000
+    classDef frame fill:#fff3c4,stroke:#b58900,color:#000
+    classDef planned fill:#f6d5d5,stroke:#b71c1c,color:#000
+    class L0,L1,VS,L2,L3,L4,N,X,S1 specified
+    class L5,L6,L7,S2 frame
+    class S3 planned
+```
+
+| Layer | File | Sections, rule ids | Spec status | Depends on | Build when | Review status |
+|---|---|---|---|---|---|---|
+| L0 core mathematics (`pqz-core`) | [core](2026-11-30-pqz-anonymity-core.md) | §5, §7, §8 part, §25: PQP-10 … PQP-12, PQP-40, PQP-41, PQP-52, PQP-111 | SPECIFIED | — | first | Fable L0/L1 review in progress |
+| L1 verification: the precompile (`PRECOMPILE`) | [verify](2026-11-30-pqz-anonymity-verify.md) | §8: PQP-50, PQP-51, PQP-53 | SPECIFIED | L0 (`pqz-ffi` verify, ids) | L0 merged | Fable L0/L1 review in progress |
+| L1 verification: the verifier service (`OFFCHAIN`) | [verifier-service spec](2026-11-30-pqz-verifier-service.md); §19 here | PQP-62, PQP-63, PQP-95 (D-V rows) | SPECIFIED, in its own spec (ARCH-POS-35) | L0 (`pqz-offchain`) | its own round | spec reviewed (R1 … R30, PR #44) |
+| L2 contract: EVM | [contract](2026-11-30-pqz-anonymity-contract.md) | §3, §4, §6, §9, §10, §11, §14 part, §23, §24: PQP-1 … PQP-9, PQP-20 … PQP-42, PQP-60, PQP-61, PQP-70, PQP-71, PQP-80, PQP-81, PQP-108 … PQP-110, PQP-124 | SPECIFIED | L1, L0; the router op of [CTR-GOV-34](../../decisions.md#CTR-GOV-34) | L1 merged, the router op with it | round 1 fixed (`4bf32d340`), re-review pending |
+| L2 contract: other families | [PQP-108](2026-11-30-pqz-anonymity-contract.md#PQP-108) | PQP-108 | PLANNED: no PQZ kind outside EVM; each family's PQZ round | — | that round | — |
+| L3 `ua-rs` and the other signers | [ua-rs](2026-11-30-pqz-anonymity-ua-rs.md) | §9 part, §14 part, §26: PQP-64, PQP-90, PQP-112 … PQP-115 | SPECIFIED | L2 (structs, purposes), L0 (prove) | L2 merged | not reviewed |
+| L4 SDK | [sdk](2026-11-30-pqz-anonymity-sdk.md) | §10 part, §14 part, §20, §27: PQP-91 … PQP-93, PQP-96 … PQP-105, PQP-116 … PQP-118 | SPECIFIED; §20 OPEN | L3, L2 (views), node, verifier service | L3 merged | not reviewed |
+| L5 app cores | [app](2026-11-30-pqz-anonymity-app.md) | §28 part: PQP-121 | FRAME | L4 | L4 merged | not reviewed |
+| L6 CLI and bindings | [cli-bindings](2026-11-30-pqz-anonymity-cli-bindings.md) | §28 part: PQP-122, PQP-125 | FRAME | L4 | L4 merged | not reviewed |
+| L7 clients (scaas-app, TUI) | [clients](2026-11-30-pqz-anonymity-clients.md) | §28 part: PQP-123 | FRAME | L6, L3 (display) | L6 merged | not reviewed |
+| node (side service) | §19 here; [NODE-JOB-30](../../node/job-api.md#NODE-JOB-30) … NODE-JOB-36, [NODE-STO-11](../../node/store.md#NODE-STO-11) | PQP-94, PQP-95 (D-N rows), PQP-106 | SPECIFIED in the node spec; PQP-106 OPEN | L2 | its own round | reviewed in its own round; PQP-106 not reviewed |
+| cross-layer: vectors + `clientkeys` | §15 here | PQP-119 | SPECIFIED | every layer | with each layer | not reviewed |
+| cross-layer: operations (deploy, catalogue, gas rows) | §22 here | PQP-120 | SPECIFIED | every layer | with each layer | not reviewed |
 
 ## 1. Rulings this spec follows (owner; not reopened)
 

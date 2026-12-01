@@ -5,8 +5,8 @@
 privacy (§12), the vectors (§14) and the controller calls. Rule ids and section numbers are the design's, unchanged.
 Zether ≠ PQZ.
 **Layer order** (owner 2026-12-01, correcting ARCH-POS-22's list: the mathematics is below the contract): L0 core
-→ L1 verification → L2 contract → L3 `ua-rs` → L4 SDK → app cores → CLI, bindings, clients; the node a side
-service.
+→ L1 verification → L2 contract → L3 `ua-rs` → L4 SDK → L5 app cores →
+L6 CLI and bindings → L7 clients; the node a side service.
 
 - **Consumes (the layer below):** the [contract](2026-11-30-zether-anonymity-contract.md)'s statement and signed structs
   with their type strings (§5), `PURPOSE_ZETHER_POOL`, the payment KEM record (ZAP-54) and the delivery record (ZAP-55);
@@ -144,4 +144,4 @@ ZAP-74 on a key handle; the payment request's issuance check (ZAP-53's same-seed
 `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`, `ua-dart-frb`) adds the builders, digests and signing calls beside its
 Zether calls (a facade adds custody and the ABI, no cryptography, [CLI-UAL-06](../../clients/ua-libraries.md#CLI-UAL-06))
 and reads ZAP-79's typed, derivation and delivery rows in its test. An app reaches these calls through the SDK's
-generated bindings ([CLI-SDK-12](../../clients/scaas-sdk.md#CLI-SDK-12); ZAP-83).
+generated bindings ([CLI-SDK-12](../../clients/scaas-sdk.md#CLI-SDK-12); ZAP-86).

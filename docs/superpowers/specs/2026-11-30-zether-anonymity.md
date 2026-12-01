@@ -20,19 +20,9 @@ source named; **[estimate]** arithmetic over those. A point the rulings do not s
 
 **Split by layer** (owner 2026-12-01): this file is the overview; each layer has a file of its own, built and reviewed
 on its own, bottom-up (ZAP-71). Rule ids and section numbers are unchanged across the files; a section split between
-files keeps its number in each, and `§n` names the section in the file the table gives. "Pool" below names the on-chain
+files keeps its number in each, and `§n` names the section in the file §0's table gives. "Pool" below names the on-chain
 objects of the token property (`zetherPool`, its entries, state and views), not the feature. Every `ZAP-n` rule now
 has its anchor.
-
-| File | Layer | Sections and rules |
-|---|---|---|
-| this file | overview | §0 coverage and build order (ZAP-71); §1 rulings; §2 scope; §11 security (ZAP-49 … ZAP-51); §12 privacy; §13 the node (ZAP-57, ZAP-58); §14 vectors (ZAP-79); §15 flows; §16 controller calls; §17 open questions; §18 operations (ZAP-80) |
-| [core](2026-11-30-zether-anonymity-core.md) | L0 core mathematics (`zether-prover`) | §6 (ZAP-27 … ZAP-37, ZAP-64); §7 (ZAP-38 … ZAP-40, ZAP-65, ZAP-67, ZAP-68, ZAP-70); §8 (ZAP-41 … ZAP-43); §20 (ZAP-73) |
-| — | L1 verification | no file: EIP-2537 on the chain (ruling 12), no new precompile, no verifier service; the Solidity verifiers are L2's |
-| [contract](2026-11-30-zether-anonymity-contract.md) | L2 contract (EVM; the other families PLANNED) | §3 (ZAP-1 … ZAP-3); §4 (ZAP-4 … ZAP-14); §5 (ZAP-15 … ZAP-26, ZAP-61 … ZAP-63, ZAP-66, ZAP-69, ZAP-84, ZAP-85); §9 (ZAP-44 … ZAP-47); §10 (ZAP-48); §13 (ZAP-54, ZAP-55); §19 (ZAP-72) |
-| [ua-rs](2026-11-30-zether-anonymity-ua-rs.md) | L3 `ua-rs` and the other signers | §13 (ZAP-53); §21 (ZAP-74 … ZAP-76) |
-| [sdk](2026-11-30-zether-anonymity-sdk.md) | L4 the SDK | §12 (ZAP-52); §13 (ZAP-56, ZAP-59, ZAP-60); §22 (ZAP-77, ZAP-78) |
-| [clients](2026-11-30-zether-anonymity-clients.md) | app cores, CLI, bindings, clients (frames) | §23 (ZAP-81 … ZAP-83) |
 
 ## 0. Layer coverage and build order (SPECIFIED)
 
@@ -43,27 +33,73 @@ layer file opens with its interface to the layer below and what it offers the la
 core mathematics (`zether-prover`: the circuits, the Σ links, the transcripts, Poseidon, the setup and the key
 generator, prove, the vectors); L1 verification: EIP-2537 on the chain, no new precompile and no verifier service (no
 file; the Solidity verifiers and key libraries are the contract's); L2 the contract; L3 `ua-rs` and the other signers;
-L4 the SDK; then the app cores, the CLI, the bindings and the clients; the node a side service. **Build order (b)**
+L4 the SDK; L5 the app cores; L6 the CLI and the bindings; L7 the clients; the node a side service. **Build order (b)**
 (owner 2026-12-01, replacing (a)): each layer built once the layer below is merged and reviewed clean, and none while
 its file is missing: L0, then the contract with its verifying-key libraries and proof-carrying tests from the start,
-then `ua-rs`, the SDK and the rest. The GovernanceRouter's exclusion op ([CTR-GOV-34](../../decisions.md#CTR-GOV-34))
+then `ua-rs`, the SDK, the app cores, the CLI and bindings, the clients. The GovernanceRouter's exclusion op ([CTR-GOV-34](../../decisions.md#CTR-GOV-34))
 lands before or with the contract layer. The node is built in its own round ([ARCH-POS-35](../../decisions.md#ARCH-POS-35));
 the vectors (ZAP-79) and operations (ZAP-80) cross every layer.
 
-| Layer | Covered by (or PLANNED / N/A: reason) |
-|---|---|
-| L0 core: `zether-prover` | [core](2026-11-30-zether-anonymity-core.md): ZAP-27 … ZAP-43, ZAP-64, ZAP-65, ZAP-67, ZAP-68, ZAP-70, ZAP-73 |
-| L0 core: `pqz-core` | N/A: Zether ≠ PQZ |
-| L1 verification | EIP-2537 on the chain (ruling 12), no change: no precompile of ours (`pqz-core/nethermind` N/A) and no verifier service (every proof is verified on chain by the contract's verifiers, ZAP-36, ZAP-37) |
-| L2 contract: EVM | [contract](2026-11-30-zether-anonymity-contract.md): ZAP-1 … ZAP-26, ZAP-44 … ZAP-48, ZAP-54, ZAP-55, ZAP-61 … ZAP-63, ZAP-66, ZAP-69, ZAP-84, ZAP-85; the shared Zether code changes of §2; the verifiers over L0's keys (ZAP-9) |
-| L2 contract: Soroban, Solana, NEAR, Algorand, Move (Aptos, Sui), TON, Cosmos | PLANNED, [ZAP-72](2026-11-30-zether-anonymity-contract.md#ZAP-72): Soroban with classical Zether's `zether-soroban` round; the others have no classical Zether kind |
-| L3 `ua-rs` and the other signers | [ua-rs](2026-11-30-zether-anonymity-ua-rs.md): ZAP-53, ZAP-74 … ZAP-76; `clientkeys` as the reference of the byte rows, ZAP-79 |
-| L4 SDK | [sdk](2026-11-30-zether-anonymity-sdk.md): ZAP-52, ZAP-56, ZAP-59, ZAP-60, ZAP-77, ZAP-78 |
-| app cores | [clients](2026-11-30-zether-anonymity-clients.md): ZAP-81 (frame) |
-| CLI, bindings, clients | [clients](2026-11-30-zether-anonymity-clients.md): ZAP-82, ZAP-83 (frames); the signer's wrappers ZAP-76 |
-| node (side service) | §13: ZAP-57 (the requirement), ZAP-58 (PLANNED); the node spec carries no rule of this design yet: PLANNED for the node's own round, as the PQZ design's rows were written there |
-| vectors + `clientkeys` (every layer) | §14, ZAP-79 |
-| operations: deploy, catalogue release, gas rows | §18, ZAP-80; the figures §10 (ZAP-48, contract), their use ZAP-78 (SDK) |
+**The layers** (one picture, one table; colours by spec status, the second line the review status):
+
+```mermaid
+flowchart BT
+    X["`Cross-layer: vectors + clientkeys (ZAP-79); operations: deploy, catalogue, gas rows (ZAP-80)
+    not reviewed`"]
+    L0["`L0 core mathematics: -core.md
+    Fable L0 review in progress`"]
+    L1["`L1 verification: EIP-2537 on the chain, no file
+    nothing to review`"]
+    L2["`L2 contract: -contract.md
+    round 1 fixed, re-review pending`"]
+    L3["`L3 ua-rs: -ua-rs.md
+    not reviewed`"]
+    L4["`L4 SDK: -sdk.md
+    not reviewed`"]
+    L5["`L5 app cores: -app.md
+    not reviewed`"]
+    L6["`L6 CLI and bindings: -cli-bindings.md
+    not reviewed`"]
+    L7["`L7 clients: -clients.md
+    not reviewed`"]
+    N["`node, side service: ZAP-57, ZAP-58
+    not reviewed`"]
+    L2 -->|built on| L1
+    L2 -->|built on| L0
+    L3 -->|built on| L2
+    L4 -->|built on| L3
+    L5 -->|built on| L4
+    L6 -->|built on| L4
+    L7 -->|built on| L6
+    N -.->|relays to| L2
+    X -.- L0 & L2 & L3 & L4 & L5 & L6 & L7
+    subgraph Legend
+        S1[SPECIFIED]
+        S2[FRAME]
+        S3[PLANNED]
+    end
+    classDef specified fill:#d8f0dc,stroke:#2e7d32,color:#000
+    classDef frame fill:#fff3c4,stroke:#b58900,color:#000
+    classDef planned fill:#f6d5d5,stroke:#b71c1c,color:#000
+    class L0,L1,L2,L3,L4,X,S1 specified
+    class L5,L6,L7,S2 frame
+    class N,S3 planned
+```
+
+| Layer | File | Sections, rule ids | Spec status | Depends on | Build when | Review status |
+|---|---|---|---|---|---|---|
+| L0 core mathematics (`zether-prover`) | [core](2026-11-30-zether-anonymity-core.md) | §6, §7, §8, §20: ZAP-27 … ZAP-43, ZAP-64, ZAP-65, ZAP-67, ZAP-68, ZAP-70, ZAP-73 | SPECIFIED | — | first | Fable L0 review in progress |
+| L1 verification | — | ruling 12 | no file: EIP-2537 on the chain, no change (no precompile of ours, no verifier service) | — | — | nothing to review |
+| L2 contract: EVM | [contract](2026-11-30-zether-anonymity-contract.md) | §3, §4, §5, §9, §10, §13 part, §19: ZAP-1 … ZAP-26, ZAP-44 … ZAP-48, ZAP-54, ZAP-55, ZAP-61 … ZAP-63, ZAP-66, ZAP-69, ZAP-72, ZAP-84, ZAP-85 | SPECIFIED | L0 (keys, circuits), EIP-2537; the router op of [CTR-GOV-34](../../decisions.md#CTR-GOV-34) | L0 merged, the router op with it | round 1 fixed (`e03758e49`), re-review pending |
+| L2 contract: other families | [ZAP-72](2026-11-30-zether-anonymity-contract.md#ZAP-72) | ZAP-72 | PLANNED: Soroban with `zether-soroban`; no classical Zether kind elsewhere | — | that round | — |
+| L3 `ua-rs` and the other signers | [ua-rs](2026-11-30-zether-anonymity-ua-rs.md) | §13 part, §21: ZAP-53, ZAP-74 … ZAP-76 | SPECIFIED | L2 (structs), L0 (prove) | L2 merged | not reviewed |
+| L4 SDK | [sdk](2026-11-30-zether-anonymity-sdk.md) | §12 part, §13 part, §22: ZAP-52, ZAP-56, ZAP-59, ZAP-60, ZAP-77, ZAP-78 | SPECIFIED | L3, L2 (views), node | L3 merged | not reviewed |
+| L5 app cores | [app](2026-11-30-zether-anonymity-app.md) | §23 part: ZAP-81 | FRAME | L4 | L4 merged | not reviewed |
+| L6 CLI and bindings | [cli-bindings](2026-11-30-zether-anonymity-cli-bindings.md) | §23 part: ZAP-82, ZAP-86 | FRAME | L4 | L4 merged | not reviewed |
+| L7 clients (scaas-app, TUI) | [clients](2026-11-30-zether-anonymity-clients.md) | §23 part: ZAP-83 | FRAME | L6, L3 (display) | L6 merged | not reviewed |
+| node (side service) | §13 here | ZAP-57, ZAP-58 | SPECIFIED as a requirement; PLANNED in the node spec (its own round) | L2 | its own round | not reviewed |
+| cross-layer: vectors + `clientkeys` | §14 here | ZAP-79 | SPECIFIED | every layer | with each layer | not reviewed |
+| cross-layer: operations (deploy, catalogue, gas rows) | §18 here | ZAP-80 | SPECIFIED | every layer | with each layer | not reviewed |
 
 ## 1. Rulings this spec follows (owner; not reopened)
 

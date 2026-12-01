@@ -5,8 +5,8 @@
 privacy (§13), the vectors (§15) and the controller calls. Rule ids and section numbers are the design's, unchanged.
 PQZ ≠ Zether.
 **Layer order** (owner 2026-12-01, correcting ARCH-POS-22's list: the mathematics is below the contract): L0 core
-→ L1 verification → L2 contract → L3 `ua-rs` → L4 SDK → app cores → CLI, bindings, clients; the node a side
-service.
+→ L1 verification → L2 contract → L3 `ua-rs` → L4 SDK → L5 app cores →
+L6 CLI and bindings → L7 clients; the node a side service.
 
 - **Consumes (the layer below):** the [contract](2026-11-30-pqz-anonymity-contract.md)'s typed structs and typehashes
   (PQP-109) and the router op of [CTR-GOV-34](../../decisions.md#CTR-GOV-34), its purposes and signer checks (§6: `PURPOSE_PQZ_POOL`, `UAPqzHolder`), op 1's `PqzAuth`, the
@@ -156,4 +156,4 @@ verdict assembly (PQP-99). Every signer wrapper (`ua-c`, `ua-cxx`, `ua-qt`, `ua-
 `ua-dart-frb`) adds the builders, digests and signing calls beside its PQZ calls (a facade adds custody and the ABI, no
 cryptography, [CLI-UAL-06](../../clients/ua-libraries.md#CLI-UAL-06)) and reads PQP-119's typed, derivation and
 delivery rows in its test. An app does not bind `ua-rs` directly: it reaches these calls through the SDK's generated
-bindings (UniFFI, `flutter_rust_bridge`, [CLI-SDK-12](../../clients/scaas-sdk.md#CLI-SDK-12); PQP-123).
+bindings (UniFFI, `flutter_rust_bridge`, [CLI-SDK-12](../../clients/scaas-sdk.md#CLI-SDK-12); PQP-125).

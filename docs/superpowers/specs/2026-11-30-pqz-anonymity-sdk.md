@@ -5,8 +5,8 @@ design, split by layer (owner 2026-12-01); the overview, [2026-11-30-pqz-anonymi
 holds the rulings, security, privacy, the vectors, the node and verifier-service requirements (§19) and the open
 questions. Rule ids and section numbers are the design's, unchanged. PQZ ≠ Zether.
 **Layer order** (owner 2026-12-01, correcting ARCH-POS-22's list: the mathematics is below the contract): L0 core
-→ L1 verification → L2 contract → L3 `ua-rs` → L4 SDK → app cores → CLI, bindings, clients; the node a side
-service.
+→ L1 verification → L2 contract → L3 `ua-rs` → L4 SDK → L5 app cores →
+L6 CLI and bindings → L7 clients; the node a side service.
 
 - **Consumes (the layer below):** [`ua-rs`](2026-11-30-pqz-anonymity-ua-rs.md)'s derivations, proving, signing,
   sealing and assembly (PQP-112 … PQP-115); the [contract](2026-11-30-pqz-anonymity-contract.md)'s entries, views,

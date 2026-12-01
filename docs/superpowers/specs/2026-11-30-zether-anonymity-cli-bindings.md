@@ -1,0 +1,22 @@
+# Zether anonymity: L6, CLI and bindings
+
+**Status:** FRAME (owner 2026-12-01: one file per layer; a frame says what exists and what it calls, a build plan of
+this layer writes the rest). The overview, [2026-11-30-zether-anonymity.md](2026-11-30-zether-anonymity.md), holds the rulings and §0's table of every layer. Rule ids and
+section numbers are the design's, unchanged. Zether ≠ PQZ.
+**Layer order** (owner 2026-12-01): L0 core → L1 verification → L2 contract → L3 `ua-rs` → L4 SDK → L5 app cores →
+L6 CLI and bindings → L7 clients; the node a side service.
+
+- **Takes from below:** the [SDK](2026-11-30-zether-anonymity-sdk.md)'s calls (ZAP-77) and their named refusals.
+- **Offers above:** the `scaas` CLI's commands and the generated bindings every client links.
+- **Build when:** L4, the SDK layer, is merged (ZAP-71).
+
+## 23. CLI and bindings (part of §23; FRAME)
+
+<a id="ZAP-82"></a>**ZAP-82 — The CLI.** One command per SDK call of ZAP-77, named after it, its options the call's named
+inputs, its `--json` the SDK's API ([CLI-CMD-02](../../clients/scaas-cli.md#CLI-CMD-02)), every refusal a named code and a
+fixed exit code ([CLI-CMD-01](../../clients/scaas-cli.md#CLI-CMD-01)); no secret on the command line; a call the CLI does
+not offer is listed in its excluded list ([CLI-SDK-17](../../clients/scaas-cli.md#CLI-SDK-17)).
+
+<a id="ZAP-86"></a>**ZAP-86 — Bindings** (split from ZAP-83, 2026-12-01). Every call of ZAP-77 is bound by the SDK's generated bindings
+([CLI-SDK-12](../../clients/scaas-sdk.md#CLI-SDK-12)) or named in `clients/scaas-sdk/tests/binding.rs`'s Rust-only list,
+which that test enforces.
