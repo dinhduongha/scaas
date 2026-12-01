@@ -90,8 +90,9 @@ strings, `chainId` and `pqzVerifierEpoch` numbers) or the binary form of VS-7. U
 | `subject` | bytes32 | the party that authenticates the request (VS-3) |
 | `pqzAuth` / `poolAuth` / `requestSig` | `UASig` | exactly the one VS-3 names for the entry |
 
-The class follows from `op.entry` (VS-3); the request carries no class, no fee, no set and no proof-system id: the service
-reads them from the token (VS-18). A field the entry does not name is absent in JSON and zero in ABI; a non-zero value there
+The class follows from `op.entry` (VS-3); the request carries no class, no fee, no set and no proof-system id: the class comes
+from the entry (VS-3), the set from the configured release (VS-19, VS-18 step 3), the proof-system id from the token by entry
+(VS-3), and the fee only inside the rebuilt statement (VS-25). A field the entry does not name is absent in JSON and zero in ABI; a non-zero value there
 is `BAD_REQUEST`.
 
 <a id="VS-2"></a>**VS-2 — The request id** (owner 2026-12-01). `requestId = keccak256(abi.encode(PqzVerifyRequestWire))`
@@ -191,8 +192,9 @@ tuple (for a pool entry its statement view's arguments without `binding`; for `v
 `(bytes32 entryRef,uint256 leg,uint256 amount,uint8 kind,uint64 keyVersion,uint8 subjectRole,uint64 senderCounter)`, the
 last two 0 where unused), so the type string is one per entry: a reader decodes `op.entry` at `Op`'s fixed head first, then
 the whole object by that entry's type, and re-encodes it; an unknown entry, or bytes that do not re-encode to themselves, are
-`BAD_REQUEST`. In JSON, `op.args` is the same tuple by parameter and field names, integers of 64 bits or more as decimal
-strings. `outcome` is 1 `verdict`, 2 `part`, 3 `refusal`. Content types `application/json` and
+`BAD_REQUEST`. In JSON, `op.args` is the same tuple by parameter and field names; every integer of 64 bits or more, in
+`op.args` and outside it (`op.amount`, `op.unwrap.amount`, `op.unwrap.minOut`, the `uint64` fields of VS-1), is a decimal
+string, so no reader loses a bit above 2^53 (the old route alone also takes today's spellings, VS-20). `outcome` is 1 `verdict`, 2 `part`, 3 `refusal`. Content types `application/json` and
 `application/x-scaas-pqzv-abi`; a mailbox row is one object in one of them, its `request` or `result` nested by its named
 fields (a JSON object, an ABI tuple), never as bytes, and a store keeps its content type with it. Every signed digest is over
 raw bytes and hashes, never an encoding.
@@ -230,11 +232,14 @@ accepts any JSON with the same fields.
 subject's authentication passed (VS-18 step 5), then made final once: `ok` with the verdict and its signature (a member: its
 part), or `refused` with a named code; **a final record never changes**. **One encoding per request** (owner 2026-12-01,
 CTR-PQZ-81): a record takes the encoding of the copy that created it; its 64 KiB bound (step 9) applies in that encoding, and
-every answer and row of the record is in it (every reader takes both, VS-7), except the old route's JSON projection (VS-20). A record answers exactly the request it names: its verdict carries that request's `pqzVerifierEpoch` and
+every final answer and row of the record is in it (every reader takes both, VS-7), except the old route's JSON projection
+(VS-20); a pending answer is always the JSON `{"status": "pending"}`. A record answers exactly the request it names: its verdict carries that request's `pqzVerifierEpoch` and
 `verdictValidUntil`; only the proof check's answer is reused across requests, keyed by `(proofSystemId, statementHash,
 proofHash)`. **One durable record store per signer** (owner 2026-12-01): every endpoint of one signer reads and writes it,
 creating a record only if absent and finalising it once, so every endpoint gives one answer per `requestId` before and after
-a restart; a `pending` record whose work a restart lost is finalised `refused` `VERIFIER_FAULT`. The same store holds the
+a restart; a `pending` record whose work a restart lost is finalised `refused` `VERIFIER_FAULT`. The record store defines no lease or
+heartbeat, so which `pending` records a restart lost is not a rule here: a build test (VS-80, R29-4) pins that a restarting
+endpoint never finalises work another live endpoint of the signer is still doing. The same store holds the
 signer's key-ownership claims (step 7): every key that passes, proven or not, is claimed as `(pqzKeyHash, UA, version)`
 atomically, claim-or-compare, before the signer signs, and kept as long as the signer serves the token, independently of any
 record's retention. **A repeat** of a `requestId` passes its own steps 1 to 4, then is answered
@@ -293,8 +298,8 @@ or 3. Nothing in it is a secret.
 
 | Route | Body → answer |
 |---|---|
-| `POST /v1/pqz-verify` | the request (VS-1) → `200` the result (VS-10) once the record is final within `sync_wait_ms` (default 2,000), its outcome inside; `202 {"status": "pending"}` while its record is `pending`; a refusal at steps 1 to 4 (no record) as the error body |
-| `GET /v1/pqz-verify/{requestId}` | → `202` while `pending`; `200` the final record's result; `404 UNKNOWN_REQUEST` for an id never seen or past retention |
+| `POST /v1/pqz-verify` | the request (VS-1) → `200` the result (VS-10) once the record is final within `sync_wait_ms` (default 2,000), its outcome inside; `202 {"status": "pending"}` (JSON, whatever the request's encoding) while its record is `pending`; a refusal at steps 1 to 4 (no record) as the error body |
+| `GET /v1/pqz-verify/{requestId}` | → `202 {"status": "pending"}` (JSON) while `pending`; `200` the final record's result; `404 UNKNOWN_REQUEST` for an id never seen or past retention |
 | `POST /v1/pqz-verdict` | the route BUILT, its authenticated form SPECIFIED; kept (owner R11-2): today's body `{token, chainId, op, statement, proof, pqzVerifierEpoch}` (JSON; `v` absent and taken as 1, and today's spellings of integers, JSON numbers (`p`, `keyVersion`) and `0x` hex quantities (`validUntilBlock` as today's `U256`), taken as their typed values at this route, so its `requestId` equals that of the same request on `/v1/pqz-verify`) plus `verifier`, `verdictValidUntil`, `expiresAt`, `subject` and the entry's authentication field as named fields, and for `verifyTransferAmount` `op.args.subjectRole` and `op.args.senderCounter` (VS-3, VS-7; `senderCounter` required for role 1, 0 or absent for roles 2 and 3), all required (else `BAD_REQUEST`, before any RPC; nothing filled from chain, the sender's counter included); steps 1 to 9 and the record as above; it waits for the final record and answers `{pqzVerdict, pqzVerdictSig}` in today's serialization (the built `Signed` object: its field names and scalar forms, `validUntil` a JSON number) or the error body, always in JSON whatever the record's encoding (owner 2026-12-01: the record holds named fields, JSON or ABI is presentation only, and the signature is over typed fields); a single signer only (an `msig` member, whose outcome is a part, answers `OP_NOT_SERVED`). Its callers move to `/v1/pqz-verify` in the build round |
 | `POST /v1/pqz-verdict/probe` | BUILT, unchanged |
 | `GET /v1/keys` | optional (owner 2026-12-01): the keys this service can sign with |
@@ -342,11 +347,13 @@ record durably when the copy is admitted; once the record is final, a result row
 
 <a id="VS-32"></a>**VS-32 — The request row.** `{v, verifier, expiresAt, request}` (VS-7's `RequestRowWire`), in one encoding: the
 request (VS-1) nested by its named fields, its `verifier` and `expiresAt` copied so a store can list and expire it. Its id is
-`rowId = keccak256` of the row's bytes as put. One row serves every member of an `msig` verifier.
+`rowId = keccak256` of the row's bytes as put. One row serves every member of an `msig` verifier. Its `v` is 1; a reader skips a row of
+another outer version, as a row it cannot decode.
 
 <a id="VS-33"></a>**VS-33** — dropped in the lean rewrite (2026-12-01), see history (padding buckets).
 
-<a id="VS-34"></a>**VS-34 — The result row.** `{v, requestId, writer, expiresAt, result}` (VS-7's `ResultRowWire`), keyed
+<a id="VS-34"></a>**VS-34 — The result row.** `{v, requestId, writer, expiresAt, result}` (VS-7's `ResultRowWire`), `v` 1 (a reader
+skips a row of another outer version), keyed
 by `(writer, requestId)`, in the record's encoding (VS-11), `result` VS-10's object nested by its named fields, at most 64 KiB measured in the record's encoding (D-V7; the same bound on `/v1/pqz-verify`; the old route's JSON
 projection of a record an ABI copy created may exceed it and is answered whole, VS-20), `expiresAt` the record's retention end (VS-23) rounded up to the hour. A reader trusts only a verdict or a part
 whose signature it checks; a refusal row is a hint. **Outbox:** the writer commits the final outcome to its record store
@@ -522,11 +529,24 @@ store or transport withholds or delays, never forges a verdict (CTR-PQZ-81).
   request, and the reverse: one record in the first copy's encoding, every answer and row in it.
 - Results, ABI (R28-4): one canonical ABI result per outcome; a member result with a non-zero inactive `pqzVerdictSig`
   refused by the reader.
-- Collections (R28-3): a `listRequests` reply at exactly `list_max · 160 B + 1 KiB` with framing read, one byte over refused.
+- Collections (R28-3): a `listRequests` reply at exactly `list_max · 160 B + 1 KiB` with framing read, one byte over refused;
+  under the aggregate limit, a 160 B listing element accepted and the same with one more byte of interior whitespace
+  refused (build test, R29-7).
+- Wire (R29-1 … R29-3): a burn and an unwrap with `op.amount`, `op.unwrap.amount` and `op.unwrap.minOut` as decimal strings
+  above 2^53 giving their ABI `requestId`, and a JSON number there `BAD_REQUEST`; an ABI request pending past
+  `sync_wait_ms`: `POST` and `GET` answer JSON `{"status": "pending"}`, the final answer ABI; a request row and a result row
+  of `v` 1 processed, their twins differing only in the outer `v` skipped.
+- Records (build tests): endpoint A paused after its one hook call, endpoint B of the same signer restarted on the shared
+  store: the record stays `pending` until A finishes and both endpoints answer the same verdict; a lost creator's record
+  `VERIFIER_FAULT` as the control (R29-4); a writer stopped after the store accepted a result row and before marking the
+  destination done: on restart the identical row's re-publication counts as delivered, one copy, the destination cleared
+  (R29-5).
 - RPC (build tests): after admission, an undecodable statement-view return from the first node and a valid one from the
   second: whole-read failover, one final verdict, one hook call (R28-5); under `strict_majority`, one endpoint accepting the
   subject and two agreeing on a rejection: `SUBJECT_SIG_INVALID`, `GET` `404`, zero hook calls, zero signatures, and an
-  agreeing acceptance as the positive control (R28-6).
+  agreeing acceptance as the positive control (R28-6); under `strict_majority` at one block hash, endpoints A and B agreeing
+  on the admission reads and B and C on the later reads: `RPC_NO_MAJORITY`, zero signatures, and two endpoints agreeing
+  across both as the positive control (build test, R29-6).
 - Records (VS-11, VS-23, VS-34): `202`, `pending`, `ok`; a repeat answered from the record after its own step 4; two
   endpoints of one signer racing a refusal and a verdict: one final record; two simultaneous copies at two endpoints with a
   counting hook: one record, one hook call; a lost `pending` record `VERIFIER_FAULT` after a restart; a writer stopped
