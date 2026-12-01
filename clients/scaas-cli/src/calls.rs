@@ -111,6 +111,10 @@ pub const EXCLUDED: &[(&str, &str)] = &[
         "a planning helper of the tree mode over values the caller holds (gas rows, a plan, a record); no chain read",
     ),
     (
+        "pqchat_tree::creation_gas",
+        "a planning helper of the tree mode over values the caller holds (gas rows, a plan, a record); no chain read",
+    ),
+    (
         "pqchat_tree::create_cap",
         "a planning helper of the tree mode over values the caller holds (gas rows, a plan, a record); no chain read",
     ),
@@ -940,6 +944,11 @@ calls! { cx;
     "app-core verify-app-record-key" "AppCore::verify_app_record_key" {kind: u16, key_data: Vec<u8>, path: AppPath, purpose: Option<String>, typed_json: String, signature: Vec<u8>} => named("valid", cx.app()?.verify_app_record_key(kind, key_data, path, purpose, typed_json, signature)?);
     "app-core prepare-app-call" "AppCore::prepare_app_call" {chain: String, contract: String, entry: String, args: String, payer: KeyRef, signer: Option<KeyRef>} @sign => {
         let call = cx.app()?.prepare_app_call(chain, contract, entry, args, payer, signer).await?;
+        cx.confirm(json!({"review": review(&call.review), "quote": call.quote}))?;
+        named("tx", sdk(cx)?.wallet().submit_native_send(call.quote).await?)
+    };
+    "app-core prepare-app-call-measured" "AppCore::prepare_app_call_measured" {chain: String, contract: String, entry: String, args: String, payer: KeyRef, regular: u64, state: u64} @sign => {
+        let call = cx.app()?.prepare_app_call_measured(chain, contract, entry, args, payer, regular, state).await?;
         cx.confirm(json!({"review": review(&call.review), "quote": call.quote}))?;
         named("tx", sdk(cx)?.wallet().submit_native_send(call.quote).await?)
     };

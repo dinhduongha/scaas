@@ -260,6 +260,7 @@ PQC_CHAIN = (
     "cd clients/pqchat-core && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --test chain_tree "
     "-- --ignored --test-threads 1 chain_tree_session"
 )
+PQC_CHAIN_BOUND = PQC_CHAIN.replace("chain_tree_session", "chain_tree_bound")
 MUTANTS += [
     (
         "R2-B-1: a broadcast resend does not hold its nonce",
@@ -360,6 +361,27 @@ MUTANTS += [
                 '            .quote_unsigned(&at, "IPqChat.createSession", args.clone(), &r.payer, &r.me.key)\n',
             )
         ],
+        PQC_CHAIN,
+    ),
+    # owner 2026-12-01 (the tree-creation ruling, option (a)): the tree creation and its pieces quoted from the tree rows
+    (
+        "TC-a: a measured figure not used (the estimate, whole)",
+        [(AC, "            (Some(m), _) => Some(m),\n", "            (Some(_), _) => None,\n")],
+        APP,
+    ),
+    (
+        "TC-a: a measured figure's regular bound the whole figure",
+        [(G, "            gas: t.saturating_add(t.div_ceil(20)),\n            regular,\n", "            gas: t.saturating_add(t.div_ceil(20)),\n            regular: t,\n")],
+        APP,
+    ),
+    (
+        "TC-a: the tree creation without its rows' figure",
+        [(TR, "                gas = pt::creation_gas(&g, &kind, keys, n_admins).ok();\n", "                gas = pt::creation_gas(&g, &kind, keys, n_admins).ok().filter(|_| false);\n")],
+        PQC_CHAIN_BOUND,
+    ),
+    (
+        "TC-a: a tree commit's pieces without the plan's figure",
+        [(TR, "        let prepared = if tx.gas == pt::PqGas::default() {\n", "        let prepared = if tx.gas == tx.gas {\n")],
         PQC_CHAIN,
     ),
     (

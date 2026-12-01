@@ -32,6 +32,8 @@ pub struct FakeNet {
     pub signs: AtomicU64,
     /// review C-2: each prepare's item and whether it named the record's signer (the gas rows then bound its regular gas)
     pub signers: Mutex<Vec<(String, bool)>>,
+    /// each `prepare_measured`'s item and the tree rows' figure it passed (owner 2026-12-01, the tree-creation ruling)
+    pub measured: Mutex<Vec<(String, scaas_sdk::pqchat_tree::PqGas)>>,
     /// the quotes asked before a signature: (contract, item, arguments)
     pub quotes: Mutex<Vec<(String, String, Value)>>,
     /// the writes relayed by the gateways: (contract, item, arguments)
@@ -244,6 +246,25 @@ impl Net for FakeNet {
         }
         Ok(call(chain, contract, payer))
     }
+    async fn prepare_measured(
+        &self,
+        chain: &str,
+        contract: &str,
+        item: &'static str,
+        args: Value,
+        payer: &KeyRef,
+        gas: scaas_sdk::pqchat_tree::PqGas,
+    ) -> Result<AppCall, PqChatError> {
+        self.measured.lock().unwrap().push((item.into(), gas));
+        self.writes
+            .lock()
+            .unwrap()
+            .push((contract.to_ascii_lowercase(), item.into(), args));
+        if !self.accept.load(Ordering::SeqCst) {
+            return Err(PqChatError::Internal);
+        }
+        Ok(call(chain, contract, payer))
+    }
     async fn quote(
         &self,
         _chain: &str,
@@ -346,6 +367,19 @@ impl Net for Counting {
     ) -> Result<AppCall, PqChatError> {
         self.inner
             .prepare(chain, contract, item, args, payer, signer)
+            .await
+    }
+    async fn prepare_measured(
+        &self,
+        chain: &str,
+        contract: &str,
+        item: &'static str,
+        args: Value,
+        payer: &KeyRef,
+        gas: scaas_sdk::pqchat_tree::PqGas,
+    ) -> Result<AppCall, PqChatError> {
+        self.inner
+            .prepare_measured(chain, contract, item, args, payer, gas)
             .await
     }
     async fn submit(&self, call: AppCall) -> Result<String, PqChatError> {

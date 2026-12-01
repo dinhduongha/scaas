@@ -1941,17 +1941,57 @@ impl AppCore {
         payer: KeyRef,
         signer: Option<KeyRef>,
     ) -> Result<AppCall, SdkError> {
+        self.app_call_with(chain, contract, entry, args, payer, signer, None)
+            .await
+    }
+
+    /// [`Self::prepare_app_call`] with the payer's call quoted from a measured figure the caller holds instead of the gas
+    /// table's rows: `regular` and `state` (EIP-8037), the release data's rows of the call (a PqChat tree session's creation
+    /// and its pieces, `PqTreeGas`; owner 2026-12-01, the tree-creation ruling). The gas limit is the larger of the estimate
+    /// and (regular + state) × 1.05 (`PqGas::asked`, as the tree planner sizes it), the regular bound `regular` plus the
+    /// estimate's excess over that figure (wave-2 review B-1: gas the figure does not describe is of unknown kind), held to
+    /// the caps as every quote (ARCH-POS-33 with a measured row); the figure's source `App`.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn prepare_app_call_measured(
+        self: &Arc<Self>,
+        chain: String,
+        contract: String,
+        entry: String,
+        args: String,
+        payer: KeyRef,
+        regular: u64,
+        state: u64,
+    ) -> Result<AppCall, SdkError> {
+        let fig = crate::op::gas::Figure::measured(regular, state);
+        self.app_call_with(chain, contract, entry, args, payer, None, Some(fig))
+            .await
+    }
+
+    /// The body of [`Self::prepare_app_call`] and [`Self::prepare_app_call_measured`]: the call's review, the contract's
+    /// check, the figure (`measured`, else the rows of `signer`'s call, else none: the estimate, whole), the native quote.
+    #[allow(clippy::too_many_arguments)]
+    async fn app_call_with(
+        self: &Arc<Self>,
+        chain: String,
+        contract: String,
+        entry: String,
+        args: String,
+        payer: KeyRef,
+        signer: Option<KeyRef>,
+        measured: Option<crate::op::gas::Figure>,
+    ) -> Result<AppCall, SdkError> {
         let (f, o, data, review) = call_review(&entry, &args, &contract)?;
         let (chain_profile, _, pool) = crate::op::evm(&self.sdk, &chain)?;
         let class = self
             .refuse_contract(&chain_profile, &pool, &contract)
             .await?;
-        let rows = match &signer {
-            Some(k) => {
+        let rows = match (measured, &signer) {
+            (Some(m), _) => Some(m),
+            (None, Some(k)) => {
                 self.app_figure(&chain_profile, &pool, class, &f.name, &o, &data, k)
                     .await?
             }
-            None => None,
+            (None, None) => None,
         };
         let quote = crate::wallet::native_evm::native_quote(
             self.sdk.clone(),

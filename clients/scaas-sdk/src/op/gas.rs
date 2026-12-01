@@ -692,6 +692,18 @@ impl Figure {
         }
     }
 
+    /// A measured figure the app holds, its split known (a PqChat tree row, `PqGas`): the gas (regular + state) × 1.05 as
+    /// the tree planner asks (`PqGas::asked`), the regular bound `regular` (owner 2026-12-01, the tree-creation ruling).
+    #[cfg(feature = "app-core")]
+    pub(crate) fn measured(regular: u64, state: u64) -> Self {
+        let t = regular.saturating_add(state);
+        Figure {
+            gas: t.saturating_add(t.div_ceil(20)),
+            regular,
+            from: GasSources::both(GasFrom::App),
+        }
+    }
+
     /// The rows' figure against the node's estimate `est` of the same call (ARCH-POS-33; wave-2 review B-1, E-2): the gas the
     /// larger; where the estimate is above the rows' figure the rows do not describe this call, so the excess, of unknown
     /// kind, joins the regular bound (at most the gas) and the base is named `Estimate` (as `bls_multi`'s raise).

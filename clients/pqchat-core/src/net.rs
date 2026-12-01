@@ -212,6 +212,21 @@ pub trait Net: Send + Sync {
         payer: &KeyRef,
         signer: Option<&KeyRef>,
     ) -> Result<AppCall, PqChatError>;
+    /// [`Self::prepare`] with the payer's call quoted from a measured figure of the chain's tree rows (`gas`, regular and
+    /// state: a tree session's creation and its pieces; owner 2026-12-01, the tree-creation ruling; the SDK's
+    /// `prepare_app_call_measured`). A port without one prepares it with no figure (the estimate, whole).
+    async fn prepare_measured(
+        &self,
+        chain: &str,
+        contract: &str,
+        item: &'static str,
+        args: Value,
+        payer: &KeyRef,
+        gas: scaas_sdk::pqchat_tree::PqGas,
+    ) -> Result<AppCall, PqChatError> {
+        let _ = gas;
+        self.prepare(chain, contract, item, args, payer, None).await
+    }
     /// Sends exactly a prepared write; the SDK operation's id.
     async fn submit(&self, call: AppCall) -> Result<String, PqChatError>;
     /// The quote of the write `item` before its record is signed (CLI-SDK-36, the SDK's `quote_app_call`): `args` with the
@@ -351,6 +366,32 @@ impl Net for SdkNet {
                 args.to_string(),
                 payer.clone(),
                 signer.cloned(),
+            )
+            .await?)
+    }
+
+    async fn prepare_measured(
+        &self,
+        chain: &str,
+        contract: &str,
+        item: &'static str,
+        args: Value,
+        payer: &KeyRef,
+        gas: scaas_sdk::pqchat_tree::PqGas,
+    ) -> Result<AppCall, PqChatError> {
+        if !WRITES.contains(&item) {
+            return Err(PqChatError::Internal);
+        }
+        Ok(self
+            .app
+            .prepare_app_call_measured(
+                chain.into(),
+                contract.into(),
+                abi(item)?.into(),
+                args.to_string(),
+                payer.clone(),
+                gas.regular,
+                gas.state,
             )
             .await?)
     }
@@ -522,6 +563,20 @@ impl Net for AgreedNet {
     ) -> Result<AppCall, PqChatError> {
         self.0
             .prepare(chain, contract, item, args, payer, signer)
+            .await
+    }
+
+    async fn prepare_measured(
+        &self,
+        chain: &str,
+        contract: &str,
+        item: &'static str,
+        args: Value,
+        payer: &KeyRef,
+        gas: scaas_sdk::pqchat_tree::PqGas,
+    ) -> Result<AppCall, PqChatError> {
+        self.0
+            .prepare_measured(chain, contract, item, args, payer, gas)
             .await
     }
 

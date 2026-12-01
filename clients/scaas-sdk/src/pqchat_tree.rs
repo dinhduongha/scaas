@@ -1947,19 +1947,30 @@ pub fn next_send(
     })
 }
 
+/// The creation's gas in one transaction (owner 2026-11-25): the session record of `keys` member keys with as many wraps and
+/// `admins` admins, signed by a key of kind `signer` (its verify and signature); the figure the payer's call is quoted from
+/// (owner 2026-12-01, the tree-creation ruling: `AppCore::prepare_app_call_measured`). `NO_KIND_ROW` for a kind the rows do
+/// not name.
+pub fn creation_gas(
+    g: &PqTreeGas,
+    signer: &str,
+    keys: u64,
+    admins: u64,
+) -> Result<PqGas, PqTreeRefused> {
+    Ok(g.creation
+        .at(keys)
+        .add(g.creation_per_admin.times(admins.saturating_sub(1)))
+        .add(kind_gas(g, signer)?))
+}
+
 /// The largest creation that fits one transaction (owner 2026-11-25): the session record of `k` member keys with its `k`
 /// wraps and `admins` admins, measured as one transaction (B-13), within the chain's limits; 0 when not even one fits.
 pub fn create_cap(g: &PqTreeGas, l: PqLimits, signer: &str, admins: u64) -> u64 {
-    let Ok(k) = kind_gas(g, signer) else {
-        return 0;
-    };
     let mut best = 0;
     for n in 1..=512u64 {
-        let gas = g
-            .creation
-            .at(n)
-            .add(g.creation_per_admin.times(admins.saturating_sub(1)))
-            .add(k);
+        let Ok(gas) = creation_gas(g, signer, n, admins) else {
+            return 0;
+        };
         if !l.fits(gas) {
             break;
         }

@@ -2818,6 +2818,7 @@ fn confirm_class(sdk: &str) -> Option<&'static str> {
             "pqchat_seal_message",
             "pqchat_seal_file_message",
             "prepare_app_call",
+            "prepare_app_call_measured",
             // T26 A-5: an app record prepared (the SDK's review), confirmed, then signed in one command
             "prepare_app_record",
             "prepare_pqvault_record",
@@ -3355,6 +3356,13 @@ fn every_signing_command_asks_first() {
                         "--contract", APP_CONTRACT, "--entry", &entry.to_string(), "--args", "{\"x\":1}", "--payer", &nk,
                         // review D-7: the record's signer, which selects the gas rows of the call
                         "--signer", &ua]))
+                }
+                "app-core prepare-app-call-measured" => {
+                    let entry = json!({"type": "function", "name": "ping", "stateMutability": "nonpayable", "outputs": [],
+                        "inputs": [{"name": "x", "type": "uint64"}]});
+                    Run::One(s(&["--unlock", &seed, "--passphrase-fd", "0", "app-core", "prepare-app-call-measured", "--chain", "local",
+                        "--contract", APP_CONTRACT, "--entry", &entry.to_string(), "--args", "{\"x\":1}", "--payer", &nk,
+                        "--regular", "100000", "--state", "200000"]))
                 }
                 "app-core pqchat-seal-message" => Run::Session(vec![app_key("k")], json!(["app-core", "pqchat-seal-message", "--account", sg, "--k", "k",
                     "--pos", "k", "--header", zero::<scaas_sdk::pqchat_keys::PqMessageHeader>().to_string(), "--content-json", "{}"])),

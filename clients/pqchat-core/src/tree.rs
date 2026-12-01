@@ -97,6 +97,9 @@ pub struct TreeCreate {
     pub(crate) args: Value,
     pub(crate) at: At,
     pub(crate) payer: KeyRef,
+    /// the creation's figure from the chain's tree rows (`pt::creation_gas`), the payer's call quoted from it (owner
+    /// 2026-12-01, the tree-creation ruling); `None` without rows or for a kind they do not name (the estimate, whole)
+    pub(crate) gas: Option<pt::PqGas>,
 }
 
 #[cfg_attr(target_arch = "wasm32", async_trait(?Send))]
@@ -118,23 +121,21 @@ impl Then for TreeCreate {
         crate::store::Items(&*chat.store)
             .update::<Value, _>(&kept, |_| Ok(args.clone()))
             .await?;
+        // the figure kept beside the record, for a resume (`tree_resume_create`)
+        crate::store::Items(&*chat.store)
+            .update::<Value, _>(&create_gas_key(&self.session_id), |_| Ok(json!(self.gas)))
+            .await?;
         let call = match chat
-            .net
-            .prepare(
-                &self.at.chain,
-                &self.at.instance,
-                "IPqChat.createSession",
-                args,
-                &self.payer,
-                None,
-            )
+            .prepare_creation(&self.at, args, &self.payer, self.gas)
             .await
         {
             Ok(c) => c,
             Err(e) => {
-                crate::store::Items(&*chat.store)
-                    .update::<Value, _>(&kept, |_| Ok(Value::Null))
-                    .await?;
+                for k in [&kept, &create_gas_key(&self.session_id)] {
+                    crate::store::Items(&*chat.store)
+                        .update::<Value, _>(k, |_| Ok(Value::Null))
+                        .await?;
+                }
                 return Err(match e.code() {
                     "GasAboveTxCap" => PqChatError::TreeTooLarge,
                     _ => e,
@@ -372,6 +373,11 @@ fn arg<'a>(a: &[&'a str], i: usize) -> Result<&'a str, PqChatError> {
 /// The store key of a tree creation's signed record and wraps, kept until epoch 0 completes (codex-r3-5).
 fn create_key(session_id: &str) -> String {
     format!("tree/create/{}", session_id.to_ascii_lowercase())
+}
+
+/// Where a creation's tree-rows figure is kept beside its record ([`create_key`]).
+fn create_gas_key(session_id: &str) -> String {
+    format!("tree/create-gas/{}", session_id.to_ascii_lowercase())
 }
 
 /// C10: Adds plus Removes per commit, and the leaves a head may owe (`scaas-ua`'s `TREE_CHANGES_MAX`).
@@ -868,14 +874,17 @@ impl PqChat {
         }
         let c = self.conf(&r.chain)?.clone();
         let kind = self.signer_kind(&r.me)?;
+        let mut gas = None;
         if let Some(g) = c.tree_gas.as_deref() {
             let g: PqTreeGas = serde_json::from_str(g).map_err(|_| PqChatError::Internal)?;
             // C-7: a kind the rows do not name is held to the quote alone, as without rows
             if g.kinds.contains_key(&kind) {
                 let l = self.app.pqchat_tree_limits(&r.chain).await.map_err(sdk)?;
-                if members.len() as u64 > pt::create_cap(&g, l, &kind, admins.len() as u64) {
+                let (keys, n_admins) = (members.len() as u64, admins.len() as u64);
+                if keys > pt::create_cap(&g, l, &kind, n_admins) {
                     return Err(PqChatError::TreeTooLarge);
                 }
+                gas = pt::creation_gas(&g, &kind, keys, n_admins).ok();
             }
         }
         let mut session = json!({"creator": me, "nonce": r.nonce, "homeChain": c.chain_uid,
@@ -924,8 +933,34 @@ impl PqChat {
                 args,
                 at,
                 payer: r.payer,
+                gas,
             },
         })
+    }
+
+    /// The creation's call `createSession` with `args` paid by `payer`: quoted from the tree rows' figure `gas` where there
+    /// is one (owner 2026-12-01, the tree-creation ruling: the regular bound the rows', not the estimate held whole), else
+    /// from the estimate.
+    async fn prepare_creation(
+        &self,
+        at: &At,
+        args: Value,
+        payer: &KeyRef,
+        gas: Option<pt::PqGas>,
+    ) -> Result<AppCall, PqChatError> {
+        let item = "IPqChat.createSession";
+        match gas {
+            Some(g) => {
+                self.net
+                    .prepare_measured(&at.chain, &at.instance, item, args, payer, g)
+                    .await
+            }
+            None => {
+                self.net
+                    .prepare(&at.chain, &at.instance, item, args, payer, None)
+                    .await
+            }
+        }
     }
 
     /// A tree creation after a restart (codex-r3-5): complete at home, its kept record dropped and `None`; else the kept
@@ -941,28 +976,27 @@ impl PqChat {
             .home_read(s, "IPqChat.epochComplete", json!({ "epochId": sid }))
             .await?;
         let key = create_key(&sid);
+        let gas_key = create_gas_key(&sid);
         if at(&done, "0") == true {
-            crate::store::Items(&*self.store)
-                .update::<Value, _>(&key, |_| Ok(Value::Null))
-                .await?;
+            for k in [&key, &gas_key] {
+                crate::store::Items(&*self.store)
+                    .update::<Value, _>(k, |_| Ok(Value::Null))
+                    .await?;
+            }
             return Ok(None);
         }
         let kept: Option<Value> = crate::store::Items(&*self.store).get(&key).await?;
         let args = kept
             .filter(|v| !v.is_null())
             .ok_or(PqChatError::TreeCreationIncomplete)?;
-        Ok(Some(
-            self.net
-                .prepare(
-                    &s.chain,
-                    &s.home,
-                    "IPqChat.createSession",
-                    args,
-                    payer,
-                    None,
-                )
-                .await?,
-        ))
+        // the figure kept with it (a creation kept before the figure was: none, the estimate)
+        let gas: Option<Value> = crate::store::Items(&*self.store).get(&gas_key).await?;
+        let gas = gas.and_then(|v| serde_json::from_value::<pt::PqGas>(v).ok());
+        let at = At {
+            chain: s.chain.clone(),
+            instance: s.home.clone(),
+        };
+        Ok(Some(self.prepare_creation(&at, args, payer, gas).await?))
     }
 
     /// The signer kind's name in the gas rows (`scaas-ua`'s kind names, [`pt::signer_name`]: `mldsa65` for 0x0131, `mldsa87`
@@ -1716,11 +1750,18 @@ impl PqChat {
         };
         let whole = plan.txs.len() == 1 && !landed.record;
         let (item, args) = piece_args(c, &tx, whole)?;
-        match self
-            .net
-            .prepare(&s.chain, &s.home, item, args, payer, None)
-            .await
-        {
+        // the piece's figure from the plan (the chain's tree rows; owner 2026-12-01, the tree-creation ruling); a plan made
+        // without rows has none (the estimate, whole)
+        let prepared = if tx.gas == pt::PqGas::default() {
+            self.net
+                .prepare(&s.chain, &s.home, item, args, payer, None)
+                .await
+        } else {
+            self.net
+                .prepare_measured(&s.chain, &s.home, item, args, payer, tx.gas)
+                .await
+        };
+        match prepared {
             Ok(call) => Ok(Some(call)),
             Err(e) if lost_slot(&e) => Err(PqChatError::TreeStale),
             Err(e) => Err(e),

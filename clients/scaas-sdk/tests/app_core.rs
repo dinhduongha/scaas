@@ -1653,6 +1653,42 @@ async fn prepare_app_call_takes_the_rows_regular_bound() {
     assert_eq!(code(prep("putOther").await), "GasAboveTxCap");
     // and without the signer (a record another key signed): the estimate, whole
     assert_eq!(code(prep_by("putNote", None).await), "GasAboveTxCap");
+    // owner 2026-12-01 (the tree-creation ruling): a measured figure the app holds (a PqChat tree row: regular 2 M, state
+    // 18 M) quotes the call: its regular bound the figure's, not the estimate held whole; the gas limit the larger of the
+    // estimate and (regular + state) x 1.05; the estimate's excess over the figure joins the regular bound (B-1)
+    let measured = || {
+        let (a, e, args, p) = (a.clone(), entry("putOther"), args.clone(), payer.clone());
+        async move {
+            a.prepare_app_call_measured(
+                "local".into(),
+                APP_CONTRACT.into(),
+                e,
+                args,
+                p,
+                2_000_000,
+                18_000_000,
+            )
+            .await
+        }
+    };
+    let q = measured().await.unwrap().quote.quote;
+    assert_eq!(
+        (q.gas_limit, q.regular_gas),
+        (21_000_000, 2_000_000),
+        "the measured figure, above the estimate (20 M)"
+    );
+    assert_eq!(
+        q.gas_from.as_ref().map(|f| &f.base),
+        Some(&scaas_sdk::op::GasFrom::App)
+    );
+    chain.lock().unwrap().gas = 25_000_000;
+    let q = measured().await.unwrap().quote.quote;
+    assert_eq!(
+        (q.gas_limit, q.regular_gas),
+        (25_000_000, 6_000_000),
+        "the estimate above the figure: its excess joins the regular bound"
+    );
+    chain.lock().unwrap().gas = 20_000_000;
     // review B-5: a quote handed back with its regular gas raised above the cap is refused at the submit, nothing signed
     chain.lock().unwrap().gas = 1_000_000;
     let q = prep("putNote").await.unwrap().quote;

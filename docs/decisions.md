@@ -15393,6 +15393,17 @@ serves large groups.
 made as a tree session instead.
 **Source.** owner ruling 2026-12-01 on the user-profiles re-review row C-1-open (option (c): state the limit).
 
+Change (owner 2026-12-01, option (a) on the tree-creation question of the same re-review; owner: yes; status: BUILT on
+branch `user-profiles-w7`, UNAUDITED): a tree session's creation and each piece of a tree commit are quoted from the chain's
+measured tree rows (`PqTreeGas`: the creation per member key, admin and signer kind; the plan's figure per piece), regular
+and state apart, through the SDK's `AppCore::prepare_app_call_measured`: the regular bound is the rows' regular part plus
+the estimate's excess over the figure, not the whole estimate held as regular. No rule changes and nothing new is measured.
+Before it, a 2-key tree creation on anvil with the 2^24 cap (estimate 22,211,252 gas, about 7.5 M of it regular by the forge
+rows) was refused `GasAboveTxCap` at prepare (`TreeTooLarge`). With it, this entry's "a larger group is a tree session" holds
+on a capped chain without the ML-DSA precompile: the creation takes up to 35 member keys on a 200 M block, 11 on a 60 M block
+(the reference rows, an ML-DSA-65 creator on the cached path), and commits grow the group. Tests: `tests/chain_tree.rs` (anvil
+`--enable-tx-gas-limit`), `clients/scaas-sdk/tests/app_core.rs` `prepare_app_call_takes_the_rows_regular_bound`.
+
 ## 44. Integration — ERP
 
 ### INT-ERP-01 — 24 h cooling-off for new receiving wallets

@@ -494,7 +494,11 @@ as measured; a failed read counts as the cached path), the transaction row with 
 chain → module → reference, with the margin; `AppQuote.quote` none (unquoted) without the rows, or for a count above the rows'
 measured counts (review C-1). `review_app_call(chain, contract, entry, args, payer)` is its review and contract checks with
 no row read, `quote` none: for a call the rows do not describe (review B-3-open: a PqChat tree session's `createSession`,
-whose flat rows would quote and refuse it; BUILT, `app_rows_follow_the_class_the_counts_and_the_verify_path` (4)). It is no transaction: the signed record's call is still
+whose flat rows would quote and refuse it; BUILT, `app_rows_follow_the_class_the_counts_and_the_verify_path` (4)). `prepare_app_call_measured(chain, contract, entry, args, payer, regular, state)` prepares the call as
+`prepare_app_call` does, quoted from a measured figure the app holds instead of the table's rows (a PqChat tree session's
+creation and its pieces, the release data's tree rows; owner 2026-12-01, [CLI-PQC-32](../decisions.md#CLI-PQC-32)'s Change):
+the gas limit the larger of the estimate and (regular + state) × 1.05, the regular bound `regular` plus the estimate's excess
+over that figure, the source `App` (BUILT, `prepare_app_call_takes_the_rows_regular_bound`). It is no transaction: the signed record's call is still
 `prepare_app_call(chain, contract, entry, args, payer, signer)`'s, whose simulation follows the signature; with `signer` (the
 record's key, where the caller holds it) and the same rows its gas limit is the larger of the estimate and the rows' figure
 and its regular bound the rows' plus the estimate's excess over their figure, the base then named `Estimate` (review B-1:

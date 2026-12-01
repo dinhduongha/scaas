@@ -578,14 +578,23 @@ under CLI-SDK-36 and CLI-PQC-18; the owner may override; BUILT on branch `pqchat
 - **Gas rows of a payer's call** (controller call 2026-11-30, owner: no; wave-2 review C-2, C-5; BUILT, UNAUDITED): the
   flat creation and `rekey` pass the record's signer to `prepare_app_call`, so where the chain profile opts in to a table
   with PqChat's rows (the SDK's `app_3` rows, [scaas-sdk](scaas-sdk.md)) their regular gas is bound by the rows (plus the
-  estimate's excess over them); `addWraps`, `storeMessage`, `postMessage`, a tree creation and its pieces, a confirmed write
-  on the payer path pass none (the estimate, whole); `tests/common/net.rs` `assert_signer_table` holds every prepare of the
-  fakes to this table (review C-2-open). A tree creation's review carries no quote (the flat rows do not describe it, review
+  estimate's excess over them); a flat session's `addWraps`, `storeMessage`, `postMessage`, a confirmed write on the payer
+  path pass none (the estimate, whole); `tests/common/net.rs` `assert_signer_table` holds every prepare of the fakes to this
+  table (review C-2-open). A tree creation and each piece of a tree commit (the record, `addPathList`, `addPathKeys`,
+  `addPath`, `addWraps`) are quoted from the chain's tree rows' figure, regular and state apart (`pt::creation_gas` for the
+  creation, kept beside its record for `tree_resume_create`; the plan's `PqTreeTx::gas` for a piece): `Net::prepare_measured`,
+  the SDK's `prepare_app_call_measured` (owner 2026-12-01, [CLI-PQC-32](../decisions.md#CLI-PQC-32)'s Change; BUILT,
+  UNAUDITED; `tests/chain_tree.rs` on anvil `--enable-tx-gas-limit`). Without rows, or for a signer kind they do not name, the
+  estimate, whole. A tree creation's review carries no quote (the flat rows do not describe it, review
   B-3) and reads none: `Net::review`, the SDK's `review_app_call` (review B-3-open: the flat row's refusal stopped a creation
   that fits; `tests/chain_tree.rs` with every quote refused). A flat session on a chain with a per-transaction gas cap holds at
   most 64 member keys, the measured range of the `app_3 createSession` row ([CLI-PQC-32](../decisions.md#CLI-PQC-32), owner
   2026-12-01): above it the SDK refuses the creation with `GasAboveTxCap` before anything is sent; a larger group is a tree
-  session, created small and grown by commits. `fit` halves a creation's wraps on `GasAboveTxCap` (a cap, the chain's or a lowered `Limits`),
+  session, created small and grown by commits. With the reference tree rows (`clients/scaas-sdk/gas/pqchat-tree.json`), on a
+  chain with the 2^24 regular cap and no ML-DSA precompile (an ML-DSA-65 creator on the registry's cached path, verify
+  5,950,000) a tree session is created in one transaction with up to 35 member keys on a 200 M block (the SCaaS testnet;
+  the regular cap binds: 227,420 + 5,950,000 + 301,613 per key), up to 11 on a 60 M block (the block binds), and grows by
+  commits to the tree's bound. `fit` halves a creation's wraps on `GasAboveTxCap` (a cap, the chain's or a lowered `Limits`),
   and the rows follow the wraps sent (a second count). Tests: `tests/session.rs` `chunks_sized_by_the_quote`,
   `plain_rekey_is_the_parents_number_plus_one` (the signer each prepare names); the e2e harness holds every landed call's
   receipt to its quote (`receipt_within`: the regular split where the receipt carries it; anvil 1.9.0's carries none, so the
