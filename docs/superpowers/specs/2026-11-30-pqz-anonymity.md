@@ -483,7 +483,7 @@ byte rows it generates, `pqz-core`'s generator for statements and proofs:
 | the hash per set and `hashMatrix` (permutations, compressions, sponges per tag with their domains, roots, the empty root, the index bounds) | the hash generator of PQP-10 (`pqz-core/params/sets/`, its `--check`) | `pqzh`, `pqz-stmt`, the Solidity hash libraries (forge), `clientkeys`, `ua-rs`, the SDK |
 | derivations: `π`, `pk_pool`, labels, PQP-90's field elements, the creator memo key, PQP-64's `seed_out` and leg seed, the link's `ρ_l` and its group seed, `wMemo`'s pad, the step-1 recovery rows | `clientkeys` | `ua-rs`, the SDK, forge (`π`, `pk_pool`, labels) |
 | typed data: every type string, typehash and digest of PQP-109 (the router op's rows are CTR-GOV-34's, in `smartcontracts/vectors/typed/typed_ops.json`, no copy here; review X-7), every `ctx`, the folded `memoHash` of step 1, `PqzVerifyRequest` per pool class, the custody attestation of PQP-112 | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, the node, `scaas-pqz-verifier`, forge |
-| the note words (`nf`, `cm`, the roots, `cw`, `linkCommit`) and every ciphertext (review R3-2); statements and proofs per op, set and variant, `max_proof_len` per relation, set and matrix (§10), the self-test pairs and digest (PQP-51) | `pqz-core`'s vector generator, cross-checked by `pqz_kat.py --check` | `pqzh` / `pqz-ffi`, the precompile, `scaas-pqz-verifier`, the node, forge, the SDK |
+| the note words (`nf`, `cm`, the roots, `cw`, `linkCommit`) and every ciphertext (review R3-2); statements and proofs per op, set and variant, `max_proof_len` per relation, set and matrix (§10), the self-test pairs and digest (PQP-51) | `pqz-core`'s vector generator, cross-checked by `pqz_kat.py --check` | `pqzh` / `pqz-ffi`, the precompile, `scaas-pqz-verifier`, the node, forge, the SDK, `clientkeys`, `ua-rs` (review R4-1) |
 | delivery records and creator memos (fixed KEM test keys, AEAD) and their malformed forms; the payment request and its payout-key bundle | `clientkeys` | `ua-rs`, every `ua-*`, the SDK |
 | the negatives of each row above | that row's generator | every reader of the row |
 
@@ -503,7 +503,7 @@ missed a dependency in each of three rounds).
 Readers added: `pqz-core`'s generator and `pqz_kat.py` read the derivation and typed rows; `scaas-pqz-verifier` and
 the deploy script read `pk_pool`'s row. **Rows that carry proof bytes** (reviews P-11, X-12): every variant at the
 design set under the Cauchy matrix; one variant per op at the two other sets and under the Poseidon2 matrix; the
-self-test pairs; the cheat-witness proofs below. Every other positive row carries the statement and the `keccak256` of
+self-test pairs; the cheat-witness and forced-circuit proofs below (review R4-2). Every other positive row carries the statement and the `keccak256` of
 its fixed-seed proof, which `--check` regenerates.
 
 **Negatives, two kinds** (review R2-P-1). (a) **Byte mutations** the reader applies to a positive's proof or statement
