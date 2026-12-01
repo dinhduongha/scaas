@@ -642,7 +642,9 @@ whose step-11-to-15 inputs differ (a `verifierFee`, a routing field of `op`) run
 pinned block, sharing only the proof check's answer, so another caller's refusal is never its answer, and **under one
 clear key at most one input set is acknowledged at a time**: such a clear request is answered in its `POST` (its own
 outcome if its run ends within `sync_wait_ms`, else `BUSY`, `retryable: true`), never `202`, while other work on the key
-is pending, so a clear `GET` by the key never names two acknowledged attempts (R14-2); the joined work's result is
+is pending or **while an acknowledged attempt's outcome on the key is within its VS-23 interval** (a request equal in
+those inputs may be acknowledged then, its outcome replacing the earlier one for both callers, who asked the same), so a
+clear `GET` by the key never names two acknowledged attempts with different inputs, pending or finished (R14-2, R15-1); the joined work's result is
 published under that key; a request whose `verifier` or
 `pqzVerifierEpoch` differs from the work in flight starts its own work (steps 1 to 14 at its own pinned block, the proof
 check's answer shared), and work under another key is never published as its answer, whichever finishes last. **Joined
@@ -1134,7 +1136,10 @@ with an identical repeat arriving while step 10 blocks (R5-5); a slow step-10 re
   `refresh` and one with a positive amount refused `OP_NOT_SERVED` as `burn` (R14-1); a wrong-fee and a correct-fee
   clear copy of one debit key, slow chain reads, in both arrival orders: the first acknowledged `202`, the second
   answered in its `POST` (`BUSY` while the first is pending, its outcome once it ends), a `GET` during the overlap `202`
-  and after completion the held verdict (R14-2).
+  and after completion the held verdict (R14-2); a clear debit acknowledged and finished `FEE_WORD_MISMATCH`, then a
+  corrected copy under the same key before the first caller polls: answered in its own `POST`, and the first caller's
+  delayed `GET` returns its `FEE_WORD_MISMATCH` (R15-1); the passing old-route refresh with only the statement tag changed
+  to `BURN`: `STATEMENT_HEADER` at step 7 with zero RPC reads (R15-2, build test).
 
 ## 12. Open questions for the owner
 
