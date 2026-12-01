@@ -506,8 +506,10 @@ warning, an admin's new info after a gap, the order of a commit's pieces, the cl
   encapsulation are random). The crate keeps the signed record and every wrap from before the first send until epoch 0
   completes and finishes from that store after a restart. A device restored without them reads the session as
   incomplete, shows "creation incomplete, cannot be finished", sends nothing and offers a new session.
-- **The order of a commit's pieces.** The record; then the list and the node keys, each final before anything else
-  leaves the device; then ciphertexts and Welcome wraps; one ciphertext is held back and sent alone last, because the
+- **The order of a commit's pieces.** The record; then the list, page by page ([ARCH-POS-33](../decisions.md#ARCH-POS-33):
+  pages of 128 targets, one `addPathList` each with every page's hash, each final before the next; a list longer than one
+  page never goes inline in `commit`), and the node keys, each final before anything else leaves the device; then
+  ciphertexts and Welcome wraps; one ciphertext is held back and sent alone last, because the
   last piece pays the completion and an indivisible piece may not fit with it. The quote names the completion with the
   held ciphertext and the dearest piece that would be last if the order were broken; a commit whose order was broken
   and cannot complete is reported by name and rebuilt with a new nonce.

@@ -101,12 +101,14 @@ abstract contract PqGroupTree {
     }
 
     /// @dev A staged commit's landed pieces (CTR-CHAT-27 §7): the hash of the targets the walk expects (4 B each, packed),
-    ///      the list's blob, the node keys' blob, each ciphertext's slot (`pointer | offset << 160`); 0 = not landed.
+    ///      the node keys' blob, the list's pages landed (in order, ARCH-POS-33), each ciphertext's slot (`pointer | offset
+    ///      << 160`), each page's blob (its targets then its hashes); 0 = not landed.
     struct Staged {
         bytes32 targetsHash;
-        address list;
         address keys;
+        uint32 pages;
         mapping(uint256 => uint256) ctAt;
+        mapping(uint256 => address) pageAt;
     }
 
     /// @custom:storage-location erc7201:<the inheritor's namespace id>.tree

@@ -198,8 +198,9 @@ interface IPqChat is IPqGroupTree {
 
     /// @notice A tree epoch (§6): `author` commits from its leaf `leaf` with key `keyId`; `leaves` the tree's size after it,
     ///         `admins` the new epoch's sorted list; `wrapHashes[i]` the Welcome wrap of `adds[i]`; `nodeKeyHashes[k]` the
-    ///         `keccak256` of the `k`-th node key of the author's filtered path; `ctCount` path ciphertexts, their list
-    ///         `hashStruct(PathList)` in `ctListHash` (of the empty list when 0, C14); `treeHash` the root after the commit.
+    ///         `keccak256` of the `k`-th node key of the author's filtered path; `ctCount` path ciphertexts, their list in
+    ///         pages of `PqChatTypes.PATH_PAGE`, `ctListHash` the `keccak256` of the pages' `hashStruct(PathList)` (of no
+    ///         page when 0, C14; ARCH-POS-33); `treeHash` the root after the commit.
     struct PqChatCommit {
         bytes32 sessionId;
         bytes32 author;
@@ -343,7 +344,7 @@ interface IPqChat is IPqGroupTree {
     error PqChatTreeAdmins();
     /// @notice C21: a `treeRemove` or `treeLeave` that would owe more than `TREE_CHANGES_MAX` leaves at the head.
     error PqChatTreeBacklog(uint256 owed);
-    /// @notice A list that does not hash to `ctListHash`, a second list, or a ciphertext before the list.
+    /// @notice A page that does not hash to its signed hash, out of order or twice, or a ciphertext before its page.
     error PqChatPathList(bytes32 epochId);
     /// @notice A node key or ciphertext that does not hash to its signed hash, or has the wrong size.
     error PqChatPathHash(bytes32 epochId, uint256 index);
@@ -419,8 +420,15 @@ interface IPqChat is IPqGroupTree {
         Wrap[] calldata wraps,
         IUARegistry.UASig calldata sig
     ) external returns (bytes32 epochId);
-    /// @notice A staged commit's target list, whole, once, against `ctListHash` and the targets of the walk.
-    function addPathList(bytes32 epochId, uint32[] calldata ctTargets, bytes32[] calldata ctHashes) external;
+    /// @notice Page `page` of a staged commit's target list (ARCH-POS-33): in order, once, `pageHashes` hashing to
+    ///         `ctListHash` and the page to `pageHashes[page]`; the last page against the targets of the walk.
+    function addPathList(
+        bytes32 epochId,
+        uint32 page,
+        bytes32[] calldata pageHashes,
+        uint32[] calldata ctTargets,
+        bytes32[] calldata ctHashes
+    ) external;
     /// @notice A staged commit's node keys, whole, once, each against its signed hash and the admission check.
     function addPathKeys(bytes32 epochId, bytes[] calldata nodeKeys) external;
     /// @notice A staged commit's ciphertexts `firstCt..`, each against its hash in the landed list.

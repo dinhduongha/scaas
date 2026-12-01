@@ -17,7 +17,8 @@ use scaas_ua::wallet::tree::{
 };
 use scaas_ua::wallet::tree_public::{
     array_hash, ct_targets_hash, genesis_ctx, kem_admission, kem_record_key, leaf_hash,
-    path_list_hash, struct_hash, tree_id, Add, Changes, KemRecord, Leaf, Node, Remove, Tree, ZERO,
+    path_list_hash, path_page_hashes, struct_hash, tree_id, Add, Changes, KemRecord, Leaf, Node,
+    Remove, Tree, PATH_PAGE, ZERO,
 };
 use scaas_ua::wallet::{
     pqchat, tree_public as tp, AppKeys, Error, ExternalKey, KemKeyPair, KeyRef, KeyUsage,
@@ -577,13 +578,34 @@ fn tree_json_every_row() {
         .iter()
         .find(|r| r["struct"] == "PathList")
         .unwrap();
+    // ARCH-POS-33: the `PathList` row is one page's struct hash; `ctListHash` is keccak256 of the page hashes
+    let one = path_page_hashes(pqchat::typed, &targets, &hashes).unwrap();
+    assert_eq!(one.len(), 1);
+    assert_eq!(hx(&one[0]), pl["structHash"]);
     assert_eq!(
         hx(&path_list_hash(pqchat::typed, &targets, &hashes).unwrap()),
-        pl["structHash"]
+        hx(&keccak256(&one[0]))
     );
     assert_eq!(
         hx(&path_list_hash(pqchat::typed, &[], &[]).unwrap()),
         d["emptyPathList"]
+    );
+    assert!(path_page_hashes(pqchat::typed, &[], &[])
+        .unwrap()
+        .is_empty());
+    // a list of 300 in pages of 128, 128 and 44
+    let pg = &d["pagedList"];
+    assert_eq!(u(&pg["pathPage"]) as usize, PATH_PAGE);
+    let targets: Vec<u32> = arr(&pg["ctTargets"]).iter().map(|x| u(x) as u32).collect();
+    let hashes: Vec<[u8; 32]> = arr(&pg["ctHashes"]).iter().map(a32).collect();
+    let pages = path_page_hashes(pqchat::typed, &targets, &hashes).unwrap();
+    assert_eq!(
+        pages.iter().map(|h| hx(h)).collect::<Vec<_>>(),
+        arr(&pg["pageHashes"])
+    );
+    assert_eq!(
+        hx(&path_list_hash(pqchat::typed, &targets, &hashes).unwrap()),
+        pg["ctListHash"]
     );
     for r in d["records"].as_array().unwrap() {
         let name = r["struct"].as_str().unwrap();

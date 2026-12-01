@@ -78,7 +78,7 @@ sub("test/pqchat/PqChatTreeGas.t.sol", [
     ("_people(128, 4);", f"_people({tl // 4}, 4);"),
     ("cold tree of 512", f"cold tree of {tl}"),
     ('assertEq(st.ctTargets.length, 511, "511 targets");', f'assertEq(st.ctTargets.length, {tl - 1}, "{tl - 1} targets");'),
-    ("the list of a cold commit, 511 targets", f"the list of a cold commit, {tl - 1} targets"),
+    # ARCH-POS-33: the list in pages of 128; the page rows' names hold at both sizes (the last page 127 at 512 and 1024)
     ('assertEq(st.nodeKeys.length, 9, "depth 9");', f'assertEq(st.nodeKeys.length, {d}, "depth {d}");'),
     ("the node keys, depth 9", f"the node keys, depth {d}"),
     ("_people(60, 4);", f"_people({spec}, 4);"),

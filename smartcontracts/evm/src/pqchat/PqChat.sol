@@ -235,7 +235,7 @@ contract PqChat is IPqChat, IPqChatTreeViews, PqChatCore {
         _forward(TREE);
     }
 
-    function addPathList(bytes32, uint32[] calldata, bytes32[] calldata) external {
+    function addPathList(bytes32, uint32, bytes32[] calldata, uint32[] calldata, bytes32[] calldata) external {
         _forward(TREE);
     }
 

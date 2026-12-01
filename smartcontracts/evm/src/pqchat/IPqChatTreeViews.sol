@@ -55,7 +55,8 @@ interface IPqChatTreeViews {
     function treeNodeKey(bytes32 sessionId, uint256 node) external view returns (bytes memory);
     /// @notice A tree epoch's record and its `sigHash`; epoch 0 or a flat epoch: `PqChatModeEntry(0)`.
     function commitOf(bytes32 epochId) external view returns (IPqChat.PqChatCommit memory c, bytes32 sigHash);
-    /// @notice A commit's landed list; two empty arrays before it lands or for `ctCount` 0.
+    /// @notice A commit's landed list, its landed pages in order (ARCH-POS-33); two empty arrays before its first page
+    ///         lands or for `ctCount` 0.
     function pathListOf(bytes32 epochId) external view returns (uint32[] memory ctTargets, bytes32[] memory ctHashes);
     /// @notice A commit's landed node keys, in path order; empty before they land.
     function pathKeys(bytes32 epochId) external view returns (bytes[] memory);

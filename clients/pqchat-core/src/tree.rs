@@ -1774,9 +1774,10 @@ impl PqChat {
             return Ok(l);
         }
         let list = read("IPqChatTreeViews.pathListOf", json!({ "epochId": eid })).await?;
-        l.list = at(&list, "ctTargets")
+        // ARCH-POS-33: the landed pages, in order (`pathListOf` concatenates them)
+        l.list_pages = at(&list, "ctTargets")
             .as_array()
-            .is_some_and(|v| !v.is_empty());
+            .map_or(0, |v| v.len().div_ceil(pt::PATH_PAGE) as u64);
         let keys = read("IPqChatTreeViews.pathKeys", json!({ "epochId": eid })).await?;
         l.keys = at(&keys, "0").as_array().is_some_and(|v| !v.is_empty());
         for (i, x) in l.cts.iter_mut().enumerate() {
@@ -2155,6 +2156,10 @@ fn piece_args(
         v.get(a..b).map(|s| s.to_vec()).ok_or(PqChatError::Internal)
     };
     Ok(match t.entry {
+        // ARCH-POS-33: `commit` refuses a list longer than a page inline; such a list goes by `addPathList` pages
+        "commit" if whole && c.ct_targets.len() > pt::PATH_PAGE => {
+            return Err(PqChatError::Internal)
+        }
         "commit" if whole => (
             "IPqChat.commit",
             json!({"c": strings(&c.record), "ctTargets": strings(&json!(c.ct_targets)), "ctHashes": c.ct_hashes,
@@ -2164,10 +2169,7 @@ fn piece_args(
             "IPqChat.commit",
             json!({"c": strings(&c.record), "ctTargets": [], "ctHashes": [], "nodeKeys": [], "cts": [], "wraps": [], "sig": sig}),
         ),
-        "addPathList" => (
-            "IPqChat.addPathList",
-            json!({"epochId": c.epoch_id, "ctTargets": strings(&json!(c.ct_targets)), "ctHashes": c.ct_hashes}),
-        ),
+        "addPathList" => ("IPqChat.addPathList", list_page(c, t.first)?),
         "addPathKeys" => (
             "IPqChat.addPathKeys",
             json!({"epochId": c.epoch_id, "nodeKeys": keys}),
@@ -2181,6 +2183,27 @@ fn piece_args(
             json!({"epochId": c.epoch_id, "first": t.first.to_string(), "wraps": strings(&json!(range(&c.wraps)?))}),
         ),
     })
+}
+
+/// Page `page` of the signed commit's list (ARCH-POS-33): its entries `page * PATH_PAGE..`, the last page fewer, with every
+/// page's hash; a page past the list is `Internal`.
+fn list_page(c: &PqTreeCommitSigned, page: u64) -> Result<Value, PqChatError> {
+    let n = c.ct_targets.len();
+    let a = usize::try_from(page)
+        .ok()
+        .and_then(|p| p.checked_mul(pt::PATH_PAGE))
+        .filter(|a| *a < n)
+        .ok_or(PqChatError::Internal)?;
+    let b = n.min(a + pt::PATH_PAGE);
+    let (targets, hashes) = (
+        c.ct_targets.get(a..b).ok_or(PqChatError::Internal)?,
+        c.ct_hashes.get(a..b).ok_or(PqChatError::Internal)?,
+    );
+    let pages = c.page_hashes().map_err(sdk)?;
+    Ok(
+        json!({"epochId": c.epoch_id, "page": page.to_string(), "pageHashes": pages,
+        "ctTargets": strings(&json!(targets)), "ctHashes": hashes}),
+    )
 }
 
 #[cfg(test)]

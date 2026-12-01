@@ -819,7 +819,7 @@ test("file content: the app id, the row reseals and opens after the length and c
     let o = s.object;
     if (r.change === "drop-last") o = o.slice(0, -1);
     if (r.change === "append-zero") o = concatBytes(o, Uint8Array.of(0));
-    if (r.change === "flip-1000") (o = o.slice()), (o[1000] ^= 1);
+    if (r.change === "flip-1000") ((o = o.slice()), (o[1000] ^= 1));
     const c = canonical(r.content ?? JSON.parse(F.content));
     if (r.code) assert.throws(() => pc.openFileContent(c, o), { code: r.code }, r.name);
     else assert.equal(h(pc.openFileContent(c, o)), F.file, r.name);

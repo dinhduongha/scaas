@@ -72,11 +72,12 @@ contract TreeHarness is PqChatCore {
         t.goneKey[kemHash] = GoneKey(4, 8, true);
     }
 
-    /// A staged commit's four fields (A-9): `targetsHash`, `list`, `keys`, `ctAt[2]`.
+    /// A staged commit's fields (A-9; ARCH-POS-33: `list` -> `pages` and `pageAt`): `targetsHash`, `keys | pages`,
+    /// `ctAt[2]`, `pageAt[1]`.
     function stage(bytes32 eid) external {
         Staged storage g = _staged(eid);
-        (g.targetsHash, g.list, g.keys) = (bytes32(uint256(0x65)), address(0x66), address(0x67));
-        g.ctAt[2] = 0x68;
+        (g.targetsHash, g.keys, g.pages) = (bytes32(uint256(0x65)), address(0x67), 9);
+        (g.ctAt[2], g.pageAt[1]) = (0x68, address(0x66));
     }
 }
 
@@ -613,7 +614,7 @@ contract PqChatTreeTest is PqChatBase {
         _checkStaged(pin, uint256(root));
     }
 
-    /// A-9: the rows of `staged[E]` (`stagedSlot`, after `trees`): the four fields of `Staged`, `ctAt` by index.
+    /// A-9: the rows of `staged[E]` (`stagedSlot`, after `trees`): the fields of `Staged`, `ctAt` and `pageAt` by index.
     function _checkStaged(string memory pin, uint256 root) internal view {
         string[] memory labels = pin.readStringArray(".pqchatTree.labels");
         uint256[] memory slots = pin.readUintArray(".pqchatTree.slots");
@@ -621,10 +622,11 @@ contract PqChatTreeTest is PqChatBase {
         assertEq(labels.length, 18, "rows");
         assertEq(pin.readUint(".pqchatTree.stagedSlot"), 1, "staged after trees");
         uint256 base = uint256(keccak256(abi.encode(keccak256("epoch E"), root + 1)));
-        uint256[4] memory want = [uint256(0x65), 0x66, 0x67, 0x68];
+        uint256[4] memory want = [uint256(0x65), 0x67 | 9 << 160, 0x68, 0x66];
         for (uint256 i; i < 4; ++i) {
             uint256 slot = base + slots[14 + i];
-            if (i == 3) slot = _m(bytes32(uint256(2)), slot); // ctAt[2]
+            if (i == 2) slot = _m(bytes32(uint256(2)), slot); // ctAt[2]
+            if (i == 3) slot = _m(bytes32(uint256(1)), slot); // pageAt[1]
             assertEq(_at(address(th), slot + inner[14 + i]), want[i], labels[14 + i]);
         }
     }

@@ -29,7 +29,17 @@ contract TreeHasher {
         return PqChatTypes.typed(PqChatTypes.hashTreeRemove(r));
     }
 
+    /// A whole list's `ctListHash` (ARCH-POS-33: `keccak256` of its page hashes).
     function pathList(uint32[] calldata t, bytes32[] calldata h) external pure returns (bytes32) {
+        return PqChatTypes.hashPathPages(t, h);
+    }
+
+    function pathPages(uint32[] calldata t, bytes32[] calldata h) external pure returns (bytes32[] memory) {
+        return PqChatTypes.pathPages(t, h);
+    }
+
+    /// One page's `hashStruct(PathList)`.
+    function pathPage(uint32[] calldata t, bytes32[] calldata h) external pure returns (bytes32) {
         return PqChatTypes.hashPathList(t, h);
     }
 
@@ -542,6 +552,43 @@ abstract contract PqChatTreeWorld is PqChatBase {
         return _sig(c.author, th2.commit(c));
     }
 
+    /// ARCH-POS-33: the page hashes of a whole list, computed here (no call: `vm.expectRevert` names the next call).
+    function _pages(uint32[] memory t, bytes32[] memory h) internal pure returns (bytes32[] memory p) {
+        uint256 per = PqChatTypes.PATH_PAGE;
+        p = new bytes32[]((t.length + per - 1) / per);
+        for (uint256 k; k < p.length; ++k) {
+            (uint32[] memory ts, bytes32[] memory hs) = _page(t, h, k);
+            p[k] = keccak256(
+                abi.encode(
+                    PqChatTypes.PATH_LIST_TYPEHASH, keccak256(abi.encodePacked(ts)), keccak256(abi.encodePacked(hs))
+                )
+            );
+        }
+    }
+
+    /// Page `k` of a list: the entries `k * PATH_PAGE..`.
+    function _page(uint32[] memory t, bytes32[] memory h, uint256 k)
+        internal
+        pure
+        returns (uint32[] memory ts, bytes32[] memory hs)
+    {
+        uint256 a = k * PqChatTypes.PATH_PAGE;
+        uint256 b = a + PqChatTypes.PATH_PAGE < t.length ? a + PqChatTypes.PATH_PAGE : t.length;
+        (ts, hs) = (new uint32[](b - a), new bytes32[](b - a));
+        for (uint256 i; i < b - a; ++i) {
+            (ts[i], hs[i]) = (t[a + i], h[a + i]);
+        }
+    }
+
+    /// A whole list sent page by page, in order.
+    function _addList(PqChat c, bytes32 eid, uint32[] memory t, bytes32[] memory h) internal {
+        bytes32[] memory p = _pages(t, h);
+        for (uint256 k; k < p.length; ++k) {
+            (uint32[] memory ts, bytes32[] memory hs) = _page(t, h, k);
+            c.addPathList(eid, uint32(k), p, ts, hs);
+        }
+    }
+
     function _commitAll(PqChat c, Step memory st) internal returns (bytes32) {
         return c.commit(st.c, st.ctTargets, st.ctHashes, st.nodeKeys, st.cts, st.wraps, _signC(st.c));
     }
@@ -645,7 +692,7 @@ contract PqChatTreeScenarioTest is PqChatTreeWorld {
                 assertEq(vchat.epochComplete(eid), none, "complete before its pieces");
                 vm.startPrank(STRANGER);
                 if (st.nodeKeys.length != 0) vchat.addPathKeys(eid, st.nodeKeys);
-                if (st.ctTargets.length != 0) vchat.addPathList(eid, st.ctTargets, st.ctHashes);
+                if (st.ctTargets.length != 0) _addList(vchat, eid, st.ctTargets, st.ctHashes);
                 if (st.wraps.length != 0) vchat.addWraps(eid, 0, st.wraps);
                 for (uint256 j = st.cts.length; j > 0; --j) {
                     assertFalse(vchat.epochComplete(eid));
@@ -696,9 +743,27 @@ contract PqChatTreeScenarioTest is PqChatTreeWorld {
         assertEq(PqChatTypes.TREE_GENESIS_TYPEHASH, 0x4ee8ba22457cf9e0b376bd3cac1b5b0b19b0f0d0bb770cde17eb48eba52d96b6);
         bytes32 empty = th2.pathList(new uint32[](0), new bytes32[](0));
         assertEq(empty, vm.parseJsonBytes32(tj, ".digests.emptyPathList"));
+        // ARCH-POS-33: `ctListHash` = keccak256 of the page hashes; the empty list's 0x314f8c45…f605da -> keccak256("")
+        _pagedListIsTheVectors(tj);
         assertEq(
-            empty, 0x314f8c453563644126ee2ba7f65398ffecccac5e0b863019a52ec0f677f605da, "PqChatTree.EMPTY_PATH_LIST"
+            empty, 0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470, "PqChatTree.EMPTY_PATH_LIST"
         );
+    }
+
+    /// `tree.json`'s `digests.pagedList` (300 entries: pages of 128, 128, 44): its page hashes and `ctListHash`.
+    function _pagedListIsTheVectors(string memory tj) internal view {
+        uint256[] memory tu = vm.parseJsonUintArray(tj, ".digests.pagedList.ctTargets");
+        bytes32[] memory h = vm.parseJsonBytes32Array(tj, ".digests.pagedList.ctHashes");
+        uint32[] memory t = new uint32[](tu.length);
+        for (uint256 i; i < t.length; ++i) {
+            t[i] = uint32(tu[i]);
+        }
+        assertEq(vm.parseJsonUint(tj, ".digests.pagedList.pathPage"), PqChatTypes.PATH_PAGE, "PATH_PAGE");
+        bytes32[] memory want = vm.parseJsonBytes32Array(tj, ".digests.pagedList.pageHashes");
+        assertEq(want.length, 3, "three pages");
+        assertEq(th2.pathPages(t, h), want, "the page hashes");
+        assertEq(_pages(t, h), want, "the tests' page hashes");
+        assertEq(th2.pathList(t, h), vm.parseJsonBytes32(tj, ".digests.pagedList.ctListHash"), "ctListHash");
     }
 
     function test_scenario_main() public {

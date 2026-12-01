@@ -323,7 +323,7 @@ contract PqChatTreePathlessTest is PqChatTreeModel {
         (since,) = _since(m.sid);
         assertEq(since, 1, "the winner counts");
         vm.expectRevert(abi.encodeWithSelector(IPqChat.PqChatEpochTaken.selector, m.head, st.epochId));
-        vchat.addPathList(sb.epochId, sb.ctTargets, sb.ctHashes);
+        _addList(vchat, sb.epochId, sb.ctTargets, sb.ctHashes);
         vm.expectRevert(abi.encodeWithSelector(IPqChat.PqChatEpochTaken.selector, m.head, st.epochId));
         vchat.addWraps(sp.epochId, 0, sp.wraps);
         (since,) = _since(m.sid);
@@ -428,7 +428,7 @@ contract PqChatTreePathlessTest is PqChatTreeModel {
         ++nonceN;
         _commitAlone(vchat, good);
         vm.expectRevert(abi.encodeWithSelector(IPqChat.PqChatPathList.selector, good.epochId));
-        vchat.addPathList(good.epochId, new uint32[](0), new bytes32[](0));
+        vchat.addPathList(good.epochId, 0, new bytes32[](0), new uint32[](0), new bytes32[](0));
         vm.expectRevert(abi.encodeWithSelector(IPqChat.PqChatShape.selector));
         vchat.addPathKeys(good.epochId, new bytes[](1));
         vm.expectRevert(abi.encodeWithSelector(IPqChat.PqChatPathList.selector, good.epochId));

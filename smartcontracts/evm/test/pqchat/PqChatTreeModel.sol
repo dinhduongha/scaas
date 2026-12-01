@@ -212,7 +212,7 @@ abstract contract PqChatTreeModel is PqChatTreeWorld {
         return _buildX(m, leaf, adds, admins, true);
     }
 
-    bytes32 internal constant EMPTY_LIST = 0x314f8c453563644126ee2ba7f65398ffecccac5e0b863019a52ec0f677f605da;
+    bytes32 internal constant EMPTY_LIST = keccak256(""); // ARCH-POS-33: no page
 
     function _buildX(M memory m, uint32 leaf, Ch[] memory changes, bytes32[] memory admins, bool pathless)
         internal
@@ -301,7 +301,16 @@ abstract contract PqChatTreeModel is PqChatTreeWorld {
     /// Signs and lands `st` whole; the model moves to `n`.
     function _land(Step memory st, M memory n, M memory m) internal returns (M memory) {
         ++nonceN;
-        _commitAll(vchat, st);
+        if (st.ctTargets.length > PqChatTypes.PATH_PAGE) {
+            // ARCH-POS-33: `commit` carries one page inline at most; the list by pages, then the ciphertexts
+            vchat.commit(
+                st.c, new uint32[](0), new bytes32[](0), st.nodeKeys, new IPqChat.PathCt[](0), st.wraps, _signC(st.c)
+            );
+            _addList(vchat, st.epochId, st.ctTargets, st.ctHashes);
+            vchat.addPath(st.epochId, 0, st.cts);
+        } else {
+            _commitAll(vchat, st);
+        }
         assertTrue(vchat.epochComplete(st.epochId), "complete");
         assertEq(_root(vchat, m.sid), _mRoot(n), "stored root is the model's");
         return n;

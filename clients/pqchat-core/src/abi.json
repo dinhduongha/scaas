@@ -257,6 +257,16 @@
     "type": "bytes32"
    },
    {
+    "internalType": "uint32",
+    "name": "page",
+    "type": "uint32"
+   },
+   {
+    "internalType": "bytes32[]",
+    "name": "pageHashes",
+    "type": "bytes32[]"
+   },
+   {
     "internalType": "uint32[]",
     "name": "ctTargets",
     "type": "uint32[]"

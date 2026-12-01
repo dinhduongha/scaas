@@ -1150,6 +1150,11 @@ impl Submitter {
                 }
             }
             Step::Wait(why) => self.requeue(&w, sending(why)).await,
+            // ARCH-POS-33: a list of more than one page is no part of `commit`'s calldata: the record alone first
+            Step::Record => {
+                let why = format!("its list of {} entries goes by pages", s.cts);
+                self.tree_record(&w, &s, why).await
+            }
             Step::Whole => {
                 match guard::gas(&self.chain, &w, self.cfg.max_gas_per_tx).await {
                     Ok(g) => {
@@ -1179,20 +1184,8 @@ impl Submitter {
                                 }
                             }
                         }
-                        match self.tree_part(&w, "commit", ts::record_alone(&s)).await {
-                            Ok(()) => {
-                                let why = format!("the whole commit does not fit one transaction ({r}): the record first, alone");
-                                self.requeue(&w, sending(why)).await
-                            }
-                            Err((true, e)) => self.requeue(&w, sending(e)).await,
-                            Err((false, e)) => {
-                                self.fail(
-                                    &w,
-                                    format!("{}: {e}; nothing sent", ts::TREE_SET_REFUSED),
-                                )
-                                .await
-                            }
-                        }
+                        let why = format!("the whole commit does not fit one transaction ({r})");
+                        self.tree_record(&w, &s, why).await
                     }
                     Err(SimError::Revert(r)) if tree_race(&r) => {
                         self.requeue(&w, sending(format!("the whole commit: {r}")))
@@ -1244,6 +1237,25 @@ impl Submitter {
                         self.requeue(&last, format!("simulate: {r}")).await
                     }
                 }
+            }
+        }
+    }
+
+    /// C37's first part of a set that does not go whole: the record alone (`why`: the reason), the job waits.
+    async fn tree_record(&mut self, w: &Work, s: &crate::tree_set::Set, why: String) {
+        use crate::tree_set as ts;
+        match self.tree_part(w, "commit", ts::record_alone(s)).await {
+            Ok(()) => {
+                let why = format!("{}: {why}: the record first, alone", ts::TREE_SET_SENDING);
+                self.requeue(w, why).await
+            }
+            Err((true, e)) => {
+                self.requeue(w, format!("{}: {e}", ts::TREE_SET_SENDING))
+                    .await
+            }
+            Err((false, e)) => {
+                self.fail(w, format!("{}: {e}; nothing sent", ts::TREE_SET_REFUSED))
+                    .await
             }
         }
     }
@@ -1365,10 +1377,12 @@ impl Submitter {
             SimError::Revert(_) if fin => Ok(false),
             SimError::Revert(e) | SimError::Transport(e) => Err(e),
         };
+        // ARCH-POS-33: `pathListOf` answers the landed pages, in order: their count
         if cts > 0 {
-            l.list = match rd!(pathListOfCall { epochId: eid }) {
-                Ok(v) => !v.ctTargets.is_empty(),
-                Err(e) => unread(e)?,
+            l.pages = match rd!(pathListOfCall { epochId: eid }) {
+                Ok(v) => crate::tree_set::pages_of(v.ctTargets.len()),
+                // not read at the final block: no page there yet
+                Err(e) => usize::from(unread(e)?),
             };
         }
         if keys > 0 {
@@ -2691,15 +2705,16 @@ pub(crate) mod tests {
         /// The whole commit (any ciphertext in it) estimates above 2^24: it does not fit one transaction.
         whole_over: bool,
         record: bool,
-        list: bool,
+        /// the list's pages landed (ARCH-POS-33)
+        pages: usize,
         keys: bool,
         cts: Vec<bool>,
         wraps: Vec<bool>,
         sent: Vec<(String, usize)>,
         /// the stored record's `treeHash` and `ctListHash` (the job's, A-7)
         signed: (B256, B256),
-        /// A-1: another sender lands the list just before the node's own `addPathList` is estimated (that estimate reverts
-        /// `PqChatPathList`, as the contract answers a second list)
+        /// A-1: another sender lands each list page just before the node's own `addPathList` of it is estimated (that
+        /// estimate reverts `PqChatPathList`, as the contract answers a page twice)
         race_list: bool,
         /// R2-D-4: another sender lands the record just before the node's record-with-list estimate (that estimate reverts
         /// `PqChatNonceUsed`, as the contract answers the same record again)
@@ -2757,10 +2772,12 @@ pub(crate) mod tests {
                 sigHash: B256::ZERO,
             }))
         } else if sel == T::pathListOfCall::SELECTOR {
+            // the landed pages, concatenated
+            let n = (t.pages * crate::typed::PATH_PAGE).min(t.cts.len());
             hex(T::pathListOfCall::abi_encode_returns(
                 &T::pathListOfReturn {
-                    ctTargets: if t.list { vec![0] } else { vec![] },
-                    ctHashes: vec![],
+                    ctTargets: vec![0; n],
+                    ctHashes: vec![B256::ZERO; n],
                 },
             ))
         } else if sel == T::pathKeysCall::SELECTOR {
@@ -2806,14 +2823,17 @@ pub(crate) mod tests {
             "commit" => {
                 t.record = true;
                 if n("cts") > 0 || n("wraps") > 0 {
-                    (t.list, t.keys) = (true, true);
+                    (t.pages, t.keys) = (crate::tree_set::pages_of(t.cts.len()), true);
                     t.cts
                         .iter_mut()
                         .chain(t.wraps.iter_mut())
                         .for_each(|x| *x = true);
                 }
             }
-            "addPathList" => t.list = true,
+            "addPathList" => {
+                assert_eq!(first("page"), t.pages, "a page in order: {a}");
+                t.pages += 1
+            }
             "addPathKeys" => t.keys = true,
             "addPath" => {
                 (first("firstCt")..first("firstCt") + n("cts")).for_each(|i| t.cts[i] = true)
@@ -2863,13 +2883,16 @@ pub(crate) mod tests {
                 // Nethermind 2.2.0's estimate-stage answer for a call over 2^24 regular gas (at its 100 M RPC gas cap)
                 "eth_estimateGas" if e.sim == Some("estimate_oog") => Err(err(-32000, "gas required exceeds allowance (100000000)", None)),
                 "eth_estimateGas" if e.sim == Some("estimate_down") => Err(err(-32000, "upstream timeout", None)),
-                "eth_estimateGas" if e.tree.as_ref().is_some_and(|t| t.race_list && !t.list) && {
+                "eth_estimateGas" if e.tree.as_ref().is_some_and(|t| t.race_list) && {
                     let input = p[0]["input"].as_str().or(p[0]["data"].as_str()).unwrap();
-                    tree_args(&alloy::hex::decode(&input[2..]).unwrap()).is_some_and(|(en, _)| en == "addPathList")
+                    tree_args(&alloy::hex::decode(&input[2..]).unwrap()).is_some_and(|(en, a)| {
+                        let page = a["page"].as_u64().or_else(|| a["page"].as_str()?.parse().ok());
+                        en == "addPathList" && page == Some(e.tree.as_ref().unwrap().pages as u64)
+                    })
                 } => {
                     use alloy::sol_types::SolError;
                     if let Some(t) = e.tree.as_mut() {
-                        t.list = true;
+                        t.pages += 1;
                     }
                     let data = crate::abi::IPqChatErrors::PqChatPathList { epochId: B256::ZERO }.abi_encode();
                     Err(err(3, "execution reverted", Some(format!("0x{}", alloy::hex::encode(data)))))
@@ -2887,6 +2910,17 @@ pub(crate) mod tests {
                         t.record = true;
                     }
                     let data = crate::abi::IPqChatErrors::PqChatNonceUsed { scope: B256::ZERO, nonce: 0 }.abi_encode();
+                    Err(err(3, "execution reverted", Some(format!("0x{}", alloy::hex::encode(data)))))
+                }
+                // ARCH-POS-33: `commit` takes its list inline as one page only (the contract's `PqChatPathList`)
+                "eth_estimateGas" if e.tree.is_some() && {
+                    let input = p[0]["input"].as_str().or(p[0]["data"].as_str()).unwrap();
+                    tree_args(&alloy::hex::decode(&input[2..]).unwrap()).is_some_and(|(en, a)| {
+                        en == "commit" && a["ctTargets"].as_array().is_some_and(|c| c.len() > crate::typed::PATH_PAGE)
+                    })
+                } => {
+                    use alloy::sol_types::SolError;
+                    let data = crate::abi::IPqChatErrors::PqChatPathList { epochId: B256::ZERO }.abi_encode();
                     Err(err(3, "execution reverted", Some(format!("0x{}", alloy::hex::encode(data)))))
                 }
                 "eth_estimateGas" if e.tree.as_ref().is_some_and(|t| t.whole_over) && {
@@ -3417,7 +3451,92 @@ pub(crate) mod tests {
             );
             let t = rpc.lock().unwrap();
             let t = t.tree.as_ref().unwrap();
-            assert!(t.record && t.list && t.keys && t.cts.iter().chain(&t.wraps).all(|x| *x));
+            assert!(
+                t.record
+                    && t.pages == crate::tree_set::pages_of(cts)
+                    && t.keys
+                    && t.cts.iter().chain(&t.wraps).all(|x| *x)
+            );
+        }
+    }
+
+    /// ARCH-POS-33 at the submit level (a fake chain that refuses an inline list over one page, as the contract): a set of
+    /// three list pages goes as the record alone (whether or not the whole would fit: never the whole commit), then pages 0,
+    /// 1, 2 in order, each alone once the one before is in state (the fake asserts each lands in order), then the node keys,
+    /// the ciphertexts and wraps, the held ciphertext last; `consumed`. With another sender landing each page first (A-1): no
+    /// verdict, `consumed`, the node sends no page.
+    #[tokio::test]
+    async fn a_paged_list_lands_page_by_page_on_a_fake_chain() {
+        let mut set = crate::tree_set::tests::paged(300);
+        set.as_object_mut().unwrap().remove("epochId");
+        let (cts, adds) = (300, set["wraps"].as_array().unwrap().len());
+        for (over, race) in [(true, false), (true, true), (false, false)] {
+            let (url, rpc) = fake_evm(Evm {
+                tree: Some(FakeTree {
+                    whole_over: over,
+                    race_list: race,
+                    cts: vec![false; cts],
+                    wraps: vec![false; adds],
+                    signed: (
+                        set["c"]["treeHash"].as_str().unwrap().parse().unwrap(),
+                        set["c"]["ctListHash"].as_str().unwrap().parse().unwrap(),
+                    ),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            })
+            .await;
+            let (external_pull, o) = fake_external_pull(Fake {
+                tokens: toks(),
+                ..Default::default()
+            })
+            .await;
+            let mut s = lane(&url, external_pull, 1, InflightSet::default()).await;
+            let op = json!({"entry": "commit", "contract": "pqchat", "token": format!("{TOKEN:#x}"),
+                "validUntil": (now() + 300).to_string(), "args": set});
+            let (w, _) = work_of_op(Some(9), &op, None).unwrap();
+            for _ in 0..20 {
+                if states(&o).iter().any(|x| x == "consumed") {
+                    break;
+                }
+                s.tree(w.clone(), None, "commit").await;
+                let hashes: Vec<B256> = rpc.lock().unwrap().sent.iter().map(|x| x.0).collect();
+                hashes.into_iter().for_each(|h| {
+                    rpc.lock().unwrap().receipts.insert(h, true);
+                });
+                s.track().await;
+            }
+            let st = states(&o);
+            assert!(
+                st.iter().any(|x| x == "consumed") && !st.iter().any(|x| x == "dead"),
+                "race {race}: {st:?}"
+            );
+            let sent = rpc.lock().unwrap().tree.as_ref().unwrap().sent.clone();
+            let names: Vec<&str> = sent.iter().map(|x| x.0.as_str()).collect();
+            let want: &[&str] = if race {
+                &["commit", "addPathKeys"]
+            } else {
+                &[
+                    "commit",
+                    "addPathList",
+                    "addPathList",
+                    "addPathList",
+                    "addPathKeys",
+                ]
+            };
+            assert_eq!(
+                &names[..want.len()],
+                want,
+                "over {over} race {race}: {names:?}"
+            );
+            assert_eq!(sent[0].1, 0, "the record alone first: {sent:?}");
+            assert_eq!(
+                names.iter().filter(|e| **e == "addPathList").count(),
+                if race { 0 } else { 3 },
+                "{names:?}"
+            );
+            assert_eq!(rpc.lock().unwrap().tree.as_ref().unwrap().pages, 3);
+            assert_eq!(sent.last(), Some(&("addPath".to_string(), 1)), "{sent:?}");
         }
     }
 

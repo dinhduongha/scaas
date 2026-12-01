@@ -358,7 +358,11 @@ home's views by `ua-rs`'s names and the registry's records) that names every rea
 rosters, warnings and the pin; the node keys held inside `ua-rs`); `pqchat_tree_registry` (the registry's records a call
 missed, `kemKeyAt` with its kept signature, read at the final block as reads that feed a decryption; codex-1); the plan of a
 commit in C37's order and of a creation in one transaction from the chain's gas rows (`plan_commit`, `next_send`,
-`create_cap`, `pqchat_tree_limits`; rows as data, `gas/pqchat-tree.json` the forge reference; [CTR-CHAT-27](../decisions.md#ctr-chat-27--the-tree-modes-checks-and-bounds-controller-calls)'s Change of 2026-11-26).
+`create_cap`, `pqchat_tree_limits`; rows as data, `gas/pqchat-tree.json` the forge reference; [CTR-CHAT-27](../decisions.md#ctr-chat-27--the-tree-modes-checks-and-bounds-controller-calls)'s Change of 2026-11-26); the target list in pages of `PATH_PAGE` = 128
+([ARCH-POS-33](../decisions.md#ARCH-POS-33), BUILT on branch `gas-8037`, UNAUDITED: one `addPathList` per page, `first` the
+page and `count` its entries, priced by the list row at its entries, in order and each final before the next; landed pages
+a count, `PqTreeLanded.list_pages`; a list longer than a page never inline in `commit`; `PqTreeCommitSigned::page_hashes`,
+`ctListHash` the `keccak256` of the pages' `hashStruct(PathList)` by `ua-rs`'s `path_list_hash` / `path_page_hashes`).
 No tree logic, no key byte and no "rejoin" call in the SDK.
 
 <a id="CLI-SDK-20"></a>**CLI-SDK-20** — **The `app_core` surface gives an app core account handles, app record signing on

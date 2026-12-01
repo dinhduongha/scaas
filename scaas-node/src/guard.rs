@@ -6200,8 +6200,9 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             // ARCH-POS-33 (the session's `uint16 treeLeaves`): createSession f2f10b9f -> ab7aba16
             "ab7aba16", "1222a945", "2b9ab93a", "3c289881", "6035115c", "a52f4d6d", "95660a78",
             "47bee6d5", "c8de3d2d", "04857ea8", "1fd5aeac", "f3ee47ee", "5aee92d5",
-            // CTR-CHAT-27: commit, addPathList, addPathKeys, addPath, treeLeave, treeRemove
-            "1af1cd19", "0b9b356b", "de142cf8", "44889230", "12a4e9ac", "eb3f5236",
+            // CTR-CHAT-27: commit, addPathList, addPathKeys, addPath, treeLeave, treeRemove; ARCH-POS-33 (the list in pages):
+            // addPathList 0b9b356b -> af91bfb2
+            "1af1cd19", "af91bfb2", "de142cf8", "44889230", "12a4e9ac", "eb3f5236",
         ]
         .iter()
         .map(|h| alloy::hex::decode(h).unwrap().try_into().unwrap())

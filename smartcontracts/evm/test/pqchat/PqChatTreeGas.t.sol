@@ -275,7 +275,7 @@ contract PqChatTreeGasTest is PqChatTreeModel {
     }
 
     function _list(Step memory st) internal {
-        vchat.addPathList(st.epochId, st.ctTargets, st.ctHashes);
+        _addList(vchat, st.epochId, st.ctTargets, st.ctHashes);
     }
 
     function _keys(Step memory st) internal {
@@ -452,9 +452,15 @@ contract PqChatTreeGasTest is PqChatTreeModel {
         uint256 snap = vm.snapshotState(); // the cold commit's pieces measured, then undone (the test's gas)
         _record(st, SIG65);
         _fits("commit record, plain, the tree check on a cold tree of 512", VERIFY65);
-        _list(st);
         assertEq(st.ctTargets.length, 511, "511 targets");
-        _fits("the list of a cold commit, 511 targets", 0);
+        // ARCH-POS-33: the list in pages of 128 (128, 128, 128, 127), each its own transaction; the first page the row
+        bytes32[] memory pg = _pages(st.ctTargets, st.ctHashes);
+        for (uint256 k; k < pg.length; ++k) {
+            (uint32[] memory t, bytes32[] memory h) = _page(st.ctTargets, st.ctHashes, k);
+            vchat.addPathList(st.epochId, uint32(k), pg, t, h);
+            if (k == 0) _fits("a page of a cold commit's list, 128 targets", 0);
+            if (k + 1 == pg.length) _fits("the last page of a cold commit's list, 127 targets", 0);
+        }
         _keys(st);
         assertEq(st.nodeKeys.length, 9, "depth 9");
         _fits("the node keys, depth 9", 0);

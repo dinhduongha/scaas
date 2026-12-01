@@ -65,7 +65,7 @@ export const sibling = (x, n) => {
 export const directPath = (x, n) => {
   if (!(Number.isInteger(x) && x >= 0 && x < nodeWidth(n))) refuse("PqChatShape");
   const out = [];
-  for (let r = root(n); x !== r; ) out.push((x = parent(x, n)));
+  for (let r = root(n); x !== r;) out.push((x = parent(x, n)));
   return out;
 };
 /** The sibling of `x` and of each node of its direct path but the root. */
@@ -416,8 +416,19 @@ export const treeTyped = (name, s) => keccak_256(concatBytes(Uint8Array.of(0x19,
 export const treeSignedDigest = (kind, name, s) => uaMessage(kind, PURPOSE_PQCHAT, treeTyped(name, s));
 /** The EIP-712 hash of an array of structs: keccak256 of their struct hashes (`hash(removes)`, `hash(adds)`, §5). */
 export const arrayHash = (name, items) => keccak_256(concatBytes(...items.map((x) => treeStructHash(name, x))));
-/** `ctListHash = hashStruct(PathList)`; of two empty arrays when `ctCount` is 0 (codex-r2-14). */
-export const pathListHash = (ctTargets, ctHashes) => treeStructHash("PathList", { ctTargets, ctHashes });
+/** ARCH-POS-33 (owner 2026-11-30): a commit's list lands in pages of `PATH_PAGE` entries, the last fewer. */
+export const PATH_PAGE = 128;
+/** Each page's `hashStruct(PathList)`, page `p` the entries `p * PATH_PAGE..` (`addPathList`'s `pageHashes`). */
+export function pathPageHashes(ctTargets, ctHashes) {
+  const out = [];
+  for (let a = 0; a < ctTargets.length; a += PATH_PAGE) {
+    const b = Math.min(a + PATH_PAGE, ctTargets.length);
+    out.push(treeStructHash("PathList", { ctTargets: ctTargets.slice(a, b), ctHashes: ctHashes.slice(a, b) }));
+  }
+  return out;
+}
+/** `ctListHash = keccak256` of the page hashes; `keccak256("")` when `ctCount` is 0 (codex-r2-14, no page). */
+export const pathListHash = (ctTargets, ctHashes) => keccak_256(concatBytes(...pathPageHashes(ctTargets, ctHashes)));
 
 /** `treeId = hashStruct(PqChatSession)` of the signed session record (C16). */
 export const treeId = (session) => structHash("PqChatSession", session);

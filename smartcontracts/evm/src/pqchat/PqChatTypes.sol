@@ -214,6 +214,30 @@ library PqChatTypes {
         return keccak256(abi.encodePacked(h));
     }
 
+    /// @dev ARCH-POS-33 (owner 2026-11-30): a commit's target list in pages of `PATH_PAGE` entries (the last fewer), page
+    ///      `p` the entries `p * PATH_PAGE..`; the signed `ctListHash` is `keccak256` of the page hashes, each page's
+    ///      `hashPathList`, so each page is checked when it lands (`keccak256("")` for `ctCount` 0).
+    uint256 internal constant PATH_PAGE = 128;
+
+    /// @dev The page hashes of a whole list (`ctTargets.length == ctHashes.length`).
+    function pathPages(uint32[] calldata ctTargets, bytes32[] calldata ctHashes)
+        internal
+        pure
+        returns (bytes32[] memory p)
+    {
+        uint256 n = ctTargets.length;
+        p = new bytes32[]((n + PATH_PAGE - 1) / PATH_PAGE);
+        for (uint256 k; k < p.length; ++k) {
+            (uint256 a, uint256 b) = (k * PATH_PAGE, k * PATH_PAGE + PATH_PAGE < n ? k * PATH_PAGE + PATH_PAGE : n);
+            p[k] = hashPathList(ctTargets[a:b], ctHashes[a:b]);
+        }
+    }
+
+    /// @dev A whole list's `ctListHash`: `keccak256` of its page hashes.
+    function hashPathPages(uint32[] calldata ctTargets, bytes32[] calldata ctHashes) internal pure returns (bytes32) {
+        return keccak256(abi.encodePacked(pathPages(ctTargets, ctHashes)));
+    }
+
     function hashPathList(uint32[] calldata ctTargets, bytes32[] calldata ctHashes) internal pure returns (bytes32) {
         return keccak256(
             abi.encode(

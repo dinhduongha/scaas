@@ -893,18 +893,37 @@ pub fn array_hash(typed: Typed, name: &str, items: &[Value]) -> Result<[u8; 32]>
     }
     Ok(keccak256(&all))
 }
-/// `ctListHash = hashStruct(PathList)`; of two empty arrays when `ctCount` is 0 (codex-r2-14).
+/// ARCH-POS-33 (owner 2026-11-30): a commit's list lands in pages of `PATH_PAGE` entries, the last fewer.
+pub const PATH_PAGE: usize = 128;
+/// Each page's `hashStruct(PathList)`, page `p` the entries `p * PATH_PAGE..` (`addPathList`'s `pageHashes`); none when
+/// the list is empty.
+pub fn path_page_hashes(
+    typed: Typed,
+    ct_targets: &[u32],
+    ct_hashes: &[[u8; 32]],
+) -> Result<Vec<[u8; 32]>> {
+    if ct_targets.len() != ct_hashes.len() {
+        return Err(Error::Argument);
+    }
+    ct_targets
+        .chunks(PATH_PAGE)
+        .zip(ct_hashes.chunks(PATH_PAGE))
+        .map(|(t, h)| {
+            let hs: Vec<String> = h.iter().map(|x| hx(x)).collect();
+            struct_hash(typed, "PathList", &json!({"ctTargets": t, "ctHashes": hs}))
+        })
+        .collect()
+}
+/// `ctListHash = keccak256` of the page hashes ([`path_page_hashes`]); `keccak256("")` when `ctCount` is 0 (codex-r2-14,
+/// no page).
 pub fn path_list_hash(
     typed: Typed,
     ct_targets: &[u32],
     ct_hashes: &[[u8; 32]],
 ) -> Result<[u8; 32]> {
-    let hs: Vec<String> = ct_hashes.iter().map(|h| hx(h)).collect();
-    struct_hash(
-        typed,
-        "PathList",
-        &json!({"ctTargets": ct_targets, "ctHashes": hs}),
-    )
+    Ok(keccak256(
+        &path_page_hashes(typed, ct_targets, ct_hashes)?.concat(),
+    ))
 }
 /// `treeId = hashStruct(PqChatSession)` of the signed session record (C16).
 pub fn tree_id(typed: Typed, session: &Value) -> Result<[u8; 32]> {

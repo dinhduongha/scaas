@@ -104,9 +104,11 @@ contract PqChatGasTest is PqTopicsBase {
     // -> 2,335,264; state 51,990,930 -> 51,879,240 (-73 x 1,530); asked x 1.05 56,925,229 of 60 M.
     // ARCH-POS-33 (owner 2026-11-30: `groupMode` 2, the tree's size per session in the record and the tree, `PqChatTreeSigner`): 33,532 -> 33,776 B; regular 2,335,264
     // -> 2,351,908; state 51,879,240 -> 52,252,560 (+244 x 1,530); asked x 1.05 57,334,691 of 60 M.
-    uint256 internal constant RUNTIME = 33_776;
-    uint256 internal constant RELEASE_REGULAR = 2_351_908;
-    uint256 internal constant RELEASE_STATE = 52_252_560;
+    // ARCH-POS-33 (`addPathList` in pages, its five-argument forwarder): 33,776 -> 33,840 B; regular 2,351,908 -> 2,356,069;
+    // state 52,252,560 -> 52,350,480 (+64 x 1,530); asked x 1.05 57,441,876 of 60 M.
+    uint256 internal constant RUNTIME = 33_840;
+    uint256 internal constant RELEASE_REGULAR = 2_356_069;
+    uint256 internal constant RELEASE_STATE = 52_350_480;
     // owner 2026-11-10 (group 3p): the topic `name` bound 128 -> 512 B, one PUSH2 for a PUSH1 twice:
     // 16,396 -> 16,398 B, state
     // 25,269,480 -> 25,272,540 (+2 x 1,530), regular unchanged
@@ -130,12 +132,15 @@ contract PqChatGasTest is PqTopicsBase {
     // B, 941,324 -> 953,807, 21,574,530 -> 21,843,810 (+176 x 1,530)
     // ARCH-POS-33 (owner 2026-11-30: `groupMode` 2, the tree's size per session in the record and the tree, `PqChatTreeSigner`): PqChatTree 33,711 -> 34,436 B,
     // regular 2,224,997 -> 2,272,849, state 51,761,430 -> 52,870,680 (+725 x 1,530), asked x 1.05 57,900,705
-    uint256 internal constant TREE_RUNTIME = 34_436;
-    uint256 internal constant TREE_REGULAR = 2_272_849;
-    uint256 internal constant TREE_STATE = 52_870_680; // asked x 1.05 57,900,705
-    uint256 internal constant VIEWS_RUNTIME = 9_761;
-    uint256 internal constant VIEWS_REGULAR = 666_697;
-    uint256 internal constant VIEWS_STATE = 15_117_930; // asked x 1.05 16,573,858
+    // ARCH-POS-33 (`addPathList` in pages): PqChatTree 34,436 -> 35,280 B, regular 2,272,849 -> 2,326,942, state 52,870,680
+    // -> 54,162,000 (+844 x 1,530), asked x 1.05 59,313,389 of 60 M; PqChatTreeViews (`pathListOf` across the pages) 9,761
+    // -> 9,962 B, 666,697 -> 681,260, 15,117,930 -> 15,425,460 (+201 x 1,530), asked x 1.05 16,912,056
+    uint256 internal constant TREE_RUNTIME = 35_280;
+    uint256 internal constant TREE_REGULAR = 2_326_942;
+    uint256 internal constant TREE_STATE = 54_162_000; // asked x 1.05 59,313,389
+    uint256 internal constant VIEWS_RUNTIME = 9_962;
+    uint256 internal constant VIEWS_REGULAR = 681_260;
+    uint256 internal constant VIEWS_STATE = 15_425_460; // asked x 1.05 16,912,056
     // C10 32 -> 20 (owner 2026-11-25; the compiler's output for the new constant in C21's check):
     // runtime 13,506 -> 13,507 B; state 20,847,780 -> 20,849,310 (+1 x 1,530); regular 910,116 unchanged
     // E-2, A-16 (controller call 2026-11-25: at home an exit's UAs in the named epoch's lists too; a replica takes a repeat):

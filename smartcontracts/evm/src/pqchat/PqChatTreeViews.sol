@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {IPqChat} from "./IPqChat.sol";
 import {IPqChatTreeViews} from "./IPqChatTreeViews.sol";
+import {PqChatTypes} from "./PqChatTypes.sol";
 import {PqChatCore} from "./PqChatCore.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 import {SSTORE2} from "../common/SSTORE2.sol";
@@ -108,14 +109,18 @@ contract PqChatTreeViews is IPqChatTreeViews, PqChatCore {
 
     /// @inheritdoc IPqChatTreeViews
     function pathListOf(bytes32 epochId) external view returns (uint32[] memory ctTargets, bytes32[] memory ctHashes) {
-        address list = _staged(epochId).list;
-        if (list == address(0)) return (ctTargets, ctHashes);
-        bytes memory b = SSTORE2.read(list);
-        uint256 n = b.length / 36;
+        Staged storage g = _staged(epochId);
+        uint256 pages = g.pages;
+        if (pages == 0) return (ctTargets, ctHashes);
+        uint256 n = (pages - 1) * PqChatTypes.PATH_PAGE + (g.pageAt[pages - 1].code.length - 1) / 36;
         (ctTargets, ctHashes) = (new uint32[](n), new bytes32[](n));
-        for (uint256 j; j < n; ++j) {
-            ctTargets[j] = uint32(bytes4(_slice(b, 4 * j, 4)));
-            ctHashes[j] = bytes32(_slice(b, 4 * n + 32 * j, 32));
+        for (uint256 p; p < pages; ++p) {
+            bytes memory b = SSTORE2.read(g.pageAt[p]);
+            uint256 k = b.length / 36;
+            for (uint256 j; j < k; ++j) {
+                ctTargets[p * PqChatTypes.PATH_PAGE + j] = uint32(bytes4(_slice(b, 4 * j, 4)));
+                ctHashes[p * PqChatTypes.PATH_PAGE + j] = bytes32(_slice(b, 4 * k + 32 * j, 32));
+            }
         }
     }
 

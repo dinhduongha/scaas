@@ -14,7 +14,9 @@ use scaas_ua::wallet::tree::{
     self, CommitInput, PathlessInput, PreparedCommit, Replay, TargetKey, TreeDevice, TreePrepared,
     TreeReader, View, PQCHAT_TREE,
 };
-use scaas_ua::wallet::tree_public::{Add, KemRecord, Remove};
+/// ARCH-POS-33: a commit's list lands in pages of this many entries (`scaas-ua`'s, the contract's `PqChatTypes.PATH_PAGE`).
+pub use scaas_ua::wallet::tree_public::PATH_PAGE;
+use scaas_ua::wallet::tree_public::{path_page_hashes, Add, KemRecord, Remove};
 use serde_json::Value;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -653,6 +655,22 @@ impl PqTreeCommit {
             sig: sig_of(&sig),
             k: self.core.wrap(&self.seed, b.k),
         })
+    }
+}
+
+impl PqTreeCommitSigned {
+    /// Each page's `hashStruct(PathList)` (ARCH-POS-33), what every `addPathList` carries as `pageHashes`; their `keccak256`
+    /// is the signed `ctListHash`.
+    pub fn page_hashes(&self) -> Result<Vec<String>, SdkError> {
+        let hs = self
+            .ct_hashes
+            .iter()
+            .map(|h| crate::app_core::hex32(h))
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(path_page_hashes(PQCHAT_TREE.typed, &self.ct_targets, &hs)?
+            .iter()
+            .map(|h| hex(h))
+            .collect())
     }
 }
 
@@ -1462,7 +1480,8 @@ pub fn adds_cap(signer: &str, s: &PqCommitShape) -> u64 {
 /// A commit whose Removes leave no room for one Add in the session's changes per commit ([`adds_cap`]).
 pub const NO_ADD_ROOM: &str = "no room for an Add in the session's changes per commit";
 
-/// One planned transaction: the entry, its first index and count (ciphertexts, wraps), and its gas.
+/// One planned transaction: the entry, its first index and count (ciphertexts, wraps; for `addPathList` the page's index
+/// and its entries, ARCH-POS-33), and its gas.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PqTreeTx {
     pub entry: &'static str,
@@ -1558,9 +1577,19 @@ fn completion_gas(g: &PqTreeGas, s: &PqCommitShape) -> PqGas {
         .add(g.completion_per_remove.times(s.removes()))
 }
 
-/// The plan of a commit (spec §13, C37): the whole commit in one transaction when it fits; else the record alone, the list,
-/// the node keys, the ciphertexts but one and the wraps (in chunks that fit), and the held ciphertext (else the last wrap)
-/// alone with the completion. A commit with no piece is one transaction by its own row. A required piece that does not fit
+/// The list's pages (ARCH-POS-33): each page's index, entries and gas, the list row at its entries.
+fn list_pages(g: &PqTreeGas, cts: u64) -> impl Iterator<Item = (u64, u64, PqGas)> + '_ {
+    let per = PATH_PAGE as u64;
+    (0..cts.div_ceil(per)).map(move |p| {
+        let k = per.min(cts - p * per);
+        (p, k, g.list.at(k))
+    })
+}
+
+/// The plan of a commit (spec §13, C37): the whole commit in one transaction when it fits and its list is at most one page
+/// (ARCH-POS-33: `commit` refuses a longer list inline); else the record alone, the list page by page, the node keys, the
+/// ciphertexts but one and the wraps (in chunks that fit), and the held ciphertext (else the last wrap) alone with the
+/// completion. A commit with no piece is one transaction by its own row. A required piece that does not fit
 /// refuses the operation by name with its figures.
 pub fn plan_commit(
     g: &PqTreeGas,
@@ -1595,7 +1624,8 @@ pub fn plan_commit(
         .add(at(&g.cts, s.cts))
         .add(g.wrap.times(s.adds))
         .add(completion);
-    if l.fits(whole) {
+    // ARCH-POS-33: `commit` takes the list inline only as one page; a longer one goes by `addPathList` pages
+    if s.cts <= PATH_PAGE as u64 && l.fits(whole) {
         let mut p = one(whole);
         p.completion = completion;
         p.dearest_last = pieces(g, l, s, record).map_or(whole, |x| x.dearest_last);
@@ -1673,8 +1703,8 @@ pub fn split_adds(
     Ok(out)
 }
 
-/// The split plan of `s` with the record's gas `record` (C37): the record, the list, the node keys, the ciphertexts but one
-/// and the wraps in chunks that fit, the held piece with the completion. Also the fallback of a one-transaction plan whose
+/// The split plan of `s` with the record's gas `record` (C37): the record, the list's pages in order, the node keys, the
+/// ciphertexts but one and the wraps in chunks that fit, the held piece with the completion. Also the fallback of a one-transaction plan whose
 /// record another sender stored (fable-r2-9), with `record` zero.
 fn pieces(
     g: &PqTreeGas,
@@ -1682,18 +1712,17 @@ fn pieces(
     s: &PqCommitShape,
     record: PqGas,
 ) -> Result<PqTreePlan, PqTreeRefused> {
-    let list = if s.cts > 0 {
-        g.list.at(s.cts)
-    } else {
-        PqGas::default()
-    };
+    // the dearest page: the first (a full one, or the whole list when shorter)
+    let list = list_pages(g, s.cts)
+        .next()
+        .map_or(PqGas::default(), |x| x.2);
     let keys = if s.keys > 0 {
         g.keys.at(s.keys)
     } else {
         PqGas::default()
     };
     let completion = completion_gas(g, s);
-    // the dearest piece if it were last: the node keys (or the list) with the completion
+    // the dearest piece if it were last: the node keys (or a page of the list) with the completion
     let dearest_last = if keys.asked() >= list.asked() {
         keys
     } else {
@@ -1704,21 +1733,17 @@ fn pieces(
         return Err(refused("the commit (no piece: one transaction)", record, l));
     }
     let mut txs = Vec::new();
-    for (entry, gas, n) in [
-        ("commit", record, 1),
-        ("addPathList", list, s.cts),
-        ("addPathKeys", keys, s.keys),
-    ] {
-        if n == 0 {
-            continue;
-        }
+    let serial = std::iter::once(("commit", 0, 0, record))
+        .chain(list_pages(g, s.cts).map(|(p, k, x)| ("addPathList", p, k, x)))
+        .chain((s.keys > 0).then_some(("addPathKeys", 0, 0, keys)));
+    for (entry, first, count, gas) in serial {
         if !l.fits(gas) {
             return Err(refused(entry, gas, l));
         }
         txs.push(PqTreeTx {
             entry,
-            first: 0,
-            count: 0,
+            first,
+            count,
             gas,
         });
     }
@@ -1851,7 +1876,8 @@ fn chunk(
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PqTreeLanded {
     pub record: bool,
-    pub list: bool,
+    /// the list's pages landed (ARCH-POS-33: in order, so a count; `pathListOf`'s entries in pages of [`PATH_PAGE`])
+    pub list_pages: u64,
     pub keys: bool,
     pub cts: Vec<bool>,
     pub wraps: Vec<bool>,
@@ -1864,7 +1890,8 @@ pub struct PqTreeLanded {
 pub enum PqTreeNext {
     /// send this (the planned transaction's entry and range)
     Send(PqTreeTx),
-    /// wait: the one before is not final (the list and the node keys go one by one), or the last piece is not final yet
+    /// wait: the one before is not final (the list's pages and the node keys go one by one), or the last piece is not final
+    /// yet
     Wait,
     /// complete at the final block
     Done,
@@ -1875,11 +1902,11 @@ pub enum PqTreeNext {
 
 /// The next send of `plan` on `landed` (at the latest block) with `fin` (at the final block). Done only when the epoch is
 /// complete at the final block (C-1 of the T4-T9 review): a one-transaction plan whose record another sender stored goes on
-/// through the piece entries (fable-r2-9). Otherwise the first transaction not landed: the record, the list and the node
-/// keys each once the one before is final, the held piece once every other is final. When the held piece was landed by
-/// another sender first, the piece left last pays the completion: a chunk sends all but one item first and the last one
-/// alone; an indivisible piece (the list, the node keys) or one item that cannot pay it makes the commit void, decided on
-/// the final state.
+/// through the piece entries (fable-r2-9). Otherwise the first transaction not landed: the record, each page of the list in
+/// order and the node keys each once the one before is final (so no ciphertext before its page), the held piece once every
+/// other is final. When the held piece was landed by another sender first, the piece left last pays the completion: a chunk
+/// sends all but one item first and the last one alone; an indivisible piece (a page of the list, the node keys) or one
+/// item that cannot pay it makes the commit void, decided on the final state.
 pub fn next_send(
     g: &PqTreeGas,
     l: PqLimits,
@@ -1904,7 +1931,7 @@ pub fn next_send(
     let at = |v: &[bool], i: u64| v.get(i as usize).copied().unwrap_or(false);
     let is_in = |st: &PqTreeLanded, t: &PqTreeTx| match t.entry {
         "commit" => st.record,
-        "addPathList" => st.list,
+        "addPathList" => t.first < st.list_pages,
         "addPathKeys" => st.keys,
         "addPath" => (t.first..t.first + t.count.max(1)).all(|i| at(&st.cts, i)),
         _ => (t.first..t.first + t.count.max(1)).all(|i| at(&st.wraps, i)),
@@ -1944,12 +1971,13 @@ pub fn next_send(
     };
     let all_final = |upto: usize| plan.txs.iter().take(upto).all(|x| is_in(fin, x));
     let last_left = left.len() == 1;
-    // the record, the list and the node keys, and the last piece left (the held one), each once every one before is final
+    // the record, the list's pages and the node keys, and the last piece left (the held one), each once every one before
+    // is final
     if (serial(t) || last_left) && !all_final(first) {
         return PqTreeNext::Wait;
     }
     if !serial(t) && !last_left && first != held {
-        // a ciphertext or wrap chunk goes once the record, the list and the node keys are final
+        // a ciphertext or wrap chunk goes once the record, every page of the list and the node keys are final
         if !plan.txs.iter().filter(|x| serial(x)).all(|x| is_in(fin, x)) {
             return PqTreeNext::Wait;
         }
@@ -2292,9 +2320,17 @@ mod tests {
         assert!(e.what == "commit" && e.regular > 1 << 24, "{e:?}");
         let p = plan_commit(&g, L60, "mldsa65", &bounds()).unwrap();
         let names: Vec<&str> = p.txs.iter().map(|t| t.entry).collect();
+        // ARCH-POS-33: the 511 targets' list in four pages
         assert_eq!(
-            &names[..3],
-            &["commit", "addPathList", "addPathKeys"],
+            &names[..6],
+            &[
+                "commit",
+                "addPathList",
+                "addPathList",
+                "addPathList",
+                "addPathList",
+                "addPathKeys"
+            ],
             "{names:?}"
         );
         let last = p.txs.last().unwrap();
@@ -2317,7 +2353,7 @@ mod tests {
         let p = plan_commit(&g, L60, "mldsa65", &s).unwrap();
         let mut landed = PqTreeLanded {
             record: true,
-            list: true,
+            list_pages: 4,
             keys: false,
             cts: vec![true; 511],
             wraps: vec![true; 20],
@@ -2331,7 +2367,8 @@ mod tests {
             ),
             x => panic!("{x:?}"),
         }
-        // the record stored by an earlier send: the next is the list, then (once final) the node keys
+        // the record stored by an earlier send: the next is the list (its four pages one by one, a_missing_middle_page_is_
+        // the_next_send), then (once final) the node keys
         landed = PqTreeLanded {
             record: true,
             cts: vec![false; 511],
@@ -2342,13 +2379,13 @@ mod tests {
         assert!(
             matches!(next_send(&g, L60, &p, &s, &landed, &fin), PqTreeNext::Send(t) if t.entry == "addPathList")
         );
-        landed.list = true;
+        landed.list_pages = 4;
         assert_eq!(
             next_send(&g, L60, &p, &s, &landed, &fin),
             PqTreeNext::Wait,
             "the list not final"
         );
-        fin.list = true;
+        fin.list_pages = 4;
         assert!(
             matches!(next_send(&g, L60, &p, &s, &landed, &fin), PqTreeNext::Send(t) if t.entry == "addPathKeys")
         );
@@ -2366,7 +2403,7 @@ mod tests {
         // the control: everything but the held ciphertext landed and final, then it goes, then done
         landed = PqTreeLanded {
             record: true,
-            list: true,
+            list_pages: 4,
             keys: true,
             cts: vec![true; 511],
             wraps: vec![true; 20],
@@ -2388,6 +2425,120 @@ mod tests {
         assert_eq!(
             next_send(&g, L60, &p, &s, &landed, &landed.clone()),
             PqTreeNext::Done
+        );
+    }
+
+    /// ARCH-POS-33: the list goes in pages of `PATH_PAGE` (128) entries, one `addPathList` each, in order: 300 targets plan
+    /// three (128, 128, 44), each `first` its page and `count` its entries, each priced by the list row at its entries, after
+    /// the record and before the node keys.
+    #[test]
+    fn a_list_of_300_plans_three_pages() {
+        let g = rows();
+        let s = PqCommitShape {
+            cts: 300,
+            ..bounds()
+        };
+        let p = plan_commit(&g, L60, "mldsa65", &s).unwrap();
+        let names: Vec<&str> = p.txs.iter().map(|t| t.entry).collect();
+        assert_eq!(
+            &names[..5],
+            &[
+                "commit",
+                "addPathList",
+                "addPathList",
+                "addPathList",
+                "addPathKeys"
+            ],
+            "{names:?}"
+        );
+        let pages: Vec<(u64, u64, PqGas)> = p
+            .txs
+            .iter()
+            .filter(|t| t.entry == "addPathList")
+            .map(|t| (t.first, t.count, t.gas))
+            .collect();
+        assert_eq!(
+            pages,
+            vec![
+                (0, 128, g.list.at(128)),
+                (1, 128, g.list.at(128)),
+                (2, 44, g.list.at(44))
+            ]
+        );
+        // a list of one page may go inline in one transaction; one of 129 never does, whatever the block (the contract
+        // refuses it inline)
+        let huge = PqLimits {
+            block: 1 << 40,
+            tx_regular: None,
+        };
+        let small = |cts| PqCommitShape { cts, ..plain() };
+        assert_eq!(
+            plan_commit(&g, huge, "mldsa65", &small(128))
+                .unwrap()
+                .txs
+                .len(),
+            1
+        );
+        let p = plan_commit(&g, huge, "mldsa65", &small(129)).unwrap();
+        let pages: Vec<(u64, u64)> = p
+            .txs
+            .iter()
+            .filter(|t| t.entry == "addPathList")
+            .map(|t| (t.first, t.count))
+            .collect();
+        assert_eq!(pages, vec![(0, 128), (1, 1)], "{p:?}");
+        // a list of exactly one page, and of 129: one page more
+        for (n, k) in [(128, 1), (129, 2)] {
+            let s = PqCommitShape { cts: n, ..bounds() };
+            let p = plan_commit(&g, L60, "mldsa65", &s).unwrap();
+            assert_eq!(
+                p.txs.iter().filter(|t| t.entry == "addPathList").count(),
+                k,
+                "{n}"
+            );
+        }
+    }
+
+    /// ARCH-POS-33: the pages land in order, each once the one before is final: a missing middle page is the next send, and
+    /// nothing of a later page (the next page, the node keys, a ciphertext) leaves before it is final.
+    #[test]
+    fn a_missing_middle_page_is_the_next_send() {
+        let g = rows();
+        let s = PqCommitShape {
+            cts: 300,
+            ..bounds()
+        };
+        let p = plan_commit(&g, L60, "mldsa65", &s).unwrap();
+        let mut landed = PqTreeLanded {
+            record: true,
+            list_pages: 1,
+            cts: vec![false; 300],
+            wraps: vec![false; 20],
+            ..Default::default()
+        };
+        let mut fin = landed.clone();
+        match next_send(&g, L60, &p, &s, &landed, &fin) {
+            PqTreeNext::Send(t) => assert_eq!((t.entry, t.first, t.count), ("addPathList", 1, 128)),
+            x => panic!("{x:?}"),
+        }
+        // page 1 landed, not final: page 2 waits
+        landed.list_pages = 2;
+        assert_eq!(next_send(&g, L60, &p, &s, &landed, &fin), PqTreeNext::Wait);
+        fin.list_pages = 2;
+        match next_send(&g, L60, &p, &s, &landed, &fin) {
+            PqTreeNext::Send(t) => assert_eq!((t.entry, t.first, t.count), ("addPathList", 2, 44)),
+            x => panic!("{x:?}"),
+        }
+        // the last page landed, not final: neither the node keys nor a ciphertext leaves
+        landed.list_pages = 3;
+        assert_eq!(next_send(&g, L60, &p, &s, &landed, &fin), PqTreeNext::Wait);
+        // the node keys landed by another sender too: still no ciphertext before the last page is final
+        landed.keys = true;
+        fin.keys = true;
+        assert_eq!(next_send(&g, L60, &p, &s, &landed, &fin), PqTreeNext::Wait);
+        fin.list_pages = 3;
+        assert!(
+            matches!(next_send(&g, L60, &p, &s, &landed, &fin), PqTreeNext::Send(t) if t.entry == "addPath")
         );
     }
 
@@ -2562,7 +2713,7 @@ mod tests {
         let p = plan_commit(&g, L60, "mldsa65", &s).unwrap();
         let mut landed = PqTreeLanded {
             record: true,
-            list: true,
+            list_pages: 4,
             keys: true,
             cts: vec![true; 511],
             wraps: vec![true; 20],
@@ -2607,7 +2758,7 @@ mod tests {
             .clone();
         let mut landed = PqTreeLanded {
             record: true,
-            list: true,
+            list_pages: 4,
             keys: true,
             cts: vec![true; 511],
             wraps: vec![true; 20],

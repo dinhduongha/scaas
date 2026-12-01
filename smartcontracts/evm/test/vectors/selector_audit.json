@@ -4971,7 +4971,7 @@
    "error": ""
   },
   {
-   "sig": "addPathList(bytes32,uint32[],bytes32[])",
+   "sig": "addPathList(bytes32,uint32,bytes32[],uint32[],bytes32[])",
    "class": "PERMISSIONLESS(unsigned pieces of a staged tree commit, each checked against its signed hash and the walk; treekem spec section 8)",
    "error": ""
   },

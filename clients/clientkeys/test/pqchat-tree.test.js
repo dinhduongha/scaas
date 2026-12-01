@@ -561,10 +561,12 @@ test("genesisCtx: every genesis field moves it, wrapHashes and sealedInfo do not
   refused("PqChatShape", () => tr.genesisCtx({ ...tree, pathRefreshBound: undefined }));
 });
 
-test("PathList of the empty list (codex-r2-14), by hand; arrays hash as EIP-712 arrays of struct hashes", () => {
+test("ctListHash of the empty list (codex-r2-14; ARCH-POS-33: no page), by hand; arrays hash as EIP-712 arrays of struct hashes", () => {
   const empty = keccak_256(new Uint8Array(0));
-  assert.equal(hex(tr.pathListHash([], [])), hex(keccak_256(concatBytes(tr.TREE_TYPEHASH.PathList, empty, empty))));
+  assert.equal(hex(tr.pathListHash([], [])), hex(empty));
   const l = tr.pathListHash([2, 5], [id("c0"), id("c1")]);
+  const page = tr.pathPageHashes([2, 5], [id("c0"), id("c1")]);
+  assert.equal(page.length, 1);
   const by = keccak_256(
     concatBytes(
       tr.TREE_TYPEHASH.PathList,
@@ -572,10 +574,25 @@ test("PathList of the empty list (codex-r2-14), by hand; arrays hash as EIP-712 
       keccak_256(concatBytes(b32(id("c0")), b32(id("c1")))),
     ),
   );
-  assert.equal(hex(l), hex(by));
+  assert.equal(hex(page[0]), hex(by), "one page: its PathList hash");
+  assert.equal(hex(l), hex(keccak_256(by)), "ctListHash: keccak256 of the page hashes");
   const adds = [{ leaf: 3, ua: id("ua/D"), keyId: 2, via: Z32, kemHash: id("kem/D") }];
   assert.equal(hex(tr.arrayHash("TreeAdd", adds)), hex(keccak_256(tr.treeStructHash("TreeAdd", adds[0]))));
   assert.equal(hex(tr.arrayHash("TreeRemove", [])), hex(empty));
+});
+
+test("ARCH-POS-33: a list in pages of PATH_PAGE (128): 300 entries are pages of 128, 128, 44, each its PathList hash", () => {
+  assert.equal(tr.PATH_PAGE, 128);
+  const t = Array.from({ length: 300 }, (_, i) => i);
+  const h = t.map((i) => id(`c${i}`));
+  const want = [
+    [0, 128],
+    [128, 256],
+    [256, 300],
+  ].map(([a, b]) => tr.treeStructHash("PathList", { ctTargets: t.slice(a, b), ctHashes: h.slice(a, b) }));
+  assert.deepEqual(tr.pathPageHashes(t, h).map(hex), want.map(hex));
+  assert.equal(hex(tr.pathListHash(t, h)), hex(keccak_256(concatBytes(...want))));
+  assert.notEqual(hex(tr.pathListHash(t, h)), hex(tr.treeStructHash("PathList", { ctTargets: t, ctHashes: h })));
 });
 
 test("typed and signed digests: 0x1901 ‖ DS_C ‖ hashStruct, under PURPOSE_PQCHAT", () => {

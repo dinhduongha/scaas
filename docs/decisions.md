@@ -1194,6 +1194,15 @@ The round `gas-8037` carries it out:
   falls on whoever sent them. **Each page is checked when it lands (owner 2026-11-30):** the signed commit carries the
   list of page hashes (`ctListHash` = keccak of that list), each page at its position is checked against its own hash,
   so a wrong page is refused at once and the right page can still land (no unsigned page can void a commit).
+  Built so (controller calls, gas-8037 2026-12-01): pages of a fixed 128 entries (`PqChatTypes.PATH_PAGE`, the last
+  fewer), so every client cuts the pages from the list alone and a reader checks a whole list read back against
+  `ctListHash` with no page data; a page's hash is `hashStruct(PathList)` of its entries and `ctListHash` is `keccak256`
+  of the page hashes (`keccak256("")` with no page); each `addPathList(epochId, page, pageHashes, ctTargets, ctHashes)`
+  carries the page hashes (checked against `ctListHash`, nothing stored), so the `PqChatCommit` record and its typehash
+  stay as they were and only the value of `ctListHash` changes; `commit` takes a list inline only as one page (at most
+  128 entries; the size gate: `PqChatTree` 35,280 B against the 60 M line's 35,286). A page of 128
+  measures 564,120 regular + 7,431,210 state gas (forge 1.9.0), so a cold list of 1,023 targets lands in eight
+  transactions of about 8.4 M asked each, where the whole list asked 64.0 M.
 - **`groupMode` 2 defined (owner 2026-11-30):** mode 2 is mode 1 plus path-less Adds. In mode 1 every commit carries its
   path; in mode 2 an Add may be path-less (cheaper, no healing until the next path commit, bounded by
   `pathRefreshBound` and the path-less key chain of R9 / C23), while a Remove, a refresh and a leave carry their path as
@@ -1204,9 +1213,9 @@ The round `gas-8037` carries it out:
   4,124 B of info) is 17.03 M regular at 20 changes, over 2^24; the contract keeps 20 for 512, and the SDK splits such a
   commit into commits of at most 16 Adds (the 2a rule: Adds over the per-transaction cap are split by the SDK).
 **Status.** SPECIFIED; the round runs on branch `gas-8037`: tasks 1 and 2 done; of the contract release, `groupMode` 2 and
-the tree's size per session (with `TREE_CHANGES_MAX` 8 at 1,024 and the ML-DSA-87 refusal) BUILT with their clients and
-vectors, UNAUDITED; `addPathList` in pages, `PqzAuth.proofHash`, the combined entries and the regenerated tables PLANNED
-(the plan's resume point).
+the tree's size per session (with `TREE_CHANGES_MAX` 8 at 1,024 and the ML-DSA-87 refusal), `PqzAuth.proofHash` and
+`addPathList` in pages BUILT with their clients and vectors, UNAUDITED; no combined entry was missing (T2's findings); the
+regenerated tables PLANNED (the plan's resume point).
 **Why.** The SDK held whole estimates to 2^24 where only regular gas is capped (the user-profiles W8 e2e on anvil 1.9.0:
 a UA registration of 5.998 M regular + 15.23 M state refused), and every figure pinned before EIP-8037's state gas was
 counted needs its split.

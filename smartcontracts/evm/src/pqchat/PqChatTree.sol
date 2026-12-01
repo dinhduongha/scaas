@@ -16,6 +16,8 @@ import {SSTORE2} from "../common/SSTORE2.sol";
 ///         2026-11-23-pqchat-treekem T3a (the cold tree written with the wraps) and T3b (`commit`, its pieces, completion,
 ///         `postMessage`; `treeLeave` and `treeRemove` moved to `PqChatTreeMembers`, owner 2026-11-24); the checks and the tree writes are `PqGroupTree`'s. **UNAUDITED.**
 contract PqChatTree is PqChatCore {
+    uint256 internal constant PATH_PAGE = PqChatTypes.PATH_PAGE;
+
     /// @notice The factory whose `PqChat` releases name this module (checked by the release's constructor).
     address public immutable FACTORY;
 
@@ -83,7 +85,7 @@ contract PqChatTree is PqChatCore {
         _landRest(eid, c, cts, wraps);
     }
 
-    /// @dev `commit`'s list and node keys, each whole or absent.
+    /// @dev `commit`'s list (one page) and node keys, each whole or absent.
     function _landFirst(
         bytes32 eid,
         IPqChat.PqChatCommit calldata c,
@@ -93,7 +95,10 @@ contract PqChatTree is PqChatCore {
     ) internal {
         Epoch storage ep = _s().epochs[eid];
         if (ctTargets.length != 0 || ctHashes.length != 0) {
-            _landList(eid, ep, c.ctCount, c.ctListHash, ctTargets, ctHashes);
+            // the whole list as one page (at most `PATH_PAGE` entries; a longer list lands by `addPathList`)
+            bytes32[] memory one = new bytes32[](1);
+            one[0] = PqChatTypes.hashPathList(ctTargets, ctHashes);
+            _landPage(eid, ep, c.ctCount, c.ctListHash, 0, one, ctTargets, ctHashes);
         }
         if (nodeKeys.length != 0) _landKeys(eid, ep, c.nodeKeyHashes, nodeKeys);
     }
@@ -108,17 +113,24 @@ contract PqChatTree is PqChatCore {
         (IUARegistry reg, uint256 limit,) = _env();
         Epoch storage ep = _s().epochs[eid];
         (IPqChat.PqChatCommit memory m,) = abi.decode(_get(ep.record), (IPqChat.PqChatCommit, bytes32));
-        if (cts.length != 0) _landCts(eid, ep, 0, cts, limit);
+        if (cts.length != 0) _landCts(eid, ep, m.ctCount, 0, cts, limit);
         if (wraps.length != 0) _landWelcome(eid, ep, m, 0, wraps, limit);
         _done(reg, eid, ep, m);
     }
 
-    /// @notice The list of a staged commit, whole, once (C14).
-    function addPathList(bytes32 epochId, uint32[] calldata ctTargets, bytes32[] calldata ctHashes) external {
+    /// @notice Page `page` of a staged commit's list (C14, ARCH-POS-33): in order, once, `pageHashes` hashing to the signed
+    ///         `ctListHash` and the page to `pageHashes[page]`.
+    function addPathList(
+        bytes32 epochId,
+        uint32 page,
+        bytes32[] calldata pageHashes,
+        uint32[] calldata ctTargets,
+        bytes32[] calldata ctHashes
+    ) external {
         (IUARegistry reg,,) = _env();
         Epoch storage ep = _known(epochId);
         IPqChat.PqChatCommit memory c = _staging(epochId, ep);
-        _landList(epochId, ep, c.ctCount, c.ctListHash, ctTargets, ctHashes);
+        _landPage(epochId, ep, c.ctCount, c.ctListHash, page, pageHashes, ctTargets, ctHashes);
         _done(reg, epochId, ep, c);
     }
 
@@ -136,7 +148,7 @@ contract PqChatTree is PqChatCore {
         (IUARegistry reg, uint256 limit,) = _env();
         Epoch storage ep = _known(epochId);
         IPqChat.PqChatCommit memory c = _staging(epochId, ep);
-        _landCts(epochId, ep, firstCt, cts, limit);
+        _landCts(epochId, ep, c.ctCount, firstCt, cts, limit);
         _done(reg, epochId, ep, c);
     }
 
@@ -165,14 +177,14 @@ contract PqChatTree is PqChatCore {
         (ep.sessionId, ep.parent, ep.epoch) = (c.sessionId, c.parentEpochId, c.epoch);
         ep.record = _put(b, limit);
         ep.wraps = uint32((c.ctCount == 0 ? 0 : 2 + uint256(c.ctCount)) + c.adds.length + 1);
-        // no targets hash when there is no list to land (the path-less delta §5.1 item 5: `_landList` refuses `ctCount` 0)
+        // no targets hash when there is no list to land (the path-less delta §5.1 item 5: `_landPage` refuses `ctCount` 0)
         if (c.ctCount != 0) _staged(eid).targetsHash = keccak256(_pack4(w.targets));
         emit IPqChat.PqChatEpochAdded(c.sessionId, eid, c.parentEpochId, c.epoch, c.author);
     }
 
-    /// @dev `hashStruct(PathList)` of two empty arrays (codex-r2-14): `keccak256(abi.encode(PATH_LIST_TYPEHASH,
-    ///      keccak256(""), keccak256("")))`, pinned against the vectors' `digests.emptyPathList`.
-    bytes32 internal constant EMPTY_PATH_LIST = 0x314f8c453563644126ee2ba7f65398ffecccac5e0b863019a52ec0f677f605da;
+    /// @dev The `ctListHash` of `ctCount` 0 (codex-r2-14; ARCH-POS-33: no page), pinned against the vectors'
+    ///      `digests.emptyPathList`.
+    bytes32 internal constant EMPTY_PATH_LIST = keccak256("");
 
     function _delta(IPqChat.PqChatCommit memory c) internal pure returns (Delta memory d) {
         (d.author, d.leaf, d.keyId, d.leaves, d.epoch) = (c.author, c.leaf, c.keyId, c.leaves, c.epoch);
@@ -190,26 +202,43 @@ contract PqChatTree is PqChatCore {
 
     // ------------------------------------------------------------------ the pieces (§7, §8)
 
-    /// @dev The list: `ctCount` entries each, its `hashStruct` the signed `ctListHash`, its targets the walk's; one blob of
-    ///      `ctTargets` (4 B each) then `ctHashes`.
-    function _landList(
+    /// @dev Page `p` of the list (ARCH-POS-33): the next in order, `pages` (one hash a page of `PATH_PAGE` entries, the last
+    ///      fewer) hashing to the signed `ctListHash`, the page `PathList`-hashing to `pages[p]`; one blob of its targets
+    ///      (4 B each) then its hashes. The last page lands the list: every page's targets the walk's.
+    function _landPage(
         bytes32 eid,
         Epoch storage ep,
         uint256 n,
         bytes32 ctListHash,
+        uint256 p,
+        bytes32[] memory pages,
         uint32[] calldata ctTargets,
         bytes32[] calldata ctHashes
     ) internal {
         Staged storage g = _staged(eid);
+        uint256 first = p * PATH_PAGE;
+        uint256 k = first < n ? (n - first < PATH_PAGE ? n - first : PATH_PAGE) : 0; // 0: no such page (or `ctCount` 0)
         if (
-            n == 0 || g.list != address(0) || ctTargets.length != n || ctHashes.length != n
-                || PqChatTypes.hashPathList(ctTargets, ctHashes) != ctListHash
+            k == 0 || p != g.pages || pages.length != (n + PATH_PAGE - 1) / PATH_PAGE
+                || keccak256(abi.encodePacked(pages)) != ctListHash || ctTargets.length != k || ctHashes.length != k
+                || PqChatTypes.hashPathList(ctTargets, ctHashes) != pages[p]
         ) revert IPqChat.PqChatPathList(eid);
-        bytes memory tb = _pack4(ctTargets);
+        g.pageAt[p] = SSTORE2.write(bytes.concat(_pack4(ctTargets), abi.encodePacked(ctHashes)));
+        g.pages = uint32(p + 1);
+        emit IPqChat.PqChatPath(eid, 1, uint32(first), uint32(k));
+        if (first + k != n) return;
+        bytes memory tb;
+        for (uint256 q; q <= p; ++q) {
+            address a = g.pageAt[q];
+            tb = bytes.concat(tb, SSTORE2.read(a, 0, 4 * _entries(a)));
+        }
         if (keccak256(tb) != g.targetsHash) revert IPqChat.PqChatTreeTargets(n);
-        g.list = SSTORE2.write(bytes.concat(tb, abi.encodePacked(ctHashes)));
         ++ep.landed;
-        emit IPqChat.PqChatPath(eid, 1, 0, uint32(n));
+    }
+
+    /// @dev A page blob's entries (36 B each, after SSTORE2's leading byte).
+    function _entries(address page) internal view returns (uint256) {
+        return (page.code.length - 1) / 36;
     }
 
     /// @dev The node keys: one per signed hash, 1,601 B, admitted (C19); one blob.
@@ -232,36 +261,42 @@ contract PqChatTree is PqChatCore {
         emit IPqChat.PqChatPath(eid, 2, 0, uint32(m));
     }
 
-    /// @dev Ciphertexts `first..`, each against `ctHashes` of the landed list, once; packed 1,648 B each, as many per blob
-    ///      as the chain's limit holds, one slot each.
-    function _landCts(bytes32 eid, Epoch storage ep, uint256 first, IPqChat.PathCt[] calldata cts, uint256 limit)
-        internal
-    {
-        address list = _staged(eid).list;
-        if (list == address(0)) revert IPqChat.PqChatPathList(eid);
+    /// @dev Ciphertexts `first..` of the `count` of the list, each against its hash in its landed page, once; packed
+    ///      1,648 B each, as many per blob as the chain's limit holds, one slot each.
+    function _landCts(
+        bytes32 eid,
+        Epoch storage ep,
+        uint256 count,
+        uint256 first,
+        IPqChat.PathCt[] calldata cts,
+        uint256 limit
+    ) internal {
+        uint256 pages = _staged(eid).pages;
+        if (pages == 0) revert IPqChat.PqChatPathList(eid);
         uint256 n = cts.length;
-        if (n == 0 || first + n > (list.code.length - 1) / 36) revert IPqChat.PqChatShape(); // C40: at least one
+        if (n == 0 || first + n > count) revert IPqChat.PqChatShape(); // C40: at least one; A-7: within the list
+        // ARCH-POS-33: a ciphertext lands once its page has
+        if (first + n > (pages - 1) * PATH_PAGE + _entries(_staged(eid).pageAt[pages - 1])) {
+            revert IPqChat.PqChatPathList(eid);
+        }
         uint256 per = (_codeCap(limit) - 1) / PATH_CT;
         for (uint256 j; j < n; j += per) {
-            _ctBlob(eid, list, first, cts, j, n - j < per ? n : j + per);
+            _ctBlob(eid, first, cts, j, n - j < per ? n : j + per);
         }
         ep.landed += uint32(n);
         emit IPqChat.PqChatPath(eid, 3, uint32(first), uint32(n));
     }
 
-    /// @dev One blob of `cts[from..to)`, indices `first + from..`, each against its hash in `list`, once.
-    function _ctBlob(bytes32 eid, address list, uint256 first, IPqChat.PathCt[] calldata cts, uint256 from, uint256 to)
-        private
-    {
+    /// @dev One blob of `cts[from..to)`, indices `first + from..`, each against its hash in its page, once.
+    function _ctBlob(bytes32 eid, uint256 first, IPqChat.PathCt[] calldata cts, uint256 from, uint256 to) private {
         Staged storage g = _staged(eid);
-        uint256 total = (list.code.length - 1) / 36;
         bytes memory buf = new bytes((to - from) * PATH_CT);
         for (uint256 q = from; q < to; ++q) {
             uint256 i = first + q;
             IPqChat.PathCt calldata ct = cts[q];
             if (
                 ct.mlkemCt.length != MLKEM_CT || ct.sealedSecret.length != SEALED_KEY
-                    || PqChatTypes.hashPathCt(ct) != bytes32(SSTORE2.read(list, 4 * total + 32 * i, 32))
+                    || PqChatTypes.hashPathCt(ct) != _ctHash(g, i)
             ) revert IPqChat.PqChatPathHash(eid, i);
             if (g.ctAt[i] != 0) revert IPqChat.PqChatPathStored(eid, i);
             _packCt(buf, (q - from) * PATH_CT, ct);
@@ -270,6 +305,12 @@ contract PqChatTree is PqChatCore {
         for (uint256 q = from; q < to; ++q) {
             g.ctAt[first + q] = ptr | ((q - from) * PATH_CT) << 160;
         }
+    }
+
+    /// @dev The signed hash of ciphertext `i`, in its page's blob.
+    function _ctHash(Staged storage g, uint256 i) private view returns (bytes32) {
+        address a = g.pageAt[i / PATH_PAGE];
+        return bytes32(SSTORE2.read(a, 4 * _entries(a) + 32 * (i % PATH_PAGE), 32));
     }
 
     function _packCt(bytes memory buf, uint256 off, IPqChat.PathCt calldata ct) private pure {

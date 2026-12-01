@@ -643,7 +643,7 @@ const fileOpenRefused = [
   let o = sealedFile.object;
   if (r.change === "drop-last") o = o.slice(0, -1);
   if (r.change === "append-zero") o = concatBytes(o, Uint8Array.of(0));
-  if (r.change === "flip-1000") (o = o.slice()), (o[1000] ^= 1);
+  if (r.change === "flip-1000") ((o = o.slice()), (o[1000] ^= 1));
   let got = null;
   try {
     pc.openFileContent(pc.canonicalJson(r.content ?? withKey), o);
@@ -1622,6 +1622,18 @@ write("tree.json", {
     removesHash: hex(tr.arrayHash("TreeRemove", tCommit.removes)),
     addsHash: hex(tr.arrayHash("TreeAdd", tCommit.adds)),
     emptyPathList: hex(tr.pathListHash([], [])),
+    // ARCH-POS-33: a list of 300 entries in pages of 128 (128, 128, 44); `ctListHash` = keccak256 of `pageHashes`
+    pagedList: (() => {
+      const ctTargets = Array.from({ length: 300 }, (_, i) => 2 * i + 1);
+      const ctHashes = ctTargets.map((_, i) => hex(rnd(`tree/paged-list/${i}`)));
+      return {
+        pathPage: tr.PATH_PAGE,
+        ctTargets,
+        ctHashes,
+        pageHashes: tr.pathPageHashes(ctTargets, ctHashes).map(hex),
+        ctListHash: hex(tr.pathListHash(ctTargets, ctHashes)),
+      };
+    })(),
     records: [
       digestRow("PqChatCommit", tCommit),
       digestRow("PqChatTreeLeave", tLeave),

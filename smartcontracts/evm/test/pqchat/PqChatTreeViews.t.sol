@@ -438,8 +438,9 @@ contract PqChatTreeViewsTest is PqChatTreeModel {
         assertEq(type(IPqChatTreeViews).interfaceId, bytes4(0xec42e734), "IPqChatTreeViews (new)");
         // the path-less delta (C41-C43, `createSession` and `commit` take the new records): 0x7b7acc12 -> 0x8412b2f1
         // CTR-CHAT-30 (owner 2026-11-27, G2: `entryRows` and `ENTRY_ROWS_MAX`): 0x8412b2f1 -> 0xe9e2068a; ARCH-POS-33 (the
-        // session's `uint16 treeLeaves`: `createSession`'s selector): -> 0xb069b703
-        assertEq(type(IPqChat).interfaceId, bytes4(0xb069b703), "IPqChat (unchanged by the views)");
+        // session's `uint16 treeLeaves`: `createSession`'s selector): -> 0xb069b703; ARCH-POS-33 (`addPathList` in pages):
+        // 0xb069b703 -> 0x14633dda
+        assertEq(type(IPqChat).interfaceId, bytes4(0x14633dda), "IPqChat (unchanged by the views)");
         assertTrue(chat.supportsInterface(type(IPqChatTreeViews).interfaceId));
         assertTrue(chat.supportsInterface(type(IPqChat).interfaceId));
     }

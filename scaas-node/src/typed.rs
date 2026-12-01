@@ -407,7 +407,8 @@ const PLAIN: &[(&str, &[&str], &str)] = &[
     // pieces unsigned (the guard's unsigned-write rule, `params.relay_unsigned_pqchat`, as `addWraps`); `createSession`,
     // `addWraps` and `postMessage` serve both modes
     ("commit", PC, "PqChatCommit c,uint32[] ctTargets,bytes32[] ctHashes,bytes[] nodeKeys,PathCt[] cts,Wrap[] wraps,UASig sig"),
-    ("addPathList", PC, "bytes32 epochId,uint32[] ctTargets,bytes32[] ctHashes"),
+    // ARCH-POS-33 (owner 2026-11-30): the list in pages of `PATH_PAGE`, each with the signed list of page hashes
+    ("addPathList", PC, "bytes32 epochId,uint32 page,bytes32[] pageHashes,uint32[] ctTargets,bytes32[] ctHashes"),
     ("addPathKeys", PC, "bytes32 epochId,bytes[] nodeKeys"),
     ("addPath", PC, "bytes32 epochId,uint32 firstCt,PathCt[] cts"),
     ("treeLeave", PC, "PqChatTreeLeave l,UASig sig"),
@@ -933,6 +934,11 @@ const TREE_CHANGES_MAX: usize = 20; // C10: 32 -> 20 (owner 2026-11-25)
 const TREE_INFO_MAX: usize = 4124;
 const TREE_DEPTH_MAX: usize = 10;
 const TREE_CTS_MAX: usize = TREE_LEAVES_MAX as usize - 1;
+/// ARCH-POS-33 (owner 2026-11-30): `PqChatTypes.PATH_PAGE`, the entries of one page of a commit's target list; page `p` holds
+/// the entries `p * PATH_PAGE..`, the last fewer.
+pub(crate) const PATH_PAGE: usize = 128;
+/// The pages of the longest list.
+const TREE_PAGES_MAX: usize = TREE_CTS_MAX.div_ceil(PATH_PAGE);
 /// A node key (`0x01 ‖ ek ‖ pk_X`), a path ciphertext's ML-KEM ciphertext and its sealed secret.
 const KEM_PK: usize = 1601;
 const MLKEM_CT: usize = 1568;
@@ -951,8 +957,9 @@ const TREE_LISTS: &[(&str, &str, usize)] = &[
     ("commit", "/nodeKeys", TREE_DEPTH_MAX),
     ("commit", "/cts", TREE_CTS_MAX),
     ("commit", "/wraps", TREE_CHANGES_MAX),
-    ("addPathList", "/ctTargets", TREE_CTS_MAX),
-    ("addPathList", "/ctHashes", TREE_CTS_MAX),
+    ("addPathList", "/pageHashes", TREE_PAGES_MAX),
+    ("addPathList", "/ctTargets", PATH_PAGE),
+    ("addPathList", "/ctHashes", PATH_PAGE),
     ("addPathKeys", "/nodeKeys", TREE_DEPTH_MAX),
     ("addPath", "/cts", TREE_CTS_MAX),
     (
@@ -1059,7 +1066,15 @@ fn tree_shape(entry: &str, fields: &[(String, String)], vals: &[Val]) -> Result<
         "addPathList" => {
             let n = len(at("ctTargets"));
             if n == 0 || n != len(at("ctHashes")) {
-                return bad("ctTargets: 1 or more, one ctHashes each");
+                return bad(&format!("ctTargets: 1 to {PATH_PAGE}, one ctHashes each"));
+            }
+            // ARCH-POS-33: `page` one of the signed pages, a page before the last full; the last page's exact size, the
+            // hashes and the order need the stored record and the state (`crate::tree_set::piece`, the contract)
+            let (page, pages) = (num(at("page")), len(at("pageHashes")) as u64);
+            if page >= pages || (page + 1 < pages && n != PATH_PAGE) {
+                return bad(&format!(
+                    "page: one of pageHashes, a page before the last of {PATH_PAGE} entries"
+                ));
             }
         }
         "addPathKeys" => {
@@ -3032,6 +3047,10 @@ pub mod testkit {
             // a path commit (the path-less delta C42: the sample's `true` would be a path-less commit with a path)
             (a["c"]["leaves"], a["c"]["ctCount"], a["c"]["pathless"]) =
                 (json!(2), json!(1), json!(false));
+        }
+        if entry == "addPathList" {
+            // ARCH-POS-33: page 0 of a one-page list (the sample's one page hash)
+            a["page"] = json!(0);
         }
         for k in a
             .get_mut("nodeKeys")
@@ -5837,6 +5856,14 @@ mod tests {
             )
         };
         let (list, ct, eid) = (rec("PathList"), rec("PathCt"), d["epochId"].clone());
+        // ARCH-POS-33: the addD list is one page; its hash is the `PathList` row's struct hash
+        let page_hash = d["records"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["struct"] == "PathList")
+            .unwrap()["structHash"]
+            .clone();
         let key = v["keys"][0]["kemPk"].clone();
         let sig = json!({"keyData": "0x01", "signature": "0x02", "members": []});
         let job = |entry: &str, args: Value| {
@@ -5856,7 +5883,8 @@ mod tests {
                 "addPathList",
                 job(
                     "addPathList",
-                    json!({"epochId": eid, "ctTargets": list["ctTargets"], "ctHashes": list["ctHashes"]}),
+                    json!({"epochId": eid, "page": "0", "pageHashes": [page_hash], "ctTargets": list["ctTargets"],
+                        "ctHashes": list["ctHashes"]}),
                 ),
             ),
             (
@@ -5928,9 +5956,13 @@ mod tests {
                 r["structHash"].as_str().unwrap(),
                 "{s}"
             );
+            // ARCH-POS-33: the row is one page (the addD list, under 128 entries); the commit's `ctListHash` is keccak of
+            // its one page hash (was the row's struct hash itself)
             if s == "PathList" {
+                let page: B256 = r["structHash"].as_str().unwrap().parse().unwrap();
                 assert_eq!(
-                    r["structHash"], d["records"][0]["record"]["ctListHash"],
+                    json!(format!("{:#x}", keccak256(page))),
+                    d["records"][0]["record"]["ctListHash"],
                     "the commit's ctListHash"
                 );
             }
@@ -5952,7 +5984,8 @@ mod tests {
             struct UASig { bytes keyData; bytes signature; MemberSig[] members; }
             function commit(PqChatCommit c, uint32[] ctTargets, bytes32[] ctHashes, bytes[] nodeKeys, PathCt[] cts, Wrap[] wraps,
                 UASig sig) external;
-            function addPathList(bytes32 epochId, uint32[] ctTargets, bytes32[] ctHashes) external;
+            function addPathList(bytes32 epochId, uint32 page, bytes32[] pageHashes, uint32[] ctTargets, bytes32[] ctHashes)
+                external;
             function addPathKeys(bytes32 epochId, bytes[] nodeKeys) external;
             function addPath(bytes32 epochId, uint32 firstCt, PathCt[] cts) external;
             function treeLeave(PqChatTreeLeave l, UASig sig) external;
@@ -5976,7 +6009,8 @@ mod tests {
             let forge = match entry {
                 // the path-less delta (C42, C43): 9575f9cb -> 1af1cd19 (`bool pathless`, `bytes32 confirmTag`)
                 "commit" => "1af1cd19",
-                "addPathList" => "0b9b356b",
+                // ARCH-POS-33 (a page of the list): 0b9b356b -> af91bfb2
+                "addPathList" => "af91bfb2",
                 "addPathKeys" => "de142cf8",
                 "addPath" => "44889230",
                 "treeLeave" => "12a4e9ac",
@@ -6260,23 +6294,67 @@ mod tests {
             a["ctTargets"] = Value::Array((0..n).map(|i| json!(i)).collect());
             a["ctHashes"] = hs(m);
         };
+        // ARCH-POS-33: one page of at most 128 entries, at most ceil(1023 / 128) = 8 page hashes, `page` one of them, a page
+        // before the last full
         pair(
             "addPathList",
-            &|a| pl(a, 1023, 1023),
-            &|a| pl(a, 1024, 1024),
-            "ctTargets: more than 1023",
+            &|a| pl(a, 128, 128),
+            &|a| pl(a, 129, 129),
+            "ctTargets: more than 128",
+        );
+        pair(
+            "addPathList",
+            &|a| pl(a, 128, 128),
+            &|a| pl(a, 128, 129),
+            "ctHashes: more than 128",
         );
         pair(
             "addPathList",
             &|a| pl(a, 1, 1),
             &|a| pl(a, 0, 0),
-            "ctTargets: 1 or more, one ctHashes each",
+            "ctTargets: 1 to 128, one ctHashes each",
         );
         pair(
             "addPathList",
             &|a| pl(a, 2, 2),
             &|a| pl(a, 2, 1),
-            "ctTargets: 1 or more, one ctHashes each",
+            "ctTargets: 1 to 128, one ctHashes each",
+        );
+        let pages = |a: &mut Value, page: usize, n: usize| {
+            a["page"] = json!(page.to_string());
+            a["pageHashes"] = hs(n);
+        };
+        pair(
+            "addPathList",
+            &|a| {
+                pages(a, 7, 8);
+                pl(a, 1, 1)
+            },
+            &|a| {
+                pages(a, 8, 9);
+                pl(a, 1, 1)
+            },
+            "pageHashes: more than 8",
+        );
+        let pos = "page: one of pageHashes, a page before the last of 128 entries";
+        pair("addPathList", &|a| pages(a, 0, 1), &|a| pages(a, 1, 1), pos);
+        pair(
+            "addPathList",
+            &|a| pages(a, 0, 1),
+            &|a| a["pageHashes"] = json!([]),
+            pos,
+        );
+        pair(
+            "addPathList",
+            &|a| {
+                pages(a, 0, 2);
+                pl(a, 128, 128)
+            },
+            &|a| {
+                pages(a, 0, 2);
+                pl(a, 127, 127)
+            },
+            pos,
         );
         pair(
             "addPathKeys",
@@ -6607,6 +6685,7 @@ mod tests {
             ("commit", "nodeKeys"),
             ("commit", "cts"),
             ("addPathList", "ctHashes"),
+            ("addPathList", "pageHashes"),
             ("addPathKeys", "nodeKeys"),
             ("addPath", "cts"),
             ("treeLeave", "l"),
