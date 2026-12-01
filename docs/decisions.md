@@ -1386,10 +1386,17 @@ The round `gas-8037` carries it out:
   CTR-PQV-09 states; TreeKEM: a whole commit in one transaction where it fits and its list is one page (the pages above),
   a session's creation with every wrap bounded by the block (11 keys and their wraps 50.6 M, 15 genesis wraps 50.7 M; 3.6
   and 4.0 M regular), `addWraps` as many as the quote takes, 1,024-leaf sessions at 8 changes with ML-DSA-87 refused,
-  512-leaf ML-DSA-87 Adds split at 16 by the SDK (all above). Open for the owner: the BLS 0x0121 group limit of 45
-  members (CLI-SDK-32's Change of 2026-11-22, kept) comes from the SDK counting the node's estimate above the rows (the
-  PoP check asks `POP_GAS` up front) as regular gas, which this ruling's "without a measured row the whole estimate stays
-  regular" keeps; a group of 64 measures 7.73 M regular and 28.3 M total.
+  512-leaf ML-DSA-87 Adds split at 16 by the SDK (all above). The BLS 0x0121 group limit of 45 members stays as the
+  owner ruled on 2026-11-22 ([CLI-SDK-32](#cli-sdk-32--sdk-complete-is-done-only-when-every-listed-chain-has-node-signing-scaas-rpc-and-sdk-support)'s Change: keep it as it is): it comes from the SDK counting the
+  node's estimate above the rows (the PoP check asks `POP_GAS` up front) as regular gas, which this ruling's "without a
+  measured row the whole estimate stays regular" keeps; a group of 64 measures 7.73 M regular and 28.3 M total.
+- **The ML-DSA-65 verify row on a chain without the precompile (owner 2026-12-01; owner: yes; question closed):** no
+  cache-path verify row is added, nothing is measured for it, and the reference table quotes no worst path. The table
+  keeps the precompile price (the ruling of 2026-11-19, item 4). On a chain without the precompile the SDK's verify-path
+  read (user-profiles X-1, not yet on `dev`) finds no cache row and quotes from the node's estimate, held whole as regular
+  gas (this ruling's rule for an estimate without a measured row). The gap that raised it, measured on anvil 1.9.0 (no
+  precompile, the registry's cached path, about 6.3 M): the router's `createToken` quoted 4,160,412 against an estimate of
+  8,123,698, a 0x0131 UA's token mint estimated 6,408,643 above its quote. No code change.
 **Status.** SPECIFIED; the round runs on branch `gas-8037`: tasks 1 and 2 done; of the contract release, `groupMode` 2 and
 the tree's size per session (with `TREE_CHANGES_MAX` 8 at 1,024 and the ML-DSA-87 refusal), `PqzAuth.proofHash` and
 `addPathList` in pages BUILT with their clients and vectors, UNAUDITED; no combined entry was missing (T2's findings); the
