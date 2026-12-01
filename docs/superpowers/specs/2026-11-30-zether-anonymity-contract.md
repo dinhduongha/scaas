@@ -1,25 +1,28 @@
-# Zether anonymity: the contract layer
+# Zether anonymity: L2, the contract layer
 
 **Status:** SPECIFIED; nothing built; the BLS12-381 verifiers, the CP construction and the Σ links are new code,
-**UNAUDITED**. One layer of the Zether anonymity design, split by layer (owner 2026-12-01); the overview,
+**UNAUDITED**. Layer L2 of the Zether anonymity design (owner 2026-12-01: one file per layer); the overview,
 [2026-11-30-zether-anonymity.md](2026-11-30-zether-anonymity.md), holds the rulings (§1), the scope and the shared Zether
 code changes (§2), security, privacy, vectors, flows, controller calls (§16) and open questions (§17). Rule ids and
 section numbers are the design's, unchanged. Zether ≠ PQZ.
+**Layer order** (owner 2026-12-01, correcting ARCH-POS-22's list: the mathematics is below the contract): L0 core
+→ L1 verification → L2 contract → L3 `ua-rs` → L4 SDK → app cores → CLI, bindings, clients; the node a side
+service. L1 here is EIP-2537 on the chain (ruling 12), no file of its own.
 
-- **Consumes (the layer below):** EIP-2537 on the chain (ruling 12); the [prover](2026-11-30-zether-anonymity-prover.md)'s
+- **Consumes (the layers below):** L1: EIP-2537 on the chain; L0 ([core](2026-11-30-zether-anonymity-core.md)): the
   circuits, their public-input order and the verifiers' rules (ZAP-27 … ZAP-37, ZAP-64), the Σ links and opening PoKs
   with their transcripts (ZAP-38 … ZAP-40, ZAP-65, ZAP-67, ZAP-70) and the verifying keys and CP bases from the setup
   (ZAP-41 … ZAP-43, ZAP-9); the Zether token, transfer verifier and `ZetherLib` (CTR-ZTH-*, with §2's changes); the
   registry's `requireAuthorized` (CTR-UA-*) and the GovernanceRouter (CTR-GOV-28) with its op `mtxZetherPoolExclude`
-  ([CTR-GOV-34](../../decisions.md#CTR-GOV-34)), which must land before or with this layer
-  (owner 2026-12-01: in the contract release before the pre-freeze tag, with the next testnet reset, a new router
-  address, since the factory takes its router once); the vectors (ZAP-79).
+  ([CTR-GOV-34](../../decisions.md#CTR-GOV-34)), which must land before or with this layer (owner 2026-12-01: in the
+  contract release before the pre-freeze tag, with the next testnet reset, a new router address, since the factory takes
+  its router once); the vectors (ZAP-79).
 - **Offers (the layers above):** the entries of §5 with named parameters, checks in order and named errors, their
-  statement and signed structs with pinned typehashes (the type strings in §5), the views and ordered pages of ZAP-66,
-  the events, the payment KEM record space (ZAP-54) and the delivery record (ZAP-55); the gas figures of §10.
-- **Build when:** this is the bottom layer (ZAP-71), with the router op of CTR-GOV-34 merged or landing with it. It
-  merges with its tests that need no proof; its verifying-key
-  libraries and proof-carrying tests land with the prover layer's merge (owner 2026-12-01, the overview's §17 Q6).
+  statement and signed structs with pinned typehashes (the type strings in §5, ZAP-85), the views and ordered pages of
+  ZAP-66, the events, the payment KEM record space (ZAP-54) and the delivery record (ZAP-55); the gas figures of §10.
+- **Build when:** L0 is merged (L1 is EIP-2537, nothing to build) and the router op of CTR-GOV-34 is merged or lands
+  with this layer; the verifying-key libraries and the proof-carrying tests are in from the start (owner 2026-12-01,
+  build order (b)).
 
 ## 3. The token property and its creation options (SPECIFIED)
 
@@ -51,8 +54,9 @@ kinds 10 / 11 too: the association, ASP, auditor and verifier rules below apply 
 creation vectors: a disabled pool on kinds 2, 3, 10, 11 accepted, a disabled config with one non-zero field refused).
 **Enabled:** `denominations` longer than 8, not strictly increasing, a zero entry, or an entry above
 the token's `maxDecryptableShielded`; `ragequitMode > 1`; `auditorLink` on a token whose `auditorMode` is `NONE`;
-`associationMode > 2`; `CHAIN_DERIVED` on kinds 2 / 3 or anything but `CHAIN_DERIVED` on kinds 10 / 11 (ruling 9;
-kinds 2 / 3 have no freeze to exclude by); `aspUA` set without `NAMED_ASP`, or `NAMED_ASP` with `aspUA` zero or not a
+`associationMode > 2`; `CHAIN_DERIVED` on kinds 2 / 3 (they have no freeze to exclude by); `CHAIN_DERIVED` with
+`ragequitMode = LINEAGE` (reported as field 3; owner 2026-12-01, one rule with the PQZ design's PQP-2: the label's
+depositor always has an exit; kinds 10 / 11 take any association mode, ruling 9 as changed 2026-12-01); `aspUA` set without `NAMED_ASP`, or `NAMED_ASP` with `aspUA` zero or not a
 registered UA; `depositProofSystem > 1`. On kinds 10 / 11 the pool requires neither bit 7 `PAUSE` nor bit 5 `FREEZE`
 in the administration word and changes neither bit's meaning (owner 2026-11-30, revised); what a pool token without
 them lacks is stated in ZAP-25. The pool needs the release's pool verifiers for every chosen option (ZAP-9);
@@ -68,7 +72,7 @@ root pushed into the root window (ZAP-7), and under `CHAIN_DERIVED` the empty as
 
 <a id="ZAP-5"></a>**ZAP-5 — The sink.** `H_pool = hash_to_curve(msg, DST)`, suite `BLS12381G1_XMD:SHA-256_SSWU_RO_`, `msg = chainUid ‖
 token(20)`, `DST = "SCAAS-ZETHER-POOL-SINK-V1_BLS12381G1_XMD:SHA-256_SSWU_RO_"` (zether.md §4's method, `HashToCurve`).
-Nobody knows `log_G H_pool`. The sink keeps **no aggregate account** (controller call 46, owner may override; the
+Nobody knows `log_G H_pool`. The sink keeps **no aggregate account** (owner 2026-12-01, the
 contract-layer review's B-13): ruling 6's "its credits kept in state" is each deposit's own transfer record `R`, which
 stays in state under the token's disclosure mode (CTR-ZTH-38, CTR-ZTH-48) like any transfer's, so never-lose-ciphertext
 holds per deposit; no entry reads a sum, so none is written (`sinkC`, `sinkD`, `sinkCount` dropped). No entry rolls,
@@ -82,7 +86,7 @@ pending deposit verifies in no other entry. One negative vector: the copied pair
 token))) >> 34` (222 bits, so `index + 2^32·poolId < r`). Every nullifier carries it (ZAP-28, ZAP-33).
 
 <a id="ZAP-7"></a>**ZAP-7 — The note tree.** One append-only Poseidon tree (ZAP-27) of depth 32: `nextIndex` (an insert at `2^32` reverts
-`TreeFull`; at a full tree a withdraw is terminal and inserts nothing, ZAP-69), `frontier[32]`, every leaf in state (`leaves[i]`, one slot: a wallet rebuilds a path from state alone), and
+`TreeFull`; ZAP-69), `frontier[32]`, every leaf in state (`leaves[i]`, one slot: a wallet rebuilds a path from state alone), and
 a ring of the last 30 roots (`roots[30]`, `rootCount`). Empty subtrees: `z_0 = 0`, `z_{i+1} = hash2(NODE, z_i, z_i)`, held
 as code constants; the empty root is in the window from creation. A root is known when it is one of the last
 `min(rootCount, 30)` pushed; every insert pushes one. A leaf is `< r` (`NotAField`).
@@ -90,10 +94,7 @@ as code constants; the empty root is in the window from creation. A root is know
 <a id="ZAP-8"></a>**ZAP-8 — The nullifier set.** `nullifiers[nf]`, one slot, shared by withdraw and ragequit; non-zero means spent. The
 slot holds the spend's record for seed recovery (no log needed): `kind (8: 1 withdraw, 2 ragequit, 3 hidden-amount
 withdraw) ‖ changeIndex (32) ‖ w (64) ‖ fee (64)`, `w = 0` for kind 3, whose proven `wMemo` (ZAP-64) is kept in
-`withdrawMemos[nf]` (one slot); the kind's bit 7 marks a terminal spend, which inserted no change leaf (`changeIndex`
-0, ZAP-69). **Decoding (Codex RR-5):** a reader takes the base kind as `kind & 0x7f` (a terminal hidden withdraw is raw
-`0x83`, base kind 3) and reads bit 7 before it follows `changeIndex`: a terminal record's `changeIndex` 0 names no
-output (leaf 0 is another note), and its payout credit and auditor link are enumerated as any spend's. `nf` is `< r` (`NotAField`). **Spend log** (Codex ALL-1): `spends[i] = nf` in spend order and `spendCount`,
+`withdrawMemos[nf]` (one slot). `nf` is `< r` (`NotAField`). **Spend log** (Codex ALL-1): `spends[i] = nf` in spend order and `spendCount`,
 one slot per withdraw and ragequit, so a reader enumerates every spend, its record, memo, credit and auditor link in
 ordered pages (`poolSpends`, ZAP-66) without naming a nullifier (ZAP-56).
 
@@ -130,16 +131,14 @@ preimage whose SHA-256 a second tool reproduces independently. The build publish
 vector; CI regenerates the preimage bytes and compares them with the key material the
 pinned release libraries serve (not only the digests they report); a format change is a new version string. How
 LegoGroth16's phase 2 runs stays a cryptography-review item (ZAP-43). Keys from the insecure test SRS exist only in a forge-only harness under `test/`,
-never under `src/`. **How the entries reach their verifiers** (review B-5; build order (a), owner 2026-12-01): the pool
+never under `src/`. **How the entries reach their verifiers** (review B-5; build order (b), owner 2026-12-01): the pool
 body calls its verifiers through the implementation's verifier references, as the transfer and burn verifiers are
 (CTR-ZTH-20: the release's verifier set fixed at deployment); `POOL_KEY_DIGESTS` belong to that verifier set, not to the
-token; with no pool verifier set published (the contract merged before the prover), `enabled = true` reverts
+token; on a chain or release with no pool verifier set published, `enabled = true` reverts
 `VerifierUnsupportedOnThisChain`. `initialize` recomputes each key's `sha256` over the key words the library serves (a
 few thousand gas per key) and compares it with the digest, so the contract, not the library's report, is the check.
-The harness under `test/` deploys an implementation over a stub or test-key verifier set. **Contract tests at the first
-merge** (no proof): creation checks, state and records, labels, the ledger invariant with a stub verifier, reserved
-receivers, the relay table (ZAP-84), the layout and size pins; the key libraries and every proof-carrying test land
-with the prover layer's merge. Negatives: a test-SRS key library refused at deploy and `initialize`; a PLONK key from the right
+The harness under `test/` deploys an implementation over a stub or test-key verifier set. **Contract tests** (build order (b)): the key libraries and every proof-carrying test are in from the contract's
+first merge, L0 being merged before it. Negatives: a test-SRS key library refused at deploy and `initialize`; a PLONK key from the right
 transcript for another circuit variant refused; a LegoGroth16 key from another valid phase-2 output over the same phase
 1 and circuit refused, by the digest and by the CI generator.
 
@@ -195,8 +194,8 @@ sources.
 ## 5. Entry points (SPECIFIED)
 
 Every entry is declared in the token's ABI (no fallback routing, ARCH-POS-29), `nonReentrant`, checks before effects,
-and relayable by anyone with a fee of 0 too, **by a direct call only** (ZAP-84's table; controller call 45, owner may
-override; the contract-layer review's B-3, B-4, B-2): no pool entry is on `mtxSelectors()` or `_uaAllowed`, so there is
+and relayable by anyone with a fee of 0 too, **by a direct call only** (ZAP-84's table; owner 2026-12-01; the
+contract-layer review's B-3, B-4, B-2): no pool entry is on `mtxSelectors()` or `_uaAllowed`, so there is
 no envelope to strip (CTR-ZTH-34's attack has no surface here) and no envelope fee for `_regPre` to refuse under `PAUSE`
 or for a frozen signer; a hidden deposit's relayer is paid by the transfer's inner fee to `t.beneficiaryUA`
 (CTR-ZTH-05), every other entry is relayed at fee 0 or sent by its signer, so a ragequit stays reachable under `PAUSE`
@@ -354,10 +353,9 @@ verify; review B-7); `relayer == 0` ⇒ `fee == 0` (`FeeWithoutRelayer`); a non-
 recipient's check (`PoolPayee`: never `SHIELD_POOL` or `UA_POOL`, a native id or a registered SIGNING UA; spec review
 A-3: `relayer = SHIELD_POOL` would move nothing and still lower `totalShielded`, breaking CTR-ZTH-51's invariant for good;
 one negative vector). (3) `nullifier < r`, `changeLeaf < r`
-(`NotAField`); `changeLeaf == 0` only at a full tree, else `ChangeLeafZero`, and at a full tree `changeLeaf == 0`, else
-`TreeFull` (ZAP-69). (4) `root` known (`UnknownRoot`); under `ALL` `aspRoot == 0` (`AspRootForbidden`), else `aspRoot` in the
+(`NotAField`); a free slot for the change, else `TreeFull` (ZAP-69). (4) `root` known (`UnknownRoot`); under `ALL` `aspRoot == 0` (`AspRootForbidden`), else `aspRoot` in the
 association or ASP window (`UnknownAspRoot`). (5) `nullifiers[nullifier] == 0` (`NullifierSpent`). (6) `delivery`
-non-empty only under `CREATOR` and never on a terminal spend (`DeliveryForbidden`; ZAP-69) and well formed (ZAP-55); `link` present exactly when
+non-empty only under `CREATOR` (`DeliveryForbidden`) and well formed (ZAP-55); `link` present exactly when
 `auditorLink` is on (`AuditorLinkRequired`, `AuditorLinkForbidden`; absent means every field zero, the one canonical
 form, else `AuditorLinkForbidden`; review B-11). (7) Regulated hooks: `_regReceiver` (the lists, then `R`) on a `PUBLIC`
 recipient; `_regFeeTo` (`FeeRecipientFrozen`, then the lists, then `R`) on a non-zero relayer with `fee > 0` (a frozen or
@@ -367,56 +365,18 @@ link's Σ (ZAP-40; `BadAuditorLink`) and the opening PoK of `link.cCp` (ZAP-67; 
 costs little.
 
 <a id="ZAP-21"></a>**ZAP-21 — Effects.** `nullifiers[nullifier] = (1, changeIndex, amount, fee)`, `spends` appended; `changeLeaf` inserted
-(a zero change is inserted too, so a full withdraw looks like a partial one; at a full tree nothing, ZAP-69); the
+(a zero change is inserted too, so a full withdraw looks like a partial one); the
 delivery record; the auditor link record; then the
 payouts: `PUBLIC` `amount·shieldScale` `SHIELD_POOL → recipient`, `ZETHER` `pending[recipient] += [amount]G`,
 `pendingSeq++`; `fee·shieldScale` `SHIELD_POOL → relayer`; accounting per ZAP-14; event
 `PoolWithdrawn(nullifier, leg, recipient, amount, relayer, fee, changeIndex)`. A zero-value withdraw (`amount = fee = 0`)
 is allowed: refusing it would stop no window griefing (ZAP-60) and it refreshes a note (controller call).
 
-<a id="ZAP-69"></a>**ZAP-69 — A full tree: the terminal spend** (Codex ALL-6; controller call 30; kept after the
-contract-layer review's B-14: without it a full tree leaves a delivered `LINEAGE` note no exit, its owner having no
-ragequit, and the PQZ design's PQP-7 takes the same rule; the figure, ≈ 1.2 × 10^16 gas of inserts, ≈ 74 years of
-full 60 M blocks at 12 s, is the owner's §17 Q7). Every withdraw inserts a change leaf, so
-without this rule a full tree (`nextIndex == 2^32`) stops every withdraw, and a delivered `LINEAGE` note would leave only
-by its depositor's ragequit, paid to the depositor. At a full tree a withdraw (either entry) is terminal: `changeLeaf =
-0`, which the circuit accepts only with `change = 0` (an is-zero gadget on the public `changeLeaf` in ZAP-30, ZAP-33 and
-ZAP-64: `z` boolean, `z = 1` exactly when `changeLeaf = 0`, `z·change = 0`, `(1 − z)·(changeLeaf − leaf(change, …)) =
-0`; ≈ 3 gates [estimate]); the contract inserts nothing and writes the nullifier record with the kind's bit 7 set and
-`changeIndex` 0. Before the tree is full `changeLeaf = 0` reverts `ChangeLeafZero` (a terminal spend marks a full
-withdraw, which ZAP-21's always-inserted change hides); at a full tree a non-zero `changeLeaf` reverts `TreeFull`. So
-every note still exits in full by its owner's proof alone, a delivered `LINEAGE` note included; an in-pool transfer
-(`x = 1`) has nowhere to land (its `change` must be 0); deposits revert `TreeFull`; ragequit inserts nothing and is
-unchanged; the root window keeps the last roots, which no insert moves any more. **Terminal records are canonical**
-(Codex RR-1, RR-5): a terminal spend has no output, so its `delivery` is the empty form (ZAP-55; else
-`DeliveryForbidden`, ZAP-20 (6)), and a terminal hidden-amount withdraw has `wMemo = 0`, enforced in the circuit
-(`z·wMemo = 0` and `(1 − z)·(wMemo − w − hash2(WMEMO, nsec, changeLeaf)) = 0`, ≈ 2 gates [estimate], ZAP-64): with
-`changeLeaf = 0` the attempt-sensitive mask would be `hash2(WMEMO, nk_0, 0)` for every own `LINEAGE` note of a token
-(they share `nk_0`), so two terminal hidden withdraws of two notes would publish their payout difference; with
-`change = 0` the owner and, under `CREATOR`, the label's depositor recover `w = v − fee` without a memo. As a full
-withdraw, a terminal one tells `w` to whoever knows `v` (ZAP-52's warning applies). **On `TreeFull` the SDK never
-changes the approved payment** (Codex R2-1; controller call 41). A partial spend and a terminal one are different
-payment instructions: with the same recipient and fee a terminal proof needs `change = 0`, so `w = v − fee` (a note of
-100 approved as 30 to the recipient, 2 fee and 68 change would pay 98, 68 over, with no new signature on either entry),
-and a `CREATOR` in-pool transfer would lose its payee's leaf and delivery. On `TreeFull` (a refused simulation or a
-reverted transaction) the SDK confirms the full tree from canonical pool state (`nextIndex == 2^32`, read under
-ARCH-POS-15), never from the error alone. It re-proves as terminal, without asking, only an already-approved
-zero-change exit (`change = 0`, `x = 0`, no intended output, the empty delivery) with identical terms (entry, leg,
-recipient, `w`, relayer, fee) whose approval showed that a full exit at a full tree lands as terminal and publicly marks
-the note exhausted (ZAP-59). Every other spend returns `TreeFull` to the caller with zero replacement submissions; a
-full exit then needs a fresh approval that shows the actual payout `w = v − fee`, the fee, the recipient and the output
-that vanishes (the change note, or the `CREATOR` payee's leaf and its delivery). **Acceptance test:** the final slot
-(`nextIndex = 2^32 − 1`) raced for both withdraw entries; the 100 / 30 / 2 spend and a `CREATOR` in-pool transfer with
-a positive-value change payee each end in `TreeFull` with no replacement proof submitted (the test relayer records every
-submission); an explicitly approved 100 / 98 / 2 full exit re-proved as terminal lands with the same payout (positive
-control); a `TreeFull` response while canonical state shows `nextIndex < 2^32` changes nothing and submits nothing.
-Vectors: the last slot (`nextIndex = 2^32 − 1`, set in the forge harness) taken by a withdraw, then the first full-tree
-withdraw of a delivered `LINEAGE` note, terminal; a terminal proof with `change > 0` unprovable (the circuit test);
-`changeLeaf = 0` refused before the tree is full, a non-zero one at a full tree; two own `LINEAGE` notes of one token
-(one `nk_0`), both spent by terminal hidden withdraws with different payouts: both `wMemo = 0`, a terminal proof with a
-non-zero `wMemo` unprovable, and a prover mutant that keeps the mask on a terminal spend fails the vector; a terminal
-withdraw with a populated delivery refused; a terminal hidden credit found by a fresh install after a roll-over, with an
-unrelated note at leaf 0 that recovery does not follow.
+<a id="ZAP-69"></a>**ZAP-69 — A full tree** (a stated limit; Codex ALL-6). The tree holds 2^32 leaves: at a full tree
+(`nextIndex == 2^32`) deposits and every withdraw revert `TreeFull` (each inserts a leaf, the change included), and
+ragequit, which inserts nothing, stays open; a `LINEAGE` note made for another owner has then no exit. 2^32 inserts are ≈ 1.2 × 10^16 gas (≈ 74 years of full 60 M blocks at 12 s), unreachable in practice; the earlier
+terminal spend is dropped with its circuit gadget, record bit, SDK rule and tests (owner 2026-12-01, the
+contract-layer review's B-14).
 
 ### 5.4 Ragequit
 
@@ -438,7 +398,7 @@ position: a change note's is its spend's `changeIndex`, not the record's `leafIn
 recorded depositor; an excluded label is accepted; the freeze hook does not apply: a frozen depositor ragequits, ruling
 9); `ctx = statementDigest mod r`; the proof under the ragequit key with public inputs `(leaves[leafIndex], leafIndex,
 label, amount, nullifier, poolId, ctx)` (ZAP-31; `BadProof`, review B-8). **Reachable under `PAUSE` and for a frozen
-depositor** (controller call 45, owner may override; review B-2): the entry is a direct call (§5), self-submitted or
+depositor** (owner 2026-12-01; review B-2): the entry is a direct call (§5), self-submitted or
 relayed at fee 0; no new field. The stored leaf is read from state, so no membership path and no
 association set are needed. The payout is a return to the deposit's own source account, so neither the receiver check
 `R` (`DENYLIST`, `KYC`) nor `PAUSE` applies to it: a CTR-GOV-17 addition (owner 2026-11-30, ARCH-POS-31's Change: as
@@ -539,12 +499,12 @@ duplicate position and one over the bound refused.
 `poolDeliveries(from, n)` (n ≤ 100), `poolAuditorLink(nf)`, `poolCredit(nf)` (`R_w`, `keyEpoch`, that epoch's auditor
 key; ZAP-13), and the ordered pages a recovering reader uses instead of the keyed ones (Codex ALL-1, ZAP-56):
 `poolDeposits(from, n)` (n ≤ 100, every mode: per position the label and its record, `excluded` included, ZAP-12) and
-`poolSpends(from, n)` (n ≤ 100: per position `nf`, its record, `withdrawMemos[nf]`, for base kind 3 (terminal included) `R_w` with its
+`poolSpends(from, n)` (n ≤ 100: per position `nf`, its record, `withdrawMemos[nf]`, for kind 3 `R_w` with its
 `keyEpoch`, and with the auditor link `(cA, dA, cCp)` with its `keyEpoch`; `spendCount`); under `CHAIN_DERIVED`
 `poolAssocRoots()` with `assocEpoch`, under `NAMED_ASP` `poolAspRoots()` with `aspSeq` (the ASP signs `aspSeq + 1`);
 `poolDepositCount()` and `poolDeliveryCount()` (review B-10). The views keyed by a nullifier or label serve
 values already public in a job (a relayer's spent check, ZAP-57), never a wallet's recovery. **Named fields** (review
-B-10; storage may pack, readers never unpack): a nullifier record is returned as `kind` (the base kind), `terminal`,
+B-10; storage may pack, readers never unpack): a nullifier record is returned as `kind`,
 `changeIndex`, `amount`, `fee`; a deposit record's `ref` as `entryRef` (hidden) or `denomination` and `salt` (public).
 A native id may be a public depositor (it signs with its own key; CTR-ZTH-51). The hidden deposit emits the transfer's
 event as `mtxConfidentialTransfer` does, its recipient word `bytes32(0)` (no UA is 0, ZAP-15 (7)).
@@ -589,7 +549,7 @@ PLONK proof and both Σ links' `a_i`, `z*` are outside it.
 <a id="ZAP-62"></a>**ZAP-62 — Checks, in order** (no signature, ruling 5). (1) Common checks; `PAUSE`. (2) `recipient` a registered Zether UA
 (`AccountNotRegistered`), its key `Y_rcpt` read from the registry (`keyOf`), never from calldata; the relayer rules of
 ZAP-20 (2) (`FeeWithoutRelayer`, `PoolPayee`). (3) `nullifier`, `changeLeaf`, `wMemo` `< r` (`NotAField`); `changeLeaf`
-as ZAP-20 (3) (ZAP-69). (4) `root`
+as ZAP-20 (3). (4) `root`
 and `aspRoot` as ZAP-20 (4). (5) `nullifiers[nullifier] == 0` (`NullifierSpent`). (6) `delivery` and `link` as ZAP-20
 (6). (7) The auditor copy by the token's `auditorMode` (CTR-ZTH-49, CTR-ZTH-42): `FULL` both `cWa, dWa ≠ O`, `NONE` both
 `O`, `OPTIONAL` both `O` or both `≠ O` (`PoolAuditorCopy`); `dW ≠ O`, `cCpW ≠ O` (`BadCredit`). (8) Regulated hooks: `F`
@@ -599,8 +559,8 @@ the proof under the token's hidden-withdraw key with the public inputs of ZAP-64
 the credit's Σ (ZAP-65; `BadCreditSigma`); the opening PoKs of `cCpW` and, when on, `link.cCp` (ZAP-67;
 `BadOpeningPok`). The root scan and the nullifier read revert before the verify.
 
-<a id="ZAP-63"></a>**ZAP-63 — Effects.** `nullifiers[nullifier] = (3, changeIndex, 0, fee)` (`0x83` and `changeIndex` 0 when terminal),
-`withdrawMemos[nullifier] = wMemo` (0 on a terminal spend: nothing written), `spends` appended; `changeLeaf` inserted (a zero change too; at a full tree nothing, ZAP-69); the delivery record; the auditor link record; the credit record `R_w`
+<a id="ZAP-63"></a>**ZAP-63 — Effects.** `nullifiers[nullifier] = (3, changeIndex, 0, fee)`,
+`withdrawMemos[nullifier] = wMemo`, `spends` appended; `changeLeaf` inserted (a zero change too); the delivery record; the auditor link record; the credit record `R_w`
 (ZAP-13); `pending[recipient] += (cW, dW)`, `pendingSeq++`; `fee·shieldScale` `SHIELD_POOL → relayer`, `totalShielded
 -= fee` (the credit moves no units, ZAP-14), `keyEpoch` with `R_w`; event `PoolWithdrawnHidden(nullifier, recipient, relayer, fee,
 changeIndex)`. The recipient opens the credit as any incoming transfer (its `pending` and `R_w` from state); the auditor
@@ -608,7 +568,7 @@ under `FULL` reads `w` from `cWa − x_a·dWa`, a proven ciphertext in state (ZA
 
 ### 5.8 Relay paths and type strings
 
-<a id="ZAP-84"></a>**ZAP-84 — Relay paths per entry** (controller call 45, owner may override; the contract-layer
+<a id="ZAP-84"></a>**ZAP-84 — Relay paths per entry** (owner 2026-12-01; the contract-layer
 review's B-3, B-4, B-2, X-3). Every pool entry is a direct call; none is on `mtxSelectors()` or `_uaAllowed`, none is
 batchable. The node's rows (ZAP-57) mirror this table, both directions.
 
@@ -638,12 +598,14 @@ no replay, since every entry's digest is under the domain, whose fields carry `c
 
 <a id="ZAP-44"></a>**ZAP-44 — Association modes.** `ALL`: the set is every deposit, no second proof. `CHAIN_DERIVED`: deposits the contract
 admitted and has not excluded. `NAMED_ASP`: a root the named ASP UA posts (an outside party only when the creator names
-one; off by default). Kinds 2 / 3 take `ALL` or `NAMED_ASP`; kinds 10 / 11 take `CHAIN_DERIVED` only (ZAP-2). The ruling
-names kinds 12 / 13 under "shared by both pools"; their Zether counterparts are 10 / 11 (controller reading).
+one; off by default). Kinds 2 / 3 take `ALL` or `NAMED_ASP`; kinds 10 / 11 take any of the three (owner 2026-12-01, ruling 9
+as changed, one rule with the PQZ design), `CHAIN_DERIVED` only with `CREATOR` (ZAP-2).
 
-<a id="ZAP-45"></a>**ZAP-45 — Admission.** On kinds 10 / 11 a deposit lands only past the kind's sender hooks (`FREEZE` and `DENYLIST` stop
-the proof's sender of the transfer and the public payer; `PAUSE` stops deposits), so every landed deposit is admitted:
-its association leaf is inserted in the same transaction and its record says so. Under `PAUSE` deposits and withdraws
+<a id="ZAP-45"></a>**ZAP-45 — Admission.** On kinds 10 / 11, in every association mode, a deposit lands only past the kind's
+sender hooks (`_regSender`: `PAUSE`, `FREEZE`, the lists; they stop the proof's sender of the transfer and the public
+payer) and the receiver check applied to the depositor itself (`_regReceiver`: the lists, then `R`), as the PQZ
+design's PQP-70 (owner 2026-12-01); so every landed deposit is admitted, and under `CHAIN_DERIVED` its association leaf
+is inserted in the same transaction and its record says so. Under `PAUSE` deposits and withdraws
 stop (they move value like a transfer and an unshield); ragequit and exclusion stay open (ragequit: owner 2026-11-30; exclusion: controller call 7, consistent with the owner's
 "exclusion after a pause").
 
@@ -655,13 +617,13 @@ value (a note needs no UA); the issuer excludes, or pauses, before the freeze be
 bits, `PAUSE` → exclusions → `FREEZE` → resume, submitted as one private sequence (ZAP-58).
 
 **The lock of a deposit for another owner under `LINEAGE`** (spec review A-8, E-5; ruling 11's stated limit, not
-reopened). On kinds 10 / 11 (`CHAIN_DERIVED`), and on kinds 2 / 3 under `NAMED_ASP` when the ASP leaves a label out, a
-note D deposited for P under an excluded label can be withdrawn by nobody (P's association proof fails) and
+reopened). Under `NAMED_ASP`, when the ASP leaves a label out (under `CHAIN_DERIVED` the token is `CREATOR`, ZAP-2, so
+the depositor ragequits the note it made), a note D deposited for P under an excluded label can be withdrawn by nobody (P's association proof fails) and
 ragequit by neither alone (D has no `nk`, P is not the depositor), and `FORCE` does not reach the pool. **Exit:** the
 cooperative ragequit of ZAP-22: P proves over the ragequit's statement digest, D signs, the value returns to D's own
 account (frozen there if D is frozen); P and D settle off chain. A payer who expects an exclusion can use this to strand
-a payee's value or extort it (the exit pays the payer). The wallet warns before a deposit for another owner on kinds
-10 / 11 or under `NAMED_ASP`, and the payee's wallet shows that a received note's exit depends on its label (ZAP-56).
+a payee's value or extort it (the exit pays the payer). The wallet warns before a deposit for another owner under
+`NAMED_ASP`, and the payee's wallet shows that a received note's exit depends on its label (ZAP-56).
 
 <a id="ZAP-47"></a>**ZAP-47 — Recipients and relayers on 10 / 11.** A credit is never refused for a freeze: a frozen recipient may receive a
 withdraw. The `PUBLIC` leg applies the receiver check `R` (`DENYLIST`, `KYC`); the `ZETHER` leg is a shielded credit and
@@ -726,7 +688,6 @@ deposit. **Every verdict is provisional** until the build measures the integrate
 | … with association | ≈ 3.31 M | as above | ≈ 3.6 M | fits |
 | … `CREATOR` in-pool transfer with delivery | ≈ 3.36 M | ≈ 3.07 M | ≈ 6.4 M | fits |
 | … auditor link | + ≈ 0.22 M (Σ, CP opening, opening PoK ≈ 0.06) | + ≈ 0.69 M (384 B × 1,530 and the pointer slot) | | |
-| … at a full tree, terminal (ZAP-69) | pool part without the insert ≈ 0.49 + 0.08 ≈ 0.57 M | ≈ 0.2 M | ≈ 0.8 M | fits |
 | Hidden-amount withdraw, `ALL` (ZAP-61..65) | pool part 3.18 + `ctx` ≈ 0.07 + credit Σ ≈ 0.2 + second commitment ≈ 0.02 + opening PoK ≈ 0.06 + `pending` ≈ 0.05 + memo, record and spend slots ≈ 0.04 ≈ **3.62 M** | ≈ 0.3 + `withdrawMemos` 0.1 + `R_w` 640 B ≈ 1.1 (SSTORE2, pointer included) to ≈ 2.0 (inline) ≈ **1.5–2.4 M** warm; + up to ≈ 1.08 M for a first credit, + ≈ 0.49 M to a `pendC`-only `pending` | ≈ 5.1–6.0 M warm, up to ≈ 7.1 M | fits |
 | … `CREATOR`, association, auditor link, delivery, BUNDLE (largest withdraw) | ≈ 3.98 M (two opening PoKs) | ≈ 5.9 M warm (both points populated; + ≈ 0.49 M to a `pendC`-only `pending`); ≈ 7.0 M with a first credit to an untouched recipient | ≈ 9.9 M warm, ≈ 11.0 M first credit | fits 2^24; the block minimum undetermined until measured (ZAP-48) |
 | Ragequit | verify ≈ 0.49 + payout ≈ 0.05 + spend slot ≈ 0.01 + the depositor kind's signature (Schnorr: ≈ **0.7 M**) | ≈ 0.2 M (nullifier, spend log; a hidden source + up to ≈ 0.59 M for a first credit) | ≈ 0.9 M with a Schnorr | fits with a signature that fits (above) |

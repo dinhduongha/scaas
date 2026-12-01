@@ -1,18 +1,22 @@
-# Zether anonymity: the prover layer (`zether-prover`)
+# Zether anonymity: L0, the core mathematics (`zether-prover`)
 
 **Status:** SPECIFIED; nothing built; Jellyfish (`jf-plonk` 0.8.0) and the CP column are unaudited, every circuit and Σ
-link **UNAUDITED**. One layer of the Zether anonymity design, split by layer (owner 2026-12-01); the overview,
+link **UNAUDITED**. Layer L0 of the Zether anonymity design (owner 2026-12-01: one file per layer); the overview,
 [2026-11-30-zether-anonymity.md](2026-11-30-zether-anonymity.md), holds the rulings, security (§11) and the vectors
 (§14). Rule ids and section numbers are the design's, unchanged. Zether ≠ PQZ.
+**Layer order** (owner 2026-12-01, correcting ARCH-POS-22's list: the mathematics is below the contract): L0 core
+→ L1 verification → L2 contract → L3 `ua-rs` → L4 SDK → app cores → CLI, bindings, clients; the node a side
+service. **L1 for this design has no file:** verification is EIP-2537 on the chain (ruling 12), no new
+precompile and no verifier service; the Solidity verifiers and key libraries are the contract layer's, over this
+layer's circuits and keys.
 
-- **Consumes (the layer below):** the [contract](2026-11-30-zether-anonymity-contract.md)'s entries, statement digests
-  and `ctx` (§5, ZAP-19, ZAP-61), its state inputs (`poolId`, `H_pool`, labels, roots) and the Zether transfer relation
-  (CTR-ZTH-18) under the pool's `opTag` (§2).
-- **Offers (the layers above):** the deposit, withdraw and ragequit circuits per variant with their provers, the Σ
-  links and opening PoKs, the transcripts, the key generator and the verifying keys and CP bases from the pinned setup
-  (for the contract's key libraries), Poseidon in Rust; the vectors of ZAP-79.
-- **Build when:** the contract layer is merged (ZAP-71); the contract's verifying-key libraries and proof-carrying
-  tests land with this layer's merge (owner 2026-12-01, the overview's §17 Q6).
+- **Consumes:** nothing below it (the bottom layer): the Zether transfer relation (CTR-ZTH-18) under the pool's `opTag`
+  (§2), the curve (EIP-2537's encodings), the setup's transcripts (§8).
+- **Offers (the layers above):** the deposit, withdraw and ragequit circuits per variant with their provers and their
+  public-input orders, the Σ links and opening PoKs, the transcripts, Poseidon, the key generator and the verifying keys
+  and CP bases from the pinned setup (for the [contract](2026-11-30-zether-anonymity-contract.md)'s key libraries and
+  verifiers, ZAP-9), proving through `ua-rs`'s `zether` facade; the vectors of ZAP-79.
+- **Build when:** first (L0; owner 2026-12-01, build order (b)).
 
 ## 6. Circuits and their statements (SPECIFIED)
 
@@ -39,8 +43,8 @@ order: `root, nf, changeLeaf, w, fee, ctx, poolId`, then `aspRoot` with associat
 value `label` (ZAP-40). Witness: `v, label, nk, ρ, ρ′`, the path and its 32 bits. Constraints: `a = hash2(OWNER, nk, 0)`;
 `cm = leaf(v, label, a, ρ)` reaches `root` through the path, each bit boolean by its own gate (the select gadget is written
 for any bit, never relying on the library's witness check); `index` packed from the bits; `nf = hash2(NF, nk, index +
-2^32·poolId)`; `change = v − w − fee` with `w`, `fee`, `change ∈ [0, 2^64)`; `changeLeaf = leaf(change, label, a, ρ′)`,
-or `changeLeaf = 0` with `change = 0` (the terminal spend's is-zero gadget, ZAP-69; in ZAP-33 and ZAP-64 too):
+2^32·poolId)`; `change = v − w − fee` with `w`, `fee`, `change ∈ [0, 2^64)`; `changeLeaf = leaf(change, label, a, ρ′)`
+(no zero-leaf alternative: the terminal spend is dropped, owner 2026-12-01, ZAP-69):
 **the change note keeps the spender's `a`** (ruling 11, review E-2); with association, `hash2(ASSOC, label, 0)` reaches
 `aspRoot` through a second path (positions free: one label has one association leaf). One gate on zero wires keeps every
 selector commitment live (review A-12). Size: 8,185 gates measured, 8,186 with `poolId` (domain 2^13); with association
@@ -88,8 +92,7 @@ in the circuit (the range gates of ZAP-30, unchanged), so `change = v − w − 
 hash2(WMEMO, nsec, changeLeaf)`, `nsec` the nullifier's secret (`nk` under `LINEAGE`, `ρ` under `CREATOR`), so the note's
 owner and, under `CREATOR`, the label's depositor recover `w` and the change value from state alone (ZAP-53;
 `changeLeaf = leaves[changeIndex]`) and nobody else learns it; the proof binds `wMemo`, so a payee cannot cut its
-creator's ragequit of the change. On a terminal spend (ZAP-69) `wMemo = 0` instead, enforced by the is-zero gadget's
-`z`; the mask below holds for every non-terminal spend (Codex RR-1). **The mask is keyed to the attempt, not the note** (spec review R-1; the leak
+creator's ragequit of the change. **The mask is keyed to the attempt, not the note** (spec review R-1; the leak
 CTR-ZTH-30's salted `s` stops): a withdraw that does not land is public in the mempool or a reverted transaction, and a
 retry of the same note with another `w` has another `change`, so another `changeLeaf` and another mask; when only `w`
 and `fee` trade off (`change` equal) the two masks are equal and the difference `wMemo₁ − wMemo₂` is the public fee
@@ -367,7 +370,7 @@ Zether transfer prover; the spike stays under `research/anonymity/`), the Solidi
 |---|---|---|---|
 | Poseidon and `hash2` (ZAP-27) | a module with the Grain-regenerated constants and their KAT | the Poseidon library | the hash rows |
 | deposit circuit (ZAP-29), both proof systems (ZAP-38, ZAP-43) | the CP-PLONK circuit on `jf-plonk` with the CP column; the LegoGroth16 option behind its crate (ZAP-43) | the deposit verifiers, key libraries 18 and 19 | proofs, keys |
-| withdraw circuits (ZAP-28, ZAP-30, ZAP-33, ZAP-64, ZAP-69), 16 variants (ZAP-9) | one circuit builder over the variant bits | the PLONK verifier, key libraries 0–15 | proofs per `circuitId`, gate counts (ZAP-34) |
+| withdraw circuits (ZAP-28, ZAP-30, ZAP-33, ZAP-64), 16 variants (ZAP-9) | one circuit builder over the variant bits | the PLONK verifier, key libraries 0–15 | proofs per `circuitId`, gate counts (ZAP-34) |
 | ragequit circuits (ZAP-31, ZAP-33) | the same builder | key libraries 16, 17 | proofs |
 | Σ links and opening PoKs (ZAP-39, ZAP-40, ZAP-65, ZAP-67), nonces drawn inside (ZAP-68) | the link provers | the link verifiers in the pool body library | transcripts, links, PoKs |
 | transcripts and byte formats (ZAP-35, ZAP-70) | `SolidityTranscript` with the pinned widths | the same, read by the verifiers | `st` after every absorb |

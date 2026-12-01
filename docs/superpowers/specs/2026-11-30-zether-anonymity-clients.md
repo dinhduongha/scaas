@@ -4,6 +4,9 @@
 rest. One layer of the Zether anonymity design, split by layer (owner 2026-12-01); the overview,
 [2026-11-30-zether-anonymity.md](2026-11-30-zether-anonymity.md), holds the rulings, privacy (§12) and the vectors. Rule
 ids and section numbers are the design's, unchanged. Zether ≠ PQZ.
+**Layer order** (owner 2026-12-01, correcting ARCH-POS-22's list: the mathematics is below the contract): L0 core
+→ L1 verification → L2 contract → L3 `ua-rs` → L4 SDK → app cores → CLI, bindings, clients; the node a side
+service.
 
 - **Consumes (the layer below):** the [SDK](2026-11-30-zether-anonymity-sdk.md)'s calls, note states, quotes and events
   (ZAP-77, ZAP-78); the signing display of [`ua-rs`](2026-11-30-zether-anonymity-ua-rs.md) (ZAP-75).

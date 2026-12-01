@@ -4,15 +4,18 @@
 2026-12-01); the overview, [2026-11-30-zether-anonymity.md](2026-11-30-zether-anonymity.md), holds the rulings, security,
 privacy (§12), the vectors (§14) and the controller calls. Rule ids and section numbers are the design's, unchanged.
 Zether ≠ PQZ.
+**Layer order** (owner 2026-12-01, correcting ARCH-POS-22's list: the mathematics is below the contract): L0 core
+→ L1 verification → L2 contract → L3 `ua-rs` → L4 SDK → app cores → CLI, bindings, clients; the node a side
+service.
 
 - **Consumes (the layer below):** the [contract](2026-11-30-zether-anonymity-contract.md)'s statement and signed structs
   with their type strings (§5), `PURPOSE_ZETHER_POOL`, the payment KEM record (ZAP-54) and the delivery record (ZAP-55);
-  the [prover](2026-11-30-zether-anonymity-prover.md)'s circuits, links and transcripts through `zether-prover`
+  L0's ([core](2026-11-30-zether-anonymity-core.md)) circuits, links and transcripts through `zether-prover`
   (ZAP-73); the vectors (ZAP-79).
 - **Offers (the layers above):** the derivations of ZAP-53 inside the key worker, proving through its `zether` facade
   with witnesses that never leave it, the signatures of ZAP-74, the sealing and opening of ZAP-54 and ZAP-55, the terms
   shown before each signature (ZAP-75), and the calls every `ua-*` wrapper exposes (ZAP-76).
-- **Build when:** the prover layer is merged (ZAP-71).
+- **Build when:** L2, the contract layer, is merged (ZAP-71).
 
 ## 13. Seed derivations (part of §13; SPECIFIED)
 
@@ -73,13 +76,11 @@ and `R`'s salt, CTR-ZTH-30, as the sender's recovery of any full-record transfer
 denomination), the owner (own `a` from `nk_0`; under `CREATOR` for a deposit for another owner, `a ‖ passed` from the
 creator memo, which the wallet finds by opening each delivery record's memo for that record's leaf, one AEAD each;
 spec review A-7), then `ρ`, and check the leaf in the leaf pages. (2) Each note's line: compute its `nf` from `nsec`
-and the index and find it in the `poolSpends` pages (ZAP-8), its base kind `kind & 0x7f` and bit 7 decoded first: a
-terminal spend (ZAP-69) ends the line with `w = v − fee` (base kind 3, `wMemo = 0`) and follows no `changeIndex`;
-otherwise the change leaf, `v′ = v − w − fee` with `w` from the record (base kind 1) or `w = wMemo − hash2(WMEMO, nsec,
-changeLeaf)`, `changeLeaf = leaves[changeIndex]` from the pages (base kind 3, ZAP-64); the owner first (`a`, or for a `CREATOR` in-pool transfer the creator memo of the change leaf's
-delivery record), then `ρ′` per the rules above (under `CREATOR` it takes the owner); until a ragequit, a terminal spend
-(ZAP-69) or a zero change. (3) Received notes: ZAP-56's scan, a spent one followed as (2) (spec review A-6); received
-hidden credits from the `poolSpends` pages, base kind 3 records (terminal ones included) whose `Y_rcpt` is the
+and the index and find it in the `poolSpends` pages (ZAP-8), its kind read:
+the change leaf, `v′ = v − w − fee` with `w` from the record (kind 1) or `w = wMemo − hash2(WMEMO, nsec,
+changeLeaf)`, `changeLeaf = leaves[changeIndex]` from the pages (kind 3, ZAP-64); the owner first (`a`, or for a `CREATOR` in-pool transfer the creator memo of the change leaf's
+delivery record), then `ρ′` per the rules above (under `CREATOR` it takes the owner); until a ragequit or a zero change. (3) Received notes: ZAP-56's scan, a spent one followed as (2) (spec review A-6); received
+hidden credits from the `poolSpends` pages, kind 3 records whose `Y_rcpt` is the
 wallet's key, opened as any incoming
 transfer (the aggregate `pending` does not give them apart after a roll-over). A test on a fresh install recovers, on a
 BUNDLE and a COMPACT token: a hidden deposit, two partial withdraws (one of them hidden-amount) and a ragequit; a
@@ -123,7 +124,7 @@ wallet rules:
 
 | Signature | Shown, besides the struct's named fields |
 |---|---|
-| hidden deposit | that it is a hidden deposit into the pool of that token and chain; the amount and the transfer's fee; the payee (the request's recipient UA, KEM version and `a_k`) or "self"; under `LINEAGE` a deposit for another owner has no ragequit; under `CREATOR` that the payee's note stays revocable; on kinds 10 / 11 or under `NAMED_ASP`, for another owner, ZAP-46's lock warning; on an `msig` the attesting member and who can spend, recover and ragequit (ZAP-53) |
+| hidden deposit | that it is a hidden deposit into the pool of that token and chain; the amount and the transfer's fee; the payee (the request's recipient UA, KEM version and `a_k`) or "self"; under `LINEAGE` a deposit for another owner has no ragequit; under `CREATOR` that the payee's note stays revocable; under `NAMED_ASP`, for another owner, ZAP-46's lock warning; on an `msig` the attesting member and who can spend, recover and ragequit (ZAP-53) |
 | public deposit | the denomination, the payee or "self", the same mode lines |
 | ragequit | the label, the note's value, the payout to the depositor's own account by the label's source (a Zether credit or public units), that it reveals the deposit, the note and the line's earlier withdraws (§12) |
 | ASP root | the root, `seq` and the token |
@@ -133,8 +134,8 @@ wallet rules:
 
 The withdraws are approved, not signed: the SDK's confirmation ([CLI-SDK-09](../../clients/scaas-sdk.md#CLI-SDK-09))
 shows the leg, the recipient, the amount (or "hidden" with its value), the relayer and fee, under `CREATOR` an in-pool
-transfer and that the rest of the note leaves the pool in the same transaction (ZAP-33), ZAP-52's warnings (a full
-public withdraw of a known value, a recipient linked to the depositor), and ZAP-69's terminal-spend statement.
+transfer and that the rest of the note leaves the pool in the same transaction (ZAP-33), and ZAP-52's warnings
+(a full public withdraw of a known value, a recipient linked to the depositor).
 
 <a id="ZAP-76"></a>**ZAP-76 — The signer's surface and its wrappers.** `ua-rs` exports, under its `zether` feature: the
 builders and both digests of every struct of §5 and of `UAZetherPoolExclude` and `ZetherPoolCustody`; the signing calls of

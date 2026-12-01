@@ -27,39 +27,41 @@ has its anchor.
 | File | Layer | Sections and rules |
 |---|---|---|
 | this file | overview | §0 coverage and build order (ZAP-71); §1 rulings; §2 scope; §11 security (ZAP-49 … ZAP-51); §12 privacy; §13 the node (ZAP-57, ZAP-58); §14 vectors (ZAP-79); §15 flows; §16 controller calls; §17 open questions; §18 operations (ZAP-80) |
-| [contract](2026-11-30-zether-anonymity-contract.md) | contract (EVM; the other families PLANNED) | §3 (ZAP-1 … ZAP-3); §4 (ZAP-4 … ZAP-14); §5 (ZAP-15 … ZAP-26, ZAP-61 … ZAP-63, ZAP-66, ZAP-69, ZAP-84, ZAP-85); §9 (ZAP-44 … ZAP-47); §10 (ZAP-48); §13 (ZAP-54, ZAP-55); §19 (ZAP-72) |
-| [prover](2026-11-30-zether-anonymity-prover.md) | `zether-prover` | §6 (ZAP-27 … ZAP-37, ZAP-64); §7 (ZAP-38 … ZAP-40, ZAP-65, ZAP-67, ZAP-68, ZAP-70); §8 (ZAP-41 … ZAP-43); §20 (ZAP-73) |
-| [ua-rs](2026-11-30-zether-anonymity-ua-rs.md) | `ua-rs` and the other signers | §13 (ZAP-53); §21 (ZAP-74 … ZAP-76) |
-| [sdk](2026-11-30-zether-anonymity-sdk.md) | the SDK | §12 (ZAP-52); §13 (ZAP-56, ZAP-59, ZAP-60); §22 (ZAP-77, ZAP-78) |
+| [core](2026-11-30-zether-anonymity-core.md) | L0 core mathematics (`zether-prover`) | §6 (ZAP-27 … ZAP-37, ZAP-64); §7 (ZAP-38 … ZAP-40, ZAP-65, ZAP-67, ZAP-68, ZAP-70); §8 (ZAP-41 … ZAP-43); §20 (ZAP-73) |
+| — | L1 verification | no file: EIP-2537 on the chain (ruling 12), no new precompile, no verifier service; the Solidity verifiers are L2's |
+| [contract](2026-11-30-zether-anonymity-contract.md) | L2 contract (EVM; the other families PLANNED) | §3 (ZAP-1 … ZAP-3); §4 (ZAP-4 … ZAP-14); §5 (ZAP-15 … ZAP-26, ZAP-61 … ZAP-63, ZAP-66, ZAP-69, ZAP-84, ZAP-85); §9 (ZAP-44 … ZAP-47); §10 (ZAP-48); §13 (ZAP-54, ZAP-55); §19 (ZAP-72) |
+| [ua-rs](2026-11-30-zether-anonymity-ua-rs.md) | L3 `ua-rs` and the other signers | §13 (ZAP-53); §21 (ZAP-74 … ZAP-76) |
+| [sdk](2026-11-30-zether-anonymity-sdk.md) | L4 the SDK | §12 (ZAP-52); §13 (ZAP-56, ZAP-59, ZAP-60); §22 (ZAP-77, ZAP-78) |
 | [clients](2026-11-30-zether-anonymity-clients.md) | app cores, CLI, bindings, clients (frames) | §23 (ZAP-81 … ZAP-83) |
 
 ## 0. Layer coverage and build order (SPECIFIED)
 
 <a id="ZAP-71"></a>**ZAP-71 — Layers, their files and the build order** (owner 2026-12-01,
-[ARCH-POS-22](../../review.md#ARCH-POS-22)'s layer coverage). Every layer the design reaches has its file, or its
-PLANNED or N/A reason in the table below; each layer file opens with its interface to the layer below and what it
-offers the layer above. **Build order**, bottom-up as ARCH-POS-22 lists the layers, each built once the layer below is
-merged and reviewed clean, and none built while its file is missing: (1) the contract (EVM), with the shared Zether
-code of §2; (2) the prover (`zether-prover`) with the setup of §8; (3) `ua-rs`, the other signers and `clientkeys`;
-(4) the SDK; (5) the app cores, the CLI, the bindings and the clients. The node is a side service built in its own
-round ([ARCH-POS-35](../../decisions.md#ARCH-POS-35)); the vectors (ZAP-79) and operations (ZAP-80) cross every layer.
-The contract layer merges with its tests that need no proof; its verifying-key libraries (generated from the prover's
-circuits and the setup, ZAP-9, ZAP-42) and its proof-carrying tests land with the prover layer's merge (owner
-2026-12-01, §17 Q6 = (a)); the GovernanceRouter's exclusion op ([CTR-GOV-34](../../decisions.md#CTR-GOV-34)) lands before or
-with the contract layer.
+[ARCH-POS-22](../../review.md#ARCH-POS-22)'s layer coverage, its layer order corrected the same day: the mathematics is
+below the contract). Every layer the design reaches has its file, or its PLANNED or N/A reason in the table below; each
+layer file opens with its interface to the layer below and what it offers the layer above. **Layers, bottom-up:** L0
+core mathematics (`zether-prover`: the circuits, the Σ links, the transcripts, Poseidon, the setup and the key
+generator, prove, the vectors); L1 verification: EIP-2537 on the chain, no new precompile and no verifier service (no
+file; the Solidity verifiers and key libraries are the contract's); L2 the contract; L3 `ua-rs` and the other signers;
+L4 the SDK; then the app cores, the CLI, the bindings and the clients; the node a side service. **Build order (b)**
+(owner 2026-12-01, replacing (a)): each layer built once the layer below is merged and reviewed clean, and none while
+its file is missing: L0, then the contract with its verifying-key libraries and proof-carrying tests from the start,
+then `ua-rs`, the SDK and the rest. The GovernanceRouter's exclusion op ([CTR-GOV-34](../../decisions.md#CTR-GOV-34))
+lands before or with the contract layer. The node is built in its own round ([ARCH-POS-35](../../decisions.md#ARCH-POS-35));
+the vectors (ZAP-79) and operations (ZAP-80) cross every layer.
 
 | Layer | Covered by (or PLANNED / N/A: reason) |
 |---|---|
-| contract: EVM | [contract](2026-11-30-zether-anonymity-contract.md): ZAP-1 … ZAP-26, ZAP-44 … ZAP-48, ZAP-54, ZAP-55, ZAP-61 … ZAP-63, ZAP-66, ZAP-69, ZAP-84, ZAP-85; the shared Zether code changes of §2; the verifiers' rules ZAP-9, ZAP-36, ZAP-37 |
-| contract: Soroban, Solana, NEAR, Algorand, Move (Aptos, Sui), TON, Cosmos | PLANNED, [ZAP-72](2026-11-30-zether-anonymity-contract.md#ZAP-72): Soroban with classical Zether's `zether-soroban` round; the others have no classical Zether kind |
-| prover: `zether-prover` | [prover](2026-11-30-zether-anonymity-prover.md): ZAP-27 … ZAP-43, ZAP-64, ZAP-65, ZAP-67, ZAP-68, ZAP-70, ZAP-73 |
-| prover: `pqz-core` and the precompile `pqz-core/nethermind` | N/A: Zether ≠ PQZ; the chain side is EIP-2537 (ruling 12), no SCaaS precompile |
-| `ua-rs` and the other signers | [ua-rs](2026-11-30-zether-anonymity-ua-rs.md): ZAP-53, ZAP-74 … ZAP-76; `clientkeys` as the reference of the byte rows, ZAP-79 |
-| SDK | [sdk](2026-11-30-zether-anonymity-sdk.md): ZAP-52, ZAP-56, ZAP-59, ZAP-60, ZAP-77, ZAP-78 |
+| L0 core: `zether-prover` | [core](2026-11-30-zether-anonymity-core.md): ZAP-27 … ZAP-43, ZAP-64, ZAP-65, ZAP-67, ZAP-68, ZAP-70, ZAP-73 |
+| L0 core: `pqz-core` | N/A: Zether ≠ PQZ |
+| L1 verification | EIP-2537 on the chain (ruling 12), no change: no precompile of ours (`pqz-core/nethermind` N/A) and no verifier service (every proof is verified on chain by the contract's verifiers, ZAP-36, ZAP-37) |
+| L2 contract: EVM | [contract](2026-11-30-zether-anonymity-contract.md): ZAP-1 … ZAP-26, ZAP-44 … ZAP-48, ZAP-54, ZAP-55, ZAP-61 … ZAP-63, ZAP-66, ZAP-69, ZAP-84, ZAP-85; the shared Zether code changes of §2; the verifiers over L0's keys (ZAP-9) |
+| L2 contract: Soroban, Solana, NEAR, Algorand, Move (Aptos, Sui), TON, Cosmos | PLANNED, [ZAP-72](2026-11-30-zether-anonymity-contract.md#ZAP-72): Soroban with classical Zether's `zether-soroban` round; the others have no classical Zether kind |
+| L3 `ua-rs` and the other signers | [ua-rs](2026-11-30-zether-anonymity-ua-rs.md): ZAP-53, ZAP-74 … ZAP-76; `clientkeys` as the reference of the byte rows, ZAP-79 |
+| L4 SDK | [sdk](2026-11-30-zether-anonymity-sdk.md): ZAP-52, ZAP-56, ZAP-59, ZAP-60, ZAP-77, ZAP-78 |
 | app cores | [clients](2026-11-30-zether-anonymity-clients.md): ZAP-81 (frame) |
-| node | §13: ZAP-57 (the requirement), ZAP-58 (PLANNED); the node spec carries no rule of this design yet: PLANNED for the node's own round, as the PQZ design's rows were written there |
-| verifier service | N/A: every proof of this design is verified on chain (EIP-2537, ruling 12); there is no `OFFCHAIN` path |
 | CLI, bindings, clients | [clients](2026-11-30-zether-anonymity-clients.md): ZAP-82, ZAP-83 (frames); the signer's wrappers ZAP-76 |
+| node (side service) | §13: ZAP-57 (the requirement), ZAP-58 (PLANNED); the node spec carries no rule of this design yet: PLANNED for the node's own round, as the PQZ design's rows were written there |
 | vectors + `clientkeys` (every layer) | §14, ZAP-79 |
 | operations: deploy, catalogue release, gas rows | §18, ZAP-80; the figures §10 (ZAP-48, contract), their use ZAP-78 (SDK) |
 
@@ -80,7 +82,8 @@ From ARCH-POS-31 (2026-11-29) and its Change (2026-11-30), as they bind Zether a
 7. **Auditor link** (deposit ↔ withdraw, `label` encrypted to the auditor key and proven): a creation option, off by
    default.
 8. **Delivery records stay in contract state**, wrapped to a **separate payment KEM key version** of the recipient UA.
-9. **Regulated kinds may enable the property with `CHAIN_DERIVED` mandatory.** `FORCE` does not reach value in the pool
+9. **Regulated kinds may enable the property, in any association mode** (owner 2026-12-01, changing the earlier
+   "`CHAIN_DERIVED` mandatory"; `CHAIN_DERIVED` requires `ragequitMode = CREATOR`, ZAP-2). `FORCE` does not reach value in the pool
    (accepted). The issuer excludes a label by a governance call with a non-zero `ref`; ragequit stays open; a frozen
    depositor ragequits to its own account, where the value stays frozen.
 10. **Tree depth 32, the last 30 roots accepted.** Association-set provider optional, off by default. Ragequit always
@@ -174,10 +177,9 @@ round covers it at its commit (the verifier's earlier review does not carry over
 | T22 | A CP commitment whose opening the prover does not know (an unsound column) | ZAP-67: the explicit opening PoK on every CP commitment; ZAP-38's conditions |
 | T23 | A failed hidden withdraw and its retry leaking `w₁ − w₂` | ZAP-64: `wMemo`'s mask from `changeLeaf`; ZAP-65: `s`, `t_w` and Σ nonces fresh per proof (spec review R-1) |
 | T24 | A recovering wallet or auditor linking its notes for its RPC node (a deposit with its nullifier) | ZAP-56: ordered whole pages and local matching, no read keyed by a note's value (Codex ALL-1) |
-| T25 | A full tree stopping every withdraw (a delivered `LINEAGE` note left to its depositor's ragequit) | ZAP-69: the terminal spend (Codex ALL-6) |
+| T25 | A full tree stopping every withdraw | ZAP-69: a stated limit, 2^32 leaves unreachable in practice (owner 2026-12-01) |
 | T26 | An exclusion replayed from a sibling chain | ZAP-25: the trailing chain word, direct and relayed (CTR-GOV-28; Codex ALL-3) |
 | T27 | An exclusion by a stranger or an exhausted limited holder | ZAP-25: `_holderOnChain` then `GovernanceUse.use`, as `freeze` (Codex RR-2) |
-| T28 | Two terminal hidden withdraws of one wallet's notes sharing a mask | ZAP-69: `wMemo = 0` on a terminal spend, in the circuit (Codex RR-1) |
 
 <a id="ZAP-50"></a>**ZAP-50 — No decryption oracle** ([ARCH-POS-13](../../decisions.md#ARCH-POS-13)). The sink has no known secret, so nobody
 decrypts deposits. Delivery records are hybrid KEM ciphertexts (IND-CCA) that the payee decrypts off chain and drops
@@ -291,8 +293,8 @@ token with `FREEZE` but no `PAUSE` an exclusion whose path a deposit made stale 
 (ALL-1); per-circuit key digests, a key from another valid phase-2 output and one from another circuit refused (ALL-2);
 `poolExclude` and `mtxZetherPoolExclude` with a sibling word, a stranger and `ref = 0`, and `UAZetherPoolExclude`'s typehash
 (ALL-3); a public deposit at exactly the cap's room and one over (ALL-4); a disabled pool on kinds 2, 3, 10, 11 and a
-disabled config with one non-zero field (ALL-5); the last slot then a terminal withdraw of a delivered `LINEAGE` note,
-`changeLeaf = 0` before the tree is full (ALL-6); `NAMED_ASP` spendability against an older window root and a list
+disabled config with one non-zero field (ALL-5); the last slot taken, then a withdraw refused `TreeFull` and a ragequit landing (ALL-6;
+the terminal spend dropped, owner 2026-12-01); `NAMED_ASP` spendability against an older window root and a list
 that does not rebuild its root (ALL-7); a payment request refused for another token and chain word (ALL-8); three
 sparse KEM versions published out of order, a payment to the middle one found after a restore (ALL-9); a non-Zether
 public depositor paying another owner under `CREATOR`, its opening recovered (ALL-11); a public deposit rebuilt for
@@ -300,17 +302,13 @@ another payee at the same nonce and salt giving another `ρ` (ALL-12); the per-e
 through both verifiers (ALL-13); the empty and a populated `deliveryHash` per entry (ALL-14); the transcript states
 after every absorb, Rust and Solidity (ALL-15); the nested `ZetherMulti` typehash and its display (ALL-16); the nonce
 log test and its amount-nonce mutant (ALL-18); the quotient-masking check and its mutant (ALL-19). Added by the Codex
-re-review's fix round (RR-n): two own `LINEAGE` notes (one `nk_0`) spent by terminal hidden withdraws, `wMemo = 0`, and
-the keep-the-mask mutant (RR-1); exclusion with bit 5 disabled, a stranger, an expired grant, a one-use grant on two
+re-review's fix round (RR-n): exclusion with bit 5 disabled, a stranger, an expired grant, a one-use grant on two
 labels, and grant and trees unchanged after a wrong word or a stale path (RR-2); the request trace through a prepared
-and cancelled ragequit (RR-3); an exclusion behind the cursor and a reorganised checkpoint (RR-4); a terminal withdraw
-with a delivery refused, a terminal hidden credit after a roll-over beside an unrelated leaf 0 (RR-5); the
+and cancelled ragequit (RR-3); an exclusion behind the cursor and a reorganised checkpoint (RR-4); the
 `mtxZetherPoolExclude` digest with 32 distinct siblings through the router (RR-6); the two mixed ASP availability cases and
 the bounded list parser (RR-7); the two-member, two-seed `msig` request (RR-8); the key-digest preimage per proof system
 against the release libraries' key bytes (RR-9); the off-subgroup fixture against the dropped one-point G1MSM (RR-12).
-Added by the Codex second re-review's fix round (R2-n): the final slot raced for both withdraw entries, the 100 / 30 / 2
-spend and a `CREATOR` payment with a positive-value change payee ending in `TreeFull` with no replacement submission,
-the approved 100 / 98 / 2 full exit as positive control, a stale `TreeFull` changing nothing (R2-1); a change-note
+Added by the Codex second re-review's fix round (R2-n): a change-note
 ragequit from the live note's index and opening, paid its remaining value (R2-2); the substituted member name and the
 custody attestation's negatives (R2-3); a valid, a wrong, a spent and a duplicate replacement opening imported (R2-4);
 the LegoGroth16 preimage reproduced by a second tool before circuit 19's digest is accepted (R2-6).
@@ -408,7 +406,8 @@ sequenceDiagram
 ## 16. Controller calls (owner: no)
 
 1. `ZetherPoolConfig` as a field of `ConfidentialConfig`, the creation checks and the 8-denomination bound (ZAP-1, ZAP-2).
-2. `CHAIN_DERIVED` only on kinds 10 / 11, and only it there; the ruling's "12 / 13" read as Zether's 10 / 11 (ZAP-2, ZAP-44). **Confirmed by the owner 2026-11-30.**
+2. `CHAIN_DERIVED` only on kinds 10 / 11, and only it there (confirmed by the owner 2026-11-30). **Replaced by the
+   owner 2026-12-01:** kinds 10 / 11 take any association mode, `CHAIN_DERIVED` requires `CREATOR` (ZAP-2, ZAP-44).
 3. Pool signatures under a new purpose `zether-pool`; the public depositor any SIGNING UA or `msig` (§5, ZAP-17).
 4. The label from the depositor's own counter, so concurrent hidden deposits do not race (ZAP-24).
 5. `poolId` in the `LINEAGE` nullifier too (ZAP-28).
@@ -472,9 +471,7 @@ Added by the Codex review's fix round (2026-11-30, Codex ALL-1 … ALL-19):
 29. Recovery and auditing by ordered whole pages only: a spend log `spends[i]` (one slot per withdraw and ragequit) and
     the deposit list `depositLabels[i]` in every mode (one slot per deposit; was `assocLabels` under `CHAIN_DERIVED`),
     with `poolSpends` and `poolDeposits`; no read keyed by a note's value (ZAP-8, ZAP-12, ZAP-56, ZAP-66; ALL-1).
-30. The terminal spend at a full tree: `changeLeaf = 0` proven with `change = 0`, accepted only at `nextIndex == 2^32`
-    (ZAP-69; ALL-6). The successor-tree alternative is not taken (more state and a second root window for a case 2^32
-    inserts away).
+30. Dropped by the owner 2026-12-01 (B-14): the terminal spend at a full tree; a full tree is a stated limit (ZAP-69).
 31. `NAMED_ASP`: the ASP's whole leaf list per root published off chain, authenticated by the root in state;
     spendability against the ASP window, with an *at risk* state (ZAP-26; ALL-7).
 32. `poolSeed` per UA of any kind; an `msig` depositor's note secrets held by the building member's seed (ZAP-53;
@@ -489,8 +486,7 @@ Added by the Codex review's fix round (2026-11-30, Codex ALL-1 … ALL-19):
 
 Added by the Codex re-review's fix round (2026-11-30, Codex RR-1 … RR-12):
 
-37. A terminal spend's record is canonical: empty delivery, and `wMemo = 0` on the hidden-amount withdraw, enforced in
-    the circuit; readers decode bit 7 before following `changeIndex` (ZAP-8, ZAP-69; RR-1, RR-5).
+37. Dropped with the terminal spend (owner 2026-12-01).
 38. A reader's checkpoint bound to a block and `assocEpoch`, a full reread of the deposit pages on an epoch change
     (ZAP-56; RR-4).
 39. The `NAMED_ASP` wallet states, with *excluded* only when every window root's list is verified (ZAP-26; RR-7).
@@ -498,9 +494,7 @@ Added by the Codex re-review's fix round (2026-11-30, Codex RR-1 … RR-12):
 
 Added by the Codex second re-review's fix round (2026-11-30, Codex R2-1 … R2-6):
 
-41. On `TreeFull` the SDK re-proves as terminal only an approved zero-change exit with identical terms, after
-    confirming the full tree from canonical state; every other spend returns `TreeFull` with no replacement (ZAP-69;
-    R2-1).
+41. Dropped with the terminal spend (owner 2026-12-01).
 42. The `msig` custody attestation `ZetherPoolCustody`, signed off chain by the building member as itself and checked
     by every cosigner's wallet before approving; the display separates spending from recovery and ragequit (ZAP-53;
     R2-3).
@@ -511,7 +505,7 @@ Added by the layer split (2026-12-01):
 
 44. The SDK's own refusal names (ZAP-77) and the split of the vector rows by generator (ZAP-79).
 
-Added by the contract-layer review's fix round (2026-12-01; each a controller call the owner may override):
+Added by the contract-layer review's fix round (2026-12-01; 45 and 46 confirmed by the owner the same day, owner rulings):
 
 45. Every pool entry a direct call, none on `mtxSelectors()` / `_uaAllowed` (ZAP-84): no envelope to strip (B-4), a
     ragequit reachable under `PAUSE` and for a frozen depositor at fee 0 (B-2), the hidden deposit's relayer paid by
@@ -582,8 +576,9 @@ Added by the contract-layer review's fix round (2026-12-01; each a controller ca
   R2-4).
 
 - **Q6 — Where the prover stands in the build order** (ZAP-71; layer split of 2026-12-01). **Answered (owner
-  2026-12-01): (a)**, ARCH-POS-22's order kept: the contract layer merges with its tests that need no proof; the
-  verifying-key libraries and the proof-carrying tests land with the prover layer's merge. The question as asked: ARCH-POS-22 lists the
+  2026-12-01): (b)**, replacing the earlier answer (a): the core mathematics (L0) first, then the contract with its
+  verifying-key libraries and proof-carrying tests from the start; ARCH-POS-22's layer list corrected (the mathematics
+  below the contract). The question as asked: ARCH-POS-22 lists the
   contract below the prover, but the contract's verifying-key libraries are generated from the prover's circuits and
   the setup (ZAP-9, ZAP-42 (3)), and every proof-carrying contract test needs the prover's proofs. Options: **(a)** the
   order as listed: the contract merges with its tests that need no proof (state, records, labels, capacity, the ledger
@@ -592,7 +587,9 @@ Added by the contract-layer review's fix round (2026-12-01; each a controller ca
   release key exists. **(b)** the prover's circuits, key generator and vectors first, then the contract, then the rest;
   cost: the order differs from ARCH-POS-22's list for this design, and the prover review comes first. **(c)** the
   contract and the prover as one build step, reviewed as two areas; cost: a larger first merge.
-- **Q7 — The terminal spend at a full tree** (ZAP-69, controller call 30; review B-14). It serves a tree with 2^32
+- **Q7 — The terminal spend at a full tree** (ZAP-69, controller call 30; review B-14). **Answered (owner 2026-12-01):
+  (b)**, in both designs: the terminal spend is dropped, a full tree is a stated limit (ZAP-69, the PQZ design's PQP-7).
+  The question as asked: It serves a tree with 2^32
   inserts: at ≈ 2.69 M regular gas per insert, ≈ 1.2 × 10^16 gas, ≈ 74 years of full 60 M blocks at 12 s [estimate].
   It costs an is-zero gadget in three circuits (≈ 3–5 gates each), a flag bit in the nullifier record, a `wMemo` case,
   an SDK approval rule and about twelve vectors, in 18 keys. Options: **(a)** keep it (the review's fix round keeps it:
@@ -600,6 +597,7 @@ Added by the contract-layer review's fix round (2026-12-01; each a controller ca
   it in both designs: deposits and withdraws revert `TreeFull` and the limit is stated (ragequit, which inserts nothing,
   stays; a `LINEAGE` note made for another owner is then locked at a full tree).
 - **Q8 — Ruling 9 on the Zether design's kinds 10 / 11** (the owner's change of 2026-12-01 names the PQZ kinds 12 / 13).
+  **Answered (owner 2026-12-01): (a)**, one rule on every chain (ZAP-2, ZAP-44, ZAP-45). The question as asked:
   Today ZAP-2 and ZAP-44 keep `CHAIN_DERIVED` mandatory on 10 / 11 (controller call 2, owner-confirmed 2026-11-30).
   Options: **(a)** the same change for Zether (any association mode on 10 / 11, admission by the token's own sender
   and receiver rules, as PQZ's PQP-70), with the PQZ design's companion rule `CHAIN_DERIVED` ⇒ `CREATOR`; **(b)** keep
@@ -633,7 +631,7 @@ Added by the contract-layer review's fix round (2026-12-01; each a controller ca
   |---|---|
   | `mtxPoolDepositHidden` | `depositProofSystem`, association, delivery (`CREATOR` memo), disclosure mode (BUNDLE or commit-reveal), the first insert of each tree |
   | `mtxPoolDepositPublic` | association, delivery, depositor key class |
-  | `mtxPoolWithdraw` | leg (`PUBLIC`, `ZETHER` with a first credit), association, `CREATOR` in-pool transfer with delivery, auditor link, the terminal spend |
+  | `mtxPoolWithdraw` | leg (`PUBLIC`, `ZETHER` with a first credit), association, `CREATOR` in-pool transfer with delivery, auditor link |
   | `mtxPoolWithdrawHidden` | association, `CREATOR`, auditor link, delivery, disclosure mode, a first credit and a `pendC`-only `pending` |
   | `mtxPoolRagequit` | source (hidden: a first credit), depositor key class |
   | `poolExclude` and the router's `mtxZetherPoolExclude`, `mtxPoolSetAspRoot` | signer key class |

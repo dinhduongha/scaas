@@ -4,6 +4,9 @@
 2026-12-01); the overview, [2026-11-30-zether-anonymity.md](2026-11-30-zether-anonymity.md), holds the rulings,
 security, the privacy table (§12), the vectors, the node (§13) and the open questions. Rule ids and section numbers are
 the design's, unchanged. Zether ≠ PQZ.
+**Layer order** (owner 2026-12-01, correcting ARCH-POS-22's list: the mathematics is below the contract): L0 core
+→ L1 verification → L2 contract → L3 `ua-rs` → L4 SDK → app cores → CLI, bindings, clients; the node a side
+service.
 
 - **Consumes (the layer below):** [`ua-rs`](2026-11-30-zether-anonymity-ua-rs.md)'s derivations, recovery (ZAP-53),
   proving, signing and sealing (ZAP-74 … ZAP-76); the [contract](2026-11-30-zether-anonymity-contract.md)'s entries,
@@ -76,11 +79,10 @@ withdrawn (ZAP-33). Failures drop silently. ≈ one hybrid decapsulation per rec
 10^6 records ≈ 30–60 s of one core, after which the scan is incremental [estimate, PQZ note §7.3]).
 
 <a id="ZAP-59"></a>**ZAP-59 — Wallet.** Shows what each step reveals (§12) before signing; never submits a withdraw from the user's own
-account; never changes an approved payment on `TreeFull` and states, when approving a zero-change exit, that at a
-full tree it lands as terminal and marks the note exhausted (ZAP-69, Codex R2-1); sets `passed = 1` on a `CREATOR` deposit for another owner and writes its creator memo; under `CREATOR` shows a
+account; sets `passed = 1` on a `CREATOR` deposit for another owner and writes its creator memo; under `CREATOR` shows a
 received note as revocable by the label's depositor until withdrawn, never as settled money, names that depositor and,
 while the token is paused, says the depositor can still revoke it and the payee cannot withdraw (spec review E-1, A-17,
-R2-5); warns before a deposit for another owner on kinds 10 / 11 or under `NAMED_ASP` that an
+R2-5); warns before a deposit for another owner under `NAMED_ASP` that an
 exclusion locks it unless both cooperate (ZAP-46); keeps pool notes in the device vault with the balance cache rules of
 CTR-ZTH-19 / -24 (key `chainId:ua:token` plus the pool).
 
@@ -108,7 +110,7 @@ pre-checks nothing the contract enforces, and refuses on its own, with zero send
 | payment request | `zether_anon_request` | token, own UA, payment KEM version, `k` | the request's named fields (ZAP-55) | `KemKeyNotOwn` (ZAP-53's same-seed check) |
 | hidden deposit | `zether_anon_deposit_hidden` | token, amount, payee (a request, or none for self), relay path | the label and the leaf index | `AnonRequestForeign` (chain word or token, ZAP-55), `KemHashMismatch` (ZAP-54), `AnonBlockTooSmall` (regular + state over the profile's block, ZAP-48) |
 | public deposit | `zether_anon_deposit_public` | token, denomination, payee | the label and the leaf index | the same; `AnonSignerUnfit` (a depositor kind whose verify the gas table puts over 2^24, ZAP-17) |
-| withdraw | `zether_anon_withdraw` | token, note, leg (`PUBLIC` or `ZETHER`), recipient, amount, relayer and fee schedule, under `CREATOR` an in-pool payee's request | operation | `AnonRequestForeign`, `KemHashMismatch`; `TreeFull` returned as ZAP-69 says |
+| withdraw | `zether_anon_withdraw` | token, note, leg (`PUBLIC` or `ZETHER`), recipient, amount, relayer and fee schedule, under `CREATOR` an in-pool payee's request | operation | `AnonRequestForeign`, `KemHashMismatch` |
 | hidden-amount withdraw | `zether_anon_withdraw_hidden` | token, note, recipient Zether UA, amount, relayer and fee schedule | operation | the same |
 | ragequit | `zether_anon_ragequit`; the cooperative exit (ZAP-22) as `zether_anon_ragequit_prove` (the owner: a proof over the statement digest, handed to the depositor) and `zether_anon_ragequit_sign` (the depositor) | token, note or label; the handed proof | operation | `HandoffMismatch` (a handed proof for another label, note or statement) |
 | scanning | `zether_anon_scan`, `zether_anon_notes` | token | notes and their states (ZAP-78) | — |
@@ -122,7 +124,7 @@ each note with its line (ZAP-53's recovery), the labels and deposit records it h
 replacement openings (the vault, outside seed-only recovery, ZAP-54) and unrequested notes, apart. **Note states** shown
 by `zether_anon_notes`: spendable; spendable using an older root, at risk; excluded, or no verified witness, with its exit
 (ZAP-26); revocable (`CREATOR`, by the named depositor); locked for another owner under an exclusion, with the
-cooperative exit (ZAP-46); exhausted (a terminal spend). **Reads** go through `scaas-rpc` with its node list
+cooperative exit (ZAP-46). **Reads** go through `scaas-rpc` with its node list
 ([ARCH-POS-15](../../decisions.md#ARCH-POS-15)): every read that feeds a decryption, an acceptance or a recovery under the
 decryption-read rule ([CLI-SDK-10](../../clients/scaas-sdk.md#CLI-SDK-10), ZAP-56), whole ordered pages and reads keyed
 by the reader's own UA only; writes send the same signed bytes to every gateway chosen. The reference string (ZAP-48:
