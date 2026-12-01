@@ -18,7 +18,8 @@ is **PLANNED**.
   `zether-prover`'s circuits; prove and verify) → verification (the chain-side precompile `pqz-core/nethermind`, through
   `pqz-ffi`, where a mode uses it; the verifier service for `OFFCHAIN`) → contract (EVM and each other family, or
   PLANNED for a family with its reason) → `ua-rs` and the other signers → SDK → app cores (`pqvault-core`,
-  `pqchat-core`, …) → CLI, bindings and clients, with the node as a side service. Two requirements cross every layer: the vectors (`smartcontracts/vectors/`,
+  `pqchat-core`, …) → CLI, bindings and clients, with the node as a side service (drawn in
+  [architecture.md §3.1](architecture.md#layers)). Two requirements cross every layer: the vectors (`smartcontracts/vectors/`,
   generated with `clientkeys`) are the one source of bytes every layer reads; and operations: deploy scripts, the
   factory catalogue release, and a gas row for each new entry. Each layer names its interface to the layer below
   (entries, typehashes, relation ids, the vectors it reads). Every layer up to the SDK is specified; a layer above it may be a frame; a layer

@@ -12,7 +12,7 @@
 |---|---|
 | 1. [Positioning](#positioning) | [Authority model](#authority-model) · [What SCaaS is not](#what-scaas-is-not) · [Chain profiles](#chain-profiles) |
 | 2. [Service model](#service-model) | |
-| 3. [Components](#components) | |
+| 3. [Components](#components) | [Layers](#layers) |
 | 4. [Contract layer](#contract-layer) | [EVM token tree](#evm-token-tree) · [Meta-transactions](#meta-transactions) · [Accounts and keys](#accounts-and-keys) · [Confidential balances](#confidential-balances) · [Trading](#trading) · [Non-EVM families](#non-evm-families) |
 | 5. [Node layer](#node-layer) | [Node roles](#node-roles) · [Topology](#topology) |
 | 6. [Data flows](#data-flows) | [Client payment](#client-payment) · [Gasless transfer through door A](#gasless-transfer-through-door-a) · [DEX order to settlement](#dex-order-to-settlement-target-p2) · [UA registration by a relayer](#universal-account-registration-submitted-by-a-relayer-specified) · [Confidential wrap-shield, transfer, unshield-unwrap](#confidential-wrap-shield-multi-recipient-transfer-unshield-unwrap-target-p3) · [Disclosure by `SENDER_CP`](#disclosure-by-sender_cp) · [Mesh](#mesh-specified-transports) |
@@ -238,6 +238,52 @@ agent signs, a relayer pays gas); Zether keeps commercial amounts confidential w
 
 <a id="components"></a>
 ## 3. Components
+
+<a id="layers"></a>
+### 3.1 Layers
+
+Every change that adds or changes an entry point is specified, reviewed and built **bottom-up through these layers**,
+each layer clean before the one above it; the rule is [ARCH-POS-22](review.md#ARCH-POS-22) (layer coverage, owner
+2026-12-01). A layer above the SDK may stay a frame until it is built; no layer is built while its spec is missing.
+
+```mermaid
+flowchart BT
+  L0["L0 core math<br/>pqz-core · zether-prover"]
+  L1["L1 verification<br/>precompile (pqz-core/nethermind) · verifier service"]
+  L2["L2 contracts<br/>EVM and each family"]
+  L3["L3 signers<br/>ua-rs and the other ua-*"]
+  L4["L4 SDK<br/>scaas-sdk"]
+  L5["L5 app cores<br/>pqvault-core · pqchat-core"]
+  L6["L6 CLI and bindings<br/>scaas-cli · UniFFI · FRB"]
+  L7["L7 clients<br/>scaas-app · scaas-tui"]
+  N["node (side service)<br/>scaas-node"]
+  X["across every layer<br/>vectors + clientkeys · deploy, catalogue, gas rows"]
+  L1 --> L0
+  L2 --> L1
+  L3 --> L2
+  L4 --> L3
+  L5 --> L4
+  L6 --> L5
+  L7 --> L6
+  N -. relays and indexes .-> L2
+  L4 -. calls .-> N
+  X -.- L0
+  X -.- L2
+  X -.- L4
+```
+
+| Layer | What it is | Where | Builds on |
+|---|---|---|---|
+| L0 core math | relations and circuits, statement builders, transcripts, hash constants, parameter sets; prove and verify | `pqz-core` (`pqzl`, `pqzh`, `stmt`, `ffi`, `params/sets`), `clients/zether-prover` | — |
+| L1 verification | where a proof is checked: the chain-side precompile (`PRECOMPILE` mode), the off-chain verifier service (`OFFCHAIN` mode); Zether uses the chain's EIP-2537 precompiles | `pqz-core/nethermind`, `scaas-pqz-verifier` | L0's verify |
+| L2 contracts | the tokens, registry, governance, DEX — the authority for every rule they enforce | `smartcontracts/evm/`, `smartcontracts/{soroban,solana,near,algorand,move,ton,cosmos}/` | L1 |
+| L3 signers | keys, seeds, typed signing of every entry; `ua-rs` is the one signer from the SDK down | `clients/ua-rs`, `clients/ua-{c,cxx,qt,cs,py,go,dart,dart-frb}` | L2's typed structs |
+| L4 SDK | one call per operation, quotes and gas rows, records, reads over RPC lists | `clients/scaas-sdk`, `clients/scaas-rpc`, `clients/scaas-profile` | L3 |
+| L5 app cores | application logic above the SDK | `clients/pqvault-core`, `clients/pqchat-core`, `clients/scaas-matrix` | L4 |
+| L6 CLI and bindings | one CLI command per SDK call; the SDK in every language | `clients/scaas-cli`, the SDK's bindings | L4, L5 |
+| L7 clients | end-user programs | scaas-app, scaas-tui | L6 |
+| node | the open relayer and indexer in front of the contracts | `scaas-node` | L2 (a side service) |
+| across every layer | the one source of bytes; how a release ships | `smartcontracts/vectors/` with `clients/clientkeys`; deploy scripts, the factory catalogue, the gas tables | — |
 
 <details>
 <summary><b>Every component</b> — path, role and status (EVM, Hedera and non-EVM contracts, scripts, node, store, prover, clients, CI)</summary>
