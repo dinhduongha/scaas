@@ -231,6 +231,22 @@ pub trait Net: Send + Sync {
             quote: None,
         })
     }
+    /// The review of the write `item` before its record is signed, no gas rows read (the SDK's `review_app_call`): a call the
+    /// rows do not describe (a tree session's creation, review B-3-open). A port without one answers no review.
+    async fn review(
+        &self,
+        chain: &str,
+        contract: &str,
+        item: &'static str,
+        args: Value,
+        payer: &KeyRef,
+    ) -> Result<AppQuote, PqChatError> {
+        let _ = (chain, contract, item, args, payer);
+        Ok(AppQuote {
+            review: vec![],
+            quote: None,
+        })
+    }
     /// The one signing call of a confirmed write (CLI-SDK-36); the tests count it.
     async fn sign(&self, u: Unsigned) -> Result<Signature, PqChatError> {
         sign_now(u).await
@@ -375,6 +391,29 @@ impl Net for SdkNet {
             .await?)
     }
 
+    async fn review(
+        &self,
+        chain: &str,
+        contract: &str,
+        item: &'static str,
+        args: Value,
+        payer: &KeyRef,
+    ) -> Result<AppQuote, PqChatError> {
+        if !WRITES.contains(&item) {
+            return Err(PqChatError::Internal);
+        }
+        Ok(self
+            .app
+            .review_app_call(
+                chain.into(),
+                contract.into(),
+                abi(item)?.into(),
+                args.to_string(),
+                payer.clone(),
+            )
+            .await?)
+    }
+
     async fn relay(
         &self,
         chain: &str,
@@ -511,6 +550,17 @@ impl Net for AgreedNet {
         self.0
             .quote(chain, contract, item, args, payer, signer)
             .await
+    }
+
+    async fn review(
+        &self,
+        chain: &str,
+        contract: &str,
+        item: &'static str,
+        args: Value,
+        payer: &KeyRef,
+    ) -> Result<AppQuote, PqChatError> {
+        self.0.review(chain, contract, item, args, payer).await
     }
 
     async fn relay(

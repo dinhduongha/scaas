@@ -122,6 +122,8 @@ async fn chain_tree_session() {
             app: app.clone(),
         }),
         signs: Default::default(),
+        // review B-3-open: a quote of the flat rows refused; the tree creation reads none
+        quotes_refused: std::sync::atomic::AtomicBool::new(true),
     });
     let signs = || counted.signs.load(std::sync::atomic::Ordering::SeqCst);
     let pq = PqChat::with_net(app.clone(), counted.clone(), alice_store.clone(), l.conf());
@@ -141,7 +143,15 @@ async fn chain_tree_session() {
         })
         .await
         .unwrap();
-    assert!(p.quote().is_some() && p.review().iter().any(|f| f.name == "keyRefresh"));
+    assert!(p.review().iter().any(|f| f.name == "keyRefresh"));
+    let q = p.quote().expect("the call's review");
+    assert!(
+        q.quote.is_none() && !q.review.is_empty(),
+        "B-3-open: the call reviewed, no gas rows quoted"
+    );
+    counted
+        .quotes_refused
+        .store(false, std::sync::atomic::Ordering::SeqCst);
     assert_eq!(
         signs(),
         0,

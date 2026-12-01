@@ -298,6 +298,9 @@ impl Net for FakeNet {
 pub struct Counting {
     pub inner: std::sync::Arc<dyn Net>,
     pub signs: AtomicU64,
+    /// review B-3-open: every quote before a signature refused as a figure above the chain's caps (`GasAboveTxCap`), as the
+    /// flat session's row refuses a tree creation it does not describe
+    pub quotes_refused: AtomicBool,
 }
 
 #[async_trait]
@@ -357,9 +360,22 @@ impl Net for Counting {
         payer: &KeyRef,
         signer: &KeyRef,
     ) -> Result<AppQuote, PqChatError> {
+        if self.quotes_refused.load(Ordering::SeqCst) {
+            return Err(PqChatError::Sdk(scaas_sdk::SdkError::GasAboveTxCap));
+        }
         self.inner
             .quote(chain, contract, item, args, payer, signer)
             .await
+    }
+    async fn review(
+        &self,
+        chain: &str,
+        contract: &str,
+        item: &'static str,
+        args: Value,
+        payer: &KeyRef,
+    ) -> Result<AppQuote, PqChatError> {
+        self.inner.review(chain, contract, item, args, payer).await
     }
     async fn sign(&self, u: Unsigned) -> Result<Signature, PqChatError> {
         self.signs.fetch_add(1, Ordering::SeqCst);

@@ -908,20 +908,11 @@ impl PqChat {
             instance: sref.home.clone(),
         };
         // the review and the contract checks of the creation's call; its quote none (wave-2 review B-3): the gas rows of
-        // `createSession` describe a flat session (`groupMode` 0), not a tree's creation, so the payer's call is quoted by its
-        // estimate once signed
-        let quote = scaas_sdk::app_core::AppQuote {
-            quote: None,
-            ..self
-                .quote_unsigned(
-                    &at,
-                    "IPqChat.createSession",
-                    args.clone(),
-                    &r.payer,
-                    &r.me.key,
-                )
-                .await?
-        };
+        // `createSession` describe a flat session (`groupMode` 0), not a tree's creation, so they are not read (review
+        // B-3-open: their figure refused a creation that fits) and the payer's call is quoted by its estimate once signed
+        let quote = self
+            .review_unsigned(&at, "IPqChat.createSession", args.clone(), &r.payer)
+            .await?;
         Ok(Prepared {
             review: prepared.review.clone(),
             unsigned: Unsigned::Record(prepared),

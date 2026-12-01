@@ -2075,6 +2075,30 @@ impl AppCore {
         Ok(AppQuote { review, quote })
     }
 
+    /// [`Self::quote_app_call`]'s review and contract checks without its gas rows, `quote` none (unquoted): for a call the
+    /// rows do not describe, whose figure would quote and refuse it wrongly (review B-3-open: a PqChat tree session's
+    /// `createSession`, `groupMode` 1, against the flat session's row). `entry`, `args`, `payer` as `quote_app_call`'s, checked
+    /// the same way (`Argument`, `AppDomainRefused`, the payer first). Nothing is read for gas: the payer's call is quoted by
+    /// its estimate once signed (`prepare_app_call`). Not a transaction.
+    pub async fn review_app_call(
+        self: &Arc<Self>,
+        chain: String,
+        contract: String,
+        entry: String,
+        args: String,
+        payer: KeyRef,
+    ) -> Result<AppQuote, SdkError> {
+        let (_, _, _, review) = call_review(&entry, &args, &contract)?;
+        let (chain_profile, _, pool) = crate::op::evm(&self.sdk, &chain)?;
+        self.refuse_contract(&chain_profile, &pool, &contract)
+            .await?;
+        crate::op::quote::payer_address(&self.sdk, &payer)?;
+        Ok(AppQuote {
+            review,
+            quote: None,
+        })
+    }
+
     /// A signed record's call of the app's own contract relayed by the chain profile's gateways (CLI-PQC-18 F3, owner 2026-11-27: the
     /// default path of a topic write, fee 0 allowed): `POST /v1/op {chain, op: {entry, contract: kind, token: contract, args,
     /// validUntil}}`, the same bytes to every gateway that announces the chain profile's chain (`kept_gateways`). `entry` and `args`

@@ -1655,11 +1655,143 @@ async fn prepare_app_call_takes_the_rows_regular_bound() {
     assert_eq!(code(prep_by("putNote", None).await), "GasAboveTxCap");
     // review B-5: a quote handed back with its regular gas raised above the cap is refused at the submit, nothing signed
     chain.lock().unwrap().gas = 1_000_000;
-    let mut q = prep("putNote").await.unwrap().quote;
-    q.quote.regular_gas = (1 << 24) + 1;
+    let q = prep("putNote").await.unwrap().quote;
+    // reviews R2-B-3, R2-E-2: its gas raised above the block (30 M on the fake), and its regular gas left 0 with the gas
+    // above the cap (0 read as the gas): refused too
+    for (gas_limit, regular_gas) in [
+        (q.quote.gas_limit, (1 << 24) + 1),
+        (30_000_001, q.quote.regular_gas),
+        ((1 << 24) + 1, 0),
+    ] {
+        let mut raised = q.clone();
+        raised.quote.gas_limit = gas_limit;
+        raised.quote.regular_gas = regular_gas;
+        assert_eq!(
+            s.wallet()
+                .submit_native_send(raised)
+                .await
+                .map(|_| ())
+                .map_err(|e| e.code()),
+            Err("GasAboveTxCap"),
+            "{gas_limit} {regular_gas}"
+        );
+    }
+    assert!(chain.lock().unwrap().sent.is_empty(), "nothing sent");
+}
+
+/// Owner 2026-12-01 (C-1-open, option (c)): on a chain with a per-transaction cap (2^24 here), an app call counted within its
+/// row's measured counts (64 members) is quoted by the row, its regular bound under the cap: it prepares; one member more has
+/// no row (M18: never extrapolated), so the estimate is held whole as regular (ARCH-POS-33) and is above the cap:
+/// `GasAboveTxCap` at prepare, nothing sent. A flat PqChat session's creation meets this at its 65th member key.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_count_above_the_measured_range_is_refused_on_a_capped_chain() {
+    let row = scaas_sdk::GasBase {
+        entry: "putList".into(),
+        kind: "app_7".into(),
+        fresh: false,
+        gas: 100_000,
+        per_byte: None,
+        save: None,
+        fee_extra: None,
+        ua_extra: None,
+        per_item: Some(scaas_sdk::GasPerItem {
+            item: "members".into(),
+            gas: 400_000,
+            regular: Some(50_000),
+            measured_max: Some(64),
+        }),
+        per_item_also: None,
+        regular: Some(160_000),
+    };
+    let tx = scaas_sdk::GasBase {
+        entry: "transaction".into(),
+        kind: "evm".into(),
+        per_byte: Some(scaas_sdk::GasPerByte {
+            input: "calldata".into(),
+            gas: 64,
+        }),
+        per_item: None,
+        regular: None,
+        gas: 21_000,
+        ..row.clone()
+    };
+    let verify = scaas_sdk::GasVerify {
+        signer: 0x0132,
+        gas: 300_000,
+        sig_bytes: 0,
+        margin: 0,
+        per_item: None,
+        line: Default::default(),
+    };
+    let rows = scaas_sdk::GasRows {
+        base: vec![row, tx],
+        verify: vec![verify],
+    };
+    let (s, seed, chain) = on_fake_tables(
+        Some(FACTORY),
+        scaas_rpc::Class::Named,
+        rows,
+        Some(1 << 24),
+        vec![],
+        Limits::default(),
+    )
+    .await;
+    {
+        // the estimate (all of it regular without a row) above 2^24, the block large enough for the rows' whole figure
+        let mut c = chain.lock().unwrap();
+        c.gas = 20_000_000;
+        c.block_gas_limit = 200_000_000;
+    }
+    let mut d = desc(Some(APP_ID), &["scaas/cap64/v1/"]);
+    d.class = Some(7);
+    let a = AppCore::new(s.clone(), d).unwrap();
+    let mut c = [0u8; 32];
+    c[12..].copy_from_slice(&alloy::hex::decode(&APP_CONTRACT[2..]).unwrap());
+    let out = format!(
+        "{}{}{}{}{}{}{}",
+        hexs(&c),
+        w(9),
+        w(7),
+        w(1),
+        w(1),
+        w(1),
+        w(1)
+    );
+    answer(&chain, FACTORY, "infoOf(address)", &c, out);
+    let entry = json!({"type": "function", "name": "putList", "stateMutability": "nonpayable", "outputs": [], "inputs": [
+        {"name": "members", "type": "bytes32[]"}]})
+    .to_string();
+    let signer = KeyRef::Ua {
+        seed: seed.clone(),
+        kind: 0x0132,
+        account: 0,
+        index: 0,
+    };
+    let payer = KeyRef::Native {
+        seed: seed.clone(),
+        network: "evm".into(),
+        index: 0,
+    };
+    let prep = |n: usize| {
+        let args = json!({"members": vec![format!("0x{}", "11".repeat(32)); n]}).to_string();
+        let (a, e, p, k) = (a.clone(), entry.clone(), payer.clone(), signer.clone());
+        async move {
+            a.prepare_app_call("local".into(), APP_CONTRACT.into(), e, args, p, Some(k))
+                .await
+                .map(|x| x.quote.quote)
+        }
+    };
+    let q = prep(64).await.unwrap();
+    assert!(
+        q.regular_gas <= 1 << 24 && q.gas_limit > 1 << 24,
+        "64: the row's figure, its regular bound under the cap ({} / {})",
+        q.regular_gas,
+        q.gas_limit
+    );
     assert_eq!(
-        s.wallet().submit_native_send(q).await.unwrap_err().code(),
-        "GasAboveTxCap"
+        prep(65).await.map(|_| ()).map_err(|e| e.code()),
+        Err("GasAboveTxCap"),
+        "65: above the measured range, the estimate whole"
     );
     assert!(chain.lock().unwrap().sent.is_empty(), "nothing sent");
 }
@@ -1843,6 +1975,36 @@ async fn app_rows_follow_the_class_the_counts_and_the_verify_path() {
         (q.gas_limit, q.regular_gas),
         (50_000, 50_000),
         "X-1: the cached path, no cache row"
+    );
+    // (4) review B-3-open: `review_app_call` is `quote_app_call`'s review and contract checks with no row read, `quote` none
+    let review = |c: &str| {
+        let (a, c, e, args, p) = (
+            a.clone(),
+            c.to_string(),
+            entry.clone(),
+            args(2),
+            payer.clone(),
+        );
+        async move { a.review_app_call("local".into(), c, e, args, p).await }
+    };
+    let quoted = a
+        .quote_app_call(
+            "local".into(),
+            APP_CONTRACT.into(),
+            entry.clone(),
+            args(2),
+            payer.clone(),
+            ua(0x0131),
+        )
+        .await
+        .unwrap();
+    assert!(quoted.quote.is_some(), "control: the rows quote it");
+    let r = review(APP_CONTRACT).await.unwrap();
+    assert_eq!((r.review, r.quote), (quoted.review, None));
+    assert_eq!(
+        review(FACTORY).await.map(|_| ()).map_err(|e| e.code()),
+        Err("AppDomainRefused"),
+        "the contract checks kept"
     );
 }
 

@@ -15243,6 +15243,25 @@ Change (owner 2026-11-17, option (b) as proposed, written into the pqchat-core s
 
 Change (2026-11-25, controller call under the 2026-11-25 auto-run grant, owner may veto; owner: no; status: BUILT on branch `review-fix2-client`, UNAUDITED): a new error code `ExitLag` ([spec](superpowers/specs/2026-11-17-pqchat-core.md) §8, 28 → 29 codes, appended): a leave or removal naming an epoch more than 16 below the home's head is refused before it is signed, the contract's `PqChatExitLag` (C9; fable re-review D2-4), so the user's own exit fails by name, not on chain.
 
+<a id="CLI-PQC-32"></a>
+### CLI-PQC-32 — A flat session on a chain with a per-transaction gas cap holds at most 64 member keys
+- old: — · status: current · owner: yes · date: 2026-12-01 · normative: decisions.md#CLI-PQC-32 · superseded-by: —
+
+**Rule.** A flat PqChat session (`groupMode` 0) created on a chain with a per-transaction gas cap (EIP-7825; the chain
+profile's `tx_gas_cap`, or a lowered `Limits::max_regular_gas`) holds at most 64 member keys: the measured range of the SDK's
+`app_3 createSession` row (`measured_max` 64). Above it there is no row, the line is not extrapolated (M18) and the whole
+estimate is held as regular (the EIP-8037 gas ruling's safe side), so the SDK refuses the creation with `GasAboveTxCap` at prepare, before anything is
+signed or sent. A larger group is a tree session (`groupMode` 1), created small and grown by commits. The row is not measured
+past 64 members.
+**Status.** BUILT (the refusal: `clients/scaas-sdk/tests/app_core.rs`
+`a_count_above_the_measured_range_is_refused_on_a_capped_chain`, the row's figure at 64, `GasAboveTxCap` at 65); docs
+[pqchat-core](clients/pqchat-core.md), [scaas-sdk](clients/scaas-sdk.md). UNAUDITED.
+**Why.** Measuring the row further or extrapolating it would change the gas rows' rules for one call; a tree session already
+serves large groups.
+**Cost if wrong.** A flat group of 65 keys or more cannot be created on a capped chain (the SCaaS testnet has the cap); it is
+made as a tree session instead.
+**Source.** owner ruling 2026-12-01 on the user-profiles re-review row C-1-open (option (c): state the limit).
+
 ## 44. Integration — ERP
 
 ### INT-ERP-01 — 24 h cooling-off for new receiving wallets

@@ -944,6 +944,7 @@ calls! { cx;
         named("tx", sdk(cx)?.wallet().submit_native_send(call.quote).await?)
     };
     "app-core quote-app-call" "AppCore::quote_app_call" {chain: String, contract: String, entry: String, args: String, payer: KeyRef, signer: KeyRef} => js(cx.app()?.quote_app_call(chain, contract, entry, args, payer, signer).await?);
+    "app-core review-app-call" "AppCore::review_app_call" {chain: String, contract: String, entry: String, args: String, payer: KeyRef} => js(cx.app()?.review_app_call(chain, contract, entry, args, payer).await?);
     "app-core relay-app-call" "AppCore::relay_app_call" {chain: String, kind: String, contract: String, entry: String, args: String} => js(cx.app()?.relay_app_call(chain, kind, contract, entry, args).await?);
     "app-core read-app-latest" "AppCore::read_app_latest" {chain: String, contract: String, entry: String, args: String} => named("result", raw_json(cx.app()?.read_app_latest(chain, contract, entry, args).await?));
     "app-core read-app-agreed-named" "AppCore::read_app_agreed_named" {chain: String, contract: String, entry: String, args: String} => named("result", raw_json(cx.app()?.read_app_agreed_named(chain, contract, entry, args).await?));

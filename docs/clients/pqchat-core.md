@@ -579,8 +579,13 @@ under CLI-SDK-36 and CLI-PQC-18; the owner may override; BUILT on branch `pqchat
   flat creation and `rekey` pass the record's signer to `prepare_app_call`, so where the chain profile opts in to a table
   with PqChat's rows (the SDK's `app_3` rows, [scaas-sdk](scaas-sdk.md)) their regular gas is bound by the rows (plus the
   estimate's excess over them); `addWraps`, `storeMessage`, `postMessage`, a tree creation and its pieces, a confirmed write
-  on the payer path pass none (the estimate, whole). A tree creation's review carries no quote (the flat rows do not
-  describe it, review B-3). `fit` halves a creation's wraps on `GasAboveTxCap` (a cap, the chain's or a lowered `Limits`),
+  on the payer path pass none (the estimate, whole); `tests/common/net.rs` `assert_signer_table` holds every prepare of the
+  fakes to this table (review C-2-open). A tree creation's review carries no quote (the flat rows do not describe it, review
+  B-3) and reads none: `Net::review`, the SDK's `review_app_call` (review B-3-open: the flat row's refusal stopped a creation
+  that fits; `tests/chain_tree.rs` with every quote refused). A flat session on a chain with a per-transaction gas cap holds at
+  most 64 member keys, the measured range of the `app_3 createSession` row ([CLI-PQC-32](../decisions.md#CLI-PQC-32), owner
+  2026-12-01): above it the SDK refuses the creation with `GasAboveTxCap` before anything is sent; a larger group is a tree
+  session, created small and grown by commits. `fit` halves a creation's wraps on `GasAboveTxCap` (a cap, the chain's or a lowered `Limits`),
   and the rows follow the wraps sent (a second count). Tests: `tests/session.rs` `chunks_sized_by_the_quote`,
   `plain_rekey_is_the_parents_number_plus_one` (the signer each prepare names); the e2e harness holds every landed call's
   receipt to its quote (`receipt_within`: the regular split where the receipt carries it; anvil 1.9.0's carries none, so the

@@ -492,7 +492,9 @@ cached (re-review B-2); where none is named the check runs on the registry's cac
 row answers from a module or the reference table, whose ML-DSA rows assume the precompile; the chain profile's own rows answer
 as measured; a failed read counts as the cached path), the transaction row with the unsigned calldata, in the lookup order
 chain → module → reference, with the margin; `AppQuote.quote` none (unquoted) without the rows, or for a count above the rows'
-measured counts (review C-1). It is no transaction: the signed record's call is still
+measured counts (review C-1). `review_app_call(chain, contract, entry, args, payer)` is its review and contract checks with
+no row read, `quote` none: for a call the rows do not describe (review B-3-open: a PqChat tree session's `createSession`,
+whose flat rows would quote and refuse it; BUILT, `app_rows_follow_the_class_the_counts_and_the_verify_path` (4)). It is no transaction: the signed record's call is still
 `prepare_app_call(chain, contract, entry, args, payer, signer)`'s, whose simulation follows the signature; with `signer` (the
 record's key, where the caller holds it) and the same rows its gas limit is the larger of the estimate and the rows' figure
 and its regular bound the rows' plus the estimate's excess over their figure, the base then named `Estimate` (review B-1:
@@ -501,7 +503,10 @@ gas the rows do not describe is of unknown kind; a registry write's quote and st
 `app_rows_follow_the_class_the_counts_and_the_verify_path`), else the estimate, whole. The reference table's app rows (kind
 `app_3`, PqChat): `createSession` of a flat session counted by its members and, apart, by the wraps it carries (a base row's
 second count `item_also` / `per_item_also`, item `wraps`; review B-2: a split creation sends fewer wraps than members),
-measured at 2 to 64 members with one wrap and at 1 to 64 wraps with 64 members
+measured at 2 to 64 members with one wrap and at 1 to 64 wraps with 64 members and never past them (a flat session on a chain
+with a per-transaction cap holds at most 64 member keys: above them no row, the estimate held whole, `GasAboveTxCap`,
+[CLI-PQC-32](../decisions.md#CLI-PQC-32)), its intercept over three points inside the
+grid too ((2, 2), (8, 8), (32, 32), each with no member indexed yet; re-review B-5: 2,612,000, was 2,266,000)
 (`smartcontracts/evm/test/pqchat/PqChatSdkGas.t.sol`); a tree creation has no row (pqchat-core quotes it by its estimate);
 `storeMessage` has none (its 1,538 gas a byte is above the table's per-byte bound of 1,000), and every other PqChat entry comes
 with round `gas-8037`. `AppCore::seal` wipes the plaintext it is given.
