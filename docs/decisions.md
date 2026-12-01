@@ -1367,10 +1367,29 @@ The round `gas-8037` carries it out:
   a row with a regular / state split the SDK's 50 % margin covers the regular part only and the state part is quoted as
   measured (EIP-8037's state gas is fixed by the bytes stored at the constant CPSB 1,530, part 3b (C)); a row without a
   split keeps the margin on the whole. BUILT on branch `gas-8037` (`scaas-sdk` `op/gas.rs` `with_calldata`), UNAUDITED.
+- **The splits re-evaluated on the figures (plan T5, controller calls on T2's measurements, gas-8037 2026-12-01; owner:
+  no):** each split operation against the two limits (regular ≤ the transaction cap, regular + state ≤ the block), by
+  `runs/2026-11-30-gas8037-measure-summary.txt`; no rule needed changing, as each rule below already decides by those
+  limits or by the contract's own bound:
+  the PQ registration with its PQZ key's proof (3.08 M regular, 79.0 M total) is one transaction where it fits half the
+  block (the SCaaS testnet's 200 M) and two steps elsewhere (a 60 M block), the SDK's rule of 2026-11-20 as stated;
+  Zether multi transfers at the contract's 16 legs (15.4 M regular, 52.1 M total; Compact 13.2 M, 49.0 M) are one
+  transaction on a 60 M block, no split exists; PQZ op 7 keeps C0-10 (`M ≤ 4` where the block is 60 M: M = 8 is 61.6 M
+  to 79.6 M total, M = 4 52.0 M at `n2304-kmax4096`) and the `n2048-kmax1024` PQZH `M ≤ 3` limit (its EIP-7976 calldata
+  floor is regular gas); `ROLL_MAX` is regular-bound (about 10.4 M; 195,840 state); the auditor operations are under
+  1 M; PqVault wraps per transaction are bounded by the block (about 19 at 60 M, 65 at 200 M), never by 2^24, as
+  CTR-PQV-09 states; TreeKEM: a whole commit in one transaction where it fits and its list is one page (the pages above),
+  a session's creation with every wrap bounded by the block (11 keys and their wraps 50.6 M, 15 genesis wraps 50.7 M; 3.6
+  and 4.0 M regular), `addWraps` as many as the quote takes, 1,024-leaf sessions at 8 changes with ML-DSA-87 refused,
+  512-leaf ML-DSA-87 Adds split at 16 by the SDK (all above). Open for the owner: the BLS 0x0121 group limit of 45
+  members (CLI-SDK-32's Change of 2026-11-22, kept) comes from the SDK counting the node's estimate above the rows (the
+  PoP check asks `POP_GAS` up front) as regular gas, which this ruling's "without a measured row the whole estimate stays
+  regular" keeps; a group of 64 measures 7.73 M regular and 28.3 M total.
 **Status.** SPECIFIED; the round runs on branch `gas-8037`: tasks 1 and 2 done; of the contract release, `groupMode` 2 and
 the tree's size per session (with `TREE_CHANGES_MAX` 8 at 1,024 and the ML-DSA-87 refusal), `PqzAuth.proofHash` and
 `addPathList` in pages BUILT with their clients and vectors, UNAUDITED; no combined entry was missing (T2's findings); the
-regenerated tables PLANNED (the plan's resume point).
+TreeKEM rows regenerated and B-4 BUILT (T4), the reference table unchanged; the splits re-evaluated with no rule changed
+(T5); the node's limits (T6) and the round-end matrix (T7) PLANNED (the plan's resume point).
 **Why.** The SDK held whole estimates to 2^24 where only regular gas is capped (the user-profiles W8 e2e on anvil 1.9.0:
 a UA registration of 5.998 M regular + 15.23 M state refused), and every figure pinned before EIP-8037's state gas was
 counted needs its split.
