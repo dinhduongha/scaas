@@ -8,10 +8,18 @@ use crate::endpoint::redact_urls;
 /// The most bytes of an endpoint's own text an error or a log line keeps (CLI-RPC-11, F21).
 pub const TEXT_MAX: usize = 256;
 
-/// `s` as it may appear in an error or a log line: each `scheme://…` token `<url>`, control characters removed, cut to
-/// [`TEXT_MAX`] bytes at a character boundary.
+/// Whether an endpoint's character may be shown: no control character (Cc) and none of the format characters that reorder
+/// or hide text (review R3-E-1: zero-width U+200B-U+200F, the bidirectional embeddings and overrides U+202A-U+202E, the word
+/// joiner and isolates U+2060-U+2069, U+FEFF).
+pub fn shown_char(c: char) -> bool {
+    !c.is_control()
+        && !matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}')
+}
+
+/// `s` as it may appear in an error or a log line: each `scheme://…` token `<url>`, control and format characters removed
+/// ([`shown_char`]), cut to [`TEXT_MAX`] bytes at a character boundary.
 pub fn endpoint_text(s: &str) -> String {
-    let mut out: String = redact_urls(s).chars().filter(|c| !c.is_control()).collect();
+    let mut out: String = redact_urls(s).chars().filter(|c| shown_char(*c)).collect();
     if out.len() > TEXT_MAX {
         let mut cut = TEXT_MAX;
         while !out.is_char_boundary(cut) {
@@ -252,6 +260,11 @@ mod tests {
             t.len()
         );
         assert_eq!(endpoint_text("a\nb\u{1b}[31mc\u{7f}"), "ab[31mc");
+        // review R3-E-1: Unicode format characters (bidirectional overrides and isolates, zero-width) removed too
+        assert_eq!(
+            endpoint_text("pay\u{202e}lab\u{2066}x\u{2069}\u{200b}y\u{feff}z\u{200f}"),
+            "paylabxyz"
+        );
         assert_eq!(
             endpoint_text("at https://h.example/v3/KEY now"),
             "at <url> now"

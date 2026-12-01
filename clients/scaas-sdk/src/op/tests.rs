@@ -2032,6 +2032,13 @@ async fn a_refusal_is_cut_and_cleaned_on_read() {
         Some("MissingRole(1)"),
         "control"
     );
+    // review R3-E-1: the format characters a lying endpoint may send (a right-to-left override, an isolate, zero-width)
+    row.refusal = Some("send\u{202e}lla\u{2066}x\u{2069}\u{200b}y\u{feff}".into());
+    state::put(&t.sdk, &row).await.unwrap();
+    assert_eq!(
+        t.sdk.op().refusal(op.clone()).await.unwrap().as_deref(),
+        Some("sendllaxy")
+    );
     row.refusal = Some(format!(
         "\u{1b}]52;c;x\u{7}{}",
         "a".repeat(state::REFUSAL_MAX * 4)

@@ -260,6 +260,7 @@ PQC_CHAIN = (
     "cd clients/pqchat-core && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --test chain_tree "
     "-- --ignored --test-threads 1 chain_tree_session"
 )
+RE = "clients/scaas-rpc/src/error.rs"
 PQC_CHAIN_BOUND = PQC_CHAIN.replace("chain_tree_session", "chain_tree_bound")
 MUTANTS += [
     (
@@ -310,7 +311,7 @@ MUTANTS += [
         [
             (
                 FO,
-                "                    r.chars()\n                        .filter(|c| !c.is_control())\n                        .take(state::REFUSAL_MAX)\n",
+                "                    r.chars()\n                        .filter(|c| scaas_rpc::error::shown_char(*c))\n                        .take(state::REFUSAL_MAX)\n",
                 "                    r.chars()\n",
             )
         ],
@@ -373,6 +374,16 @@ MUTANTS += [
         "R3-B-1: a give-back not marked",
         [(SU, "            given.insert(row.op.clone());\n", "")],
         NONCE,
+    ),
+    (
+        "R3-E-1: a refusal's format characters kept on read",
+        [(FO, "                        .filter(|c| scaas_rpc::error::shown_char(*c))\n", "                        .filter(|c| !c.is_control())\n")],
+        lib("a_refusal_is_cut_and_cleaned_on_read"),
+    ),
+    (
+        "R3-E-1: an endpoint's format characters kept",
+        [(RE, "        && !matches!(c, ", "        && matches!(c, ")],
+        "cd clients/scaas-rpc && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --lib endpoint_text_is_capped",
     ),
     # owner 2026-12-01 (the tree-creation ruling, option (a)): the tree creation and its pieces quoted from the tree rows
     (

@@ -209,7 +209,8 @@ range is read in spans, at most about 25 requests per window.
 redaction, [gateway.md](../node/gateway.md#NODE-GW-06); BUILT, plan T1, T2, T13 S4, S5: `debug_and_display_carry_no_url_or_secret`,
 `secrets_never_in_debug`, `a_job_error_carries_no_endpoint_url`). An endpoint is named by its index and label. Every `scheme://…`
 token in an error or a log line becomes `<url>`; text an endpoint sends back (a rejection reason, an error message) is cut to 256
-bytes with control characters removed, since a key echoed without a scheme is not recognised. Request bodies (signed bytes,
+bytes with control characters and the format characters that reorder or hide text removed (`shown_char`: zero-width,
+bidirectional overrides and isolates, U+FEFF; review R3-E-1), since a key echoed without a scheme is not recognised. Request bodies (signed bytes,
 ciphertexts, proofs), credentials and headers are not logged; hashes, block numbers, chain ids and addresses may be. Health
 counters (failover answers, refusals per endpoint) carry no URL.
 
