@@ -1051,3 +1051,99 @@ async fn nothing_is_signed_before_the_confirm() {
     }
     assert_eq!((signs(), w.net.writes()), (4, writes + 2));
 }
+
+/// Owner 2026-12-01 (the tree-creation ruling; review R3-C-1): a tree creation on a chain with tree rows is prepared with the
+/// rows' figure (`creation_gas` of its keys, admins and signer kind), and so is its resume after a restart (the figure kept
+/// beside the record); the control, a chain without rows: no figure (the estimate, whole).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tree_creation_takes_the_rows_figure() {
+    use pqchat_core::reads::SessionRef;
+    use pqchat_core::tree::CreateTree;
+    use scaas_sdk::pqchat_tree as pt;
+    let _one = ONE.lock().await;
+    let w = ready().await;
+    // a tree home keeps its signatures (`sigStore` sstore2)
+    w.net
+        .answer(HOME, "IPqChat.sigStore", json!({}), json!({"0": "2"}));
+    // the tree's reads of each member's KEM key at its version, through the crate's port
+    for a in [&w.alice, &w.bob] {
+        let pk = kem_pk(a, 1);
+        w.net.answer(
+            REGISTRY,
+            "IUARegistry.kemKeyAt",
+            json!({"ua": a.ua, "version": "1"}),
+            json!({"kem": {"scheme": "1", "mlkemEk": hex(&pk[1..1 + 1568]), "x25519": hex(&pk[1 + 1568..])},
+                "sig": hex(&kem_sig(a, 1))}),
+        );
+        let (kind, key_data) = key_data(a);
+        w.net.answer(
+            REGISTRY,
+            "IUARegistry.registrationOf",
+            json!({"ua": a.ua}),
+            json!({"kind": kind.to_string(), "keyData": hex(&key_data), "attrs": {"pqzKey": "0x",
+                "pqzPopHash": ZERO32, "kem": {"scheme": "0", "mlkemEk": "0x", "x25519": ZERO32}, "kemPkHash": ZERO32},
+                "pop": "0x", "pqzPop": "0x"}),
+        );
+    }
+    let rows = include_str!("../../scaas-sdk/gas/pqchat-tree.json");
+    let g: pt::PqTreeGas = serde_json::from_str(rows).unwrap();
+    let KeyRef::Ua { kind, .. } = w.alice.key else {
+        panic!()
+    };
+    let want = pt::creation_gas(&g, pt::signer_name(kind).unwrap(), 2, 1).unwrap();
+    let tree = |c: Option<&str>| CreateTree {
+        me: me(&w.alice),
+        chain: CHAIN.into(),
+        home: HOME.into(),
+        nonce: if c.is_some() { 1 } else { 2 },
+        admins: vec![],
+        members: vec![w.bob.ua.clone()],
+        info: info(),
+        payer: payer(&w),
+        path_refresh_bound: None,
+    };
+    let mut cf = conf();
+    cf.chains[0].tree_gas = Some(rows.into());
+    let pq = pqchat_core::PqChat::with_net(w.app.clone(), w.net.clone(), w.store.clone(), cf);
+    let made = confirmed(&pq, pq.create_tree(tree(Some(rows))).await)
+        .await
+        .unwrap();
+    assert_eq!(
+        w.net.measured.lock().unwrap().clone(),
+        vec![("IPqChat.createSession".to_string(), want)],
+        "the creation quoted from the rows"
+    );
+    // a restart: the kept record prepared again with its kept figure
+    let s = SessionRef {
+        chain: CHAIN.into(),
+        home: HOME.into(),
+        session_id: made.session_id.clone(),
+    };
+    w.net.answer(
+        HOME,
+        "IPqChat.epochComplete",
+        json!({ "epochId": made.session_id }),
+        json!({"0": false}),
+    );
+    let again =
+        pqchat_core::PqChat::with_net(w.app.clone(), w.net.clone(), w.store.clone(), conf());
+    assert!(again
+        .tree_resume_create(&s, &payer(&w))
+        .await
+        .unwrap()
+        .is_some());
+    assert_eq!(
+        w.net.measured.lock().unwrap().clone(),
+        vec![("IPqChat.createSession".to_string(), want); 2],
+        "the resume quoted from the kept figure"
+    );
+    // control: a chain without rows, no figure
+    confirmed(&w.pq, w.pq.create_tree(tree(None)).await)
+        .await
+        .unwrap();
+    assert_eq!(
+        w.net.measured.lock().unwrap().len(),
+        2,
+        "no rows: the estimate"
+    );
+}

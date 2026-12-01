@@ -241,15 +241,35 @@ pub fn acc_of(seed: &str, account: u32, kind: u16) -> Acc {
 
 /// `a` registered on the fake registry with its own key data (`with` another UA's: a signature of another key).
 pub fn register(c: &Fake, a: &Acc, with: &Acc) {
+    let (kind, key_data) = key_data(with);
+    reg(c, &a.id, kind, &key_data);
+}
+
+/// `a`'s signature of its KEM record at version `v` (`setKemKey`'s, `scaas-ua` `check_kem_record`).
+pub fn kem_sig(a: &Acc, v: u64) -> Vec<u8> {
+    use scaas_ua::wallet::Signer;
+    let KeyRef::Ua { account, kind, .. } = a.key else {
+        panic!()
+    };
+    // the wallet held while its key signs (a dropped wallet locks its keys)
     let wl = Wallet::from_mnemonic(REPO, "").unwrap();
-    let KeyRef::Ua { account, kind, .. } = with.key else {
+    let k = wl.ua_key(kind, account, 0).unwrap();
+    let digest = scaas_ua::ua_portable::kem_record_digest(&a.id, v, &kem_pk(a, v)).unwrap();
+    k.sign_ua(&scaas_ua::purpose_tag("kem").unwrap(), &digest)
+        .unwrap()
+}
+
+/// `a`'s key kind and key data, as the registry's `registrationOf` names them.
+pub fn key_data(a: &Acc) -> (u16, Vec<u8>) {
+    let wl = Wallet::from_mnemonic(REPO, "").unwrap();
+    let KeyRef::Ua { account, kind, .. } = a.key else {
         panic!()
     };
     let k = wl.ua_key(kind, account, 0).unwrap();
     let scaas_ua::wallet::KeyRef::Ua { kind, key_data, .. } = k.key_ref() else {
         panic!()
     };
-    reg(c, &a.id, kind, &key_data);
+    (kind, key_data)
 }
 
 /// The world of a test: the SDK on a fake chain, the crate on a recording port, three UAs, one epoch key.

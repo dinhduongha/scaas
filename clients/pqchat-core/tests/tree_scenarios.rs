@@ -568,6 +568,8 @@ struct HomeNet {
     failover: bool,
     /// CLI-SDK-36: every signing call the crate made through the port
     signs: std::sync::atomic::AtomicU64,
+    /// each write prepared with the tree rows' figure (owner 2026-12-01, the tree-creation ruling): its item and figure
+    measured: Mutex<Vec<(String, scaas_sdk::pqchat_tree::PqGas)>>,
 }
 
 impl HomeNet {
@@ -587,6 +589,7 @@ impl HomeNet {
             majority: None,
             latest: None,
             failover: false,
+            measured: Mutex::new(vec![]),
         })
     }
     /// The endpoint serves `home`; a strict majority of `named` named endpoints serves `majority`.
@@ -603,6 +606,7 @@ impl HomeNet {
             majority: Some(Mutex::new(majority)),
             latest: None,
             failover: false,
+            measured: Mutex::new(vec![]),
         })
     }
     fn items(&self) -> Vec<String> {
@@ -663,6 +667,19 @@ impl Net for HomeNet {
     ) -> Result<AppCall, PqChatError> {
         *self.writes.lock().unwrap() += 1;
         self.prepared.lock().unwrap().push(item.to_string());
+        Err(PqChatError::Internal)
+    }
+    async fn prepare_measured(
+        &self,
+        _: &str,
+        _: &str,
+        item: &'static str,
+        _: Value,
+        _: &KeyRef,
+        gas: scaas_sdk::pqchat_tree::PqGas,
+    ) -> Result<AppCall, PqChatError> {
+        *self.writes.lock().unwrap() += 1;
+        self.measured.lock().unwrap().push((item.to_string(), gas));
         Err(PqChatError::Internal)
     }
     async fn submit(&self, _: AppCall) -> Result<String, PqChatError> {
@@ -1580,6 +1597,55 @@ async fn a_record_landed_alone_is_not_complete() {
     }
 }
 
+/// Owner 2026-12-01 (the tree-creation ruling; review R3-C-1): a planned piece is prepared with its plan's figure
+/// (`PqTreeTx::gas`); the control, a plan made without rows (`PqGas::default()`): no figure, the estimate.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_piece_takes_its_plans_figure() {
+    use scaas_sdk::pqchat_tree::{PqGas, PqTreePlan, PqTreeTx};
+    let _one = common::sdk::ONE.lock().await;
+    let w = common::sdk::world().await;
+    let v = vectors();
+    let sc = scenario(&v, "main");
+    let c = signed_of(&w, &sc["steps"][1]);
+    let payer = KeyRef::Native {
+        seed: w.seed.clone(),
+        network: "evm".into(),
+        index: 0,
+    };
+    let fig = PqGas {
+        regular: 1_234_567,
+        state: 7_654_321,
+    };
+    for gas in [fig, PqGas::default()] {
+        let plan = PqTreePlan {
+            txs: vec![PqTreeTx {
+                entry: "commit",
+                first: 0,
+                count: 0,
+                gas,
+            }],
+            completion: Default::default(),
+            dearest_last: Default::default(),
+        };
+        let home = Home::scenario(&v, &sc, Some(1));
+        let s = sref(&home);
+        let net = HomeNet::new(home);
+        let r = crate_over(&w, net.clone());
+        let _ = r.pq.tree_next(&s, &c, &plan, &payer).await;
+        let (measured, prepared) = (
+            net.measured.lock().unwrap().clone(),
+            net.prepared.lock().unwrap().clone(),
+        );
+        if gas == fig {
+            assert_eq!(measured, vec![("IPqChat.commit".to_string(), fig)]);
+            assert!(prepared.is_empty());
+        } else {
+            assert!(measured.is_empty(), "no rows: the estimate");
+            assert_eq!(prepared, vec!["IPqChat.commit".to_string()]);
+        }
+    }
+}
+
 /// R11 (C-3, D-8 of the review): a tree epoch opened from the replay carries the info in force there (main's A: a Matrix room
 /// only, no chain store), and a receipt under it sends nothing by default, whatever the store list says (mode 0 would send
 /// one with no chain store listed); the epoch before it is its parent.
@@ -1860,6 +1926,7 @@ async fn a_record_landed_not_final_is_not_sent_again() {
         latest: Some(Mutex::new(latest)),
         failover: false,
         signs: Default::default(),
+        measured: Mutex::new(vec![]),
     });
     let r = crate_over(&w, net.clone());
     let payer = KeyRef::Native {
@@ -2025,6 +2092,7 @@ async fn a_record_unknown_behind_a_down_first_endpoint_is_not_landed() {
         latest: None,
         failover: true,
         signs: Default::default(),
+        measured: Mutex::new(vec![]),
     });
     let r = crate_over(&w, net.clone());
     let payer = KeyRef::Native {
