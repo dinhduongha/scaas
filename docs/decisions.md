@@ -1300,6 +1300,24 @@ verify and contract layers):
   constants): one key per chain and parameter set (PQP-5), fixed before any vector is generated, with the vector
   generation order stated (PQP-119).
 
+Change (controller, 2026-12-02, the PQZ anonymity contract layer's re-review; controller calls 57-61 of the PQZ
+spec's §17, the review's calls 48-52, the owner may override; owner: no; status: SPECIFIED in the
+[PQZ contract layer](superpowers/specs/2026-11-30-pqz-anonymity-contract.md)):
+- **The shared sink key is checked by the token** (call 57, review R2-A-1): `initialize` expands the key from its seed
+  (its own `chainUid`, the set's name) and refuses a pointer whose data hashes otherwise, `PoolSinkKeyMismatch()`. The
+  review's call 48 named a per-set constant written by the set generator; the seed carries `chainUid`, so the token
+  expands the key instead (under 1 M regular gas, no state [estimate]).
+- **A refused fee recipient at a deferred payment** (the Change of 2026-12-01 above, narrowed; call 58, review R2-A-2):
+  only the fee-recipient hook's decisions (frozen, not allowed, denied, not eligible) redirect the fee; an unavailable
+  or gas-starved compliance registry reverts the paying entry with nothing consumed.
+- **A redirected fee follows the payout's own path** (call 59, review R2-A-3): the payout's recipient passes the
+  receiver check at the paying entry, a step A's link included; a refusal holds the fee with the deferred payout
+  (ruling 16). An event names each redirect (review R2-A-7).
+- **Kinds 12 / 13 take the merged hidden withdraw** where PQP-3's conditions hold (`ALL`, no link, the Cauchy matrix,
+  `PRECOMPILE`, `n2304-kmax4096` or `n2048-kmax1024`); nothing else sends them to the two-step form (review R2-A-4).
+- **Step 1's relayed twin signs `UAPqzPoolDepositHidden`** (call 60, review R2-X-1); **the public deposit and the ASP
+  root are direct `call` rows** with no envelope (call 61, review R2-X-4).
+
 <a id="ARCH-POS-32"></a>
 ### ARCH-POS-32 — A round's end-of-round full matrix runs on CI by manual dispatch; the machine runs only what CI lacks
 - old: — · status: current · owner: yes · date: 2026-11-29 · normative: decisions.md#ARCH-POS-32 · superseded-by: —
@@ -3684,6 +3702,16 @@ encodes an empty array, the form used where `poolAssocStep() = 2`), and refusals
 a `siblings` array of the wrong length in the node's guard. **Node rows:** the PQZ row is written in
 [NODE-JOB-30](node/job-api.md#NODE-JOB-30); the Zether row comes with the node's round for the Zether design (its
 ZAP-57).
+
+Change (controller, 2026-12-02, the anonymity contract layers' re-review, R2-X-2; owner: no; status: SPECIFIED):
+the router may be fixed before either contract layer is built, so three pins hold its forwarded calls to the tokens.
+(a) The router release defines `PqzPoolDigest` and pins as constants, each with a test, the two forwarded selectors,
+`poolExclude(uint64,bytes32,(uint256,uint256)[],bytes32)` (PQZ) and `poolExclude(bytes32,bytes32,bytes32[32],bytes32)`
+(Zether), and `PqzPoolDigest`'s typehash. (b) Each contract layer's first merge pins its token's `poolExclude.selector`
+(and, for PQZ, `PqzPoolDigest`'s typehash) against the router's constant and runs this entry's relayed vectors through
+the router against the real token, which must decode and land the forwarded call. (c) A router-only release runs the
+relayed vectors against a test stub implementing exactly the two signatures. A mismatch is a red test; after the freeze
+no new router is taken.
 
 
 ## 17. Contracts — Meta-transactions

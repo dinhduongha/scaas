@@ -277,7 +277,9 @@ Accepted risks (owner): T27 for `OFFCHAIN` pools; `FORCE` outside the pool; the 
 `CREATOR` creator sees its payee's spends and can take back a note of its line while it is in the pool (PQP-33); a lost
 seed loses a pending step-1 credit for good; a token without `FREEZE` has no exclusion, one without `PAUSE` a delayable
 one (PQP-71); an issuer that neither allows nor freezes a denied receiver holds its deferred payout (ruling 16); a
-refused fee recipient of a deferred fee is paid nothing, its fee going to the payout's recipient (owner 2026-12-01); an
+fee recipient of a deferred fee refused by a decision of the hook is paid nothing, its fee going to the payout's
+recipient (owner 2026-12-01; the contract layer's §6 fee rules); on kinds 12 / 13 outside `CHAIN_DERIVED` the issuer cannot stop a frozen
+party's notes leaving the pool (no exclusion under `ALL`, only the ASP's roots under `NAMED_ASP`; PQP-71); an
 unreadable delivery record is repaired off chain only, the replacement outside seed-only recovery (PQP-39); on
 `OFFCHAIN` an issuer that raises the verifier quorum while a step 2, step B or link is pending makes a continuation
 that no longer fits 2^24 wait, in state, until it sets a quorum that fits (§18 Q9 = (a); PQP-28, PQP-94).
@@ -371,8 +373,9 @@ before step A where its step B would not fit (RR-13); op 1 per relay path, audit
 and a populated delivery on a PQZH value token (RR-14); PQP-9's ledger pin (RR-15); an out-of-order completion into a
 distant subtree of a non-empty stored-node tree against the block (RR-16); an honest link on pruned history read with
 zero key uses and no misconduct report, and a mismatched proof source not reported as misconduct (RR-17). Ruling 16: a
-deferred public payout, a step B and a refused fee recipient each revert with nothing consumed while the receiver is
-denied, and land once it is allowed or (a payout recipient) frozen. PQP-39: a valid replacement opening accepted once,
+deferred public payout and a step B each revert with nothing consumed while the receiver is denied, and land once it
+is allowed or frozen; a refused fee recipient does not revert them (owner ruling A-11 (b): its fee goes to the payout's
+recipient, the rows of A-11 and R2-A-2 below). PQP-39: a valid replacement opening accepted once,
 a wrong one (amount or position) refused, a resend of a spent note not shown as a balance, the same opening twice and
 one the scan already found merged to one note. **From Codex's second re-review** (`R2-n`): a fitting step 1 whose
 `R_NOTE_IN` does not fit (a large verifier quorum, the stored-node association write) refused with zero sends (R2-1);
@@ -468,11 +471,26 @@ per entry on kinds 12 / 13 a `DENIED` and a not-`ALLOWED` account refused as dep
 recipient, and a frozen payout recipient of an unlinked public withdraw paid (A-1, A-4); both ragequit payouts under
 `PAUSE` and for a frozen, a denied and an excluded depositor (A-3); `LINEAGE` with `CHAIN_DERIVED` refused at creation,
 and a `CHAIN_DERIVED` token of kind 12 or 13 created with `ALL` and with `NAMED_ASP` (A-2, ruling 9); two pool tokens of
-one chain and set reading one sink pointer, its bytes equal to the expansion (A-10); at the link and at step B a frozen
+one chain and set reading one sink pointer, its bytes equal to the expansion (A-10), and a pointer with one
+coefficient changed, one with no code and one of another chain's key each refused at creation `PoolSinkKeyMismatch()`
+(R2-A-1); at the link and at step B a frozen
 and a denied fee recipient paid nothing and the payout's recipient paid the fee beside its payout, `SHIELD_POOL` and
 `totalShielded` reconciled (A-11); `poolExclude`'s vectors of PQP-37 and CTR-GOV-34 (X-1, X-6); the relay table of
 PQP-124 checked against `mtxSelectors()`, `_uaAllowed` and `selector_audit.json` both ways (X-3); the create-token
-encoding with both pool fields (X-4). Each positive row has its negative; mutants per ARCH-POS-23.
+encoding with both pool fields (X-4). **From the contract-layer re-review (2026-12-02):** at the link and at
+step B a fee recipient refused by each of the four decisions (`FeeRecipientFrozen`, `NotAllowed`, `Denied`,
+`NotEligible`) has its fee redirected and `PoolFeeRedirected(nf, from, to, amount)` emitted, while a gas-starved
+registry call (`ComplianceRegistryGasStarved`, the sender's gas chosen for it) and an unavailable registry
+(`ComplianceRegistryUnavailable`) revert the entry with nothing consumed and no event, an allowed fee recipient paid
+with no event as the control (R2-A-2, R2-A-7); a linked step A whose fee recipient is frozen and whose recipient is
+denied: the link reverts `PoolRecipientRefused(ua)` with nothing consumed and lands, fee to the recipient, once the
+recipient is allowed (R2-A-3); a kind 12 token created with `ALL`, no link, the Cauchy matrix, `PRECOMPILE` at the
+design set reads `poolWithdrawForm() = 1`, the same token with `NAMED_ASP` reads 2 (R2-A-4); `UAPqzPoolDepositHidden`'s
+typehash pinned, a relayed step 1 whose `auth` signs it lands, and one whose `auth` signs `UAPqzTransferSingle` over
+the same arguments, or omits `commitment` or `delivery`, is refused (R2-X-1); the token's `poolExclude.selector` and
+`PqzPoolDigest` typehash equal to the router's constants, and CTR-GOV-34's relayed vectors through the router landing
+on the real token (R2-X-2); PQP-124's table checked against `selector_audit.json` in its classes (`SIGNED`,
+`PERMISSIONLESS(reason)`, `BIT(5)`) both ways (R2-B-3). Each positive row has its negative; mutants per ARCH-POS-23.
 
 <a id="PQP-119"></a>**PQP-119 — Vectors and `clientkeys`: files, generators, readers.** The rows above are generated once
 and every layer reads the same rows (AGENTS.md: a reproducer alone is a defect); `clientkeys` is the reference for the
@@ -482,7 +500,7 @@ byte rows it generates, `pqz-core`'s generator for statements and proofs:
 |---|---|---|
 | the hash per set and `hashMatrix` (permutations, compressions, sponges per tag with their domains, roots, the empty root, the index bounds) | the hash generator of PQP-10 (`pqz-core/params/sets/`, its `--check`) | `pqzh`, `pqz-stmt`, the Solidity hash libraries (forge), `clientkeys`, `ua-rs`, the SDK |
 | derivations: `π`, `pk_pool`, labels, PQP-90's field elements, the creator memo key, PQP-64's `seed_out` and leg seed, the link's `ρ_l` and its group seed, `wMemo`'s pad, the step-1 recovery rows | `clientkeys` | `ua-rs`, the SDK, forge (`π`, `pk_pool`, labels) |
-| typed data: every type string, typehash and digest of PQP-109 (the router op's rows are CTR-GOV-34's, in `smartcontracts/vectors/typed/typed_ops.json`, no copy here; review X-7), every `ctx`, the folded `memoHash` of step 1, `PqzVerifyRequest` per pool class, the custody attestation of PQP-112 | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, the node, `scaas-pqz-verifier`, forge |
+| typed data: every type string, typehash and digest of PQP-109 (the router op's rows are CTR-GOV-34's, in `smartcontracts/vectors/typed/typed_ops.json`, no copy here; review X-7), every `ctx`, the folded `memoHash` of step 1, the envelope digest of step 1's twin (`UAPqzPoolDepositHidden`, with a non-zero relayer, fee and fee recipient), `PqzVerifyRequest` per pool class, the custody attestation of PQP-112 | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, the node, `scaas-pqz-verifier`, forge |
 | the note words (`nf`, `cm`, the roots, `cw`, `linkCommit`) and every ciphertext (review R3-2); statements and proofs per op, set and variant, `max_proof_len` per relation, set and matrix (§10), the self-test pairs and digest (PQP-51) | `pqz-core`'s vector generator, cross-checked by `pqz_kat.py --check` | `pqzh` / `pqz-ffi`, the precompile, `scaas-pqz-verifier`, the node, forge, the SDK, `clientkeys`, `ua-rs` (review R4-1) |
 | delivery records and creator memos (fixed KEM test keys, AEAD) and their malformed forms; the payment request and its payout-key bundle | `clientkeys` | `ua-rs`, every `ua-*`, the SDK |
 | the negatives of each row above | that row's generator | every reader of the row |
@@ -744,6 +762,24 @@ sequenceDiagram
     `mtxSelectors()` / `_uaAllowed`, as NODE-JOB-30's rows already carry them.
 56. The `ConfidentialConfig` field order: `pqzPool` then `zetherPool`, both from the first release that carries either
     (PQP-1, X-4).
+57. The token checks the shared sink pointer at `initialize`: `keccak256` of the key it expands from the seed (its own
+    `chainUid`, `PqzSet.NAME`) against `keccak256` of the pointer's data, else `PoolSinkKeyMismatch()` (PQP-5; the
+    contract-layer re-review, R2-A-1, its call 48). Call 48 named a per-set constant `PqzSet.POOL_SINK_KEY_HASH`
+    written by `gen_set.py` and no expansion on chain; the seed carries `chainUid` (owner 2026-12-01: one key per chain
+    and set), so no per-set constant can hold the key's hash, and the token expands it (under 1 M regular, no state
+    [estimate]).
+58. The redirect of a deferred fee applies only to the hook's named decisions (`FeeRecipientFrozen`, `NotAllowed`,
+    `Denied`, `NotEligible`); any other revert (`ComplianceRegistryUnavailable`, `ComplianceRegistryGasStarved`)
+    reverts the paying entry with nothing consumed (the contract layer's §6; R2-A-2, the review's call 49).
+59. A redirected fee follows the payout's own path: the payout's recipient passes `_regReceiver` at the paying entry,
+    at a step A's link too; a refusal holds the fee and the payout together as ruling 16's deferred payout,
+    `PoolRecipientRefused(ua)` (§6; R2-A-3, the review's call 50). With it, the event `PoolFeeRedirected(nf, from, to,
+    amount)` (R2-A-7).
+60. Step 1's `UAEnvelope` twin signs the typed struct `UAPqzPoolDepositHidden`, the entry's named arguments in their
+    order as op 1's `UAPqzTransferSingle` (PQP-109, PQP-112, PQP-119; the node's `typed.rs` row with its round; R2-X-1,
+    the review's call 51).
+61. `mtxPoolDepositPublic` and `mtxPoolPostAspRoot` are direct `call` rows with no envelope, their signed structs
+    carrying the UA nonce, as the Zether design's signed entries (PQP-124; R2-X-4, the review's call 52).
 
 ## 18. Open questions for the owner
 
@@ -803,10 +839,11 @@ Only what the rulings do not answer:
   step B's credit) rechecks its receiver at payout (CTR-AS-07, no exception); a refused receiver makes it revert
   `PoolRecipientRefused(ua)` with nothing consumed, and it lands once the receiver is allowed again or frozen; an
   issuer that never acts holds the payout (accepted). Applied: ruling 16, PQP-28 (steps A and B), PQP-29, §6's fee
-  rules (fee recipients at payment, controller call 42), §12, §15. The question as asked: the receiver check of a
+  rules (fee recipients at payment; a fee recipient refused by a decision has its fee go to the payout's recipient,
+  owner 2026-12-01, review A-11, which replaced controller call 42; calls 58, 59), §12, §15. The question as asked: the receiver check of a
   deferred payout was decided at the withdraw or step A (Fable re-review R-5). Options: **(a)** recheck at the credit
-  and wait: the link or step B re-runs the freeze and
-  receiver checks on the credit; a denied, unfrozen recipient makes it revert `PoolRecipientRefused(ua)` with nothing
+  and wait: the link or step B re-runs the
+  receiver check on the credit (no freeze check since review A-4: a frozen recipient receives); a denied, unfrozen recipient makes it revert `PoolRecipientRefused(ua)` with nothing
   consumed (the obligation stays in state, no deadline) until the recipient is allowed again or frozen (a frozen one
   receives, and `FREEZE` holds the credit); nothing is lost and no exception to CTR-AS-07 is made; cost one compliance
   read per payout (a few thousand gas [estimate]); risk: an issuer that neither allows nor freezes holds the payout
@@ -895,7 +932,8 @@ node's job API (PQP-94).
 ### 19.2 The node's duties for the design
 
 <a id="PQP-94"></a>**PQP-94 — Node** (its own round): `typed.rs` rows and `guard.rs` per-kind rules for every pool entry,
-equal to the contract's `mtxSelectors` both ways (no `mtxPoolDeliver` row: PQP-39); the withdraw jobs, step 2, step B
+equal to PQP-124's relay table both ways (its `mtxSelectors()` / `_uaAllowed` column and `selector_audit.json` class;
+no `mtxPoolDeliver` row: PQP-39); the withdraw jobs, step 2, step B
 and the link carry no signer:
 the node builds their bytes from named fields, refuses hex forms (`HEX_ARGS_REFUSED`), bounds every decode by length and
 depth; it simulates every pool job and refuses a reverting one by name (`POOL_ROOT_STALE` for `UnknownRoot` /
@@ -1186,7 +1224,8 @@ Codex review unless marked) it came from.
 - **Factory catalogue release** (nothing deployed is upgraded): the token implementations of kinds 4, 5, 12 and 13 with
   `TokenConfig`'s new encoding (PQP-1); the pool body libraries and one hash library per set and `hashMatrix`, linked,
   with their `LinkClosure` pins (PQP-4); the layout pin of `scaas.pqz.pool`; the size-gate rows, measured before a plan
-  (§2); `typed_ops.json`, `selector_audit.json`, `mtxSelectors` and `_uaAllowed` (PQP-94).
+  (§2); `typed_ops.json`, and `selector_audit.json` with the `mtxSelectors()` / `_uaAllowed` lists as PQP-124's table
+  gives them.
 - **Registry release:** the payment KEM record space with family 2 (PQP-80; ZAP-54's record, one release for both
   designs). **GovernanceRouter release:** `mtxPqzPoolExclude` ([CTR-GOV-34](../../decisions.md#CTR-GOV-34)), in the contract
   release before the pre-freeze tag with the next testnet reset (a new router address; owner 2026-12-01), with its
@@ -1197,8 +1236,10 @@ Codex review unless marked) it came from.
   disabled PQZ, the property is not offered.
 - **Verifier service:** a release whose configuration serves the pool token, `pqz-offchain` with ops 8–14 (PQP-62).
 - **Node:** the rows of PQP-94 ([NODE-JOB-30](../../node/job-api.md#NODE-JOB-30)).
-- **Deploy scripts** deploy and link the libraries, check that the token's creation fits the chain's block (§10: the
-  sink key alone ≈ 28 M of state), and Blockscout-verify every deployed contract, the libraries included.
+- **Deploy scripts** deploy and link the libraries; store the sink key once per chain and set by SSTORE2 (≈ 28 M of
+  state, §10), checked against the expansion before its pointer is written into the release's environment (PQP-5; the
+  token checks it again at `initialize`); check that the token's creation fits the chain's block; and
+  Blockscout-verify every deployed contract, the libraries included.
 - **Gas rows** (ARCH-POS-33: regular and state apart, per chain profile and signer key class, in `reference.json` and
   `sdk_gas.json`, §10's last paragraph), one row per entry and per variant that changes its cost, at each of the three
   sets that have a pool, for a `PRECOMPILE` and an `OFFCHAIN` token where both exist:

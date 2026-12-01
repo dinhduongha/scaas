@@ -22,7 +22,8 @@ a side service.
   typed structs and pinned typehashes (PQP-109); the direct entry `poolExclude` the router op of PQP-110 forwards to;
   the statement views of PQP-61; the views, ordered pages and events of PQP-42; the payment KEM record space (PQP-80)
   and the delivery record (PQP-81); the gas figures of §10.
-- **Build when:** L1 is merged and the router op of CTR-GOV-34 is merged or lands with this layer; the proof-carrying
+- **Build when:** L1 is merged with its price calibration (L1's exit gate, PQP-53, so the form constant of PQP-3 is
+  known at the first build) and the router op of CTR-GOV-34 is merged or lands with this layer; the proof-carrying
   tests run from the start (owner 2026-12-01, build order (b)).
 
 ## 3. The token property and its creation options (SPECIFIED)
@@ -62,12 +63,12 @@ precompile's pool self-test (op 13, PQP-51) fails or is absent reverts `PoolUnsu
 `CHAIN_DERIVED` token with `hashMatrix = 0` where `poolAssocStep()` is 2 (PQP-3) reverts `PoolConfigInvalid(2)` (owner
 2026-11-30: such a token takes the Poseidon2-matrix variant).
 
-<a id="PQP-3"></a>**PQP-3 — Fixed at `initialize`:** the pool constant `π` (PQP-6), the sink key's shared pointer (PQP-5), the
+<a id="PQP-3"></a>**PQP-3 — Fixed at `initialize`:** the pool constant `π` (PQP-6), the sink key's shared pointer, checked against the expansion (PQP-5), the
 pool's proof-system id `poolPsid` (the set's id for `hashMatrix`, PQP-51), the empty-tree root pushed into the root
 window, under `CHAIN_DERIVED` the empty association root pushed into its window, and the **hidden withdraw's form**
 `poolWithdrawForm()` (1 merged, 2 two-step; review A-1, F-5, E-3; Codex ALL-22): merged only when `associationMode =
 ALL`, `auditorLink` is off, `hashMatrix = 0` (Cauchy), the token is `PRECOMPILE` and the set is `n2304-kmax4096` or
-`n2048-kmax1024`; two-step otherwise (every association mode, every kind 12 / 13 token, the link, the Poseidon2 matrix,
+`n2048-kmax1024`, on every kind alike (kinds 12 / 13 included: the listed conditions alone decide, review R2-A-4); two-step otherwise (every association mode, the link, the Poseidon2 matrix,
 every `OFFCHAIN` token, `n2560-kmax16384`). The merged circuit with an association path is ≈ 16.9 M at the design set,
 over 2^24, and ≈ 16.2 M at `n2048-kmax1024`, under the ≈ 1 M headroom rule; with the Poseidon2 matrix its proof is
 7,184–9,376 B larger (+0.46 to +0.60 M at the floor [computed from L1, `runs/2026-11-30-fix-measure.txt`]), so its
@@ -78,9 +79,9 @@ worst `CREATOR` row is ≈ 16.65 M (≈ 0.13 M under); an `OFFCHAIN` verdict add
 leaf is inserted**, `poolAssocStep()` (owner 2026-11-30, §18 Q5): 1, at step 1, where step 1 fits 2^24, i.e. where the
 chain has the ML-DSA precompile (read at `initialize` from the registry's verification path for ML-DSA, CTR-UA-23: the
 precompile, or the Solidity verifier); 2, at step 2, otherwise, with `hashMatrix = 1` required (PQP-2). Either way the
-hidden deposit stays two transactions and the association index is `depositNo`. If the calibration (PQP-53) prices L3 above
-the floor-binding price (≈ 6.2 M at the design set), the same constant moves to two-step by a new release (ARCH-POS-31,
-layout L3).
+hidden deposit stays two transactions and the association index is `depositNo`. The calibration (PQP-53) is L1's exit
+gate, before this layer is built (review R2-A-6): if it prices L3 above the floor-binding price (≈ 6.2 M at the design
+set), that set leaves the merged form's list before the first build (ARCH-POS-31, layout L3).
 
 ## 4. State (SPECIFIED)
 
@@ -96,8 +97,12 @@ from the public seed `keccak256(abi.encode("SCAAS-PQZ-POOL-SINK-V1", chainUid, k
 set's own name, e.g. `n2304-kmax4096`; never `SET_DIGEST`, which moves with gas pins and self-test constants; owner
 2026-12-01, review X-3): 8-byte big-endian words of `keccak256(seed ‖ be64(ctr))`, `ctr` from 0, each masked to the set's `LOG2Q`
 bits and accepted below `q` (the spike's `expand`, PQP-6's method), and stored once per chain and set by SSTORE2 by the release's deploy
-script (which checks the stored bytes against the expansion), its pointer in the release's environment, read by every
-pool token of that set; every reader can recompute it. A uniform MLWE key has a short secret with negligible probability, so nobody knows one. The
+script (PQP-120), its pointer in the release's environment, read by every pool token of that set. **The token checks
+the pointer** (review R2-A-1, controller call 57): `initialize` expands the key from the seed with its own `chainUid`
+and `PqzSet.NAME` and compares `keccak256` of the expansion with `keccak256` of the pointer's data (the SSTORE2 code
+past its leading zero byte); a pointer with no code or with other bytes reverts `PoolSinkKeyMismatch()`, so no pool
+token takes a key whose secret someone holds, whoever set the environment value (under 1 M regular gas, no state
+[estimate, measured in the build]). Every other reader can recompute it too. A uniform MLWE key has a short secret with negligible probability, so nobody knows one. The
 token's key read for `POOL_SINK` returns this pointer **only inside `mtxPoolDepositHidden`**; the registry is never
 asked. **Reserved ids** (review A-13, E-9): every other entry that names a receiver or a fee recipient refuses
 `POOL_SINK` (`PoolSinkReserved()`): op 1 and op 7 legs, `mtxShield`, every pool payout and every fee recipient; pool
@@ -201,10 +206,18 @@ below; `fee`'s recipient is checked at the first spend, `feeL`'s at the link and
 name them); on kinds 12 / 13 a fee recipient passes the fee-recipient hook (below) **at the payment**. A fee the spending
 entry pays itself (the public withdraw and the merged withdraw without the link, step A's `fee` without the link): a
 refusal reverts that entry before the spend. A deferred fee (the withdraw's or step A's `fee` and `feeL` the link pays,
-`feeB` at step B): a refused fee recipient is paid nothing and the fee goes to the payout's recipient, which receives
-the full value: added to a public payout's `amount`, or, beside a hidden payout's credit, paid in public units to the
-recipient's account; nothing is burned and the paying entry lands (owner 2026-12-01, review A-11; replaces controller
-call 42). **Regulated checks** (kinds 12 / 13; review A-1): the token's own hooks, named so no list is skipped, since
+`feeB` at step B): a fee recipient the hook **refuses by a decision** (`FeeRecipientFrozen`, `NotAllowed`, `Denied`,
+`NotEligible`, read from the hook's checks without reverting; controller call 58, review R2-A-2) is paid nothing and
+the fee goes to the payout's recipient, which receives the full value: added to a public payout's `amount`, or, beside
+a hidden payout's credit, paid in public units to the recipient's account; nothing is burned and the paying entry lands
+(owner 2026-12-01, review A-11; replaces controller call 42). Any other outcome of the hook is no decision
+(`ComplianceRegistryUnavailable`, `ComplianceRegistryGasStarved`, any other revert): the paying entry reverts with it,
+nothing consumed, so neither a registry outage nor a sender's chosen gas moves a fee. **A redirected fee follows the
+payout's own path** (controller call 59, review R2-A-3): it is paid only after the payout's recipient passes
+`_regReceiver` at the paying entry, at the link of a step A too (whose payout waits for step B); a refusal reverts
+`PoolRecipientRefused(ua)` with nothing consumed, the fee and the payout held together as ruling 16's deferred payout.
+Each redirect emits `PoolFeeRedirected(nf, from, to, amount)`: the refused fee recipient, the payout's recipient and
+the fee, all public already (review R2-A-7). **Regulated checks** (kinds 12 / 13; review A-1): the token's own hooks, named so no list is skipped, since
 `_poolMove` carries none: a payout recipient passes `_regReceiver` (the lists, CTR-AS-31, then eligibility,
 CTR-AS-07), never a freeze check (a frozen recipient receives, CTR-AS-05); a fee recipient passes `_regFeeTo` (its
 freeze check, `FeeRecipientFrozen`, then the lists, then eligibility); a depositor passes PQP-70's checks. One test per
@@ -222,7 +235,10 @@ recipient equal to the token reverts `TransferToSelf()` (as `_poolMove`, CTR-MTX
 ### 6.1 Hidden deposit, step 1: op 1 to the sink
 
 <a id="PQP-20"></a>**PQP-20 — `mtxPoolDepositHidden(PqzTransferArgs t, PqzPoolDigest commitment, PqzPoolDelivery
-delivery, bytes proof, UASig pqzAuth, bytes accHint, PqzSignedVerdict pqzVerdict)`** and its `UAEnvelope` twin: the
+delivery, bytes proof, UASig pqzAuth, bytes accHint, PqzSignedVerdict pqzVerdict)`** and its `UAEnvelope` twin
+`mtxPoolDepositHidden(UAEnvelope e, PqzTransferArgs t, PqzPoolDigest commitment, PqzPoolDelivery delivery, bytes proof,
+UASig pqzAuth, bytes accHint, UASig auth, PqzSignedVerdict pqzVerdict)`, whose `auth` signs `UAPqzPoolDepositHidden`
+(PQP-109), as op 1's twin signs `UAPqzTransferSingle` (controller call 60, review R2-X-1): the
 arguments of `mtxConfidentialTransferSingle` with `t.toUA` required to be `POOL_SINK` (else `PoolSinkRequired()`), plus
 the hiding commitment `c = C_11(p, (β, 0^7); π)` of the new note (PQP-11; owner 2026-11-30, review F-2) and an optional
 delivery to the payee (PQP-81; empty for a self-deposit). It runs **the token's own op-1 path and relation** (Codex
@@ -410,7 +426,7 @@ entry; only `fee` leaves
 (`verifyTransferAmount(entryRef, leg, …)`) supports leg 0, the recipient's, only.
 
 <a id="PQP-28"></a>**PQP-28 — The two-step hidden withdraw** where `poolWithdrawForm() = 2` (PQP-3: every association
-mode, every kind 12 / 13 token, the auditor link, `n2560-kmax16384`, where the merged circuit is 18.03 M [computed,
+mode, the auditor link, `n2560-kmax16384`, where the merged circuit is 18.03 M [computed,
 `runs/2026-11-30-layouts.txt`]). **Step A** `mtxPoolWithdrawStepA(PqzPoolWithdrawStepA w, bytes proof, PqzSignedVerdict
 pqzVerdict)`:
 
@@ -483,8 +499,9 @@ struct PqzPoolLink { bytes u; bytes v; }   // the auditor link ciphertext, 8N + 
 
 `linkHash = keccak256(abi.encode(link))`; its `hashStruct` is op 14's `ctx`. Checks, after the common ones: the link
 record exists and has not landed (`PoolLinkUnknown()`, `PoolLinkDone()`); `relayer ≠ 0` ⇒ `msg.sender == relayer`; the
-fee rules on `feeL` with this struct's `feeRecipient` and, at payment, on the withdraw's recorded `fee` recipient (§6;
-a refused fee recipient's fee goes to the payout's recipient); for a public withdraw on kinds 12 / 13 the recorded
+fee rules on `feeL` with this struct's `feeRecipient` and, at payment, on the withdraw's recorded `fee` recipient (§6:
+a fee recipient refused by a decision has its fee go to the payout's recipient, which passes `_regReceiver` first, for
+a step A's link too; no decision reverts the link); for a public withdraw on kinds 12 / 13 the recorded
 recipient's receiver check (`_regReceiver`, §6) at payout (ruling 16: a denied recipient reverts
 `PoolRecipientRefused(ua)` with nothing consumed, until it is allowed again; a frozen recipient receives, CTR-AS-05); the link's lengths and `linkHash`
 (`BadPayload()`); the statement
@@ -689,7 +706,7 @@ by a
 nullifier, deposit number or leaf serve values already public in a job (a relayer's checks, PQP-94), never a wallet's
 or the auditor's reads of its own notes (PQP-92). Events: `PoolDepositPending`, `PoolDeposited`, `PoolWithdrawn`,
 `PoolWithdrawHidden(nf, changeIndex, recipient, fee)`, `PoolStepA(nf, changeIndex, recipient, fee, feeB)`,
-`PoolStepB(nf, recipient, feeB)`, `PoolLinked(nf)`, `PoolRagequit`, `PoolExcluded`, `PoolAspRoot(root, seq)`, `PoolDelivery(index,
+`PoolStepB(nf, recipient, feeB)`, `PoolLinked(nf)`, `PoolFeeRedirected(nf, from, to, amount)` (§6), `PoolRagequit`, `PoolExcluded`, `PoolAspRoot(root, seq)`, `PoolDelivery(index,
 leafIndex)`; a hidden payout also emits op 1's `Credited`. Events are for indexing only: every read that matters is a
 view over state (PQP-94).
 
@@ -702,12 +719,12 @@ anonymous spend, and a bound `relayer` is `msg.sender`.
 
 | Entry | How it is relayed | On `mtxSelectors()` / `_uaAllowed` | `selector_audit.json` class | Node row |
 |---|---|---|---|---|
-| step 1 `mtxPoolDepositHidden` | its `UAEnvelope` twin, as op 1 (the direct overload is the twin's inner self-call; its statement reads the ticket's binding, CTR-PQZ-21; the outer fee from the signer's public balance, 0 allowed) | the direct overload, as op 1's | UA-signed debit (`pqzAuth`) | `ua_metatx` |
-| step 2 `mtxPoolDepositComplete` | a direct call by anyone | no | unsigned, proof-authorized | `call` |
-| `mtxPoolWithdraw`, `mtxPoolWithdrawHidden`, `mtxPoolWithdrawStepA`, `mtxPoolWithdrawStepB`, `mtxPoolLink` | a direct call; with `relayer ≠ 0` only from that address | no | unsigned, proof-authorized | `call` |
-| `mtxPoolRagequit` | a direct call by anyone (`poolAuth` in its arguments) | no | UA-signed (`poolAuth`), proof | `call` |
-| `mtxPoolDepositPublic`, `mtxPoolPostAspRoot` | the named entry itself, its signed struct carrying `batch` and `nonce` (the UA ledger's nonce map) | no | UA-signed (`poolAuth` / `auth`) | `ua_metatx` |
-| `poolExclude` | a direct call by a native holder of bit 5; else the router's `mtxPqzPoolExclude` (CTR-GOV-34) | no | governance, `BIT(5)` | the router's `gov_router` row |
+| step 1 `mtxPoolDepositHidden` | its `UAEnvelope` twin, as op 1 (the direct overload is the twin's inner self-call; its statement reads the ticket's binding, CTR-PQZ-21; the outer fee from the signer's public balance, 0 allowed), `auth` over `UAPqzPoolDepositHidden` (PQP-109) | the direct overload, as op 1's | both overloads `SIGNED`, as op 1's | `ua_metatx`, `typed.rs` row `UAPqzPoolDepositHidden` (the node's round) |
+| step 2 `mtxPoolDepositComplete` | a direct call by anyone | no | `PERMISSIONLESS(a proof over the step-1 credit; the leaf is a function of state)` | `call` |
+| `mtxPoolWithdraw`, `mtxPoolWithdrawHidden`, `mtxPoolWithdrawStepA`, `mtxPoolWithdrawStepB`, `mtxPoolLink` | a direct call; with `relayer ≠ 0` only from that address | no | `PERMISSIONLESS(a proof of the note's nk, or of the recorded obligation; ctx binds every payee)` | `call` |
+| `mtxPoolRagequit` | a direct call by anyone (`poolAuth` in its arguments) | no | `SIGNED` (`poolAuth`, the depositor) | `call` |
+| `mtxPoolDepositPublic`, `mtxPoolPostAspRoot` | a direct call by anyone, the signature in its arguments, its signed struct carrying `batch` and `nonce` (the UA ledger's nonce map); no envelope (controller call 61, review R2-X-4) | no | `SIGNED` (`poolAuth` / `auth`) | `call` |
+| `poolExclude` | a direct call by a native holder of bit 5; else the router's `mtxPqzPoolExclude` (CTR-GOV-34) | no | `BIT(5)`, error `MissingRole(uint8,bytes32)` as `freeze` | the router's `gov_router` row |
 
 ## 9. The `OFFCHAIN` path (SPECIFIED)
 
@@ -778,7 +795,7 @@ slot, SSTORE2 ≈ 1,530 per byte [measured, `pqz-pack.md`].
 | Merged hidden, `CREATOR` | 225,656 B, 15.69 M | ≈ 15.92 M; a pass delivery ≈ 16.05 M | ≈ 0.86 M; **≈ 0.73 M** (§18 Q7) | ≈ 21 M (+ delivery) | floor |
 | Merged hidden, forms PQP-3 sends to two steps (Codex ALL-22) | — | Poseidon2 matrix ≈ 16.32 M (`LINEAGE`) to ≈ 16.65 M (`CREATOR` pass) [L1's +7,184 / +9,376 B]; `OFFCHAIN` with openings and an `mldsa65` verdict ≈ 16.46 M (one signature) to ≈ 16.88 M (three) | ≈ 0.45 M … over | | floor |
 | Merged hidden with an association path | not measured | ≈ 16.9 M (+1.00 M) | over: the two-step form (PQP-3) | | floor |
-| Step A, association (kinds 12 / 13) | 186,808 B, 12.01 M (no `A1`) | ≈ 13.1 M; `CREATOR` pass ≈ 13.3 M; + link commitment ≈ 13.2 M (the link transaction apart) | ≈ 3.7 M; ≈ 3.6 M | ≈ 0.5 M | floor |
+| Step A, association | 186,808 B, 12.01 M (no `A1`) | ≈ 13.1 M; `CREATOR` pass ≈ 13.3 M; + link commitment ≈ 13.2 M (the link transaction apart) | ≈ 3.7 M; ≈ 3.6 M | ≈ 0.5 M | floor |
 | Step B, `R_NOTE_OUT` | 202,856 B, 14.21 M | ≈ 14.27 M; opening token ≈ 14.48 M; + `OFFCHAIN` `mldsa65` ≈ 14.69 M | ≥ 2.1 M | ≈ 21 M | floor |
 | Ragequit, public | 165,064 B, 10.81 M (`poolAuth` included) | ≈ 10.90 M | ≈ 5.9 M | ≈ 0.2 M | floor |
 | Ragequit, hidden | 205,264 B, 14.58 M (`poolAuth` included) | ≈ 14.67 M; opening token ≈ 14.88 M; + `OFFCHAIN` `mldsa65` ≈ 15.09 M | ≥ 1.7 M | ≈ 21 M | floor |
@@ -798,7 +815,8 @@ counted its signature twice), ≈ 16.63 M on an opening token with a 65-byte EOA
 transactions (PQP-28).
 
 - **The calibration** (PQP-53) sets every precompile price; at the design set the floor binds the merged withdraw up to a
-  price of ≈ 6.2 M; above it the form constant moves to two-step (PQP-3).
+  price of ≈ 6.2 M; above it that set takes the two-step form from the first build, the calibration being L1's exit
+  gate (PQP-3).
 - **`OFFCHAIN`:** the standard side loses the precompile row and gains the verdict (480 B empty, ≈ 3.8 KB with an
   `mldsa65` signature, and its check, 38–53 k for an EOA verifier [measured, §9.3 there]); the floor-bound rows move by
   the bytes above.
@@ -837,7 +855,8 @@ transactions (PQP-28).
   whose own creation must fit first.
 - **Initialisation:** the sink key is stored once per chain and set by the deploy script, ≈ 28 M of state gas
   (18,433 B) [estimate], not per token (owner 2026-12-01, review A-10); a token's creation reads its pointer from the
-  release's environment and must fit the chain's block, measured in the build.
+  release's environment, checks it against the expansion (PQP-5, under 1 M regular [estimate]) and must fit the chain's
+  block, measured in the build.
 
 Gas pins (forge, `isolate = true`) per entry and set move only with old → new figures in the commit; `reference.json`,
 `sdk_gas.json` gain a row per entry (regular, state, total) per profile and key class, the worst row per set named.
@@ -873,6 +892,10 @@ fee-recipient hook (§6's regulated checks; review A-4).
   `poolDepositAt(ua, i)`, one transaction each, each voiding every association proof in flight; notes the frozen
   party received from other depositors carry those depositors' labels and cannot be reached without excluding an
   uninvolved deposit.
+- **Outside `CHAIN_DERIVED`** (kinds 12 / 13 under `ALL` or `NAMED_ASP`, ruling 9 as changed 2026-12-01; review
+  R2-A-5) the issuer has no exclusion (PQP-37 is `CHAIN_DERIVED` only), and under `NAMED_ASP` only the ASP's roots: a
+  party frozen after it deposited withdraws its notes to any recipient that passes the receiver check, and nothing stops
+  them leaving. The issuer accepts this with the mode it chooses at creation.
 - An exclusion is visible before it lands and a withdraw needs no UA, so a watched holder can withdraw first unless
   the issuer submits privately (PQP-94, PLANNED, covering the whole sequence).
 
@@ -952,6 +975,7 @@ token pins each typehash (`*TypehashIsPinned`), and every client takes these str
 
 | Struct | Role | Type string |
 |---|---|---|
+| `UAPqzPoolDepositHidden` (PQP-20) | signed (`auth`): the outer envelope of step 1's twin, `PURPOSE_METATX`, as op 1's `UAPqzTransferSingle` (controller call 60) | `UAPqzPoolDepositHidden(bytes32 from,PqzTransferArgs args,PqzPoolDigest commitment,PqzPoolDelivery delivery,bytes proof,bytes accHint,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)PqzOpening(bytes mlkemCt,bytes32 x25519Eph,bytes sealedSeed)` D G `PqzTransferArgs(uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 toUA,bytes32 beneficiaryUA,bytes16 salt,bytes32 ownTag,bytes u,bytes vTo,bytes vFrom,bytes vAuditor,bytes uFrom,bytes sealedMemo,PqzOpening openingTo,PqzOpening openingAuditor)` (op 1's strings, [CTR-PQZ-21](../../contracts/pq-zero-knowledge.md#CTR-PQZ-21)) |
 | `PqzPoolPublicDeposit` (PQP-24) | signed (`poolAuth`) | `PqzPoolPublicDeposit(bytes32 chainUid,address token,bytes32 depositor,uint64 denomination,uint8 passed,PqzPoolDigest precommitment,bytes16 salt,PqzPoolDelivery delivery,uint256 batch,uint256 nonce,uint64 validUntilBlock)` D G |
 | `PqzPoolRagequit` (PQP-30) | `ctx` of op 12, and nested in `PqzPoolRagequitAuth` | `PqzPoolRagequit(bytes32 chainUid,address token,bytes32 depositor,uint64 depositNo,uint32 leafIndex,PqzPoolDigest nullifier,uint8 payout,uint64 amount,uint64 keyVersion,bytes16 salt,bytes32 openingsHash,uint64 validUntilBlock)` G |
 | `PqzPoolRagequitAuth` (PQP-30) | signed (`poolAuth`), after the proof | `PqzPoolRagequitAuth(PqzPoolRagequit op,bytes32 proofHash)` G `PqzPoolRagequit(bytes32 chainUid,address token,bytes32 depositor,uint64 depositNo,uint32 leafIndex,PqzPoolDigest nullifier,uint8 payout,uint64 amount,uint64 keyVersion,bytes16 salt,bytes32 openingsHash,uint64 validUntilBlock)` |
@@ -964,7 +988,9 @@ token pins each typehash (`*TypehashIsPinned`), and every client takes these str
 | `PqzPoolLinkOpen` (PQP-29) | `ctx` only | `PqzPoolLinkOpen(bytes32 chainUid,address token,PqzPoolDigest nullifier,bytes32 linkHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock)` G |
 
 A `bytes` member is encoded as EIP-712 encodes `bytes` (`keccak256` of its content), a struct member by its
-`hashStruct`. Step 1 signs no new struct: its `pqzAuth` is op 1's `PqzAuth` over the folded `memoHash` (PQP-20).
+`hashStruct`. Step 1's `pqzAuth` signs no new struct: it is op 1's `PqzAuth` over the folded `memoHash` (PQP-20); only
+the twin's envelope `auth` signs a struct of this design, `UAPqzPoolDepositHidden` (its fields in the entry's argument
+order, `pqzAuth`, `auth` and the verdict left out as op 1's twin leaves them out).
 `PqzPoolOutput` and `PqzPoolLink` are not typed: their ciphertexts are statement inputs (§7), their openings and bytes
 enter `ctx` through `openingsHash` and `linkHash`.
 
@@ -975,4 +1001,8 @@ by the router's op `mtxPqzPoolExclude`, whose parameters, typehash `UA_PQZ_POOL_
 forwarding, node rows and vectors are CTR-GOV-34's. This layer defines no relay path of its own; `poolExclude` is on no
 `mtxSelectors()` or `_uaAllowed` list of the token; the router release carrying the op lands before or with this layer: in the contract release before the pre-freeze
 tag, with the next testnet reset (a new router address; the factory takes its router once; owner 2026-12-01,
-CTR-GOV-34's Change).
+CTR-GOV-34's Change). **Pins** (review R2-X-2, CTR-GOV-34's Change of 2026-12-02), since the router may be fixed before
+this layer is built: this layer's first merge pins the token's `poolExclude.selector` against the router's constant for
+`poolExclude(uint64,bytes32,(uint256,uint256)[],bytes32)` and `PqzPoolDigest`'s typehash against the router's, and runs
+CTR-GOV-34's relayed vectors through the router's forwarded call against the real token, which must decode and land
+it; a mismatch is a red test, never a new router.

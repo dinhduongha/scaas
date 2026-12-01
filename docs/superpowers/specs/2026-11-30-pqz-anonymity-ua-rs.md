@@ -91,7 +91,7 @@ struct that binds `proofHash` only after the proof exists.
 
 | What | Struct or message | Purpose | Who signs (key kinds) | Rule |
 |---|---|---|---|---|
-| step 1, op 1 to the sink | op 1's `PqzAuth`, its header carrying the folded `memoHash` | op 1's, unchanged | the depositor, a [CTR-PQZ-12](../../contracts/pq-zero-knowledge.md#CTR-PQZ-12) holder (its PQ single-key kinds, or an `msig` whose non-PQ weight is below its threshold) | PQP-20 |
+| step 1, op 1 to the sink | op 1's `PqzAuth`, its header carrying the folded `memoHash`; relayed, also the twin's envelope `auth` over `UAPqzPoolDepositHidden` (PQP-109; as op 1's `UAPqzTransferSingle`, controller call 60) | op 1's, unchanged; the envelope's `PURPOSE_METATX` | the depositor, a [CTR-PQZ-12](../../contracts/pq-zero-knowledge.md#CTR-PQZ-12) holder (its PQ single-key kinds, or an `msig` whose non-PQ weight is below its threshold) | PQP-20 |
 | public deposit | `PqzPoolPublicDeposit` | `PURPOSE_PQZ_POOL` | the depositor, a CTR-PQZ-12 holder | PQP-24 |
 | ragequit | `PqzPoolRagequitAuth` | `PURPOSE_PQZ_POOL` | the deposit record's depositor, a CTR-PQZ-12 holder | PQP-30 |
 | ASP root | `PqzPoolAspRoot` | `PURPOSE_PQZ_POOL` | `aspUA`, a CTR-PQZ-12 holder | PQP-38 |
