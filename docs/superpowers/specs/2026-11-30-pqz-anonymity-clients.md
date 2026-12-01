@@ -4,6 +4,9 @@
 rest. One layer of the PQZ anonymity design, split by layer (owner 2026-12-01); the overview,
 [2026-11-30-pqz-anonymity.md](2026-11-30-pqz-anonymity.md), holds the rulings, privacy (§13) and the vectors. Rule ids and
 section numbers are the design's, unchanged. PQZ ≠ Zether.
+**Layer order** (owner 2026-12-01, correcting ARCH-POS-22's list: the mathematics is below the contract): L0 core
+→ L1 verification → L2 contract → L3 `ua-rs` → L4 SDK → app cores → CLI, bindings, clients; the node a side
+service.
 
 - **Consumes (the layer below):** the [SDK](2026-11-30-pqz-anonymity-sdk.md)'s calls, note states, quotes and events
   (PQP-116 … PQP-118) and its client behaviour (§20); the signing display of

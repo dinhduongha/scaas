@@ -53,40 +53,44 @@ objects of the token property (`pqzPool`, its entries, state and views), not the
 
 | File | Layer | Sections and rules |
 |---|---|---|
-| this file | overview | §0 coverage and build order (PQP-107); §1 rulings; §2 scope; §5 the hash and the note (PQP-10 … PQP-12); §12 security; §13 privacy; §15 vectors (PQP-119); §16 flows; §17 controller calls; §18 open questions; §19 the node and the verifier service (PQP-62, PQP-63, PQP-94, PQP-95, PQP-106); §22 operations (PQP-120) |
-| [contract](2026-11-30-pqz-anonymity-contract.md) | contract (EVM; the other families PLANNED) | §3 (PQP-1 … PQP-3); §4 (PQP-4 … PQP-9); §6 (PQP-20 … PQP-42); §9 (PQP-60, PQP-61); §10, the rows; §11 (PQP-70, PQP-71); §14 (PQP-80, PQP-81); §23 (PQP-108); §24 (PQP-109, PQP-110); §6.7 (PQP-124) |
-| [prover](2026-11-30-pqz-anonymity-prover.md) | `pqz-core` and the precompile | §7 (PQP-40, PQP-41, the relations); §8 (PQP-50 … PQP-53); §25 (PQP-111) |
-| [ua-rs](2026-11-30-pqz-anonymity-ua-rs.md) | `ua-rs` and the other signers | §9 (PQP-64); §14 (PQP-90); §26 (PQP-112 … PQP-115) |
-| [sdk](2026-11-30-pqz-anonymity-sdk.md) | the SDK | §10, the SDK's pricing; §14 (PQP-91 … PQP-93); §20 (PQP-96 … PQP-105, OPEN); §27 (PQP-116 … PQP-118) |
+| this file | overview | §0 coverage and build order (PQP-107); §1 rulings; §2 scope; §12 security; §13 privacy; §15 vectors (PQP-119); §16 flows; §17 controller calls; §18 open questions; §19 the node and the verifier service (PQP-62, PQP-63, PQP-94, PQP-95, PQP-106); §22 operations (PQP-120) |
+| [core](2026-11-30-pqz-anonymity-core.md) | L0 core mathematics (`pqz-core`) | §5 (PQP-10 … PQP-12); §7 (PQP-40, PQP-41, the relations); §8 (PQP-52); §25 (PQP-111) |
+| [verify](2026-11-30-pqz-anonymity-verify.md) | L1 verification (the precompile; the verifier service linked) | §8 (PQP-50, PQP-51, PQP-53) |
+| [contract](2026-11-30-pqz-anonymity-contract.md) | L2 contract (EVM; the other families PLANNED) | §3 (PQP-1 … PQP-3); §4 (PQP-4 … PQP-9); §6 (PQP-20 … PQP-42); §9 (PQP-60, PQP-61); §10, the rows; §11 (PQP-70, PQP-71); §14 (PQP-80, PQP-81); §23 (PQP-108); §24 (PQP-109, PQP-110); §6.7 (PQP-124) |
+| [ua-rs](2026-11-30-pqz-anonymity-ua-rs.md) | L3 `ua-rs` and the other signers | §9 (PQP-64); §14 (PQP-90); §26 (PQP-112 … PQP-115) |
+| [sdk](2026-11-30-pqz-anonymity-sdk.md) | L4 the SDK | §10, the SDK's pricing; §14 (PQP-91 … PQP-93); §20 (PQP-96 … PQP-105, OPEN); §27 (PQP-116 … PQP-118) |
 | [clients](2026-11-30-pqz-anonymity-clients.md) | app cores, CLI, bindings, clients (frames) | §28 (PQP-121 … PQP-123) |
 
 ## 0. Layer coverage and build order (SPECIFIED)
 
 <a id="PQP-107"></a>**PQP-107 — Layers, their files and the build order** (owner 2026-12-01,
-[ARCH-POS-22](../../review.md#ARCH-POS-22)'s layer coverage). Every layer the design reaches has its file, or its
-PLANNED reason in the table below; each layer file opens with its interface to the layer below and what it offers the
-layer above. **Build order**, bottom-up as ARCH-POS-22 lists the layers, each built once the layer below is merged and
-reviewed clean, and none built while its file is missing: (1) the contract (EVM), the hash generator of PQP-10 first
-(its Solidity outputs are the contract's, its Rust outputs the prover's); (2) the prover and the precompile; (3)
-`ua-rs`, the other signers and `clientkeys`; (4) the SDK; (5) the app cores, the CLI, the bindings and the clients. The
-node and the verifier service are side services, each built in its own round against its own spec
-([ARCH-POS-35](../../decisions.md#ARCH-POS-35)); the vectors (PQP-119) and operations (PQP-120) cross every layer.
-The contract layer merges with its tests that need no proof; its proof-carrying tests (§15's contract tests that need
-proofs or the Rust statement builder) land with the prover layer's merge (owner 2026-12-01, §18 Q10 = (a)). The GovernanceRouter's exclusion op
-([CTR-GOV-34](../../decisions.md#CTR-GOV-34)) lands before or with the contract layer.
+[ARCH-POS-22](../../review.md#ARCH-POS-22)'s layer coverage, its layer order corrected the same day: the mathematics is
+below the contract). Every layer the design reaches has its file, or its PLANNED reason in the table below; each layer
+file opens with its interface to the layer below and what it offers the layer above. **Layers, bottom-up:** L0 core
+mathematics (`pqz-core`: `pqzh`'s relations and circuits, `stmt`'s statement builder, the transcripts, the hash
+constants, prove and verify, the vectors); L1 verification (the chain-side precompile `pqz-core/nethermind` through
+`pqz-ffi` for `PRECOMPILE`, the verifier service for `OFFCHAIN`, both over L0's verify); L2 the contract; L3 `ua-rs`
+and the other signers; L4 the SDK; then the app cores, the CLI, the bindings and the clients; the node a side service.
+**Build order (b)** (owner 2026-12-01, replacing (a)): each layer built once the layer below is merged and reviewed
+clean, and none while its file is missing: L0, then L1, then the contract with its proof-carrying tests from the start,
+then `ua-rs`, the SDK and the rest. The GovernanceRouter's exclusion op ([CTR-GOV-34](../../decisions.md#CTR-GOV-34))
+lands before or with the contract layer. The node and the verifier service are each built in its own round against its
+own spec ([ARCH-POS-35](../../decisions.md#ARCH-POS-35)); the vectors (PQP-119) and operations (PQP-120) cross every
+layer.
 
-| Layer | Covered by (or PLANNED: reason) |
+| Layer | Covered by (or PLANNED / N/A: reason) |
 |---|---|
-| contract: EVM | [contract](2026-11-30-pqz-anonymity-contract.md): PQP-1 … PQP-9, PQP-20 … PQP-42, PQP-60, PQP-61, §10's rows, PQP-70, PQP-71, PQP-80, PQP-81, PQP-109, PQP-110 (linking the router op of [CTR-GOV-34](../../decisions.md#CTR-GOV-34)), PQP-124 |
-| contract: Soroban, Solana, NEAR, Algorand, Move (Aptos, Sui), TON, Cosmos | PLANNED, [PQP-108](2026-11-30-pqz-anonymity-contract.md#PQP-108): no family but EVM has a PQZ kind; each takes these rules in its own PQZ round |
-| prover: `pqz-core` (`params/sets`, `pqzh`, `stmt`, `ffi`, `ffi/offchain`) and the precompile `pqz-core/nethermind` | [prover](2026-11-30-pqz-anonymity-prover.md): PQP-40, PQP-41, §7's relations, PQP-50 … PQP-53, PQP-111; the hash PQP-10 … PQP-12 (here) |
-| prover: `zether-prover` | N/A: no Zether code (PQZ ≠ Zether) |
-| `ua-rs` and the other signers | [ua-rs](2026-11-30-pqz-anonymity-ua-rs.md): PQP-64, PQP-90, PQP-112 … PQP-115; `clientkeys` as the reference of the byte rows, PQP-119 |
-| SDK | [sdk](2026-11-30-pqz-anonymity-sdk.md): §10's pricing, PQP-91 … PQP-93, PQP-116 … PQP-118; the client toward the verifier service PQP-96 … PQP-105 (OPEN, not reviewed) |
+| L0 core: `pqz-core` (`params/sets`, `pqzh`, `stmt`, `ffi`) | [core](2026-11-30-pqz-anonymity-core.md): PQP-10 … PQP-12, PQP-40, PQP-41, §7's relations, PQP-52, PQP-111 |
+| L0 core: `zether-prover` | N/A: no Zether code (PQZ ≠ Zether) |
+| L1 verification: the precompile `pqz-core/nethermind` (`PRECOMPILE`) | [verify](2026-11-30-pqz-anonymity-verify.md): PQP-50, PQP-51, PQP-53 |
+| L1 verification: the verifier service (`OFFCHAIN`) | §19: PQP-62, PQP-63 and PQP-95's verifier rows, written in the [verifier-service spec](2026-11-30-pqz-verifier-service.md) (`pqz-offchain` = L0's verify) |
+| L2 contract: EVM | [contract](2026-11-30-pqz-anonymity-contract.md): PQP-1 … PQP-9, PQP-20 … PQP-42, PQP-60, PQP-61, §10's rows, PQP-70, PQP-71, PQP-80, PQP-81, PQP-109, PQP-110 (the router op of [CTR-GOV-34](../../decisions.md#CTR-GOV-34)), PQP-124 |
+| L2 contract: Soroban, Solana, NEAR, Algorand, Move (Aptos, Sui), TON, Cosmos | PLANNED, [PQP-108](2026-11-30-pqz-anonymity-contract.md#PQP-108): no family but EVM has a PQZ kind; each takes these rules in its own PQZ round |
+| L3 `ua-rs` and the other signers | [ua-rs](2026-11-30-pqz-anonymity-ua-rs.md): PQP-64, PQP-90, PQP-112 … PQP-115; `clientkeys` as the reference of the byte rows, PQP-119 |
+| L4 SDK | [sdk](2026-11-30-pqz-anonymity-sdk.md): §10's pricing, PQP-91 … PQP-93, PQP-116 … PQP-118; the client toward the verifier service PQP-96 … PQP-105 (OPEN, not reviewed) |
 | app cores | [clients](2026-11-30-pqz-anonymity-clients.md): PQP-121 (frame) |
-| node | §19: PQP-94 and PQP-95's node rows, written in the node spec ([NODE-JOB-30](../../node/job-api.md#NODE-JOB-30) … [NODE-JOB-36](../../node/job-api.md#NODE-JOB-36), [NODE-STO-11](../../node/store.md#NODE-STO-11)); PQP-106 OPEN: the node's side of PQP-98, PQP-99, PQP-104 and PQP-105 is not aligned |
-| verifier service | §19: PQP-62, PQP-63 and PQP-95's verifier rows, written in the [verifier-service spec](2026-11-30-pqz-verifier-service.md) |
 | CLI, bindings, clients | [clients](2026-11-30-pqz-anonymity-clients.md): PQP-122, PQP-123 (frames); the signer's wrappers PQP-115 |
+| node (side service) | §19: PQP-94 and PQP-95's node rows, written in the node spec ([NODE-JOB-30](../../node/job-api.md#NODE-JOB-30) … [NODE-JOB-36](../../node/job-api.md#NODE-JOB-36), [NODE-STO-11](../../node/store.md#NODE-STO-11)); PQP-106 OPEN: the node's side of PQP-98, PQP-99, PQP-104 and PQP-105 is not aligned |
 | vectors + `clientkeys` (every layer) | §15, PQP-119 |
 | operations: deploy, catalogue release, gas rows | §22, PQP-120; the figures §10 (contract), their use PQP-118 (SDK) |
 
@@ -175,73 +179,6 @@ entries and 15 views on the PQZ kinds (no contract is above 64 KiB since the bod
 ratchet holds; review A-9), and two hash libraries per set; the libraries' and the token face's bytecode are measured
 before a plan is written, against the 131,072 B ceiling, linked libraries first (ARCH-POS-29).
 
-## 5. The hash and the note (SPECIFIED)
-
-<a id="PQP-10"></a>**PQP-10 — The permutation per set**, as built and measured in the spike (hash note §3–§5; generator
-`gen_params.py`, constants and checks unchanged by this spec): width 16 over the set's `F_q`, S-box `x^3`, Poseidon2's
-layout with internal layer `J + diag(μ)`, initial external layer included.
-
-| Set | `q` | `hashMatrix = 0`: Cauchy MDS `(R_F, R_P)` | `hashMatrix = 1`: Poseidon2 matrix `(R_F, R_P)` | Constants label |
-|---|---|---|---|---|
-| `n2304-kmax4096` (design set) | 61,275,424,977,257 (46 bits) | (10, 35), 195 S-boxes | (14, 35), 259 | `SCAAS-POOL-HASH-Q46-T16-X3-V0` / `…-X3-P2-V0` |
-| `n2560-kmax16384` | 2^50 − 42,310,535 | (10, 38), 198 | (14, 38), 262 | `…-Q50-…` |
-| `n2048-kmax1024` | 2^42 − 215 | (10, 32), 192 | (14, 32), 256 | `…-Q42-…` |
-| `n2816-kmax65536` | 2^54 − 327 | none (`gcd(3, q − 1) = 3`) | none | — |
-
-Constants by the generator from `SHAKE256(L ‖ "/rc" | "/me" ‖ be32(k) | "/mu" ‖ be32(k) | "/iv")` with rejection
-sampling, the Cauchy matrix and `μ` accepted only when the characteristic polynomial of every power `M^i`,
-`i ≤ max(2t, R_P)`, is irreducible of degree 16 (no invariant subspace); `M_4` of the variant checked MDS mod `q`. The
-generator moves into `pqz-core/params/sets/` beside `gen_set.py`, writes the Rust and Solidity outputs per set and variant
-(PQZH has no C core), and its `--check` (byte-identical regeneration and the Python cross-check of
-every vector row, tagged compressions included) joins CI. Hand edits of the outputs are refused as for `PqzSet.sol`.
-**Review** (owner 2026-11-30, ARCH-POS-31 Change, review F-9): the review before this spec is the AI review (Fable's of
-the study, Codex's of the study, its parameters, generator and implementations; hash note §8.1); an external
-cryptanalysis review of both variants is a gate before `scaas-mainnet` only, with the other production gates.
-
-<a id="PQP-11"></a>**PQP-11 — Modes and uses.** Tree node `C(l, r) = first 8 of P(l ‖ r) + l`. Sponge `H_tag(dom; m)`
-for fixed-length inputs of at most 19 words: capacity word 8 = tag, word 9 = `len(m)`, words 10–15 = `IV + dom`; rate
-8, absorb by addition, output the first 8 words (hash note §3.2). **Tagged compression** `C_tag(x, y; dom) = C(x, y + κ)`,
-`κ = (tag, 16, IV + dom)`, for a 16-word input in one permutation (owner 2026-11-30, hash review CF-1: a two-block
-sponge's generic preimage level is half the capacity's, ≈ 122 bits quantum at the design set; one permutation keeps the
-one-block level, ≈ 183 bits). Tags and uses (`π` = PQP-6; every field word `< q`):
-
-| Tag | Mode | Name | Input (words) | `dom` | Permutations |
-|---|---|---|---|---|---|
-| 3 | sponge | address `a = H_3(nk)` | `nk` (8) | 0: one static address serves every pool | 1 |
-| 7 | tagged compression | precommitment `p = C_7(a, ρ)` | 8 + 8 | `π` | 1 |
-| 1 | sponge | leaf `cm = H_1(v_lo, v_hi, β, label, p)` | 19 | `π` | 3 |
-| 10 | tagged compression | nullifier, `LINEAGE`: `nf = C_10(ρ, nk)` (the shift on `nk`) | 8 + 8 | `π` with the leaf index added to word 0 | 1 |
-| 2 | sponge | nullifier, `CREATOR`: `nf = H_2(ρ)` | 8 | `π` with the leaf index added to word 0 | 1 |
-| 6 | sponge | label `H_6(depositNo)` | 1 (`< 2^32`) | `π` | 1 |
-| 5 | sponge | association leaf `H_5(label)` | 8 | `π` | 1 |
-| 4 | sponge | amount commitment `c_w = H_4(w_lo, w_hi, ρ_w)` (step A) | 10 | `π` | 2 |
-| 8 | sponge | `CREATOR` secret chain `ρ_next = H_8(ρ)` | 8 | `π` | 1 |
-| 9 | tagged compression | `CREATOR` value pad `C_9(ρ′, nf)`, first two words | 8 + 8 | `π` with the salt's two words added to words 0, 1 | 1 |
-| 11 | tagged compression | step-1 commitment `c = C_11(p, (β, 0^7))` | 8 + 8 | `π` | 1 |
-| 12 | tagged compression | the auditor link's commitment `cl = C_12(ρ_l, (n, 0^7))` (PQP-36) | 8 + 8 | `π` | 1 |
-
-A note is `(v, β, label, a, ρ)`: `v < 2^64` as two 32-bit limbs, `β ∈ {0, 1}` the passed flag (always 0 in `LINEAGE`),
-`label` its deposit's, `a = H_3(nk)` its owner, `ρ` a per-note secret. **The precommitment `p` is new against the
-spike** (whose leaf hashed `a` and `ρ` directly): a public deposit's leaf is hashed by the contract (ruling 13), which
-must not see `a` or `ρ` (a public `ρ` gives away the `CREATOR` nullifier; a public `a` publishes a stealth recipient's
-address), so the depositor gives `p` and the contract hashes `H_1(v, β, label, p)`. With the tagged compression the
-leaf with its precommitment costs the spike's 4 permutations, and the `LINEAGE` nullifier one fewer (§10). The tags of
-the tagged compressions are never sponge tags; the three modes are one compression on different inputs (hash note §3.2,
-CF-5: `H_tag(m) = C(m, κ_8) − m` for one block), kept apart by position (fixed depth; every value read only by the one
-hash or set that consumes it) and by the **shift rule** (Fable re-review R-1): `C_tag(x, y; dom) = C(x, y + κ)` adds
-the capacity, and so the domain, to `y`, so whoever chooses `y` chooses which domain and which other hash's input the
-value lands in; `y` is chosen only by a party that knows every input of the hash, or fixed by the relation. Tag 7
-shifts `ρ` (the payer knows `a`), tag 9 shifts `nf` with the withdrawer's salt (the withdrawer knows `ρ′`), tag 10
-shifts the owner's `nk` (the payer chooses only `ρ`, the unshifted block), tags 11 and 12 shift `(β, 0^7)` and `(n,
-0^7)`, chosen by the one party that knows every input. With the old
-`C_10(nk, ρ)` a payer's `ρ = κ_3 − κ_10` made `nf = a + nk` and gave the payee's `nk` away at its first spend, and a
-`ρ` shifted by the index difference gave two notes one nullifier (R-2). Tags alone do not keep uses apart. The property
-each use needs and its level are in hash note §3.3. The SIS hash is not a mode here.
-
-<a id="PQP-12"></a>**PQP-12 — The SIS hash** (PLANNED): a precompile op a chain switches on (no per-transaction cap,
-blocks large enough for its ≈ 569 KB depth-32 path [measured, `runs/2026-11-30-fix-sis.txt`]) or off. Under the 2^24
-cap it is off, so `hashKind = 1` is refused today (PQP-2); its relations, ids and precompile op are a later spec.
-
 ## 12. Security (SPECIFIED)
 
 - **Soundness** rests on Ligero (PQZH, proven regime, 127.40 bits at the design set [computed]), the hash (8-word
@@ -284,9 +221,9 @@ cap it is off, so `hashKind = 1` is refused today (PQP-2); its relations, ids an
   delivery and `linkCommit`; a bound `relayer` is the only sender (PQP-26); step 2's leaf is a function of state
   (PQP-21); the link transaction's ciphertext is bound by `linkHash` in its own `ctx` and proven against the
   withdraw's `linkCommit` (PQP-29).
-- **A full tree** (Codex ALL-9): step 1 reserves its leaf, so a funded credit always completes; once the tree is full
-  every note still exits in full by a terminal withdraw (PQP-7), and the SDK never changes an approved payment on
-  `TreeFull` (PQP-93).
+- **A full tree** (Codex ALL-9): step 1 reserves its leaf, so a funded credit always completes; at a full tree the
+  withdraws revert `TreeFull()` and ragequit stays open, a stated limit unreachable in practice (PQP-7; owner
+  2026-12-01).
 - **Liveness:** the 30-root window counts pool operations; 30 inserts expire every proof in flight; the SDK proves at the
   newest root and re-proves. A zero-amount, zero-fee withdraw is not refused and reinserts a change, so one note serves
   for ever: 30 of them, ≈ 30 × 12.05 M ≈ 360 M regular gas [computed from §10], expire every proof in flight, and each
@@ -362,10 +299,9 @@ zero and to the token's own address refused before the nullifier is spent, also 
 (ALL-6); a fresh wallet and a fresh auditor recover against a node that serves no logs and records every request, the
 test failing if a request names a nullifier, deposit number, label, leaf or change index of the recovered notes outside a
 whole page, the trace continuing through a prepared and cancelled spend (ALL-7); a restored ordinary payee finds the 7
-left of a received 10 after a withdraw of 3 (ALL-8); the final slots with pending credits and third-party notes: step 1
-refused once the reserved slots fill the tree, a reserved step 2 landing at a full tree, a delivered `LINEAGE` note's
-terminal withdraw, a terminal proof with `v′ > 0` unprovable, the SDK's `TreeFull` with no replacement submission and an
-approved full exit re-proved as terminal (ALL-9); node retries after each receipt of every continuation (ALL-10); two
+left of a received 10 after a withdraw of 3 (ALL-8); the final slots with pending credits: step 1
+refused once the reserved slots fill the tree, a reserved step 2 landing at a full tree, a withdraw there refused
+`TreeFull()` and a ragequit landing (ALL-9; the terminal spend dropped, owner 2026-12-01); node retries after each receipt of every continuation (ALL-10); two
 adjacent deposits completing out of order, a pending exclusion and a full recomputation of the stored-node association
 tree (ALL-11); checkpoint vectors: an exclusion behind the cursor shown on the next scan, a checkpoint on a reorganised
 block discarded (ALL-12); the ASP list cases of PQP-38's four states, a list that does not rebuild its root and one with a
@@ -380,8 +316,7 @@ is spent (RR-1); the payee's sink check on an opening token
 with the auditor `NONE`, `OPTIONAL` with the leg present and absent, and `FULL`, each with a positive control, and the
 sink blob's zero `O_t` slot read by an op-1 reader at its fixed offsets (RR-2); a valid `CREATOR` pass from a
 self-deposit with an unreadable auditor opening dropped by the pass payee, the same pass from a readable line accepted
-(RR-3); terminal exits under `CREATOR`, public, merged and step A, a received note with a nonzero ordinary pad
-included (RR-4); a first submission of a linked public withdraw and of a linked step A, and a node restart between
+(RR-3); a first submission of a linked public withdraw and of a linked step A, and a node restart between
 parent and child, on `PRECOMPILE` and `OFFCHAIN` (RR-5); a state-only `poolSpends` page holding a first spend, its link
 and its step B, each read by its full key (RR-6); ALL-7's recording-node test extended to blob, key-version and
 statement-view reads, through a recovery and a cancelled spend (RR-7); a scan where only another depositor's old
@@ -626,8 +561,8 @@ sequenceDiagram
     and under `CHAIN_DERIVED` by the exclusion of an `Unreadable` sink credit (Codex ALL-5; PQP-20).
 30. With the link nothing is paid before it, the withdraw's `fee` included; the change is spendable at once (Codex
     ALL-4; PQP-26).
-31. `reservedLeaves` reserved at step 1, the terminal spend at a full tree and the SDK's `TreeFull` rule, taken from the
-    Zether anonymity spec's ZAP-69 (Codex ALL-9; PQP-7, PQP-93).
+31. `reservedLeaves` reserved at step 1 (Codex ALL-9; PQP-7). The terminal spend at a full tree and the SDK's
+    `TreeFull` rule are dropped (owner 2026-12-01, the contract-layer review's B-14).
 32. The spend log and the ordered pages `poolDeposits` / `poolSpends`, reads keyed by the reader's own UA only, and
     checkpoints bound to the block hash and `assocEpoch`, taken from the Zether anonymity spec's ZAP-56 / ZAP-66 (Codex ALL-7,
     ALL-12; PQP-9, PQP-42, PQP-92).
@@ -833,8 +768,9 @@ Only what the rulings do not answer:
   `OFFCHAIN` token.
 
 - **Q10 — Where the prover stands in the build order** (PQP-107; layer split of 2026-12-01). **Answered (owner
-  2026-12-01): (a)**, ARCH-POS-22's order kept: the contract layer merges with its tests that need no proof; the
-  proof-carrying tests land with the prover layer's merge. The question as asked: ARCH-POS-22 lists the
+  2026-12-01): (b)**, replacing the earlier answer (a): the core mathematics (L0) and verification (L1) first, then the
+  contract with its proof-carrying tests from the start; ARCH-POS-22's layer list corrected (the mathematics below the
+  contract). The question as asked: ARCH-POS-22 lists the
   contract below the prover, but the contract's proof-carrying tests (every entry that verifies a proof, the statement
   views checked byte for byte against the Rust builder, the self-test digest, §15) need the prover's statements and
   proofs, and its `PRECOMPILE` path needs ops 8–14 on a test chain. Options: **(a)** the order as listed: the contract
@@ -1216,7 +1152,7 @@ Codex review unless marked) it came from.
   | `mtxPoolDepositHidden` and its `UAEnvelope` twin | op-1 class (PQZL, split PQZL, PQZH value), auditor leg, delivery empty or populated, `poolAssocStep()` 1 under `CHAIN_DERIVED`, depositor key class |
   | `mtxPoolDepositComplete` | `hashMatrix`, `poolAssocStep()` 2, the first insert, verification path and verifier shape |
   | `mtxPoolDepositPublic` | `CHAIN_DERIVED`, delivery, depositor key class |
-  | `mtxPoolWithdraw` | flags `A`, `C`, `L`; the terminal spend |
+  | `mtxPoolWithdraw` | flags `A`, `C`, `L` |
   | `mtxPoolWithdrawHidden` | `C`, `U`, opening token |
   | `mtxPoolWithdrawStepA`, `mtxPoolWithdrawStepB`, `mtxPoolLink` | `A`, `C`, `L`, `U`, opening token, verification path and verifier shape |
   | `mtxPoolRagequit` | payout public or hidden, `C`, opening token, depositor key class |

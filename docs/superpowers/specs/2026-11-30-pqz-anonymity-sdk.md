@@ -4,11 +4,14 @@
 design, split by layer (owner 2026-12-01); the overview, [2026-11-30-pqz-anonymity.md](2026-11-30-pqz-anonymity.md),
 holds the rulings, security, privacy, the vectors, the node and verifier-service requirements (§19) and the open
 questions. Rule ids and section numbers are the design's, unchanged. PQZ ≠ Zether.
+**Layer order** (owner 2026-12-01, correcting ARCH-POS-22's list: the mathematics is below the contract): L0 core
+→ L1 verification → L2 contract → L3 `ua-rs` → L4 SDK → app cores → CLI, bindings, clients; the node a side
+service.
 
 - **Consumes (the layer below):** [`ua-rs`](2026-11-30-pqz-anonymity-ua-rs.md)'s derivations, proving, signing,
   sealing and assembly (PQP-112 … PQP-115); the [contract](2026-11-30-pqz-anonymity-contract.md)'s entries, views,
   ordered pages and errors (§6, PQP-42) through `scaas-rpc`, and its gas figures (§10); the
-  [prover](2026-11-30-pqz-anonymity-prover.md)'s `max_proof_len` (§10); the node's job API and gateway (overview §19)
+  [core](2026-11-30-pqz-anonymity-core.md)'s `max_proof_len` (§10); the node's job API and gateway (overview §19)
   and the verifier service's API (the verifier-service spec), as their client.
 - **Offers (the layers above):** the calls of PQP-116 with their named refusals, the note states and records of
   PQP-117, quotes priced by PQP-118, events by subscription; the client behaviour of §20.
@@ -256,7 +259,7 @@ and completes from a fresh install with the seed alone, **for a self-deposit and
 F-4). **Note recovery** (Codex ALL-8): the starting points are every own deposit (`ρ` and `v` rebuilt: hidden from the
 credit, public the denomination; the leaf checked in the leaf pages) **and every received note**, the authenticated
 deliveries of PQP-92's scan, **spent or not**. Each note's line is followed locally: its `nf` (the mode's nullifier at
-its leaf index) is matched in the `poolSpends` pages; a terminal spend (`kind` bit 7) or a ragequit ends the line;
+its leaf index) is matched in the `poolSpends` pages; a ragequit ends the line;
 otherwise the change leaf is `leaves[changeIndex]` with `v′ = v − w − fee − feeB − feeL` (`w` from the record, a hidden
 payout's `w` from its blob by its re-derived randomness, or from `wMemo` in the two-step form; every fee the spend
 carried) and the mode's change rule: `LINEAGE`, and a `CREATOR` change kept, owner `a`, `ρ′` from the spender's own
@@ -406,11 +409,7 @@ stay local: dropped, no read keyed by the note, nothing sent back.
 user's own account (a relayer, any open node); on an `OFFCHAIN` token binds a relayer in every withdraw (its
 `poolNoteOut` request is signed by the relayer, so the recipient need not link itself early; review E-14); uses the
 newest root and one fee schedule; sets `β = 1` on a `CREATOR` deposit for another owner and writes the creator memo of
-every delivery; **never changes an approved payment on `TreeFull`** (Codex ALL-9, the Zether anonymity spec's ZAP-69 rule): it confirms a full
-tree from canonical state (`nextIndex + reservedLeaves = 2^32`, read under ARCH-POS-15), re-proves as terminal without
-asking only an already-approved zero-change exit with identical terms whose approval showed that it lands as terminal
-and marks the note exhausted, and returns `TreeFull` to the caller for every other spend (a full exit then needs a new
-approval showing the payout `v − fee` and the output that vanishes); **shows a received `CREATOR` note as revocable** by
+every delivery; **shows a received `CREATOR` note as revocable** by
 its label's depositor (named, from the deposit record)
 until it has left the pool, never as settled money (review E-4); holds unrequested notes (a delivery to an address it
 gave no request for) apart and never sweeps them with others, so a duster cannot link its payee's spends (review E-12
@@ -827,7 +826,7 @@ does not match):
 | step 2 alone (resume, recovery) | `pqz_anon_deposit_complete` | token, deposit number | the leaf index | none: it waits (PQP-91) |
 | a submitter's handoff (PQP-94) | `pqz_anon_request_auth` | the retained request inputs | the five fields to attach | `HandoffMismatch` (another deposit, leaf or statement), `ProofNotValid` |
 | public deposit | `pqz_anon_deposit_public` | token, denomination, payee | deposit number, leaf index | `AnonRequestForeign`, `KemHashMismatch` |
-| withdraw (public, merged, two-step, linked; the form from `poolWithdrawForm()` and the link) | `pqz_anon_withdraw` | token, note, recipient, payout (a public amount, or a hidden credit with the recipient's request), relayer and fee schedule | one operation over its one to three transactions | `AnonContinuationUnfit` (§10), `PayoutBundleRequired` (a note-only request for a hidden payout, PQP-90), `PayoutBundleMismatch` (PQP-92), `TreeFull` returned as PQP-93 says |
+| withdraw (public, merged, two-step, linked; the form from `poolWithdrawForm()` and the link) | `pqz_anon_withdraw` | token, note, recipient, payout (a public amount, or a hidden credit with the recipient's request), relayer and fee schedule | one operation over its one to three transactions | `AnonContinuationUnfit` (§10), `PayoutBundleRequired` (a note-only request for a hidden payout, PQP-90), `PayoutBundleMismatch` (PQP-92) |
 | ragequit | `pqz_anon_ragequit` | token, note, payout (public or hidden) | operation | `AnonExitUnfit` (priced with the depositor's key class and the quorum, §10) |
 | scanning | `pqz_anon_scan`, `pqz_anon_notes` | token | notes and their states (PQP-117) | — |
 | a replacement opening | `pqz_anon_import_opening` (payee), `pqz_anon_resend_opening` (payer: the opening sealed to the request's custody version, PQP-39) | token, the opening or the delivery's position | the merged note; the bytes for any off-chain channel | `OpeningRefused` (local only, PQP-92) |
@@ -843,7 +842,7 @@ usable (PQP-105), the auditor's verified link evidence (PQP-36), the checkpoints
 openings (the vault, outside seed-only recovery) and unrequested notes, apart. **Note states** shown by
 `pqz_anon_notes`: spendable; pending (in the sink, waiting for step B or the link, waiting with a named node reason);
 revocable (`CREATOR`, by the named depositor); excluded, or no verified witness, with its exit (PQP-38); unrequested;
-a duplicate nullifier (PQP-93); exhausted (a terminal spend). **Reads** go through `scaas-rpc` with its node list
+a duplicate nullifier (PQP-93). **Reads** go through `scaas-rpc` with its node list
 ([ARCH-POS-15](../../decisions.md#ARCH-POS-15)): every read that feeds a decapsulation, an acceptance or a recovery under
 the decryption-read rule ([CLI-SDK-10](../../clients/scaas-sdk.md#CLI-SDK-10), PQP-92), whole ordered pages and reads
 keyed by the reader's own UA only; writes send the same signed bytes to every gateway chosen; verifier requests follow

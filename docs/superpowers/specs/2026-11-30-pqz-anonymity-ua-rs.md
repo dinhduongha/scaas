@@ -4,16 +4,19 @@
 2026-12-01); the overview, [2026-11-30-pqz-anonymity.md](2026-11-30-pqz-anonymity.md), holds the rulings, security,
 privacy (§13), the vectors (§15) and the controller calls. Rule ids and section numbers are the design's, unchanged.
 PQZ ≠ Zether.
+**Layer order** (owner 2026-12-01, correcting ARCH-POS-22's list: the mathematics is below the contract): L0 core
+→ L1 verification → L2 contract → L3 `ua-rs` → L4 SDK → app cores → CLI, bindings, clients; the node a side
+service.
 
 - **Consumes (the layer below):** the [contract](2026-11-30-pqz-anonymity-contract.md)'s typed structs and typehashes
   (PQP-109) and the router op of [CTR-GOV-34](../../decisions.md#CTR-GOV-34), its purposes and signer checks (§6: `PURPOSE_PQZ_POOL`, `UAPqzHolder`), op 1's `PqzAuth`, the
-  payment KEM record (PQP-80) and the delivery record (PQP-81); the [prover](2026-11-30-pqz-anonymity-prover.md)'s
+  payment KEM record (PQP-80) and the delivery record (PQP-81); L0's ([core](2026-11-30-pqz-anonymity-core.md))
   `pqz-stmt` builders and `pqz-ffi` `prove` per op 8–14 (PQP-111); the verifier-service request
   (`PqzVerifyRequest`, VS-2, VS-3); the vectors (PQP-119).
 - **Offers (the layers above):** the seed derivations of PQP-90 and PQP-64 inside the key worker, proving through its
   `pqz` facade with witnesses that never leave it, the signatures of PQP-112 and PQP-113, the sealing and opening of
   PQP-81, the terms shown before each signature (PQP-114), and the calls every `ua-*` wrapper exposes (PQP-115).
-- **Build when:** the prover layer is merged (PQP-107).
+- **Build when:** L2, the contract layer, is merged (PQP-107).
 
 ## 9. Key classes and the payout's randomness (part of §9; SPECIFIED)
 
@@ -143,7 +146,7 @@ rules:
 The unsigned spends (withdraws, step A, step B, the link) are approved, not signed: the SDK's confirmation
 ([CLI-SDK-09](../../clients/scaas-sdk.md#CLI-SDK-09)) shows the recipient, the amount (or "hidden" with its value), every
 fee (`fee`, `feeB`, `feeL`) and its recipient, the relayer, the number of transactions (one; two with step B or the
-link; three, PQP-36), under `CREATOR` the kept or passed change, and PQP-93's terminal-spend statement.
+link; three, PQP-36), and under `CREATOR` the kept or passed change.
 
 <a id="PQP-115"></a>**PQP-115 — The signer's surface and its wrappers.** `ua-rs` exports, under its `pqz` feature and
 per set (`pqz-set-<set>`): the builders and digests of every struct of PQP-109, of `UAPqzPoolExclude` (CTR-GOV-34) and of `PqzPoolCustody`; the

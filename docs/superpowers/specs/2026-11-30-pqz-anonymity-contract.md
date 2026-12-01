@@ -1,27 +1,29 @@
-# PQZ anonymity: the contract layer
+# PQZ anonymity: L2, the contract layer
 
-**Status:** SPECIFIED; nothing built; every relation, hash and statement it uses is **UNAUDITED**. One layer of the PQZ
-anonymity design, split by layer (owner 2026-12-01); the overview,
-[2026-11-30-pqz-anonymity.md](2026-11-30-pqz-anonymity.md), holds the rulings (§1), the scope (§2), the hash and the
-note (§5), security, privacy, vectors, flows, controller calls (§17) and open questions (§18). Rule ids and section
-numbers are the design's, unchanged. PQZ ≠ Zether.
+**Status:** SPECIFIED; nothing built; every relation, hash and statement it uses is **UNAUDITED**. Layer L2 of the PQZ
+anonymity design (owner 2026-12-01: one file per layer); the overview,
+[2026-11-30-pqz-anonymity.md](2026-11-30-pqz-anonymity.md), holds the rulings (§1), the scope (§2), security, privacy,
+vectors, flows, controller calls (§17) and open questions (§18). Rule ids and section numbers are the design's,
+unchanged. PQZ ≠ Zether.
+**Layer order** (owner 2026-12-01, correcting ARCH-POS-22's list: the mathematics is below the contract): L0 core
+→ L1 verification → L2 contract → L3 `ua-rs` → L4 SDK → app cores → CLI, bindings, clients; the node a side
+service.
 
-- **Consumes (the layer below):** the hash generator's Solidity outputs per set and `hashMatrix` (PQP-10, PQP-11); on a
-  `PRECOMPILE` token the PQZ precompile's ops 8–14 with their ids, opTags and lengths
-  ([prover](2026-11-30-pqz-anonymity-prover.md): PQP-50, PQP-51, §7.7), on an `OFFCHAIN` token a verifier UA's verdict
-  (PQP-60); the PQZ token and op 1 ([CTR-PQZ-07](../../contracts/pq-zero-knowledge.md#CTR-PQZ-07),
-  CTR-PQZ-21, CTR-PQZ-29, CTR-PQZ-40), the registry's `requireAuthorized` and scoped key records
-  ([CTR-UA-23](../../contracts/accounts.md#CTR-UA-23), CTR-UA-42, CTR-UA-43), the GovernanceRouter (CTR-GOV-28) and its
-  op `mtxPqzPoolExclude` ([CTR-GOV-34](../../decisions.md#CTR-GOV-34)), which must land before or with this layer
-  (owner 2026-12-01: in the contract release before the pre-freeze tag, with the next testnet reset, a new router
-  address, since the factory takes its router once; CTR-GOV-34); the vectors of §15 (PQP-119).
+- **Consumes (the layers below):** L1 ([verify](2026-11-30-pqz-anonymity-verify.md)): on a `PRECOMPILE` token the
+  precompile's ops 8–14, ids, opTags and lengths (PQP-50, PQP-51, PQP-53), on an `OFFCHAIN` token a verifier UA's verdict
+  (PQP-60); L0 ([core](2026-11-30-pqz-anonymity-core.md)): the hash and the note (§5) with the generator's Solidity
+  outputs (PQP-10, PQP-11), each statement's layout (§7); the PQZ token and op 1
+  ([CTR-PQZ-07](../../contracts/pq-zero-knowledge.md#CTR-PQZ-07), CTR-PQZ-21, CTR-PQZ-29, CTR-PQZ-40), the registry's
+  `requireAuthorized` and scoped key records ([CTR-UA-23](../../contracts/accounts.md#CTR-UA-23), CTR-UA-42, CTR-UA-43),
+  the GovernanceRouter (CTR-GOV-28) and its op `mtxPqzPoolExclude` ([CTR-GOV-34](../../decisions.md#CTR-GOV-34)), which
+  must land before or with this layer (owner 2026-12-01: in the contract release before the pre-freeze tag, with the next
+  testnet reset, a new router address, since the factory takes its router once); the vectors of §15 (PQP-119).
 - **Offers (the layers above):** the entries of §6 with named parameters, checks in order and named errors; their
-  typed structs and pinned typehashes (PQP-109); the direct entry `poolExclude` the router op of PQP-110 forwards to; the statement views of PQP-61; the views, ordered pages and
-  events of PQP-42; the payment KEM record space (PQP-80) and the delivery record (PQP-81); the gas figures of §10.
-- **Build when:** the hash generator (PQP-10) is merged and the router op of CTR-GOV-34 is merged or lands with this layer; this is the
-  bottom layer (PQP-107). It merges with its tests
-  that need no proof; its proof-carrying tests land with the prover layer's merge (owner 2026-12-01, the overview's
-  §18 Q10).
+  typed structs and pinned typehashes (PQP-109); the direct entry `poolExclude` the router op of PQP-110 forwards to;
+  the statement views of PQP-61; the views, ordered pages and events of PQP-42; the payment KEM record space (PQP-80)
+  and the delivery record (PQP-81); the gas figures of §10.
+- **Build when:** L1 is merged and the router op of CTR-GOV-34 is merged or lands with this layer; the proof-carrying
+  tests run from the start (owner 2026-12-01, build order (b)).
 
 ## 3. The token property and its creation options (SPECIFIED)
 
@@ -117,16 +119,14 @@ proof, a note or a nullifier of one pool is void in another.
 <a id="PQP-7"></a>**PQP-7 — The note tree.** One append-only tree of depth 32 (PQP-11's compression): `nextIndex` (an
 insert at `2^32` reverts `TreeFull()`, in the reference code too: hash review CF-9), `frontier[32]`, every leaf in state
 (`leaves[i]`, two slots: a wallet rebuilds a path from state alone), and a ring of the last 30 roots (`roots[30]`,
-`rootCount`). **Capacity** (Codex ALL-9, the rule of the Zether anonymity spec's ZAP-69 taken over): `reservedLeaves` counts the
+`rootCount`). **Capacity** (Codex ALL-9): `reservedLeaves` counts the
 sink credits not yet consumed; step 1 reserves a slot (`nextIndex + reservedLeaves < 2^32`, else `TreeFull()`, before
 the debit) and step 2 consumes it, so a funded step 1 always has its leaf; a public deposit and every withdraw with a
 change need a free slot (`nextIndex + reservedLeaves < 2^32`). **The tree is full** when `nextIndex + reservedLeaves =
-2^32`; then a withdraw (public, merged, step A) is **terminal**: `changeLeaf = 0^8`, which the relation accepts only with
-a zero change and, under `CREATOR`, a zero `vMemo` (§7.3's is-zero gadget), the contract inserts nothing and sets bit 7
-of the nullifier record's `kind` (`changeIndex` 0), and its `delivery` is empty (`PoolFieldForMode()`). Before the tree
-is full `changeLeaf = 0^8` reverts `PoolChangeLeafZero()` (a terminal spend marks a full withdraw, which the always
-inserted change hides); at a full tree a non-zero `changeLeaf` reverts `TreeFull()`. So every note, a delivered
-`LINEAGE` note included, still exits in full by its owner's proof; ragequit inserts nothing and is unchanged. The empty subtrees `z_0 = 0^8`, `z_(h+1) = C(z_h, z_h)` are code constants; `root()` before the first insert
+2^32`: then deposits and every withdraw (each inserts a change) revert `TreeFull()`, and ragequit, which inserts
+nothing, stays open. A stated limit, not a mechanism: 2^32 inserts are ≈ 1.2 × 10^16 gas (≈ 74 years of full 60 M blocks at 12 s), unreachable in practice; the earlier
+terminal spend is dropped with its circuit gadget, record bit, SDK rule and tests (owner 2026-12-01, the
+contract-layer review's B-14). The empty subtrees `z_0 = 0^8`, `z_(h+1) = C(z_h, z_h)` are code constants; `root()` before the first insert
 is `z_32`, written into the ring at creation (CF-2). A root is known when it is one of the last `min(rootCount, 30)`
 pushed; every insert pushes one.
 
@@ -142,10 +142,10 @@ statement as two field words `be64(salt[0:8]) mod q`, `be64(salt[8:16]) mod q`.
 |---|---|---|---|
 | deposit | `depositNo` (`depositCount`, from 0; `depositCount < 2^32`, else `PoolDepositsFull()`, so `n < q` at every set: hash review CF-8, review F-7) | `depositor bytes32`, `entryRef bytes32` (hidden), `salt bytes16`, `sendCounter uint64` and `keyVersion uint64` (hidden: the depositor's at step 1, for recovery, review A-18), `commitment PqzPoolDigest` (hidden: `c`, PQP-20; public: the precommitment `p`, PQP-24: a delivery's anchor, PQP-81), `leafIndex uint32`, `source uint8` (1 hidden, 2 public), `status uint8` (1 in the sink, 2 in the tree), `denomination uint64` (public), `excluded bool` | step 1 / public deposit; step 2 sets `leafIndex`, `status` |
 | deposits of a UA | `(depositor, i)` | `depositNo` | the same: `poolDepositCount(ua)`, `poolDepositAt(ua, i)`, for recovery from state |
-| nullifier | `keccak256(nf)` | `kind uint8` (1 withdraw, 2 ragequit, 3 step A; bit 7 a terminal spend, PQP-7), `changeIndex uint32`, `w uint64` (public, else 0), `fee uint64`, `salt bytes16`, `outBlob address` (a hidden payout's op blob, else 0), `vMemo` (two field words, `CREATOR` only, PQP-33); with the link, `recipient` and `feeRecipient` (paid by the link, PQP-29) | withdraw, ragequit; two to four slots |
+| nullifier | `keccak256(nf)` | `kind uint8` (1 withdraw, 2 ragequit, 3 step A), `changeIndex uint32`, `w uint64` (public, else 0), `fee uint64`, `salt bytes16`, `outBlob address` (a hidden payout's op blob, else 0), `vMemo` (two field words, `CREATOR` only, PQP-33); with the link, `recipient` and `feeRecipient` (paid by the link, PQP-29) | withdraw, ragequit; two to four slots |
 | step A | `keccak256(nf)` (two-step form only) | `cw`, `recipient`, `wMemo bytes8`, `feeB uint64`, `auditorEpoch uint32` (the auditor of the obligation, Codex ALL-14), `consumed` (the salt is the nullifier record's) | step A; step B consumes |
 | completion log | position `completionCount` (from 0) | `completedDeposit[i]`, the `depositNo` of the `i`-th step 2 to land (`uint32`, packed 8 to a slot), so every reader learns in one append-only order which deposits completed, the association insert behind its cursor included (Codex R2-9; PQP-92) | step 2 |
-| spend log | position `spendCount` (from 0) | `spendKey[i]`, the full nullifier key `keccak256(abi.encode(nf))` (one slot), and `spendEvent[i]`, one byte per entry packed 32 to a slot (1 withdraw, 2 ragequit, 3 step A, 4 link landed, 5 step B landed; bit 7 terminal), so a wallet follows its own spends in ordered pages and `poolSpends` reads each entry's records by its key (Codex ALL-7; RR-6: a 31-byte prefix does not name the mapping slot; PQP-92) | every withdraw, ragequit, step A, link and step B |
+| spend log | position `spendCount` (from 0) | `spendKey[i]`, the full nullifier key `keccak256(abi.encode(nf))` (one slot), and `spendEvent[i]`, one byte per entry packed 32 to a slot (1 withdraw, 2 ragequit, 3 step A, 4 link landed, 5 step B landed), so a wallet follows its own spends in ordered pages and `poolSpends` reads each entry's records by its key (Codex ALL-7; RR-6: a 31-byte prefix does not name the mapping slot; PQP-92) | every withdraw, ragequit, step A, link and step B |
 | delivery | `deliveryCount` | `leafIndex uint32` (`2^32 − 1` while a hidden deposit is in the sink: then the deposit record's), `depositNo uint64` (the token's for a deposit; `2^64 − 1` for a withdraw's change), `pointer address` (SSTORE2 of the record, PQP-81) | step 1, the public deposit, withdraws (no on-chain resend, PQP-39) |
 | association (`CHAIN_DERIVED`) | — | a second depth-32 tree of `H_5(label)` at index `depositNo`, `assocRoots[30]`, `assocEpoch`; where `poolAssocStep() = 1` a frontier (deposits land in `depositNo` order), where 2 every node on an inserted leaf's path **level 0 (the leaf) included** (two slots each, keyed by level and index): one rule `nodeAt(h, i)` = the stored node, or the empty subtree `z_h` when unwritten, for inserts and exclusions alike (Codex ALL-11: two adjacent deposits completing out of order need the first one's leaf as the second's level-0 sibling), since step 2s land in any order; where 1 the leaves are derivable from the deposit records (inserted iff admitted and not excluded) | step 1 (1) or step 2 (2), public deposit, exclusion |
 | association (`NAMED_ASP`) | — | `aspRoots[30]`, `aspSeq` | `mtxPoolPostAspRoot` |
@@ -362,13 +362,13 @@ send needs a new proof (review E-16). Checks, in order: `relayer ≠ 0` ⇒ `msg
 the fee rules (§6: `fee` and, with the link, `feeL` at most `maxFee` here, Codex RR-1); `amount + fee + feeL < 2^64`
 (`PoolAmountRange()`); `linkCommit` and `feeL` zero iff the token has
 no link (`PoolFieldForMode()`); `recipient` not a reserved id (PQP-5) and the public payout's destination checks (§6;
-Codex ALL-6); the change against capacity (PQP-7: a non-zero `changeLeaf` needs a free slot, a zero one a full tree);
+Codex ALL-6); a free slot for the change (PQP-7, `TreeFull()`);
 `root` known
 (`UnknownRoot()`); under `CHAIN_DERIVED` / `NAMED_ASP` `aspRoot` in the association window of the current epoch
 (`UnknownAspRoot()`), else zero (`PoolNotCanonical()`); the nullifier unspent (`NullifierSpent()`); on kinds 12 / 13
 the recipient passes `_regReceiver` (§6; no freeze check, review A-4); the statement (§7.3) and
 the proof; the delivery well formed. Effects: the nullifier record, the spend log entry (PQP-9), the change leaf
-inserted (a zero change too, so a full withdraw looks like a partial one; at a full tree nothing, PQP-7), `amount`
+inserted (a zero change too, so a full withdraw looks like a partial one), `amount`
 public units to `recipient` and `fee` to `feeRecipient` out of `SHIELD_POOL` (as `mtxUnshield` pays its `recipient`),
 `totalShielded −= amount + fee`, the delivery. **With the link** (PQP-36) **nothing is paid here** (Codex ALL-4: a
 positive `fee`, unbounded where `maxFee = 0`, could otherwise carry the whole note out before the link): the link record
@@ -394,8 +394,7 @@ struct PqzPoolOutput { bytes u; bytes vRecipient; bytes vAuditor; PqzOpening ope
 The merged form has no association root and no link (PQP-3). `vAuditor` is present iff `auditorMode ≠ NONE` (PQP-35);
 the openings are present iff the token is an opening token
 ([CTR-PQZ-40](../../contracts/pq-zero-knowledge.md#CTR-PQZ-40)), `openingsHash = keccak256(abi.encode(openingTo,
-openingAuditor))` (0 otherwise). Checks: as PQP-26 (without the association and link checks; at a full tree terminal,
-PQP-7), plus **op 1's credit checks for the recipient** (review A-9): a registered PQZ holder whose current key version at the token's scope is
+openingAuditor))` (0 otherwise). Checks: as PQP-26 (without the association and link checks), plus **op 1's credit checks for the recipient** (review A-9): a registered PQZ holder whose current key version at the token's scope is
 `recipientKeyVersion` (`AccountNotRegistered(ua)`, `StaleKeyVersion`), `PqzhHolderKind`, `recipient ≠ auditorUA` when
 `vAuditor` is present (`AuditorAsParty`), `u` not all zero (`ZeroU`), `_regReceiver` on kinds 12 / 13 (§6); `out`'s lengths the
 set's (`BadPayload()`), `openingsHash` matching. Effects: as PQP-26, except the payout is a PQZ credit (review A-10): one
@@ -433,7 +432,7 @@ payout, accepted); **the
 auditor of the obligation is fixed here** (Codex ALL-14): the step-A record keeps `auditorEpoch`, and `AuditorAsParty`
 is decided against that epoch's auditor UA (`auditorUAs[epoch]`, CTR-PQZ-43), so a replacement between the steps
 neither strands step B nor turns the recipient into its own auditor; the key version is read at step B; effects: the
-nullifier spent, the spend log entry, the change inserted (at a full tree nothing, PQP-7), `fee` paid (with the link:
+nullifier spent, the spend log entry, the change inserted, `fee` paid (with the link:
 nothing, the link pays it, as PQP-26), the step-A record (`cw`, `recipient`, `wMemo`, `feeB`, `auditorEpoch`; the salt
 in the nullifier record).
 `feeB` (review A-6) is in step A's conservation (`w + fee + feeB + v′ = v`, §7.3) and leaves `SHIELD_POOL` at step B, so

@@ -544,6 +544,8 @@ Change (owner 2026-11-24, agreed): security and cryptography are two dimensions 
 Change (owner 2026-12-01; owner: yes): **layer coverage.** A spec that adds or changes an entry point covers every layer it reaches, bottom-up (contract → prover → `ua-rs` → SDK → CLI, bindings, clients; the node and the verifier service as side services), each layer naming its interface to the layer below; every layer up to the SDK is specified, higher ones may be frames, a layer left out is PLANNED with its reason. A review checks coverage first; a layer left out without a reason is a P2. Layers are reviewed bottom-up, each clean before the next, and no layer is built while its spec is missing. **Why:** the anonymity-pool specs reached review with the contract and prover layers written and `ua-rs` (typed signing of the new entries, display, bindings) and most of the SDK missing; no brief had asked whether the spec was complete across layers.
 Change (owner 2026-12-01; owner: yes): the layer list completed: the contract layer is EVM and each other family (or PLANNED with its reason, one rule on every chain); the prover layer includes the chain-side precompile (`pqz-core/nethermind`) where a mode uses it; `ua-rs` stands with the other signers; app cores (`pqvault-core`, `pqchat-core`, …) sit between the SDK and the clients; two requirements cross every layer: the vectors with `clientkeys` as the one source of bytes, and operations (deploy scripts, the factory catalogue release, a gas row for each new entry). The AI audit rounds (ARCH-POS-14) apply the same list: before a round, the units are mapped to the layers of the code at the tag, and a layer of shipped code no unit covers goes to the owner.
 
+Change (owner 2026-12-01; owner: yes): **the layer order corrected: the mathematics is below the contract.** Bottom-up: L0 core mathematics (`pqz-core`: `pqzh`'s relations and circuits, `stmt`'s statement builder, the transcripts, the hash constants, prove and verify, the vectors; `zether-prover`'s circuits) → L1 verification (the chain-side precompile `pqz-core/nethermind` through `pqz-ffi` for `PRECOMPILE`, the verifier service for `OFFCHAIN`, both over L0's verify; a design verified by an existing chain precompile, as Zether by EIP-2537, has no L1 of its own) → L2 the contract (EVM and each other family) → L3 `ua-rs` and the other signers → L4 the SDK → app cores → CLI, bindings, clients; the node and the verifier service are specified as side services. Builds follow the same order, each layer built once the one below is merged and reviewed clean (the anonymity designs' build order (b), PQP-107, ZAP-71).
+
 <a id="ARCH-POS-23"></a>
 ### ARCH-POS-23 — Every mutant runner goes through `scripts/mutant_guard.py`
 - old: — · status: current · owner: yes · date: 2026-11-24 · normative: decisions.md#ARCH-POS-23 · superseded-by: —
@@ -1274,6 +1276,21 @@ Change (owner 2026-12-01, the PQZ anonymity design's contract-layer review, `scr
   goes to the payout's recipient, which receives the full value; nothing is burned and the payment lands (review A-11,
   option (b)).
 - **`poolExclude` kept as specified**, under `CHAIN_DERIVED` only.
+
+Change (owner 2026-12-01, the same review's second set of answers; status: SPECIFIED in both designs' contract layers):
+- **Ruling 9, the Zether design too:** kinds 10 / 11 take any association mode, `CHAIN_DERIVED` requires `CREATOR`, and a
+  deposit is admitted by the token's own sender and receiver rules, as the PQZ design's kinds 12 / 13 (one rule on every
+  chain; replaces the Zether reading kept in the Change above).
+- **No terminal spend at a full tree**, in both designs: the tree holds 2^32 leaves (≈ 1.2 × 10^16 gas of inserts,
+  ≈ 74 years of full 60 M blocks), unreachable in practice; at a full tree deposits and withdraws revert `TreeFull` and
+  ragequit stays open, a stated limit; the mechanism (circuit gadget, record bit, SDK rule) and its tests are removed.
+- **Zether relay and sink, confirmed:** every Zether pool entry is a direct call, none on `mtxSelectors()` /
+  `_uaAllowed` (the hidden deposit's relayer paid by `t.beneficiaryUA`, the rest at fee 0); the sink keeps no aggregate
+  account, each deposit's own record `R` holding its credit.
+- **Layers and build order:** L0 core mathematics → L1 verification (the precompile, the verifier service; Zether:
+  EIP-2537, no layer of its own) → L2 contract → L3 `ua-rs` → L4 SDK → app cores → CLI, bindings, clients (ARCH-POS-22's
+  Change of the same day); build order (b), replacing (a): the contract layer is built after L0 and L1, with its
+  proof-carrying tests and the Zether verifying-key libraries from the start.
 
 <a id="ARCH-POS-32"></a>
 ### ARCH-POS-32 — A round's end-of-round full matrix runs on CI by manual dispatch; the machine runs only what CI lacks

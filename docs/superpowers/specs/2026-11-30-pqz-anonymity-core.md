@@ -1,18 +1,88 @@
-# PQZ anonymity: the prover layer (`pqz-core` and the precompile)
+# PQZ anonymity: L0, the core mathematics (`pqz-core`)
 
-**Status:** SPECIFIED; nothing built; every relation, hash and statement is **UNAUDITED**. One layer of the PQZ anonymity
-design, split by layer (owner 2026-12-01); the overview, [2026-11-30-pqz-anonymity.md](2026-11-30-pqz-anonymity.md),
-holds the rulings, the hash and the note (§5, PQP-10 … PQP-12) and the vectors (§15). Rule ids and section numbers are
-the design's, unchanged. PQZ ≠ Zether.
+**Status:** SPECIFIED; nothing built; every relation, hash and statement is **UNAUDITED**. Layer L0 of the PQZ anonymity
+design (owner 2026-12-01: one file per layer); the overview, [2026-11-30-pqz-anonymity.md](2026-11-30-pqz-anonymity.md),
+holds the rulings and the vectors (§15). Rule ids and section numbers are the design's, unchanged. PQZ ≠ Zether.
+**Layer order** (owner 2026-12-01, correcting ARCH-POS-22's list: the mathematics is below the contract): L0 core
+→ L1 verification → L2 contract → L3 `ua-rs` → L4 SDK → app cores → CLI, bindings, clients; the node a side
+service.
 
-- **Consumes (the layer below):** the [contract](2026-11-30-pqz-anonymity-contract.md)'s statements as the token builds
-  them (§6's sources, the statement views of PQP-61), its `ctx` structs (PQP-109) and the set's parameters
-  (`pqz-core/params/sets/`); the hash generator's Rust outputs (PQP-10).
-- **Offers (the layers above):** per op 8–14, `pqz-stmt`'s statement builder from named fields and its canonical
-  decoder, `pqz-ffi`'s `prove` and `verify`, `pqz-offchain`'s verify for the verifier service and the node, the pool
-  ids and `max_proof_len(relation, set, matrix)` (§10), the precompile's ops (PQP-50); the vectors of PQP-119.
-- **Build when:** the contract layer is merged (PQP-107; the contract's proof-carrying tests land with this layer's
-  merge, owner 2026-12-01, the overview's §18 Q10).
+- **Consumes:** nothing below it (the bottom layer): the set parameters (`pqz-core/params/sets/`) and the hash
+  generator's outputs (PQP-10).
+- **Offers (the layers above):** the hash and the note (§5), every relation and its statement layout (§7), the
+  transcripts, `pqz-stmt`'s builders and canonical decoder, `pqzh`'s circuits, `pqz-ffi`'s `prove` and `verify` per op
+  8–14 (PQP-52), the pool ids and `max_proof_len(relation, set, matrix)` (§10), the vectors of PQP-119: to L1
+  ([verification](2026-11-30-pqz-anonymity-verify.md)), which verifies through `pqz-ffi`; to L2 (the
+  [contract](2026-11-30-pqz-anonymity-contract.md)), which supplies each statement word from its state (PQP-40); to L3
+  ([`ua-rs`](2026-11-30-pqz-anonymity-ua-rs.md)), which proves through its `pqz` facade over `pqz-ffi`.
+- **Build when:** first (L0; owner 2026-12-01, build order (b)).
+
+## 5. The hash and the note (SPECIFIED)
+
+<a id="PQP-10"></a>**PQP-10 — The permutation per set**, as built and measured in the spike (hash note §3–§5; generator
+`gen_params.py`, constants and checks unchanged by this spec): width 16 over the set's `F_q`, S-box `x^3`, Poseidon2's
+layout with internal layer `J + diag(μ)`, initial external layer included.
+
+| Set | `q` | `hashMatrix = 0`: Cauchy MDS `(R_F, R_P)` | `hashMatrix = 1`: Poseidon2 matrix `(R_F, R_P)` | Constants label |
+|---|---|---|---|---|
+| `n2304-kmax4096` (design set) | 61,275,424,977,257 (46 bits) | (10, 35), 195 S-boxes | (14, 35), 259 | `SCAAS-POOL-HASH-Q46-T16-X3-V0` / `…-X3-P2-V0` |
+| `n2560-kmax16384` | 2^50 − 42,310,535 | (10, 38), 198 | (14, 38), 262 | `…-Q50-…` |
+| `n2048-kmax1024` | 2^42 − 215 | (10, 32), 192 | (14, 32), 256 | `…-Q42-…` |
+| `n2816-kmax65536` | 2^54 − 327 | none (`gcd(3, q − 1) = 3`) | none | — |
+
+Constants by the generator from `SHAKE256(L ‖ "/rc" | "/me" ‖ be32(k) | "/mu" ‖ be32(k) | "/iv")` with rejection
+sampling, the Cauchy matrix and `μ` accepted only when the characteristic polynomial of every power `M^i`,
+`i ≤ max(2t, R_P)`, is irreducible of degree 16 (no invariant subspace); `M_4` of the variant checked MDS mod `q`. The
+generator moves into `pqz-core/params/sets/` beside `gen_set.py`, writes the Rust and Solidity outputs per set and variant
+(PQZH has no C core), and its `--check` (byte-identical regeneration and the Python cross-check of
+every vector row, tagged compressions included) joins CI. Hand edits of the outputs are refused as for `PqzSet.sol`.
+**Review** (owner 2026-11-30, ARCH-POS-31 Change, review F-9): the review before this spec is the AI review (Fable's of
+the study, Codex's of the study, its parameters, generator and implementations; hash note §8.1); an external
+cryptanalysis review of both variants is a gate before `scaas-mainnet` only, with the other production gates.
+
+<a id="PQP-11"></a>**PQP-11 — Modes and uses.** Tree node `C(l, r) = first 8 of P(l ‖ r) + l`. Sponge `H_tag(dom; m)`
+for fixed-length inputs of at most 19 words: capacity word 8 = tag, word 9 = `len(m)`, words 10–15 = `IV + dom`; rate
+8, absorb by addition, output the first 8 words (hash note §3.2). **Tagged compression** `C_tag(x, y; dom) = C(x, y + κ)`,
+`κ = (tag, 16, IV + dom)`, for a 16-word input in one permutation (owner 2026-11-30, hash review CF-1: a two-block
+sponge's generic preimage level is half the capacity's, ≈ 122 bits quantum at the design set; one permutation keeps the
+one-block level, ≈ 183 bits). Tags and uses (`π` = PQP-6; every field word `< q`):
+
+| Tag | Mode | Name | Input (words) | `dom` | Permutations |
+|---|---|---|---|---|---|
+| 3 | sponge | address `a = H_3(nk)` | `nk` (8) | 0: one static address serves every pool | 1 |
+| 7 | tagged compression | precommitment `p = C_7(a, ρ)` | 8 + 8 | `π` | 1 |
+| 1 | sponge | leaf `cm = H_1(v_lo, v_hi, β, label, p)` | 19 | `π` | 3 |
+| 10 | tagged compression | nullifier, `LINEAGE`: `nf = C_10(ρ, nk)` (the shift on `nk`) | 8 + 8 | `π` with the leaf index added to word 0 | 1 |
+| 2 | sponge | nullifier, `CREATOR`: `nf = H_2(ρ)` | 8 | `π` with the leaf index added to word 0 | 1 |
+| 6 | sponge | label `H_6(depositNo)` | 1 (`< 2^32`) | `π` | 1 |
+| 5 | sponge | association leaf `H_5(label)` | 8 | `π` | 1 |
+| 4 | sponge | amount commitment `c_w = H_4(w_lo, w_hi, ρ_w)` (step A) | 10 | `π` | 2 |
+| 8 | sponge | `CREATOR` secret chain `ρ_next = H_8(ρ)` | 8 | `π` | 1 |
+| 9 | tagged compression | `CREATOR` value pad `C_9(ρ′, nf)`, first two words | 8 + 8 | `π` with the salt's two words added to words 0, 1 | 1 |
+| 11 | tagged compression | step-1 commitment `c = C_11(p, (β, 0^7))` | 8 + 8 | `π` | 1 |
+| 12 | tagged compression | the auditor link's commitment `cl = C_12(ρ_l, (n, 0^7))` (PQP-36) | 8 + 8 | `π` | 1 |
+
+A note is `(v, β, label, a, ρ)`: `v < 2^64` as two 32-bit limbs, `β ∈ {0, 1}` the passed flag (always 0 in `LINEAGE`),
+`label` its deposit's, `a = H_3(nk)` its owner, `ρ` a per-note secret. **The precommitment `p` is new against the
+spike** (whose leaf hashed `a` and `ρ` directly): a public deposit's leaf is hashed by the contract (ruling 13), which
+must not see `a` or `ρ` (a public `ρ` gives away the `CREATOR` nullifier; a public `a` publishes a stealth recipient's
+address), so the depositor gives `p` and the contract hashes `H_1(v, β, label, p)`. With the tagged compression the
+leaf with its precommitment costs the spike's 4 permutations, and the `LINEAGE` nullifier one fewer (§10). The tags of
+the tagged compressions are never sponge tags; the three modes are one compression on different inputs (hash note §3.2,
+CF-5: `H_tag(m) = C(m, κ_8) − m` for one block), kept apart by position (fixed depth; every value read only by the one
+hash or set that consumes it) and by the **shift rule** (Fable re-review R-1): `C_tag(x, y; dom) = C(x, y + κ)` adds
+the capacity, and so the domain, to `y`, so whoever chooses `y` chooses which domain and which other hash's input the
+value lands in; `y` is chosen only by a party that knows every input of the hash, or fixed by the relation. Tag 7
+shifts `ρ` (the payer knows `a`), tag 9 shifts `nf` with the withdrawer's salt (the withdrawer knows `ρ′`), tag 10
+shifts the owner's `nk` (the payer chooses only `ρ`, the unshifted block), tags 11 and 12 shift `(β, 0^7)` and `(n,
+0^7)`, chosen by the one party that knows every input. With the old
+`C_10(nk, ρ)` a payer's `ρ = κ_3 − κ_10` made `nf = a + nk` and gave the payee's `nk` away at its first spend, and a
+`ρ` shifted by the index difference gave two notes one nullifier (R-2). Tags alone do not keep uses apart. The property
+each use needs and its level are in hash note §3.3. The SIS hash is not a mode here.
+
+<a id="PQP-12"></a>**PQP-12 — The SIS hash** (PLANNED): a precompile op a chain switches on (no per-transaction cap,
+blocks large enough for its ≈ 569 KB depth-32 path [measured, `runs/2026-11-30-fix-sis.txt`]) or off. Under the 2^24
+cap it is off, so `hashKind = 1` is refused today (PQP-2); its relations, ids and precompile op are a later spec.
 
 ## 7. Relations and their statements (SPECIFIED)
 
@@ -82,13 +152,8 @@ bits); `A1`: `H_5(label)` is a leaf under `aspRoot` (its path bits boolean, as t
 `k ∈ [0, m)` for `m` addends on the left (Codex ALL-19: the low sum of `m` limbs is below `m · 2^32`; `m` = 3 merged,
 4 public and step A, 5 step A with the link, so `k` takes three bits there), and the high limbs `Σ hi + k = v_hi` exact
 in `F_q` (at most `5 · 2^32 + 4 < q` at every set); the change `changeLeaf = H_1(v′_lo, v′_hi, β′, label, C_7(a′, ρ′;
-π))`, or **`changeLeaf = 0^8` only with `v′ = 0`** and, under `C1`, `vMemo = 0` (the terminal spend at a full tree,
-PQP-7; an is-zero gadget on the public `changeLeaf`, `z` boolean, `z = 1` exactly when `changeLeaf = 0^8`, each limb
-`z · v′_lo = z · v′_hi = 0`, under `C1` each memo word `z · vMemo_0 = z · vMemo_1 = 0`, `(1 − z) · (changeLeaf −
-H_1(…)) = 0`, ≈ 5–7 gates [estimate]; the Zether anonymity spec's ZAP-69), with `owner2 = a′ = a` and `β′ = 0` under `C0`
-(PQP-32) and PQP-33's rule under `C1`; `C1`: the ordinary memo **gated by `1 − z`**, `(1 − z) · (vMemo_j − v′_j −
-pad_j) = 0` for `j = 0, 1`, PQP-33's memo with the pad's domain from `salt` (Codex RR-4: ungated, a terminal spend
-needed both a zero memo and the pad of a zero change, which differ, so no `CREATOR` terminal exit was provable); `L1`:
+π))` (no zero-leaf alternative: the terminal spend is dropped, owner 2026-12-01, PQP-7), with `owner2 = a′ = a` and `β′ = 0` under `C0`
+(PQP-32) and PQP-33's rule under `C1`; `C1`: PQP-33's memo `vMemo_j = v′_j + pad_j` for `j = 0, 1`, the pad's domain from `salt`; `L1`:
 `label = H_6(π; n)` with `n < 2^32` and
 `linkCommit = C_12(ρ_l, (n, 0^7); π)` (PQP-36). `ctx` binds recipient, amount, relayer, fee, fee recipient, salt,
 delivery, `linkCommit`, `feeL`, chain, token and pool.
@@ -144,24 +209,7 @@ Body: `π` (state), `linkCommit` (8, the link record), `pk_a` (`N`, state), `u_l
 Aᵀr_l + e1_l`, `v_l = pk_aᵀ r_l + e2_l + Δ·d` (one leg). Layout L3. The shape of `R_NOTE_OUT` `U0` with `C_12` in
 place of `H_4`.
 
-## 8. The precompile path (SPECIFIED)
-
-<a id="PQP-50"></a>**PQP-50 — Ops.** The PQZ precompile gains ops 8 `OP_POOL_NOTE_IN`, 9 `OP_POOL_WITHDRAW` (public and
-step A), 10 `OP_POOL_WITHDRAW_HIDDEN`, 11 `OP_POOL_NOTE_OUT`, 12 `OP_POOL_RAGEQUIT`, 13 `OP_POOL_SELFTEST` and 14
-`OP_POOL_LINK` (PQP-29); input,
-output and failure rules as §9.1 there (`…01` valid, `…00` otherwise, never a revert on cryptographic failure). Before
-any cryptography it checks the `opTag` belongs to the op, the `proofSystemId` is a pool id it implements, the length is
-one of that `(op, opTag)`'s fixed lengths at the set, every field word `< q`, `1 ≤ len(proof) ≤ MAX_PROOF_PQZH`.
-
-<a id="PQP-51"></a>**PQP-51 — Ids and the self-test.** Per PQZH set and `hashMatrix`, one pool id generated by
-`gen_set.py` into `PqzSet` (`PQZH_POOL_ID_MDS`, `PQZH_POOL_ID_P2`): `keccak256("scaas/pqz/pqzh-pool/ligero-fq<log2q>-
-n<n>k<k>t<t>-<mds|p2>-keccak256-zk-proven/v1")` at the set's preset. A transcript, relation or layout change moves it,
-with new vectors in every client and a full gate. **`OP_POOL_SELFTEST`** (review A-16) returns its own digest over one
-valid and one invalid compiled-in public-ragequit pair per pool id (the smallest relation, ≈ 165 KB at the design set,
-proves the pool circuits are present as well as the merged one would), compared with `PqzSet.POOL_SELFTEST`; the PQZ
-self-test's digest (op 6, `pq-zero-knowledge.md` §9.1) and `PqzSet.SELFTEST` do not move, so a PQZ token without the property is unaffected. A pool token's
-`initialize` (PQP-2) calls op 13 and refuses a chain whose precompile lacks the relations before any value can enter a
-sink. The Nethermind plugin's start-up id check (`PqzSetIds`) learns the pool ids.
+## 8. Statement and prover code (part of §8; SPECIFIED)
 
 <a id="PQP-52"></a>**PQP-52 — `pqz-stmt` and `pqz-ffi` additions.** `pqz-stmt`: the op and opTag constants, the
 per-set length table of §7.7, the canonical decoder (field words `< q`, digests, the `ctx` word opaque), bounded by
@@ -173,11 +221,6 @@ stmt)` then PQZH Ligero v1's chain, prover randomness from fresh OS randomness h
 SDK, the self-test pairs; the precompile's fault rules apply unchanged. Every addition is in a full-gate path: the release
 runs the full gate at every PQZH set, a fuzz target per op, and an AI audit round (ARCH-POS-14); on `scaas-mainnet` only
 after the production gates.
-
-<a id="PQP-53"></a>**PQP-53 — Prices.** One chainspec row per `(op, id, stmtLen)` from the one calibration of verify
-per relation (`pool_calib`, on a quiet host, after the builder optimisation; owner rule: no other timing). Where two
-variants share a length (the ragequit's `C0` / `C1`), the row is the dearer variant's (review A-16). Until then every
-figure here uses the `R_REG` PQZH row, 3,322,000 [estimate].
 
 ## 25. Implementation homes, vectors and gate steps (SPECIFIED)
 

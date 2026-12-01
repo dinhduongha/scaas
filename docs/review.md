@@ -14,10 +14,12 @@ is **PLANNED**.
   - the AI audit rounds of [ARCH-POS-14](decisions.md#ARCH-POS-14).
 - **Reviewers.** Fable reviews every crypto spec and its code. Codex runs only when the owner asks.
 - **Layer coverage** (owner 2026-12-01). A spec that adds or changes an entry point covers every layer it reaches,
-  bottom-up: contract (EVM and each other family, or PLANNED for a family with its reason) → prover (`pqz-core`,
-  `zether-prover`, and the chain-side precompile, `pqz-core/nethermind`, where a mode uses it) → `ua-rs` and the other
-  signers → SDK → app cores (`pqvault-core`, `pqchat-core`, …) → CLI, bindings and clients, with the node and the
-  verifier service as side services. Two requirements cross every layer: the vectors (`smartcontracts/vectors/`,
+  bottom-up (order corrected by the owner 2026-12-01: the mathematics is below the contract): L0 core mathematics
+  (`pqz-core`, `zether-prover`: relations and circuits, statement builders, transcripts, hash constants, prove and
+  verify) → L1 verification (the chain-side precompile `pqz-core/nethermind` through `pqz-ffi`, and the verifier
+  service, where a mode uses them) → L2 contract (EVM and each other family, or PLANNED for a family with its reason) →
+  L3 `ua-rs` and the other signers → L4 SDK → app cores (`pqvault-core`, `pqchat-core`, …) → CLI, bindings and clients, with the node as a side
+  service (the verifier service is L1 and, as the node, specified in its own spec, ARCH-POS-35). Two requirements cross every layer: the vectors (`smartcontracts/vectors/`,
   generated with `clientkeys`) are the one source of bytes every layer reads; and operations: deploy scripts, the
   factory catalogue release, and a gas row for each new entry. Each layer names its interface to the layer below
   (entries, typehashes, relation ids, the vectors it reads). Every layer up to the SDK is specified; a layer above it may be a frame; a layer
@@ -239,9 +241,10 @@ dimension table. A row may say `N/A: <reason>`, but it may not be deleted. Each 
 ## Layer coverage
 | Layer | Spec section (or PLANNED: reason) |
 |---|---|
-| contract: EVM | <…> |
-| contract: each other family (Soroban, Solana, NEAR, Algorand, Move, TON, Cosmos) | <…> |
-| prover (`pqz-core`, `zether-prover`) and precompile (`pqz-core/nethermind`) | <…> |
+| L0 core mathematics (`pqz-core`, `zether-prover`) | <…> |
+| L1 verification (precompile `pqz-core/nethermind`, verifier service) | <…> |
+| L2 contract: EVM | <…> |
+| L2 contract: each other family (Soroban, Solana, NEAR, Algorand, Move, TON, Cosmos) | <…> |
 | `ua-rs` and the other signers | <…> |
 | SDK | <…> |
 | app cores | <…> |
