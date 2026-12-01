@@ -483,7 +483,7 @@ byte rows it generates, `pqz-core`'s generator for statements and proofs:
 | the hash per set and `hashMatrix` (permutations, compressions, sponges per tag with their domains, roots, the empty root, the index bounds) | the hash generator of PQP-10 (`pqz-core/params/sets/`, its `--check`) | `pqzh`, `pqz-stmt`, the Solidity hash libraries (forge), `clientkeys`, `ua-rs`, the SDK |
 | derivations: `π`, `pk_pool`, labels, PQP-90's field elements, the creator memo key, PQP-64's `seed_out` and leg seed, the link's `ρ_l` and its group seed, `wMemo`'s pad, the step-1 recovery rows | `clientkeys` | `ua-rs`, the SDK, forge (`π`, `pk_pool`, labels) |
 | typed data: every type string, typehash and digest of PQP-109 (the router op's rows are CTR-GOV-34's, in `smartcontracts/vectors/typed/typed_ops.json`, no copy here; review X-7), every `ctx`, the folded `memoHash` of step 1, `PqzVerifyRequest` per pool class, the custody attestation of PQP-112 | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, the node, `scaas-pqz-verifier`, forge |
-| statements and proofs per op, set and variant, `max_proof_len` per relation, set and matrix (§10), the self-test pairs and digest (PQP-51) | `pqz-core`'s vector generator, cross-checked by `pqz_kat.py --check` | `pqzh` / `pqz-ffi`, the precompile, `scaas-pqz-verifier`, the node, forge, the SDK |
+| the note words (`nf`, `cm`, the roots, `cw`, `linkCommit`) and every ciphertext (review R3-2); statements and proofs per op, set and variant, `max_proof_len` per relation, set and matrix (§10), the self-test pairs and digest (PQP-51) | `pqz-core`'s vector generator, cross-checked by `pqz_kat.py --check` | `pqzh` / `pqz-ffi`, the precompile, `scaas-pqz-verifier`, the node, forge, the SDK |
 | delivery records and creator memos (fixed KEM test keys, AEAD) and their malformed forms; the payment request and its payout-key bundle | `clientkeys` | `ua-rs`, every `ua-*`, the SDK |
 | the negatives of each row above | that row's generator | every reader of the row |
 
@@ -491,16 +491,14 @@ Every signer wrapper (`ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-
 derivation and delivery rows in its own test, as it reads the PQZ rows today. A changed row moves every reader in one
 commit.
 
-**Generation order** (owner 2026-12-01, reviews X-3, X-7, X-7-reopen; fixed before any vector is generated), in
-stages, each reading only the rows of the stages before it and recomputing none:
-1. `gen_set.py` (the pool ids, word 32 of every statement, from their labels) and the hash generator (PQP-10);
-   `POOL_SELFTEST`'s constants need only these two.
-2. `clientkeys`: the derivations (`π`, labels, `pk_pool` from the set's name, every seed).
-3. `pqz-core`'s generator, stage 1: the note values and every ciphertext from stage 2's seeds (the link's `(u_l, v_l)`
-   among them: `clientkeys` carries no PQZ arithmetic).
-4. `clientkeys`: the sealed openings (their AAD takes stage 3's packed ciphertext parts), then the typed rows: every
-   `ctx` (op 14's `linkHash`, step B's `openingsHash`), step 1's folded `memoHash`, the verdict rows (`poolPsid` by entry).
-5. `pqz-core`'s generator, stage 2: the statements and proofs, the self-test pairs and their digest.
+**Generation order** (owner 2026-12-01, reviews X-3, X-7, X-7-reopen; fixed before any vector is generated): each
+row is made by the generator the table names, from the rows it reads, and no generator recomputes a row another one
+owns. The generators run in the order those reads require, which alternates between `clientkeys` and `pqz-core`'s
+generator: `clientkeys` carries no PQZ arithmetic (the ciphertexts, note words and proofs are `pqz-core`'s), and the
+rows that hash a ciphertext, a statement or a proof (`ctx`, `memoHash`, `PqzVerdict`, `PqzVerifyRequest`, `PqzAuth`,
+`PqzPoolRagequitAuth`) are made by `clientkeys` after the rows they hash. A row whose inputs come later is refused by
+its generator's `--check` (a stale or missing input row), so the order is checked, not listed (review R3: a stage list
+missed a dependency in each of three rounds).
 
 Readers added: `pqz-core`'s generator and `pqz_kat.py` read the derivation and typed rows; `scaas-pqz-verifier` and
 the deploy script read `pk_pool`'s row. **Rows that carry proof bytes** (reviews P-11, X-12): every variant at the
@@ -512,11 +510,11 @@ its fixed-seed proof, which `--check` regenerates.
 (a named mutation, no stored bytes): they test the decoder, the pre-checks and the transcript binding, and nothing
 else, since the transcript absorbs `op`, the length and the whole statement (PQP-52). (b) **Cheat-witness proofs**:
 stored bytes at the design set, made by the `test-hooks` prover from a witness that breaks exactly one constraint, one
-per new constraint of §15's list ("one negative and one mutant each"; Zether's ZAP-73 rule, same form); each kills its drop-the-constraint mutant, which no
+per binding and per new constraint of §15's list (review R2-P-1-reopen) ("one negative and one mutant each"; Zether's ZAP-73 rule, same form); each kills its drop-the-constraint mutant, which no
 byte mutation can. **Dispatch** (reviews P-8, X-16), each with its positive control, for every reader of the statement
 rows (the precompile, `pqz-offchain`): byte mutations (the op byte changed; the other matrix's pool id; a pool op under
-`PQZH_ID` and under `PQZL_ID`; op 3 under each pool id); a cheat-witness proof made by circuit X over a statement
-carrying tag Y at the equal length (`WITHDRAW` `A1` against `WITHDRAW-COMMIT`), accepted by a verifier mutant that
+`PQZH_ID` and under `PQZL_ID`; op 3 under each pool id); a forced-circuit proof (the `test-hooks` prover runs circuit X, with an honest witness, over a statement
+carrying tag Y at the equal length; review R3-4) (`WITHDRAW` `A1` against `WITHDRAW-COMMIT`), accepted by a verifier mutant that
 dispatches by length alone and refused by the real one; and both rows of each shared-length pair (PQP-53) are
 positives.
 
@@ -1108,7 +1106,7 @@ the item.
 | D-V3 | — | Dropped: the request has no `verifierFee` field; the fee word is checked only inside the rebuild (VS-18 step 6, VS-25). | PQP-62 | RR-12 | dropped in the merged spec |
 | D-V4 | VS-1, VS-3, PQP-103, VS-18 step 4 | `poolNoteIn` is authenticated by a `requestSig` of the deposit record's depositor; it carries no `poolAuth` (VS-1 and VS-3's authentication table as well as PQP-103, so a conforming `requestSig` is not refused `BAD_REQUEST`). The recipient subject of a recipient-signed step B or link comes from PQP-63's pinned record, read at the pinned block **before** the subject check of VS-18 step 4 (the step-A record for step B, the nullifier record for the link; `PqzPoolLinkOpen` carries no `recipient`), so a request signed by the recorded recipient is not refused `SUBJECT_MISMATCH`. | PQP-63 | review A-2 (c), RR-12, R9-2, R10-1 | SPECIFIED in VS-1, VS-3, VS-18 step 4, PQP-103 |
 | D-V5 | — | Dropped with the descriptor: no per-signer committed assertion bound; a result is bounded by VS-34's 64 KiB in its record's encoding, an input signature by VS-5's `sig_max`. | PQP-62, §10 | R3-7, R4-6 | dropped in the merged spec; the SDK's §10 pricing realigned in the SDK round |
-| D-V6 | PQP-99 | Client side, assembly drops a part over VS-34's 64 KiB (the committed bound went with D-V5; review X-6-reopen); its predicate is the ordinary `requireAuthorized` check (`UARegistry._msig`: enabled and accepted members in increasing slot order, the weight before the last member below the threshold, the total at least the threshold, no minimality), which its shortest index prefix reaching the threshold meets. The R4 minimality instruction is withdrawn. | §10, PQP-94 | R4-6, R5-1, R6-4 | SPECIFIED in PQP-99 |
+| D-V6 | PQP-99 | Client side, assembly drops a part over VS-34's 64 KiB (the committed bound went with D-V5; review X-6-reopen); its predicate is the ordinary `requireAuthorized` check (`UARegistry._msig`: enabled and accepted members in increasing slot order, the weight before the last member below the threshold, the total at least the threshold, no minimality), which its shortest index prefix reaching the threshold meets. The R4 minimality instruction is withdrawn. | §10, PQP-94 | R4-6, R5-1, R6-4 | PQP-99 still uses VS-15's dropped `maxAssertionLen`: realigned in the SDK round (review R3-3) |
 | D-V7 | VS-10, VS-11, VS-34 | Results bounded by 64 KiB in the record's encoding, unpadded, no length prefix; the fit is client side (PQP-98). | §10, PQP-62 | R5-5, R6-3, R7-1 | SPECIFIED in VS-10, VS-11, VS-34 |
 | D-V8 | VS-10 | The result's JSON serialization is fixed (separators, number forms), so a client computes a framed result's size exactly. | §10 | R6-3 | SPECIFIED in VS-10 (the JSON form) |
 | D-V9 | VS-21, VS-23, PQP-100 | After a request's `expiresAt` a client may keep collecting delayed parts by id for a verdict digest whose `validUntil` and epoch are current, while it sends a replacement request; results are retained to `max(verdictValidUntil, expiresAt) + result_keep_secs`. | PQP-94 (a) | R7-5 | SPECIFIED in VS-21, VS-23, PQP-100, PQP-105 |

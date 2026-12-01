@@ -140,13 +140,13 @@ order of ZAP-64.
 challenges hash the raw 32 bytes while the linearisation reduces them, so a proof whose transcript absorbs `nf + r`
 verifies when the check is missing, and `nullifiers[nf + r]` is a fresh slot (review F-1, forged fixture `aliasNullifier`). It refuses
 every proof evaluation `≥ r` (canonical encoding; fixtures `aliasPermNext` and `aliasCpEval`, a `π_k(ζ) + r`; review R2-Z-2), every Σ scalar `≥ r`, a zero challenge, and
-every field word of an entry `≥ r` before the verify (`NotAField`). A proof of another length than its circuit's (ZAP-70: 1,984 + 32 bytes per committed value) is `BadProof`. **Per element**
+every field word of an entry `≥ r` before the verify (`NotAField`). A proof of another length than its circuit's (ZAP-70: PLONK 1,984 + 32 bytes per committed value, LegoGroth16 512) is `BadProof`. **Per element**
 (Codex ALL-13; a failed check is `BadProof`, or the entry's Σ / PoK error, never a read of a precompile's failure as a
 value, ZAP-37):
 
 | Element | Encoding | Group check | Identity `O` |
 |---|---|---|---|
-| G1 point: PLONK commitments and opening proofs, `cCp`, every Σ and PoK point, the credit's and the link's points, LegoGroth16's `A`, `C`, `D` | 128 B, `pad16 ‖ x ‖ pad16 ‖ y` (zether.md §3), padding zero, `x, y < p` | on the curve and in the subgroup by G1MSM or the pairing check (EIP-2537 runs both checks there; G1ADD checks the curve but not the subgroup, Codex RR-12): each point is an input of at least one, a point otherwise used only in G1ADD goes through a one-point G1MSM | refused, except where this spec names `O` (`a3 = a4 = O` and `cWa = dWa = O` without the auditor copy, ZAP-65) |
+| G1 point: PLONK commitments and opening proofs, `cCp`, every Σ and PoK point, the credit's and the link's points, LegoGroth16's `A`, `C` | 128 B, `pad16 ‖ x ‖ pad16 ‖ y` (zether.md §3), padding zero, `x, y < p` | on the curve and in the subgroup by G1MSM or the pairing check (EIP-2537 runs both checks there; G1ADD checks the curve but not the subgroup, Codex RR-12): each point is an input of at least one, a point otherwise used only in G1ADD goes through a one-point G1MSM | refused, except where this spec names `O` (`a3 = a4 = O` and `cWa = dWa = O` without the auditor copy, ZAP-65) |
 | G2 point: LegoGroth16's `B` | 256 B, EIP-2537's G2 encoding (`x = x0 ‖ x1`, `y = y0 ‖ y1`, each 64 B padded), every part `< p` | on the curve and in the subgroup by the pairing check, which EIP-2537 runs on every pairing input | refused |
 | scalar: PLONK evaluation, Σ / PoK response | 32 B big-endian, `< r` | — | 0 allowed; the challenge `e ≠ 0` |
 
@@ -216,8 +216,9 @@ with no committed value (the ragequits, a withdraw without the auditor link), 2,
 public-amount withdraw's `label`, a hidden withdraw's `w`), 2,048 B with two (a hidden withdraw's `w` and `label`). The
 absorb order is ZAP-35's, each `cCp_k` after the public inputs and before `β`, each `π_k(ζ)` after `permNext` and
 before `v`. **The LegoGroth16 deposit proof** (the key library of that option; review R2-Z-1): `A` (`G1`), `B` (`G2`),
-`C` (`G1`), `D` (`G1`, the committed value's commitment), in that order with ZAP-36's encodings: 128 + 256 + 128 + 128 =
-640 B; another length is `BadProof`.
+`C` (`G1`), in that order with ZAP-36's encodings: 128 + 256 + 128 = 512 B; another length is `BadProof`. Its
+commitment `D` is not in the proof: the pairing check takes the entry's `sigma.cCp`, the one point the Σ link and the
+opening PoK check, so the three cannot see different commitments (review R3-1).
 
 <a id="ZAP-38"></a>**ZAP-38 — The commitment.** CP-PLONK (the default): `cCp = [π(τ)]_1 = v·B_1 + r_0·B_2 + r_1·B_3` with `π = v·L_j +
 (r_0 + r_1·X)·Z_H`, `B_1 = [L_j(τ)]_1`, `B_2 = [Z_H(τ)]_1`, `B_3 = [τ·Z_H(τ)]_1`, `j` the row of the committing gate,
@@ -272,7 +273,7 @@ soundness does not wait on that argument. The CP column is used by the hidden-am
 and reviewed argument (ARCH-POS-14) of knowledge soundness of PLONK with the column, the span restriction and the Σ link
 without the PoK stays an optional later item; if it holds, a later release may drop the PoK (new transcript constants and
 keys: a new release version, never a change to a token). LegoGroth16 (the option): `D = v·B_1 + r·B_2` with the bases of
-its own setup, never opened.
+its own setup, never opened, carried as the entry's `sigma.cCp` (ZAP-70, review R3-1).
 
 <a id="ZAP-67"></a>**ZAP-67 — The opening proof of knowledge** (owner 2026-11-30, ARCH-POS-31's Change). Every
 commit-and-prove commitment an entry carries has its own Σ proof of knowledge of `(u, r_0, r_1)` with `cCp = u·B_1 +
