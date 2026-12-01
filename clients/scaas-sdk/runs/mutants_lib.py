@@ -103,8 +103,11 @@ def killed_by(text, want):
     `[FAIL…]`, a node `not ok` (TAP) or `✖` (spec reporter), a Python `FAIL:` / `ERROR:` / `AssertionError` line, a Go
     `--- FAIL:` line, an xUnit `<test> [FAIL]` line, a `dart test` `<file>: <test> [E]` line, the bindings generator's drift
     check `[gen] FAIL`."""
-    fails = [ln for ln in text.splitlines()
-             if re.search(r"\.\.\. FAILED|^\[FAIL|panicked at|^not ok|^FAIL:|^ERROR: |^\s*--- FAIL: |\S \[FAIL\]$|^\s*✖ |AssertionError|^failures:|---- .* stdout ----|^\[gen\] FAIL |: .* \[E\]$", ln)]
+    lines = text.splitlines()
+    # a Rust panic's message is the line after its `panicked at` line
+    fails = [ln for i, ln in enumerate(lines)
+             if re.search(r"\.\.\. FAILED|^\[FAIL|panicked at|^not ok|^FAIL:|^ERROR: |^\s*--- FAIL: |\S \[FAIL\]$|^\s*✖ |AssertionError|^failures:|---- .* stdout ----|^\[gen\] FAIL |: .* \[E\]$", ln)
+             or (i > 0 and "panicked at" in lines[i - 1])]
     if not fails:
         return False
     return want is None or any(want in ln for ln in fails)
@@ -123,8 +126,9 @@ def failure_line(text, want=None):
     `expect` (`want`), the first failing line that names it, when there is one (review R2-D-4: a green run's own panic print
     is not the kill)."""
     if want:
-        for ln in text.splitlines():
-            if want in ln and killed_by(ln, None):
+        lines = text.splitlines()
+        for i, ln in enumerate(lines):
+            if want in ln and killed_by("\n".join(lines[max(i - 1, 0):i + 1]), want):
                 return _shown(ln)
     for pat in (r"panicked at [^\n]*", r"assertion[^\n]*failed[^\n]*", r"^test \S+ \.\.\. FAILED", r"^\[FAIL[^\n]*", r"^not ok [^\n]*",
                 r"^\s*✖ [^\n]*", r"AssertionError[^\n]*", r"^FAIL: [^\n]*", r"^ERROR: [^\n]*", r"^\s*--- FAIL: [^\n]*", r"\S+ \[FAIL\]$",

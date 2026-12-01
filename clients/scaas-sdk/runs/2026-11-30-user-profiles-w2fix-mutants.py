@@ -452,7 +452,12 @@ MUTANTS += [
     ),
     (
         "R2-D-4: an expected row's failure line is the first panic",
-        [(ML, "    if want:\n        for ln in text.splitlines():\n", "    if False:\n        for ln in text.splitlines():\n")],
+        [(ML, "    if want:\n        lines = text.splitlines()\n", "    if False:\n        lines = text.splitlines()\n")],
+        "python3 -I clients/scaas-sdk/runs/test_mutants_lib.py",
+    ),
+    (
+        "R2-D-4: a Rust panic's message line not read as the failing line",
+        [(ML, "             or (i > 0 and \"panicked at\" in lines[i - 1])]\n", "             or False]\n")],
         "python3 -I clients/scaas-sdk/runs/test_mutants_lib.py",
     ),
     (
