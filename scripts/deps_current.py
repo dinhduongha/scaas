@@ -333,9 +333,10 @@ def actions_rows(root, f):
             rows.append(Row("actions", f, repo, ref))
         else:
             rows.append(Row("actions", f, repo, ref, note="branch"))
-    # the Foundry the workflows install: `version: vX.Y.Z` under foundry-toolchain
+    # the Foundry the workflows install: `version: vX.Y.Z` under foundry-toolchain or the local action (.github/actions/foundry)
     for m in re.finditer(
-        r"foundry-rs/foundry-toolchain@\S+[^\n]*\n(?:\s+[^\n]*\n)*?\s+version:\s*(v?\d[\w.]*)", read(root, f)
+        r"(?:foundry-rs/foundry-toolchain@\S+|\./\.github/actions/foundry)[^\n]*\n(?:\s+[^\n]*\n)*?\s+version:\s*(v?\d[\w.]*)",
+        read(root, f),
     ):
         rows.append(Row("toolchain", f, "foundry", m.group(1), key="gh:foundry-rs/foundry"))
     return rows + lts_rows(f, read(root, f))
