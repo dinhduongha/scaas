@@ -234,16 +234,18 @@ credential CLIs above); read-only ones take no lock:
 
 ```bash
 scaas-node store init|restored --config node.toml       # restored: restore_epoch + 1, every chain paused, purge
-scaas-node lane accept-nonce --chain <key> --lane <label> [--confirm <n>] --config node.toml     # NODE-RUN-03
+scaas-node lane accept-nonce --chain <key> --lane <label> [--confirm <n> [--confirm-winner <nonce>:<hash> …]] --config node.toml  # NODE-RUN-03
 scaas-node index reset --chain <key> --to <block> --confirm <block> --config node.toml          # NODE-OPS-12 (c)
 scaas-node addresses [--chain <key> --labels] --config node.toml                               # read-only
 scaas-node report usage --from <day> --to <day> [--prices prices.csv] [--format csv|json]      # read-only, ops.md#finops
 scaas-node snapshot verify <file>                       # planned: recompute a root from chain, store not trusted
 ```
 
-`accept-nonce` ([NODE-RUN-03](runbooks.md#NODE-RUN-03)): max `pending` over every endpoint, refuses unless `pending −
-1 > lane.journal_max`, lists `[journal_max + 1, pending)` with digest match, needs `--confirm = pending − 1`, then sets
-`lane.journal_max` and writes `lane_adopted`; adopted nonces are tracked like journaled ones. Status: `addresses`,
+`accept-nonce` ([NODE-RUN-03](runbooks.md#NODE-RUN-03), which decides): max `pending` over every endpoint, refuses
+unless `pending − 1 > lane.journal_max` or an unexplained pool winner is listed (then also at `pending − 1 =
+journal_max`), lists `[journal_max + 1, pending)` with digest match, needs `--confirm = pending − 1` and a
+`--confirm-winner <nonce>:<hash>` per listed pool winner, then sets `lane.journal_max` (never lowered) and writes
+`lane_adopted`; adopted nonces are tracked like journaled ones. Status: `addresses`,
 `keystore new`, `store init`, `store restored` **BUILT**; the rest **SPECIFIED**. The node never creates its store at
 start: a missing store file (unmounted volume, typo'd `[store] url`) refuses to start.
 

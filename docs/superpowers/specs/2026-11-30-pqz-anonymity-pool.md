@@ -483,7 +483,8 @@ completion log entry `depositNo` (PQP-9; its `depositNo` is already public in th
 (PQP-9: its 32 siblings read, the level-0 sibling included, the leaf and the 32 nodes above it written, the root pushed), unless the record is `excluded` (then no association leaf; the note can only
 ragequit). No compliance read here: admission was decided at step 1 (PQP-70). Event `PoolDeposited(depositNo,
 leafIndex, leaf)`.
-Step 2 has no deadline and may be retried until it lands; **anyone may send it**, and whoever sends it, the same leaf
+The pending credit has no deadline: each step-2 attempt expires at its proof-bound `validUntilBlock` (the common
+checks), and a fresh proof's attempt replaces it while the credit is unconsumed (node review ALL-25); **anyone may send it**, and whoever sends it, the same leaf
 lands (a copy sent first only makes the honest sender's transaction revert, at the calldata floor, ≈ 13.3 M, and the
 copier pays the same: informational, PQP-94's "only for a requester it serves" is the control; Fable re-review R-7):
 the commitment fixes `(β, p)`, the credit fixes `v` (the digits, research note §9.1), the state fixes the label,
@@ -1758,10 +1759,10 @@ requester it serves (its own quote and rate limit, or the depositor's own submis
 controller call 38): a link depends on its withdraw or step A, a step B on its step A and, with the link, on the link.
 The node **accepts** a dependent job together with its parent and persists the pair (it survives a restart), but runs
 the child's simulation, its `OFFCHAIN` verdict fetch (at a pinned block that contains the parent's record) and its
-broadcast only **after the parent's canonical receipt**; until then the child is `waiting`, never `dead`; a parent that
-fails releases nothing and the pair is reported failed. If the state at the parent's receipt no longer matches the
-child's proof (an auditor key rotated or replaced, the recipient's key rotated), the node returns the child as
-`POOL_REPROVE`; the spending wallet re-proves it (PQP-91) and resubmits. **Before broadcasting a fee-deferred parent**
+broadcast only **once its prerequisite records are canonical** (NODE-JOB-32: its exact records read at release, whatever the parent's job row or receipt says); until then the child is `waiting`, never `dead`; a parent that
+fails releases nothing and the pair is reported failed. If the state at release no longer matches the
+child's proof (an auditor key rotated or replaced, the recipient's key rotated), the child ends `dead` with
+`POOL_REPROVE` on final evidence (NODE-JOB-31); the spending wallet re-proves it (PQP-91) and resubmits. **Before broadcasting a fee-deferred parent**
 (a linked withdraw or linked step A, which pays this node only through its link; Codex R2-3, controller call 45) the
 node verifies the supplied link proof locally (`pqz-offchain`'s op 14) against the statement the parent would create:
 `π`, the parent's `linkCommit` from its named fields, the current key of the auditor of the epoch the parent will
@@ -1787,23 +1788,25 @@ parent's; `linkHash` recomputed as `keccak256(abi.encode(link))` from the suppli
 checked (`BadPayload()`'s rule); a **usable deadline**, the link's `validUntilBlock` at least the parent's
 `validUntilBlock` plus the node's published release margin (the blocks it needs for the child's simulation, verdict
 and inclusion), so the child is live wherever the parent lands; and the child's encoded transaction, with the
-verdict shape of the token's current verifier priced as §10's, within 2^24 and the block under the current limits;
+verdict shape of the token's current verifier priced as §10's, within [NODE-JOB-34](../../node/job-api.md#NODE-JOB-34)'s
+gas fit (the chain profile's cap, 2^24 on the SCaaS testnet, the lane's and the block's limits);
 then the link's binding to this node: its `relayer` this node's lane key and its `feeRecipient` this node's, `feeL`
 and the parent's `fee` at or above its quote, the parent's `fee` recipient its own. Any failure refuses the pair with
-zero parent sends. The canonical simulation, the `OFFCHAIN` verdict and the broadcast of the link stay after the
-parent's receipt as above. Pins: an initially mismatched link with zero parent sends; a live parent with an otherwise
+zero parent sends. The canonical simulation, the `OFFCHAIN` verdict and the broadcast of the link stay after its
+release as above (its pending `poolLink(nf)` read at a canonical block, NODE-JOB-32). Pins: an initially mismatched link with zero parent sends; a live parent with an otherwise
 valid link already expired, and one expiring inside the margin, each with zero parent sends; on an `OFFCHAIN` token a
 valid op-14 proof under an auditor registration the verifier must refuse (an `offchain-token` record stored
 `CHECKED_NONE` whose `R_REG` proof fails), zero parent sends, with the same pair under a valid registration sent as the
 positive control; a warm cache across a branch replacement in which the same auditor UA, scope, version and public key
 carry a different registration proof (another `pqzPopHash`, stored `CHECKED_NONE`, failing `R_REG`): zero parent
-sends, with the cache entry learned on the orphaned branch not used; a valid pair followed by an auditor rotation that returns `POOL_REPROVE`. **A continuation
+sends, with the cache entry learned on the orphaned branch not used; a valid pair followed by an auditor rotation that ends the child `dead` with `POOL_REPROVE`. **A continuation
 over the cap under the current quorum** (§18 Q9 = (a); Codex R2-10): the durable obligation is the record in state
 (the step-1 credit, the step-A record, the link record), which has no deadline; a job is one attempt, bounded by its
 struct's `validUntilBlock`, and may expire. Its verdict is not part of the proof: the verdict's `validUntil` and
 `pqzVerifierEpoch` are the verifier's own, so an expired or old-epoch verdict over a still-valid statement and proof
 is renewed, as a PQZ debit's verdict is ([NODE-JOB-22](../../node/job-api.md#NODE-JOB-22)'s deadline rule; Codex
-R3-8). While the token's current verifier would put a step 2, a step B or a link over 2^24 (§10's worst shape before a
+R3-8). While the token's current verifier would put a step 2, a step B or a link over NODE-JOB-34's gas fit (2^24 on
+the SCaaS testnet; §10's worst shape before a
 verdict is fetched; the actual encoded bytes once one is held), the node neither requests a verdict nor broadcasts: it
 keeps the job `waiting` with the reason named (`POOL_QUORUM_UNFIT`), rechecks the verifier configuration at each new
 block it reads, and resumes when a fitting quorum is set. On resumption, and whenever a held verdict expired or its
@@ -1820,8 +1823,9 @@ attached to the job by the job's submitter. The node and verifier-service behavi
 those specs; they carry it normatively ([§19](#PQP-95), D-N1 … D-N8, D-V9 … D-V12). **Attaching a request
 authorization** (Codex R5-4, R6-1, R6-2; a job-API addition the node spec carries, controller call 51; D-N1 … D-N3): `POST /v1/jobs/{uid}/request-auth` (scope `submit`, the job's
 own namespace only, else `404` as `GET /v1/jobs/{uid}`), with named fields `verifier`, `pqzVerifierEpoch`,
-`verdictValidUntil`, `expiresAt` and `requestSig` (a `UASig`). **Who calls it** (Codex R6-1): the job's **original
-submitter**, the server that holds that namespace's `submit` credential (a relayer, or the depositor's own backend);
+`verdictValidUntil`, `expiresAt` and `requestSig` (a `UASig`). **Who calls it** (Codex R6-1): the job's submitter,
+its namespace, as [NODE-JOB-35](../../node/job-api.md#NODE-JOB-35) states (any server that holds one of that
+namespace's `submit` credentials: a relayer, or the depositor's own backend);
 an API key never reaches a wallet ([NODE-ADM-06](../../node/admin-auth.md#NODE-ADM-06)), so a wallet never calls the
 job API and needs no `uid`. A submitter that lost the `uid` finds it by resending its retained original submission
 (origin tuple and payload), which `NODE-JOB-04` answers with the job's snapshot. **The submitter handoff** (an SDK
@@ -1866,7 +1870,13 @@ snapshot and cause no second verdict dispatch; other fields while the accepted a
 token's current ones (read at each new block, as the attach check) and either its `expiresAt` has not passed or a
 verdict over it is held (a single key's, or parts reaching the threshold) whose `validUntil` and epoch are current.
 When it stops being usable, the job returns to `POOL_REQUEST_AUTH` with its proof retained and accepts new fields at
-once: (a) at `expiresAt` with no verdict held, the node stops dispatching that request (VS-4 refuses work on it) but
+once, except a step 2 still journaled (`signed` / `broadcast`): it returns only at its nonce's settlement and answers an
+attachment meanwhile by the node's table of answers by state
+([NODE-JOB-30](../../node/job-api.md#pool-answers)), and the submitter attaches only while the job waits under
+`POOL_REQUEST_AUTH`, which that settlement takes only when no other outcome holds (a successful original ends `mined`),
+learned from that job event or from the job's snapshot (`GET /v1/jobs/{uid}`, also the feed's recovery read once the
+event has passed retention; [NODE-JOB-35](../../node/job-api.md#NODE-JOB-35)). It stops being
+usable: (a) at `expiresAt` with no verdict held, the node stops dispatching that request (VS-4 refuses work on it) but
 keeps its verified parts and still fetches delayed results by id (VS-21, within VS-23's retention) for the same
 verdict digest while that digest's `validUntil` and epoch are current, assembling them (VS-52) with any later part over
 it; the first usable verdict, over the old digest or a replacement's, is used (no signature binds when the node
@@ -1877,15 +1887,16 @@ verifier or epoch is never an answer to the new request, Codex R8-1; D-V11), the
 the new verifier and epoch is accepted immediately, unless the new quorum puts the continuation over the cap, when the
 job waits as `POOL_QUORUM_UNFIT` (above) with no request until a fitting quorum is set. The node never
 signs, edits or relaxes the request: the authorization is the depositor's, the node only checks and carries it.
-It returns the job as `POOL_REPROVE` (a fresh `ctx`) only when the pool struct's `validUntilBlock` has passed or a
-proof-bound input changed (a key version the statement reads, a root that left its window, the parent record), never
-`dead` while its obligation stands. Before every broadcast of a pool job the node checks each verdict part against its
+It ends the job `dead` with `POOL_REPROVE` (a fresh `ctx` is needed) only when the pool struct's `validUntilBlock` has
+passed or a proof-bound input changed (a key version the statement reads, a root that left its window, the parent
+record): the job ends `dead` with `POOL_REPROVE`; the obligation stays in state and a new job completes it (owner
+2026-11-30; [NODE-JOB-31](../../node/job-api.md#NODE-JOB-31)). Before every broadcast of a pool job the node checks each verdict part against its
 member's committed bound before assembly, then the final encoded transaction, verdict included, against 2^24 and the
 block (§10): a part over its bound is dropped and another member asked, and a transaction over the limits is not
 broadcast (it requests another verdict or keeps waiting). The SDK does the same for its own submissions. Pins: a
 quorum raised after step A, zero broadcasts and verdict requests while over the cap, completion after a fitting quorum
 returns; the same with the verdict expired during the wait and the struct still live: a renewed verdict over the same
-proof, no `POOL_REPROVE`; with the struct expired: `POOL_REPROVE`; a relayed step 2 whose verdict expires with the
+proof, no `POOL_REPROVE`; with the struct expired: `dead` with `POOL_REPROVE`; a relayed step 2 whose verdict expires with the
 depositor offline, across a node restart: `waiting` with `POOL_REQUEST_AUTH`, the proof kept, no verdict request and
 no `POOL_REPROVE`, then the restarted wallet, holding no `uid`, asking a **separate server-side submitter** (the
 process holding the `submit` credential, itself restarted and recovering the `uid` by resending its original
@@ -2050,7 +2061,7 @@ one the scan already found merged to one note. **From Codex's second re-review**
 a payout sealed through `seal_leg` from `seed_out`: the first build, an identical retry (the same openings, no
 `SeedReused`) and an auditor-only rotation between step A and step B (a new guard entry, another `(r, e1, e2)`),
 recovery rebuilding the same leg seed (R2-2); a fee-deferred parent with a mismatched link proof refused with zero
-parent sends, and a valid pair followed by an auditor rotation returning `POOL_REPROVE` (R2-3); a group request by
+parent sends, and a valid pair followed by an auditor rotation ending the child `dead` with `POOL_REPROVE` (R2-3); a group request by
 member A, A's delivery unreadable, member B publishing a later KEM version, then the resend to A's version: A opens,
 rebuilds and spends, B's key is not used, and the approval display names the payee as spender with no `LINEAGE`
 ragequit (R2-4); two wallets with different matches over the same pages, from the same checkpoint and the same initial
@@ -2078,8 +2089,8 @@ that reuses a delivery pointer with different bytes and republishes a key versio
 rollback the reader reads the canonical bytes and finds the canonical payment (R3-5); an auditor restore against a
 node serving current state only, with every transaction body and every historical state read refused, the link
 re-verified and read (R3-6); a flat 16-of-16 EOA verdict priced by its ABI rather than `_authBytes` (R3-7 as
-corrected by R4-8); a verdict expiring during a `POOL_QUORUM_UNFIT` wait renewed over the same proof, `POOL_REPROVE`
-only with the struct expired (R3-8). **From Codex's fourth re-review** (`R4-n`): on an `OFFCHAIN` token a fee-deferred
+corrected by R4-8); a verdict expiring during a `POOL_QUORUM_UNFIT` wait renewed over the same proof, `dead` with
+`POOL_REPROVE` only with the struct expired (R3-8). **From Codex's fourth re-review** (`R4-n`): on an `OFFCHAIN` token a fee-deferred
 parent whose link proof verifies under op 14 while its auditor registration fails the verifier's key checks, zero
 parent sends, the valid registration as positive control (R4-1); the payout-key bundle's hashes against the existing
 registry vectors: `kinds.json`'s 16,384-byte `pqzKey` gives its `pqzKeyHash` `0x472c8d1c…` and a bundle carrying the
@@ -2262,8 +2273,8 @@ sequenceDiagram
 37. A `CREATOR` pass of a hidden-deposit line on an opening token seals the line's step-1 `seed_leg`, and the pass
     payee checks the line's sink credit before showing the change, learning the line's deposit amount (Codex RR-3;
     PQP-20, PQP-81, §13): no contract change, no new key; an owner row was not needed.
-38. Dependent node jobs accepted with their parent, persisted, released after the parent's canonical receipt, and
-    returned as `POOL_REPROVE` when the state moved (Codex RR-5; PQP-94).
+38. Dependent node jobs accepted with their parent, persisted, released once their prerequisite records are canonical (NODE-JOB-32), and
+    ended `dead` with `POOL_REPROVE` when the state moved, on final evidence (NODE-JOB-31) (Codex RR-5; PQP-94; owner 2026-11-30 for the state).
 39. A completion log in state (`completedDeposit[i]`, written by every step 2), which every reader follows from its
     cursor, with the association root compared at every incremental read and a difference treated as an inconsistent
     node (Codex RR-8, R2-9: the earlier reread from the lowest pending position could repeat a scan from 0 for every
@@ -2319,12 +2330,15 @@ sequenceDiagram
     step B (Codex R2-5, R3-4, R4-2, R4-3, R4-4, R5-6; PQP-90, PQP-92).
 48. A continuation over the cap under the current quorum held `waiting` (`POOL_QUORUM_UNFIT`) with no verdict request or
     broadcast, the expiring job apart from the durable obligation; on resumption an expired or old-epoch verdict is
-    renewed over the same proof, `POOL_REPROVE` only for an expired struct or a changed proof-bound input; renewal
+    renewed over the same proof, `dead` with `POOL_REPROVE` only for an expired struct or a changed proof-bound input; renewal
     authority by request class: step 1 and a ragequit by their unexpired `pqzAuth` / `poolAuth`, a `poolNoteOut` by
     either authorized subject (the node's bound lane key included), a step 2 only by the depositor's signer on the
     wallet side (never a subject key on the node, NODE-GEN-01), held `waiting` (`POOL_REQUEST_AUTH`) with its proof
-    until that request is attached (item 51), and returned there with the proof kept, a replacement accepted at once,
-    when the attached request stops being usable: at its `expiresAt` with no verdict held (dispatch stopped, its verified
+    until that request is attached (item 51), and returned there with the proof kept, a replacement accepted at once
+    (a step 2 still journaled: only at its nonce's settlement, answered meanwhile by NODE-JOB-30's table of answers,
+    its submitter attaching only while it waits under `POOL_REQUEST_AUTH`, read from that job event or the job's
+    snapshot; Codex node review R6-10, R7-10), when the attached
+    request stops being usable: at its `expiresAt` with no verdict held (dispatch stopped, its verified
     parts kept and delayed results for the same digest still collected while that digest is current), when a held
     verdict expires or its epoch passes, or when the token's verifier or epoch changes (old-epoch results discarded;
     `POOL_QUORUM_UNFIT` first when the new quorum does not fit) (Codex R2-10, R3-8, R4-7, R5-3, R6-2, R7-4, R7-5;
@@ -2342,7 +2356,7 @@ sequenceDiagram
     (namespace-scoped, named fields, idempotent on the payload hash, checked against the job's retained statement,
     proof, depositor, the token's current verifier and epoch, and both minute-aligned, ordered times within every
     asked signer's VS-4 limits), rather than a new submission, which `NODE-JOB-04` would answer with
-    `IDEMPOTENCY_MISMATCH` or `PREVIOUS_GENERATION_LIVE`; called by the job's original submitter (the `submit`
+    `IDEMPOTENCY_MISMATCH` or `PREVIOUS_GENERATION_LIVE`; called by the job's submitter, its namespace (a `submit`
     credential stays server-side, NODE-ADM-06), which hands the depositor's wallet the retained request inputs by
     deposit identity and receives its signature (an SDK handoff off the node), the wallet signing only over a proof it
     recorded for that statement or verified locally; a fresh install without such a submitter proves step 2 afresh,
@@ -2442,7 +2456,10 @@ Only what the rulings do not answer:
 ## 19. Dependencies on the node and verifier-service specs (SPECIFIED, dependency)
 
 <a id="PQP-95"></a>**PQP-95 — What the pool needs from the node and verifier-service specs.** **Status: SPECIFIED
-(dependency)**: each row is a requirement on its target spec, to be SPECIFIED there; none is written there yet. The
+(dependency)**: each row is a requirement on its target spec, to be SPECIFIED there. The node rows are written in the
+node spec (2026-11-30, branch `node-pool-deps`; the Status column names the rule); the verifier-service rows are not
+written yet. Owner 2026-11-30: the node spec is the reference over the verifier-service spec; a verifier-service change
+a node rule needs is listed here as a mirror row (D-V14 and on, and D-V12's added VS-70). The
 node spec is `docs/node/` (here `job-api.md`, `store.md`, `submit-lanes.md`, `README.md`); the verifier-service spec is on branch
 `verifier-service` (rule ids `VS-n`), not edited here. Owner 2026-11-30: after the Codex eighth re-review, a P2 finding
 that belongs to the node or verifier-service scope is accepted as a dependency of that spec, recorded here and fixed
@@ -2451,7 +2468,7 @@ requires and point here; the target spec states the behaviour normatively, and a
 once that row is written. The review column names the review rows (Codex unless marked) that raised or last changed
 the item.
 
-**Verifier-service spec** (13 rows):
+**Verifier-service spec** (14 rows):
 
 | Id | Target | What the target spec states | Pool rule | Review row |
 |---|---|---|---|---|
@@ -2465,20 +2482,23 @@ the item.
 | D-V8 | VS-10 | The result's JSON serialization is fixed (separators, number forms), so a client computes a framed result's size exactly. | §10 | R6-3 |
 | D-V9 | VS-21, VS-23, VS-53 | After a request's `expiresAt` a client may keep collecting delayed parts by id for a verdict digest whose `validUntil` and epoch are current, while it sends a replacement request; results are retained to `max(verdictValidUntil, expiresAt) + result_keep_secs`. | PQP-94 (a) | R7-5 |
 | D-V10 | VS-53 | A refusal is not a trigger for a client to re-prove: a wallet checks a handed-over proof locally before signing a request. | PQP-94 (handoff step 3) | R7-3 |
-| D-V11 | VS-11 | A cached signed result answers a request only when its `verifier` and `pqzVerifierEpoch` equal the requested ones; on a mismatch the service runs the current chain checks, signs the current verdict and makes it retrievable; only the proof-verification result (`pqz-offchain`, a pure function of the bytes) is reused. Pin there: the same proof, service and `verdictValidUntil` across a reassignment A (epoch 7) → B → A (epoch 9) before the old verdict's `validUntil`, answered with an epoch-9 verdict. | PQP-63, PQP-94 (c) | R8-1 |
-| D-V12 | VS-55 (VS-12) | Lifetime: the client keeps a request, its `replyMaster` (the input of every `resultId(w)` and `resultKey(w)`) and its verified parts while a verdict over that request can still be used (its `validUntil` and epoch current), not only until `expiresAt`, including after a replacement request is attached. | PQP-94 (a) | R8-2 |
+| D-V11 | VS-11, VS-22 | A cached signed result answers a request only when its `verifier` and `pqzVerifierEpoch` equal the requested ones; on a mismatch the service runs the current chain checks, signs the current verdict and makes it retrievable; only the proof-verification result (`pqz-offchain`, a pure function of the bytes) is reused. The same holds for VS-22's in-flight repeat: a request joins pending work only at the same `verifier` and `pqzVerifierEpoch`, and pending work at another epoch is never published as the answer to it. Pins there: the same proof, service and `verdictValidUntil` across a reassignment A (epoch 7) → B → A (epoch 9) before the old verdict's `validUntil`, answered with an epoch-9 verdict; overlapping epoch-7 and epoch-9 requests with the epoch-7 work finishing last, an epoch-9 verdict fetchable. | PQP-63, PQP-94 (c) | R8-1, node review ALL-23 |
+| D-V12 | VS-55 (VS-12), VS-70 | Lifetime: the client keeps a request, its `replyMaster` (the input of every `resultId(w)` and `resultKey(w)`) and its verified parts while a verdict over that request can still be used (its `validUntil` and epoch current), not only until `expiresAt`, including after a replacement request is attached. | PQP-94 (a) | R8-2 |
 | D-V13 | VS-10 | The client's expected-verdict reconstruction takes the proof-system id by entry: the token's value `proofSystemId()` for step 1 (op 1), `poolPsid` for ops 8–14 (PQP-61); the §15 swapped-id pair pins both. | PQP-61 | R9-3 |
+| D-V14 | VS-71 (a) | Mirror of [NODE-JOB-34](../../node/job-api.md#NODE-JOB-34) / [NODE-JOB-35](../../node/job-api.md#NODE-JOB-35): a step 2's (`poolNoteIn`) request is never the node's; the node dispatches the depositor's request attached through `POST /v1/jobs/{uid}/request-auth` with the depositor's `verdictValidUntil` and `expiresAt`; "the node chooses `verdictValidUntil` and `expiresAt` itself" holds for the requests it authorizes with the job's own `pqzAuth` / `poolAuth` (debits, step 1, a ragequit) and for its own `poolNoteOut` requests only. | PQP-63, PQP-94 | R5-4, R6-1 |
 
 **Node spec** (9 rows):
 
-| Id | Target | What the target spec states | Pool rule | Review row |
-|---|---|---|---|---|
-| D-N1 | `job-api.md` | The route `POST /v1/jobs/{uid}/request-auth` (scope `submit`, own namespace, named fields `verifier`, `pqzVerifierEpoch`, `verdictValidUntil`, `expiresAt`, `requestSig`) and the pool waiting reasons `POOL_REQUEST_AUTH` and `POOL_QUORUM_UNFIT`, with the return as `POOL_REPROVE` only when the struct expired or a proof-bound input changed. | PQP-63, PQP-94, §17 item 51 | R3-8, R4-7, R5-4 |
-| D-N2 | `job-api.md` | The route's caller is the job's original submitter (the server-side `submit` credential, NODE-ADM-06); no wallet calls it; a submitter that lost the `uid` recovers it by resending its original submission (NODE-JOB-04). | PQP-94 | R6-1 |
-| D-N3 | `job-api.md` | The route's checks: the request rebuilt from the job's retained statement, proof and class with the depositor as subject; the job `waiting` with `POOL_REQUEST_AUTH`; `verifier` and epoch current; both times multiples of 60 and `now < expiresAt ≤ verdictValidUntil`, within every asked signer's VS-4 limits; `requestSig` checked by the registry; `422` with the reason named; idempotent on `(uid, payload_hash)`; `409 IDEMPOTENCY_MISMATCH` only while the accepted authorization is usable. | PQP-94 | R5-4, R6-2 |
-| D-N4 | `job-api.md` | Usability of an attached authorization: only while its `verifier` and `pqzVerifierEpoch` are the token's current ones, and before `expiresAt` or through a held verdict whose `validUntil` and epoch are current; on a verifier or epoch change old-epoch results are discarded and a fresh attachment is accepted at once, `POOL_QUORUM_UNFIT` first when the new quorum does not fit. | PQP-94 (b), (c) | R6-2, R7-4 |
-| D-N5 | `job-api.md` | The expiry transition: at `expiresAt` dispatch stops and, if no usable verdict is held, a replacement is accepted at once (while a held verdict is usable a different attachment still gets `409`, D-N3 / D-N4); verified parts are kept and delayed results for the same still-current digest are fetched and assembled; the first usable verdict is used. | PQP-94 (a) | R6-2, R7-5, R9-1 |
-| D-N6 | `job-api.md`, `submit-lanes.md` NODE-LANE-09, `README.md` G6 | A waiting step-2 job whose credit another completion consumed is classified `consumed` by its consumption read (the credit's `consumed` flag); its submitter reconciles from the final `PoolDeposited` (NODE-GEN-08); `dead` comes only by G6's supersession and expiry rule. Replaces the R6 item ("`dead` only once that consumption is final"). | PQP-91, PQP-94, §17 item 51 | R6-1, R7-6 |
-| D-N7 | `job-api.md` (NODE-JOB-22's verdict fetch) | The node's scoped-key cache keyed `(chain, registry, scope, ua, version, pqzKeyHash, pqzPopHash)` with its canonical checkpoint, dropped on a discarded checkpoint; the current version, both hashes and ownership read afresh at the parent's pinned block. | PQP-94, §17 item 50 | R4-1, R5-2 |
-| D-N8 | `job-api.md`, `store.md` | For each attached request the node persists its sealed-result retrieval material (`replyMaster`, or the `resultId(w)` / `resultKey(w)` derivation inputs per asked signer) and its verified parts while its verdict can still be used, across a restart and across a replacement attachment (D-V12's lifetime). Pin there: a mailbox-only path, a node restart between request expiry at 12:02 and the second part's arrival at 12:03, the depositor offline, the verdict assembled and the job completed. | PQP-94 (a) | R8-2 |
-| D-N9 | `job-api.md` (NODE-JOB-22) | The node's verdict construction for a pool job uses `poolPsid` for ops 8–14 and the token's value `proofSystemId()` for step 1 (PQP-61); the §15 swapped-id pair pins it. | PQP-61 | R9-3 |
+| Id | Target | What the target spec states | Pool rule | Review row | Status |
+|---|---|---|---|---|---|
+| D-N1 | `job-api.md` | The route `POST /v1/jobs/{uid}/request-auth` (scope `submit`, own namespace, named fields `verifier`, `pqzVerifierEpoch`, `verdictValidUntil`, `expiresAt`, `requestSig`) and the pool waiting reasons `POOL_REQUEST_AUTH` and `POOL_QUORUM_UNFIT`, with the return as `POOL_REPROVE` only when the struct expired or a proof-bound input changed. | PQP-63, PQP-94, §17 item 51 | R3-8, R4-7, R5-4 | SPECIFIED in [NODE-JOB-35](../../node/job-api.md#NODE-JOB-35) (the route) and [NODE-JOB-31](../../node/job-api.md#NODE-JOB-31) (the reasons; the pool's `waiting` is the node's `queued` under a `POOL_*` reason; the end `dead` with `POOL_REPROVE`, owner 2026-11-30) |
+| D-N2 | `job-api.md` | The route's caller is the job's submitter, its namespace (any of its server-side `submit` credentials, NODE-ADM-06; node review ALL-15); no wallet calls it; a submitter that lost the `uid` recovers it by resending its original submission (NODE-JOB-04). | PQP-94 | R6-1 | SPECIFIED in [NODE-JOB-35](../../node/job-api.md#NODE-JOB-35) |
+| D-N3 | `job-api.md` | The route's checks: the request rebuilt from the job's retained statement, proof and class with the depositor as subject; the job `waiting` with `POOL_REQUEST_AUTH`; `verifier` and epoch current; both times multiples of 60 and `now < expiresAt ≤ verdictValidUntil`, within every asked signer's VS-4 limits; `requestSig` checked by the registry; `422` with the reason named; idempotent on `(uid, payload_hash)`; `409 IDEMPOTENCY_MISMATCH` only while the accepted authorization is usable. | PQP-94 | R5-4, R6-2 | SPECIFIED in [NODE-JOB-35](../../node/job-api.md#NODE-JOB-35) |
+| D-N4 | `job-api.md` | Usability of an attached authorization: only while its `verifier` and `pqzVerifierEpoch` are the token's current ones, and before `expiresAt` or through a held verdict whose `validUntil` and epoch are current; on a verifier or epoch change old-epoch results are discarded and a fresh attachment is accepted at once, `POOL_QUORUM_UNFIT` first when the new quorum does not fit; a journaled step 2 only from its nonce's settlement (NODE-JOB-30, the `POOL_REQUEST_AUTH` wait, read from its job event or the job's snapshot). | PQP-94 (b), (c) | R6-2, R7-4 | SPECIFIED in [NODE-JOB-36](../../node/job-api.md#NODE-JOB-36) |
+| D-N5 | `job-api.md` | The expiry transition: at `expiresAt` dispatch stops and, if no usable verdict is held, a replacement is accepted at once (a journaled step 2: from its nonce's settlement, NODE-JOB-30; while a held verdict is usable a different attachment still gets `409`, D-N3 / D-N4); verified parts are kept and delayed results for the same still-current digest are fetched and assembled; the first usable verdict is used. | PQP-94 (a) | R6-2, R7-5, R9-1 | SPECIFIED in [NODE-JOB-36](../../node/job-api.md#NODE-JOB-36) |
+| D-N6 | `job-api.md`, `submit-lanes.md` NODE-LANE-09, `README.md` G6 | A waiting step-2 job whose credit another completion consumed is classified `consumed` by its consumption read (the credit's `consumed` flag); its submitter reconciles from the final `PoolDeposited` (NODE-GEN-08); `dead` comes only by G6's supersession and expiry rule. Replaces the R6 item ("`dead` only once that consumption is final"). | PQP-91, PQP-94, §17 item 51 | R6-1, R7-6 | SPECIFIED in [NODE-JOB-31](../../node/job-api.md#NODE-JOB-31) (linked from NODE-LANE-09 and G6) |
+| D-N7 | `job-api.md` (NODE-JOB-22's verdict fetch) | The node's scoped-key cache keyed `(chain, registry, scope, ua, version, pqzKeyHash, pqzPopHash)` with its canonical checkpoint, dropped on a discarded checkpoint; the current version, both hashes and ownership read afresh at the parent's pinned block. | PQP-94, §17 item 50 | R4-1, R5-2 | SPECIFIED in [NODE-JOB-33](../../node/job-api.md#NODE-JOB-33) |
+| D-N8 | `job-api.md`, `store.md` | For each attached request the node persists its sealed-result retrieval material (`replyMaster`, or the `resultId(w)` / `resultKey(w)` derivation inputs per asked signer) and its verified parts while its verdict can still be used, across a restart and across a replacement attachment (D-V12's lifetime). Pin there: a mailbox-only path, a node restart between request expiry at 12:02 and the second part's arrival at 12:03, the depositor offline, the verdict assembled and the job completed. | PQP-94 (a) | R8-2 | SPECIFIED in [NODE-STO-11](../../node/store.md#NODE-STO-11) |
+| D-N9 | `job-api.md` (NODE-JOB-22) | The node's verdict construction for a pool job uses `poolPsid` for ops 8–14 and the token's value `proofSystemId()` for step 1 (PQP-61); the §15 swapped-id pair pins it. | PQP-61 | R9-3 | SPECIFIED in [NODE-JOB-34](../../node/job-api.md#NODE-JOB-34) |
+
+PQP-94's other node duties are written once in the node spec too: the rows, named fields, payment of unsigned jobs, admission per operation, simulation and the indexer's rows in [NODE-JOB-30](../../node/job-api.md#NODE-JOB-30); the dependent jobs and the fee-deferred parent's pre-broadcast check in [NODE-JOB-32](../../node/job-api.md#NODE-JOB-32); verdict renewal by class, the over-cap wait and the fit before broadcast in [NODE-JOB-34](../../node/job-api.md#NODE-JOB-34). The submit option that holds an exclusion back from gossip stays PLANNED (PQP-94).
