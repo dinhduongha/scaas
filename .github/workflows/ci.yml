@@ -171,7 +171,8 @@
 #   scaas-profile:         in clients/scaas-profile (the profile store, owner 2026-11-27): cargo test --locked; cargo test --locked
 #                          --features test-hooks; cargo clippy --locked --all-targets -- -D warnings, default and --features test-hooks;
 #                          cargo deny --locked check (its deny.toml) and cargo audit (user-profiles review E-12)
-#   scaas-matrix:          in clients/scaas-matrix (CLI-MTX-01): cargo test --locked --features testing (tests/deps.rs: no SDK or pqchat-core
+#   scaas-matrix:          in clients/scaas-matrix (CLI-MTX-01), after scripts/vendor.sh install (its dev graph has scaas-sdk
+#                          over ua-rs): cargo test --locked --features testing (tests/deps.rs: no SDK or pqchat-core
 #                          in its graph; the policy, record, profile and store-key tests); cargo clippy --locked --all-targets --features testing -- -D warnings; cargo deny --locked check
 #                          and cargo audit (its deny.toml, .cargo/audit.toml); in clients/pqchat-transport cargo clippy --locked; the e2e
 #                          against Synapse in Docker (cargo test --test e2e -- --ignored) stays local
@@ -1847,6 +1848,14 @@ jobs:
         working-directory: clients/scaas-matrix
     steps:
       - uses: actions/checkout@v7
+      # vendor/ is not committed: fetch the pinned packages and check their trees (ARCH-POS-24, scripts/vendor.sh); the dev graph
+      # holds scaas-sdk (user-profiles plan W8's per-profile e2e), so ua-rs's vendor/falcon-rs-0.4.0 and the 0.3.1 its `round3`
+      # re-exports (cargo fetch resolves every target)
+      - name: vendor/ at its pins
+        working-directory: .
+        run: |
+          scripts/vendor.sh install
+          scripts/vendor.sh check
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
