@@ -1,0 +1,13 @@
+# gas-8037 T7 (ARCH-POS-32): the machine's part of the round-end matrix, on the branch at ee97384f6 (the code of 31f97adb2) + the CLI exemption
+# (session 7). CI holds the rest (ci-full run 46560068771). Foundry 1.9.0 (anvil 1.9.0, Amsterdam), CAPPED_MEM=3G, -j 1,
+# Docker through the runners' own caps (signer 2,500 MiB, proxy 128 MiB), every copy stopped and removed, no anvil left.
+# Full output in git-ignored .log files.
+step | commit | rc | counts
+sdk-e2e: clients/scaas-sdk cargo test --features <the gate's set> --test e2e -- --ignored --skip on_a_node (anvil) | ee97384f6 | 101 | 11 passed, 3 failed: e2e_zether_shield_transfer_balance_on_anvil (GasUnquoted, quote_with_gas), e2e_register_mldsa_cached_on_anvil (GasAboveTxCap, a registry write), e2e_pqz_pop_split_stored_on_anvil (FeeAboveCap)
+sdk-feature-tree: clients/scaas-sdk cargo test --test feature_tree | ee97384f6 | 0 | 5 passed
+pqc-chain: clients/pqchat-core cargo test --no-fail-fast -- --ignored --test-threads 1 chain_ (anvil) | ee97384f6 | 101 | 0 passed, 9 failed, each at the harness's ML-DSA-65 (0x0131) registration: quote_registry_write GasAboveTxCap (no gas rows in the harness's chain profile: the estimate, regular + state on anvil 1.9.0, held whole as regular against 2^24)
+m20 (Nethermind copy, clients/scaas-sdk/runs/2026-11-20-m20-nethermind.sh) bls | ee97384f6 | 0 | 64 members refused, the largest group lands
+m20 pqz: e2e_pqz_debit_on_a_node | ee97384f6 | 101 | the shield quoted 624,324 (regular 330,324 + the row's state 294,000 as measured, B-4) against 656,790 gasUsed on the node (2026-11-20 record: quoted 771,324 with the margin on the whole): SimRefused
+m20 control (regular over 2^24) | ee97384f6 | 0 | estimate refused, a 30 M limit stops at 16,777,216
+p8 (Nethermind copy, runs/2026-11-27-treekem-pathless-nethermind.sh) | ee97384f6 | 101 | chain_tree_pathless_rows, chain_tree_bound, chain_tree_session GasAboveTxCap, as in the 2026-11-27 record (createSession 16,105,345 -> 16,166,979 gasUsed; commit 13,175,717 -> 13,177,179)
+scaas-cli: cargo test --test cli (after the exclusion, 7e91d921e) | 7e91d921e | 0 | 37 passed; clippy --features dev-chain-profiles clean
