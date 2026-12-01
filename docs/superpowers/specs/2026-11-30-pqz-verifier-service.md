@@ -80,14 +80,14 @@ branch `pqz-anonymity` (the pool's PQZH relations are served by `OFFCHAIN` verif
 | C15 | That depositor struct carries `proofHash = keccak256(proof)`, as `PqzAuth` does from gas-8037's release: a requirement of this spec on the pool's spec (VS-3) | Q9: every request's authentication binds its proof, and no failed-proof bound remains to fall back on |
 | C16 | A verifier member that re-sends a request it received to the other members and assembles k parts is stated, and accepted as information (VS-62); the reply secrets keep other things from a member (VS-12) | its effect is only the op the holder signed (T27, VS-64); re-review R-1 found the first round's "a member cannot" (E-16's reject) wrong |
 | C17 | The subject quota of a `poolNoteOut` request is charged after the proof check passed (VS-24), not per (relayer, recipient) | one rule for both withdraw subjects; a junk proof then charges no one, and its cost stays under the rate, queue and concurrency bounds (re-review R-6) |
-| C18 | A kept result's key is `(requestId, verifier, pqzVerifierEpoch, verdictValidUntil)`: the fields of `PqzVerdict` (and its signer) a request chooses beside the hashes; `GET /v1/pqz-verify/{requestId}` names all three (VS-11, VS-20) | a cache or an in-flight join keyed without the verifier and epoch answers a request with a verdict the token refuses (D-V11, node review ALL-23) |
+| C18 | A kept result's key is `(requestId, verifier, pqzVerifierEpoch, verdictValidUntil)`: the fields of `PqzVerdict` (and its signer) a request chooses beside the hashes. **Amended by the owner's ruling of 2026-12-01 (R18):** the slot `(requestId, contentHash)`, `contentHash` over every field steps 11 to 15 read, these three included; `GET /v1/pqz-verify/{requestId}` names `contentHash` (VS-11, VS-20) | a cache or an in-flight join keyed without the verifier and epoch answers a request with a verdict the token refuses (D-V11, node review ALL-23) |
 | C19 | The descriptor field is `maxAssertionLen` (`uint32`): non-zero only for a `webauthn-p256` signer, at most 65,536 (VS-15) | the pool prices a WebAuthn signer at its committed bound (D-V5); 65,536 B is the pool's largest fixture and fits no result path |
 | C20 | A result's JSON form is fixed: keys in VS-7's field order, absent fields omitted, separators `", "` and `": "`, numbers and strings as VS-10 says | the pool's §10 framed sizes were computed with these separators, so its boundary pins hold (D-V8) |
 | C21 | A writer whose result would not fit VS-34's 64 KiB bucket in the asked encoding answers `RESULT_TOO_LARGE` instead (VS-34) | fail closed by name; the client then asks in the other encoding (D-V7) |
 | C22 | New refusals `KEY_SINK_MISMATCH` (a step-1 or step-2 statement whose sink key is not the one recomputed from the token's seed) and `POOL_DISABLED` (a pool class on a token whose pool is off) (VS-18) | PQP-62's duties, each refused by name before the proof |
 | C23 | `op.args` of a pool entry holds its statement view's arguments, named in JSON and as the typed tuple of `op.entry` in the binary form (VS-7); for ops 8–14 `op` carries `class`, `entry` and `args` only, step 1 also its `binding` (VS-1, VS-3) | one source for the view call (step 13), the context word (step 8) and the subject (step 10) |
 | C24 | The handoff check before a request signature (a wallet verifies a proof it did not make or record) is the SDK's for every class signed by `requestSig`, not only step 2 (client side since 2026-12-01: pool spec [PQP-104](2026-11-30-pqz-anonymity-pool.md#PQP-104)) | one rule: a request signature spends the signer's quota, and a refusal never triggers re-proving (D-V10) |
-| C25 | At most 16 signed results kept or in flight per `requestId`, a slot taken after step 12, a lower-epoch result of the token dropped first, refusals kept apart; the rule is VS-11's | a `202` must stay fetchable (R2-4, R3-2 … R4-4); a holder filling the slots delays only the op it holds |
+| C25 | At most 16 signed results kept or in flight per `requestId`, a slot taken after step 12, a lower-epoch result of the token dropped first, refusals kept apart and bounded by the authenticated runs; the rule is VS-11's | a `202` must stay fetchable (R2-4, R3-2 … R4-4); a holder filling the slots delays only the op it holds |
 
 ## 1. Model and flows
 
@@ -310,7 +310,7 @@ PqzVerifyResultWire(uint8 v,bytes32 requestId,bytes32 writer,uint64 verdictValid
 PqzVerdict(address token,uint256 chainId,bytes32 proofSystemId,bytes32 statementHash,bytes32 proofHash,uint32 pqzVerifierEpoch,uint64 validUntil)
 Refusal(string error,string code,string detail,bool retryable)
 PqzVerifyErrorWire(string error,string code,string detail)
-PqzVerifyPendingWire(uint8 v,bytes32 requestId,string status)
+PqzVerifyPendingWire(uint8 v,bytes32 requestId,bytes32 contentHash,string status)
 PqzVerifyRowsWire(bytes[] rows)
 MailboxHeadersWire(MailboxHeader[] headers,bytes page)
 MailboxHeader(bytes32 envelopeId,uint64 recipientKeyVersion,uint8 enc,uint256 chainId,bytes32 chainUid,uint64 expiresAt,uint32 size)
@@ -320,8 +320,8 @@ MailboxHeader(bytes32 envelopeId,uint64 recipientKeyVersion,uint8 enc,uint256 ch
 (its `Content-Type`), and for a request with no body (a `GET`, a `DELETE`) JSON, on every route, the mailbox's included
 (R12-7), except `GET /v1/descriptor`, whose answer is always VS-15's JSON document (`application/json`) whatever
 `Accept` asks (R13-6):
-the error body of VS-10 is `PqzVerifyErrorWire`; a `202` is `PqzVerifyPendingWire` (`requestId` zero and absent in JSON
-for a sealed request); a clear result `PqzVerifyResultWire`; the rows of a route that may answer several (`GET
+the error body of VS-10 is `PqzVerifyErrorWire`; a `202` is `PqzVerifyPendingWire` (`requestId` and `contentHash` zero and
+absent in JSON for a sealed request); a clear result `PqzVerifyResultWire`; the rows of a route that may answer several (`GET
 /v1/pqz-verify/sealed/{resultId}`, a
 mailbox `GET` of a result) `PqzVerifyRowsWire`, each element one row's own ABI tuple (VS-32, VS-34), and in JSON
 `{rows: [row]}`, even for one row; a route that answers one row (a sealed `POST`'s `200`, a mailbox request `GET`)
@@ -381,7 +381,7 @@ vectors prove both encodings give the same `requestId`, digests and verdict (VS-
 the `PqzVerdict` of
 the request's own fields as checked at the pinned block, its seven fields (VS-7): `token`, `chainId`, `proofSystemId`
 (by entry), `statementHash`, `proofHash`, `pqzVerifierEpoch` and `validUntil = verdictValidUntil`; the verifier UA is
-not a field: it is the signing authority and part of the kept-result key (VS-11; R11-17). The `proofSystemId` by entry
+not a field: it is the signing authority and part of the slot's content (VS-11; R11-17). The `proofSystemId` by entry
 (D-V13, pool PQP-61):
 the token's value `proofSystemId()` for every op outside the pool (step 1 included), its `poolPsid()` for ops 8–14
 (VS-3's map); a verdict built with the other id is refused by the token (`PqzVerdictMismatch(2)`). Nothing in a result
@@ -397,47 +397,57 @@ with only the escapes RFC 8259 requires (`\"`, `\\`, and `\u00xx` in lowercase f
 emits exactly this form; a reader accepts any JSON that decodes to the same fields and re-checks sizes on what it
 received.
 
-<a id="VS-11"></a>**VS-11 — Which results are kept, and how a repeat is answered.** A result is kept under its **key**
-`(requestId, verifier, pqzVerifierEpoch, verdictValidUntil)` (C18): the hashes and every field of `PqzVerdict` the
-request chooses, and the UA it is signed for. A verifier keeps a verdict (a member: its part) per key and returns it to
-a repeat of that key only after the repeat passed its own steps 1 to 10 (its authentication at a new pinned block;
-R11-3), verifying nothing else again, only while `now < validUntil` (an expired request is refused at step 4
-before any lookup). **A kept result answers only its own key** (D-V11): a request whose `verifier` or
-`pqzVerifierEpoch` differs from the kept one's (a token reassigned A → B → A with a new epoch, before the old verdict's
-`validUntil`) is never answered from it; it runs steps 1 to 14 at a new pinned block, signs the current verdict and makes
-it retrievable under its own key. A request with the same `requestId` under another key reruns the chain checks and
-signs anew (re-signing is harmless, §9.5). **A signed result is never evicted before its retention (VS-23) while it can
-be used**, so a `202` always leads to a fetchable outcome (R1-8, R2-4): at most 16 signed results are kept or in flight
-per `requestId`. A key takes its place once step 12 passed (the verifier and epoch read at the pinned block), before
+<a id="VS-11"></a>**VS-11 — Which results are kept, and how a repeat is answered.** A result, and the work that
+produces it, is kept in a **slot** named `(requestId, contentHash)` (C18; owner 2026-12-01, R18), with
+`contentHash = keccak256(abi.encode(PqzVerifyRequestWire))`: VS-7's canonical ABI form of the request with `expiresAt`,
+`replySecret`, `pqzAuth`, `poolAuth` and `requestSig` set to their zero values. It covers every field steps 11 to 15
+read (`token`, `release`, `set`, `setDigest`, `proofSystemId`, `verifier`, `pqzVerifierEpoch`, `op`, the statement, the
+proof, `verifierFee`, `verdictValidUntil`, `subject` and the chain fields), so ALL-23's `verifier`, `pqzVerifierEpoch`
+and `verdictValidUntil` are in it, and never the expiry, the encoding, the reply address or the signature, which each
+request's own steps 1 to 10 check; it does not depend on the encoding (VS-7). **Equal content shares one slot**: one
+run, one `202`, one outcome for every caller in it; **different content gets its own slot**, and no slot's outcome is
+ever read, published or replaced as another's (D-V11). A verifier returns a slot's verdict (a member: its part) to a
+repeat of that content only after the repeat passed its own steps 1 to 10 (its authentication at a new pinned block;
+R11-3), verifying nothing else again, only while `now < validUntil` (an expired request is refused at step 4 before any
+lookup). A request whose `verifier` or `pqzVerifierEpoch` differs (a token reassigned A → B → A with a new epoch, before
+the old verdict's `validUntil`) has other content: it runs steps 1 to 14 at a new pinned block, signs the current
+verdict and makes it retrievable in its own slot; any other content of the same `requestId` reruns the chain checks
+and signs anew (re-signing is harmless, §9.5). **A signed result is never evicted before its retention (VS-23) while it can
+be used**, so a `202` always leads to a fetchable outcome (R1-8, R2-4): at most 16 signed slots are kept or in flight
+per `requestId`, whatever content a caller varies. A slot takes its place once step 12 passed (the verifier and epoch
+read at the pinned block), before
 steps 13 to 15, so a request that fails earlier takes none (R3-3); a kept result of the token whose `pqzVerifierEpoch` is below an epoch
 read at a final block (the chain's finality rule), which the token then refuses for ever
 (the epoch only grows on one history), is dropped first (R3-4, R5-3); a higher epoch seen only above the final block
 evicts nothing, never a result of the
-same or a higher epoch, so a run on an older pinned block evicts nothing newer (R4-4); with 16 left, the new key is
-`BUSY`, kept as its refusal (the run was counted). Keys of the current pair differ only in `verdictValidUntil` (C25). Refusals are kept by the rule below,
-apart from these 16. **Chain checks per `requestId`** (R1-9, R2-5): at most
+same or a higher epoch, so a run on an older pinned block evicts nothing newer (R4-4); with 16 left, the new slot is
+`BUSY`, kept as its refusal (the run was counted). **Bound per `requestId`** (R18): every slot comes from an
+authenticated run counted below, so beside the 16 signed slots at most one refusal slot per run is live, at most
+`checks_per_request_minute` × ⌈(`request_max_secs` + 600) / 60⌉ (8 × 20 = 160 by default, a refusal living at most
+to its run's `expiresAt` or 600 s after it is written, VS-23); a store receives result rows only for those runs (at
+most four per writer and `resultId`, VS-36), so varying the content mints no unbounded slots or rows. **Chain checks per
+`requestId`** (R1-9, R2-5): at most
 `checks_per_request_minute` (default 8) runs past step 10 per `requestId` (a ragequit: per `poolAuth` digest, VS-24) per
-minute, every key counted, chain-state
+minute, every slot counted, chain-state
 refusals included; a run beyond it is `BUSY`, answered in the `POST` (VS-20) and not kept; on a store path it writes nothing at all (no
 result row), and a fresh seal of the same request brings it back once the allowance resets (R5-4). Only an authenticated run counts: a run that fails
 step 10 draws on the per-address rate and the store-path read budget only (VS-24, VS-38), so nobody without the
-authorization spends the allowance. Filling the keys or the allowance takes the statement, the proof and the
-authorization, and delays only the op their holder already holds (VS-62). Only the proof check's answer is reused across keys,
+authorization spends the allowance. Filling the slots or the allowance takes the statement, the proof and the
+authorization, and delays only the op their holder already holds (VS-62). Only the proof check's answer is reused across
+slots,
 because `pqz-offchain(proofSystemId, statement, proof)` is a pure function of the bytes.
 **Refusals are kept only after authentication:** `VERDICT_ZERO` (a function of `(token, statement, proof)` and the served
 configuration, reached after every check) is kept per `requestId`, `retryable: false`; a refusal of steps 11 to 14 whose
 code is `retryable: true` below (chain state, or load: `RPC_UNAVAILABLE`, `BUSY`;
 bounded by the authenticated runs below)
-is kept per key until `expiresAt`, `retryable: true` (until the latest `expiresAt` among the requests that joined its
-key, VS-22; R5-2), so that a later fetch answers it, and a new `POST` checks again; the two refusals after step 15,
+is kept in its slot until `expiresAt`, `retryable: true` (until the latest `expiresAt` among the requests that joined
+the slot, VS-22; R5-2), so that a later fetch answers it, and a new `POST` checks again; the two refusals after step 15,
 `RESULT_TOO_LARGE`
-and `VERIFIER_FAULT` (VS-15, VS-34), are kept and published the same way, `RESULT_TOO_LARGE` per key and encoding: the
-same key fetched or sealed in the other encoding has its own outcome (R11-7);
-the verdict that check signs replaces the kept refusal of its key (a `GET` then answers the verdict), so a refusal
-planted with a wrong `verifierFee` (outside `pqzAuth`) lasts only until the honest request is sent again, except on a
-clear key whose refusal is an acknowledged attempt's outcome within its VS-23 interval: that outcome keeps priority on
-the key's clear `GET` until its interval ends, and the newer verdict is served to `POST` repeats meanwhile (VS-22;
-R16-1). A refusal
+and `VERIFIER_FAULT` (VS-15, VS-34), are kept and published the same way, `RESULT_TOO_LARGE` per slot and encoding: the
+same slot fetched or sealed in the other encoding has its own outcome (R11-7);
+a later run of the same content (a new `POST` after a retryable refusal) replaces its slot's outcome, the answer
+of that content for every caller in it; a refusal planted with a wrong `verifierFee` (outside `pqzAuth`) is another
+content's slot and never stands for the honest request's (R18). A refusal
 before authentication (steps 3 to 10) is answered and never kept: it would follow from fields outside `requestId` that
 anyone holding the statement and proof could set.
 
@@ -456,7 +466,7 @@ to 10 (the
 request is wrong), `SET_MISMATCH` at step 6 or 12 (a token's set never changes), `STATEMENT_EXPIRED` and
 `STATEMENT_STALE` from final state (a statement never becomes fresh again), `DISCLOSE_NOT_SEALED` and `VERDICT_ZERO`.
 These are the
-refusals VS-11 keeps (`true` ones per key, `VERDICT_ZERO` per `requestId`); a `false` code of steps 11 to 14 is answered
+refusals VS-11 keeps (`true` ones per slot, `VERDICT_ZERO` per `requestId`); a `false` code of steps 11 to 14 is answered
 and not kept, except after a `202`: every outcome of acknowledged work is kept as VS-23 says, whatever its
 `retryable`, on the clear and the sealed fetch routes alike (R12-2). **`404 UNKNOWN_REQUEST`** is one answer for an id
 never seen, one past its retention and pending work a
@@ -614,13 +624,13 @@ served). The signer's descriptor (VS-15) is the public face of this configuratio
 
 | Route | Body / answer |
 |---|---|
-| `POST /v1/pqz-verify` | the request (VS-1, unsealed, without `replySecret`; JSON or ABI by `Content-Type`) → `200` the result (VS-10) when it is ready within `sync_wait_ms` (default 2,000), else `202 {requestId, status: "pending"}`, sent only once step 10 passed and the run took its place in VS-11's allowance: every refusal up to there is answered in the `POST` itself, so every acknowledged attempt has a retrievable outcome (R4-2, R4-3); the same gate holds for a sealed request's `202` and for a repeat, which joins pending work (VS-22) only after its own step 10 (R5-5); or a sealed request row (VS-32) → `200` its sealed result row (VS-34), `202 {status: "pending"}` with no id in clear, or `400 ENVELOPE_REJECTED` (steps 1-2, VS-35) |
-| `GET /v1/pqz-verify/{requestId}` | query `verifier`, `pqzVerifierEpoch`, `verdictValidUntil` (all required: VS-11's key); → `200` the verdict (a member: its part), `202 pending`, the kept refusal object (VS-11) with its status, or `404 UNKNOWN_REQUEST`, in that order of precedence: an acknowledged attempt's outcome within its VS-23 interval first (VS-11, VS-22; R16-1), then a held verdict, then `202` while acknowledged work on the key is pending, then a kept refusal (R14-2); also after `expiresAt`, within VS-23's retention; a `disclose` result is never served here (it is kept only under its `resultId`, sealed): this route answers `404 UNKNOWN_REQUEST` for its key, as for an unknown one (C9; R1-19) |
+| `POST /v1/pqz-verify` | the request (VS-1, unsealed, without `replySecret`; JSON or ABI by `Content-Type`) → `200` the result (VS-10) when it is ready within `sync_wait_ms` (default 2,000), else `202 {requestId, contentHash, status: "pending"}` (the slot, VS-11), sent only once step 10 passed and the run took its place in VS-11's allowance: every refusal up to there is answered in the `POST` itself, so every acknowledged attempt has a retrievable outcome (R4-2, R4-3); the same gate holds for a sealed request's `202` and for a repeat, which joins pending work (VS-22) only after its own step 10 (R5-5); or a sealed request row (VS-32) → `200` its sealed result row (VS-34), `202 {status: "pending"}` with no id in clear, or `400 ENVELOPE_REJECTED` (steps 1-2, VS-35) |
+| `GET /v1/pqz-verify/{requestId}` | query `contentHash` (required: VS-11's slot; the `202` names it, and a caller computes it from its own request); → `200` the slot's verdict (a member: its part), `202 pending` while its work runs, its kept refusal object (VS-11) with its status, or `404 UNKNOWN_REQUEST`; also after `expiresAt`, within VS-23's retention; a `disclose` result is never served here (it is kept only under its `resultId`, sealed): this route answers `404 UNKNOWN_REQUEST` for its slot, as for an unknown one (C9; R1-19) |
 | `GET /v1/pqz-verify/sealed/{resultId}` | → `200` the sealed result row(s) of a sealed request, `202 pending`, or `404 UNKNOWN_REQUEST` |
 | `GET /v1/descriptor` | the signer's current descriptors (VS-15) |
 | `GET /v1/health` | `{status, chainId, chainUid, registry, verifier, signer}`; no secret, no endpoint URL; queue figures only on the operator's own listener |
 | `POST /v1/pqz-verdict/probe` | BUILT, unchanged |
-| `POST /v1/pqz-verdict` | BUILT, kept (C6; owner 2026-12-01, R11-2): its body `{token, chainId, op, statement, proof, pqzVerifierEpoch}` gains VS-1's `subject`, `pqzAuth`, `poolAuth`, `requestSig`, `verdictValidUntil` and `expiresAt` as optional named fields; a request is admitted only by VS-18 with VS-3's authentication, VS-24's quotas and VS-11's keys, as on `/v1/pqz-verify` (one of those fields missing or not the class's: `BAD_REQUEST`); every disclosure (`verifyTransferAmount`, `op.class` `disclose`) is refused `DISCLOSE_NOT_SEALED` (C9: sealed only, and this route is clear JSON); the fields VS-1 needs and the old body lacks are filled by the service, never by the caller (R12-6, R13-1): before any RPC, `family`, `chainUid` and `registry` from the served row, `op.class` from `op.entry` by VS-3's map (an entry outside it `OP_NOT_SERVED`; `mtxUnshield` is `refresh` when `op.amount` and `op.recipient` are zero and `burn` otherwise, the statement's `opTag` checked to agree at step 7; R14-1), `proofSystemId` from the statement's word 32 and `verifier` the signer's own UA (a single-key signer is its verifier), so steps 3 to 9 run before the pinned block as on `/v1/pqz-verify` (a wrong `chainId` is `CHAIN_MISMATCH` with zero RPC reads), step 6 without its release and set part; after step 10 (so no read precedes the authentication beyond VS-61's) `release` the token proxy's target at the pinned block (listed, else `UNKNOWN_RELEASE`), `set` that release's configured set (step 6's remaining part), `setDigest` the token's `pqzSet()`, and `verifierFee` by entry as VS-25 says: `pqzVerifyConfig().verifierFee` for a debit (ops 1, 2, 7, the pool's step 1), `0` for ops 8–14 (R13-2); steps 11 to 15 then run as for `/v1/pqz-verify`; its answer keeps the route's shape `{pqzVerdict, pqzVerdictSig}` or the error body (VS-10), so only a single-key signer serves it (an `msig` member, whose outcome is a part, answers `OP_NOT_SERVED`; R12-6). **Build item:** its callers (`scaas-rpc`, the node) move to `/v1/pqz-verify` |
+| `POST /v1/pqz-verdict` | BUILT, kept (C6; owner 2026-12-01, R11-2): its body `{token, chainId, op, statement, proof, pqzVerifierEpoch}` gains VS-1's `subject`, `pqzAuth`, `poolAuth`, `requestSig`, `verdictValidUntil` and `expiresAt` as optional named fields; a request is admitted only by VS-18 with VS-3's authentication, VS-24's quotas and VS-11's slots, as on `/v1/pqz-verify` (one of those fields missing or not the class's: `BAD_REQUEST`); every disclosure (`verifyTransferAmount`, `op.class` `disclose`) is refused `DISCLOSE_NOT_SEALED` (C9: sealed only, and this route is clear JSON); the fields VS-1 needs and the old body lacks are filled by the service, never by the caller (R12-6, R13-1): before any RPC, `family`, `chainUid` and `registry` from the served row, `op.class` from `op.entry` by VS-3's map (an entry outside it `OP_NOT_SERVED`; `mtxUnshield` is `refresh` when `op.amount` and `op.recipient` are zero and `burn` otherwise, the statement's `opTag` checked to agree at step 7; R14-1), `proofSystemId` from the statement's word 32 and `verifier` the signer's own UA (a single-key signer is its verifier), so steps 3 to 9 run before the pinned block as on `/v1/pqz-verify` (a wrong `chainId` is `CHAIN_MISMATCH` with zero RPC reads), step 6 without its release and set part; after step 10 (so no read precedes the authentication beyond VS-61's) `release` the token proxy's target at the pinned block (listed, else `UNKNOWN_RELEASE`), `set` that release's configured set (step 6's remaining part), `setDigest` the token's `pqzSet()`, and `verifierFee` by entry as VS-25 says: `pqzVerifyConfig().verifierFee` for a debit (ops 1, 2, 7, the pool's step 1), `0` for ops 8–14 (R13-2); steps 11 to 15 then run as for `/v1/pqz-verify`; its answer keeps the route's shape `{pqzVerdict, pqzVerdictSig}` or the error body (VS-10), so only a single-key signer serves it (an `msig` member, whose outcome is a part, answers `OP_NOT_SERVED`; R12-6). **Build item:** its callers (`scaas-rpc`, the node) move to `/v1/pqz-verify` |
 
 A refusal of a decoded request is the refusal result object (VS-10) as the body, its HTTP status mirroring its code; an error
 before a request exists (`BODY_TOO_LARGE` 413, `BODY_TIMEOUT` 408, `JSON_TOO_DEEP`, `BAD_REQUEST`, `BAD_ENCODING` 400,
@@ -636,29 +646,18 @@ to the client and the writer. A fetch of an unknown id is `404 UNKNOWN_REQUEST`,
 past its retention (VS-23); a request past `expiresAt` takes no new work (VS-4) but its kept results are still fetched
 (D-V9).
 
-<a id="VS-22"></a>**VS-22 — Idempotency.** A `POST` repeat is answered by VS-11 with no second proof check. **A repeat joins
-pending work only under the same key and the same request** (VS-11; D-V11, node review ALL-23; R13-5): while work on
-that key is in flight a request that passed its own steps 1 to 10 and equals the work in every input steps 11 to 15
-read (every field but `expiresAt`, the encoding, `replySecret` and the authentication field, which its own steps 1 to
-10 checked; R14-3) joins it and gets `202 pending`, its `expiresAt` kept for VS-23's retention; one under the same key
-whose step-11-to-15 inputs differ (a `verifierFee`, a routing field of `op`) runs its own steps 11 to 14 at its own
-pinned block, sharing only the proof check's answer, so another caller's refusal is never its answer, and **under one
-clear key at most one input set is acknowledged at a time**: such a clear request is answered in its `POST` (its own
-outcome if its run ends within `sync_wait_ms`, else `BUSY`, `retryable: true`), never `202`, while other work on the key
-is pending or **while an acknowledged attempt's outcome on the key is within its VS-23 interval** (a request equal in
-those inputs may be acknowledged then, its outcome replacing the earlier one for both callers, who asked the same), so a
-clear `GET` by the key never names two acknowledged attempts with different inputs, pending or finished (R14-2, R15-1); the joined work's result is
-published under that key; a request whose `verifier` or
-`pqzVerifierEpoch` differs from the work in flight starts its own work (steps 1 to 14 at its own pinned block, the proof
-check's answer shared), and work under another key is never published as its answer, whichever finishes last. **Joined
-work keeps each
-joiner's encoding** and, for a sealed one, its reply address (`replySecret`, `resultId(w, enc)`): on completion it writes
-each joiner's outcome in that joiner's encoding, sharing the proof check, so a `RESULT_TOO_LARGE` in one encoding never
-stands for another joiner's (R12-5). Two
+<a id="VS-22"></a>**VS-22 — Idempotency.** A `POST` repeat is answered by VS-11 with no second proof check. **A request
+joins pending work only in its own slot** (VS-11; D-V11, node review ALL-23; R13-5, R14-3, R18): once it passed its own
+steps 1 to 10, a request whose `(requestId, contentHash)` names a slot with work in flight joins it and gets `202
+pending` with that `contentHash`, its own `expiresAt` kept for VS-23's retention; a request of other content runs in its
+own slot (steps 11 to 14 at its own pinned block, the proof check's answer shared), and no slot's outcome is ever another
+slot's answer, whichever finishes last. **A slot keeps each joiner's encoding** and, for a sealed one, its reply address
+(`replySecret`, `resultId(w, enc)`): on completion it writes each joiner's outcome in that joiner's encoding, sharing the
+proof check, so a `RESULT_TOO_LARGE` in one encoding never stands for another joiner's (R12-5). Two
 endpoints of one verifier share no state; a client that fails over may make a second endpoint verify again (harmless).
 
 <a id="VS-23"></a>**VS-23 — Storage and retention.** A pending request and a retryable refusal are kept until the latest
-`expiresAt` among the requests joined to its key (VS-22; R6-3), so a joined caller's `GET` answers `202` while the work
+`expiresAt` among the requests joined to its slot (VS-22; R6-3), so a joined caller's `GET` answers `202` while the work
 runs and then its outcome; a
 verdict, a member's part and `VERDICT_ZERO` until `max(verdictValidUntil, expiresAt) + result_keep_secs` (default 86,400;
 D-V9), so a part signed before `expiresAt` and fetched after it is still served; then they are deleted (a result the token
@@ -1081,7 +1080,7 @@ clientkeys, `scaas-pqz-verifier`, the node and the Cloudflare Worker (headers, `
   token reassigned at epoch 9, the first epoch-9 request served (an epoch-7 result dropped); an older worker pinned
   before the reassignment finishing after an epoch-9 result was kept, that result fetched after `expiresAt`; the
   allowance exhausted and one more authenticated key: `BUSY` in its `POST`, no record kept, and the same through a
-deletable mailbox: no result row, the fresh seal after the reset answered (R5-4); two joined `POST`s of one key expiring
+deletable mailbox: no result row, the fresh seal after the reset answered (R5-4); two joined `POST`s of one slot expiring
 at 12:01 and 12:04 ending in a slot `BUSY`, one chain-check run, fetched at 12:02 (R5-2, R14-3), and the same with the
 work still running at 12:02:
 `202`, then the outcome (R6-3); 16 slots full, a higher epoch seen on a branch
@@ -1090,15 +1089,18 @@ with an identical repeat arriving while step 10 blocks (R5-5); a slow step-10 re
   slow authenticated success: the refusal in the `POST`, the success by `202` and a fetch;
 - disclosure arguments (R4-7): a sender disclosure with counter 0 and a
   receiver one with the zero placeholder through both decoders and the five-argument view call (R4-7);
-- kept-result keys: two keys of one `requestId` differing only in `pqzVerifierEpoch` held apart, and a `GET` naming the
-  other epoch answered `404 UNKNOWN_REQUEST` (VS-11, VS-20);
+- slots (R18): two requests of one `requestId` differing only in `pqzVerifierEpoch` held in two slots, and a `GET` naming
+  a `contentHash` never used answered `404 UNKNOWN_REQUEST`; `contentHash` equal for a request in JSON and in ABI and
+  for two copies differing only in `expiresAt`, `replySecret` or the authentication field, and different for a change
+  of `verifierFee`, `verdictValidUntil` or a routing field of `op` (VS-11, VS-20); 17 contents of one `requestId`
+  signed: the seventeenth `BUSY`, and refusal slots never above the stated bound (VS-11);
 - the old route (owner 2026-12-01, R11-2): `POST /v1/pqz-verdict` in today's body without the authentication fields
   refused `BAD_REQUEST` before any RPC; with a valid `pqzAuth` and the times, a debit's verdict signed and its quota
   charged as on `/v1/pqz-verify`; a `verifyTransferAmount` request refused `DISCLOSE_NOT_SEALED`; `/probe` unchanged;
 - D-V11's two service pins (build tests, VS-11, VS-22; R11-16): the same proof, service and `verdictValidUntil` across a
   reassignment A (epoch 7) → B → A (epoch 9) before the epoch-7 verdict's `validUntil`, answered with a fresh epoch-9
-  verdict (its signed epoch 9, fetched under the epoch-9 key); overlapping epoch-7 and epoch-9 requests with the epoch-7
-  work finishing last, the epoch-9 verdict fetchable under its own key and the epoch-7 one never returned for it;
+  verdict (its signed epoch 9, fetched in the epoch-9 slot); overlapping epoch-7 and epoch-9 requests with the epoch-7
+  work finishing last, the epoch-9 verdict fetchable in its own slot and the epoch-7 one never returned for it;
 - R11 rows: a ragequit whose statement body differs outside `r`, `poolAuth` valid: refused `STATEMENT_MISMATCH` with
   zero quota charged, and the honest request then served with a quota of one, the edited bodies sharing one allowance
   (R11-1); a clear `disclose` request refused `DISCLOSE_NOT_SEALED` before any RPC; a sealed repeat of a kept disclosure
@@ -1107,7 +1109,7 @@ with an identical repeat arriving while step 10 blocks (R5-5); a slow step-10 re
   member whose group changed elsewhere: `VERIFIER_SHAPE_CHANGED`, no slot, no part (R11-4); a landed step 2 and a landed
   ragequit at an endpoint with an empty cache: `STATEMENT_STALE`, no charge (R11-5); a `202` whose run ends with
   `STATEMENT_VIEW_REVERTED` after the last joined `expiresAt`: fetched by `GET` within 600 s (R11-6); an acknowledged
-  JSON `RESULT_TOO_LARGE` and an ABI verdict of the same key, each fetched as its own outcome (R11-7); a sealed JSON
+  JSON `RESULT_TOO_LARGE` and an ABI verdict of the same slot, each fetched as its own outcome (R11-7); a sealed JSON
   request with `Accept` ABI and the reverse: the inner body, `resultId(w, enc)` and AAD by the sealed `enc`, through
   `POST` and `GET` (R11-8); an envelope that opens with no `replySecret`: dropped on a store, `ENVELOPE_REJECTED` direct
   (R11-9); `SUBJECT_THROTTLED` at step 9 and step 11 both `retryable: true` (R11-10); ABI answers for a pre-object
@@ -1119,7 +1121,7 @@ with an identical repeat arriving while step 10 blocks (R5-5); a slow step-10 re
   with a quota of one (R12-1); a `202` ending in `STATEMENT_EXPIRED`, fetched on the clear and the sealed route (R12-2); a
   spend seen above the final block: `STATEMENT_STALE` `retryable: true`, and after a reorganisation removing it the same
   request served (R12-3); a link whose record is present with `linked == false` served, one with `linked == true`
-  `STATEMENT_STALE`, one with no record `POOL_RECORD_MISSING` (R12-4); a JSON and an ABI request joined on one key, the
+  `STATEMENT_STALE`, one with no record `POOL_RECORD_MISSING` (R12-4); a JSON and an ABI request joined in one slot, the
   JSON worker finishing first with `RESULT_TOO_LARGE`: each caller fetches its own outcome with no second `POST` (R12-5);
   an old-route debit with valid `pqzAuth` and times on a verifier serving two releases: the release, set and fee
   filled from chain after step 10 (the verifier UA, the signer's own, before it; the token's configured verifier
@@ -1131,19 +1133,18 @@ with an identical repeat arriving while step 10 blocks (R5-5); a slow step-10 re
   ragequit and debit on a token with a positive debit fee, both served (R13-2); a step 2 whose deposit has not landed:
   `POOL_RECORD_MISSING`, then the same signed request served once it lands (R13-3); two histories with the same spent
   nullifier at the head, spent at the final block in one and not in the other: `retryable` `false` and `true` (R13-4);
-  overlapping wrong-fee and correct-fee copies of one debit key: the correct caller's verdict after its first `POST`
+  overlapping wrong-fee and correct-fee copies of one debit: two slots, the correct caller's verdict after its first `POST`
   (R13-5); `GET /v1/descriptor` with `Accept` ABI answered the JSON document (R13-6); two overlapping sealed requests of
-  one key and one encoding with distinct reply secrets: one proof check, each caller opening its own result under its
+  one slot and one encoding with distinct reply secrets: one proof check, each caller opening its own result under its
   own `resultId` (R13-7, build test);
 - R14 rows: on a refresh-only verifier, an old-route `mtxUnshield` with zero `amount` and `recipient` served as
   `refresh` and one with a positive amount refused `OP_NOT_SERVED` as `burn` (R14-1); a wrong-fee and a correct-fee
-  clear copy of one debit key, slow chain reads, in both arrival orders: the first acknowledged `202`, the second
-  answered in its `POST` (`BUSY` while the first is pending, its outcome once it ends), a `GET` during the overlap `202`
-  and after completion the held verdict (R14-2); a clear debit acknowledged and finished `FEE_WORD_MISMATCH`, then a
-  corrected copy under the same key before the first caller polls: answered in its own `POST` (its verdict `200` when it
-  ends within `sync_wait_ms`), and the first caller's delayed `GET` returns its `FEE_WORD_MISMATCH` while that verdict is
-  held, then the verdict once the refusal's interval ended; a `POST` repeat of the corrected copy answered the verdict
-  meanwhile (R15-1, R16-1); the passing old-route refresh with only the statement tag changed
+  clear copy of one debit, slow chain reads, in both arrival orders: each acknowledged `202` with its own
+  `contentHash`, each caller's `GET` by its own `contentHash` returning `202` during the overlap and then its own
+  outcome (`FEE_WORD_MISMATCH` for the wrong fee, the verdict for the correct one), whichever finishes first or
+  polls last; an identical retry after a retryable refusal joining the same slot: one `202`, the `GET` `202` until
+  it ends, then its outcome for both callers (R14-2, R15-1, R16-1, R17-1, R17-2 under R18); the passing old-route
+  refresh with only the statement tag changed
   to `BURN`: `STATEMENT_HEADER` at step 7 with zero RPC reads (R15-2, build test).
 
 ## 12. Open questions for the owner
