@@ -436,7 +436,7 @@ jobs:
       # build.sh solana puts ~/.local/share/solana/install/active_release/bin on PATH, where agave-install puts it locally
       - name: Agave ${{ env.AGAVE }} (official release tarball)
         run: |
-          curl -sSfL -o "$RUNNER_TEMP"/agave.tar.bz2 "https://github.com/anza-xyz/agave/releases/download/$AGAVE/solana-release-x86_64-unknown-linux-gnu.tar.bz2"
+          curl -sSfL --retry 8 --retry-all-errors --retry-delay 5 -o "$RUNNER_TEMP"/agave.tar.bz2 "https://github.com/anza-xyz/agave/releases/download/$AGAVE/solana-release-x86_64-unknown-linux-gnu.tar.bz2"
           echo "$AGAVE_SHA256  $RUNNER_TEMP/agave.tar.bz2" | sha256sum -c -
           mkdir -p ~/.local/share/solana/install
           tar -xjf "$RUNNER_TEMP"/agave.tar.bz2 -C ~/.local/share/solana/install
@@ -500,7 +500,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: aptos CLI ${{ env.APTOS }} (official release zip)
         run: |
-          curl -sSfL -o "$RUNNER_TEMP"/aptos.zip "https://github.com/aptos-labs/aptos-core/releases/download/aptos-cli-v$APTOS/aptos-cli-$APTOS-Linux-x86_64.zip"
+          curl -sSfL --retry 8 --retry-all-errors --retry-delay 5 -o "$RUNNER_TEMP"/aptos.zip "https://github.com/aptos-labs/aptos-core/releases/download/aptos-cli-v$APTOS/aptos-cli-$APTOS-Linux-x86_64.zip"
           echo "$APTOS_SHA256  $RUNNER_TEMP/aptos.zip" | sha256sum -c -
           mkdir -p ~/.local/bin && unzip -o "$RUNNER_TEMP"/aptos.zip aptos -d ~/.local/bin
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
@@ -527,7 +527,7 @@ jobs:
       - name: sui CLI ${{ env.SUI }} (official release tarball)
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
-          curl -sSfL -o "$RUNNER_TEMP"/sui.tgz "https://github.com/MystenLabs/sui/releases/download/$SUI/sui-$SUI-ubuntu-x86_64.tgz"
+          curl -sSfL --retry 8 --retry-all-errors --retry-delay 5 -o "$RUNNER_TEMP"/sui.tgz "https://github.com/MystenLabs/sui/releases/download/$SUI/sui-$SUI-ubuntu-x86_64.tgz"
           echo "$SUI_SHA256  $RUNNER_TEMP/sui.tgz" | sha256sum -c -
           mkdir -p ~/.local/bin && tar -xzf "$RUNNER_TEMP"/sui.tgz -C ~/.local/bin ./sui
           rm "$RUNNER_TEMP"/sui.tgz
@@ -834,14 +834,14 @@ jobs:
           set -eu
           b=$RUNNER_TEMP/format-bin
           mkdir -p "$b"
-          curl -fsSL -o "$b/shfmt" https://github.com/mvdan/sh/releases/download/v3.14.1/shfmt_v3.14.1_linux_amd64
-          curl -fsSL -o "$b/movefmt" \
+          curl -fsSL --retry 8 --retry-all-errors --retry-delay 5 -o "$b/shfmt" https://github.com/mvdan/sh/releases/download/v3.14.1/shfmt_v3.14.1_linux_amd64
+          curl -fsSL --retry 8 --retry-all-errors --retry-delay 5 -o "$b/movefmt" \
             https://github.com/aptos-labs/movefmt/releases/download/v1.5.4/movefmt-v1.5.4-x86_64-unknown-linux-gnu
-          curl -fsSL -o "$b/hadolint" https://github.com/hadolint/hadolint/releases/download/v2.15.1/hadolint-linux-x86_64
-          curl -fsSL -o "$b/actionlint.tgz" \
+          curl -fsSL --retry 8 --retry-all-errors --retry-delay 5 -o "$b/hadolint" https://github.com/hadolint/hadolint/releases/download/v2.15.1/hadolint-linux-x86_64
+          curl -fsSL --retry 8 --retry-all-errors --retry-delay 5 -o "$b/actionlint.tgz" \
             https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
           # actionlint runs this shellcheck over every `run:` script (ubuntu-latest's preinstalled one moves)
-          curl -fsSL -o "$b/shellcheck.tgz" \
+          curl -fsSL --retry 8 --retry-all-errors --retry-delay 5 -o "$b/shellcheck.tgz" \
             https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.gz
           printf '%s  %s\n' \
             76e77641faa025814b77f153b29796b8e6fa2fca03e0c76a691608b86c7ea7bf "$b/shfmt" \
@@ -1995,14 +1995,14 @@ jobs:
       - name: kotlinc 2.4.21
         if: matrix.lang == 'kotlin'
         run: |
-          curl -fsSL -o "$RUNNER_TEMP/kotlinc.zip" https://github.com/JetBrains/kotlin/releases/download/v2.4.21/kotlin-compiler-2.4.21.zip
+          curl -fsSL --retry 8 --retry-all-errors --retry-delay 5 -o "$RUNNER_TEMP/kotlinc.zip" https://github.com/JetBrains/kotlin/releases/download/v2.4.21/kotlin-compiler-2.4.21.zip
           echo "7cc140e76daf416a0424a5557f99afd7ca89ebd463ea1101261e3e01c33e75cd  $RUNNER_TEMP/kotlinc.zip" | sha256sum -c -
           unzip -q "$RUNNER_TEMP/kotlinc.zip" -d "$RUNNER_TEMP"
           echo "KOTLINC=$RUNNER_TEMP/kotlinc/bin/kotlinc" >> "$GITHUB_ENV"
       - name: Swift 6.4.3
         if: matrix.lang == 'swift'
         run: |
-          curl -fsSL -o "$RUNNER_TEMP/swift.tar.gz" https://download.swift.org/swift-6.4.3-release/ubuntu2604/swift-6.4.3-RELEASE/swift-6.4.3-RELEASE-ubuntu26.04.tar.gz
+          curl -fsSL --retry 8 --retry-all-errors --retry-delay 5 -o "$RUNNER_TEMP/swift.tar.gz" https://download.swift.org/swift-6.4.3-release/ubuntu2604/swift-6.4.3-RELEASE/swift-6.4.3-RELEASE-ubuntu26.04.tar.gz
           echo "0e408a922a6f00955cbc61ef7a1c40cee3bdbbecb7d50b98ad9aa3b943045613  $RUNNER_TEMP/swift.tar.gz" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/swift"
           tar -xzf "$RUNNER_TEMP/swift.tar.gz" -C "$RUNNER_TEMP/swift" --strip-components=1
