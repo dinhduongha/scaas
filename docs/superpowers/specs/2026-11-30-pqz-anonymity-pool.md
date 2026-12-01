@@ -2563,6 +2563,14 @@ wrote
 that writer's envelope to and, except for a `disclose` request, from that writer's `arweave` stores.
 - from VS-55: A client that dies may restart from its
 request and `replyMaster`, kept as long as PQP-105 says (D-V12).
+- from VS-5, VS-38, VS-39, VS-50 and VS-54 (Codex R11-18): The client seals JSON when it fits the largest bucket, else
+  the binary form, else (a debit or a pool class) it sends the request unsealed on the direct transport only; a `disclose`
+  request that fits in neither is refused by the client by name, `REQUEST_TOO_LARGE_FOR_SEAL`, with no unsealed fallback
+  (owner Q10). A client polls `get(result, resultId(w))` every `poll_ms` until a valid verdict or part, or
+  `verdictValidUntil`. A client puts only into stores its own list names (VS-31), so a store known only from a descriptor
+  is never written by it. the SDK refuses such a put before sealing (`DISCLOSE_PERMANENT_STORE`), and and the client reads
+  none there (VS-31) It may skip members until the expected weight reaches the threshold, and add more after a timeout.
+  clients show the stored shape's members.
 
 **Open items** (the verifier-service spec's Codex review rows in this section's text; none re-reviewed here):
 
