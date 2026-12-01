@@ -605,7 +605,9 @@ under CLI-SDK-36 and CLI-PQC-18; the owner may override; BUILT on branch `pqchat
   and the rows follow the wraps sent (a second count); when not one wrap fits beside a creation's or a rekey's record, the
   record goes alone (the contract takes a record with no wrap) and every wrap by `addWraps` after it, whose own refusal
   stands when not one wrap fits there (2026-12-01: a flat rekey whose record with one wrap is estimated above 2^24, held
-  whole for want of a row). The review of a record with every wrap that does not fit one transaction carries no quote
+  whole for want of a row). With no rekey row a flat rekey fits a capped chain up to 14 member keys (the record alone at
+  16.67 M of 2^24; 15 refused at 60 M and 200 M blocks alike: the regular cap binds); a flat session of more members
+  (CLI-PQC-32 allows 64) cannot be rekeyed there: the fourth re-review's C-2, a ceiling before the owner (2026-12-01). The review of a record with every wrap that does not fit one transaction carries no quote
   (`GasAboveTxCap` at the review's quote), the confirm sends the chunks, each quoted. Tests: `tests/session.rs` `chunks_sized_by_the_quote`,
   `plain_rekey_is_the_parents_number_plus_one` (the signer each prepare names); the e2e harness holds every landed call's
   receipt to its quote (`receipt_within`: the regular split where the receipt carries it; anvil 1.9.0's carries none, so the
@@ -613,10 +615,10 @@ under CLI-SDK-36 and CLI-PQC-18; the owner may override; BUILT on branch `pqchat
   `scaas/nethermind-pqz:2.2.0-pqz11` (`runs/2026-12-01-user-profiles-x2-nethermind.sh`, its rows file), landed every call
   of the three `chain_tree` tests under the node's 2^24 regular cap, each gas used within its quote's gas limit, but that
   node's receipt carries no split either (`gasUsed`, `cumulativeGasUsed` only), so the bound is still unchecked; the
-  two-instance e2e on it stops at instance B's `open_session` (`SessionUnknown`), not yet diagnosed; closed by the owner's
-  ruling of 2026-12-01: the split cannot be checked on chain with the current clients, the chain enforces the 2^24 regular
-  cap itself and every call stayed within its quoted gas limit; to revisit when a node returns the split in receipts or
-  traces).
+  two-instance e2e passes on it (2 / 2, after `571b0cb0c` keyed instance B by its registered account). X-2-open was closed
+  by the owner's ruling of 2026-12-01: the split cannot be checked on chain with the current clients, the chain enforces
+  the 2^24 regular cap itself and every call stayed within its quoted gas limit; to revisit when a node returns the split
+  in receipts or traces).
 - **Relayed** (`Path::Relayed`, the default a front-end passes; `Path::Payer(key)` the option). Only the six topic records
   (`net::RELAYED`); `SdkNet` relays through the SDK's `AppCore::relay_app_call` to the chain profile's gateways (door A,
   [NODE-GW-09](../node/gateway.md#NODE-GW-09), which an operator may switch off and which holds an hourly bucket per signing

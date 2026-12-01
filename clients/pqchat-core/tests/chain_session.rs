@@ -283,6 +283,7 @@ async fn chain_twenty_members_in_chunks() {
     let refs: Vec<&Me> = ms.iter().collect();
     let mut whole = 0;
     let mut runs = vec![];
+    let (mut last_sid, mut last_head): (Option<String>, Option<String>) = (None, None);
     for nonce in 1u64..=3 {
         // the whole session's gas, then three quarters of it, then nine sixteenths
         let limit = match nonce {
@@ -310,6 +311,8 @@ async fn chain_twenty_members_in_chunks() {
         if nonce == 1 {
             whole = gas[0];
         }
+        last_sid = Some(b.session_id.clone());
+        last_head = Some(b.epoch_id.clone());
         runs.push((first, gas.len()));
     }
     assert_eq!(
@@ -325,4 +328,47 @@ async fn chain_twenty_members_in_chunks() {
         runs[2].0 < runs[1].0,
         "the lower limit gave no smaller chunk: {runs:?}"
     );
+    // review R4-C-2 (2026-12-01, a ceiling for the owner, no rule changed): a flat rekey has no gas row, so its estimate is
+    // held whole as regular; the record goes alone when no wrap fits beside it (`fit`), and the record alone grows with the
+    // members it lists. At 20 members every probe is above 2^24 (`GasAboveTxCap`, nothing sent); 14 is the most that fits
+    // (the record alone 16,667,832 at a 200 M block, 16,774,286 at 60 M; 15 refused at both): the regular cap binds, not the
+    // block. The test rekeys 13 (14's record alone is 1,816 gas under 2^24 at 200 M, too close to pin).
+    l.block_gas(200_000_000);
+    let s = sref(&l, last_sid.as_deref().unwrap());
+    let ep = pq
+        .open_epoch(
+            &s,
+            last_head.as_deref().unwrap(),
+            &ms[0].key,
+            &ms[0].ua,
+            None,
+        )
+        .await
+        .unwrap();
+    // automine: a block is mined only for a transaction sent
+    let head = || cast(&["block-number", "--rpc-url", &l.rpc]);
+    let before = head();
+    assert_eq!(
+        code(
+            confirmed(
+                &pq,
+                pq.rekey(&s, &ep, rekey(&l, &ms[0], 10, &refs, &[&ms[0]]))
+                    .await
+            )
+            .await
+        ),
+        "GasAboveTxCap",
+        "a rekey of 20 members"
+    );
+    assert_eq!(head(), before, "nothing sent");
+    let b = confirmed(
+        &pq,
+        pq.rekey(&s, &ep, rekey(&l, &ms[0], 11, &refs[..13], &[&ms[0]]))
+            .await,
+    )
+    .await
+    .unwrap();
+    assert_eq!(b.sent, 0, "the record alone");
+    let (_, gas) = land_all(&l, &pq, b).await;
+    println!("[t5] a rekey of 13 members: the record alone, then addWraps; gas limits {gas:?}");
 }
