@@ -758,10 +758,10 @@ leaves out a signer with no committed bound, and with no countable list the SDK 
 zero sends (R6-1). A shorter request can reach more signers, so the SDK applies VS-73's carrier rule (threshold and worst
 admissible list within the gas fit, over the signers reached) at every path-limit level any request of its counted lists
 can fall in, from the shortest to the longest, and funds step 1 only when every such level fits (R8-1). The node never sizes a request it does not hold: before an attachment it holds the job back as unfit
-(NODE-JOB-34) only when no request size could fit, i.e. for every path limit `L` among the verifier's members, the
-members whose results fit and whose request paths carry at least `L`, with the slots of parts it holds for a
-still-usable digest (VS-74, each slot once; R8-2), either cannot reach the threshold or put the worst admissible list
-over the gas fit; it then sizes the request on the attachment's actual bytes and applies the full gas
+(NODE-JOB-34) only when no request size could fit at any digest a replacement could take, i.e. for every path limit
+`L` among the verifier's members and for each digest (each still-usable one with the slots of parts it holds for it,
+VS-74, each slot once, R8-2; a fresh one with none, R9-2), the members whose results fit and whose request paths carry
+at least `L`, with those slots, either cannot reach the threshold or put the worst admissible list over the gas fit; it then sizes the request on the attachment's actual bytes and applies the full gas
 rule to the members that request reaches (VS-73's carrier checks; R6-2, R7-2). The actual bytes replace the bound once they exist (R3-8). The path is one of the signer's endpoints, or a store both the signer's descriptor and the client's own list
 name (VS-31; R1-15, R2-9); a signer with no such path is not counted. Pins: the pool's §10 boundary rows (a member at a 32,416 B bound counted in JSON and at 32,448 B
 only in ABI; a single-key `webauthn-p256` verifier at 32,288 B counted in JSON, at 32,320 B only in ABI; a 65,536 B
@@ -1075,10 +1075,12 @@ recompute (VS-2), the verifier and epoch equal its own reads (ARCH-POS-15), the 
 signer it lists, the signature it makes stays within any bound it fixed for its own variable-length members when the
 request's path was chosen, and, where it holds that admission decision (the SDK that funded a deposit), the signing
 list it assembles is one VS-34 counted: a contribution of a member outside every counted list is not used, so with `[1]`
-counted and `[0, 1]` not, the request carries `[1]` (VS-34; R5-1, R7-1); a signer with no admission record (a standalone
-disclosure, a wallet restored through the pool's handoff, PQP-94) instead assembles an admissible list from the
-contributions it holds whose actual request fits a path to signers reaching the threshold (for a step 2, also within
-the carrier's gas rule over them), preferring lists without a member whose length it cannot bound (R8-3), and the proof is known valid: its `proofHash` one it recorded when it proved or verified that statement,
+counted and `[0, 1]` not, the request carries `[1]` (VS-34; R5-1, R7-1); a signer with no admission record instead
+assembles an admissible list from the contributions it holds, preferring lists without a member whose length it cannot
+bound (R8-3): a standalone disclosure, which it sends itself, one whose actual request fits a path to signers reaching
+the threshold; a wallet restored through the pool's handoff (PQP-94) leaves the transport and gas fit to the carrier,
+whose checks below run over the actual bytes with the parts it holds, and reuses a handed `verdictValidUntil` still
+within VS-4's limits so that those parts count (R9-1); and the proof is known valid: its `proofHash` one it recorded when it proved or verified that statement,
 else it runs `pqz-offchain` on the proof against its rebuilt statement first. A proof that fails gets no signature and
 the signer proves afresh where it can (a signed request spends the subject's quota at step 11; a refusal is never the
 trigger, VS-53).
@@ -1195,13 +1197,20 @@ asks the eight reachable members and completes, and the same with that member re
 (R7-2): the worst-shape budget checks assert 16,651,160 and 16,858,008 at the 234,238 B proof budget, and the completion
 asserts the floor of its actual encoded transaction over a valid proof (16,423,832 at the measured 230,686 B proof),
 never the budget figure (pool §10; R8-4); nine weight-1 `mldsa65` verifier members on 512 KiB paths and a weight-9
-`webauthn-p256` member on a 256 KiB path, threshold 9, a depositor whose requests span 256 KiB (1,024 B assertion) and
-512 KiB (32,288 B): the SDK refuses before step 1 (the 256 KiB level reaches the WebAuthn member, 16,944,024 over), zero
-sends (R8-1); an `msig` disclosure with a supplied ERC-1271 contribution that fits a seal, and a restored depositor
-completing through the handoff, each signing a list it assembled from actual bytes (R8-3); a two-of-two verifier, A's part persisted, a restart, a replacement
+`webauthn-p256` verifier member (`maxAssertionLen` 32,288 B) on a 256 KiB path, threshold 9, a depositor whose own
+assertion puts its requests at 256 KiB (1,024 B) or 512 KiB (its 32,288 B bound): the SDK refuses before step 1 (the
+256 KiB level reaches the WebAuthn verifier member: 17,146,776 at the 206,248 B proof budget, 369,560 over the
+16,777,216 cap), zero sends (R8-1, R9-3); 16,944,024, that list at the measured 203,080 B proof, only in an actual-size
+check; an `msig` disclosure with a supplied ERC-1271 contribution that fits a seal, signing a list it assembled from
+actual bytes (R8-3); a fresh wallet with no store in common with the verifier and no endpoint, completing through the
+handoff over a mailbox only the carrier shares with the verifier, and the two-of-two restart below completed this way
+with the handed `verdictValidUntil`, the carrier holding A's part and dispatching to B only (R8-3, R9-1); a two-of-two verifier, A's part persisted, a restart, a replacement
 over the same digest whose path reaches only B: sent to B and assembled, and with only `verdictValidUntil` changed
 refused `NO_FITTING_PATH` (R7-3, build test); the same with A having no request path at any size: no
-`POOL_QUORUM_UNFIT`, the replacement accepted and sent to B only (R8-2, build test); 16 slots full, a higher epoch seen on a branch
+`POOL_QUORUM_UNFIT`, the replacement accepted and sent to B only (R8-2, build test); a two-of-three verifier (A a
+`webauthn-p256` member at slot 0, B and C EOAs), A's part held, after a restart only B and C with paths and a lane cap
+admitting B+C but not A+B: no `POOL_QUORUM_UNFIT` (a fresh digest fits), the same-digest replacement refused
+`NO_FITTING_PATH`, a fresh-digest one accepted for B+C (R9-2, build test); 16 slots full, a higher epoch seen on a branch
 later replaced, the original part fetched after `expiresAt` (R5-3); the slow fixtures through clear and sealed `POST`s
 with an identical repeat arriving while step 10 blocks (R5-5); a two-member `mldsa65` + `webauthn-p256` depositor at
 `n2304-kmax4096` whose bounded step-2 request crosses from the 256 KiB to the 512 KiB bucket only with a 32,288 B

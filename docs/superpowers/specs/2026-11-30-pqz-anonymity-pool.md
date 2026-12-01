@@ -1834,7 +1834,8 @@ step-2 job of that deposit in `POOL_REQUEST_AUTH` answers with the **retained re
 proof from its original submission, the statement the node rebuilds from them with `statementHash` and `proofHash`, the
 request's other fields (family, chain id, `chainUid`, registry, token, release, set, `setDigest`, `proofSystemId`,
 the class and its entry), the token's current `verifier` and `pqzVerifierEpoch`, the signers to be asked with their
-VS-4 limits from their descriptors, and the job's origin as an opaque handle; none of it is secret (struct, statement
+VS-4 limits from their descriptors, the `verdictValidUntil` of the last attachment it posted for the job, if any
+(Codex R9-1 of the verifier-service spec), and the job's origin as an opaque handle; none of it is secret (struct, statement
 and proof land on chain with step 2; the deposit record is public); (3) the wallet signs only when the struct names its
 own deposit and the leaf it re-derives from its seed (PQP-91's recovery), the statement equals the one its own
 statement builder rebuilds from that struct, both hashes recompute from the bytes (VS-2), the verifier and epoch
@@ -1844,7 +1845,9 @@ a proof it did not make), the wallet verifies the handed-over proof locally agai
 signing; a proof that fails gets zero request signatures and the wallet proves afresh (a verifier's refusal is never
 the trigger: it is unsigned and advisory, VS-53, D-V10, and a signed request would already have spent the depositor's
 verifier quota, VS-18); it picks `expiresAt` and `verdictValidUntil`
-by VS-4's rule within every listed signer's limits, signs the `PqzVerifyRequest` (subject the depositor) under
+by VS-4's rule within every listed signer's limits, reusing a handed `verdictValidUntil` still within them (parts the
+node holds for that digest then count, VS-74), leaves the transport and gas fit to the node's checks
+(VS-73), signs the `PqzVerifyRequest` (subject the depositor) under
 `PURPOSE_PQZ_VERIFY_REQUEST`, and returns the five fields with the handle; (4) the submitter posts them. A wallet
 whose state was kept and a **fresh install** proceed alike, but a fresh install, which recovers the pending credit from
 the seed and state, cannot rebuild the old proof (fresh prover randomness, PQP-52), so the old `proofHash` and
