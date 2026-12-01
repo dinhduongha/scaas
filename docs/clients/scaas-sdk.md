@@ -192,7 +192,9 @@ entry's calldata from `ua-rs`. A signed operation handed off to its payee is sel
 so the gas limit covers both; owner 2026-11-19; measured with the registry, the router and the release envs as a real deploy configures
 them, G4): a base row for (entry, domain kind, fresh lane), with an optional per-byte part for an input that grows (ruling B), a saved record's `save`, a fee's `fee_extra` (owner 2026-11-19, rulings 1 and 3; a wrap-in entry's measured against a signer who already holds units, A6) and, once when either party the entry debits is a derived UA (the signer, or the attached signature's owner: `mtxPayWithPayeeFee`'s payer), the row's `ua_extra` (A1, G1; measured on every variant a derived signer can sign, else the largest measured for the entry, G2), plus a verify row for the signer kind with 64 gas a byte of its `sig_bytes` (ruling 2; every verify row carries it, a row without it is refused as `GasSigBytesMissing`, A4; a variable-length kind's longest or worst case, A5; every kind's verify gas at its worst case, or where that cannot be determined the most expensive of many measurements plus its `margin`, added) and, for `mtxPayWithPayeeFee`'s attached signature (the payer's, A2), its kind's verify gas without its bytes (they are in the unsigned calldata already, A3) or the dearest accepted kind's (ruling 4), each rounded up to 1,000 and each looked up on its
 own in the order the chain's measured rows, the module tables and the SCaaS reference table the chain profile opts in to; without
-both, the app's own figure, one total (at most `max_gas`); then a margin; the quote carries the figure and names both
+both, the app's own figure, one total (at most `max_gas`); then a margin (half the figure, on the regular and the state
+part alike: a forge-measured state figure is below what a node charges, owner 2026-12-01, [ARCH-POS-33](../decisions.md#ARCH-POS-33),
+which reverts B-4); the quote carries the figure and names both
 sources on every path (owner 2026-11-19, ruling B, the gas-table rulings and part 3b; BUILT in the SDK; the forge measurement, the generator and
 the reference table BUILT for the entries and signer kinds spec §13.3 lists (the confidential, order, `account`, `dex` and
 router entries since item 8), the entries it names unmeasured PLANNED;
@@ -332,7 +334,7 @@ code and `psid` first, a token of another set `PqzSetMismatch` with no account w
 the registry's proven key the handle's. A verdict comes from `ChainProfile.verifiers` under its own policy (T16-a), its signer checked
 against the verifier UA's registry record read at the same final block (T16-c). The six PQZ debits are BUILT (plan T16 part 3,
 `src/confidential/pqz_debit.rs`, UNAUDITED; spec §9.2): the recipients' and the auditor's keys as a second fixed word set, the
-envelope binding folded by the form, the facade's proof off the async workers, `PqzAuth` signed by the holder under `zether-auth`
+envelope binding folded by the form, the facade's proof off the async workers, `PqzAuth` over the statement and the proof (`proofHash`, ARCH-POS-33) signed by the holder under `zether-auth`
 and attached, relayed by a gateway (its job submission cap, NODE-GW-08) or self-relayed. The verdict path of an `OFFCHAIN`
 debit (asked, checked, attached) is SPECIFIED for a real holder: its tests run on a fake chain state whose scoped record holds
 the facade's registry key, and no real `OFFCHAIN` holder reaches it before P-T16-7 below (review 2026-11-20, F30). Under
@@ -379,7 +381,11 @@ home's views by `ua-rs`'s names and the registry's records) that names every rea
 rosters, warnings and the pin; the node keys held inside `ua-rs`); `pqchat_tree_registry` (the registry's records a call
 missed, `kemKeyAt` with its kept signature, read at the final block as reads that feed a decryption; codex-1); the plan of a
 commit in C37's order and of a creation in one transaction from the chain's gas rows (`plan_commit`, `next_send`,
-`create_cap`, `pqchat_tree_limits`; rows as data, `gas/pqchat-tree.json` the forge reference; [CTR-CHAT-27](../decisions.md#ctr-chat-27--the-tree-modes-checks-and-bounds-controller-calls)'s Change of 2026-11-26).
+`create_cap`, `pqchat_tree_limits`; rows as data, `gas/pqchat-tree.json` the forge reference; [CTR-CHAT-27](../decisions.md#ctr-chat-27--the-tree-modes-checks-and-bounds-controller-calls)'s Change of 2026-11-26); the target list in pages of `PATH_PAGE` = 128
+([ARCH-POS-33](../decisions.md#ARCH-POS-33), BUILT on branch `gas-8037`, UNAUDITED: one `addPathList` per page, `first` the
+page and `count` its entries, priced by the list row at its entries, in order and each final before the next; landed pages
+a count, `PqTreeLanded.list_pages`; a list longer than a page never inline in `commit`; `PqTreeCommitSigned::page_hashes`,
+`ctListHash` the `keccak256` of the pages' `hashStruct(PathList)` by `ua-rs`'s `path_list_hash` / `path_page_hashes`).
 No tree logic, no key byte and no "rejoin" call in the SDK.
 
 <a id="CLI-SDK-20"></a>**CLI-SDK-20** — **The `app_core` surface gives an app core account handles, app record signing on

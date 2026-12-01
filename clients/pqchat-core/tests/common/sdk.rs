@@ -247,7 +247,6 @@ pub fn register(c: &Fake, a: &Acc, with: &Acc) {
 
 /// `a`'s signature of its KEM record at version `v` (`setKemKey`'s, `scaas-ua` `check_kem_record`).
 pub fn kem_sig(a: &Acc, v: u64) -> Vec<u8> {
-    use scaas_ua::wallet::Signer;
     let KeyRef::Ua { account, kind, .. } = a.key else {
         panic!()
     };

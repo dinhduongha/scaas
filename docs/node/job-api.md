@@ -1584,21 +1584,28 @@ is `422 HEX_ARGS_REFUSED`.
 <a id="pqchat-tree-calls"></a>**`PqChat` tree writes** (BUILT on branch `pqchat-treekem`, plan 2026-11-23-pqchat-treekem T4, its
 allow-list part; [CTR-CHAT-27](../contracts/pqchat.md#CTR-CHAT-27); UNAUDITED). Six plain rows of kind `pqchat`, under the rule
 and refusal classes above, equal to `IPqChat`'s both directions: the signed `commit(c, ctTargets, ctHashes, nodeKeys, cts, wraps,
-sig)`, `treeLeave(l, sig)` and `treeRemove(r, sig)`; the unsigned pieces `addPathList(epochId, ctTargets, ctHashes)`,
-`addPathKeys(epochId, nodeKeys)` and `addPath(epochId, firstCt, cts)`, relayed paid or under `relay_unsigned_pqchat` as `addWraps`.
+sig)`, `treeLeave(l, sig)` and `treeRemove(r, sig)`; the unsigned pieces `addPathList(epochId, page, pageHashes, ctTargets,
+ctHashes)` (one page of the list, [ARCH-POS-33](../decisions.md#ARCH-POS-33)), `addPathKeys(epochId, nodeKeys)` and
+`addPath(epochId, firstCt, cts)`, relayed paid or under `relay_unsigned_pqchat` as `addWraps`.
 `c` is a `PqChatCommit`, `l` a `PqChatTreeLeave`, `r` a `PqChatTreeRemove`, each `TreeAdd`, `TreeRemove`, `PathCt` and `Wrap` an
 object of its fields. `createSession` (`groupMode = 1`), `addWraps` and `postMessage` serve both modes unchanged; the module's
 `treeCreate` and the tree views (`PqChatTreeViews`, read-only) are no row of any kind. Before any calldata is built the node
 refuses, `BAD_PAYLOAD` naming the path, what the contract refuses on the record or the piece alone: a list over its cap, read
-before its elements (`admins` 32; `removes`, `adds`, `wrapHashes`, `wraps` 20; `nodeKeyHashes`, `nodeKeys` 9; `ctTargets`,
-`ctHashes`, `cts` 511; a `treeRemove`'s `members` 52: the 20 leafy UAs a head may owe plus 32 admins); `removes` plus `adds`
-above 20 (32 until the owner's change of 2026-11-25); `leaves` above 512 (256 until the owner's change of 2026-11-25); `ctCount` not below `leaves`, more `nodeKeyHashes` than `depth(leaves)`, or a path without
+before its elements (`admins` 32; `removes`, `adds`, `wrapHashes`, `wraps` 20; `nodeKeyHashes`, `nodeKeys` 10; `ctTargets`,
+`ctHashes`, `cts` 1,023 (the largest session's, ARCH-POS-33; `addPathList`'s one page 128); a `treeRemove`'s `members` 52: the 20 leafy UAs a head may owe plus 32 admins); `removes` plus `adds`
+above 20 (32 until the owner's change of 2026-11-25); `leaves` above 1,024 (512 until ARCH-POS-33, 256 until the owner's change of 2026-11-25); `ctCount` not below `leaves`, more `nodeKeyHashes` than `depth(leaves)`, or a path without
 ciphertexts or the reverse; not one `wrapHashes` per add; `sealedInfo` outside 1 to 4,124 B; a list neither absent nor `ctCount`
-entries with one hash each (`addPathList`: at least one); node keys neither absent nor one per hash, or not 1,601 B; path
-ciphertexts above `ctCount` (on `addPath`, `firstCt` plus the count above 511), without the list, or not 1,568 B and 48 B; more
+entries with one hash each (`addPathList`: one page, 1 to 128 entries with one hash each, at most 8 `pageHashes`, `page`
+one of them, a page before the last of exactly 128); node keys neither absent nor one per hash, or not 1,601 B; path
+ciphertexts above `ctCount` (on `addPath`, `firstCt` plus the count above 1,023), without the list, or not 1,568 B and 48 B; more
 Welcome wraps than adds; an empty `members`. What needs the chain's state is the contract's. A record or a list as hex is
 `HEX_ARGS_REFUSED`; the decode follows the type, so a hostile depth stops at the type's. **For operators:** job shapes were added,
-none changed. **For operators (path-less Adds, the [delta spec](../superpowers/specs/2026-11-25-treekem-pathless-add.md) §8; SPECIFIED, nothing built):** `createSession`'s `s` gains the
+none changed. **For operators (ARCH-POS-33, the list in pages; BUILT on branch `gas-8037`, UNAUDITED):** the `addPathList`
+job shape changed: it carries one page of the list, `{"epochId", "page", "pageHashes", "ctTargets", "ctHashes"}` (`page` a
+decimal string, `pageHashes` every page hash of the list, in order), selector `0x0b9b356b` → `0xaf91bfb2`; a job on the old
+shape (no `page`, no `pageHashes`, or a whole list over 128 entries) is `BAD_PAYLOAD`. A page is 128 entries (the last
+fewer); the signed `ctListHash` is the keccak of the page hashes, so every record's hash changed (`keccak256("")` for no
+ciphertext). **For operators (path-less Adds, the [delta spec](../superpowers/specs/2026-11-25-treekem-pathless-add.md) §8; SPECIFIED, nothing built):** `createSession`'s `s` gains the
 named fields `pathRefreshBound` and `confirmTag`, `commit`'s `c` gains `pathless` and `confirmTag`; a job on the old shape of
 either is refused by name. A path-less commit (`pathless` true) with no Add, a Remove, a node key, `ctCount` above 0 or a
 list is `BAD_PAYLOAD`; at creation mode 0 with a bound or a tag that is not 0, and mode 1 with a bound above 510, are too. <a id="tree-set-guard"></a>**The whole-set guard and the order of C37** (BUILT, plan T4 after the merge,
@@ -1607,9 +1614,11 @@ list is `BAD_PAYLOAD`; at creation mode 0 with a bound or a tag that is not 0, a
 Welcome wrap). Before any send the node checks each piece against its signed hash (`ctListHash`, `nodeKeyHashes`, `ctHashes`,
 `wrapHashes`) and every node key against the admission check (C19, C32: `PqGroupTree._admissible`'s, pinned on `tree.json`'s
 `admission` rows); a piece missing or failing is `dead` with `TREE_SET_REFUSED: <the piece>`, zero sends. It then sends the set:
-the whole `commit` as the job's own transaction when its estimate fits (the lane's `max_gas_per_tx`, the block, 2^24 regular);
-else in C37's order, as the lane's own parts while the job waits `queued` under `TREE_SET_SENDING`: the record alone, then
-`addPathList`, then `addPathKeys`, each sent only once the one before is in state at the final block (`finality.mode`), then the
+the whole `commit` as the job's own transaction when its estimate fits (the lane's `max_gas_per_tx`, the block, 2^24 regular)
+and its list is at most one page (ARCH-POS-33: `commit` takes its list inline as page 0 only and refuses a longer one,
+`PqChatPathList`, so such a set never goes whole); else in C37's order, as the lane's own parts while the job waits `queued`
+under `TREE_SET_SENDING`: the record alone, then the list's pages by `addPathList`, page 0 first, each page with every page
+hash of the list, then `addPathKeys`, each sent only once the one before is in state at the final block (`finality.mode`), then the
 other ciphertexts (`addPath` runs) and the Welcome wraps (`addWraps` runs), a part over the cap split in halves, and last, once
 every other piece is final, the held piece alone (the last ciphertext, else the last Welcome wrap) as the job's own transaction,
 estimated on the state at send time so it carries the completion's gas (fable-r2-9). A part in flight is never sent twice; a
@@ -1622,9 +1631,13 @@ that settles (A-2); a single piece over the lane's own `max_gas_per_tx` waits, o
 `PART_CAP_WAITS` passes, as NODE-JOB-29's parts, and only the chain's limit refuses (A-3); an epoch id that holds another
 record (an author's two commits with one nonce) is `dead` `TREE_SET_SUPERSEDED` (A-7); before the record goes alone the record
 with its list is simulated, so a list whose targets the contract refuses is refused with zero sends (when the two do not fit
-one simulation, the contract checks the list when it lands), and a Welcome wrap must name its Add's member and `keyId` (D-12). A piece job on its own (`addPathList`, `addPathKeys`,
+one simulation, or the list is more than one page, which `commit` refuses inline, the contract checks the list when its last page lands), and a Welcome wrap must name its Add's member and `keyId` (D-12). A piece job on its own (`addPathList`, `addPathKeys`,
 `addPath`, or `addWraps` on a tree commit's epoch, read by `commitOf`) is relayed only when, with it, nothing the stored record
-signs is missing from state, each of its pieces checked the same way (its own hashes before any state read); otherwise it waits
+signs is missing from state, each of its pieces checked the same way (its own hashes before any state read; an
+`addPathList` page as the contract checks it: `pageHashes` the record's page count hashing to `ctListHash`, `page` within
+them, the page of its position's size and hashing to `pageHashes[page]`, a page already in state refused, a page whose
+predecessor is not in state waiting, never sent out of order; an `addPath` ciphertext past `ctCount` refused, before its
+page waiting); otherwise it waits
 under `TREE_SET_WAITING` (another sender may land the rest; also a ciphertext before its list and a piece before its record,
 A-4) or is refused `TREE_SET_REFUSED` (also node keys short of the signed count, A-5). The parts of a relayed set are paid with its signed `commit`
 whatever `relay_unsigned_pqchat` says (controller call, plan T4: they are bound to the signed record by its hashes); a piece

@@ -1425,6 +1425,7 @@ test("F-3 of the path-less delta (the path-less review's C-2 = G-1): a resume pa
     tag: "t/resume-review",
     creator: "A",
     nonce: 72,
+    groupMode: 2,
     admins: ["A"],
     members: ["A", "B", "C"],
     info: f.INFO.I1,
@@ -1539,10 +1540,10 @@ test("C-1: a key no signed tree hash covers is authenticated by its registry rec
   assert.ok(bounded(510).sessionId);
 });
 
-test("C-6: an exit count above EXITS_MAX is refused before any record is read (ua-rs's bound, 544)", () => {
+test("C-6: an exit count above the exits' bound is refused before any record is read (ua-rs's bound, 544 at 512)", () => {
   const w = f.smallScenario("small");
   for (const [n, want] of [
-    [tk.EXITS_MAX + 1, "TreeReadCorrupted"],
+    [tk.exitsMax(512) + 1, "TreeReadCorrupted"],
     [0, null],
   ]) {
     const rd = f.lyingReader(w, { "leaveCount(1)": n });
@@ -1593,6 +1594,7 @@ test("fable-C-10 of the path-less review: a device with a random key reads its o
     tag: "t/random-own",
     creator: "A",
     nonce: 73,
+    groupMode: 2,
     admins: ["A"],
     members: ["A", "B", "C"],
     info: f.INFO.I1,
@@ -1616,6 +1618,7 @@ test("the path-less re-check's R-1: a resume keeps the compromise warnings, as a
     tag: "t/resume-warning",
     creator: "A",
     nonce: 74,
+    groupMode: 2,
     admins: ["A"],
     members: ["A", "B", "C"],
     info: f.INFO.I1,

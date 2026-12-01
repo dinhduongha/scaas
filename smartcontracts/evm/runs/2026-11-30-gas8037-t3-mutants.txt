@@ -1,0 +1,28 @@
+# gas-8037 T3 (ARCH-POS-33): runs/2026-11-30-gas8037-t3-mutants.py on d1b256fc9 (test/pqchat, no gas or size row, forge -j 2).
+# Full output in git-ignored .log files. Each line: verdict | mutant | file | rc | the tests that failed.
+step | commit | rc | counts
+baseline (unmutated) | d1b256fc9 | 0 | green
+killed   | M1 a path-less commit in any tree session | PqGroupTree.sol | rc=1 | 1 failed: test_mode1RefusesAPathlessAdd
+killed   | M2 mode 1 opened with path-less Adds | PqChatTree.sol | rc=1 | 5 failed: test_genesisTreeHashWithTheWraps, test_leafCap, test_mode1RefusesAPathlessAdd, test_modeEntries, test_rekeyOnATreeSessionRefused
+killed   | M3 mode 3 accepted | PqChat.sol | rc=1 | 3 failed: test_onlyFlatWrapsAndBothTreeModesAccepted, test_theMode3VectorIsRefusedByItsMode, test_theModeIsCheckedFirst
+killed   | M4 mode 2 refused | PqChat.sol | rc=1 | 35 failed: test_mode1RefusesAPathlessAdd, test_mode2EntriesNameTheirMode, test_pathRefreshBoundAndTagAtCreation, test_r10_theTreeHashIsThePathlessTree, test_r11_theShapeExactlyWhenPathless, test_r12_anExitBetweenStagedWraps, test_r13_r19_theCounterMovesAtCompletionOnly, test_r14_theLastLiveLeafResets, test_r15_aPathlessAddGrowsTheTree, test_r16_theNoReturnSets, test_r1_aPathlessAddKeepsTheAuthorsOtherNodes, test_r1_theTargetsHashSlot, test_r20_firstCommitPathless, test_r21_aOneLeafTree, test_r22_theViews, test_r2_aRemoveNeedsAPath, test_r3_anAdminChangeNeedsAPath, test_r4_nothingOwed, test_r5_aGoneAdminNeedsAPath, test_r6_theBound, test_r7_boundZeroNeverForces, test_r8_theCapOnTheBound, test_r9_aMembersOwnKeys, test_scenario_pathless, test_scenario_pathlessBound, test_scenario_pathlessExit, test_scenario_pathlessFaults, test_scenario_pathlessFaultsControl, test_scenario_pathlessFirst, test_scenario_pathlessOwn, test_scenario_pathlessOwnBehind, test_scenario_pathlessWarn, test_scenario_pathless_chunked, test_theMode2VectorPassesTheModeCheck, test_theSizeAtCreation
+killed   | M5 PqChatModeEntry names mode 1 always | PqChatCore.sol | rc=1 | 1 failed: test_mode2EntriesNameTheirMode
+killed   | M6 mode 2 has no tree | PqChat.sol | rc=1 | 33 failed: test_mode1RefusesAPathlessAdd, test_mode2EntriesNameTheirMode, test_r10_theTreeHashIsThePathlessTree, test_r11_theShapeExactlyWhenPathless, test_r12_anExitBetweenStagedWraps, test_r13_r19_theCounterMovesAtCompletionOnly, test_r14_theLastLiveLeafResets, test_r15_aPathlessAddGrowsTheTree, test_r16_theNoReturnSets, test_r1_aPathlessAddKeepsTheAuthorsOtherNodes, test_r1_theTargetsHashSlot, test_r20_firstCommitPathless, test_r21_aOneLeafTree, test_r22_theViews, test_r2_aRemoveNeedsAPath, test_r3_anAdminChangeNeedsAPath, test_r4_nothingOwed, test_r5_aGoneAdminNeedsAPath, test_r6_theBound, test_r7_boundZeroNeverForces, test_r8_theCapOnTheBound, test_r9_aMembersOwnKeys, test_scenario_pathless, test_scenario_pathlessBound, test_scenario_pathlessExit, test_scenario_pathlessFaults, test_scenario_pathlessFaultsControl, test_scenario_pathlessFirst, test_scenario_pathlessOwn, test_scenario_pathlessOwnBehind, test_scenario_pathlessWarn, test_scenario_pathless_chunked, test_theSizeAtCreation
+killed   | M7 one changes bound for both sizes | PqChatCore.sol | rc=1 | 1 failed: test_changesPerSize
+killed   | M8 an Add up to the base's limit | PqGroupTree.sol | rc=1 | 2 failed: test_a6_addAtTheSizeRefused, test_addAbove512InAGroupOf1024
+killed   | M9 used above the size opens | PqGroupTree.sol | rc=1 | 3 failed: test_a6_openAboveTheSizeRefused, test_d4_createSessionBounds, test_leafCap
+killed   | M10 a size above the base's limit opens | PqGroupTree.sol | rc=1 | 1 failed: test_a6_openAboveTheSizeRefused
+killed   | M11 a path array of 9 | PqGroupTree.sol | rc=1 | 1 failed: test_aDepth10Path
+killed   | M12 a size not stored | PqGroupTree.sol | rc=1 | 13 failed: test_a6_addAtTheSizeRefused, test_a7_changesBound, test_addAbove512InAGroupOf1024, test_backlogBound, test_changesPerSize, test_genesisTreeHashWithTheWraps, test_leafCap, test_mldsa87SignersAt1024, test_r12_anExitBetweenStagedWraps, test_r6_theBound, test_r7_boundZeroNeverForces, test_theSizeAtCreation, test_treeNamespaceIsPinned
+killed   | M13 mode 0 takes a size | PqChat.sol | rc=1 | 2 failed: test_pathRefreshBoundAndTagAtCreation, test_theSizeAtCreation
+killed   | M14 any size in a tree mode | PqChat.sol | rc=1 | 3 failed: test_pathRefreshBoundAndTagAtCreation, test_r8_theCapOnTheBound, test_theSizeAtCreation
+killed   | M15 the bound against 1,024 in every size | PqChat.sol | rc=1 | 3 failed: test_pathRefreshBoundAndTagAtCreation, test_r8_theCapOnTheBound, test_theSizeAtCreation
+killed   | M16 treeLeaves not signed | PqChatTypes.sol | rc=1 | 1 failed: test_sessionVector
+killed   | M17 no signer refusal | PqChatCore.sol | rc=1 | 1 failed: test_mldsa87SignersAt1024
+killed   | M18 the creator not checked | PqChatTree.sol | rc=1 | 1 failed: test_mldsa87SignersAt1024
+killed   | M19 the author not checked | PqChatTree.sol | rc=1 | 1 failed: test_mldsa87SignersAt1024
+killed   | M20 the leaver not checked | PqChatTreeMembers.sol | rc=1 | 1 failed: test_mldsa87SignersAt1024
+killed   | M21 the remover not checked | PqChatTreeMembers.sol | rc=1 | 1 failed: test_mldsa87SignersAt1024
+killed   | M22 the refusal at 512 too | PqChatCore.sol | rc=1 | 1 failed: test_mldsa87SignersAt1024
+# M2-M22 on a20fa55e8 (the T3 sources of d1b256fc9 unchanged), one per call, each call its own green baseline (321 passed):
+# 22 / 22 killed, none survived or failed to load.

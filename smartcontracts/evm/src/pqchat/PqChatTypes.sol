@@ -18,8 +18,8 @@ library PqChatTypes {
         keccak256("Wrap(bytes32 member,uint64 keyId,bytes mlkemCt,bytes32 x25519Eph,bytes sealedKey)");
     bytes32 internal constant SESSION_TYPEHASH = keccak256(
         "PqChatSession(bytes32 creator,uint64 nonce,bytes32 homeChain,address homeChatContract,bytes32[] admins,"
-        "MemberKey[] members,bytes32[] wrapHashes,bytes sealedInfo,uint8 groupMode,uint32 pathRefreshBound,bytes32 confirmTag)"
-        "MemberKey(bytes32 ua,uint64 keyId,bytes32 via)"
+        "MemberKey[] members,bytes32[] wrapHashes,bytes sealedInfo,uint8 groupMode,uint32 pathRefreshBound,bytes32 confirmTag,"
+        "uint16 treeLeaves)" "MemberKey(bytes32 ua,uint64 keyId,bytes32 via)"
     );
     bytes32 internal constant EPOCH_TYPEHASH = keccak256(
         "PqChatEpoch(bytes32 sessionId,bytes32 author,uint64 nonce,uint64 epoch,bytes32 parentEpochId,bytes32[] admins,"
@@ -82,7 +82,8 @@ library PqChatTypes {
     );
     bytes32 internal constant TREE_GENESIS_TYPEHASH = keccak256(
         "TreeGenesis(bytes32 creator,uint64 nonce,bytes32 homeChain,address homeChatContract,bytes32[] admins,"
-        "MemberKey[] members,uint8 groupMode,uint32 pathRefreshBound)MemberKey(bytes32 ua,uint64 keyId,bytes32 via)"
+        "MemberKey[] members,uint8 groupMode,uint32 pathRefreshBound,uint16 treeLeaves)"
+        "MemberKey(bytes32 ua,uint64 keyId,bytes32 via)"
     );
 
     /// @notice Id tags (spec §4.3, topics P36) and nonce-scope tags (3C-D5).
@@ -130,7 +131,8 @@ library PqChatTypes {
                 keccak256(s.sealedInfo),
                 s.groupMode,
                 s.pathRefreshBound,
-                s.confirmTag
+                s.confirmTag,
+                s.treeLeaves
             )
         );
     }
@@ -210,6 +212,30 @@ library PqChatTypes {
             h[i] = keccak256(abi.encode(TREE_ADD_TYPEHASH, a[i].leaf, a[i].ua, a[i].keyId, a[i].via, a[i].kemHash));
         }
         return keccak256(abi.encodePacked(h));
+    }
+
+    /// @dev ARCH-POS-33 (owner 2026-11-30): a commit's target list in pages of `PATH_PAGE` entries (the last fewer), page
+    ///      `p` the entries `p * PATH_PAGE..`; the signed `ctListHash` is `keccak256` of the page hashes, each page's
+    ///      `hashPathList`, so each page is checked when it lands (`keccak256("")` for `ctCount` 0).
+    uint256 internal constant PATH_PAGE = 128;
+
+    /// @dev The page hashes of a whole list (`ctTargets.length == ctHashes.length`).
+    function pathPages(uint32[] calldata ctTargets, bytes32[] calldata ctHashes)
+        internal
+        pure
+        returns (bytes32[] memory p)
+    {
+        uint256 n = ctTargets.length;
+        p = new bytes32[]((n + PATH_PAGE - 1) / PATH_PAGE);
+        for (uint256 k; k < p.length; ++k) {
+            (uint256 a, uint256 b) = (k * PATH_PAGE, k * PATH_PAGE + PATH_PAGE < n ? k * PATH_PAGE + PATH_PAGE : n);
+            p[k] = hashPathList(ctTargets[a:b], ctHashes[a:b]);
+        }
+    }
+
+    /// @dev A whole list's `ctListHash`: `keccak256` of its page hashes.
+    function hashPathPages(uint32[] calldata ctTargets, bytes32[] calldata ctHashes) internal pure returns (bytes32) {
+        return keccak256(abi.encodePacked(pathPages(ctTargets, ctHashes)));
     }
 
     function hashPathList(uint32[] calldata ctTargets, bytes32[] calldata ctHashes) internal pure returns (bytes32) {

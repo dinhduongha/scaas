@@ -1487,7 +1487,7 @@ async fn pqz_unshield_pairs() {
 }
 
 /// The verifier-mode token (round 3f): the facade's statement is the one the verifier sees and the holder's `pqzAuth` signs
-/// (its header words, `bodyHash` over its body), the arguments are its parts, the envelope word the binding folded by the
+/// (its header words, `bodyHash` over its body, `proofHash` over the proof), the arguments are its parts, the envelope word the binding folded by the
 /// form, and the checked verdict is attached.
 #[tokio::test(flavor = "multi_thread")]
 async fn pqz_auth_attached_by_the_facade() {
@@ -1513,6 +1513,13 @@ async fn pqz_auth_attached_by_the_facade() {
         m["bodyHash"].as_str(),
         Some(hx(&keccak256(&stmt[640..])).as_str()),
         "bodyHash over the statement"
+    );
+    // ARCH-POS-33: the one signature binds the proof the verifier was asked about (signed after proving)
+    let proof = unhex(body["proof"].as_str().unwrap());
+    assert_eq!(
+        m["proofHash"].as_str(),
+        Some(hx(&keccak256(&proof)).as_str()),
+        "proofHash over the proof"
     );
     for (k, i) in [
         ("opTag", 0),

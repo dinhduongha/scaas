@@ -3388,7 +3388,7 @@ fn every_signing_command_asks_first() {
                     let z = format!("0x{}", "11".repeat(32));
                     let record = json!({"creator": ua_id, "nonce": 1, "homeChain": z, "homeChatContract": APP_CONTRACT,
                         "groupMode": 1, "admins": [ua_id], "members": [{"ua": ua_id, "keyId": 0, "via": format!("0x{}", "00".repeat(32))}],
-                        "wrapHashes": [z], "sealedInfo": "0x01", "pathRefreshBound": 20, "confirmTag": z});
+                        "wrapHashes": [z], "sealedInfo": "0x01", "pathRefreshBound": 20, "confirmTag": z, "treeLeaves": 512});
                     Run::One(s(&["--unlock", &seed, "--passphrase-fd", "0", "--app", &pqchat_app, "app-core", "prepare-pqchat-tree-session", "--account", &ua,
                         "--record", &record.to_string()]))
                 }

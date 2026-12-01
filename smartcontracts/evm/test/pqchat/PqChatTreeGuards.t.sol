@@ -470,7 +470,7 @@ contract PqChatTreeGuardsTest is PqChatTreeModel {
         for (uint256 i; i < members; ++i) {
             (s.members[i], s.wrapHashes[i]) = (_mk(u[i], 0), keccak256(abi.encode(i)));
         }
-        (s.groupMode, s.sealedInfo) = (1, new bytes(info));
+        (s.groupMode, s.sealedInfo, s.treeLeaves) = (1, new bytes(info), 512);
         sg = _sig(s.creator, h.session(s));
     }
 

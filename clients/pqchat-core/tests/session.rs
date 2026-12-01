@@ -1101,6 +1101,8 @@ async fn a_tree_creation_takes_the_rows_figure() {
         info: info(),
         payer: payer(&w),
         path_refresh_bound: None,
+        pathless_adds: false,
+        tree_leaves: None,
     };
     let mut cf = conf();
     cf.chains[0].tree_gas = Some(rows.into());

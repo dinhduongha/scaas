@@ -443,7 +443,8 @@ def stmt(t, kind, a, bnd=None):
 
 
 def auth(pq, h, op, st):
-    return E.ml_sig(pq, h, E.P_ZAUTH, K.auth_digest(op, st))
+    # every op here sends VPROOF: `PqzAuth.proofHash` binds it (ARCH-POS-33)
+    return E.ml_sig(pq, h, E.P_ZAUTH, K.auth_digest(op, st, VPROOF))
 
 
 def send1(pq, sr, t, frm, a, compact, what):

@@ -92,25 +92,25 @@
  },
  "creation": {
   "base": {
-   "regular": 227420,
-   "state": 7505958
+   "regular": 234362,
+   "state": 7554918
   },
   "per": {
-   "regular": 301613,
+   "regular": 303653,
    "state": 3589818
   }
  },
  "creationPerAdmin": {
-  "regular": 16296,
+  "regular": 16344,
   "state": 146880
  },
  "wrap": {
-  "regular": 264309,
+  "regular": 264320,
   "state": 3117222
  },
  "record": {
   "base": {
-   "regular": 331119,
+   "regular": 331793,
    "state": 7860732
   },
   "per": {
@@ -119,7 +119,7 @@
   }
  },
  "recordPerAdd": {
-  "regular": 196628,
+  "regular": 196727,
   "state": 291637
  },
  "recordPerAddDrop": {
@@ -127,7 +127,7 @@
   "state": 5
  },
  "recordPerRemove": {
-  "regular": 42949,
+  "regular": 42951,
   "state": 137496
  },
  "recordPerAdmin": {
@@ -135,23 +135,23 @@
   "state": 48960
  },
  "recordPerKibInfo": {
-  "regular": 18313,
+  "regular": 18314,
   "state": 1566720
  },
  "list": {
   "base": {
-   "regular": 60328,
-   "state": 380970
+   "regular": 82647,
+   "state": 497010
   },
   "per": {
-   "regular": 4028,
-   "state": 55080
+   "regular": 3762,
+   "state": 54174
   }
  },
  "keys": {
   "base": {
-   "regular": 135572,
-   "state": 283050
+   "regular": 135569,
+   "state": 185130
   },
   "per": {
    "regular": 134552,
@@ -170,7 +170,7 @@
  },
  "completion": {
   "base": {
-   "regular": 202672,
+   "regular": 204379,
    "state": 758064
   },
   "per": {
@@ -179,20 +179,20 @@
   }
  },
  "completionPerAdd": {
-  "regular": 372408,
+  "regular": 372508,
   "state": 1253825
  },
  "completionPerRemove": {
-  "regular": 102754,
+  "regular": 102756,
   "state": 88944
  },
  "noPiece": {
   "base": {
-   "regular": 2047116,
+   "regular": 2048338,
    "state": 18546660
   },
   "per": {
-   "regular": 260058,
+   "regular": 260060,
    "state": 342720
   }
  }

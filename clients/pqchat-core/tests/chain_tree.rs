@@ -140,6 +140,9 @@ async fn chain_tree_session() {
             info: info(&l),
             payer: l.payer.clone(),
             path_refresh_bound: None,
+            // ARCH-POS-33: mode 2, whose Adds may go path-less (these rows test that form); a session of 512
+            pathless_adds: true,
+            tree_leaves: None,
         })
         .await
         .unwrap();
@@ -577,6 +580,9 @@ async fn small_session(
             info: info(l),
             payer: l.payer.clone(),
             path_refresh_bound: bound,
+            // ARCH-POS-33: mode 2, whose Adds may go path-less (these rows test that form); a session of 512
+            pathless_adds: true,
+            tree_leaves: None,
         })
         .await,
     )

@@ -327,12 +327,17 @@ fn with_id(stmt: &[u8], id: &Word) -> Vec<u8> {
 
 const PQZ_AUTH_TYPE: &[u8] = b"PqzAuth(uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,\
 bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,\
-bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash)";
+bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,bytes32 proofHash)";
 const EIP712_DOMAIN_TYPE: &[u8] = b"EIP712Domain(string name,string version,uint256 chainId,address verifyingContract,bytes32 salt)";
 
+/// The bytes a row's `auth_digest` binds as its proof (`auth_proof`): `PqzAuth.proofHash` (ARCH-POS-33, owner 2026-11-30) is
+/// keccak256 of the calldata proof; a vector row binds this fixed string, not a proof, so a client that hashes nothing, the
+/// statement or a zero word instead is caught.
+const AUTH_PROOF: &[u8] = b"pqz-vectors: the proof bytes PqzAuth.proofHash binds (not a proof)";
+
 /// The typed `PqzAuth` of a debit statement (typed-signing TS-D19, TS-D20; the token's `PqzCore.authDigest`): hashStruct =
-/// typehash, op, the 640 header bytes as words, bodyHash = keccak256(stmt[640..]), under the token's EIP-712 domain, whose
-/// chainId, verifyingContract and salt (chainUid) are the statement's own words 2, 3 and 16.
+/// typehash, op, the 640 header bytes as words, bodyHash = keccak256(stmt[640..]), proofHash = keccak256(AUTH_PROOF), under
+/// the token's EIP-712 domain, whose chainId, verifyingContract and salt (chainUid) are the statement's own words 2, 3 and 16.
 fn auth_digest(op: u8, stmt: &[u8]) -> Word {
     let domain = keccak(&[
         &keccak(&[EIP712_DOMAIN_TYPE]),
@@ -349,6 +354,7 @@ fn auth_digest(op: u8, stmt: &[u8]) -> Word {
         &o,
         &stmt[..640],
         &keccak(&[&stmt[640..]]),
+        &keccak(&[AUTH_PROOF]),
     ]);
     keccak(&[b"\x19\x01", &domain, &h])
 }
@@ -693,6 +699,7 @@ fn stmt_json(
     // only a debit is authorised: a register or disclosure row has no `PqzAuth`
     if form.op() <= st::OP_BURN {
         v.push(("auth_digest", ids(&|s| auth_digest(form.op(), s))));
+        v.push(("auth_proof", hx(AUTH_PROOF)));
     }
     v.append(&mut extra);
     v
@@ -3066,6 +3073,7 @@ fn multi_rows() -> Vec<MRow> {
                     "auth_digest",
                     idsj(&|x| auth_digest(st::OP_TRANSFER_MULTI, x)),
                 ),
+                ("auth_proof", hx(AUTH_PROOF)),
                 ("entry_ref", hx(&entry_ref(&f))),
             ];
             MRow {
@@ -3563,7 +3571,8 @@ fn generate() -> (Vec<(String, String)>, bool) {
              follow from the form and id), objects (keys by KeyGen seed; T = Enc + Trivial(plus_trivial); out = u || v_j; \
              a disclosure's u, v = leg of an Enc), stmt = the bytes under the PQZL id (the PQZH statement differs only in \
              bytes 32..63), keccak256 per id and, on a debit (a register or disclosure statement authorises nothing), auth_digest = the EIP-712 digest of the \
-             typed PqzAuth(op, the 20 header words, bodyHash = keccak256(stmt[640..])) under the token's domain (name SCaaS PqzToken, version 1, the \
+             typed PqzAuth(op, the 20 header words, bodyHash = keccak256(stmt[640..]), proofHash = keccak256(auth_proof), auth_proof a \
+             fixed string, not a proof) under the token's domain (name SCaaS PqzToken, version 1, the \
              header's chainId, token, chainUid as salt); transfers: \
              entryRef, the disclosure bundle R = salt || u || v_t || [v_a] || toUA.",
             vec![("rows", J::A(rows))],
@@ -3661,7 +3670,7 @@ fn generate() -> (Vec<(String, String)>, bool) {
          token(20) || fromUA || be4(sendCounter) || salt)[32], ks = HKDF-Expand-SHA256(key, PQZ/memo/ks/v1, 2 + 40 M); \
          memoHash = keccak256(memo). memo_open: memo open (the sender's recovery) on edited memos (resize, flip [byte, \
          bit]) of the case, result = (auditorOn, [amount, UA]) or none. stmt = the PQZL-id bytes (PQZH: bytes 32..63 \
-         replaced); stmt_keccak / auth_digest per id; entry_ref as op 1. Groups of S_AUD legs with the auditor (set.json \
+         replaced); stmt_keccak / auth_digest per id (auth_proof as statement_transfer.json); entry_ref as op 1. Groups of S_AUD legs with the auditor (set.json \
          s_aud; owner 2026-10-25, R0-1), 4 without: leg j in group j / s, its auditor copy at the coefficients [16 w, 16 w + \
          16) of pk_a^T r_g, w = j mod s (the group's i-th copy at window i). disclosures: §7.9 statements of op 7 legs \
          (R_DR, the auditor's R_DA): words as statement_disclose.json with the case's chainId, chainUid, token, registry, \

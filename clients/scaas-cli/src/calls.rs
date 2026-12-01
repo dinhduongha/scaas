@@ -91,6 +91,10 @@ pub const EXCLUDED: &[(&str, &str)] = &[
         "the commit the tree state machine built, signed by its caller after the review (no command builds one)",
     ),
     (
+        "PqTreeCommitSigned::page_hashes",
+        "the page hashes of a signed commit the caller holds, which each `addPathList` carries (ARCH-POS-33); no chain read",
+    ),
+    (
         "PqTreeExit::sign",
         "signed inside `app-core prepare-pqchat-tree-leave` / `-remove`, after the confirm on its review",
     ),
@@ -105,6 +109,10 @@ pub const EXCLUDED: &[(&str, &str)] = &[
     (
         "PqPathlessCheck::form",
         "the path-less form's rule over a state the caller holds; no chain read",
+    ),
+    (
+        "pqchat_tree::adds_cap",
+        "a planning helper of the tree mode over values the caller holds (gas rows, a plan, a record); no chain read",
     ),
     (
         "pqchat_tree::adds_per_commit",

@@ -591,7 +591,7 @@ impl PqChat {
             "homeChatContract": r.home.to_ascii_lowercase(), "groupMode": "0", "admins": admins, "members": members_json(&w.keys),
             "wrapHashes": prepared.wrap_hashes, "sealedInfo": model::hex(&sealed),
             // the path-less delta §3.1: mode 1's option and epoch 0's tag, both 0 in mode 0
-            "pathRefreshBound": "0", "confirmTag": format!("0x{}", "00".repeat(32))});
+            "pathRefreshBound": "0", "confirmTag": format!("0x{}", "00".repeat(32)), "treeLeaves": "0"});
         let epoch = Epoch {
             id: sid.clone(),
             session_id: sid.clone(),

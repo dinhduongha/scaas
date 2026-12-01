@@ -1084,7 +1084,7 @@ const OPS: &[Op] = &[
     // set-auditor (spec §5.2): the new auditor's consent in a confidential token's domain (PQZ: its UA signature under
     // `auditor-consent`; Zether: the proof of possession over the digest)
     raw("AuditorConsent", "address token,bytes32 auditor,uint32 epoch,bytes32 chainUid", CONFIDENTIAL),
-    raw("PqzAuth", "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash", &[P]),
+    raw("PqzAuth", "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,bytes32 proofHash", &[P]),
 ];
 /// The generic path's builders (clientkeys `metaTxTypedData`, `uaMetaTxTypedData`, `uaMetaTransferTypedData`,
 /// `uaTradeOrderTypedData`, `tradeOrderTypedData` (a `DexOrder`), `invalidateNoncesTypedData`, `uaInvalidateNoncesTypedData`):

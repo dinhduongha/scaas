@@ -399,8 +399,8 @@ position, fable-U2) commits from leaf `leaf`, its key `keyId`; `treeId` of §5 (
 one genesis record only); `parentTreeHash` the head's tree hash (C31); `leaves` is the tree's size after the commit; `admins` the full sorted admin list of the new epoch;
 `removes` and `adds` the membership change (`via` as in `MemberKey`, not read by the contract; `kemHash` of the added key);
 `wrapHashes[i]` the Welcome wrap of `adds[i]`; `nodeKeyHashes[k] = keccak256(nodeKey[k])`; `ctCount` the number of path
-ciphertexts and `ctListHash = hashStruct(PathList)` of their list (C14), **of the empty list when `ctCount` is 0**
-(codex-r2-14); `treeHash` of §4; `sealedInfo` as in `PqChatEpoch`, not empty (C12), a full info or the marker (C33).
+ciphertexts and `ctListHash` of their list (C14): since ARCH-POS-33 (gas-8037) `keccak256` of the `hashStruct(PathList)` of
+each page of 128 entries (`PATH_PAGE`, the last fewer), **`keccak256("")` when `ctCount` is 0** (codex-r2-14); `treeHash` of §4; `sealedInfo` as in `PqChatEpoch`, not empty (C12), a full info or the marker (C33).
 `PqChatTreeLeave` and `PqChatTreeRemove` are `PqChatLeave` and `PqChatRemove` with `treeId` added (C30, codex-r2-5): the
 signature holds for one home and one genesis record, and the signer's review names the session by `treeId`. Their nonce
 scopes are the flat records'. In the list `ctTargets[j]` is the node the `j`-th ciphertext is sealed to and `ctHashes[j]` its `PathCt` hash,
@@ -413,9 +413,9 @@ ordered by path level upward, then by ascending target. The epoch id and the non
 |---|---|---|
 | `createSession(PqChatSession s, Wrap[] wraps, UASig sig)` | creator | unchanged entry and record; `groupMode = 1` opens a tree session; leaf `i` = `members[i]`, written when wrap `i` lands (C15) |
 | `commit(PqChatCommit c, uint32[] ctTargets, bytes32[] ctHashes, bytes[] nodeKeys, PathCt[] cts, Wrap[] wraps, UASig sig) returns (bytes32 epochId)` | author | a tree epoch; the list and `nodeKeys` each whole or absent (empty), `cts` and `wraps` a first chunk or none; `cts` only with the list |
-| `addPathList(bytes32 epochId, uint32[] ctTargets, bytes32[] ctHashes)` | none | the list, whole, once, against `ctListHash` |
+| `addPathList(bytes32 epochId, uint32 page, bytes32[] pageHashes, uint32[] ctTargets, bytes32[] ctHashes)` | none | page `page` of the list (ARCH-POS-33): in order, once, `pageHashes` against `ctListHash` and the page against `pageHashes[page]` |
 | `addPathKeys(bytes32 epochId, bytes[] nodeKeys)` | none | the node keys, whole, once, each against its signed hash |
-| `addPath(bytes32 epochId, uint32 firstCt, PathCt[] cts)` | none | ciphertexts `firstCt..`, at least one (`PqChatShape`, C40), each against its hash in the landed list (`PqChatPathList` before the list) |
+| `addPath(bytes32 epochId, uint32 firstCt, PathCt[] cts)` | none | ciphertexts `firstCt..`, at least one (`PqChatShape`, C40), each against its hash in its landed page (`PqChatPathList` before its page) |
 | the three piece entries on epoch 0 of a tree session | | refused by name, `PqChatUnknown(epochId)`: epoch 0 has no commit and no pieces but its wraps (Change 2026-11-24, A-3) |
 | `addWraps(bytes32 epochId, uint32 first, Wrap[] wraps)` | none | unchanged entry: epoch 0's wraps, and a commit's Welcome wraps (`wraps[i]` names `adds[i]`) |
 | `treeLeave(PqChatTreeLeave l, UASig sig)` | the leaver | names the head or an ancestor of it within `EXIT_LAG_MAX` epochs and applies at the head (C9); the UA is `gone` from then on (C28) |
@@ -573,8 +573,9 @@ this commit takes out is not live, whatever the order of the Adds, C39), **whose
 `Epoch.wraps` of the new epoch is its piece count plus one (C20): one piece for the list when `ctCount > 0`, one for the node
 keys when there are any, one per ciphertext, one per Welcome wrap.
 
-**When a piece lands:** the list has `ctCount` entries in each array, hashes to `ctListHash`, and its `ctTargets` hash to the
-expected targets kept at acceptance (`PqChatTreeTargets`); each node key is 1,601 B, passes the admission check and hashes to
+**When a piece lands:** each page of the list has its 128 entries (the last `ctCount` mod 128) in each array, lands in
+order and once, hashes to its entry of `pageHashes`, whose `keccak256` is `ctListHash`; at the last page every page's
+`ctTargets` hash to the expected targets kept at acceptance (`PqChatTreeTargets`), and the list counts as one piece; each node key is 1,601 B, passes the admission check and hashes to
 `nodeKeyHashes[k]`; each ciphertext is 1,568 + 32 + 48 B and hashes to `ctHashes[j]` of the landed list; each wrap as mode 0
 against `adds[i]`; each lands once; the slot still free. A wrong piece is refused when it is sent, so no third party can spoil a staged
 commit; its author can sign one that no piece completes (below).
@@ -1077,7 +1078,7 @@ New errors (existing ones keep their meaning: `PqChatShape`, `PqChatKemKey`, `Pq
 | `PqChatTreeAdmins()` | no admin with a live leaf would remain while a UA that is not `gone` keeps one (C24, C38) |
 | `PqChatExitLag(uint64 named, uint64 head)` | a `treeLeave` or `treeRemove` (and, in mode 0, a `leave` or `remove` at home) whose epoch is more than `EXIT_LAG_MAX` = 16 below the head (C9, the spec check) |
 | `PqChatTreeBacklog(uint256 owed)` | a `treeRemove` or `treeLeave` that would owe more than `TREE_CHANGES_MAX` leaves at the head (C21) |
-| `PqChatPathList(bytes32 epochId)` | a list that does not hash to `ctListHash`, a second list, or a ciphertext before the list |
+| `PqChatPathList(bytes32 epochId)` | a page that does not hash to its signed hash, page hashes that do not hash to `ctListHash`, a page out of order or twice, or a ciphertext before its page |
 | `PqChatPathHash(bytes32 epochId, uint256 index)` | a node key or ciphertext that does not hash to its signed hash, or has the wrong size |
 | `PqChatPathStored(bytes32 epochId, uint256 index)` | a piece landed twice |
 | `PqChatTreeTargets(uint256 count)` | at acceptance: the path length or the target count differs from the walk (`count` is the walk's); when the list lands: its targets differ from the expected ones (`count` is `ctCount`: the contract keeps only their hash, so it cannot name the entry; Change 2026-11-24, A-5) |
@@ -1153,7 +1154,7 @@ pieces. Every row is for the cap of 256; the cap of 512 is measured below ("Meas
 |---|---:|---:|---:|---|
 | The session record, 512 member keys (with the ML-DSA-65 verify) | 28.6 M | 108.0 M | 143.4 M | no (as at 256: created by Adds) |
 | A commit's record, plain, the tree check on a cold tree of 512, ML-DSA-65 | 10.55 M | 7.97 M | 19.4 M | fits |
-| The list of a cold commit, 511 targets | 2.12 M | 28.53 M | 32.2 M | fits |
+| The list of a cold commit, 511 targets (before ARCH-POS-33's pages; since then four pages, a full page of 128 0.56 M / 7.43 M / 8.4 M) | 2.12 M | 28.53 M | 32.2 M | fits |
 | The node keys, depth 9 (9 keys) | 1.35 M | 22.33 M | 24.9 M | fits |
 | The record of 20 forced Removes (fable-3's reachability, `owed` = 20) | 11.24 M | 10.71 M | 23.0 M | fits |
 | The record at its bounds (20 Adds, 32 admins, 4,124 B, a tree of 512 with one live leaf), ML-DSA-65 / ML-DSA-87 | 10.69 M / 13.64 M | 21.39 M / 23.39 M | 33.7 M / 38.9 M | fits; ML-DSA-87 3.14 M under 2^24 |

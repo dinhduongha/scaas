@@ -5,12 +5,15 @@ import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {IPqChat} from "../../src/pqchat/IPqChat.sol";
 import {PqChatBase} from "./PqChatBase.sol";
 
-/// CTR-CHAT-25, CTR-CHAT-26 (owner 2026-11-23): `PqChatSession.groupMode`, 0 flat wraps, 1 TreeKEM, fixed at creation; this
-/// release accepts 0 and 1 and refuses 2-255 by name before anything else is checked. No epoch, leave or removal record names
-/// a mode, so no child can change it. The tree mode's own checks: `PqChatTree.t.sol`.
+/// CTR-CHAT-25, CTR-CHAT-26 (owner 2026-11-23): `PqChatSession.groupMode`, 0 flat wraps, 1 TreeKEM, fixed at creation; the
+/// CTR-CHAT-25 Change of 2026-11-30 (ARCH-POS-33): 2 = mode 1 plus path-less Adds, 3 and 4 reserved; this release accepts
+/// 0, 1 and 2 and refuses 3-255 by name before anything else is checked. No epoch, leave or removal record names a mode, so
+/// no child can change it. The tree modes' own checks: `PqChatTree.t.sol`, `PqChatTreePathless.t.sol`.
 contract PqChatGroupModeTest is PqChatBase {
-    function test_onlyFlatWrapsAndTreeKemAccepted() public {
-        for (uint8 mode = 2; mode != 0; mode = mode == 2 ? 3 : mode == 3 ? 255 : 0) {
+    function test_onlyFlatWrapsAndBothTreeModesAccepted() public {
+        uint8[4] memory refused = [3, 4, 5, 255];
+        for (uint256 k; k < refused.length; ++k) {
+            uint8 mode = refused[k];
             (IPqChat.PqChatSession memory s, IPqChat.Wrap[] memory w) = _session(2, mode, address(chat));
             s.groupMode = mode;
             IUARegistry.UASig memory sig = _sig(s.creator, h.session(s));
@@ -33,15 +36,25 @@ contract PqChatGroupModeTest is PqChatBase {
         chat.createSession(s, new IPqChat.Wrap[](0), sig);
     }
 
-    /// Review C-5: the vector row `sessionMode2` (groupMode 2, reserved for after the freeze, signed by its creator) is
-    /// refused by its mode, the row's error, before its unregistered members are read (the control: the row above, the
-    /// same record in mode 1, stops at the members).
-    function test_theMode2VectorIsRefusedByItsMode() public {
+    /// The vector row `sessionMode2` (groupMode 2, mode 1 plus path-less Adds since ARCH-POS-33, signed by its creator) is
+    /// no longer refused by its mode: its members are not registered here, so it stops at their keys (P3) after the check.
+    function test_theMode2VectorPassesTheModeCheck() public {
         string memory rec = vm.readFile("../vectors/pqchat/records.json");
-        assertEq(vm.parseJsonString(rec, ".sessionMode2.error"), "PqChatModeUnsupported");
+        assertFalse(vm.keyExistsJson(rec, ".sessionMode2.error"), "mode 2 is accepted");
         (IPqChat.PqChatSession memory s, IUARegistry.UASig memory sig) = _vectorSession(".sessionMode2");
         assertEq(s.groupMode, 2);
-        vm.expectRevert(abi.encodeWithSelector(IPqChat.PqChatModeUnsupported.selector, uint8(2)));
+        vm.expectRevert(abi.encodeWithSelector(IPqChat.PqChatKemKey.selector, s.members[0].ua, s.members[0].keyId));
+        chat.createSession(s, new IPqChat.Wrap[](0), sig);
+    }
+
+    /// Review C-5, moved by ARCH-POS-33: the vector row `sessionMode3` (groupMode 3, reserved, signed by its creator) is
+    /// refused by its mode, the row's error, before its unregistered members are read (the control: the row above).
+    function test_theMode3VectorIsRefusedByItsMode() public {
+        string memory rec = vm.readFile("../vectors/pqchat/records.json");
+        assertEq(vm.parseJsonString(rec, ".sessionMode3.error"), "PqChatModeUnsupported");
+        (IPqChat.PqChatSession memory s, IUARegistry.UASig memory sig) = _vectorSession(".sessionMode3");
+        assertEq(s.groupMode, 3);
+        vm.expectRevert(abi.encodeWithSelector(IPqChat.PqChatModeUnsupported.selector, uint8(3)));
         chat.createSession(s, new IPqChat.Wrap[](0), sig);
     }
 
@@ -62,17 +75,24 @@ contract PqChatGroupModeTest is PqChatBase {
         s.confirmTag = 0;
         _create(chat, s, w);
         string memory rec = vm.readFile("../vectors/pqchat/records.json");
-        string[6] memory rows = [
+        // ARCH-POS-33 (the tree's size): `sessionSize1024` passes, `sessionSize1024Bound1023`, `sessionSize0Mode1`,
+        // `sessionSize256`, `sessionMode0Size512` are `PqChatShape`
+        string[11] memory rows = [
             ".sessionBound0",
             ".sessionBound24",
             ".sessionBound510",
+            ".sessionSize1024",
             ".sessionBound511",
             ".sessionMode0Bound1",
-            ".sessionMode0Tag"
+            ".sessionMode0Tag",
+            ".sessionSize1024Bound1023",
+            ".sessionSize0Mode1",
+            ".sessionSize256",
+            ".sessionMode0Size512"
         ];
         for (uint256 i; i < rows.length; ++i) {
             (IPqChat.PqChatSession memory v, IUARegistry.UASig memory vs) = _vectorSession(rows[i]);
-            if (i < 3) {
+            if (i < 4) {
                 assertFalse(vm.keyExistsJson(rec, string.concat(rows[i], ".error")), rows[i]);
                 vm.expectRevert(
                     abi.encodeWithSelector(IPqChat.PqChatKemKey.selector, v.members[0].ua, v.members[0].keyId)
@@ -100,6 +120,7 @@ contract PqChatGroupModeTest is PqChatBase {
         s.groupMode = uint8(vm.parseJsonUint(rec, string.concat(p, ".groupMode")));
         s.pathRefreshBound = uint32(vm.parseJsonUint(rec, string.concat(p, ".pathRefreshBound")));
         s.confirmTag = vm.parseJsonBytes32(rec, string.concat(p, ".confirmTag"));
+        s.treeLeaves = uint16(vm.parseJsonUint(rec, string.concat(p, ".treeLeaves")));
         s.admins = vm.parseJsonBytes32Array(rec, string.concat(p, ".admins"));
         s.wrapHashes = vm.parseJsonBytes32Array(rec, string.concat(p, ".wrapHashes"));
         s.sealedInfo = vm.parseJsonBytes(rec, string.concat(p, ".sealedInfo"));
@@ -112,13 +133,13 @@ contract PqChatGroupModeTest is PqChatBase {
         sig.signature = vm.parseJsonBytes(rec, string.concat(row, ".uaSig.signature"));
     }
 
-    /// The refusal comes first: a mode-2 record with a signature of nobody and unregistered members is refused by its mode.
+    /// The refusal comes first: a mode-3 record with a signature of nobody and unregistered members is refused by its mode.
     function test_theModeIsCheckedFirst() public {
         (IPqChat.PqChatSession memory s, IPqChat.Wrap[] memory w) = _session(2, 3, address(chat));
-        s.groupMode = 2;
+        s.groupMode = 3;
         s.members[0].keyId = 77; // a KEM version nobody holds
         IUARegistry.UASig memory nobody;
-        vm.expectRevert(abi.encodeWithSelector(IPqChat.PqChatModeUnsupported.selector, uint8(2)));
+        vm.expectRevert(abi.encodeWithSelector(IPqChat.PqChatModeUnsupported.selector, uint8(3)));
         chat.createSession(s, w, nobody);
     }
 }

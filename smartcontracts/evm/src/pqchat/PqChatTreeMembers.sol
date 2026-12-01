@@ -47,6 +47,7 @@ contract PqChatTreeMembers is PqChatCore {
         if (l.treeId != t.treeId) revert IPqChat.PqChatTreeHome();
         (, bytes32 hid, Epoch storage head) = _exitAt(t, l.sessionId, l.epochId);
         if (!_treeMember(t, l.member)) revert IPqChat.PqChatNotMember(l.member); // A-4: a gone UA too
+        _treeSigner(reg, t, l.member);
         _auth(reg, l.member, PqChatTypes.hashTreeLeave(l), sig);
         _useNonce(PqChatTypes.scopeEpoch(l.sessionId, l.member), l.nonce);
         _treeGo(l.sessionId, l.member, 1, head.epoch);
@@ -76,6 +77,7 @@ contract PqChatTreeMembers is PqChatCore {
                 revert IPqChat.PqChatNotMember(u); // A-4: a UA already gone refuses the whole record
             }
         }
+        _treeSigner(reg, t, r.admin);
         _auth(reg, r.admin, PqChatTypes.hashTreeRemove(r), sig);
         _useNonce(PqChatTypes.scopeEpoch(r.sessionId, r.admin), r.nonce);
         bool leafy = _treeLeafyAdmin(t);
@@ -100,7 +102,7 @@ contract PqChatTreeMembers is PqChatCore {
     ///         E-3); a member already flagged at the head is refused (sc-E-5). In a replica it flags the epoch it names, a
     ///         repeat included (A-16: a flag only allows there).
     function leave(IPqChat.PqChatLeave calldata l, IUARegistry.UASig calldata sig) external {
-        if (_isTree(l.sessionId)) revert IPqChat.PqChatModeEntry(1); // C30: `treeLeave`
+        _flatOnly(l.sessionId); // C30: `treeLeave`
         (IUARegistry reg, uint256 limit,) = _env();
         (bytes32 at, Epoch storage ep,) = _exitAt(l.sessionId, l.epochId);
         (, IPqChat.MemberKey[] memory m,) = _lists(ep);
@@ -126,7 +128,7 @@ contract PqChatTreeMembers is PqChatCore {
     ///         (A-4). In a replica it flags the complete epoch it names, a repeat included (A-16). The record and its
     ///         `sigHash` in state.
     function remove(IPqChat.PqChatRemove calldata r, IUARegistry.UASig calldata sig) external {
-        if (_isTree(r.sessionId)) revert IPqChat.PqChatModeEntry(1); // C30: `treeRemove`
+        _flatOnly(r.sessionId); // C30: `treeRemove`
         (IUARegistry reg, uint256 limit,) = _env();
         (bytes32 at, Epoch storage ep, uint64 named) = _exitAt(r.sessionId, r.epochId);
         if (ep.landed != ep.wraps) revert IPqChat.PqChatIncomplete(r.epochId); // a replica's epoch named
