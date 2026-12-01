@@ -1352,8 +1352,9 @@ pub struct PqKindRow {
 }
 
 /// A chain's tree gas rows (release data; `gas/pqchat-tree.json` is the forge reference): never a figure in code (the
-/// SDK's gas-table rule). Each transaction's limit is still its estimate at send time; these rows plan and quote. The
-/// record and the completion are sized by what they do: a tree term per path target, per Add, per Remove, per admin and per
+/// SDK's gas-table rule). These rows plan and quote: a tree transaction's limit is the larger of its estimate and the rows'
+/// figure × 1.05, its regular bound the rows' regular part plus the estimate's excess (`AppCore::prepare_app_call_measured`,
+/// owner 2026-12-01). The record and the completion are sized by what they do: a tree term per path target, per Add, per Remove, per admin and per
 /// KiB of `sealedInfo` above the reference's one each (B-1, B-2, B-3 of the T4-T9 review).
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]

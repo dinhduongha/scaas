@@ -918,7 +918,8 @@ impl PqChat {
         };
         // the review and the contract checks of the creation's call; its quote none (wave-2 review B-3): the gas rows of
         // `createSession` describe a flat session (`groupMode` 0), not a tree's creation, so they are not read (review
-        // B-3-open: their figure refused a creation that fits) and the payer's call is quoted by its estimate once signed
+        // B-3-open: their figure refused a creation that fits); once signed, the payer's call is quoted from the chain's tree
+        // rows (`prepare_creation`, owner 2026-12-01), else by its estimate
         let quote = self
             .review_unsigned(&at, "IPqChat.createSession", args.clone(), &r.payer)
             .await?;

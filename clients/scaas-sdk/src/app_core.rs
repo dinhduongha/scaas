@@ -2118,8 +2118,9 @@ impl AppCore {
     /// [`Self::quote_app_call`]'s review and contract checks without its gas rows, `quote` none (unquoted): for a call the
     /// rows do not describe, whose figure would quote and refuse it wrongly (review B-3-open: a PqChat tree session's
     /// `createSession`, `groupMode` 1, against the flat session's row). `entry`, `args`, `payer` as `quote_app_call`'s, checked
-    /// the same way (`Argument`, `AppDomainRefused`, the payer first). Nothing is read for gas: the payer's call is quoted by
-    /// its estimate once signed (`prepare_app_call`). Not a transaction.
+    /// the same way (`Argument`, `AppDomainRefused`, the payer first). Nothing is read for gas: the payer's call is quoted once
+    /// signed (`prepare_app_call`; a PqChat tree creation from the chain's tree rows, `prepare_app_call_measured`). Not a
+    /// transaction.
     pub async fn review_app_call(
         self: &Arc<Self>,
         chain: String,

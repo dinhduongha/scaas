@@ -2,7 +2,7 @@
  "format": "scaas.pqchat-tree-gas",
  "name": "reference",
  "family": "evm",
- "source": "forge, smartcontracts/evm/test/pqchat/PqChatTreeGas.t.sol (its GAS rows at 512 leaves and 20 changes; the lines in clients/scaas-sdk/gas/pqchat-tree-forge.txt), by clients/scaas-sdk/gas/pqchat_tree_rows.py: each term a line through two measured rows or a measured row's rest over the terms before it, every measured point it does not come from checked at or under the rows. The verify caps and signature sizes are docs/contracts/accounts.md's. The T8 run on the local Nethermind copy (runs/2026-11-26-pqchat-treekem-t8-nethermind.py) included one burner transaction at the figures of each of its eight earlier points; the rows of this file are forge's. Plan and quote only: every transaction's limit is its estimate at send time.",
+ "source": "forge, smartcontracts/evm/test/pqchat/PqChatTreeGas.t.sol (its GAS rows at 512 leaves and 20 changes; the lines in clients/scaas-sdk/gas/pqchat-tree-forge.txt), by clients/scaas-sdk/gas/pqchat_tree_rows.py: each term a line through two measured rows or a measured row's rest over the terms before it, every measured point it does not come from checked at or under the rows. The verify caps and signature sizes are docs/contracts/accounts.md's. The T8 run on the local Nethermind copy (runs/2026-11-26-pqchat-treekem-t8-nethermind.py) included one burner transaction at the figures of each of its eight earlier points; the rows of this file are forge's. Plan and quote; a tree transaction's limit is the larger of its estimate and the rows' figure x 1.05, its regular bound the rows' regular part plus the estimate's excess (prepare_app_call_measured, owner 2026-12-01).",
  "kinds": {
   "mldsa44": {
    "verify": 4250000,

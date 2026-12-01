@@ -511,7 +511,7 @@ measured at 2 to 64 members with one wrap and at 1 to 64 wraps with 64 members a
 with a per-transaction cap holds at most 64 member keys: above them no row, the estimate held whole, `GasAboveTxCap`,
 [CLI-PQC-32](../decisions.md#CLI-PQC-32)), its intercept over three points inside the
 grid too ((2, 2), (8, 8), (32, 32), each with no member indexed yet; re-review B-5: 2,612,000, was 2,266,000)
-(`smartcontracts/evm/test/pqchat/PqChatSdkGas.t.sol`); a tree creation has no row (pqchat-core quotes it by its estimate);
+(`smartcontracts/evm/test/pqchat/PqChatSdkGas.t.sol`); a tree creation has no row in the gas table (pqchat-core quotes it from the chain's tree rows, `prepare_app_call_measured`, else by its estimate);
 `storeMessage` has none (its 1,538 gas a byte is above the table's per-byte bound of 1,000), and every other PqChat entry comes
 with round `gas-8037`. `AppCore::seal` wipes the plaintext it is given.
 `pqvault-core` and `pqchat-core` BUILT, UNAUDITED ([CLI-PQC-21](pqchat-core.md#CLI-PQC-21)).
