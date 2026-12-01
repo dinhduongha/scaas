@@ -219,7 +219,7 @@ both caps again (review B-5; a `regular_gas` of 0 read as the gas limit, re-revi
 (re-review B-4); a tree plan's limits are the same two caps (`pqchat_tree_limits`, review B-6). A self-relay whose
 simulation is refused (`SimRefused`, never broadcast) gives its payer nonce back, so the payer's next quote takes it (EXTRA
 (l) of the wave-2 round; a `sent` row refused at a resend's simulation gives nothing back, re-review X-1; a broadcast holds its
-nonce again, and a refused row whose nonce a later write took is not sent again, `PreparedStale`, re-review B-1), and keeps why: `Op::refusal(op)` answers the endpoint's revert text (the contract's error as the
+nonce again, and a refused row whose nonce was given back in this session and a later write took is not sent again, `PreparedStale`, re-review B-1; a refused row whose nonce was never given back, a later write signed before its refusal came, is sent again: its transaction is the only one that fills the gap, review R3-B-1), and keeps why: `Op::refusal(op)` answers the endpoint's revert text (the contract's error as the
 node decodes it, e.g. `MissingRole(1, …)`, else its data) or the gas it needed above the signed limit, at most 512
 characters, shown, never parsed, cut and stripped of control characters on read too, and dropped from an import's
 rows (re-reviews E-1, F-1) (EXTRA (i); BUILT, `src/op/tests.rs` `sim_refused_is_written_and_followed`). The quote's `regular_gas` comes from the rows' `regular` figures;

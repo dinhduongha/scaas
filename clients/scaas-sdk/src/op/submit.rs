@@ -756,8 +756,9 @@ pub(crate) async fn send(sdk: &Arc<Sdk>, mut row: Row) {
 /// The payer's nonce floor after one send of a self-relayed row. A row refused at its simulation and never broadcast (state
 /// `signed`) gives its nonce back (wave-2 fix round, EXTRA (l)), so the payer's next quote takes it again instead of stalling
 /// behind a gap; only where nothing later was signed from that payer in this session (the floor is still this nonce plus
-/// one). A `sent` row refused at a resend's simulation gives nothing back: its transaction may be in a mempool (review
-/// R2-X-1). A broadcast holds the nonce again (review R2-B-1: the `resend` of a row whose nonce was given back).
+/// one); the row is then marked given back. A `sent` row refused at a resend's simulation gives nothing back: its
+/// transaction may be in a mempool (review R2-X-1). A broadcast holds the nonce again and clears the mark (review R2-B-1:
+/// the `resend` of a row whose nonce was given back).
 fn move_floor(sdk: &Sdk, row: &Row, detail: InFlight) {
     let (Some(n), Some(payer)) = (row.tx_nonce, row.payer.as_deref()) else {
         return;
@@ -769,21 +770,37 @@ fn move_floor(sdk: &Sdk, row: &Row, detail: InFlight) {
     let f = floors
         .entry((row.chain.clone(), payer.to_ascii_lowercase()))
         .or_insert(0);
+    let mut given = sdk
+        .given_back
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
     match detail {
-        InFlight::SimRefused if row.state == "signed" && *f == n.saturating_add(1) => *f = n,
-        InFlight::Sent => *f = (*f).max(n.saturating_add(1)),
+        InFlight::SimRefused if row.state == "signed" && *f == n.saturating_add(1) => {
+            *f = n;
+            given.insert(row.op.clone());
+        }
+        InFlight::Sent => {
+            *f = (*f).max(n.saturating_add(1));
+            given.remove(&row.op);
+        }
         _ => {}
     }
 }
 
-/// Whether `row`'s nonce was given back at a refused simulation and a later write of its payer took it since in this session
-/// (review R2-B-1): its stored transaction is not broadcast again.
+/// Whether `row`'s nonce was given back at a refused simulation in this session and a later write of its payer took it
+/// since (review R2-B-1): its stored transaction is not broadcast again. A row whose nonce was never given back (a later
+/// write was signed before its refusal came) is resent: nothing else can take its nonce (review R3-B-1).
 fn nonce_taken(sdk: &Sdk, row: &Row) -> bool {
     let (Some(n), Some(payer)) = (row.tx_nonce, row.payer.as_deref()) else {
         return false;
     };
     row.state == "signed"
         && row.detail == "SimRefused"
+        && sdk
+            .given_back
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .contains(&row.op)
         && sdk
             .sent_nonces
             .lock()

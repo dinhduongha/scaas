@@ -1961,6 +1961,53 @@ async fn a_given_back_nonce_is_held_again_once_broadcast() {
     assert_eq!(t.chain.lock().unwrap().sent.len(), 2, "nothing more sent");
 }
 
+/// Reviews R3-B-1, R3-X-1: a refused row whose nonce was never given back (a later write of its payer was signed before its
+/// refusal came, so the floor was above its nonce plus one) and never taken is broadcast again by its `resend`: its stored
+/// transaction is the only one that can fill the gap; `PreparedStale` is for a given-back nonce a later write took.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refused_nonce_never_given_back_is_resent() {
+    let t = setup(0, |_, _| {}).await;
+    let sub = t.sdk.subscribe();
+    let quote = |p: Arc<Prepared>| {
+        let sdk = t.sdk.clone();
+        let payer = payer(&t);
+        async move {
+            sdk.op()
+                .quote(p, SubmitPath::SelfRelay { payer })
+                .await
+                .unwrap()
+        }
+    };
+    // a first write sent: the session holds the payer's floor
+    let p0 = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let q0 = quote(p0.clone()).await;
+    t.sdk.op().submit(p0, q0).await.unwrap();
+    sent_txs(&t, 1).await;
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "6", "0")).await;
+    let q = quote(p.clone()).await;
+    let n = q.tx_nonce;
+    // a later write of the payer signed at n + 1 before this one's simulation answers: the floor n + 2
+    {
+        let mut f = t.sdk.sent_nonces.lock().unwrap();
+        assert_eq!(f.len(), 1);
+        for v in f.values_mut() {
+            *v = n + 2;
+        }
+    }
+    t.chain.lock().unwrap().call_revert = true;
+    let a = t.sdk.op().submit(p, q.clone()).await.unwrap();
+    event(&sub, &a).await;
+    let row = state::row(&t.sdk, &a).await.unwrap();
+    assert_eq!(
+        (row.state.as_str(), row.detail.as_str()),
+        ("signed", "SimRefused")
+    );
+    // nothing took n: the resend broadcasts the stored bytes
+    t.chain.lock().unwrap().call_revert = false;
+    t.sdk.op().resend(a, q).await.unwrap();
+    sent_txs(&t, 2).await;
+}
+
 /// Reviews R2-E-1, R2-F-1: `Op::refusal` answers at most [`state::REFUSAL_MAX`] characters and no control character, whatever
 /// the row holds (a row of a crafted import, a store written by another build); the control, an endpoint's plain words as kept.
 #[tokio::test(flavor = "multi_thread")]

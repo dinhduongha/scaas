@@ -113,7 +113,7 @@ MUTANTS = [
     (
         "EXTRA (l): a refused self-relay keeps its nonce",
         # only the give-back removed: the block's EXTRA (i) line stays, so the nonce assertion is the one that fails
-        [(SU, '        InFlight::SimRefused if row.state == "signed" && *f == n.saturating_add(1) => *f = n,\n', "")],
+        [(SU, "            *f = n;\n            given.insert(row.op.clone());\n", "            given.insert(row.op.clone());\n")],
         lib("sim_refused_is_written_and_followed"),
     ),
     (
@@ -264,7 +264,7 @@ PQC_CHAIN_BOUND = PQC_CHAIN.replace("chain_tree_session", "chain_tree_bound")
 MUTANTS += [
     (
         "R2-B-1: a broadcast resend does not hold its nonce",
-        [(SU, "        InFlight::Sent => *f = (*f).max(n.saturating_add(1)),\n", "        InFlight::Sent => {}\n")],
+        [(SU, "            *f = (*f).max(n.saturating_add(1));\n            given.remove(&row.op);\n", "            given.remove(&row.op);\n")],
         NONCE,
     ),
     (
@@ -362,6 +362,17 @@ MUTANTS += [
             )
         ],
         PQC_CHAIN,
+    ),
+    # third re-review (scratchpad 2026-12-01-1022)
+    (
+        "R3-B-1: a refused row's resend refused without its given-back mark",
+        [(SU, "            .contains(&row.op)\n        && sdk", "            .contains(&row.op)\n        || true\n        && sdk")],
+        lib("a_refused_nonce_never_given_back_is_resent"),
+    ),
+    (
+        "R3-B-1: a give-back not marked",
+        [(SU, "            given.insert(row.op.clone());\n", "")],
+        NONCE,
     ),
     # owner 2026-12-01 (the tree-creation ruling, option (a)): the tree creation and its pieces quoted from the tree rows
     (

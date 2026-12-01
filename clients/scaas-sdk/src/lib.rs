@@ -376,6 +376,10 @@ pub struct Sdk {
     /// floor above the endpoints' pending nonce (spec §8.5; under `strict_majority` the agreed nonce is the committed one)
     #[cfg(feature = "evm")]
     pub(crate) sent_nonces: Mutex<HashMap<(String, String), u64>>,
+    /// the self-relayed operations whose nonce was given back at a refused simulation in this session (review R3-B-1: only
+    /// such a row's `resend` can meet its nonce taken by a later write)
+    #[cfg(feature = "evm")]
+    pub(crate) given_back: Mutex<std::collections::HashSet<String>>,
     /// the watched pairs and the polls' last reads (spec §14)
     #[cfg(feature = "evm")]
     pub(crate) watching: Mutex<watch::Watching>,
@@ -725,6 +729,8 @@ impl Sdk {
             scanned: Mutex::new(HashMap::new()),
             #[cfg(feature = "evm")]
             sent_nonces: Mutex::new(HashMap::new()),
+            #[cfg(feature = "evm")]
+            given_back: Mutex::default(),
             #[cfg(feature = "evm")]
             watching: Mutex::default(),
             #[cfg(feature = "evm")]
