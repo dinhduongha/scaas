@@ -313,10 +313,15 @@ MailboxHeadersWire(MailboxHeader[] headers,bytes page)
 MailboxHeader(bytes32 envelopeId,uint64 recipientKeyVersion,uint8 enc,uint256 chainId,bytes32 chainUid,uint64 expiresAt,uint32 size)
 ```
 
-**Every answer has one form per encoding** (R11-11), chosen by `Accept` (default: the request's encoding, else JSON):
+**Every answer has one form per encoding** (R11-11), chosen by `Accept`; without `Accept` the request body's encoding
+(its `Content-Type`), and for a request with no body (a `GET`, a `DELETE`) JSON, on every route, the mailbox's included
+(R12-7):
 the error body of VS-10 is `PqzVerifyErrorWire`; a `202` is `PqzVerifyPendingWire` (`requestId` zero and absent in JSON
-for a sealed request); a clear result `PqzVerifyResultWire`; one or more rows (a sealed `200`, a mailbox `GET` of a
-result) `PqzVerifyRowsWire`, each element one row's own ABI tuple (VS-32, VS-34), and in JSON `{rows: [row]}`; a
+for a sealed request); a clear result `PqzVerifyResultWire`; the rows of a route that may answer several (`GET
+/v1/pqz-verify/sealed/{resultId}`, a
+mailbox `GET` of a result) `PqzVerifyRowsWire`, each element one row's own ABI tuple (VS-32, VS-34), and in JSON
+`{rows: [row]}`, even for one row; a route that answers one row (a sealed `POST`'s `200`, a mailbox request `GET`)
+the row itself; a
 mailbox listing `MailboxHeadersWire` (`page` empty at the end), in JSON `{headers, page}`; a single row its own tuple.
 
 `UASig`, `MemberSig` and `InnerSig` are `IUARegistry`'s (`UASig(bytes keyData,bytes signature,MemberSig[] members)`,
@@ -435,11 +440,17 @@ anyone holding the statement and proof could set.
 key-record capacity), `BODY_TIMEOUT` (`408`), `RESULT_TOO_LARGE` (the other encoding may fit, VS-34), and the chain-state
 codes `NOT_A_TOKEN`, `RELEASE_MISMATCH`, `NOT_OFFCHAIN`, `POOL_DISABLED`, `NOT_THIS_VERIFIER`, `EPOCH_MISMATCH`,
 `VERIFIER_SHAPE_CHANGED`, `FEE_WORD_MISMATCH`, `STATEMENT_VIEW_REVERTED`, `STATEMENT_MISMATCH`, `KEY_*`, `POP_*`,
-`KEY_SINK_MISMATCH` (answered at once or kept, R3-2); `false` for every other code: the codes of steps 1 to 10 (the
+`KEY_SINK_MISMATCH`, `POOL_RECORD_MISSING` (the parent may still land), and `STATEMENT_STALE` while the state that made
+it stale (a debit's account counter, a pool entry's consumed state) is above the final block (VS-11's finality rule: a
+reorganisation may undo it; R12-3) (answered at once or kept, R3-2); `false` for every other code: the codes of steps 1
+to 10 (the
 request is wrong), `SET_MISMATCH` at step 6 or 12 (a token's set never changes), `STATEMENT_EXPIRED` and
-`STATEMENT_STALE` (a statement never becomes fresh again), `DISCLOSE_NOT_SEALED` and `VERDICT_ZERO`. These are the
+`STATEMENT_STALE` from final state (a statement never becomes fresh again), `DISCLOSE_NOT_SEALED` and `VERDICT_ZERO`.
+These are the
 refusals VS-11 keeps (`true` ones per key, `VERDICT_ZERO` per `requestId`); a `false` code of steps 11 to 14 is answered
-and not kept. **`404 UNKNOWN_REQUEST`** is one answer for an id never seen, one past its retention and pending work a
+and not kept, except after a `202`: every outcome of acknowledged work is kept as VS-23 says, whatever its
+`retryable`, on the clear and the sealed fetch routes alike (R12-2). **`404 UNKNOWN_REQUEST`** is one answer for an id
+never seen, one past its retention and pending work a
 restart lost (VS-21, VS-23): the error body with `code` `UNKNOWN_REQUEST` and no `retryable`; the same request sent
 again is a repeat (VS-22).
 What a client does with each answer is client side (pool spec [PQP-96](2026-11-30-pqz-anonymity-pool.md#PQP-96)).
@@ -542,7 +553,7 @@ failure answers its code:
 | 8 | the field VS-3 names for the class is the one present; `subject` is the class's party where the request names it, no RPC: a debit's statement word 160 (`fromUA`); for ops 8–14 the entry's struct decoded from `op.args` (C23), whose `hashStruct` must equal the context word (word 160), then a ragequit's `r.depositor`, a `poolNoteOut`'s struct `relayer` or, where the struct names one, its `recipient`; a party that comes from state (step 2's depositor, step B's and the link's recipient) is compared at step 10 | `BAD_REQUEST`, `STATEMENT_HEADER`, `SUBJECT_MISMATCH` |
 | 9 | the subject's quota, read and not charged: a pre-filter only (VS-24) | `SUBJECT_THROTTLED` |
 | 10 | **pin one block** (ARCH-POS-15, `rpc_policy`); every later read is at it; where the subject comes from state it is read there first and compared before the authentication (D-V4): a disclosure's owner, step 2's depositor (`poolDeposit(n.depositNo)`), step B's recipient (`poolStepA(nf)`), the link's (the nullifier record); then the authentication of VS-3 at that block (for `pqzAuth` the op byte from `op.entry`) | `SUBJECT_MISMATCH`, `SUBJECT_SIG_INVALID` |
-| 11 | freshness: the expiry at or above the pinned block, by entry (D-V2): a debit's statement `validUntilBlock` (word 416), for ops 8–14 the struct's `validUntilBlock` (bound through the context word, step 8); a debit's `sendCounter` (word 352) not below its account's (`pqzAccount`); for ops 8–14 the entry's consumed state at the pinned block (pool PQP-42's views: step 2's deposit record still pending, `poolDeposit(n.depositNo)`; an entry spending a nullifier, the withdraws, step A and the ragequit, that nullifier unspent, `poolNullifier(nf)`; step B its step-A record still open, `poolStepA(nf)`; the link its record unset, `poolLink(nf)`), a consumed one `STATEMENT_STALE` before any charge (VS-63; R11-5); then the subject quota is checked and charged in one atomic step, once per new `requestId` (a `poolNoteOut` request: after step 15 instead; a `poolRagequit` request: after step 13 instead, VS-24) | `STATEMENT_EXPIRED`, `STATEMENT_STALE`, `SUBJECT_THROTTLED` |
+| 11 | freshness: the expiry at or above the pinned block, by entry (D-V2): a debit's statement `validUntilBlock` (word 416), for ops 8–14 the struct's `validUntilBlock` (bound through the context word, step 8); a debit's `sendCounter` (word 352) not below its account's (`pqzAccount`); for ops 8–14 the entry's consumed state at the pinned block (pool PQP-42's views: step 2's deposit record present and still pending, `poolDeposit(n.depositNo)`; an entry spending a nullifier, the withdraws, step A and the ragequit, that nullifier unspent, `poolNullifier(nf)`; step B its step-A record present and not yet completed, `poolStepA(nf)`; the link its record present with `linked == false`, `poolLink(nf)`, pool PQP-29), a consumed one `STATEMENT_STALE` and an absent record (its parent not landed) `POOL_RECORD_MISSING`, before any charge (VS-63; R11-5, R12-4); then the subject quota is checked and charged in one atomic step, once per new `requestId` (a `poolNoteOut` or `poolRagequit` request: after step 15 instead, VS-24) | `STATEMENT_EXPIRED`, `STATEMENT_STALE`, `POOL_RECORD_MISSING`, `SUBJECT_THROTTLED` |
 | 12 | the token is a proxy of `release` whose `ChainEnv` names the pinned registry and `chainUid`; `pqzSet()` = `setDigest`; `OFFCHAIN`; for a pool entry of VS-3's map (step 1 included, chosen by `op.entry`, never by class) its pool enabled (`poolConfig()`, pool PQP-62); names `verifier` (this one, or the `msig` of which this signer is the member); the epoch; the token's stored `pqzVerifierShape` equal to the verifier's shape recomputed at that block (`PqzCore.verifierShape`, VS-54: an `msig` member changed elsewhere in its group freezes the token; R11-4); the fee by entry (VS-25) | `NOT_A_TOKEN`, `RELEASE_MISMATCH`, `SET_MISMATCH`, `NOT_OFFCHAIN`, `POOL_DISABLED`, `NOT_THIS_VERIFIER`, `EPOCH_MISMATCH`, `VERIFIER_SHAPE_CHANGED`, `FEE_WORD_MISMATCH` |
 | 13 | the token's statement view on `op` (for a pool entry the exact call of VS-3's map) rebuilds `statement` exactly | `STATEMENT_VIEW_REVERTED`, `STATEMENT_MISMATCH` |
 | 14 | every key the statement names passes CTR-PQZ-30 on its scoped record at the token's scope (for the pool: the recipient's `pk_R`, the depositor's `pk_D`, the auditor's `pk_a`); the sink key `pk_pool`, op 1's sink leg (step 1) and op 8's, is recomputed from the token's sink seed (pool PQP-5, PQP-62), never read from a registry record or a proof of possession, and a statement naming another is refused | today's `KEY_*`, `POP_*` codes; `KEY_SINK_MISMATCH` |
@@ -552,7 +563,8 @@ Then it signs (§3, §8). The codes in today's service keep their meaning; new: 
 `RELEASE_MISMATCH`, `OP_NOT_SERVED`, `PROOF_TOO_LARGE`, `BAD_ENCODING`, `REQUEST_EXPIRED`, `REQUEST_TOO_LONG`,
 `VALID_UNTIL_RANGE`, `SUBJECT_MISMATCH`, `SUBJECT_SIG_INVALID`, `SUBJECT_THROTTLED`, `STATEMENT_HEADER`,
 `STATEMENT_EXPIRED`, `STATEMENT_STALE`, `UNKNOWN_REQUEST` (VS-21), `ENVELOPE_REJECTED` (VS-35), `POOL_DISABLED`,
-`KEY_SINK_MISMATCH` (C22), `RESULT_TOO_LARGE` (VS-34), `DISCLOSE_NOT_SEALED` (R11-3), `VERIFIER_SHAPE_CHANGED` (R11-4).
+`KEY_SINK_MISMATCH` (C22), `RESULT_TOO_LARGE` (VS-34), `DISCLOSE_NOT_SEALED` (R11-3), `VERIFIER_SHAPE_CHANGED` (R11-4),
+`POOL_RECORD_MISSING` (R12-4).
 A disclosure statement has no `validUntilBlock` or
 `sendCounter`: step 11 checks nothing there but charges the quota. Every signed digest is built from the verifier's pinned
 values and the chain's answers, never from the request (today's Fable C-1 rule).
@@ -599,7 +611,7 @@ served). The signer's descriptor (VS-15) is the public face of this configuratio
 | `GET /v1/descriptor` | the signer's current descriptors (VS-15) |
 | `GET /v1/health` | `{status, chainId, chainUid, registry, verifier, signer}`; no secret, no endpoint URL; queue figures only on the operator's own listener |
 | `POST /v1/pqz-verdict/probe` | BUILT, unchanged |
-| `POST /v1/pqz-verdict` | BUILT, kept (C6; owner 2026-12-01, R11-2): its body `{token, chainId, op, statement, proof, pqzVerifierEpoch}` gains VS-1's `subject`, `pqzAuth`, `poolAuth`, `requestSig`, `verdictValidUntil` and `expiresAt` as optional named fields; a request is admitted only by VS-18 with VS-3's authentication, VS-24's quotas and VS-11's keys, as on `/v1/pqz-verify` (one of those fields missing or not the class's: `BAD_REQUEST`); every disclosure (`verifyTransferAmount`, `op.class` `disclose`) is refused `DISCLOSE_NOT_SEALED` (C9: sealed only, and this route is clear JSON); its answer keeps the route's shape `{pqzVerdict, pqzVerdictSig}` or the error body (VS-10). **Build item:** its callers (`scaas-rpc`, the node) move to `/v1/pqz-verify` |
+| `POST /v1/pqz-verdict` | BUILT, kept (C6; owner 2026-12-01, R11-2): its body `{token, chainId, op, statement, proof, pqzVerifierEpoch}` gains VS-1's `subject`, `pqzAuth`, `poolAuth`, `requestSig`, `verdictValidUntil` and `expiresAt` as optional named fields; a request is admitted only by VS-18 with VS-3's authentication, VS-24's quotas and VS-11's keys, as on `/v1/pqz-verify` (one of those fields missing or not the class's: `BAD_REQUEST`); every disclosure (`verifyTransferAmount`, `op.class` `disclose`) is refused `DISCLOSE_NOT_SEALED` (C9: sealed only, and this route is clear JSON); the fields VS-1 needs and the old body lacks are filled by the service, never by the caller: `family`, `chainUid` and `registry` from the served row, and after step 10 (so no read precedes the authentication beyond VS-61's) `release` the token proxy's target at the pinned block (listed, else `UNKNOWN_RELEASE`), `set` that release's configured set, `setDigest` the token's `pqzSet()`, `verifier` and `verifierFee` from `pqzVerifyConfig()`; steps 5 to 7 then run on the filled request; its answer keeps the route's shape `{pqzVerdict, pqzVerdictSig}` or the error body (VS-10), so only a single-key signer serves it (an `msig` member, whose outcome is a part, answers `OP_NOT_SERVED`; R12-6). **Build item:** its callers (`scaas-rpc`, the node) move to `/v1/pqz-verify` |
 
 A refusal of a decoded request is the refusal result object (VS-10) as the body, its HTTP status mirroring its code; an error
 before a request exists (`BODY_TOO_LARGE` 413, `BODY_TIMEOUT` 408, `JSON_TOO_DEEP`, `BAD_REQUEST`, `BAD_ENCODING` 400,
@@ -619,7 +631,11 @@ past its retention (VS-23); a request past `expiresAt` takes no new work (VS-4) 
 pending work only under the same key** (VS-11; D-V11, node review ALL-23): while work on that key is in flight the
 repeat gets `202 pending` and the work's result is published under that key; a request whose `verifier` or
 `pqzVerifierEpoch` differs from the work in flight starts its own work (steps 1 to 14 at its own pinned block, the proof
-check's answer shared), and work under another key is never published as its answer, whichever finishes last. Two
+check's answer shared), and work under another key is never published as its answer, whichever finishes last. **Joined
+work keeps each
+joiner's encoding** and, for a sealed one, its reply address (`replySecret`, `resultId(w, enc)`): on completion it writes
+each joiner's outcome in that joiner's encoding, sharing the proof check, so a `RESULT_TOO_LARGE` in one encoding never
+stands for another joiner's (R12-5). Two
 endpoints of one verifier share no state; a client that fails over may make a second endpoint verify again (harmless).
 
 <a id="VS-23"></a>**VS-23 — Storage and retention.** A pending request and a retryable refusal are kept until the latest
@@ -653,8 +669,9 @@ bounded by the per-address rate, `forwarders`' rate (hosts that forward many cli
 rated apart from one client address), the queue and the concurrency cap (C17). A rate on an
 unauthenticated route is a guard against floods, never an authorization. **A ragequit's `poolAuth` binds `r` and
 `proofHash`, not the whole statement** (pool §6): a statement body edited outside `r` passes step 10 under the same
-signature and differs only at step 13, so for `poolRagequit` the quota is charged after step 13 matched the whole
-statement, and VS-11's `checks_per_request_minute` counts its runs per `poolAuth` digest, not per `requestId`: edited
+signature and differs only at step 13, and a hidden payout's ciphertext fields come from `out`, so a statement can
+match step 13 and still fail the signed proof at step 15: for `poolRagequit` the quota is charged only after step 15
+passed (R12-1), and VS-11's `checks_per_request_minute` counts its runs per `poolAuth` digest, not per `requestId`: edited
 bodies under one signature share one allowance and charge nothing (R11-1).
 
 <a id="VS-25"></a>**VS-25 — The verifier fee's place.** The fee is paid on chain by the token from the statement's fee word
@@ -847,7 +864,8 @@ pattern per recipient becomes public, and a request row there can be deleted by 
 
 <a id="VS-42"></a>**VS-42 — The `http` mailbox API.** One contract for a self-hosted mailbox and the Cloudflare
 Worker. Bodies are rows (VS-32, VS-34) in JSON (`application/json`) or ABI (`application/x-scaas-pqzv-abi`, VS-7), the
-answer in the `Accept` encoding (default JSON); errors are the error body of VS-10 with the store codes of VS-36. Credentials are
+answer in the `Accept` encoding (its default as VS-7 says); errors are the error body of VS-10 with the store codes of
+VS-36. Credentials are
 bearer tokens the mailbox's operator issues per recipient and per writer (`Authorization: Bearer …`); the mailbox keeps only
 their SHA-256, never a key that opens or signs anything.
 
@@ -865,7 +883,9 @@ their SHA-256, never a key that opens or signs anything.
 <a id="VS-43"></a>**VS-43 — The Cloudflare adapter (owner Q4, C10).** A Worker implementing VS-42 over one R2 bucket:
 
 - **Keys.** A request row's body at `rid/{envelopeId}` (one object per id: `GET` and `DELETE` by id read and remove it
-  directly, and a `PUT` finding it answers `200` for the same bytes), and an empty index object at
+  directly, and a `PUT` finding it with the same bytes writes the index object again before it answers `200`, so a retry
+  after a
+  write interrupted between body and index repairs the listing; R12-8), and an empty index object at
   `req/{recipient}/{expiresAt}/{envelopeId}` with the header fields as custom metadata, written after the body and removed
   with it (by `DELETE` and by the expiry Cron), so the listing finds every stored row (R11-15); a result row at
   `res/{writer}/{resultId}/{n}`, `n` 0 to 3 (the Worker refuses a fifth of that writer, `ROW_LIMIT`). `list` is an
@@ -899,10 +919,10 @@ Arweave `expiresAt` has no effect on retention (VS-39): the reader ignores a row
 ## 8. `msig` verifiers
 
 <a id="VS-50"></a>**VS-50 — One request, one envelope per member.** For a verifier that is an `msig` (one level, CTR-PQZ-28),
-the client reads `msigOf(verifier)`, its version (`msigStateOf(verifier).version`) and its accepted and enabled slots at one
-block, takes each such member's descriptor (VS-15, `memberIndex` = its slot), and sends the request (one
-`verdictValidUntil`, one `replyMaster`, each member its own `replySecret`, VS-12) to each: direct to the member's endpoints,
-or one sealed row per member.
+each member it is sent to receives the same request (one `verdictValidUntil`) with its own `replySecret` (VS-12), direct
+at the member's endpoints or as one sealed row addressed to that member (its descriptor's key, `memberIndex` = its
+slot, VS-15), and checks it on its own (VS-51). Which members a client asks is client side (pool spec
+[PQP-96](2026-11-30-pqz-anonymity-pool.md#PQP-96); R12-9).
 
 <a id="VS-51"></a>**VS-51 — A member's part.** A member runs every check of §5 on its own (its own RPC list and policy), then
 signs as the registry's `msig` arm verifies a member: over `md = memberDigest(verifier, uaMessage(MSIG, PURPOSE_PQZ_VERDICT,
@@ -1072,7 +1092,17 @@ with an identical repeat arriving while step 10 blocks (R5-5); a slow step-10 re
   error, a sealed `202`, a multirow result and a mailbox listing (R11-11); two writers each storing four rows under one
   `resultId` (R11-12); nine stable pages, eight pages a poll, polls 61 s apart: page nine reached on the second poll
   (R11-13); a header with `expiresAt` a day ahead skipped unread and never cached (R11-14); a request row on the ninth
-  page read and deleted directly by id on the Cloudflare adapter (R11-15).
+  page read and deleted directly by id on the Cloudflare adapter (R11-15);
+- R12 rows: a hidden-payout ragequit that matches step 13 and fails at step 15: no charge, the valid request then served
+  with a quota of one (R12-1); a `202` ending in `STATEMENT_EXPIRED`, fetched on the clear and the sealed route (R12-2); a
+  spend seen above the final block: `STATEMENT_STALE` `retryable: true`, and after a reorganisation removing it the same
+  request served (R12-3); a link whose record is present with `linked == false` served, one with `linked == true`
+  `STATEMENT_STALE`, one with no record `POOL_RECORD_MISSING` (R12-4); a JSON and an ABI request joined on one key, the
+  JSON worker finishing first with `RESULT_TOO_LARGE`: each caller fetches its own outcome with no second `POST` (R12-5);
+  an old-route debit with valid `pqzAuth` and times on a verifier serving two releases: the release, set, verifier and
+  fee filled from chain after step 10 and the verdict signed; the same at an `msig` member: `OP_NOT_SERVED` (R12-6); an
+  ABI mailbox `PUT` with no `Accept` refused `ROW_EXPIRY` in ABI, and a sealed `POST`'s `200` as the bare row (R12-7); a
+  Worker stopped between body and index, the identical retry answered `200`, then listed, fetched and deleted (R12-8).
 
 ## 12. Open questions for the owner
 
