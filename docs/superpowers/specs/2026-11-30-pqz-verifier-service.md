@@ -612,12 +612,12 @@ served). The signer's descriptor (VS-15) is the public face of this configuratio
 | Route | Body / answer |
 |---|---|
 | `POST /v1/pqz-verify` | the request (VS-1, unsealed, without `replySecret`; JSON or ABI by `Content-Type`) → `200` the result (VS-10) when it is ready within `sync_wait_ms` (default 2,000), else `202 {requestId, status: "pending"}`, sent only once step 10 passed and the run took its place in VS-11's allowance: every refusal up to there is answered in the `POST` itself, so every acknowledged attempt has a retrievable outcome (R4-2, R4-3); the same gate holds for a sealed request's `202` and for a repeat, which joins pending work (VS-22) only after its own step 10 (R5-5); or a sealed request row (VS-32) → `200` its sealed result row (VS-34), `202 {status: "pending"}` with no id in clear, or `400 ENVELOPE_REJECTED` (steps 1-2, VS-35) |
-| `GET /v1/pqz-verify/{requestId}` | query `verifier`, `pqzVerifierEpoch`, `verdictValidUntil` (all required: VS-11's key); → `200` the verdict (a member: its part), `202 pending`, the kept refusal object (VS-11) with its status, or `404 UNKNOWN_REQUEST`; also after `expiresAt`, within VS-23's retention; a `disclose` result is never served here (it is kept only under its `resultId`, sealed): this route answers `404 UNKNOWN_REQUEST` for its key, as for an unknown one (C9; R1-19) |
+| `GET /v1/pqz-verify/{requestId}` | query `verifier`, `pqzVerifierEpoch`, `verdictValidUntil` (all required: VS-11's key); → `200` the verdict (a member: its part), `202 pending`, the kept refusal object (VS-11) with its status, or `404 UNKNOWN_REQUEST`, in that order of precedence: a held verdict first, then `202` while acknowledged work on the key is pending, then a kept refusal (R14-2); also after `expiresAt`, within VS-23's retention; a `disclose` result is never served here (it is kept only under its `resultId`, sealed): this route answers `404 UNKNOWN_REQUEST` for its key, as for an unknown one (C9; R1-19) |
 | `GET /v1/pqz-verify/sealed/{resultId}` | → `200` the sealed result row(s) of a sealed request, `202 pending`, or `404 UNKNOWN_REQUEST` |
 | `GET /v1/descriptor` | the signer's current descriptors (VS-15) |
 | `GET /v1/health` | `{status, chainId, chainUid, registry, verifier, signer}`; no secret, no endpoint URL; queue figures only on the operator's own listener |
 | `POST /v1/pqz-verdict/probe` | BUILT, unchanged |
-| `POST /v1/pqz-verdict` | BUILT, kept (C6; owner 2026-12-01, R11-2): its body `{token, chainId, op, statement, proof, pqzVerifierEpoch}` gains VS-1's `subject`, `pqzAuth`, `poolAuth`, `requestSig`, `verdictValidUntil` and `expiresAt` as optional named fields; a request is admitted only by VS-18 with VS-3's authentication, VS-24's quotas and VS-11's keys, as on `/v1/pqz-verify` (one of those fields missing or not the class's: `BAD_REQUEST`); every disclosure (`verifyTransferAmount`, `op.class` `disclose`) is refused `DISCLOSE_NOT_SEALED` (C9: sealed only, and this route is clear JSON); the fields VS-1 needs and the old body lacks are filled by the service, never by the caller (R12-6, R13-1): before any RPC, `family`, `chainUid` and `registry` from the served row, `op.class` from `op.entry` by VS-3's map (an entry outside it `OP_NOT_SERVED`), `proofSystemId` from the statement's word 32 and `verifier` the signer's own UA (a single-key signer is its verifier), so steps 3 to 9 run before the pinned block as on `/v1/pqz-verify` (a wrong `chainId` is `CHAIN_MISMATCH` with zero RPC reads), step 6 without its release and set part; after step 10 (so no read precedes the authentication beyond VS-61's) `release` the token proxy's target at the pinned block (listed, else `UNKNOWN_RELEASE`), `set` that release's configured set (step 6's remaining part), `setDigest` the token's `pqzSet()`, and `verifierFee` by entry as VS-25 says: `pqzVerifyConfig().verifierFee` for a debit (ops 1, 2, 7, the pool's step 1), `0` for ops 8–14 (R13-2); steps 11 to 15 then run as for `/v1/pqz-verify`; its answer keeps the route's shape `{pqzVerdict, pqzVerdictSig}` or the error body (VS-10), so only a single-key signer serves it (an `msig` member, whose outcome is a part, answers `OP_NOT_SERVED`; R12-6). **Build item:** its callers (`scaas-rpc`, the node) move to `/v1/pqz-verify` |
+| `POST /v1/pqz-verdict` | BUILT, kept (C6; owner 2026-12-01, R11-2): its body `{token, chainId, op, statement, proof, pqzVerifierEpoch}` gains VS-1's `subject`, `pqzAuth`, `poolAuth`, `requestSig`, `verdictValidUntil` and `expiresAt` as optional named fields; a request is admitted only by VS-18 with VS-3's authentication, VS-24's quotas and VS-11's keys, as on `/v1/pqz-verify` (one of those fields missing or not the class's: `BAD_REQUEST`); every disclosure (`verifyTransferAmount`, `op.class` `disclose`) is refused `DISCLOSE_NOT_SEALED` (C9: sealed only, and this route is clear JSON); the fields VS-1 needs and the old body lacks are filled by the service, never by the caller (R12-6, R13-1): before any RPC, `family`, `chainUid` and `registry` from the served row, `op.class` from `op.entry` by VS-3's map (an entry outside it `OP_NOT_SERVED`; `mtxUnshield` is `refresh` when `op.amount` and `op.recipient` are zero and `burn` otherwise, the statement's `opTag` checked to agree at step 7; R14-1), `proofSystemId` from the statement's word 32 and `verifier` the signer's own UA (a single-key signer is its verifier), so steps 3 to 9 run before the pinned block as on `/v1/pqz-verify` (a wrong `chainId` is `CHAIN_MISMATCH` with zero RPC reads), step 6 without its release and set part; after step 10 (so no read precedes the authentication beyond VS-61's) `release` the token proxy's target at the pinned block (listed, else `UNKNOWN_RELEASE`), `set` that release's configured set (step 6's remaining part), `setDigest` the token's `pqzSet()`, and `verifierFee` by entry as VS-25 says: `pqzVerifyConfig().verifierFee` for a debit (ops 1, 2, 7, the pool's step 1), `0` for ops 8–14 (R13-2); steps 11 to 15 then run as for `/v1/pqz-verify`; its answer keeps the route's shape `{pqzVerdict, pqzVerdictSig}` or the error body (VS-10), so only a single-key signer serves it (an `msig` member, whose outcome is a part, answers `OP_NOT_SERVED`; R12-6). **Build item:** its callers (`scaas-rpc`, the node) move to `/v1/pqz-verify` |
 
 A refusal of a decoded request is the refusal result object (VS-10) as the body, its HTTP status mirroring its code; an error
 before a request exists (`BODY_TOO_LARGE` 413, `BODY_TIMEOUT` 408, `JSON_TOO_DEEP`, `BAD_REQUEST`, `BAD_ENCODING` 400,
@@ -635,10 +635,15 @@ past its retention (VS-23); a request past `expiresAt` takes no new work (VS-4) 
 
 <a id="VS-22"></a>**VS-22 — Idempotency.** A `POST` repeat is answered by VS-11 with no second proof check. **A repeat joins
 pending work only under the same key and the same request** (VS-11; D-V11, node review ALL-23; R13-5): while work on
-that key is in flight a request equal to the work's in every field but its encoding and `replySecret` gets
-`202 pending`; one under the same key that differs in another field outside the authentication (a `verifierFee`, a routing
-field of `op`) runs its own steps 11 to 14 at its own pinned block, sharing only the proof check's answer, so another
-caller's refusal is never its answer; the joined work's result is published under that key; a request whose `verifier` or
+that key is in flight a request that passed its own steps 1 to 10 and equals the work in every input steps 11 to 15
+read (every field but `expiresAt`, the encoding, `replySecret` and the authentication field, which its own steps 1 to
+10 checked; R14-3) joins it and gets `202 pending`, its `expiresAt` kept for VS-23's retention; one under the same key
+whose step-11-to-15 inputs differ (a `verifierFee`, a routing field of `op`) runs its own steps 11 to 14 at its own
+pinned block, sharing only the proof check's answer, so another caller's refusal is never its answer, and **under one
+clear key at most one input set is acknowledged at a time**: such a clear request is answered in its `POST` (its own
+outcome if its run ends within `sync_wait_ms`, else `BUSY`, `retryable: true`), never `202`, while other work on the key
+is pending, so a clear `GET` by the key never names two acknowledged attempts (R14-2); the joined work's result is
+published under that key; a request whose `verifier` or
 `pqzVerifierEpoch` differs from the work in flight starts its own work (steps 1 to 14 at its own pinned block, the proof
 check's answer shared), and work under another key is never published as its answer, whichever finishes last. **Joined
 work keeps each
@@ -1072,7 +1077,8 @@ clientkeys, `scaas-pqz-verifier`, the node and the Cloudflare Worker (headers, `
   before the reassignment finishing after an epoch-9 result was kept, that result fetched after `expiresAt`; the
   allowance exhausted and one more authenticated key: `BUSY` in its `POST`, no record kept, and the same through a
 deletable mailbox: no result row, the fresh seal after the reset answered (R5-4); two joined `POST`s of one key expiring
-at 12:01 and 12:04 ending in a slot `BUSY`, fetched at 12:02 (R5-2), and the same with the work still running at 12:02:
+at 12:01 and 12:04 ending in a slot `BUSY`, one chain-check run, fetched at 12:02 (R5-2, R14-3), and the same with the
+work still running at 12:02:
 `202`, then the outcome (R6-3); 16 slots full, a higher epoch seen on a branch
 later replaced, the original part fetched after `expiresAt` (R5-3); the slow fixtures through clear and sealed `POST`s
 with an identical repeat arriving while step 10 blocks (R5-5); a slow step-10 refusal and a
@@ -1110,8 +1116,9 @@ with an identical repeat arriving while step 10 blocks (R5-5); a slow step-10 re
   request served (R12-3); a link whose record is present with `linked == false` served, one with `linked == true`
   `STATEMENT_STALE`, one with no record `POOL_RECORD_MISSING` (R12-4); a JSON and an ABI request joined on one key, the
   JSON worker finishing first with `RESULT_TOO_LARGE`: each caller fetches its own outcome with no second `POST` (R12-5);
-  an old-route debit with valid `pqzAuth` and times on a verifier serving two releases: the release, set, verifier and
-  fee filled from chain after step 10 and the verdict signed; the same at an `msig` member: `OP_NOT_SERVED` (R12-6); an
+  an old-route debit with valid `pqzAuth` and times on a verifier serving two releases: the release, set and fee
+  filled from chain after step 10 (the verifier UA, the signer's own, before it; the token's configured verifier
+  compared at step 12; R14-4) and the verdict signed; the same at an `msig` member: `OP_NOT_SERVED` (R12-6); an
   ABI mailbox `PUT` with no `Accept` refused `ROW_EXPIRY` in ABI, and a sealed `POST`'s `200` as the bare row (R12-7); a
   Worker stopped between body and index, the identical retry answered `200`, then listed, fetched and deleted (R12-8);
 - R13 rows: an old-route `requestSig` request (a withdraw's relayer) authenticated with the filled `verifier` and served,
@@ -1122,7 +1129,12 @@ with an identical repeat arriving while step 10 blocks (R5-5); a slow step-10 re
   overlapping wrong-fee and correct-fee copies of one debit key: the correct caller's verdict after its first `POST`
   (R13-5); `GET /v1/descriptor` with `Accept` ABI answered the JSON document (R13-6); two overlapping sealed requests of
   one key and one encoding with distinct reply secrets: one proof check, each caller opening its own result under its
-  own `resultId` (R13-7, build test).
+  own `resultId` (R13-7, build test);
+- R14 rows: on a refresh-only verifier, an old-route `mtxUnshield` with zero `amount` and `recipient` served as
+  `refresh` and one with a positive amount refused `OP_NOT_SERVED` as `burn` (R14-1); a wrong-fee and a correct-fee
+  clear copy of one debit key, slow chain reads, in both arrival orders: the first acknowledged `202`, the second
+  answered in its `POST` (`BUSY` while the first is pending, its outcome once it ends), a `GET` during the overlap `202`
+  and after completion the held verdict (R14-2).
 
 ## 12. Open questions for the owner
 
