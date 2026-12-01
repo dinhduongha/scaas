@@ -94,8 +94,8 @@ own_codes! {
     /// A relayed operation's quote found no row of the gas table for its key (entry, domain kind, signer kind, fresh lane;
     /// owner 2026-11-18, ruling 1; owner 2026-11-19, ruling B).
     GasUnquoted,
-    /// An operation's `validUntil` already past on the SDK's clock, or further ahead than the chain's window (owner 2026-11-19,
-    /// T13b ruling 1).
+    /// An operation's `validUntil` already past on the chain's latest block time, or further ahead than the chain's window from
+    /// the earlier of that time and the SDK's clock (owner 2026-11-19, T13b ruling 1; its Change of 2026-11-30).
     ValidUntilRefused,
     /// A confidential token the chain profile's factory does not catalogue as a token of the family, or whose code is not the
     /// factory's clone (spec §9.4 R5; owner 2026-11-19, C4).

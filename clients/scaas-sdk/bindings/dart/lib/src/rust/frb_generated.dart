@@ -40333,8 +40333,9 @@ class AccountImpl extends RustOpaque implements Account {
 
   /// Signs the payer's transaction carrying exactly `write`, writes the operation's row, returns its id; the send runs on
   /// and reports as `Event::OpState`; `Op::state` follows it to `Landed` by the record. `PreparedUnknown` (a write not of
-  /// this SDK, or submitted already), `Argument` (a quote of another payer), `FeeAboveCap`; a failed signing of the payer's
-  /// transaction (`WalletLocked`, …) leaves the write in the table, submittable again.
+  /// this SDK, or submitted already), `Argument` (a quote of another payer), `FeeAboveCap`; the quote held to the caps as
+  /// its quote held it: `GasAboveTxCap`, and a registration's `GasAboveBlockShare` (reviews B-5, R2-B-4); a failed signing of
+  /// the payer's transaction (`WalletLocked`, …) leaves the write in the table, submittable again.
   Future<String> submitRegistryWrite({
     required ArcRegistryWrite write,
     required SubmitQuote quote,
@@ -41769,8 +41770,9 @@ class OpImpl extends RustOpaque implements Op {
 
   /// Why a self-relay's simulation refused the operation (`InFlight { SimRefused }`; the wave-2 fix round's EXTRA (i)): the
   /// endpoint's revert text, the contract's error as the node decodes it (`MissingRole(1, …)`) else its data, or the gas it
-  /// needed above the signed limit; at most 512 characters, an endpoint's words (shown, never parsed). `None` for an
-  /// operation never refused so. `Argument`: no such operation.
+  /// needed above the signed limit; at most 512 characters, an endpoint's words (shown, never parsed), cut and stripped of
+  /// control characters on read too, whatever the row holds (reviews R2-E-1, R2-F-1). `None` for an operation never refused
+  /// so (an import's reason is dropped at the import). `Argument`: no such operation.
   Future<String?> refusal({required String op}) =>
       ScaasSdk.instance.api.scaasSdkOpOpRefusal(that: this, op: op);
 
@@ -41803,7 +41805,8 @@ class OpImpl extends RustOpaque implements Op {
   /// signer's kind and unsigned length (written before Q5), or neither `signed` nor `sent` (an `imported` one before
   /// [`Op::follow_imported`]): `Argument`.
   /// A followed imported gateway operation self-relayed is `ConfirmationMissing` (review B-2: the payer would sign the
-  /// export author's `contract` and `calldata`): [`Op::resend_imported`].
+  /// export author's `contract` and `calldata`): [`Op::resend_imported`]. A self-relay refused at its simulation whose
+  /// nonce, given back, a later write of its payer took in this session: `PreparedStale` (review R2-B-1).
   Future<void> resend({required String op, required SubmitQuote quote}) =>
       ScaasSdk.instance.api.scaasSdkOpOpResend(
         that: this,
@@ -42045,7 +42048,8 @@ class ProfileHandleImpl extends RustOpaque implements ProfileHandle {
       .crateApiUserProfileProfileHandleHide(that: this, passphrase: passphrase);
 
   /// Locks the profile (spec §10 "lock"): its `Sdk` closed (every later call of it `ProfileLocked`), the stores closed,
-  /// the instance lock released; the abandoned hidden operations.
+  /// the instance lock released; the abandoned hidden operations. Call it when done: dropping the handle does not release
+  /// the instance lock before the garbage collector collects it (review D-4).
   Future<List<String>> lock() =>
       ScaasSdk.instance.api.crateApiUserProfileProfileHandleLock(that: this);
 
@@ -42061,9 +42065,10 @@ class ProfileHandleImpl extends RustOpaque implements ProfileHandle {
     passphrase: passphrase,
   );
 
-  /// The profile's `Sdk` (a second call the same one; `ProfileLocked` after lock): its chain profiles, passkey RP ID,
-  /// module gas tables and limits (`None` the profiles'; the profile's settings only lower them); its own runtime, the
-  /// device's clock.
+  /// The profile's `Sdk` (`ProfileLocked` after lock): its chain profiles, passkey RP ID, module gas tables and limits
+  /// (`None` the profiles'; the profile's settings only lower them); its own runtime, the device's clock. A second call
+  /// returns the same `Sdk`, opened with the first call's arguments: a later call's, its limits too, are not read (lock and
+  /// open the profile again to change them; review B-7).
   Future<SdkHandle> sdk({
     required List<ChainProfile> chainProfiles,
     String? rpId,

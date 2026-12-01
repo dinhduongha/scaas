@@ -19833,7 +19833,13 @@ class FfiConverterTypeSubscription: FfiConverter<Subscription, ulong> {
 
 
 /// <summary>
-/// An open profile (spec §11): its `Sdk`, its settings, its lock.
+/// An open profile (spec §11): its `Sdk`, its settings, its lock. Call `lock` when done with it: a profile object a
+/// garbage-collected language drops without it keeps the instance lock until its last handle is collected, so a re-open
+/// is `ProfileInUse` meanwhile (wave-2 review D-4). `sdk`: a second call returns the same `Sdk`, opened with the first
+/// call's config; a later call's config, its limits too, is not read (lock and open the profile again to change them;
+/// review B-7). A `*_blocking` call cancelled by its token returns `Cancelled` while its work goes on: one that commits (a
+/// passphrase set or changed, a hide, a show, a rename, a delete, settings written) may have completed; `list`, or an
+/// `open` with each passphrase, tells which (review D-4).
 /// </summary>
 internal interface IUserProfile {
     /// <exception cref="SdkException"></exception>
@@ -19870,7 +19876,13 @@ internal interface IUserProfile {
     Task Show();
 }
 /// <summary>
-/// An open profile (spec §11): its `Sdk`, its settings, its lock.
+/// An open profile (spec §11): its `Sdk`, its settings, its lock. Call `lock` when done with it: a profile object a
+/// garbage-collected language drops without it keeps the instance lock until its last handle is collected, so a re-open
+/// is `ProfileInUse` meanwhile (wave-2 review D-4). `sdk`: a second call returns the same `Sdk`, opened with the first
+/// call's config; a later call's config, its limits too, is not read (lock and open the profile again to change them;
+/// review B-7). A `*_blocking` call cancelled by its token returns `Cancelled` while its work goes on: one that commits (a
+/// passphrase set or changed, a hide, a show, a rename, a delete, settings written) may have completed; `list`, or an
+/// `open` with each passphrase, tells which (review D-4).
 /// </summary>
 internal class UserProfile : IUserProfile, IDisposable {
     protected ulong pointer;
@@ -20300,7 +20312,8 @@ class FfiConverterTypeUserProfile: FfiConverter<UserProfile, ulong> {
 
 
 /// <summary>
-/// The profiles of one root (spec §10, §11).
+/// The profiles of one root (spec §10, §11). A `*_blocking` call cancelled by its token returns `Cancelled` while its
+/// work goes on: one that commits (a delete, an import) may have completed; `list` tells which (wave-2 review D-4).
 /// </summary>
 internal interface IUserProfiles {
     /// <exception cref="SdkException"></exception>
@@ -20334,7 +20347,8 @@ internal interface IUserProfiles {
     Task RebuildIndex(ConfirmRebuildIndex @confirm);
 }
 /// <summary>
-/// The profiles of one root (spec §10, §11).
+/// The profiles of one root (spec §10, §11). A `*_blocking` call cancelled by its token returns `Cancelled` while its
+/// work goes on: one that commits (a delete, an import) may have completed; `list` tells which (wave-2 review D-4).
 /// </summary>
 internal class UserProfiles : IUserProfiles, IDisposable {
     protected ulong pointer;
@@ -38693,8 +38707,8 @@ internal class SdkException: UniffiException {
     }
     
     /// <summary>
-    /// An operation's `validUntil` already past on the SDK's clock, or further ahead than the chain's window (owner 2026-11-19,
-    /// T13b ruling 1).
+    /// An operation's `validUntil` already past on the chain's latest block time, or further ahead than the chain's window from
+    /// the earlier of that time and the SDK's clock (owner 2026-11-19, T13b ruling 1; its Change of 2026-11-30).
     /// </summary>
     public class ValidUntilRefused: SdkException {
         public ValidUntilRefused(string message): base(message) {}

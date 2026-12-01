@@ -239,8 +239,9 @@ abstract class Account implements RustOpaqueInterface {
 
   /// Signs the payer's transaction carrying exactly `write`, writes the operation's row, returns its id; the send runs on
   /// and reports as `Event::OpState`; `Op::state` follows it to `Landed` by the record. `PreparedUnknown` (a write not of
-  /// this SDK, or submitted already), `Argument` (a quote of another payer), `FeeAboveCap`; a failed signing of the payer's
-  /// transaction (`WalletLocked`, …) leaves the write in the table, submittable again.
+  /// this SDK, or submitted already), `Argument` (a quote of another payer), `FeeAboveCap`; the quote held to the caps as
+  /// its quote held it: `GasAboveTxCap`, and a registration's `GasAboveBlockShare` (reviews B-5, R2-B-4); a failed signing of
+  /// the payer's transaction (`WalletLocked`, …) leaves the write in the table, submittable again.
   Future<String> submitRegistryWrite({
     required ArcRegistryWrite write,
     required SubmitQuote quote,

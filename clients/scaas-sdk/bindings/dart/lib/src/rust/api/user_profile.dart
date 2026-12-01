@@ -137,7 +137,8 @@ abstract class ProfileHandle implements RustOpaqueInterface {
   Future<void> hide_({required ArcSecretBytes passphrase});
 
   /// Locks the profile (spec §10 "lock"): its `Sdk` closed (every later call of it `ProfileLocked`), the stores closed,
-  /// the instance lock released; the abandoned hidden operations.
+  /// the instance lock released; the abandoned hidden operations. Call it when done: dropping the handle does not release
+  /// the instance lock before the garbage collector collects it (review D-4).
   Future<List<String>> lock();
 
   Future<MigratedSeeds?> migratedSeeds();
@@ -147,9 +148,10 @@ abstract class ProfileHandle implements RustOpaqueInterface {
     ArcSecretBytes? passphrase,
   });
 
-  /// The profile's `Sdk` (a second call the same one; `ProfileLocked` after lock): its chain profiles, passkey RP ID,
-  /// module gas tables and limits (`None` the profiles'; the profile's settings only lower them); its own runtime, the
-  /// device's clock.
+  /// The profile's `Sdk` (`ProfileLocked` after lock): its chain profiles, passkey RP ID, module gas tables and limits
+  /// (`None` the profiles'; the profile's settings only lower them); its own runtime, the device's clock. A second call
+  /// returns the same `Sdk`, opened with the first call's arguments: a later call's, its limits too, are not read (lock and
+  /// open the profile again to change them; review B-7).
   Future<SdkHandle> sdk({
     required List<ChainProfile> chainProfiles,
     String? rpId,

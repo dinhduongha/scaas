@@ -193,7 +193,8 @@ pub struct ProfilesHandle {
     rt: Arc<Rt>,
 }
 
-/// An open profile (spec §11).
+/// An open profile (spec §11). Call `lock` when done with it: a handle the garbage collector drops without it keeps the
+/// instance lock until it is collected, so a re-open is `ProfileInUse` meanwhile (wave-2 review D-4).
 #[frb(opaque)]
 pub struct ProfileHandle {
     m: Arc<UserProfile>,
@@ -410,9 +411,10 @@ impl ProfilesHandle {
 }
 
 impl ProfileHandle {
-    /// The profile's `Sdk` (a second call the same one; `ProfileLocked` after lock): its chain profiles, passkey RP ID,
-    /// module gas tables and limits (`None` the profiles'; the profile's settings only lower them); its own runtime, the
-    /// device's clock.
+    /// The profile's `Sdk` (`ProfileLocked` after lock): its chain profiles, passkey RP ID, module gas tables and limits
+    /// (`None` the profiles'; the profile's settings only lower them); its own runtime, the device's clock. A second call
+    /// returns the same `Sdk`, opened with the first call's arguments: a later call's, its limits too, are not read (lock and
+    /// open the profile again to change them; review B-7).
     pub async fn sdk(
         &self,
         chain_profiles: Vec<ChainProfile>,
@@ -552,7 +554,8 @@ impl ProfileHandle {
             .await
     }
     /// Locks the profile (spec §10 "lock"): its `Sdk` closed (every later call of it `ProfileLocked`), the stores closed,
-    /// the instance lock released; the abandoned hidden operations.
+    /// the instance lock released; the abandoned hidden operations. Call it when done: dropping the handle does not release
+    /// the instance lock before the garbage collector collects it (review D-4).
     pub async fn lock(&self) -> Result<Vec<String>, SdkError> {
         let m = self.m.clone();
         self.rt.run(async move { Ok(m.lock().await) }).await

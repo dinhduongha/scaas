@@ -114,8 +114,9 @@ abstract class Op implements RustOpaqueInterface {
 
   /// Why a self-relay's simulation refused the operation (`InFlight { SimRefused }`; the wave-2 fix round's EXTRA (i)): the
   /// endpoint's revert text, the contract's error as the node decodes it (`MissingRole(1, …)`) else its data, or the gas it
-  /// needed above the signed limit; at most 512 characters, an endpoint's words (shown, never parsed). `None` for an
-  /// operation never refused so. `Argument`: no such operation.
+  /// needed above the signed limit; at most 512 characters, an endpoint's words (shown, never parsed), cut and stripped of
+  /// control characters on read too, whatever the row holds (reviews R2-E-1, R2-F-1). `None` for an operation never refused
+  /// so (an import's reason is dropped at the import). `Argument`: no such operation.
   Future<String?> refusal({required String op});
 
   /// `registerBlsMulti` of the group `key_data` (`0x` hex) on `chain` by the self-relay `quote`
@@ -141,7 +142,8 @@ abstract class Op implements RustOpaqueInterface {
   /// signer's kind and unsigned length (written before Q5), or neither `signed` nor `sent` (an `imported` one before
   /// [`Op::follow_imported`]): `Argument`.
   /// A followed imported gateway operation self-relayed is `ConfirmationMissing` (review B-2: the payer would sign the
-  /// export author's `contract` and `calldata`): [`Op::resend_imported`].
+  /// export author's `contract` and `calldata`): [`Op::resend_imported`]. A self-relay refused at its simulation whose
+  /// nonce, given back, a later write of its payer took in this session: `PreparedStale` (review R2-B-1).
   Future<void> resend({required String op, required SubmitQuote quote});
 
   /// [`Op::resend`] of a followed imported gateway operation self-relayed by a payer (review B-2): `confirm` names the

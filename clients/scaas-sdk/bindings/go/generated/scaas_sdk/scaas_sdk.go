@@ -12129,7 +12129,13 @@ func (_ FfiDestroyerSubscription) Destroy(value *Subscription) {
 	value.Destroy()
 }
 
-// An open profile (spec §11): its `Sdk`, its settings, its lock.
+// An open profile (spec §11): its `Sdk`, its settings, its lock. Call `lock` when done with it: a profile object a
+// garbage-collected language drops without it keeps the instance lock until its last handle is collected, so a re-open
+// is `ProfileInUse` meanwhile (wave-2 review D-4). `sdk`: a second call returns the same `Sdk`, opened with the first
+// call's config; a later call's config, its limits too, is not read (lock and open the profile again to change them;
+// review B-7). A `*_blocking` call cancelled by its token returns `Cancelled` while its work goes on: one that commits (a
+// passphrase set or changed, a hide, a show, a rename, a delete, settings written) may have completed; `list`, or an
+// `open` with each passphrase, tells which (review D-4).
 type UserProfileInterface interface {
 	AcceptRollback(part ProfilePart, name string) error
 	ChangePassphrase(old *SecretBytes, new *SecretBytes, kdf *KdfParams) error
@@ -12149,7 +12155,13 @@ type UserProfileInterface interface {
 	Show() error
 }
 
-// An open profile (spec §11): its `Sdk`, its settings, its lock.
+// An open profile (spec §11): its `Sdk`, its settings, its lock. Call `lock` when done with it: a profile object a
+// garbage-collected language drops without it keeps the instance lock until its last handle is collected, so a re-open
+// is `ProfileInUse` meanwhile (wave-2 review D-4). `sdk`: a second call returns the same `Sdk`, opened with the first
+// call's config; a later call's config, its limits too, is not read (lock and open the profile again to change them;
+// review B-7). A `*_blocking` call cancelled by its token returns `Cancelled` while its work goes on: one that commits (a
+// passphrase set or changed, a hide, a show, a rename, a delete, settings written) may have completed; `list`, or an
+// `open` with each passphrase, tells which (review D-4).
 type UserProfile struct {
 	ffiObject FfiObject
 }
@@ -12723,7 +12735,8 @@ func (_ FfiDestroyerUserProfile) Destroy(value *UserProfile) {
 	value.Destroy()
 }
 
-// The profiles of one root (spec §10, §11).
+// The profiles of one root (spec §10, §11). A `*_blocking` call cancelled by its token returns `Cancelled` while its
+// work goes on: one that commits (a delete, an import) may have completed; `list` tells which (wave-2 review D-4).
 type UserProfilesInterface interface {
 	Create(name string) (UserProfileInfo, error)
 	CreateHidden(name *SecretBytes, passphrase *SecretBytes, kdf *KdfParams) (*UserProfile, error)
@@ -12742,7 +12755,8 @@ type UserProfilesInterface interface {
 	RebuildIndex(confirm ConfirmRebuildIndex) error
 }
 
-// The profiles of one root (spec §10, §11).
+// The profiles of one root (spec §10, §11). A `*_blocking` call cancelled by its token returns `Cancelled` while its
+// work goes on: one that commits (a delete, an import) may have completed; `list` tells which (wave-2 review D-4).
 type UserProfiles struct {
 	ffiObject FfiObject
 }
@@ -33393,14 +33407,14 @@ func (self SdkErrorGasUnquoted) Is(target error) bool {
 	return target == ErrSdkErrorGasUnquoted
 }
 
-// An operation's `validUntil` already past on the SDK's clock, or further ahead than the chain's window (owner 2026-11-19,
-// T13b ruling 1).
+// An operation's `validUntil` already past on the chain's latest block time, or further ahead than the chain's window from
+// the earlier of that time and the SDK's clock (owner 2026-11-19, T13b ruling 1; its Change of 2026-11-30).
 type SdkErrorValidUntilRefused struct {
 	message string
 }
 
-// An operation's `validUntil` already past on the SDK's clock, or further ahead than the chain's window (owner 2026-11-19,
-// T13b ruling 1).
+// An operation's `validUntil` already past on the chain's latest block time, or further ahead than the chain's window from
+// the earlier of that time and the SDK's clock (owner 2026-11-19, T13b ruling 1; its Change of 2026-11-30).
 func NewSdkErrorValidUntilRefused() *SdkError {
 	return &SdkError{err: &SdkErrorValidUntilRefused{}}
 }

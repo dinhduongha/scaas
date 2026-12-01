@@ -412,7 +412,8 @@ macro_rules! calls {
 }
 
 calls! {
-    /// The profiles of one root (spec §10, §11).
+    /// The profiles of one root (spec §10, §11). A `*_blocking` call cancelled by its token returns `Cancelled` while its
+    /// work goes on: one that commits (a delete, an import) may have completed; `list` tells which (wave-2 review D-4).
     object UserProfiles = crate::user_profile::UserProfiles {
         async list / list_blocking () -> Vec<UserProfileInfo>;
         async create / create_blocking (name: String) -> UserProfileInfo;
@@ -427,7 +428,13 @@ calls! {
         async import_preview / import_preview_blocking (source: ImportSource, export_passphrase: Arc<SecretBytes>) -> Arc<ImportReview>;
         async import / import_blocking (review: Arc<ImportReview>, choices: ImportChoices, profile_passphrase: Arc<SecretBytes>, name: Option<String>) -> UserProfileInfo;
     }
-    /// An open profile (spec §11): its `Sdk`, its settings, its lock.
+    /// An open profile (spec §11): its `Sdk`, its settings, its lock. Call `lock` when done with it: a profile object a
+    /// garbage-collected language drops without it keeps the instance lock until its last handle is collected, so a re-open
+    /// is `ProfileInUse` meanwhile (wave-2 review D-4). `sdk`: a second call returns the same `Sdk`, opened with the first
+    /// call's config; a later call's config, its limits too, is not read (lock and open the profile again to change them;
+    /// review B-7). A `*_blocking` call cancelled by its token returns `Cancelled` while its work goes on: one that commits (a
+    /// passphrase set or changed, a hide, a show, a rename, a delete, settings written) may have completed; `list`, or an
+    /// `open` with each passphrase, tells which (review D-4).
     object UserProfile = crate::user_profile::UserProfile {
         async sdk / sdk_blocking (config: ProfileSdkConfig) -> Arc<Sdk> => sdk;
         async migrated_seeds / migrated_seeds_blocking () -> Option<MigratedSeeds>;

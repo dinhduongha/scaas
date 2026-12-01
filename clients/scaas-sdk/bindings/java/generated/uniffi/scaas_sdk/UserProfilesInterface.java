@@ -1,7 +1,8 @@
 package uniffi.scaas_sdk;
 
 /**
- * The profiles of one root (spec §10, §11).
+ * The profiles of one root (spec §10, §11). A `*_blocking` call cancelled by its token returns `Cancelled` while its
+ * work goes on: one that commits (a delete, an import) may have completed; `list` tells which (wave-2 review D-4).
  */
 public interface UserProfilesInterface {
     public java.util.concurrent.CompletableFuture<UserProfileInfo> create(java.lang.String name) ;

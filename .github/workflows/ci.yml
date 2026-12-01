@@ -107,7 +107,8 @@
 #                          (n2048-kmax1024, n2560-kmax16384, n2816-kmax65536): cargo test --locked --no-default-features --features vault,account,wallet,pqz,pqz-set-<set> --test sets;
 #                          cargo test --locked --test feature_tree (the e2e on anvil, 6 GB, stays the local gate sdk-e2e); the shared UniFFI
 #                          surface of every UniFFI language (review T26 C-8, C-9): cargo clippy --all-targets with <the UniFFI set>,uniffi and
-#                          ,sync-api; cargo test --test binding with each, cargo test --lib binding::tests with uniffi; in clients/scaas-sdk/ffi:
+#                          ,sync-api, each with user-profile (review R2-D-2); cargo test --test binding with each (user-profile too), cargo
+#                          test --lib binding::tests with uniffi; in clients/scaas-sdk/ffi:
 #                          cargo clippy --locked --all-targets --features sync-api and --features uniffi -- -D warnings; the user profiles
 #                          (user-profiles review C-2): cargo test --locked --features user-profile,test-hooks --test user_profile and --lib
 #                          user_profile; cargo clippy --locked --all-targets --features user-profile,test-hooks -- -D warnings
@@ -1657,16 +1658,17 @@ jobs:
       - name: one PQZ set in the feature tree
         run: cargo test --locked --test feature_tree
       # the shared UniFFI surface of every UniFFI language, whichever cells bindings/langs enables (review T26 C-9: it ran in
-      # the cpp cell only); the binding module's own unit tests too (review T26 C-8)
+      # the cpp cell only); the binding module's own unit tests too (review T26 C-8); with `user-profile`, so the profile
+      # objects and their twin rows are built and tested (wave-2 review R2-D-2)
       - name: the SDK with each UniFFI surface, its Rust tests
         run: |
           U=vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots
-          cargo clippy --locked --all-targets --features "$U,uniffi" -- -D warnings
-          cargo clippy --locked --all-targets --features "$U,sync-api" -- -D warnings
-          cargo test --locked --features "$U,uniffi" --test binding
+          cargo clippy --locked --all-targets --features "$U,uniffi,user-profile" -- -D warnings
+          cargo clippy --locked --all-targets --features "$U,sync-api,user-profile" -- -D warnings
+          cargo test --locked --features "$U,uniffi,user-profile" --test binding
           cargo test --locked --features "$U,uniffi" --lib binding::tests
           cargo test --locked --features "$U,sync-api" --lib sync_cpp::tests
-          cargo test --locked --features "$U,sync-api" --test binding
+          cargo test --locked --features "$U,sync-api,user-profile" --test binding
       - name: the reference library with each UniFFI surface (review B16)
         working-directory: clients/scaas-sdk/ffi
         run: |

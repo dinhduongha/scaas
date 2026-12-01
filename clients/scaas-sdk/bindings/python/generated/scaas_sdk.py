@@ -13978,8 +13978,8 @@ class SdkError:  # type: ignore
     _UniffiTempSdkError.GasUnquoted = GasUnquoted # type: ignore
     class ValidUntilRefused(_UniffiTempSdkError):
         """
-        An operation's `validUntil` already past on the SDK's clock, or further ahead than the chain's window (owner 2026-11-19,
-        T13b ruling 1).
+        An operation's `validUntil` already past on the chain's latest block time, or further ahead than the chain's window from
+        the earlier of that time and the SDK's clock (owner 2026-11-19, T13b ruling 1; its Change of 2026-11-30).
 """
         def __repr__(self):
             return "SdkError.ValidUntilRefused({})".format(repr(str(self)))
@@ -36258,7 +36258,13 @@ class _UniffiFfiConverterOptionalTypeConfirmMigratedSeeds(_UniffiConverterRustBu
 
 class UserProfileProtocol(typing.Protocol):
     """
-    An open profile (spec §11): its `Sdk`, its settings, its lock.
+    An open profile (spec §11): its `Sdk`, its settings, its lock. Call `lock` when done with it: a profile object a
+    garbage-collected language drops without it keeps the instance lock until its last handle is collected, so a re-open
+    is `ProfileInUse` meanwhile (wave-2 review D-4). `sdk`: a second call returns the same `Sdk`, opened with the first
+    call's config; a later call's config, its limits too, is not read (lock and open the profile again to change them;
+    review B-7). A `*_blocking` call cancelled by its token returns `Cancelled` while its work goes on: one that commits (a
+    passphrase set or changed, a hide, a show, a rename, a delete, settings written) may have completed; `list`, or an
+    `open` with each passphrase, tells which (review D-4).
 """
     
     async def accept_rollback(self, part: ProfilePart,name: str) -> None:
@@ -36296,7 +36302,13 @@ class UserProfileProtocol(typing.Protocol):
 
 class UserProfile(UserProfileProtocol):
     """
-    An open profile (spec §11): its `Sdk`, its settings, its lock.
+    An open profile (spec §11): its `Sdk`, its settings, its lock. Call `lock` when done with it: a profile object a
+    garbage-collected language drops without it keeps the instance lock until its last handle is collected, so a re-open
+    is `ProfileInUse` meanwhile (wave-2 review D-4). `sdk`: a second call returns the same `Sdk`, opened with the first
+    call's config; a later call's config, its limits too, is not read (lock and open the profile again to change them;
+    review B-7). A `*_blocking` call cancelled by its token returns `Cancelled` while its work goes on: one that commits (a
+    passphrase set or changed, a hide, a show, a rename, a delete, settings written) may have completed; `list`, or an
+    `open` with each passphrase, tells which (review D-4).
 """
     
     _handle: ctypes.c_uint64
@@ -36744,7 +36756,8 @@ class _UniffiFfiConverterOptionalTypeProfileUnlock(_UniffiConverterRustBuffer):
 
 class UserProfilesProtocol(typing.Protocol):
     """
-    The profiles of one root (spec §10, §11).
+    The profiles of one root (spec §10, §11). A `*_blocking` call cancelled by its token returns `Cancelled` while its
+    work goes on: one that commits (a delete, an import) may have completed; `list` tells which (wave-2 review D-4).
 """
     
     async def create(self, name: str) -> UserProfileInfo:
@@ -36780,7 +36793,8 @@ class UserProfilesProtocol(typing.Protocol):
 
 class UserProfiles(UserProfilesProtocol):
     """
-    The profiles of one root (spec §10, §11).
+    The profiles of one root (spec §10, §11). A `*_blocking` call cancelled by its token returns `Cancelled` while its
+    work goes on: one that commits (a delete, an import) may have completed; `list` tells which (wave-2 review D-4).
 """
     
     _handle: ctypes.c_uint64

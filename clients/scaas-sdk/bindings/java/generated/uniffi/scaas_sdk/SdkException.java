@@ -316,8 +316,8 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
-     * An operation's `validUntil` already past on the SDK's clock, or further ahead than the chain's window (owner 2026-11-19,
-     * T13b ruling 1).
+     * An operation's `validUntil` already past on the chain's latest block time, or further ahead than the chain's window from
+     * the earlier of that time and the SDK's clock (owner 2026-11-19, T13b ruling 1; its Change of 2026-11-30).
      */
     public static class ValidUntilRefused extends SdkException {
       public ValidUntilRefused(java.lang.String message) {

@@ -130,12 +130,14 @@ async def over(text):
 
 class MemKeychain(s.ProfileKeychain):
     """An app's keychain in memory (review F-1); `fail` makes a read raise (writes still work, so a read error the store took
-    for "no item" would rewrite the marker and the anchor and open: the mutant the row kills), a foreign exception the store
-    reads as `VaultIo`."""
+    for "no item" would rewrite the marker and the anchor and open: the mutant the row kills), `fail_put` a write raise
+    (review F-1-open: a write error taken for success would report a marker or an anchor not written); a foreign exception
+    the store reads as `VaultIo`."""
 
     def __init__(self):
         self.items = {}
         self.fail = False
+        self.fail_put = False
 
     def get(self, name):
         if self.fail:
@@ -143,6 +145,8 @@ class MemKeychain(s.ProfileKeychain):
         return self.items.get(name)
 
     def put(self, name, data):
+        if self.fail_put:
+            raise RuntimeError("keychain full")
         self.items[name] = bytes(data)
 
     def remove(self, name):
@@ -352,14 +356,23 @@ class Smoke(unittest.IsolatedAsyncioTestCase):
         )
         await sdk.vault().lock_key(seed_id, key)
         wrong = await failure(sdk.vault().unlock_key(seed_id, key, s.Unlock.PASSPHRASE(secret("not the one 11"))))
-        self.assertNotEqual(wrong, "Ok")
+        # review D-3-open: the code, so a lowering failure (`Argument`, `Internal`) does not pass for a refusal
+        self.assertEqual(wrong, "VaultOpen")
         await sdk.vault().unlock_key(seed_id, key, s.Unlock.PASSPHRASE(secret(kp)))
+        # the imported-operation calls and `Op.refusal` through the generated lowering and lifting: an unknown operation
+        # is `Argument` (`String` in, `Option<String>` out)
+        self.assertEqual(await failure(sdk.op().follow_imported("no-such")), "Argument")
+        self.assertEqual(await failure(sdk.op().refusal("no-such")), "Argument")
         self.assertEqual(await sdk.vault().lock_all(), [], "control: a call of the Sdk alone, before the lock")
         await p.lock()
         # the Sdk itself closed (a call that reads no store), not only the user profile's store
         self.assertEqual(await failure(sdk.vault().lock_all()), "ProfileLocked", "the lock closed the profile's Sdk")
         self.assertEqual(await failure(sdk.vault().seeds()), "ProfileLocked")
         self.assertEqual(await failure(ps.open(work.id, None)), "Argument", "a protected profile needs its passphrase")
+        # review D-3-open: a confirm marker lowered as `False` is no confirm; the name typed again is not enough
+        no = await failure(ps.delete_locked(work.id, s.ConfirmDeleteProfile(name=secret("Work")), False))
+        self.assertEqual(no, "ConfirmationMissing")
+        self.assertIn(work.id, [x.id for x in await ps.list()], "nothing deleted")
         q = await ps.open(work.id, s.ProfileUnlock.PASSPHRASE(secret(pp)))
         sdk = await q.sdk(s.ProfileSdkConfig(chain_profiles=[], rp_id=None, gas_tables=[], limits=None))
         self.assertEqual([x.label for x in await sdk.vault().seeds()], ["Main"])
@@ -387,6 +400,17 @@ class Smoke(unittest.IsolatedAsyncioTestCase):
         kc.fail = True
         self.assertEqual(await failure(ps.open(work.id, s.ProfileUnlock.PASSPHRASE(secret(pp)))), "VaultIo")
         kc.fail = False
+        # review F-1-open: a keychain whose write raises is `VaultIo`, never Ok. A passphrase set's writes come after its
+        # commit and are best-effort (review A-2: the set succeeds, the marker is written at the next protected open), so the
+        # open is where the write error shows; the control opens once the keychain writes again
+        home = await ps.create("Home")
+        h = await ps.open(home.id, None)
+        kc.fail_put = True
+        await h.set_passphrase(secret(pp), None, None, None)
+        await h.lock()
+        self.assertEqual(await failure(ps.open(home.id, s.ProfileUnlock.PASSPHRASE(secret(pp)))), "VaultIo")
+        kc.fail_put = False
+        await (await ps.open(home.id, s.ProfileUnlock.PASSPHRASE(secret(pp)))).lock()
         q = await ps.open(work.id, s.ProfileUnlock.PASSPHRASE(secret(pp)))
         await q.lock()
 
