@@ -194,7 +194,8 @@ last two 0 where unused), so the type string is one per entry: a reader decodes 
 the whole object by that entry's type, and re-encodes it; an unknown entry, or bytes that do not re-encode to themselves, are
 `BAD_REQUEST`. In JSON, `op.args` is the same tuple by parameter and field names; every integer of 64 bits or more, in
 `op.args` and outside it (`op.amount`, `op.unwrap.amount`, `op.unwrap.minOut`, the `uint64` fields of VS-1), is a decimal
-string, so no reader loses a bit above 2^53 (the old route alone also takes today's spellings, VS-20). `outcome` is 1 `verdict`, 2 `part`, 3 `refusal`. Content types `application/json` and
+string, so no reader loses a bit above 2^53; the one exception is `chainId`, a JSON number in requests and results (a
+served chain's id is at most 2^53 − 1, else the service refuses to start) (the old route alone also takes today's spellings, VS-20). `outcome` is 1 `verdict`, 2 `part`, 3 `refusal`. Content types `application/json` and
 `application/x-scaas-pqzv-abi`; a mailbox row is one object in one of them, its `request` or `result` nested by its named
 fields (a JSON object, an ABI tuple), never as bytes, and a store keeps its content type with it. Every signed digest is over
 raw bytes and hashes, never an encoding.
@@ -234,15 +235,17 @@ part), or `refused` with a named code; **a final record never changes**. **One e
 CTR-PQZ-81): a record takes the encoding of the copy that created it; its 64 KiB bound (step 9) applies in that encoding, and
 every final answer and row of the record is in it (every reader takes both, VS-7), except the old route's JSON projection
 (VS-20); a pending answer is always the JSON `{"status": "pending"}`. A record answers exactly the request it names: its verdict carries that request's `pqzVerifierEpoch` and
-`verdictValidUntil`; only the proof check's answer is reused across requests, keyed by `(proofSystemId, statementHash,
+`verdictValidUntil`; only the proof check's answer is reused across requests, keyed by `(proofSystemId, op byte, statementHash,
 proofHash)`. **One durable record store per signer** (owner 2026-12-01): every endpoint of one signer reads and writes it,
 creating a record only if absent and finalising it once, so every endpoint gives one answer per `requestId` before and after
 a restart; a `pending` record whose work a restart lost is finalised `refused` `VERIFIER_FAULT`. The record store defines no lease or
 heartbeat, so which `pending` records a restart lost is not a rule here: a build test (VS-80, R29-4) pins that a restarting
 endpoint never finalises work another live endpoint of the signer is still doing. The same store holds the
 signer's key-ownership claims (step 7): every key that passes, proven or not, is claimed as `(pqzKeyHash, UA, version)`
-atomically, claim-or-compare, before the signer signs, and kept as long as the signer serves the token, independently of any
-record's retention. **A repeat** of a `requestId` passes its own steps 1 to 4, then is answered
+atomically, claim-or-compare, before the signer signs, and kept as long as the signer serves the registry generation,
+independently of any record's retention. The claim store's capacity is operator configuration (`key_claims_max`); at
+capacity a request naming a new key is refused `KEY_RECORD_FULL` (a key already claimed still passes); nothing is evicted and
+a restart frees nothing: the operator grows the store. **A repeat** of a `requestId` passes its own steps 1 to 4, then is answered
 from the record, checking nothing again. A refusal before the record exists is answered on the direct transport and kept
 nowhere.
 
@@ -288,8 +291,10 @@ request is signed and useless.
 
 <a id="VS-19"></a>**VS-19 — The configuration is a filter.** One served chain per process: `chain_id`, `chain_uid`,
 `registry`, `registry_generation`, the served entries, `[releases]` with their sets (gas-8037's release or later),
-`request_max_secs`, `valid_max_secs`, `sig_max`, `list_max`, `rpc_urls` and `rpc_policy`, the `msig` this signer is a member of, the record store
-and the mailbox adapters with the names (never the values) of their credentials. A request outside it is refused at step 2
+`request_max_secs`, `valid_max_secs`, `sig_max`, `list_max`, `key_claims_max`, `sync_wait_ms`, `result_keep_secs`, the quota hook,
+today's `BODY_TIMEOUT`, per-address rate, queue and concurrency, `rpc_urls` and `rpc_policy`, the `msig` this signer is a
+member of, the signing key by reference (a keystore path and the name of its password variable, or an HSM handle), the
+record store and the mailbox adapters with the names (never the values) of their credentials. A request outside it is refused at step 2
 or 3. Nothing in it is a secret.
 
 ## 6. Transport 1: direct
@@ -317,7 +322,9 @@ within its retention (D-V9).
 
 <a id="VS-23"></a>**VS-23 — Retention.** A record is kept from its creation; final, until
 `max(verdictValidUntil, expiresAt) + result_keep_secs` (default 86,400; D-V9), then deleted. Acknowledged work always
-completes, whatever the request's expiry. The record store is durable (never memory alone).
+completes, whatever the request's expiry. A record still `pending` at `max(verdictValidUntil, expiresAt)`, when no work on
+it can still be useful (its creating endpoint never returned), is finalised `refused` `VERIFIER_FAULT` by any endpoint of
+the signer, and its retention runs from there. The record store is durable (never memory alone).
 
 <a id="VS-24"></a>**VS-24 — Bounds and the quota hook.** Today's bounds stay: the body read within `BODY_TIMEOUT` before a
 queue place, a per-address rate, a bounded queue (`BUSY`), bounded verification concurrency. **Quota** is a hook,
@@ -377,7 +384,8 @@ deleteResult(writer, requestId)
 
 **What an adapter guarantees:** it keeps the bytes it was given with their content type; it reads a row within a byte
 bound before parsing it (a request row `body_limit` + 1 KiB, a result row 64 KiB + 1 KiB, JSON depth at most 6) and refuses a
-row past its `expiresAt`; it never returns a row past its `expiresAt` and deletes it
+row past its `expiresAt`, and a request row whose `expiresAt` is further ahead than `request_max_secs` (the store's
+configured window, at or above the deployment's), never listing one; it never returns a row past its `expiresAt` and deletes it
 after, where the backend can delete (a backend that cannot is permanent, and says so in its configuration); where it has
 credentials, only a signer of the verifier lists and deletes its request rows and only the writer puts and deletes its result
 rows (create-if-absent); a backend that cannot authenticate writers keeps every row put under a key and `getResult` returns
@@ -390,7 +398,8 @@ counted against `list_max` times the element bound plus 1 KiB (a `listRequests` 
 or be deleted, and the direct transport is unaffected. A signer processes a row once per store while its mark on `(store, rowId)` is live, the mark kept until the earlier of the row's `expiresAt` and the mark's creation plus `request_max_secs` (a row whose
 `expiresAt` lies beyond that window fails VS-4 anyway) (a byte-identical row in a second store is a repeat that adds that store as a
 destination, VS-31); it deletes a processed row only when the request's `verifier` is itself, never a row of an `msig`
-verifier, which serves every member until it expires.
+verifier, which serves every member until it expires; a single verifier may also delete a listed row naming it that it
+skipped or refused.
 
 <a id="VS-37"></a>**VS-37** — dropped in the lean rewrite (2026-12-01), see history (credentials per row; now one sentence of VS-36).
 
@@ -450,7 +459,7 @@ writes, lists and deletes. A relayer never signs a verdict; its one request sign
 then one pinned block, the token check, the subject reads and one `requireAuthorized`. A record needs a valid
 authentication. With no freshness check a holder of a landed op's authorization (calldata is public) can open records for it,
 one per distinct content: bounded by the expiry windows, the per-address rate, the queue and the quota hook; the proof check
-is reused by `(proofSystemId, statementHash, proofHash)`, so such records cost chain reads, not proof checks. A store flood
+is reused by `(proofSystemId, op byte, statementHash, proofHash)`, so such records cost chain reads, not proof checks. A store flood
 costs the store's rate limit; a verifier whose store is flooded is still reached direct.
 
 <a id="VS-62"></a>**9.3 Privacy.** Requests and results are plain (owner 2026-12-01): everything a request carries goes on
@@ -532,6 +541,22 @@ store or transport withholds or delays, never forges a verdict (CTR-PQZ-81).
 - Collections (R28-3): a `listRequests` reply at exactly `list_max · 160 B + 1 KiB` with framing read, one byte over refused;
   under the aggregate limit, a 160 B listing element accepted and the same with one more byte of interior whitespace
   refused (build test, R29-7).
+- Errors and strict JSON (build tests, R30-3, R30-4): an ABI request refused at step 2 and at step 4 answered with the JSON
+  error body; `BAD_REQUEST` for a duplicate key, a present inactive field (zero or not, e.g. an empty `poolAuth` on a
+  debit, `"amount": "0"` on a transfer), a JSON number that is not a plain non-negative integer (`22779.0`, `2.2779e4`)
+  and a decimal string not matching `0|[1-9][0-9]*` (`"007"`, `"+5"`), each against its valid twin.
+- Pending bound (build test, R30-5): a record whose creating endpoint never returns, `pending` at
+  `max(verdictValidUntil, expiresAt)`: finalised `VERIFIER_FAULT` by another endpoint, then kept for `result_keep_secs`.
+- Mailbox (R30-1): `list_max` junk rows naming an `msig` verifier with `expiresAt` a year ahead refused at `putRequest`;
+  `list_max` junk rows naming a single verifier, then one valid row: the junk deleted, the valid row processed.
+- Key claims (R30-2): a full claim store refuses a new key `KEY_RECORD_FULL` and still passes a claimed one, after a
+  restart too.
+- Negatives (R30-8): `expiresAt` not a multiple of 60 and one second past `now + request_max_secs` `REQUEST_EXPIRED`;
+  `verdictValidUntil` at `now` and at `now + valid_max_secs + 1` `VALID_UNTIL_RANGE`; `CHAIN_MISMATCH`; `NOT_THIS_VERIFIER`
+  for a single signer and for an `msig` the signer is no member of; a public withdraw signed by a UA that is neither its
+  `relayer` nor its `recipient` `SUBJECT_MISMATCH`; a role-1 disclosure with a wrong `senderCounter` `SUBJECT_MISMATCH`; a
+  single transfer's `pqzAuth` signed over op byte 7 `SUBJECT_SIG_INVALID`; one statement and proof asked under two entries with
+  different op bytes never sharing a proof-check answer (R30-9).
 - Wire (R29-1 … R29-3): a burn and an unwrap with `op.amount`, `op.unwrap.amount` and `op.unwrap.minOut` as decimal strings
   above 2^53 giving their ABI `requestId`, and a JSON number there `BAD_REQUEST`; an ABI request pending past
   `sync_wait_ms`: `POST` and `GET` answer JSON `{"status": "pending"}`, the final answer ABI; a request row and a result row
