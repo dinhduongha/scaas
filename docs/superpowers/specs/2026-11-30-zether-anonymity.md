@@ -267,8 +267,8 @@ in its own round as it wrote the PQZ design's (NODE-JOB-30). The rest of §13 is
 (ZAP-53) and [SDK](2026-11-30-zether-anonymity-sdk.md) (ZAP-56, ZAP-59, ZAP-60) files. There is no verifier service
 here: every proof is verified on chain.
 
-<a id="ZAP-57"></a>**ZAP-57 — Node.** The new entries get their `typed.rs` rows and `guard.rs` per-kind rules equal to the contract's
-`mtxSelectors` both ways, every entry a direct `call` row (ZAP-84) (the withdraws are jobs with no signer: the node builds their bytes from named fields, refuses
+<a id="ZAP-57"></a>**ZAP-57 — Node.** The new entries get their `typed.rs` rows and `guard.rs` per-kind rules equal to
+ZAP-84's table both ways, every entry a direct `call` row (R2-X-7) (the withdraws are jobs with no signer: the node builds their bytes from named fields, refuses
 hex forms with `HEX_ARGS_REFUSED`, bounds every decode by length and depth); it simulates every pool job before sending
 and refuses a reverting one by name (`POOL_ROOT_STALE` for `UnknownRoot` / `UnknownAspRoot`, the client re-proves); it
 never reports `dead` while the transaction may land; lane caps and quotes apply regular and total limits (ARCH-POS-33);
@@ -276,7 +276,7 @@ the indexer serves the pool's views from state (ZAP-66: leaves, deposits, spends
 root rings, the keyed records), never from logs alone, and serves every list by page, so a client need not name its
 leaf, label or nullifier (ZAP-56); `mtxZetherPoolExclude` gets its named router dispatch row, outside the router's empty `mtxSelectors()` (ZAP-25). A relayer publishes a fee schedule (gateway quote). **A node as relayer of an unsigned job** (spec review E-9):
 it sends a pool withdraw only when the job pays this node at or above its quote (`relayer` is its UA and `fee ≥ quote`;
-a hidden deposit's `t.beneficiaryUA` or outer fee likewise), and drops a queued withdraw whose nullifier is already
+a hidden deposit's `t.beneficiaryUA` likewise; there is no outer fee, B-3-reopen), and drops a queued withdraw whose nullifier is already
 spent or pending in its own lanes; it orders a queued withdraw before newer inserts of its own lane (ZAP-60).
 
 <a id="ZAP-58"></a>**ZAP-58 — Private submission for exclusions** (PLANNED): a node submit option that does not gossip a governance action
@@ -305,12 +305,12 @@ the `PURPOSE_ZETHER_POOL` and payment-KEM `uaMessage` digests, `UAPaymentKemReco
 deposit with `passed = 1`, a spend, the creator's ragequit of the change; and the creator's ragequit after the payee's
 partial withdraw, E-1); the cooperative ragequit of ZAP-46; the recovery rows of ZAP-53 (A-6, A-7); a `relayer =
 SHIELD_POOL` and an unregistered-relayer negative (A-3); a deposit on a token with `minDecoyFee > 0` (A-4); the
-`PoolKeyDigest` refusal of a test-SRS key library (A-10, ZAP-9); the CP conditions of ZAP-38 by tests that can fail (R-9):
+`PoolKeyDigest` refusal of a test-SRS key library in a release-digest set (A-10, ZAP-9, R2-B-4); the CP conditions of ZAP-38 by tests that can fail (R-9):
 forged proofs for a `cCp` not in the gate identity and a committed value on a public-input row, a transcript KAT with a
 verifier mutant that absorbs `cCp` after `β`, a mutant that drops the Σ call killed by a value-mismatch fixture per
 link (R2-3; the out-of-span `cCp` against the PoK-skip and Σ-drop mutants together), a
 prover test of the fresh non-zero `B_3` coefficient (condition 6 is an audit-unit statement, no test); non-boolean
-`passed`, `x`, `passed2` (F-4); a malformed point through the relay path reverting by name (E-8). Added by the second
+`passed`, `x`, `passed2` (F-4); a malformed point refused by the node's simulation, zero sends (E-8; a direct call has no outer call, B-3-reopen). Added by the second
 fix round: the opening PoK of ZAP-67 per role and its negatives (another `cCp`, role, proof, digest; a scalar `≥ r`;
 a garbage PoK against the skip mutant); two hidden withdraws of one note with different `w` whose masks differ, and two
 with equal `change` whose masks differ by nothing but the public fee difference (R-1); the pool deposit's statement
@@ -358,8 +358,16 @@ the withdraws' type strings and digests of ZAP-85 and the canonical empty audito
 swept for every `n ≤ 17` and every `i < n` (exclude `i`, insert two more, compare with the rebuilt tree), killing the
 mutants `assocNext` for `assocNext − 1` and the dropped `& ~1` (B-12); `setPaymentKemKey`'s check order, one negative
 each (B-6); an enabled pool refused with no pool verifier set, and a key library whose served words do not hash to its
-digest refused at `initialize` (B-5); the create-token encoding with both pool fields (X-4). Each positive row has its
-negative; mutants per ARCH-POS-23.
+digest refused at `initialize` (B-5); the create-token encoding with both pool fields (X-4). Added by the
+contract-layer review's second round (2026-12-02): per deposit entry (hidden and public) on kinds 10 / 11 a `DENIED`
+(`Denied`), a not-`ALLOWED` (`NotAllowed`) and, under `KYC`, a not-eligible depositor (`NotEligible`) refused before
+the signature check, nothing moved, each with its positive control (the same depositor accepted once listed or
+eligible); the not-eligible row kills a mutant that drops `_regReceiver(depositor)` (the lists are `_regSender`'s
+too) (R2-B-1 / R2-X-5); a frozen relayer at `fee = 0`
+accepted and at `fee > 0` refused `FeeRecipientFrozen` on both withdraws (B-8-reopen); each withdraw proof's length per
+`circuitId` (§10's table) accepted and one 32 B longer or shorter refused `BadProof` (R2-X-3); `poolExclude.selector`
+pinned against the router release's constant and CTR-GOV-34's relayed vectors run against the real token (R2-X-2).
+Each positive row has its negative; mutants per ARCH-POS-23.
 
 <a id="ZAP-79"></a>**ZAP-79 — Vectors and `clientkeys`: rows, generators, readers.** The rows above are generated once and
 every layer reads the same rows (AGENTS.md: a reproducer alone is a defect):
@@ -651,7 +659,8 @@ Added by the contract-layer review's fix round (2026-12-01; 45 and 46 confirmed 
   `zetherPool` in `ConfidentialConfig` (ZAP-1); the pool body library and the Poseidon library, linked, with their
   `LinkClosure` pins (§17 Q1); the verifying-key libraries with `POOL_KEY_DIGESTS` and the transcript pins (ZAP-9); a
   release of the transfer verifier and `ZetherLib` carrying §2's changes; the layout pin of `scaas.zether.pool`; the
-  size-gate rows; `typed_ops.json`, `selector_audit.json`, `mtxSelectors` and `_uaAllowed`.
+  size-gate rows; `typed_ops.json` and `selector_audit.json`; `mtxSelectors()` and `_uaAllowed` unchanged (ZAP-84),
+tested so (R2-X-7).
 - **Setup:** our contribution's statement and the final transcript published beside the release (ZAP-41), the
   LegoGroth16 phase files where that option ships (ZAP-43), and CI's generator check (ZAP-42).
 - **Registry release:** the payment KEM record space (ZAP-54, one release for both designs). **GovernanceRouter

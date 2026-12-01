@@ -108,7 +108,7 @@ pre-checks nothing the contract enforces, and refuses on its own, with zero send
 | Step | Call | Inputs | Output | The SDK's own refusals |
 |---|---|---|---|---|
 | payment request | `zether_anon_request` | token, own UA, payment KEM version, `k` | the request's named fields (ZAP-55) | `KemKeyNotOwn` (ZAP-53's same-seed check) |
-| hidden deposit | `zether_anon_deposit_hidden` | token, amount, payee (a request, or none for self), relay path | the label and the leaf index | `AnonRequestForeign` (chain word or token, ZAP-55), `KemHashMismatch` (ZAP-54), `AnonBlockTooSmall` (regular + state over the profile's block, ZAP-48) |
+| hidden deposit | `zether_anon_deposit_hidden` | token, amount, payee (a request, or none for self), relayer and fee schedule (paid as `t.beneficiaryUA`) | the label and the leaf index | `AnonRequestForeign` (chain word or token, ZAP-55), `KemHashMismatch` (ZAP-54), `AnonBlockTooSmall` (regular + state over the profile's block, ZAP-48) |
 | public deposit | `zether_anon_deposit_public` | token, denomination, payee | the label and the leaf index | the same; `AnonSignerUnfit` (a depositor kind whose verify the gas table puts over 2^24, ZAP-17) |
 | withdraw | `zether_anon_withdraw` | token, note, leg (`PUBLIC` or `ZETHER`), recipient, amount, relayer and fee schedule, under `CREATOR` an in-pool payee's request | operation | `AnonRequestForeign`, `KemHashMismatch` |
 | hidden-amount withdraw | `zether_anon_withdraw_hidden` | token, note, recipient Zether UA, amount, relayer and fee schedule | operation | the same |
