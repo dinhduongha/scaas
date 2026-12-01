@@ -6,8 +6,8 @@ anonymity design (owner 2026-12-01: one file per layer); the overview,
 vectors, flows, controller calls (§17) and open questions (§18). Rule ids and section numbers are the design's,
 unchanged. PQZ ≠ Zether.
 **Layer order** (owner 2026-12-01, correcting ARCH-POS-22's list: the mathematics is below the contract): L0 core
-→ L1 verification → L2 contract → L3 `ua-rs` → L4 SDK → app cores → CLI, bindings, clients; the node a side
-service.
+→ L1 verification → L2 contract → L3 `ua-rs` → L4 SDK → L5 app cores → L6 CLI and bindings → L7 clients; the node
+a side service.
 
 - **Consumes (the layers below):** L1 ([verify](2026-11-30-pqz-anonymity-verify.md)): on a `PRECOMPILE` token the
   precompile's ops 8–14, ids, opTags and lengths (PQP-50, PQP-51, PQP-53), on an `OFFCHAIN` token a verifier UA's verdict
@@ -92,7 +92,9 @@ pin.
 <a id="PQP-5"></a>**PQP-5 — The sink.** `POOL_SINK = keccak256("scaas.pqz.pool.sink.v1")`, a reserved `bytes32` that no
 UA id equals (no known preimage), used as `toUA` of a step-1 transfer. Its key `pk_pool` (`N` coefficients, `PqzCt.PK`
 bytes) is **one per chain and parameter set** (owner 2026-12-01, review A-10: nothing needs a per-token key), expanded
-from the public seed `keccak256(abi.encode("SCAAS-PQZ-POOL-SINK-V1", chainUid, setDigest))` (`setDigest` the set's): 8-byte big-endian words of `keccak256(seed ‖ be64(ctr))`, `ctr` from 0, each masked to the set's `LOG2Q`
+from the public seed `keccak256(abi.encode("SCAAS-PQZ-POOL-SINK-V1", chainUid, keccak256(bytes(PqzSet.NAME))))` (the
+set's own name, e.g. `n2304-kmax4096`; never `SET_DIGEST`, which moves with gas pins and self-test constants; owner
+2026-12-01, review X-3): 8-byte big-endian words of `keccak256(seed ‖ be64(ctr))`, `ctr` from 0, each masked to the set's `LOG2Q`
 bits and accepted below `q` (the spike's `expand`, PQP-6's method), and stored once per chain and set by SSTORE2 by the release's deploy
 script (which checks the stored bytes against the expansion), its pointer in the release's environment, read by every
 pool token of that set; every reader can recompute it. A uniform MLWE key has a short secret with negligible probability, so nobody knows one. The
@@ -548,7 +550,10 @@ deposit for another owner has none: the stated limit). Nullifier `C_10(ρ, nk)` 
   payee spends (the recipient, time and, on a public payout, the amount); a passed line cannot be passed on again; **a
   note received under `CREATOR` is never final while it is in the pool**: its line's depositor can ragequit it, or the
   remainder after any partial withdraw, at any time, and can front-run the payee's withdraw with its ragequit (the
-  payee's relayer then loses the gas of a reverted transaction). The wallet shows such a note as revocable (PQP-93).
+  payee's relayer then loses the gas of a reverted transaction). The wallet shows such a note as revocable (PQP-93). Two `β = 0` notes of one creator with one
+`ρ`, passed to two payees, give both payees one `H_8` chain (each computes the other's nullifiers and pads): an honest
+wallet never repeats a `ρ` (PQP-90 derives it from a fresh salt), so this needs a fault of the creator's wallet
+(stated, review P-10).
 
 ### 6.6 Auditor, association, exclusion, delivery, views
 
@@ -720,7 +725,8 @@ the pool, ragequit included (review E-14; T27's own consequence, stated).
 over the statement the token built (§7), the proof hash over the calldata proof. The deposit's step 1 is an op-1 debit
 and keeps **the token's own id** (its PQZL id, or its PQZH value id on a PQZH value token; review A-17). **Verifier fee**
 (review A-12, CTR-PQZ-36): step 1 pays op 1's `verifierFee` as op 1 does; every other pool entry carries none (its
-statements have no fee word, and the service's wire sends `verifierFee = 0` for the pool classes); a verifier paid for
+statements have no fee word; the verifier service checks a fee only inside its statement rebuild, VS-18 step 6, and
+its request carries no fee field); a verifier paid for
 pool proofs is paid off chain by whoever requests the verdict (a relayer, PQP-94) — a controller call. Pool statement
 views `poolDepositHiddenStatement(t, commitment, delivery, binding)` (the binding word as op 1's view, verifier-service
 review R1-24), `poolNoteInStatement(PqzPoolNoteIn n)` (the token computes

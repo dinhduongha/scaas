@@ -4,14 +4,14 @@
 design (owner 2026-12-01: one file per layer); the overview, [2026-11-30-pqz-anonymity.md](2026-11-30-pqz-anonymity.md),
 holds the rulings and the vectors (§15). Rule ids and section numbers are the design's, unchanged. PQZ ≠ Zether.
 **Layer order** (owner 2026-12-01, correcting ARCH-POS-22's list: the mathematics is below the contract): L0 core
-→ L1 verification → L2 contract → L3 `ua-rs` → L4 SDK → app cores → CLI, bindings, clients; the node a side
-service.
+→ L1 verification → L2 contract → L3 `ua-rs` → L4 SDK → L5 app cores → L6 CLI and bindings → L7 clients; the node
+a side service.
 
 - **Consumes:** nothing below it (the bottom layer): the set parameters (`pqz-core/params/sets/`) and the hash
   generator's outputs (PQP-10).
 - **Offers (the layers above):** the hash and the note (§5), every relation and its statement layout (§7), the
   transcripts, `pqz-stmt`'s builders and canonical decoder, `pqzh`'s circuits, `pqz-ffi`'s `prove` and `verify` per op
-  8–14 (PQP-52), the pool ids and `max_proof_len(relation, set, matrix)` (§10), the vectors of PQP-119: to L1
+  8–14 (PQP-52), the pool ids and `max_proof_len(relation, set, matrix)` (PQP-52), the vectors of PQP-119: to L1
   ([verification](2026-11-30-pqz-anonymity-verify.md)), which verifies through `pqz-ffi`; to L2 (the
   [contract](2026-11-30-pqz-anonymity-contract.md)), which supplies each statement word from its state (PQP-40); to L3
   ([`ua-rs`](2026-11-30-pqz-anonymity-ua-rs.md)), which proves through its `pqz` facade over `pqz-ffi`.
@@ -35,7 +35,10 @@ sampling, the Cauchy matrix and `μ` accepted only when the characteristic polyn
 `i ≤ max(2t, R_P)`, is irreducible of degree 16 (no invariant subspace); `M_4` of the variant checked MDS mod `q`. The
 generator moves into `pqz-core/params/sets/` beside `gen_set.py`, writes the Rust and Solidity outputs per set and variant
 (PQZH has no C core), and its `--check` (byte-identical regeneration and the Python cross-check of
-every vector row, tagged compressions included) joins CI. Hand edits of the outputs are refused as for `PqzSet.sol`.
+every vector row, tagged compressions included) joins CI. Hand edits of the outputs are refused as for `PqzSet.sol`. **At every set** (review X-9): the generator writes the same
+file names at every set, a stub with zero constants where there is no permutation (`n2816-kmax65536`), so the pool
+libraries compile there and refuse at run time (`PoolUnsupportedSet()`); `script/pqz/at-set.sh` installs these files
+with `PqzSet.sol` in each lane.
 **Review** (owner 2026-11-30, ARCH-POS-31 Change, review F-9): the review before this spec is the AI review (Fable's of
 the study, Codex's of the study, its parameters, generator and implementations; hash note §8.1); an external
 cryptanalysis review of both variants is a gate before `scaas-mainnet` only, with the other production gates.
@@ -108,9 +111,24 @@ circuit, a fixed layout per `(op, opTag)`, the pool's own transcript label (PQP-
 exact norm bounds of the set (`BETA_S`, `BETA_E`, `BETA_2`; review F-11): the recipient's noise budget (`K_MAX`) assumes
 them.
 
-<a id="PQP-41"></a>**PQP-41 — Variants.** `<flags>` is `A<0|1>C<0|1>L<0|1>U<0|1>`: association proof, `CREATOR`, auditor
-link, auditor copy on a hidden output. A token's options fix its variants; the precompile accepts each `(op, opTag)` with
-the statement lengths of §8.
+<a id="PQP-41"></a>**PQP-41 — Variants and their opTags.** `<flags>` is always the four letters `A<0|1>C<0|1>L<0|1>U<0|1>`:
+association proof, `CREATOR`, auditor link, auditor copy on a hidden output; a letter an op does not vary on is `0`,
+whatever the token's options (review P-4, X-5). A token's options fix its variants (`A` an association mode other than
+`ALL`, `C` `CREATOR`, `L` the auditor link, `U` `auditorMode ≠ NONE`, each fixed at creation); the precompile accepts
+each `(op, opTag)` with the statement lengths of §7.7. The closed list, 31 tags, `opTag = keccak256` of the preimage:
+
+| Op | `<NAME>` | Letters that vary | Tags | One full preimage |
+|---|---|---|---|---|
+| 8 | `NOTE-IN` | `C` | 2 | `SCAAS-PQZ-OP-POOL-NOTE-IN-A0C1L0U0-V1` |
+| 9 | `WITHDRAW` | `A`, `C`, `L` | 8 | `SCAAS-PQZ-OP-POOL-WITHDRAW-A1C0L1U0-V1` |
+| 9 | `WITHDRAW-COMMIT` | `A`, `C`, `L` | 8 | `SCAAS-PQZ-OP-POOL-WITHDRAW-COMMIT-A1C1L0U0-V1` |
+| 10 | `WITHDRAW-HIDDEN` | `C`, `U` | 4 | `SCAAS-PQZ-OP-POOL-WITHDRAW-HIDDEN-A0C0L0U1-V1` |
+| 11 | `NOTE-OUT` | `U` | 2 | `SCAAS-PQZ-OP-POOL-NOTE-OUT-A0C0L0U1-V1` |
+| 12 | `RAGEQUIT-PUB` | `C` | 2 | `SCAAS-PQZ-OP-POOL-RAGEQUIT-PUB-A0C1L0U0-V1` |
+| 12 | `RAGEQUIT-HID` | `C`, `U` | 4 | `SCAAS-PQZ-OP-POOL-RAGEQUIT-HID-A0C1L0U1-V1` |
+| 14 | `LINK` | none | 1 | `SCAAS-PQZ-OP-POOL-LINK-A0C0L0U0-V1` |
+
+The vectors carry every preimage and its hash (PQP-119).
 
 ### 7.2 `R_NOTE_IN` (op 8, `NOTE-IN`, flags `C`)
 
@@ -127,8 +145,11 @@ Statement: there are short `(r, e1, e2)` (step 1's bounds), digits `d_i ∈ [0, 
 e1`, `v_t = pk_poolᵀ r + e2 + Δ·d`, `v = Σ d_i 16^i` in two 32-bit limbs, `β = 0` under `LINEAGE` (a constant), `β ∈ {0,
 1}` under `CREATOR`, `c = C_11(p, (β, 0^7); π)` and `cm = H_1(v_lo, v_hi, β, label, p)` (4 permutations, the spike's
 count). Binding: the credit binds the digits (Module-SIS for `[Aᵀ | I]` at twice step 1's bounds and `Δ / 2 > ‖e2‖∞`;
-research note §9.1), the spec carrying each set's numbers (`n2304-kmax4096`: 33,882 / 105,524 bits, `Δ / 2` 116.9 M
-against 64 [computed]); `c` binds `(β, p)` by the tagged compression's collision resistance and hides them by its
+research note §9.1), the spec carrying each set's numbers (`n2048-kmax1024`: 29,802 / 86,016 bits, `Δ / 2` 33.6 M;
+`n2304-kmax4096`: 33,882 / 105,524 bits, `Δ / 2` 116.9 M; `n2560-kmax16384`: 38,020 / 128,000 bits, `Δ / 2` 536.9 M;
+each against `‖e2‖∞ ≤ 64` [computed, research note §9.1]; review P-9). "Twice step 1's bounds" needs every op-1 class
+to prove the exact bounds `R_NOTE_IN` proves (`BETA_S`, `BETA_E`, `BETA_2`); the build checks it for `R_TX`, `R_TX0`,
+`R_TXS` and PQZH op 1 against `set.rs` (review U-1); `c` binds `(β, p)` by the tagged compression's collision resistance and hides them by its
 pseudorandomness with the secret `p` (hash note §3.3). Layout L3 for `r`, `e1`.
 
 ### 7.3 Withdraw, public amount (op 9, `WITHDRAW`, flags `A C L`)
@@ -147,7 +168,8 @@ pseudorandomness with the secret `p` (hash note §3.3). Layout L3 for `r`, `e1`.
 Statement: there are `nk`, `ρ`, `v`, `β`, `label`, a leaf index `idx < 2^32` (32 committed path bits) and a path such
 that, with `a = H_3(nk)`, `p = C_7(a, ρ; π)`, `cm = H_1(v_lo, v_hi, β, label, p)`: `cm` is leaf `idx` under `root`;
 `nf = C_10(ρ, nk)` (`C0`) or `H_2(ρ)` (`C1`) in the domain `π` with `idx` added to word 0 (the index from the path
-bits); `A1`: `H_5(label)` is a leaf under `aspRoot` (its path bits boolean, as the note path's; review F-10);
+bits); `A1`: `H_5(label)` is a leaf under `aspRoot` (a depth-32 path of `C(l, r)` nodes, PQP-11, with 32 committed index bits
+and the empty subtrees `z_h` of PQP-7; its path bits boolean, as the note path's; review F-10, P-7);
 `amount + fee + v′ = v` (`L1`: `amount + fee + feeL + v′ = v`) limb-wise, every limb in `[0, 2^32)`, with one carry
 `k ∈ [0, m)` for `m` addends on the left (Codex ALL-19: the low sum of `m` limbs is below `m · 2^32`; `m` = 3 merged,
 4 public and step A, 5 step A with the link, so `k` takes three bits there), and the high limbs `Σ hi + k = v_hi` exact
@@ -211,16 +233,28 @@ place of `H_4`.
 
 ## 8. Statement and prover code (part of §8; SPECIFIED)
 
-<a id="PQP-52"></a>**PQP-52 — `pqz-stmt` and `pqz-ffi` additions.** `pqz-stmt`: the op and opTag constants, the
-per-set length table of §7.7, the canonical decoder (field words `< q`, digests, the `ctx` word opaque), bounded by
-length (no recursion). `pqzh`: the pool circuit builder from the statement alone (the spike's `Rel` / `build`: the
-verifier builds its circuit from the statement, depth fixed at 32), layout L3 only in release builds (L0–L2 stay
-measurement options behind a feature), the transcript `keccak256("SCAAS-PQZH-POOL-LIGERO-V1" ‖ u8(op) ‖ be32(len) ‖
-stmt)` then PQZH Ligero v1's chain, prover randomness from fresh OS randomness hedged as PQZH's (a fixed seed only under
-`test-hooks`), fallible buffers as `pqzh_ligero::try_verify`. `pqz-ffi`: dispatch of ops 8–14 to `pqzh`, `prove` for the
-SDK, the self-test pairs; the precompile's fault rules apply unchanged. Every addition is in a full-gate path: the release
-runs the full gate at every PQZH set, a fuzz target per op, and an AI audit round (ARCH-POS-14); on `scaas-mainnet` only
-after the production gates.
+<a id="PQP-52"></a>**PQP-52 — `pqz-stmt`, `pqzh` and `pqz-ffi` additions.** `pqz-stmt`: the op and opTag constants (PQP-41), the
+per-set length table of §7.7 (exported, so the schedule check of PQP-51 reads it), the builder and the canonical
+decoder, bounded by length (no recursion). **The builder takes named inputs and hashes no EIP-712 struct** (review X-7):
+`ctx` and step 1's folded `memoHash` word are 32-byte inputs computed by the typed-data code above it (the token on
+chain; `clientkeys` and `ua-rs` off chain, PQP-119's typed rows). **The decoder's rules**, one negative vector each
+(review P-6): every field word and coefficient `< q`; a digest eight such words; an integer word (`amount`, `fee`,
+`feeB`, `feeL`) a `be8` below `2^64`; `idx` and the link's `n` below `2^32`; the salt's two words `< q`; the `token`
+word's 12 leading zero bytes; the ragequit's `depositor` one 32-byte word taken as is. `pqzh`: the pool circuit builder
+from the statement alone (the spike's `Rel` / `build`; depth fixed at 32), layout L3 only in release builds (L0–L2
+stay measurement options behind a feature), the transcript `keccak256("SCAAS-PQZH-POOL-LIGERO-V1" ‖ u8(op) ‖ be32(len)
+‖ stmt)` then the Fiat–Shamir chain of the set's current `PQZH_ID` (review X-11), prover randomness from fresh OS
+randomness hedged as PQZH's (a fixed seed only under `test-hooks`), fallible buffers as `pqzh_ligero::try_verify`.
+**`max_proof_len(relation, set, matrix)`** is the verifier's `max_len_exact` from the relation's row count and the
+set's preset, the verifier's first check (`1 ≤ len(proof) ≤ max_proof_len`), the inner tier beside the precompile's
+outer `MAX_PROOF_PQZH` (PQP-50; review X-11). `pqz-ffi`: **one pool dispatch function** (ops 8–14, by id and opTag)
+that both `verify_input` (the precompile) and `pqz-offchain`'s `verify_offchain` call, so the two verify paths cannot
+diverge (review X-4); `prove` for the SDK; the self-test pairs and the op-13 digest (PQP-51), which `pqz-offchain` also
+exposes so that its callers compare it with `PqzSet.POOL_SELFTEST` at start; the length table's export; the
+precompile's fault rules apply unchanged. The prover's peak memory per relation on wasm32 is recorded with the
+calibration (PQP-53); the browser proves pool relations only once that figure fits its budget (review X-13). Every
+addition is in a full-gate path: the release runs the full gate at every PQZH set, a fuzz target per op, and an AI audit
+round (ARCH-POS-14); on `scaas-mainnet` only after the production gates.
 
 ## 25. Implementation homes, vectors and gate steps (SPECIFIED)
 
@@ -237,15 +271,16 @@ this rule changes none of them and names their homes.
 | op 12 ragequit, `PUB` and `HID` (§7.6) | `pqz-stmt` | the same, `C U` | the same | the same | the same |
 | op 13 self-test (PQP-51) | — | compiled-in pairs per pool id | `pqz-ffi` | the precompile | the pairs and their digest |
 | op 14 the link (§7.8) | `pqz-stmt` | the same builder | the same | the same | the same |
-| step 1, op 1 to the sink (PQP-20) | op 1's builders; the folded `memoHash` word computed by `pqz-stmt`'s builder and `pqz_kat.py` as the token computes it | op 1's relation per class (`R_TX`, `R_TX0`, `R_TXS`, PQZH op 1), unchanged | unchanged | unchanged | op 1's statement rows per class with the fold |
+| step 1, op 1 to the sink (PQP-20) | op 1's builders, taking the folded `memoHash` word as a named input (PQP-52), computed by the typed-data code as the token computes it and checked by `pqz_kat.py` | op 1's relation per class (`R_TX`, `R_TX0`, `R_TXS`, PQZH op 1), unchanged | unchanged | unchanged | op 1's statement rows per class with the fold |
 
 Every statement a client proves over is built by `pqz-stmt` from named fields (a wallet never calls a statement view
 with its own values, PQP-92); the views serve the verifier, the node and the tests, which compare them with the builder
-byte for byte. **Gate:** every change to `pqzh`, `stmt` or `ffi/src` for these ops runs the full gate (`pqz-gate.yml`,
+byte for byte. **Gate:** every change to `pqzh`, `stmt`, `ffi/src` or `ffi/offchain` for these ops runs the full gate (`pqz-gate.yml`,
 every step at the four sets, [ARCH-POS-26](../../decisions.md#ARCH-POS-26)), the pool's rows at the three sets that
 have a pool, once, on the final core tree (AGENTS.md). The steps it adds beside `kat … fuzz` of `gate.sh`: the hash
 generator's `--check`; the pool rows of the `vectors` step (statements, proofs, `max_proof_len`, the self-test digest)
 and of `pqz_kat.py --check`; one fuzz target per op 8–14 in `fuzz`; the Nethermind plugin's start-up id check
-(`PqzSetIds`). The gate scripts' relation counts gain the seven ops in the same edit, before the run. Code compiled only
+(`PqzSetIds`); `ffi/offchain` runs the pool rows of the vectors (positives and every negative) as its own test, and the
+pool rows run in the gate's wasm32 replay and in its native = wasm32 digest step (reviews X-4, X-13). The gate scripts' relation counts gain the seven ops in the same edit, before the run. Code compiled only
 under `test-hooks` (the fixed prover seed) runs its affected steps only. The release then takes an AI audit round
 ([ARCH-POS-14](../../decisions.md#ARCH-POS-14)), PQP-52.

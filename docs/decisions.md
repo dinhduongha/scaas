@@ -1292,6 +1292,15 @@ Change (owner 2026-12-01, the same review's second set of answers; status: SPECI
   Change of the same day); build order (b), replacing (a): the contract layer is built after L0 and L1, with its
   proof-carrying tests and the Zether verifying-key libraries from the start.
 
+Change (owner 2026-12-01, the PQZ and Zether anonymity designs' L0/L1 review; status: SPECIFIED in the PQZ core,
+verify and contract layers):
+- **The price calibration is a mandatory exit gate of L1**: the PQZ precompile's prices per relation, set and pool id
+  (`pool_calib`) are measured and checked against each relation's 2^24 ceiling before L2 is built; the owner schedules
+  the timing run (PQP-53).
+- **The sink key's seed takes the parameter set's own name**, not `SET_DIGEST` (which moves with gas pins and self-test
+  constants): one key per chain and parameter set (PQP-5), fixed before any vector is generated, with the vector
+  generation order stated (PQP-119).
+
 <a id="ARCH-POS-32"></a>
 ### ARCH-POS-32 — A round's end-of-round full matrix runs on CI by manual dispatch; the machine runs only what CI lacks
 - old: — · status: current · owner: yes · date: 2026-11-29 · normative: decisions.md#ARCH-POS-32 · superseded-by: —

@@ -62,7 +62,8 @@ constants, prove and verify, the vectors); L1 verification (the chain-side preco
 `pqz-ffi` for `PRECOMPILE`, the verifier service for `OFFCHAIN`, both over L0's verify); L2 the contract; L3 `ua-rs`
 and the other signers; L4 the SDK; L5 the app cores; L6 the CLI and the bindings; L7 the clients; the node a side service.
 **Build order (b)** (owner 2026-12-01, replacing (a)): each layer built once the layer below is merged and reviewed
-clean, and none while its file is missing: L0, then L1, then the contract with its proof-carrying tests from the start,
+clean, and none while its file is missing: L0, then L1 (its exit gate the price calibration, PQP-53, scheduled by the owner), then the contract with its
+proof-carrying tests from the start,
 then `ua-rs`, the SDK, the app cores, the CLI and bindings, the clients. The GovernanceRouter's exclusion op ([CTR-GOV-34](../../decisions.md#CTR-GOV-34))
 lands before or with the contract layer. The node and the verifier service are each built in its own round against its
 own spec ([ARCH-POS-35](../../decisions.md#ARCH-POS-35)); the vectors (PQP-119) and operations (PQP-120) cross every
@@ -75,9 +76,9 @@ flowchart BT
     X["`Cross-layer: vectors + clientkeys (PQP-119); operations: deploy, catalogue, gas rows (PQP-120)
     not reviewed`"]
     L0["`L0 core mathematics: -core.md
-    Fable L0/L1 review in progress`"]
+    round 1 fixed, re-review pending`"]
     L1["`L1 verification, precompile: -verify.md
-    Fable L0/L1 review in progress`"]
+    round 1 fixed, re-review pending`"]
     VS["`L1 verifier service (OFFCHAIN): its own spec
     reviewed R1 to R30`"]
     L2["`L2 contract: -contract.md
@@ -120,8 +121,8 @@ flowchart BT
 
 | Layer | File | Sections, rule ids | Spec status | Depends on | Build when | Review status |
 |---|---|---|---|---|---|---|
-| L0 core mathematics (`pqz-core`) | [core](2026-11-30-pqz-anonymity-core.md) | §5, §7, §8 part, §25: PQP-10 … PQP-12, PQP-40, PQP-41, PQP-52, PQP-111 | SPECIFIED | — | first | Fable L0/L1 review in progress |
-| L1 verification: the precompile (`PRECOMPILE`) | [verify](2026-11-30-pqz-anonymity-verify.md) | §8: PQP-50, PQP-51, PQP-53 | SPECIFIED | L0 (`pqz-ffi` verify, ids) | L0 merged | Fable L0/L1 review in progress |
+| L0 core mathematics (`pqz-core`) | [core](2026-11-30-pqz-anonymity-core.md) | §5, §7, §8 part, §25: PQP-10 … PQP-12, PQP-40, PQP-41, PQP-52, PQP-111 | SPECIFIED | — | first | round 1 fixed, re-review pending |
+| L1 verification: the precompile (`PRECOMPILE`) | [verify](2026-11-30-pqz-anonymity-verify.md) | §8: PQP-50, PQP-51, PQP-53 | SPECIFIED | L0 (`pqz-ffi` verify, ids) | L0 merged | round 1 fixed, re-review pending |
 | L1 verification: the verifier service (`OFFCHAIN`) | [verifier-service spec](2026-11-30-pqz-verifier-service.md); §19 here | PQP-62, PQP-63, PQP-95 (D-V rows) | SPECIFIED, in its own spec (ARCH-POS-35) | L0 (`pqz-offchain`) | its own round | spec reviewed (R1 … R30, PR #44) |
 | L2 contract: EVM | [contract](2026-11-30-pqz-anonymity-contract.md) | §3, §4, §6, §9, §10, §11, §14 part, §23, §24: PQP-1 … PQP-9, PQP-20 … PQP-42, PQP-60, PQP-61, PQP-70, PQP-71, PQP-80, PQP-81, PQP-108 … PQP-110, PQP-124 | SPECIFIED | L1, L0; the router op of [CTR-GOV-34](../../decisions.md#CTR-GOV-34) | L1 merged, the router op with it | round 1 fixed (`4bf32d340`), re-review pending |
 | L2 contract: other families | [PQP-108](2026-11-30-pqz-anonymity-contract.md#PQP-108) | PQP-108 | PLANNED: no PQZ kind outside EVM; each family's PQZ round | — | that round | — |
@@ -490,6 +491,19 @@ Every signer wrapper (`ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-
 derivation and delivery rows in its own test, as it reads the PQZ rows today. A changed row moves every reader in one
 commit.
 
+**Generation order** (owner 2026-12-01, reviews X-3, X-7; fixed before any vector is generated): the hash generator
+(PQP-10) → `clientkeys` (`π`, labels, `pk_pool` from the set's name, the typed rows with every `ctx` and step 1's folded
+`memoHash`) → `pqz-core`'s generator, which reads those rows and recomputes none, then the pool ids, the self-test pairs
+and `POOL_SELFTEST`. Readers added: `pqz-core`'s generator and `pqz_kat.py` read the derivation and typed rows;
+`scaas-pqz-verifier` and the deploy script read `pk_pool`'s row. **Rows that carry proof bytes** (reviews P-11, X-12):
+every variant at the design set under the Cauchy matrix; one variant per op at the two other sets and under the
+Poseidon2 matrix; the self-test pairs. Every other row carries the statement and the `keccak256` of its fixed-seed
+proof, which `--check` regenerates; a negative is its positive's proof with a named mutation the reader applies, not
+stored bytes. **Dispatch negatives** (reviews P-8, X-16), each with its positive control, for every reader of the
+statement rows (the precompile, `pqz-offchain`): a valid `WITHDRAW` `A1` proof with only its opTag swapped to
+`WITHDRAW-COMMIT` at the equal length; the op byte changed; the other matrix's pool id; a pool op under `PQZH_ID` and
+under `PQZL_ID`; op 3 under each pool id; and a verifier mutant that dispatches by length alone, killed by them.
+
 ## 16. Flows
 
 Hidden deposit, the two steps and the recovery (PQP-20, PQP-21, PQP-91):
@@ -835,33 +849,21 @@ round. The clients of both services (the SDK, a relayer) follow the [SDK file](2
 
 ### 19.1 The verifier service's duties for the design
 
-<a id="PQP-62"></a>**PQP-62 — The verifier's duties** (`scaas-pqz-verifier`, beside CTR-PQZ-30's): serve a pool token only
-if its release is configured and `pqzPool.enabled`; rebuild the statement through the token's view at the pinned block
-and require it equal; verify with `pqz-offchain` (pqz-ffi's pool ops); check every key the statement names on its
-scoped record at the token's scope — the recipient's `pk_R`, the depositor's `pk_D`, the auditor's `pk_a` — by
-CTR-PQZ-30; recompute `pk_pool` from the token's sink seed (PQP-5) and refuse a step-1 statement whose `pk_t` differs
-(it has no `R_REG`: it is no UA); for `poolNoteOut` rebuild `ctx` from `op.args` and take `relayer` from it and
-`recipient` from it, or for step B (whose struct has none) from the step-A record `poolStepA(nf)` at the pinned block
-(VS-3, PQP-103; Fable re-review R-7). **Its common checks dispatch by entry** (Codex ALL-16: VS-18's step 7 reads a
-registry word at byte 128 and the chain word at 512, step 11 an expiry at 416, offsets of op 1's 640-byte header that a
-pool statement does not have, so a correct pool proof would be refused before verification): step 1 is op 1 and keeps
-VS-18 as it is; for ops 8–14 the header is PQP-40's (the chain word `chainUid` at 128, no registry word: the service
-takes the registry from the token's pinned configuration), the expiry is the reconstructed struct's
-`validUntilBlock` (bound through `ctx`, never a header offset), the key sources are this rule's (`pk_pool` recomputed
-from the sink seed, never a registry record or a proof of possession, for op 1's sink leg and for op 8; every other
-key on its scoped record), and the subject is the class's (PQP-63); **the verifier fee per entry** (Codex RR-12):
-VS-18's step 12 compares the wire `verifierFee` with the token's configured debit fee for step 1 only, and for ops
-8–14 requires wire `verifierFee = 0` whatever the token's configuration (PQP-61), VS-25's `FEE_WORD_MISMATCH`
-following the same split. These are changes the verifier-service spec takes up ([§19](#PQP-95) D-V1 … D-V4); a service request through its verdict is pinned per pool class, on a token
-with a positive configured op-1 verifier fee (§15). A `webauthn-p256` signer of the verifier (the verifier itself or
-an `msig` member) **commits in its authenticated descriptor** (VS-15) to the longest canonical encoded assertion it
-signs a verdict or a part with, and refuses to sign a longer one (the bound §10 prices; Codex R3-7, R4-6); a signer
-whose descriptor carries no such bound is not counted by §10, nor is a signer none of whose configured result paths
-carries its largest framed result (a single-key verifier's `verdict`, a member's `part`) in an encoding the client
-can select (§10; Codex R5-5, R6-3). The descriptor field, PQP-99's assembly and predicate, the transport-fit sizing per
-outcome and VS-10's JSON serialization are also changes the verifier-service spec takes up ([§19](#PQP-95) D-V5 … D-V8).
-It decrypts nothing and holds no
-secret of the pool (there is none).
+<a id="PQP-62"></a>**PQP-62 — The verifier's duties** (`scaas-pqz-verifier`; its own spec defines how,
+[ARCH-POS-35](../../decisions.md#ARCH-POS-35); this rule states what the design needs and cites the rules that exist,
+review X-6): serve a pool token only if its release is configured and `pqzPool.enabled`; rebuild the statement through
+the token's view at the pinned block and require it equal, the header, the context word and the fee word inside that
+rebuild ([VS-18](2026-11-30-pqz-verifier-service.md#VS-18) step 6; for ops 8–14 the header is PQP-40's, the chain word
+`chainUid` at 128 and no registry word; the subject by class, PQP-63); check every key the statement names on its scoped
+record by CTR-PQZ-30 (VS-18 step 7) and recompute `pk_pool` from the chain's sink seed (PQP-5) for op 1's sink leg and
+op 8, refusing a statement whose `pk_t` differs (the sink is no UA and has no record); verify with `pqz-offchain` over
+L0's one pool dispatch (VS-18 step 8, PQP-52). Freshness, consumed state and the fee amount are the contract's and the
+service does not read them (D-V2, D-V3). For `poolNoteOut` it takes `relayer` and `recipient` from the rebuilt `ctx`, or
+for step B from the step-A record at the pinned block ([VS-3](2026-11-30-pqz-verifier-service.md#VS-3), PQP-103).
+Signature sizes: a result is bounded by [VS-34](2026-11-30-pqz-verifier-service.md#VS-34)'s 64 KiB in its record's
+encoding and an input signature by [VS-5](2026-11-30-pqz-verifier-service.md#VS-5)'s `sig_max`; the earlier per-signer
+committed WebAuthn bound is dropped (D-V5), so the SDK's pricing in §10 that counts it is realigned in the SDK round. It
+decrypts nothing and holds no secret of the pool (there is none).
 
 <a id="PQP-63"></a>**PQP-63 — The request classes** (verifier-service VS-3, PQP-103): `transfer` covers step 1 (its entry
 `mtxPoolDepositHidden` maps to op byte 1 in VS-3's map; its statement through `poolDepositHiddenStatement`);
@@ -1086,17 +1088,17 @@ the item.
 | Id | Target | What the target spec states | Pool rule | Review row | Status |
 |---|---|---|---|---|---|
 | D-V1 | VS-3 | The op map: step 1 (`mtxPoolDepositHidden`, class `transfer`) is op byte 1; ops 8–14 are the pool entries by class (PQP-63). | PQP-62, PQP-63 | ALL-16, RR-12 | SPECIFIED in VS-3 (the pool entry map) |
-| D-V2 | VS-18 steps 7, 11, 12, 14 | The common checks dispatch by entry: op 1 keeps VS-18 except step 14 for the sink key (no scoped registry record: the sink key is recomputed from its public seed, PQP-62, for ops 1 and 8); ops 8–14 read PQP-40's header (`chainUid` at 128, no registry word: the registry from the token's pinned configuration), the expiry from the reconstructed struct's `validUntilBlock` through `ctx`, PQP-62's key sources (step 14: the sink key recomputed for ops 1 and 8); step 12 compares the configured fee for step 1 only and requires wire `verifierFee = 0` for ops 8–14. | PQP-61, PQP-62 | ALL-16, RR-12, R9-2 | SPECIFIED in VS-18 steps 7, 8, 10, 11, 12, 14 |
-| D-V3 | VS-25 | `FEE_WORD_MISMATCH` follows D-V2's fee split. | PQP-62 | RR-12 | SPECIFIED in VS-25 |
+| D-V2 | VS-18 steps 6, 7 | The statement rebuilt by entry, its header, context word and fee word inside the rebuild (step 6); the sink key recomputed from the chain's sink seed for ops 1 and 8 (step 7, PQP-5); freshness and consumed state are the contract's, not read by the service. | PQP-61, PQP-62 | ALL-16, RR-12, R9-2 | SPECIFIED in VS-18 steps 6, 7 (the merged spec's mapping) |
+| D-V3 | — | Dropped: the request has no `verifierFee` field; the fee word is checked only inside the rebuild (VS-18 step 6, VS-25). | PQP-62 | RR-12 | dropped in the merged spec |
 | D-V4 | VS-1, VS-3, PQP-103, VS-18 step 10 | `poolNoteIn` is authenticated by a `requestSig` of the deposit record's depositor; it carries no `poolAuth` (VS-1 and VS-3's authentication table as well as PQP-103, so a conforming `requestSig` is not refused `BAD_REQUEST`). The recipient subject of a recipient-signed step B or link comes from PQP-63's pinned record, read at the pinned block **before** the subject check of VS-18 step 10 (the step-A record for step B, the nullifier record for the link; `PqzPoolLinkOpen` carries no `recipient`), so a request signed by the recorded recipient is not refused `SUBJECT_MISMATCH`. | PQP-63 | review A-2 (c), RR-12, R9-2, R10-1 | SPECIFIED in VS-1, VS-3, VS-18 steps 8 and 10, PQP-103 |
-| D-V5 | VS-15 | A `webauthn-p256` signer's authenticated descriptor commits to the longest canonical encoded assertion it signs a verdict or part with, and the signer refuses to sign a longer one. | PQP-62, §10 | R3-7, R4-6 | SPECIFIED in VS-15 (`maxAssertionLen`) |
+| D-V5 | — | Dropped with the descriptor: no per-signer committed assertion bound; a result is bounded by VS-34's 64 KiB in its record's encoding, an input signature by VS-5's `sig_max`. | PQP-62, §10 | R3-7, R4-6 | dropped in the merged spec; the SDK's §10 pricing realigned in the SDK round |
 | D-V6 | PQP-99 | Assembly drops a part over its member's committed bound; its predicate is the ordinary `requireAuthorized` check (`UARegistry._msig`: enabled and accepted members in increasing slot order, the weight before the last member below the threshold, the total at least the threshold, no minimality), which its shortest index prefix reaching the threshold meets. The R4 minimality instruction is withdrawn. | §10, PQP-94 | R4-6, R5-1, R6-4 | SPECIFIED in PQP-99 |
-| D-V7 | VS-7, VS-10, VS-34 (the result row), PQP-98 (the fit) | The transport fit before a signer is counted, sized per outcome: a single-key `verdict` with its full kind-specific `UASig` (a `webauthn-p256` key's 96-byte `keyData` included), a member's `part`; both encodings; VS-34's `be32` prefix and 64 KiB result bucket. | §10, PQP-62 | R5-5, R6-3, R7-1 | SPECIFIED in VS-10, VS-34 (transport fit) |
+| D-V7 | VS-10, VS-11, VS-34 | Results bounded by 64 KiB in the record's encoding, unpadded, no length prefix; the fit is client side (PQP-98). | §10, PQP-62 | R5-5, R6-3, R7-1 | SPECIFIED in VS-10, VS-11, VS-34 |
 | D-V8 | VS-10 | The result's JSON serialization is fixed (separators, number forms), so a client computes a framed result's size exactly. | §10 | R6-3 | SPECIFIED in VS-10 (the JSON form) |
 | D-V9 | VS-21, VS-23, PQP-100 | After a request's `expiresAt` a client may keep collecting delayed parts by id for a verdict digest whose `validUntil` and epoch are current, while it sends a replacement request; results are retained to `max(verdictValidUntil, expiresAt) + result_keep_secs`. | PQP-94 (a) | R7-5 | SPECIFIED in VS-21, VS-23, PQP-100, PQP-105 |
 | D-V10 | PQP-100 | A refusal is not a trigger for a client to re-prove: a wallet checks a handed-over proof locally before signing a request. | PQP-94 (handoff step 3) | R7-3 | SPECIFIED in PQP-100, PQP-104 |
 | D-V11 | VS-11, VS-22 | A cached signed result answers a request only when its `verifier` and `pqzVerifierEpoch` equal the requested ones; on a mismatch the service runs the current chain checks, signs the current verdict and makes it retrievable; only the proof-verification result (`pqz-offchain`, a pure function of the bytes) is reused. The same holds for VS-22's in-flight repeat: a request joins pending work only at the same `verifier` and `pqzVerifierEpoch`, and pending work at another epoch is never published as the answer to it. Pins there: the same proof, service and `verdictValidUntil` across a reassignment A (epoch 7) → B → A (epoch 9) before the old verdict's `validUntil`, answered with an epoch-9 verdict; overlapping epoch-7 and epoch-9 requests with the epoch-7 work finishing last, an epoch-9 verdict fetchable. | PQP-63, PQP-94 (c) | R8-1, node review ALL-23 | SPECIFIED in VS-11, VS-22 (the kept-result key), PQP-105 pins |
-| D-V12 | VS-55 (VS-12), PQP-101 | Lifetime: the client keeps a request, its `replyMaster` (the input of every `resultId(w)` and `resultKey(w)`) and its verified parts while a verdict over that request can still be used (its `validUntil` and epoch current), not only until `expiresAt`, including after a replacement request is attached. | PQP-94 (a) | R8-2 | SPECIFIED in VS-55, PQP-101, PQP-105 |
+| D-V12 | client side (PQP-101, PQP-105) | With no reply secrets, the client keeps the request and its verified parts while a verdict over it can be used. | PQP-94 (a) | R8-2 | client side; the service's VS-12 dropped |
 | D-V13 | VS-10 | The client's expected-verdict reconstruction takes the proof-system id by entry: the token's value `proofSystemId()` for step 1 (op 1), `poolPsid` for ops 8–14 (PQP-61); the §15 swapped-id pair pins both. | PQP-61 | R9-3 | SPECIFIED in VS-10 (the expected verdict) |
 | D-V14 | PQP-102 (a) | Mirror of [NODE-JOB-34](../../node/job-api.md#NODE-JOB-34) / [NODE-JOB-35](../../node/job-api.md#NODE-JOB-35): a step 2's (`poolNoteIn`) request is never the node's; the node dispatches the depositor's request attached through `POST /v1/jobs/{uid}/request-auth` with the depositor's `verdictValidUntil` and `expiresAt`; "the node chooses `verdictValidUntil` and `expiresAt` itself" holds for the requests it authorizes with the job's own `pqzAuth` / `poolAuth` (debits, step 1, a ragequit) and for its own `poolNoteOut` requests only. | PQP-63, PQP-94 | R5-4, R6-1 | SPECIFIED in PQP-102 (a), PQP-104 |
 
