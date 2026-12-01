@@ -11,12 +11,14 @@ numbers are the design's, unchanged. PQZ ≠ Zether.
   ([prover](2026-11-30-pqz-anonymity-prover.md): PQP-50, PQP-51, §7.7), on an `OFFCHAIN` token a verifier UA's verdict
   (PQP-60); the PQZ token and op 1 ([CTR-PQZ-07](../../contracts/pq-zero-knowledge.md#CTR-PQZ-07),
   CTR-PQZ-21, CTR-PQZ-29, CTR-PQZ-40), the registry's `requireAuthorized` and scoped key records
-  ([CTR-UA-23](../../contracts/accounts.md#CTR-UA-23), CTR-UA-42, CTR-UA-43), the GovernanceRouter (CTR-GOV-28); the
-  vectors of §15 (PQP-119).
+  ([CTR-UA-23](../../contracts/accounts.md#CTR-UA-23), CTR-UA-42, CTR-UA-43), the GovernanceRouter (CTR-GOV-28) and its
+  op `mtxPqzPoolExclude` ([CTR-GOV-34](../../decisions.md#CTR-GOV-34)), which must land before or with this layer; the vectors of §15
+  (PQP-119).
 - **Offers (the layers above):** the entries of §6 with named parameters, checks in order and named errors; their
-  typed structs and pinned typehashes (PQP-109, PQP-110); the statement views of PQP-61; the views, ordered pages and
+  typed structs and pinned typehashes (PQP-109); the direct entry `poolExclude` the router op of PQP-110 forwards to; the statement views of PQP-61; the views, ordered pages and
   events of PQP-42; the payment KEM record space (PQP-80) and the delivery record (PQP-81); the gas figures of §10.
-- **Build when:** the hash generator (PQP-10) is merged; this is the bottom layer (PQP-107). It merges with its tests
+- **Build when:** the hash generator (PQP-10) is merged and the router op of CTR-GOV-34 is merged or lands with this layer; this is the
+  bottom layer (PQP-107). It merges with its tests
   that need no proof; its proof-carrying tests land with the prover layer's merge (owner 2026-12-01, the overview's
   §18 Q10).
 
@@ -589,9 +591,10 @@ one leg (§10): ≈ 14.3 M regular and ≈ 28.5 M state (the 18,560 B ciphertext
 (20,608 B) at `n2560-kmax16384`. Fees: both paid by the link transaction, `fee` to the withdraw's recorded fee
 recipient and `feeL` (in the withdraw's conservation, review A-6's pattern) to the link transaction's.
 
-<a id="PQP-37"></a>**PQP-37 — Exclusion** (`CHAIN_DERIVED`): `mtxPoolExclude(uint64 depositNo, bytes32 ref,
-PqzPoolDigest[] path, bytes32 chainUid)`, by a holder of bit 5 `FREEZE` (`NotHolder`), relayed through the
-`GovernanceRouter` like every governance op (CTR-GOV-28's chain word). Neither `FREEZE` nor `PAUSE` is required on a pool
+<a id="PQP-37"></a>**PQP-37 — Exclusion** (`CHAIN_DERIVED`): `poolExclude(uint64 depositNo, bytes32 ref,
+PqzPoolDigest[] path, bytes32 chainUid)` (the token's direct entry, as `freeze`), by a holder of bit 5 `FREEZE`
+(`NotHolder`), relayed through the `GovernanceRouter`'s op `mtxPqzPoolExclude` ([CTR-GOV-34](../../decisions.md#CTR-GOV-34), PQP-110;
+CTR-GOV-28's chain word). Neither `FREEZE` nor `PAUSE` is required on a pool
 token (owner 2026-11-30): a token without `FREEZE` has no exclusion; the entry checks neither bit's state. Checks:
 `CHAIN_DERIVED`; `ref ≠ 0` (`PoolRefRequired()`); the record not excluded (`PoolAlreadyExcluded()`); where
 `poolAssocStep() = 1`, `path` has 32 siblings and reproduces the current association root from `H_5(label)` at index
@@ -790,7 +793,7 @@ where `FREEZE` holds the value. Withdraw recipients and fee recipients pass the 
 9). **Neither `PAUSE` nor `FREEZE` is required** (owner 2026-11-30); the limits of a token without them are stated
 (reviews A-19, E-5):
 
-- **Without `FREEZE`** the token has no exclusion: only a holder of bit 5 calls `mtxPoolExclude`.
+- **Without `FREEZE`** the token has no exclusion: only a holder of bit 5 calls `poolExclude`.
 - **Without `PAUSE`** an exclusion can be delayed: its path must reproduce the current association root, and every
   deposit moves that root, so the excluded depositor (or anyone) can land one deposit ahead of each attempt
   (`PoolPathMismatch()`), one deposit per attempt, its value recoverable, while the excluded line's notes withdraw.
@@ -894,15 +897,9 @@ A `bytes` member is encoded as EIP-712 encodes `bytes` (`keccak256` of its conte
 `PqzPoolOutput` and `PqzPoolLink` are not typed: their ciphertexts are statement inputs (§7), their openings and bytes
 enter `ctx` through `openingsHash` and `linkHash`.
 
-<a id="PQP-110"></a>**PQP-110 — The exclusion relayed through the GovernanceRouter** (controller call 52: PQP-37 names
-the router path and no op). The router gains one typed op, shaped as CTR-GOV-28's ops and as the Zether design's
-ZAP-25 op: `mtxPqzPoolExclude(MetaTxLib.UAEnvelope e, address target, uint64 depositNo, bytes32 ref, PqzPoolDigest[]
-path, bytes32 chainUid, IUARegistry.UASig auth)`, typehash `UAPqzPoolExclude(bytes32 from,address target,uint64
-depositNo,bytes32 ref,PqzPoolDigest[] path,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32
-mode,address relayer,uint256 fee,address feeRecipient)PqzPoolDigest(uint256 w0,uint256 w1)` (pinned), the chain word
-the last op field before `batch`. It forwards `mtxPoolExclude(depositNo, ref, path, chainUid)` to `target` for the
-signing holder as `mtxFreeze` forwards `freeze`. The array is signed as EIP-712 encodes it (`keccak256` of its
-members' `hashStruct`s) and forwarded inline, so the router builds the signed words and the call apart (the Zether
-design's Codex RR-6 point). The router's generic `mtxSelectors()` stays empty; the node's named dispatch row and its
-`guard.rs` rule (`path` empty or 32 digests), `clientkeys`, every `ua-*` builder and the typed vectors follow; a vector
-pins the digest of an op with 32 distinct siblings through the router.
+<a id="PQP-110"></a>**PQP-110 — The exclusion relayed through the GovernanceRouter** (owner 2026-12-01,
+[CTR-GOV-34](../../decisions.md#CTR-GOV-34), replacing controller call 52). The regulated `freeze` pattern: all logic
+and state are the token's direct entry `poolExclude` (PQP-37); a holder of bit 5 that is no native account relays it only
+by the router's op `mtxPqzPoolExclude`, whose parameters, typehash `UA_PQZ_POOL_EXCLUDE` (`UAPqzPoolExclude`),
+forwarding, node rows and vectors are CTR-GOV-34's. This layer defines no relay path of its own; `poolExclude` is on no
+`mtxSelectors()` or `_uaAllowed` list of the token; the router release carrying the op lands before or with this layer.

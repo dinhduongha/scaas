@@ -6,7 +6,7 @@ privacy (§13), the vectors (§15) and the controller calls. Rule ids and sectio
 PQZ ≠ Zether.
 
 - **Consumes (the layer below):** the [contract](2026-11-30-pqz-anonymity-contract.md)'s typed structs and typehashes
-  (PQP-109, PQP-110), its purposes and signer checks (§6: `PURPOSE_PQZ_POOL`, `UAPqzHolder`), op 1's `PqzAuth`, the
+  (PQP-109) and the router op of [CTR-GOV-34](../../decisions.md#CTR-GOV-34), its purposes and signer checks (§6: `PURPOSE_PQZ_POOL`, `UAPqzHolder`), op 1's `PqzAuth`, the
   payment KEM record (PQP-80) and the delivery record (PQP-81); the [prover](2026-11-30-pqz-anonymity-prover.md)'s
   `pqz-stmt` builders and `pqz-ffi` `prove` per op 8–14 (PQP-111); the verifier-service request
   (`PqzVerifyRequest`, VS-2, VS-3); the vectors (PQP-119).
@@ -92,7 +92,7 @@ struct that binds `proofHash` only after the proof exists.
 | public deposit | `PqzPoolPublicDeposit` | `PURPOSE_PQZ_POOL` | the depositor, a CTR-PQZ-12 holder | PQP-24 |
 | ragequit | `PqzPoolRagequitAuth` | `PURPOSE_PQZ_POOL` | the deposit record's depositor, a CTR-PQZ-12 holder | PQP-30 |
 | ASP root | `PqzPoolAspRoot` | `PURPOSE_PQZ_POOL` | `aspUA`, a CTR-PQZ-12 holder | PQP-38 |
-| exclusion, relayed | `UAPqzPoolExclude` | the router's (CTR-GOV-28) | a holder of bit 5 `FREEZE`, any kind the registry authorizes | PQP-37, PQP-110 |
+| exclusion, relayed | `UAPqzPoolExclude` | the router's (CTR-GOV-28) | a holder of bit 5 `FREEZE`, any kind the registry authorizes | PQP-37, CTR-GOV-34 |
 | payment KEM version | `UAPaymentKemRecord` with family 2 | `PURPOSE_PAYMENT_KEM` | the UA itself, any kind that signs `uaMessage` | PQP-80 (ZAP-54) |
 | custody attestation of a group deposit or KEM version | `PqzPoolCustody(bytes32 msig,bytes32 member,uint8 role,bytes32 recordDigest)` in the registry's portable domain, `role` 1 the deposit (`recordDigest` its signed digest: the `PqzAuth` or `PqzPoolPublicDeposit` digest), 2 the family-2 KEM record | `PURPOSE_PQZ_POOL` | the building member, as itself (as it signs `acceptMembership`) | PQP-90 (controller call 53) |
 | a verifier request (`OFFCHAIN`) | `PqzVerifyRequest` | `PURPOSE_PQZ_VERIFY_REQUEST` | by class, PQP-113 | VS-2, VS-3, PQP-104 |
@@ -146,7 +146,7 @@ fee (`fee`, `feeB`, `feeL`) and its recipient, the relayer, the number of transa
 link; three, PQP-36), under `CREATOR` the kept or passed change, and PQP-93's terminal-spend statement.
 
 <a id="PQP-115"></a>**PQP-115 — The signer's surface and its wrappers.** `ua-rs` exports, under its `pqz` feature and
-per set (`pqz-set-<set>`): the builders and digests of every struct of PQP-109 and PQP-110 and of `PqzPoolCustody`; the
+per set (`pqz-set-<set>`): the builders and digests of every struct of PQP-109, of `UAPqzPoolExclude` (CTR-GOV-34) and of `PqzPoolCustody`; the
 signing calls of PQP-112 and PQP-113 on a key handle; the payment request's issuance check (PQP-90's same-seed and
 bundle checks) and the payer's checks (PQP-92); the delivery's seal and open; the proving calls of PQP-112; the
 verdict assembly (PQP-99). Every signer wrapper (`ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`,

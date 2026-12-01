@@ -72,11 +72,12 @@ reviewed clean, and none built while its file is missing: (1) the contract (EVM)
 node and the verifier service are side services, each built in its own round against its own spec
 ([ARCH-POS-35](../../decisions.md#ARCH-POS-35)); the vectors (PQP-119) and operations (PQP-120) cross every layer.
 The contract layer merges with its tests that need no proof; its proof-carrying tests (§15's contract tests that need
-proofs or the Rust statement builder) land with the prover layer's merge (owner 2026-12-01, §18 Q10 = (a)).
+proofs or the Rust statement builder) land with the prover layer's merge (owner 2026-12-01, §18 Q10 = (a)). The GovernanceRouter's exclusion op
+([CTR-GOV-34](../../decisions.md#CTR-GOV-34)) lands before or with the contract layer.
 
 | Layer | Covered by (or PLANNED: reason) |
 |---|---|
-| contract: EVM | [contract](2026-11-30-pqz-anonymity-contract.md): PQP-1 … PQP-9, PQP-20 … PQP-42, PQP-60, PQP-61, §10's rows, PQP-70, PQP-71, PQP-80, PQP-81, PQP-109, PQP-110 |
+| contract: EVM | [contract](2026-11-30-pqz-anonymity-contract.md): PQP-1 … PQP-9, PQP-20 … PQP-42, PQP-60, PQP-61, §10's rows, PQP-70, PQP-71, PQP-80, PQP-81, PQP-109, PQP-110 (linking the router op of [CTR-GOV-34](../../decisions.md#CTR-GOV-34)) |
 | contract: Soroban, Solana, NEAR, Algorand, Move (Aptos, Sui), TON, Cosmos | PLANNED, [PQP-108](2026-11-30-pqz-anonymity-contract.md#PQP-108): no family but EVM has a PQZ kind; each takes these rules in its own PQZ round |
 | prover: `pqz-core` (`params/sets`, `pqzh`, `stmt`, `ffi`, `ffi/offchain`) and the precompile `pqz-core/nethermind` | [prover](2026-11-30-pqz-anonymity-prover.md): PQP-40, PQP-41, §7's relations, PQP-50 … PQP-53, PQP-111; the hash PQP-10 … PQP-12 (here) |
 | prover: `zether-prover` | N/A: no Zether code (PQZ ≠ Zether) |
@@ -493,7 +494,7 @@ byte rows it generates, `pqz-core`'s generator for statements and proofs:
 |---|---|---|
 | the hash per set and `hashMatrix` (permutations, compressions, sponges per tag with their domains, roots, the empty root, the index bounds) | the hash generator of PQP-10 (`pqz-core/params/sets/`, its `--check`) | `pqzh`, `pqz-stmt`, the Solidity hash libraries (forge), `clientkeys`, `ua-rs`, the SDK |
 | derivations: `π`, `pk_pool`, labels, PQP-90's field elements, the creator memo key, PQP-64's `seed_out` and leg seed, the link's `ρ_l` and its group seed, `wMemo`'s pad, the step-1 recovery rows | `clientkeys` | `ua-rs`, the SDK, forge (`π`, `pk_pool`, labels) |
-| typed data: every type string, typehash and digest of PQP-109 and PQP-110, every `ctx`, the folded `memoHash` of step 1, `PqzVerifyRequest` per pool class, the custody attestation of PQP-112 | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, the node, `scaas-pqz-verifier`, forge |
+| typed data: every type string, typehash and digest of PQP-109 and of the router op of CTR-GOV-34, every `ctx`, the folded `memoHash` of step 1, `PqzVerifyRequest` per pool class, the custody attestation of PQP-112 | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, the node, `scaas-pqz-verifier`, forge |
 | statements and proofs per op, set and variant, `max_proof_len` per relation, set and matrix (§10), the self-test pairs and digest (PQP-51) | `pqz-core`'s vector generator, cross-checked by `pqz_kat.py --check` | `pqzh` / `pqz-ffi`, the precompile, `scaas-pqz-verifier`, the node, forge, the SDK |
 | delivery records and creator memos (fixed KEM test keys, AEAD) and their malformed forms; the payment request and its payout-key bundle | `clientkeys` | `ua-rs`, every `ua-*`, the SDK |
 | the negatives of each row above | that row's generator | every reader of the row |
@@ -717,8 +718,9 @@ sequenceDiagram
     the old job then `consumed` (G6), never `dead` for it, the deposit reconciled from the final event; the node spec
     carries the route (Codex R5-4, R6-1, R6-2, R7-3, R7-6; PQP-91, PQP-94).
 
-52. The exclusion's router op `mtxPqzPoolExclude` with `UAPqzPoolExclude`, shaped as the Zether design's ZAP-25 op and
-    CTR-GOV-28's ops, filling the gap PQP-37 left (it named the router path, no op) (PQP-110).
+52. Replaced by the owner's ruling of 2026-12-01, [CTR-GOV-34](../../decisions.md#CTR-GOV-34): exclusion follows the
+    regulated `freeze` pattern, the token's direct entry `poolExclude` (PQP-37, renamed from `mtxPoolExclude`) relayed
+    by the GovernanceRouter's op `mtxPqzPoolExclude`, specified in the router's own rules (PQP-110).
 53. The group custody attestation as a PQZ struct of its own, `PqzPoolCustody`, with ZAP-53's fields, under
     `PURPOSE_PQZ_POOL` (PQP-90 took "ZAP-53's"; one struct per design keeps PQZ and Zether apart) (PQP-112).
 54. The SDK's own refusal names (PQP-116) and the split of the vector rows by generator (PQP-119).
@@ -1177,7 +1179,8 @@ Codex review unless marked) it came from.
   with their `LinkClosure` pins (PQP-4); the layout pin of `scaas.pqz.pool`; the size-gate rows, measured before a plan
   (§2); `typed_ops.json`, `selector_audit.json`, `mtxSelectors` and `_uaAllowed` (PQP-94).
 - **Registry release:** the payment KEM record space with family 2 (PQP-80; ZAP-54's record, one release for both
-  designs). **GovernanceRouter release:** the exclusion op of PQP-110.
+  designs). **GovernanceRouter release:** `mtxPqzPoolExclude` ([CTR-GOV-34](../../decisions.md#CTR-GOV-34)) with its
+  size-gate row, before or with the contract layer.
 - **Chains:** the precompile's ops 8–14 and their chainspec price rows (PQP-50, PQP-53) in a Nethermind plugin release
   whose start-up id check knows the pool ids (PQP-51); a token is created only where op 13's self-test passes (PQP-2).
   The design follows PQZ's status per EVM chain ([chain-support](../../networks/chain-support.md) §3): where the owner
@@ -1199,7 +1202,7 @@ Codex review unless marked) it came from.
   | `mtxPoolWithdrawHidden` | `C`, `U`, opening token |
   | `mtxPoolWithdrawStepA`, `mtxPoolWithdrawStepB`, `mtxPoolLink` | `A`, `C`, `L`, `U`, opening token, verification path and verifier shape |
   | `mtxPoolRagequit` | payout public or hidden, `C`, opening token, depositor key class |
-  | `mtxPoolExclude` (direct and by PQP-110's op), `mtxPoolPostAspRoot` | `poolAssocStep()`, signer key class |
+  | `poolExclude` (direct, and by the router's `mtxPqzPoolExclude`), `mtxPoolPostAspRoot` | `poolAssocStep()`, signer key class |
   | the token's creation with the property; the family-2 payment KEM record | per set |
 
   Until a row is measured the SDK quotes by its estimate rule (PQP-118); a pin moves only with old → new figures in the

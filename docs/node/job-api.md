@@ -539,7 +539,7 @@ simulation.** Status: **SPECIFIED**.
   | `mtxPoolRagequit` (PQP-30) | `call`, direct | `poolAuth` in `args` (no nonce in its struct) | `proof`, `pqz_verdict` | `r.validUntilBlock` | `poolNullifier(nf)` |
   | `mtxPoolDepositPublic` (PQP-24) | `ua_metatx`, the pool token | `poolAuth` of `depositor` | none | `d.validUntilBlock` | the UA nonce `(depositor, batch, nonce)` |
   | `mtxPoolPostAspRoot` (PQP-38) | `ua_metatx`, the pool token | `auth` of `aspUA` | none | `a.validUntilBlock` | the UA nonce `(aspUA, batch, nonce)` |
-  | `mtxPoolExclude` (PQP-37) | `ua_metatx` on the chain's `GovernanceRouter` ([NODE-JOB-19](#NODE-JOB-19)); never a token row, the lane holds no role | the `FREEZE` holder's router op | none | none (`valid_until_block` NULL: the entry carries no block bound; the router op's signed `validUntil` is its time bound) | the router op's nonce |
+  | `mtxPqzPoolExclude` ([CTR-GOV-34](../decisions.md#CTR-GOV-34)), forwarding to the token's direct entry `poolExclude` (PQP-37) | `ua_metatx` on the chain's `GovernanceRouter` ([NODE-JOB-19](#NODE-JOB-19)); never a token row, the lane holds no role | the `FREEZE` holder's router op | none | none (`valid_until_block` NULL: the entry carries no block bound; the router op's signed `validUntil` is its time bound) | the router op's nonce |
 
   The `call` rows need the namespace's `allow_call` ([NODE-JOB-09](#NODE-JOB-09)); the pool token keeps its own replay
   protection by these records. Pin: step 1 on an `OFFCHAIN` pool token as `{kind: "ua_metatx", payload: {op: {entry:

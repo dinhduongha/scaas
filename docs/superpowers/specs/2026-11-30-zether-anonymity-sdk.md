@@ -114,7 +114,7 @@ pre-checks nothing the contract enforces, and refuses on its own, with zero send
 | scanning | `zether_anon_scan`, `zether_anon_notes` | token | notes and their states (ZAP-78) | — |
 | a replacement opening | `zether_anon_import_opening` (payee), `zether_anon_resend_opening` (payer) | token, the opening or the delivery's position | the merged note; the bytes for any off-chain channel | `OpeningRefused` (local only, ZAP-54) |
 | payment KEM version | `zether_anon_publish_kem` | own UA, version | operation (ZAP-54) | — |
-| issuer and ASP | `admin::zether_anon_exclude`, `admin::zether_anon_set_asp_root` | token, label, `ref` (the siblings from state); root and `seq` | operation (direct, or the router's `mtxPoolExclude`) | — |
+| issuer and ASP | `admin::zether_anon_exclude`, `admin::zether_anon_set_asp_root` | token, label, `ref` (the siblings from state); root and `seq` | operation (direct, or the router's `mtxZetherPoolExclude`) | — |
 | auditor | `zether_anon_audit_scan` | token | deposit and payout amounts, each withdraw's label under the link (ZAP-40), the hidden credits' copies (ZAP-13) | — |
 
 <a id="ZAP-78"></a>**ZAP-78 — Records, reads and quotes.** **Kept** in the open profile's sealed store, never in clear:

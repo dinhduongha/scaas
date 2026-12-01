@@ -832,7 +832,7 @@ does not match):
 | scanning | `pqz_anon_scan`, `pqz_anon_notes` | token | notes and their states (PQP-117) | — |
 | a replacement opening | `pqz_anon_import_opening` (payee), `pqz_anon_resend_opening` (payer: the opening sealed to the request's custody version, PQP-39) | token, the opening or the delivery's position | the merged note; the bytes for any off-chain channel | `OpeningRefused` (local only, PQP-92) |
 | payment KEM version | `pqz_anon_publish_kem` | own UA, version | operation (PQP-80) | — |
-| issuer and ASP | `admin::pqz_anon_exclude`, `admin::pqz_anon_post_asp_root` | token, deposit number and `ref`; root | operation (direct, or PQP-110's op) | — |
+| issuer and ASP | `admin::pqz_anon_exclude`, `admin::pqz_anon_post_asp_root` | token, deposit number and `ref`; root | operation (direct, or the router's `mtxPqzPoolExclude`, CTR-GOV-34) | — |
 | auditor | `pqz_anon_audit_scan`, `pqz_anon_audit_export`, `pqz_anon_audit_import` | token; the export | amounts, endpoints and links read; the three unread cases of PQP-36 | — |
 
 <a id="PQP-117"></a>**PQP-117 — Records, scanning and reads.** **Kept** in the open profile's sealed store, never in

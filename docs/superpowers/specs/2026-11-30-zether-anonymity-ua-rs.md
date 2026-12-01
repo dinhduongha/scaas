@@ -102,7 +102,7 @@ hashes only after the proofs and Σ links exist (§5's two digests).
 | public deposit | `ZetherPoolDepositPublic` | `PURPOSE_ZETHER_POOL` | the depositor: any registered SIGNING UA or `msig` (an ML-DSA kind only through the registry's cache or a precompile) | ZAP-17 |
 | ragequit | `ZetherPoolRagequit`, nesting its statement | `PURPOSE_ZETHER_POOL` | the label's recorded depositor; in the cooperative exit the note's owner proves and the depositor signs | ZAP-22 |
 | ASP root | `ZetherPoolAspRoot` | `PURPOSE_ZETHER_POOL` | `aspUA`, a registered UA | ZAP-26 |
-| exclusion, relayed | `UAPoolExclude` | the router's (CTR-GOV-28) | a holder of bit 5 `FREEZE` | ZAP-25 |
+| exclusion, relayed | `UAZetherPoolExclude` | the router's (CTR-GOV-28) | a holder of bit 5 `FREEZE` | ZAP-25, CTR-GOV-34 |
 | payment KEM version | `UAPaymentKemRecord` with family 1 | `PURPOSE_PAYMENT_KEM` | the UA itself, any kind that signs `uaMessage`, a Zether UA's Schnorr included | ZAP-54 |
 | custody attestation | `ZetherPoolCustody` | `PURPOSE_ZETHER_POOL` (a native member: the typed digest) | the building member, as itself | ZAP-53 |
 | withdraws (both entries) | none: their authority is the proof of `nk` (ruling 5) | — | — | ZAP-20, ZAP-62 |
@@ -137,7 +137,7 @@ transfer and that the rest of the note leaves the pool in the same transaction (
 public withdraw of a known value, a recipient linked to the depositor), and ZAP-69's terminal-spend statement.
 
 <a id="ZAP-76"></a>**ZAP-76 — The signer's surface and its wrappers.** `ua-rs` exports, under its `zether` feature: the
-builders and both digests of every struct of §5 and of `UAPoolExclude` and `ZetherPoolCustody`; the signing calls of
+builders and both digests of every struct of §5 and of `UAZetherPoolExclude` and `ZetherPoolCustody`; the signing calls of
 ZAP-74 on a key handle; the payment request's issuance check (ZAP-53's same-seed check) and the payer's checks
 (ZAP-54, ZAP-55); the delivery's seal and open; the proving calls of ZAP-74. Every signer wrapper (`ua-c`, `ua-cxx`,
 `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`, `ua-dart-frb`) adds the builders, digests and signing calls beside its

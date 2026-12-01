@@ -10,11 +10,13 @@ section numbers are the design's, unchanged. Zether ≠ PQZ.
   circuits, their public-input order and the verifiers' rules (ZAP-27 … ZAP-37, ZAP-64), the Σ links and opening PoKs
   with their transcripts (ZAP-38 … ZAP-40, ZAP-65, ZAP-67, ZAP-70) and the verifying keys and CP bases from the setup
   (ZAP-41 … ZAP-43, ZAP-9); the Zether token, transfer verifier and `ZetherLib` (CTR-ZTH-*, with §2's changes); the
-  registry's `requireAuthorized` (CTR-UA-*) and the GovernanceRouter (CTR-GOV-28); the vectors (ZAP-79).
+  registry's `requireAuthorized` (CTR-UA-*) and the GovernanceRouter (CTR-GOV-28) with its op `mtxZetherPoolExclude`
+  ([CTR-GOV-34](../../decisions.md#CTR-GOV-34)), which must land before or with this layer; the vectors (ZAP-79).
 - **Offers (the layers above):** the entries of §5 with named parameters, checks in order and named errors, their
   statement and signed structs with pinned typehashes (the type strings in §5), the views and ordered pages of ZAP-66,
   the events, the payment KEM record space (ZAP-54) and the delivery record (ZAP-55); the gas figures of §10.
-- **Build when:** this is the bottom layer (ZAP-71). It merges with its tests that need no proof; its verifying-key
+- **Build when:** this is the bottom layer (ZAP-71), with the router op of CTR-GOV-34 merged or landing with it. It
+  merges with its tests that need no proof; its verifying-key
   libraries and proof-carrying tests land with the prover layer's merge (owner 2026-12-01, the overview's §17 Q6).
 
 ## 3. The token property and its creation options (SPECIFIED)
@@ -463,19 +465,11 @@ it, stops deposits and withdraws and leaves exclusion open (ZAP-45), in the orde
 exclusion can be delayed by deposits that keep its association path stale, a stated limit of such a token (owner
 2026-11-30, revised). `poolExclude` checks neither bit's state: it runs paused or not (on a quiet pool the path is not
 raced; call 28), and its authority is `freeze`'s pair of checks above. **Relayed** as every
-governance action is, by a typed op of `GovernanceRouter` (the router forwards no arbitrary call; it has `mtxFreeze` for
-`freeze`): `mtxPoolExclude(MetaTxLib.UAEnvelope e, address target, bytes32 label, bytes32 ref, bytes32[32] siblings,
-bytes32 chainUid, IUARegistry.UASig auth)`, typehash `UAPoolExclude(bytes32 from,address target,bytes32 label,bytes32
-ref,bytes32[32] siblings,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address
-relayer,uint256 fee,address feeRecipient)` (pinned), the word the last op field before `batch` as CTR-GOV-28's ops,
-forwarded as the entry's trailing argument. **Signed and forwarded bytes differ** (Codex RR-6): EIP-712 encodes the
-array as one word, `keccak256(abi.encodePacked(siblings))`, while `poolExclude` takes the 32 words inline, so the op
-follows `mtxSetAllowed` (`_uaCall` with the signed words `abi.encode(label, ref, keccak256(abi.encodePacked(siblings)),
-chainUid)` and the call `abi.encodeCall(poolExclude, (label, ref, siblings, chainUid))`), not `mtxFreeze`'s `_ua`, which
-uses one byte string for both. The router's generic `mtxSelectors()` stays empty (every typed op is outside it); the
-router release, the node's named dispatch row in `typed.rs` and its `guard.rs` rule (named fields, `siblings` a fixed
-array of 32 words), clientkeys, every `ua-*` builder and `vectors/typed/` follow; a vector pins the full digest of an
-op with 32 distinct siblings through the router. The holder
+governance action is, only by the `GovernanceRouter`'s op `mtxZetherPoolExclude` (owner 2026-12-01,
+[CTR-GOV-34](../../decisions.md#CTR-GOV-34), the regulated `freeze` pattern: its parameters, typehash
+`UA_ZETHER_POOL_EXCLUDE` (`UAZetherPoolExclude`), the signed and forwarded words, the node rows and the vectors are the
+router's rule; this design defines no relay path of its own, and the router release carrying the op lands before or
+with this layer). The holder
 signs the siblings, so a deposit between signing and inclusion stales the op (`AssociationPathStale`) and it is signed
 again; under `PAUSE` nothing races it. Vectors: direct and relayed exclusion with a sibling chain's word refused
 (`ChainUidMismatch`, nothing written, no grant debited), a stranger `MissingRole` whatever its word, `ref = 0` `RefRequired`, the
