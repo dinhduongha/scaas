@@ -205,7 +205,7 @@ multisig before mainnet; real deployments are recorded in `deployments/<key>.jso
 <a id="build-pins"></a>
 
 <a id="CTR-GEN-01"></a>**CTR-GEN-01** — Contracts have their own CI workflow (`.github/workflows/ci.yml`),
-run on every PR/push that touches `smartcontracts/**` or `scaas-node/**`: (a) forge (foundry-toolchain) with
+run on every PR/push that touches `smartcontracts/**` or `scaas-node/**`: (a) forge (Foundry from `.github/actions/foundry`: the release tarball at its sha256) with
 `lib/` installed and checked by `scripts/vendor.sh` (group `core`, [ARCH-POS-24](../decisions.md#ARCH-POS-24); `scripts/evm_libs.sh`
 wraps it) at pinned commits, each with the sha256 of its files and its git tree id — OpenZeppelin v5.7.0 (`cab19933`),
 forge-std v1.17.0 (`f3dae6e6`), in `vendor/`, `lib/<name>` a link to each — because `lib/` is not committed

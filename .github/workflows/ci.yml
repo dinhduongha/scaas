@@ -349,7 +349,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # legacy_artifacts.py exports the pre-split src (d142b57c) with git archive
-      - uses: foundry-rs/foundry-toolchain@v1
+      - uses: ./.github/actions/foundry
         with:
           version: v1.9.0 # the forge every local build, gas figure and KAT was made with (stable drifts; Amsterdam since F185)
       # lib/ is not committed: vendor.sh installs the pinned commits under vendor/ and links lib/<name> to them
@@ -609,7 +609,7 @@ jobs:
           elif ! grep -q 'did not match any packages' <<<"$out"; then
             echo "$out"; echo "::error::cargo tree failed"; exit 1
           fi
-      - uses: foundry-rs/foundry-toolchain@v1
+      - uses: ./.github/actions/foundry
         with:
           version: v1.9.0
       - name: cargo test
@@ -713,7 +713,7 @@ jobs:
           elif ! grep -q 'did not match any packages' <<<"$out"; then
             echo "$out"; echo "::error::cargo tree failed"; exit 1
           fi
-      - uses: foundry-rs/foundry-toolchain@v1
+      - uses: ./.github/actions/foundry
         with:
           version: v1.9.0 # the forge every local build, gas figure and KAT was made with (stable drifts; Amsterdam since F185)
       - name: Contract libraries for the e2e deploy script
@@ -797,7 +797,7 @@ jobs:
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }} # rustfmt of the root rust-toolchain.toml (1.100.1: rustfmt 1.11.0)
           components: rustfmt
-      - uses: foundry-rs/foundry-toolchain@v1
+      - uses: ./.github/actions/foundry
         with:
           version: v1.9.0
       - uses: actions/setup-node@v7
@@ -900,7 +900,7 @@ jobs:
         run: npm test
       # As zether-prover's ZetherProverCross: the forge test signs through ffi with this job's node_modules (@noble/post-quantum),
       # skipped by the default profile, run here (ua-mtx-liquidity L1d: an mldsa65 UA's two SCaaS inputs within 2^24).
-      - uses: foundry-rs/foundry-toolchain@v1
+      - uses: ./.github/actions/foundry
         with:
           version: v1.9.0
       - name: ML-DSA-65 liquidity plan against the DEX (DexLiquidityMldsa, ffi)
@@ -1039,7 +1039,7 @@ jobs:
         run: WASM_BINDGEN=wasm-bindgen ./wasm-smoke.sh
       - name: wasm build and node smoke, hazmat (the prover in wasm)
         run: ZETHER_HAZMAT=1 WASM_BINDGEN=wasm-bindgen ./wasm-smoke.sh
-      - uses: foundry-rs/foundry-toolchain@v1
+      - uses: ./.github/actions/foundry
         with:
           version: v1.9.0
       - name: prover against the tokens (statement differential)
@@ -1155,7 +1155,7 @@ jobs:
       - name: no signing code in the user-profile build
         if: matrix.cell == 'user-profile'
         run: CAP='' python3 runs/2026-11-27-key-handles-nm.py
-      - uses: foundry-rs/foundry-toolchain@v1
+      - uses: ./.github/actions/foundry
         if: matrix.cell == 'default'
         with:
           version: v1.9.0
@@ -1974,7 +1974,7 @@ jobs:
         with:
           sdk: 3.14.1
       # the Dart test's e2e smoke runs a local anvil
-      - uses: foundry-rs/foundry-toolchain@v1
+      - uses: ./.github/actions/foundry
         if: matrix.lang == 'dart'
         with:
           version: v1.9.0
