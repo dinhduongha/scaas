@@ -2039,6 +2039,13 @@ async fn a_refusal_is_cut_and_cleaned_on_read() {
         t.sdk.op().refusal(op.clone()).await.unwrap().as_deref(),
         Some("sendllaxy")
     );
+    // review R4-E-1: the Arabic letter mark and the line and paragraph separators (a forged second log line)
+    row.refusal = Some("a\u{061c}b\u{2028}forged\u{2029}c".into());
+    state::put(&t.sdk, &row).await.unwrap();
+    assert_eq!(
+        t.sdk.op().refusal(op.clone()).await.unwrap().as_deref(),
+        Some("abforgedc")
+    );
     row.refusal = Some(format!(
         "\u{1b}]52;c;x\u{7}{}",
         "a".repeat(state::REFUSAL_MAX * 4)

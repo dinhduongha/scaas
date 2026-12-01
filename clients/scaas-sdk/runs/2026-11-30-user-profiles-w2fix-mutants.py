@@ -441,6 +441,16 @@ MUTANTS += [
         "r=$?; git checkout -- runs/2026-12-01-user-profiles-x2-nethermind-rows.txt; exit $r",
         "panicked at tests/e2e.rs",
     ),
+    (
+        "R4-E-1: the line and paragraph separators kept",
+        [(RE, "                | '\\u{2028}'..='\\u{202e}'\n", "                | '\\u{202a}'..='\\u{202e}'\n")],
+        "cd clients/scaas-rpc && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j1 --lib endpoint_text_is_capped",
+    ),
+    (
+        "R4-E-1: the Arabic letter mark kept",
+        [(RE, "                | '\\u{061c}'\n", "")],
+        lib("a_refusal_is_cut_and_cleaned_on_read"),
+    ),
     # owner 2026-12-01 (the tree-creation ruling, option (a)): the tree creation and its pieces quoted from the tree rows
     (
         "TC-a: a measured figure not used (the estimate, whole)",

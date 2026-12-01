@@ -8,12 +8,37 @@ use crate::endpoint::redact_urls;
 /// The most bytes of an endpoint's own text an error or a log line keeps (CLI-RPC-11, F21).
 pub const TEXT_MAX: usize = 256;
 
-/// Whether an endpoint's character may be shown: no control character (Cc) and none of the format characters that reorder
-/// or hide text (review R3-E-1: zero-width U+200B-U+200F, the bidirectional embeddings and overrides U+202A-U+202E, the word
-/// joiner and isolates U+2060-U+2069, U+FEFF).
+/// Whether an endpoint's character may be shown: no control character (Cc), no format character (Cf: they reorder, hide or
+/// join text; reviews R3-E-1, R4-E-1) and no line or paragraph separator (Zl, Zp: a forged second log line). The Cf set as
+/// Unicode 16.0 lists it: U+00AD, U+0600-U+0605, U+061C, U+06DD, U+070F, U+0890-U+0891, U+08E2, U+180E, U+200B-U+200F,
+/// U+202A-U+202E, U+2060-U+2064, U+2066-U+206F, U+FEFF, U+FFF9-U+FFFB, U+110BD, U+110CD, U+13430-U+1343F,
+/// U+1BCA0-U+1BCA3, U+1D173-U+1D17A, U+E0001, U+E0020-U+E007F; with U+2028, U+2029.
 pub fn shown_char(c: char) -> bool {
     !c.is_control()
-        && !matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}')
+        && !matches!(
+            c,
+            '\u{00ad}'
+                | '\u{0600}'..='\u{0605}'
+                | '\u{061c}'
+                | '\u{06dd}'
+                | '\u{070f}'
+                | '\u{0890}'..='\u{0891}'
+                | '\u{08e2}'
+                | '\u{180e}'
+                | '\u{200b}'..='\u{200f}'
+                | '\u{2028}'..='\u{202e}'
+                | '\u{2060}'..='\u{2064}'
+                | '\u{2066}'..='\u{206f}'
+                | '\u{feff}'
+                | '\u{fff9}'..='\u{fffb}'
+                | '\u{110bd}'
+                | '\u{110cd}'
+                | '\u{13430}'..='\u{1343f}'
+                | '\u{1bca0}'..='\u{1bca3}'
+                | '\u{1d173}'..='\u{1d17a}'
+                | '\u{e0001}'
+                | '\u{e0020}'..='\u{e007f}'
+        )
 }
 
 /// `s` as it may appear in an error or a log line: each `scheme://…` token `<url>`, control and format characters removed
@@ -264,6 +289,20 @@ mod tests {
         assert_eq!(
             endpoint_text("pay\u{202e}lab\u{2066}x\u{2069}\u{200b}y\u{feff}z\u{200f}"),
             "paylabxyz"
+        );
+        // review R4-E-1: every format character (Cf: the Arabic letter mark, the soft hyphen, the Mongolian vowel separator,
+        // the tags, the interlinear annotation and musical format marks) and the line and paragraph separators (Zl, Zp);
+        // the control, letters of a right-to-left script kept
+        assert_eq!(
+            endpoint_text(
+                "a\u{061c}b\u{2028}c\u{2029}d\u{00ad}e\u{180e}f\u{e0041}g\u{fff9}h\u{1d173}i\u{0600}j\u{2064}k\u{206f}l\u{13430}m\u{0890}n"
+            ),
+            "abcdefghijklmn"
+        );
+        assert_eq!(
+            endpoint_text("\u{0627}\u{0644}\u{0639}"),
+            "\u{0627}\u{0644}\u{0639}",
+            "control"
         );
         assert_eq!(
             endpoint_text("at https://h.example/v3/KEY now"),
