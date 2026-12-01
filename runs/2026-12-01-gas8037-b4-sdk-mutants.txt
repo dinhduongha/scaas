@@ -3,3 +3,4 @@ the margin on the whole again | killed | CAPPED_MEM=3G ../../scripts/capped carg
 the state part dropped | killed | CAPPED_MEM=3G ../../scripts/capped cargo test --locked --features pqchat-records --lib -- op::
 the state part with the margin | killed | CAPPED_MEM=3G ../../scripts/capped cargo test --locked --features pqchat-records --lib -- op::
 3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# retired 2026-12-01: B-4 reverted by the owner (ARCH-POS-33); the rows above record 9d695b023

@@ -709,8 +709,10 @@ async fn tx_cap_holds_the_regular_part() {
     let path = SubmitPath::SelfRelay { payer: payer(&t) };
     let q = t.sdk.op().quote(p.clone(), path.clone()).await.unwrap();
     assert_eq!(q.regular_gas, 1 << 24, "the regular bound at the cap");
-    // B-4 (owner 2026-11-30, gas-8037 T4): the margin on the regular part only, the state part as measured
-    assert_eq!(q.gas_limit, (1 << 24) + (15_000_000 - at));
+    assert_eq!(
+        q.gas_limit,
+        gas::with_margin(15_000_000 + 21_000 + 64 * len)
+    );
     assert!(q.gas_limit > 1 << 24, "a gas limit above the cap");
     // the block gas limit holds the whole gas limit
     t.chain.lock().unwrap().block_gas_limit = q.gas_limit - 1;
@@ -1429,11 +1431,9 @@ async fn an_operation_without_a_gas_row_is_gas_unquoted() {
             .unwrap()
             .sig_bytes;
         assert_eq!(sig, 96);
-        // B-4 (owner 2026-11-30, gas-8037 T4): the margin on the regular part only, the state part as measured
-        let reg = row.regular.unwrap_or(row.gas);
         assert_eq!(
             q.gas_limit,
-            gas::with_margin(reg + 21_000 + 64 * (len + sig)) + (row.gas - reg)
+            gas::with_margin(row.gas + 21_000 + 64 * (len + sig))
         );
         assert_eq!(
             (q.gas, q.gas_from),
@@ -1483,11 +1483,9 @@ async fn a_newly_measured_entry_quotes_from_the_reference_table() {
             .find(|v| v.signer == 0)
             .unwrap()
             .sig_bytes;
-        // B-4 (owner 2026-11-30, gas-8037 T4): the margin on the regular part only, the state part as measured
-        let reg = row.regular.unwrap_or(row.gas);
         assert_eq!(
             q.gas_limit,
-            gas::with_margin(reg + 21_000 + 64 * (len + sig)) + (row.gas - reg)
+            gas::with_margin(row.gas + 21_000 + 64 * (len + sig))
         );
         assert_eq!(q.gas_from, Some(GasSources::both(GasFrom::Reference)));
     }

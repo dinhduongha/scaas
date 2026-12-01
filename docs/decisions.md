@@ -1368,10 +1368,12 @@ The round `gas-8037` carries it out:
 - **512 sessions with ML-DSA-87 authors (owner 2026-11-30):** the worst Adds commit (a reached tree, 32 admins replaced,
   4,124 B of info) is 17.03 M regular at 20 changes, over 2^24; the contract keeps 20 for 512, and the SDK splits such a
   commit into commits of at most 16 Adds (the 2a rule: Adds over the per-transaction cap are split by the SDK).
-- **The margin on the regular part (owner 2026-11-30, the user-profiles wave-2 review B-4, moved to this round's T4):** on
-  a row with a regular / state split the SDK's 50 % margin covers the regular part only and the state part is quoted as
-  measured (EIP-8037's state gas is fixed by the bytes stored at the constant CPSB 1,530, part 3b (C)); a row without a
-  split keeps the margin on the whole. BUILT on branch `gas-8037` (`scaas-sdk` `op/gas.rs` `with_calldata`), UNAUDITED.
+- **The SDK's margin on both parts (owner 2026-12-01, owner: yes; B-4 of 2026-11-30 reverted):** the SDK's 50 % margin
+  covers the whole figure, regular and state, as before B-4. A forge-measured state-gas figure is not what a node
+  charges: under B-4 (margin on the regular part only, the state part as measured) the PQZ shield of the M20 run on the
+  local Nethermind copy was quoted 624,324 (regular 330,324 + the row's state 294,000) and used 656,790 gas, so its
+  simulation was refused; with the margin on both parts it is quoted 771,324. So a quote keeps its margin on both parts.
+  B-4 was built in `9d695b023` and reverted on branch `gas-8037`, UNAUDITED.
 - **The splits re-evaluated on the figures (plan T5, controller calls on T2's measurements, gas-8037 2026-12-01; owner:
   no):** each split operation against the two limits (regular ≤ the transaction cap, regular + state ≤ the block), by
   `runs/2026-11-30-gas8037-measure-summary.txt`; no rule needed changing, as each rule below already decides by those
@@ -1400,7 +1402,7 @@ The round `gas-8037` carries it out:
 **Status.** SPECIFIED; the round runs on branch `gas-8037`: tasks 1 and 2 done; of the contract release, `groupMode` 2 and
 the tree's size per session (with `TREE_CHANGES_MAX` 8 at 1,024 and the ML-DSA-87 refusal), `PqzAuth.proofHash` and
 `addPathList` in pages BUILT with their clients and vectors, UNAUDITED; no combined entry was missing (T2's findings); the
-TreeKEM rows regenerated and B-4 BUILT (T4), the reference table unchanged; the splits re-evaluated with no rule changed
+TreeKEM rows regenerated (T4; B-4 built, then reverted by the owner 2026-12-01), the reference table unchanged; the splits re-evaluated with no rule changed
 (T5); the node's two limits checked, already BUILT (T6); the round-end matrix (T7) PLANNED (the plan's resume point).
 **Why.** The SDK held whole estimates to 2^24 where only regular gas is capped (the user-profiles W8 e2e on anvil 1.9.0:
 a UA registration of 5.998 M regular + 15.23 M state refused), and every figure pinned before EIP-8037's state gas was

@@ -2,7 +2,9 @@
 """gas-8037 T4 (ARCH-POS-33, B-4, owner 2026-11-30): the SDK's margin on the regular part only. Each mutant breaks one part
 of `op/gas.rs` `with_calldata`, killed by the SDK's op tests through scripts/capped (runs/mutants_lib.py on
 scripts/mutant_guard.py: baseline first, every file restored byte for byte, a target differing from HEAD refused):
-python3 runs/2026-12-01-gas8037-b4-sdk-mutants.py check | run [name ...]"""
+python3 runs/2026-12-01-gas8037-b4-sdk-mutants.py check | run [name ...]
+RETIRED (owner 2026-12-01, ARCH-POS-33): B-4 is reverted, the margin covers both parts again; its targets are gone, so
+this runner refuses to run. Kept with its record (the .txt beside it, 3 / 3 killed at 9d695b023)."""
 
 import sys
 from pathlib import Path
@@ -25,4 +27,5 @@ MUTANTS = [
 ]
 
 if __name__ == "__main__":
+    sys.exit("retired: B-4 reverted (owner 2026-12-01)")
     main("b4-sdk", MUTANTS, prefix="2026-12-01-gas8037")

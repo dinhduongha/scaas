@@ -11,3 +11,5 @@ m20 pqz: e2e_pqz_debit_on_a_node | ee97384f6 | 101 | the shield quoted 624,324 (
 m20 control (regular over 2^24) | ee97384f6 | 0 | estimate refused, a 30 M limit stops at 16,777,216
 p8 (Nethermind copy, runs/2026-11-27-treekem-pathless-nethermind.sh) | ee97384f6 | 101 | chain_tree_pathless_rows, chain_tree_bound, chain_tree_session GasAboveTxCap, as in the 2026-11-27 record (createSession 16,105,345 -> 16,166,979 gasUsed; commit 13,175,717 -> 13,177,179)
 scaas-cli: cargo test --test cli (after the exclusion, 7e91d921e) | 7e91d921e | 0 | 37 passed; clippy --features dev-chain-profiles clean
+B-4 reverted (owner 2026-12-01): scaas-sdk cargo test --features pqchat-records --lib | b0068f107+revert | 0 | 179 passed; clippy --all-targets --features pqchat-records clean
+m20 pqz after the revert: e2e_pqz_debit_on_a_node | b0068f107+revert | 0 | 1 passed: the shield quoted 771,324 (regular 330,324), used 656,773; prepare_acc used 23,176,688; mtxConfidentialTransferSingle quoted 46,490,076 (regular 13,778,076), used 27,078,413

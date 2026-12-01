@@ -192,10 +192,9 @@ entry's calldata from `ua-rs`. A signed operation handed off to its payee is sel
 so the gas limit covers both; owner 2026-11-19; measured with the registry, the router and the release envs as a real deploy configures
 them, G4): a base row for (entry, domain kind, fresh lane), with an optional per-byte part for an input that grows (ruling B), a saved record's `save`, a fee's `fee_extra` (owner 2026-11-19, rulings 1 and 3; a wrap-in entry's measured against a signer who already holds units, A6) and, once when either party the entry debits is a derived UA (the signer, or the attached signature's owner: `mtxPayWithPayeeFee`'s payer), the row's `ua_extra` (A1, G1; measured on every variant a derived signer can sign, else the largest measured for the entry, G2), plus a verify row for the signer kind with 64 gas a byte of its `sig_bytes` (ruling 2; every verify row carries it, a row without it is refused as `GasSigBytesMissing`, A4; a variable-length kind's longest or worst case, A5; every kind's verify gas at its worst case, or where that cannot be determined the most expensive of many measurements plus its `margin`, added) and, for `mtxPayWithPayeeFee`'s attached signature (the payer's, A2), its kind's verify gas without its bytes (they are in the unsigned calldata already, A3) or the dearest accepted kind's (ruling 4), each rounded up to 1,000 and each looked up on its
 own in the order the chain's measured rows, the module tables and the SCaaS reference table the chain profile opts in to; without
-both, the app's own figure, one total (at most `max_gas`); then a margin (half the figure; on a row with a regular / state
-split the margin covers the regular part only and the state part is quoted as measured, since EIP-8037's state gas is
-fixed by the bytes stored at the constant CPSB: B-4, owner 2026-11-30, [ARCH-POS-33](../decisions.md#ARCH-POS-33), BUILT
-on branch `gas-8037`, UNAUDITED); the quote carries the figure and names both
+both, the app's own figure, one total (at most `max_gas`); then a margin (half the figure, on the regular and the state
+part alike: a forge-measured state figure is below what a node charges, owner 2026-12-01, [ARCH-POS-33](../decisions.md#ARCH-POS-33),
+which reverts B-4); the quote carries the figure and names both
 sources on every path (owner 2026-11-19, ruling B, the gas-table rulings and part 3b; BUILT in the SDK; the forge measurement, the generator and
 the reference table BUILT for the entries and signer kinds spec §13.3 lists (the confidential, order, `account`, `dex` and
 router entries since item 8), the entries it names unmeasured PLANNED;
