@@ -104,8 +104,8 @@ base=0
 for t in ${X2_TESTS:-chain_tree_bound chain_tree_session chain_tree_pathless_rows e2e_two_instances}; do
     base=$((base + 100))
     case $t in
-    chain_tree_*) args=(--test chain_tree -- --ignored --exact "$t" --nocapture) ;;
-    *) args=(--features "vectors,user-profile" --test e2e -- --ignored --test-threads 1 "$t" --nocapture) ;;
+        chain_tree_*) args=(--test chain_tree -- --ignored --exact "$t" --nocapture) ;;
+        *) args=(--features "vectors,user-profile" --test e2e -- --ignored --test-threads 1 "$t" --nocapture) ;;
     esac
     one=$(mktemp)
     (cd clients/pqchat-core && PQCHAT_ACCOUNT_BASE=$base PQCHAT_CHAIN_RPC=$RPC PQCHAT_CHAIN_BOOK=$COPY/book.json PQCHAT_CHAIN_FUNDER=$PK PQCHAT_GAS_ROWS=1 \
