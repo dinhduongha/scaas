@@ -47,8 +47,8 @@ flowchart BT
     X["`Cross-layer: vectors + clientkeys (ZAP-79); operations: deploy, catalogue, gas rows (ZAP-80)
     not reviewed`"]
     L0["`L0 core mathematics: -core.md
-    Fable L0 review in progress`"]
-    L1["`L1 verification: EIP-2537 on the chain, no file
+    round 1 fixed, re-review pending`"]
+    L1["`L1 verification: EIP-2537 and 0x0f, no file
     nothing to review`"]
     L2["`L2 contract: -contract.md
     round 1 fixed, re-review pending`"]
@@ -88,8 +88,8 @@ flowchart BT
 
 | Layer | File | Sections, rule ids | Spec status | Depends on | Build when | Review status |
 |---|---|---|---|---|---|---|
-| L0 core mathematics (`zether-prover`) | [core](2026-11-30-zether-anonymity-core.md) | §6, §7, §8, §20: ZAP-27 … ZAP-43, ZAP-64, ZAP-65, ZAP-67, ZAP-68, ZAP-70, ZAP-73 | SPECIFIED | — | first | Fable L0 review in progress |
-| L1 verification | — | ruling 12 | no file: EIP-2537 on the chain, no change (no precompile of ours, no verifier service) | — | — | nothing to review |
+| L0 core mathematics (`zether-prover`) | [core](2026-11-30-zether-anonymity-core.md) | §6, §7, §8, §20: ZAP-27 … ZAP-43, ZAP-64, ZAP-65, ZAP-67, ZAP-68, ZAP-70, ZAP-73 | SPECIFIED | — | first | round 1 fixed, re-review pending |
+| L1 verification | — | ruling 12, ZAP-37 | no file: EIP-2537 on the chain, no precompile of ours and no verifier service; the design adds `0x0f` to the precompiles Zether uses, checked at creation | — | — | nothing to review |
 | L2 contract: EVM | [contract](2026-11-30-zether-anonymity-contract.md) | §3, §4, §5, §9, §10, §13 part, §19: ZAP-1 … ZAP-26, ZAP-44 … ZAP-48, ZAP-54, ZAP-55, ZAP-61 … ZAP-63, ZAP-66, ZAP-69, ZAP-72, ZAP-84, ZAP-85 | SPECIFIED | L0 (keys, circuits), EIP-2537; the router op of [CTR-GOV-34](../../decisions.md#CTR-GOV-34) | L0 merged, the router op with it | round 1 fixed (`e03758e49`), re-review pending |
 | L2 contract: other families | [ZAP-72](2026-11-30-zether-anonymity-contract.md#ZAP-72) | ZAP-72 | PLANNED: Soroban with `zether-soroban`; no classical Zether kind elsewhere | — | that round | — |
 | L3 `ua-rs` and the other signers | [ua-rs](2026-11-30-zether-anonymity-ua-rs.md) | §13 part, §21: ZAP-53, ZAP-74 … ZAP-76 | SPECIFIED | L2 (structs), L0 (prove) | L2 merged | not reviewed |
@@ -369,6 +369,7 @@ every layer reads the same rows (AGENTS.md: a reproducer alone is a defect):
 | Poseidon (Grain regeneration, the reference-file equality, the KAT), `hash2` per tag, owner, leaf, nullifier, `ρ′`, trees and roots, `poolId`, `H_pool`, labels | `zether-prover`'s vector generator | `zether-prover`, the Solidity Poseidon library and pool bodies (forge), `clientkeys`, `ua-rs`, the SDK |
 | derivations: ZAP-53's field elements and keys, ZAP-54's payment KEM seed and `deliveryKey` for both families | `clientkeys` | `ua-rs`, every `ua-*`, the SDK |
 | typed data: both digests of every entry (statement and signed), the nested `ZetherMulti` and its display, `ZetherPoolCustody`, `UAPaymentKemRecord` (the router op's rows are CTR-GOV-34's, in `smartcontracts/vectors/typed/typed_ops.json`, no copy here; review X-7), the `uaMessage` digests, `deliveryHash`, `sigmaHash`, `auditorLinkHash`, `creditHash` | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, the node, forge |
+| the transfer statement under both pool `opTag`s with `envelopeBinding = statementDigest` (§2; review X-15) | `zether-prover`'s existing transfer vector generator | the transfer verifier's forge tests, `ua-rs`, `clientkeys` |
 | transcripts (ZAP-70: `st` after every absorb and each challenge), Σ links and opening PoKs | `zether-prover` | `zether-prover`, the Solidity verifiers (forge), `ua-rs` |
 | proofs per circuit variant (under the product transcript, and under a test SRS marked insecure), the forged `+ r` proofs, the per-element point fixtures | `zether-prover` | the Solidity verifiers (forge), `zether-prover` |
 | verifying keys, CP bases and the key-digest preimages per proof system | the key generator of ZAP-42 (3) | the deploy scripts, forge, CI |
@@ -548,6 +549,9 @@ Added by the contract-layer review's fix round (2026-12-01; 45 and 46 confirmed 
     `t.beneficiaryUA` only, rather than an `envelopeBinding` field in every signed statement.
 46. No aggregate sink account: `sinkC`, `sinkD`, `sinkCount` dropped; ruling 6's credits in state are each deposit's
     `R` (ZAP-5; B-13).
+47. The commit-and-prove column in the evaluation form the research note sized (one `π_k(ζ)` per committed value,
+    added to `PI(ζ)`, batched into the opening), over the spike's PLONK verifier as built (ZAP-38, ZAP-70; L0/L1
+    review Z-2; the owner may override).
 
 ## 17. Open questions for the owner
 

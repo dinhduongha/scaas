@@ -6,8 +6,8 @@
 code changes (§2), security, privacy, vectors, flows, controller calls (§16) and open questions (§17). Rule ids and
 section numbers are the design's, unchanged. Zether ≠ PQZ.
 **Layer order** (owner 2026-12-01, correcting ARCH-POS-22's list: the mathematics is below the contract): L0 core
-→ L1 verification → L2 contract → L3 `ua-rs` → L4 SDK → app cores → CLI, bindings, clients; the node a side
-service. L1 here is EIP-2537 on the chain (ruling 12), no file of its own.
+→ L1 verification → L2 contract → L3 `ua-rs` → L4 SDK → L5 app cores → L6 CLI and bindings → L7 clients; the node
+a side service. L1 here is EIP-2537 on the chain (ruling 12), no file of its own.
 
 - **Consumes (the layers below):** L1: EIP-2537 on the chain; L0 ([core](2026-11-30-zether-anonymity-core.md)): the
   circuits, their public-input order and the verifiers' rules (ZAP-27 … ZAP-37, ZAP-64), the Σ links and opening PoKs
@@ -60,7 +60,8 @@ depositor always has an exit; kinds 10 / 11 take any association mode, ruling 9 
 registered UA; `depositProofSystem > 1`. On kinds 10 / 11 the pool requires neither bit 7 `PAUSE` nor bit 5 `FREEZE`
 in the administration word and changes neither bit's meaning (owner 2026-11-30, revised); what a pool token without
 them lacks is stated in ZAP-25. The pool needs the release's pool verifiers for every chosen option (ZAP-9);
-the token's verifier-support check covers them (`VerifierUnsupportedOnThisChain`).
+the token's verifier-support check covers them, with the pool verifier set's own `isSupportedOnThisChain()` (ZAP-37:
+the pairing precompile `0x0f` too; `VerifierUnsupportedOnThisChain`).
 
 <a id="ZAP-3"></a>**ZAP-3 — Fixed at `initialize`:** the sink key `H_pool` (ZAP-5), the pool constant `poolId` (ZAP-6), the empty-tree
 root pushed into the root window (ZAP-7), and under `CHAIN_DERIVED` the empty association root.
