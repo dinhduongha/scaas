@@ -274,10 +274,16 @@ impl Net for FakeNet {
         _payer: &KeyRef,
         _signer: &KeyRef,
     ) -> Result<AppQuote, PqChatError> {
+        let n = args["wraps"].as_array().map_or(0, Vec::len);
         self.quotes
             .lock()
             .unwrap()
             .push((contract.to_ascii_lowercase(), item.into(), args));
+        // review R4-C-1: a write above the fake's cap is refused at its quote too, as the SDK's figure refuses one that does
+        // not fit one transaction
+        if self.wrap_cap.lock().unwrap().is_some_and(|c| n > c) {
+            return Err(PqChatError::Sdk(scaas_sdk::SdkError::GasAboveTxCap));
+        }
         Ok(AppQuote {
             review: vec![],
             quote: None,

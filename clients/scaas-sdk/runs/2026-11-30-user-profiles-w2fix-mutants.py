@@ -387,7 +387,7 @@ MUTANTS += [
     ),
     (
         "R3-E-1: an endpoint's format characters kept",
-        [(RE, "        && !matches!(c, ", "        && matches!(c, ")],
+        [(RE, "        && !matches!(\n            c,\n", "        && matches!(\n            c,\n")],
         "cd clients/scaas-rpc && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --lib endpoint_text_is_capped",
     ),
     (
@@ -430,8 +430,9 @@ MUTANTS += [
     (
         "R4: the review refused when the whole write does not fit",
         [(SE, "            Err(e) if e.code() == \"GasAboveTxCap\" => {\n", "            Err(e) if false && e.code() == \"GasAboveTxCap\" => {\n")],
-        "cd clients/pqchat-core && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j1 --test chain_session "
-        "-- --ignored --exact chain_twenty_members_in_chunks",
+        # review R4-C-1: on the fakes (FakeNet's quote refuses above its cap), not the anvil test CI does not run
+        "cd clients/pqchat-core && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j1 --test session "
+        "-- chunks_sized_by_the_quote",
     ),
     (
         "R4: the e2e's instance B keyed by account 1 on a node",

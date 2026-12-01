@@ -139,8 +139,26 @@ async fn chunks_sized_by_the_quote() {
     let w = ready().await;
     let all = create(&w, &[&w.bob, &w.carol], &[], 1).await.unwrap();
     assert_eq!(all.sent, 3);
-    // the most that fit, not a halving: 2 of 3
+    // the most that fit, not a halving: 2 of 3; the review of the write with every wrap, refused at its quote, comes back
+    // with no quote (review R4-C-1), the confirm chunks
     *w.net.wrap_cap.lock().unwrap() = Some(2);
+    let p =
+        w.pq.create(CreateSession {
+            me: me(&w.alice),
+            chain: CHAIN.into(),
+            home: HOME.into(),
+            nonce: 9,
+            members: vec![w.bob.ua.clone(), w.carol.ua.clone()],
+            admins: vec![],
+            info: info(),
+            payer: payer(&w),
+        })
+        .await
+        .unwrap();
+    assert!(
+        p.quote().is_some_and(|q| q.quote.is_none()),
+        "reviewed, unquoted"
+    );
     assert_eq!(
         create(&w, &[&w.bob, &w.carol], &[], 2).await.unwrap().sent,
         2
