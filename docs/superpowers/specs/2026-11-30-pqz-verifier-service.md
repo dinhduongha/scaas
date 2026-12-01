@@ -211,6 +211,10 @@ raw bytes and hashes, never an encoding.
 - `refusal`: `{error, code, detail}`, `error` and `code` both the code, `detail` at most 300 characters with no URL; never a
   signature, so a refusal read from a store is a hint only.
 
+A field the outcome does not name is absent in JSON and zero or empty in ABI (a zero `PqzVerdict` for a refusal, an empty
+`UASig` or `MemberSig`, an empty `Refusal`), so each outcome has one ABI form and one size; a non-zero value there is not
+canonical and a reader refuses the result.
+
 **The verdict signed** is `PqzVerdict` with exactly these sources: `token` and `chainId` the request's, equal to the pinned
 values (VS-18 steps 2 and 3); `proofSystemId` read from the token by entry (VS-3; D-V13: `proofSystemId()` outside the pool
 and for step 1, `poolPsid()` for ops 8–14); `statementHash = keccak256` of the statement rebuilt at step 6; `proofHash =
@@ -291,7 +295,7 @@ or 3. Nothing in it is a secret.
 |---|---|
 | `POST /v1/pqz-verify` | the request (VS-1) → `200` the result (VS-10) once the record is final within `sync_wait_ms` (default 2,000), its outcome inside; `202 {"status": "pending"}` while its record is `pending`; a refusal at steps 1 to 4 (no record) as the error body |
 | `GET /v1/pqz-verify/{requestId}` | → `202` while `pending`; `200` the final record's result; `404 UNKNOWN_REQUEST` for an id never seen or past retention |
-| `POST /v1/pqz-verdict` | the route BUILT, its authenticated form SPECIFIED; kept (owner R11-2): today's body `{token, chainId, op, statement, proof, pqzVerifierEpoch}` (JSON; `v` absent and taken as 1, and today's JSON numbers for `uint64` fields such as `p` and `keyVersion` taken as their typed values at this route, so its `requestId` equals that of the same request on `/v1/pqz-verify`) plus `verifier`, `verdictValidUntil`, `expiresAt`, `subject` and the entry's authentication field as named fields, and for `verifyTransferAmount` `op.args.subjectRole` and `op.args.senderCounter` (VS-3, VS-7; `senderCounter` required for role 1, 0 or absent for roles 2 and 3), all required (else `BAD_REQUEST`, before any RPC; nothing filled from chain, the sender's counter included); steps 1 to 9 and the record as above; it waits for the final record and answers `{pqzVerdict, pqzVerdictSig}` or the error body, always in JSON whatever the record's encoding (owner 2026-12-01: the record holds named fields, JSON or ABI is presentation only, and the signature is over typed fields); a single signer only (an `msig` member, whose outcome is a part, answers `OP_NOT_SERVED`). Its callers move to `/v1/pqz-verify` in the build round |
+| `POST /v1/pqz-verdict` | the route BUILT, its authenticated form SPECIFIED; kept (owner R11-2): today's body `{token, chainId, op, statement, proof, pqzVerifierEpoch}` (JSON; `v` absent and taken as 1, and today's spellings of integers, JSON numbers (`p`, `keyVersion`) and `0x` hex quantities (`validUntilBlock` as today's `U256`), taken as their typed values at this route, so its `requestId` equals that of the same request on `/v1/pqz-verify`) plus `verifier`, `verdictValidUntil`, `expiresAt`, `subject` and the entry's authentication field as named fields, and for `verifyTransferAmount` `op.args.subjectRole` and `op.args.senderCounter` (VS-3, VS-7; `senderCounter` required for role 1, 0 or absent for roles 2 and 3), all required (else `BAD_REQUEST`, before any RPC; nothing filled from chain, the sender's counter included); steps 1 to 9 and the record as above; it waits for the final record and answers `{pqzVerdict, pqzVerdictSig}` in today's serialization (the built `Signed` object: its field names and scalar forms, `validUntil` a JSON number) or the error body, always in JSON whatever the record's encoding (owner 2026-12-01: the record holds named fields, JSON or ABI is presentation only, and the signature is over typed fields); a single signer only (an `msig` member, whose outcome is a part, answers `OP_NOT_SERVED`). Its callers move to `/v1/pqz-verify` in the build round |
 | `POST /v1/pqz-verdict/probe` | BUILT, unchanged |
 | `GET /v1/keys` | optional (owner 2026-12-01): the keys this service can sign with |
 
@@ -374,9 +378,9 @@ them as a collection reply (below), so junk rows under a key can hide the writer
 store can; the direct fetch is unaffected. It may withhold, delay or drop. Every reader bounds what it fetches by the same sizes and VS-5, and trusts only what
 verifies. **A collection reply** (`listRequests`, a multi-row `getResult`) is read incrementally, one element at a time
 within its own bound, at most `list_max` elements per call (configuration), its bytes, framing and whitespace included,
-counted against `list_max` times the element bound plus 1 KiB; rows beyond it wait for earlier ones to expire
-or be deleted, and the direct transport is unaffected. A signer processes each row once per store, its mark kept per
-`(store, rowId)` until the earlier of the row's `expiresAt` and the mark's creation plus `request_max_secs` (a row whose
+counted against `list_max` times the element bound plus 1 KiB (a `listRequests` element, `(rowId, expiresAt)`, at most
+160 B; a `getResult` element a result row's bound); rows beyond it wait for earlier ones to expire
+or be deleted, and the direct transport is unaffected. A signer processes a row once per store while its mark on `(store, rowId)` is live, the mark kept until the earlier of the row's `expiresAt` and the mark's creation plus `request_max_secs` (a row whose
 `expiresAt` lies beyond that window fails VS-4 anyway) (a byte-identical row in a second store is a repeat that adds that store as a
 destination, VS-31); it deletes a processed row only when the request's `verifier` is itself, never a row of an `msig`
 verifier, which serves every member until it expires.
@@ -516,6 +520,13 @@ store or transport withholds or delays, never forges a verdict (CTR-PQZ-81).
 - Results (D-V7, D-V8): the fixed JSON form of each outcome and its size; a result that fits 64 KiB in ABI and not in JSON:
   signed for an ABI request, `RESULT_TOO_LARGE` for a JSON one, its signature discarded and never kept, returned or published; a JSON copy then an ABI copy of one
   request, and the reverse: one record in the first copy's encoding, every answer and row in it.
+- Results, ABI (R28-4): one canonical ABI result per outcome; a member result with a non-zero inactive `pqzVerdictSig`
+  refused by the reader.
+- Collections (R28-3): a `listRequests` reply at exactly `list_max · 160 B + 1 KiB` with framing read, one byte over refused.
+- RPC (build tests): after admission, an undecodable statement-view return from the first node and a valid one from the
+  second: whole-read failover, one final verdict, one hook call (R28-5); under `strict_majority`, one endpoint accepting the
+  subject and two agreeing on a rejection: `SUBJECT_SIG_INVALID`, `GET` `404`, zero hook calls, zero signatures, and an
+  agreeing acceptance as the positive control (R28-6).
 - Records (VS-11, VS-23, VS-34): `202`, `pending`, `ok`; a repeat answered from the record after its own step 4; two
   endpoints of one signer racing a refusal and a verdict: one final record; two simultaneous copies at two endpoints with a
   counting hook: one record, one hook call; a lost `pending` record `VERIFIER_FAULT` after a restart; a writer stopped
@@ -548,7 +559,9 @@ store or transport withholds or delays, never forges a verdict (CTR-PQZ-81).
   33 KiB or lower-case code finalises the record `VERIFIER_FAULT` (build test, R26-10).
 - The old route: a body without the required fields `BAD_REQUEST` before any RPC; the documented body without `v`: the
   same `requestId` as its `/v1/pqz-verify` equivalent; today's `mtxUnshield` fixture with JSON numbers for `p` and
-  `keyVersion` and the authentication added: the same `requestId` as the canonical request; a record an ABI copy created,
+  `keyVersion`, and today's Anvil transfer with `validUntilBlock` as a `0x` quantity, each with the authentication added:
+  the same `requestId` as the canonical request (R28-1); a JSON-created and an ABI-created record through today's typed
+  success assertions (`validUntil` read as a JSON number, R28-2); a record an ABI copy created,
   answered on this route in JSON, a verdict and a final refusal; an ABI-created `ok` record with a 34 KiB WebAuthn assertion
   whose JSON projection exceeds 64 KiB, answered whole in JSON with the original signature (build test, R27-4); today's
   disclosure fixture with `subjectRole` and `senderCounter` and the authentication added: the same `requestId` as the
