@@ -12,7 +12,7 @@
 |---|---|
 | 1. [Positioning](#positioning) | [Authority model](#authority-model) · [What SCaaS is not](#what-scaas-is-not) · [Chain profiles](#chain-profiles) |
 | 2. [Service model](#service-model) | |
-| 3. [Components](#components) | |
+| 3. [Components](#components) | [Layers](#layers) |
 | 4. [Contract layer](#contract-layer) | [EVM token tree](#evm-token-tree) · [Meta-transactions](#meta-transactions) · [Accounts and keys](#accounts-and-keys) · [Confidential balances](#confidential-balances) · [Trading](#trading) · [Non-EVM families](#non-evm-families) |
 | 5. [Node layer](#node-layer) | [Node roles](#node-roles) · [Topology](#topology) |
 | 6. [Data flows](#data-flows) | [Client payment](#client-payment) · [Gasless transfer through door A](#gasless-transfer-through-door-a) · [DEX order to settlement](#dex-order-to-settlement-target-p2) · [UA registration by a relayer](#universal-account-registration-submitted-by-a-relayer-specified) · [Confidential wrap-shield, transfer, unshield-unwrap](#confidential-wrap-shield-multi-recipient-transfer-unshield-unwrap-target-p3) · [Disclosure by `SENDER_CP`](#disclosure-by-sender_cp) · [Mesh](#mesh-specified-transports) |
@@ -239,6 +239,52 @@ agent signs, a relayer pays gas); Zether keeps commercial amounts confidential w
 <a id="components"></a>
 ## 3. Components
 
+<a id="layers"></a>
+### 3.1 Layers
+
+Every change that adds or changes an entry point is specified, reviewed and built **bottom-up through these layers**,
+each layer clean before the one above it; the rule is [ARCH-POS-22](review.md#ARCH-POS-22) (layer coverage, owner
+2026-12-01). A layer above the SDK may stay a frame until it is built; no layer is built while its spec is missing.
+
+```mermaid
+flowchart BT
+  L0["L0 core math<br/>pqz-core · zether-prover"]
+  L1["L1 verification<br/>precompile (pqz-core/nethermind) · verifier service"]
+  L2["L2 contracts<br/>EVM and each family"]
+  L3["L3 signers<br/>ua-rs and the other ua-*"]
+  L4["L4 SDK<br/>scaas-sdk"]
+  L5["L5 app cores<br/>pqvault-core · pqchat-core"]
+  L6["L6 CLI and bindings<br/>scaas-cli · UniFFI · FRB"]
+  L7["L7 clients<br/>scaas-app · scaas-tui"]
+  N["node (side service)<br/>scaas-node"]
+  X["across every layer<br/>vectors + clientkeys · deploy, catalogue, gas rows"]
+  L1 --> L0
+  L2 --> L1
+  L3 --> L2
+  L4 --> L3
+  L5 --> L4
+  L6 --> L5
+  L7 --> L6
+  N -. relays and indexes .-> L2
+  L4 -. calls .-> N
+  X -.- L0
+  X -.- L2
+  X -.- L4
+```
+
+| Layer | What it is | Where | Builds on |
+|---|---|---|---|
+| L0 core math | relations and circuits, statement builders, transcripts, hash constants, parameter sets; prove and verify | `pqz-core` (`pqzl`, `pqzh`, `stmt`, `ffi`, `params/sets`), `clients/zether-prover` | — |
+| L1 verification | where a proof is checked: the chain-side precompile (`PRECOMPILE` mode), the off-chain verifier service (`OFFCHAIN` mode); Zether uses the chain's EIP-2537 precompiles | `pqz-core/nethermind`, `scaas-pqz-verifier` | L0's verify |
+| L2 contracts | the tokens, registry, governance, DEX — the authority for every rule they enforce | `smartcontracts/evm/`, `smartcontracts/{soroban,solana,near,algorand,move,ton,cosmos}/` | L1 |
+| L3 signers | keys, seeds, typed signing of every entry; `ua-rs` is the one signer from the SDK down | `clients/ua-rs`, `clients/ua-{c,cxx,qt,cs,py,go,dart,dart-frb}` | L2's typed structs |
+| L4 SDK | one call per operation, quotes and gas rows, records, reads over RPC lists | `clients/scaas-sdk`, `clients/scaas-rpc`, `clients/scaas-profile` | L3 |
+| L5 app cores | application logic above the SDK | `clients/pqvault-core`, `clients/pqchat-core`, `clients/scaas-matrix` | L4 |
+| L6 CLI and bindings | one CLI command per SDK call; the SDK in every language | `clients/scaas-cli`, the SDK's bindings | L4, L5 |
+| L7 clients | end-user programs | scaas-app, scaas-tui | L6 |
+| node | the open relayer and indexer in front of the contracts | `scaas-node` | L2 (a side service) |
+| across every layer | the one source of bytes; how a release ships | `smartcontracts/vectors/` with `clients/clientkeys`; deploy scripts, the factory catalogue, the gas tables | — |
+
 <details>
 <summary><b>Every component</b> — path, role and status (EVM, Hedera and non-EVM contracts, scripts, node, store, prover, clients, CI)</summary>
 
@@ -285,47 +331,74 @@ linked docs; this page only explains the fit.
 
 ```mermaid
 classDiagram
-    MetaTxBase <|-- ERC20MetaTx
+    MetaTxBaseCore <|-- UAMetaTxBaseCore
+    UAMetaTxBaseCore <|-- ERC20MetaTx
     ERC20MetaTx <|-- MetaTokenBase
-    MetaTokenBase <|-- NormalToken : NORMAL
-    MetaTokenBase <|-- WrappedToken : WRAPPED, 1-8 legs
-    MetaTokenBase <|-- NormalZetherToken : NORMAL_ZETHER
-    MetaTokenBase <|-- WrappedZetherToken : WRAPPED_ZETHER
+    GovernanceBaseCore <|-- MetaTokenBase
+    MetaTokenBase <|-- NormalTokenCore
+    MetaTokenBase <|-- WrappedTokenCore
+    MetaTokenBase <|-- ZetherLayer
+    MetaTokenBase <|-- PqzLayer
+    MetaTokenBase <|-- RegulatedBase
+    NormalTokenCore <|-- NormalToken : 0 NORMAL
+    WrappedTokenCore <|-- WrappedToken : 1 WRAPPED
+    NormalTokenCore <|-- NormalZetherToken : 2 NORMAL_ZETHER
     ZetherLayer <|-- NormalZetherToken
+    WrappedTokenCore <|-- WrappedZetherToken : 3 WRAPPED_ZETHER
     ZetherLayer <|-- WrappedZetherToken
-    MetaTokenBase ..> TradeLib : trade
-    MetaTokenBase ..> GovernanceLib : GovernanceBase: owner, bits, roles, grants
-    MetaTokenBase ..> HederaLib : if IS_HEDERA
-    WrappedToken ..> WrappedLib : legs
-    WrappedZetherToken ..> WrappedLib : legs
-    ZetherLayer ..> ZetherLib : proofs
-    class MetaTxBase {
+    NormalTokenCore <|-- NormalPqzToken : 4 NORMAL_PQZ
+    PqzLayer <|-- NormalPqzToken
+    WrappedTokenCore <|-- WrappedPqzToken : 5 WRAPPED_PQZ
+    PqzLayer <|-- WrappedPqzToken
+    RegulatedBase <|-- RegulatedKinds : 8 to 13
+    class MetaTxBaseCore {
         <<abstract>>
         MetaTransaction, lanes, SigCheck
         mtxExecute, mtxBatch, cancelNonce
+    }
+    class UAMetaTxBaseCore {
+        <<abstract>>
+        UA signer, UAEnvelope
     }
     class ERC20MetaTx {
         <<abstract>>
         ERC-20, MetaTransfer, token fee, UA ledger
     }
+    class GovernanceBaseCore {
+        <<abstract>>
+        admin, holder bits, grants
+    }
     class MetaTokenBase {
         <<abstract>>
-        features, owner, roles, provenance
-        pay inline if PAYABLE
+        features, provenance, pay if PAYABLE
     }
     class ZetherLayer {
         <<abstract>>
-        acc and pending per UA, totalShielded
+        classical confidential balances
     }
-    class TradeLib { <<library>> }
-    class GovernanceLib { <<library>> }
-    class WrappedLib { <<library>> }
-    class ZetherLib { <<library>> }
-    class HederaLib { <<library>> }
+    class PqzLayer {
+        <<abstract>>
+        post-quantum confidential balances
+    }
+    class RegulatedBase {
+        <<abstract>>
+        freeze, force, pause, lists, compliance
+    }
+    class RegulatedKinds {
+        8 NORMAL_REGULATED
+        9 WRAPPED_REGULATED
+        10 NORMAL_ZETHER_REGULATED
+        11 WRAPPED_ZETHER_REGULATED
+        12 NORMAL_PQZ_REGULATED
+        13 WRAPPED_PQZ_REGULATED
+    }
 ```
 
-*The target tree ([CTR-TOK-21](contracts/token-wrappers.md#CTR-TOK-21), [CTR-MTX-07](contracts/metatx.md#CTR-MTX-07)),
-the libraries ([CTR-TOK-24](contracts/token-wrappers.md#CTR-TOK-24)); the four post-quantum kinds are reserved, not built.*
+*The built tree on `dev` ([CTR-TOK-21](contracts/token-wrappers.md#CTR-TOK-21), [CTR-MTX-07](contracts/metatx.md#CTR-MTX-07)):
+every kind of `OpenFactory.TokenKind` (6 and 7 are retired and never reused); each regulated kind `<Kind>RegulatedToken`
+adds `RegulatedBase` to the core of its unregulated kind (for example `NormalPqzRegulatedTokenCore` is
+`NormalPqzTokenCore` + `RegulatedBase`). The libraries (`TradeLib`, `GovernanceLib`, `WrappedLib`, `ZetherLib`,
+`HederaLib`; [CTR-TOK-24](contracts/token-wrappers.md#CTR-TOK-24)) are left out of the picture.*
 
 One base serves every SCaaS contract: `MetaTxBase` carries the signed call, the nonce lanes and the one signature
 check (`SigCheck`, [CTR-MTX-25](contracts/metatx.md#CTR-MTX-25)), so `MandateWallet`, `SmartKeyAccount` and

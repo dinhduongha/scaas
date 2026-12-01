@@ -27,9 +27,9 @@ rules are ARCH-POS-14 and ARCH-POS-22. This skill is the procedure; on any diffe
      model from memory: the owner changes them.
    - It has one `queued` row per unit per tool.
 4. **Layer coverage** (ARCH-POS-22, owner 2026-12-01).
-   - Before any run, map `docs/audit/INDEX.md`'s units to the layers of the code at the tag: contract (EVM and each
-     other family), prover and precompile (`pqz-core`, `zether-prover`, `pqz-core/nethermind`), `ua-rs` and the other
-     signers, SDK, app cores, node, verifier service, CLI and bindings, vectors with `clientkeys`, and operations (deploy,
+   - Before any run, map `docs/audit/INDEX.md`'s units to the layers of the code at the tag: core math (`pqz-core`,
+     `zether-prover`), verification (`pqz-core/nethermind`, the verifier service), contract (EVM and each other family),
+     `ua-rs` and the other signers, SDK, app cores, node, CLI and bindings, vectors with `clientkeys`, and operations (deploy,
      catalogue release, gas rows).
    - A layer of shipped code that no unit covers is raised to the owner before the round starts, with the files it holds.
 5. **Run everything.**
