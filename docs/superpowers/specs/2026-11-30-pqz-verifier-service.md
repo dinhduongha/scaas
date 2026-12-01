@@ -289,11 +289,7 @@ or 3. Nothing in it is a secret.
 | `GET /v1/pqz-verify/{requestId}` | → `202` while `pending`; `200 {"rows": [...]}` the final record's result rows, one per reply address (VS-34); `404 UNKNOWN_REQUEST` for an id never seen or past retention |
 | `POST /v1/pqz-verdict` | BUILT, kept (owner R11-2): today's body `{token, chainId, op, statement, proof, pqzVerifierEpoch}` plus `verifier`, `verdictValidUntil`, `expiresAt`, `subject` and the entry's authentication field as named fields, all required (else `BAD_REQUEST`, before any RPC; nothing filled from chain); steps 2 to 9 and the record as above, `requestId` over the same content (`replySecret` zero); it waits for the final record and answers `{pqzVerdict, pqzVerdictSig}` or the error body; `verifyTransferAmount` is refused `DISCLOSE_NOT_SEALED` (clear JSON); an `msig` member answers `OP_NOT_SERVED`. Its callers move to `/v1/pqz-verify` in the build round |
 | `POST /v1/pqz-verdict/probe` | BUILT, unchanged |
-| `GET /v1/keys` | optional, informational (owner 2026-12-01): `{"signers": [{"verifier", "signer", "kemKeyVersion", "pqzVerifierEpochs": [...]}]}`, the verifier UAs (and, for a member, its `msig`) this service signs for, their KEM key versions and epochs; nothing on rotation, stores or endpoints; unsigned |
-
-**Keys come from chain.** Every token names its verifier, so a client reads the verifier and its request keys from chain
-(VS-13) and never depends on a service route for them: a verifier may run with no service at all, mailbox only.
-`GET /v1/keys` is a routing hint only, never trusted over the chain.
+| `GET /v1/keys` | optional (owner 2026-12-01): the keys this service can sign with |
 
 Errors before a request exists are the clear error body `{error, code, detail}` (VS-7's `Refusal`): `BODY_TOO_LARGE` 413,
 `BODY_TIMEOUT` 408, `RATE_LIMITED` 429, `BUSY` 503, `ENVELOPE_REJECTED` 400, and on the old route today's `JSON_TOO_DEEP`,
