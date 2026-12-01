@@ -235,6 +235,13 @@ def main():
     for k, reg, st, _ in d["line"] + d["points"]:
         assert r["regular"]["gas"] + r["per_item"]["regular"] * k >= reg + d["slack"]
         assert r["gas"] + (r["per_item"]["gas"] + r["per_item_also"]["gas"]) * k >= reg + d["slack"] + st
+    # the fifth re-review's X-1: a typed point that differs from its forge pin (or names no pinned row) refuses the table
+    import copy
+
+    for i, bad in ((1, 384_775), (3, "rekey 2 members, plain, no such row")):
+        moved = copy.deepcopy(inputs)
+        moved["derived"]["app_3:rekey"]["line"][0][i] = bad
+        assert refused(lambda m=moved: generate.derived_rows(m)), ("a point off its forge pin", i)
     print("[test_generate] ok")
 
 

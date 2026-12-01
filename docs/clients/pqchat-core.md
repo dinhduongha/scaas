@@ -614,7 +614,7 @@ under CLI-SDK-36 and CLI-PQC-18; the owner may override; BUILT on branch `pqchat
   with a light verify (the native key, secp256k1, P-256, ed25519, ML-DSA on its precompile), the state against the block:
   the record with as many wraps as the block and the cap take, the rest by `addWraps`. A heavy verify takes its share of the
   cap: an ML-DSA-65 signer on the registry's cached path (6.1 M) about 33 member keys, FN-DSA-1024 about 44 (estimates from
-  the row). The review of a record with every wrap that does not fit one transaction carries no quote
+  the row), on a chain whose gas table has that cached-path verify row; without one the rekey's quote falls back to the whole estimate held as regular (ARCH-POS-33), at most 14 member keys (the fifth re-review's X-2). The review of a record with every wrap that does not fit one transaction carries no quote
   (`GasAboveTxCap` at the review's quote), the confirm sends the chunks, each quoted. Tests: `tests/session.rs` `chunks_sized_by_the_quote`,
   `plain_rekey_is_the_parents_number_plus_one` (the signer each prepare names); the e2e harness holds every landed call's
   receipt to its quote (`receipt_within`: the regular split where the receipt carries it; anvil 1.9.0's carries none, so the

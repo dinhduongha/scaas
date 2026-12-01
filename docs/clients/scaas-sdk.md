@@ -522,7 +522,7 @@ re-measured after the merge of dev, whose PqChat changes moved every flat creati
 (`smartcontracts/evm/test/pqchat/PqChatSdkGas.t.sol`); `rekey` of a flat session counted the same way, derived from
 forge's pinned rekey rows (`test/pqchat/PqChatGas.t.sol`, the input list's `derived`: no new measurement; owner 2026-12-01,
 the fourth re-review's C-2, option (a)): all its regular on the member keys (146,000 + 129,087 a key; a wrap adds none, as a
-rekey carrying fewer wraps costs no more regular than one carrying all), a wrap's state the smallest per-wrap slope
+rekey carrying fewer wraps costs no more regular than one carrying all; a plain rekey (the same UAs): an admin rekey that adds a UA also indexes it (up to two new slots, 195,840 state a UA), which no pinned point covers, so such a rekey may pass the row by that much; the 50 % margin and the estimate check (B-1) carry it, nothing lands under-funded (the fifth re-review's B-1)), a wrap's state the smallest per-wrap slope
 measured (`addWraps`', 2,680,560), held to 64 member keys past the 20 measured (BUILT, `op::gas`
 `rekey_quote_takes_the_rows_regular_part`); a tree creation has no row in the gas table (pqchat-core quotes it from the chain's tree rows, `prepare_app_call_measured`, else by its estimate);
 `storeMessage` has none (its 1,538 gas a byte is above the table's per-byte bound of 1,000), and every other PqChat entry comes

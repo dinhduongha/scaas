@@ -310,6 +310,15 @@ def derived_rows(inputs):
         kind, entry = key.split(":")
         sl, line, wrap = d["slack"], sorted(d["line"]), sorted(d["wrap"])
         pts = line + d["points"]
+        # the fifth re-review's X-1: each typed point equals the forge file's pin of the same row, so a moved pin refuses the table
+        with open(os.path.join(ROOT, d["forge"])) as f:
+            pins = {
+                m[1]: (int(m[2].replace("_", "")), int(m[3].replace("_", "")))
+                for m in re.finditer(r'_row\(\s*"([^"]+)",\s*([0-9_]+),\s*([0-9_]+)\s*\)', f.read())
+            }
+        for p in pts + wrap:
+            if pins.get(p[3]) != (p[1], p[2]):
+                raise SystemExit(f"{key}: {p[3]!r} is {pins.get(p[3])} in {d['forge']}, typed {(p[1], p[2])}")
 
         def steepest(ps, i, slack):
             return max(-(-(b[i] + slack - a[i] + slack) // (b[0] - a[0])) for a, b in zip(ps, ps[1:]))
